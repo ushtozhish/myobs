@@ -6,6 +6,7 @@
 #include <obs.hpp>
 
 #include <QCheckBox>
+#include <functional>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -33,8 +34,11 @@ public:
 		obs_data_apply(backup_, original_);
 
 		auto *root = new QVBoxLayout(this);
+		root_ = root;
 		auto *scroll = new QScrollArea(this);
 		scroll->setWidgetResizable(true);
+		/* everything wraps to the window width: never a sideways scroll bar */
+		scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 		scroll->setFrameShape(QFrame::NoFrame);
 		host_ = new QWidget(scroll);
 		scroll->setWidget(host_);
@@ -45,6 +49,15 @@ public:
 		root->addWidget(bb);
 		Build();
 		resize(620, 520);
+	}
+
+	/* a block above the settings (e.g. the guest link of a call), refreshed after every change */
+	void AddHeader(QWidget *w, std::function<void()> refresh)
+	{
+		root_->insertWidget(0, w);
+		onChanged_ = std::move(refresh);
+		if (onChanged_)
+			onChanged_();
 	}
 
 	~PropertiesDialog() override
@@ -75,6 +88,7 @@ private:
 		props_ = obs_source_properties(source_);
 		auto *form = new QFormLayout(host_);
 		form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+		form->setRowWrapPolicy(QFormLayout::WrapLongRows);
 		if (!props_) {
 			form->addRow(new QLabel("У этого входа нет настроек.", host_));
 			return;
@@ -87,6 +101,8 @@ private:
 	void Changed(obs_property_t *p)
 	{
 		obs_source_update(source_, original_);
+		if (onChanged_)
+			onChanged_();
 		if (obs_property_modified(p, original_))
 			QTimer::singleShot(0, this, [this]() { Build(); });
 	}
@@ -139,9 +155,17 @@ private:
 		}
 		case OBS_PROPERTY_TEXT: {
 			if (obs_property_text_type(p) == OBS_TEXT_INFO) {
-				auto *l = new QLabel(QString::fromUtf8(obs_data_get_string(original_, name)), host_);
+				/* the text is the value, or (a note) the description itself */
+				QString text = QString::fromUtf8(obs_data_get_string(original_, name));
+				const bool note = text.isEmpty();
+				if (note)
+					text = label;
+				auto *l = new QLabel(text, host_);
 				l->setWordWrap(true);
-				form->addRow(label, l);
+				if (note)
+					form->addRow(l);
+				else
+					form->addRow(label, l);
 				return;
 			}
 			auto *e = new QLineEdit(QString::fromUtf8(obs_data_get_string(original_, name)), host_);
@@ -258,5 +282,7 @@ private:
 	OBSDataAutoRelease original_;
 	OBSDataAutoRelease backup_;
 	obs_properties_t *props_ = nullptr;
+	QVBoxLayout *root_ = nullptr;
+	std::function<void()> onChanged_;
 	QWidget *host_ = nullptr;
 };

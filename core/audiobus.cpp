@@ -310,6 +310,13 @@ float AudioBus::AutoLevel(obs_source_t *input) const
 	return in ? in->autoGain : 0.0f;
 }
 
+float AudioBus::MixGain(obs_source_t *input) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	const Input *in = Find(input);
+	return in ? in->gain * in->autoGain : 0.0f;
+}
+
 void AudioBus::SetPicture(obs_source_t *program, obs_source_t *incoming, uint32_t rampMs)
 {
 	std::lock_guard<std::mutex> lock(mutex_);

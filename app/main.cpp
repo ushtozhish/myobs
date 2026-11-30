@@ -41,6 +41,7 @@
 #include "display.hpp"
 #ifdef _WIN32
 #include "gpu.hpp"
+#include "sysload.hpp"
 #endif
 
 
@@ -118,8 +119,14 @@ public:
 		resize(1440, 900);
 
 		auto *root = new QVBoxLayout(this);
-		root->setContentsMargins(8, 8, 8, 6);
+		root->setContentsMargins(8, 6, 8, 6);
 		root->setSpacing(6);
+
+		/* load of the computer: at the top, always in sight */
+		load_ = new QLabel(this);
+		load_->setObjectName("load");
+		load_->setWordWrap(true);
+		root->addWidget(load_);
 
 		preview_ = new SourceDisplay(SourceDisplay::Mode::Source, this);
 		program_ = new SourceDisplay(SourceDisplay::Mode::Program, this);
@@ -135,10 +142,6 @@ public:
 		Thumbs::Get().Start();
 		inputs_ = new InputsPanel(switcher_.get(), this);
 		root->addWidget(inputs_, 4);
-
-		load_ = new QLabel(this);
-		load_->setObjectName("load");
-		root->addWidget(load_);
 
 		auto *timer = new QTimer(this);
 		connect(timer, &QTimer::timeout, this, [this]() { Tick(); });
@@ -237,7 +240,17 @@ private:
 		load_->setObjectName(bad ? "loadBad" : "load");
 		load_->style()->unpolish(load_);
 		load_->style()->polish(load_);
-		load_->setText(QString("GPU %1   |   %2x%3 %4 к/с   |   рендер %5 / %6 мс   |   пропуск рендер %7 из %8   |   пропуск кодер %9")
+		sys_.Sample();
+		auto pct = [](double v) { return v < 0 ? QString("—") : QString("%1%").arg(v, 0, 'f', 0); };
+		const bool hot = sys_.cpu > 90.0 || sys_.gpu > 90.0;
+		if (hot && !bad) {
+			load_->setObjectName("loadBad");
+			load_->style()->unpolish(load_);
+			load_->style()->polish(load_);
+		}
+		load_->setText(QString("ЦП %1 (MyOBS %2)   |   ГП %3, кодер %4   |   ").arg(pct(sys_.cpu), pct(sys_.myobsCpu),
+									      pct(sys_.gpu), pct(sys_.encoder)) +
+			       QString("%1   |   %2x%3 %4 к/с   |   рендер %5 / %6 мс   |   пропуск рендер %7 из %8   |   пропуск кодер %9")
 				       .arg(gpu_)
 				       .arg(ovi.base_width)
 				       .arg(ovi.base_height)
@@ -259,6 +272,7 @@ private:
 	QLabel *previewTitle_ = nullptr;
 	QLabel *programTitle_ = nullptr;
 	QLabel *load_ = nullptr;
+	SysLoad sys_;
 	std::vector<AspectHolder *> holders_;
 	uint32_t lastLagged_ = 0;
 	uint32_t lastSkipped_ = 0;

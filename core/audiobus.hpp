@@ -79,6 +79,8 @@ public:
 	// level: linear gain (1 = «как было»), reached over rampMs; fromSilence starts the ramp at 0.
 	void SetAutoLevel(obs_source_t *input, float level, uint32_t rampMs, bool fromSilence = false);
 	float AutoLevel(obs_source_t *input) const; // current value
+	// What the router applies now on top of the fader: AFV gain x automation (0..1), for meters.
+	float MixGain(obs_source_t *input) const;
 
 	// Picture on air changed: `program` (and `incoming` during a fade) get AFV sound; gains move
 	// over rampMs.

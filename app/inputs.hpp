@@ -26,6 +26,10 @@
 #include <QDesktopServices>
 #include <QStandardPaths>
 #include <QUrl>
+#include <QRandomGenerator>
+#include <QClipboard>
+#include <QTimer>
+#include <QFrame>
 #include "triggers_ui.hpp"
 
 #include <QGuiApplication>
@@ -124,9 +128,14 @@ private:
 class MeterBar : public QWidget {
 public:
 	explicit MeterBar(QWidget *parent) : QWidget(parent) { setFixedWidth(8); }
-	void Update(InputAudio *audio)
+	/* mixGain: what the router applies on top of the fader (AFV, triggers): the bar shows the sound
+	 * that really goes to the buses, so automatic fades are seen moving; a thin line marks the gain */
+	void Update(InputAudio *audio, float mixGain = 1.0f)
 	{
-		const float p = audio ? audio->TakePeakDb() : -100.0f;
+		const float g = std::clamp(mixGain, 0.0f, 1.0f);
+		gain_ = g;
+		float p = audio ? audio->TakePeakDb() : -100.0f;
+		p = g > 0.0f ? p + 20.0f * std::log10(g) : -100.0f;
 		shown_ = std::max(p, shown_ - 1.5f);
 		if (p >= hold_) {
 			hold_ = p;
@@ -158,11 +167,16 @@ protected:
 		}
 		if (hold_ > -60.0f)
 			g.fillRect(QRect(0, y(hold_), width(), 2), hold_ > -6.0f ? QColor("#e0312b") : QColor("#d8dade"));
+		if (gain_ < 0.999f) { /* automation / AFV level: cyan line, -60 dB at the bottom */
+			const int gy = gain_ > 0.0f ? y(20.0f * std::log10(gain_)) : height() - 2;
+			g.fillRect(QRect(0, std::min(gy, height() - 2), width(), 2), QColor("#3ec6e0"));
+		}
 	}
 
 private:
 	float shown_ = -100.0f;
 	float hold_ = -100.0f;
+	float gain_ = 1.0f;
 	int holdTicks_ = 0;
 };
 
@@ -171,6 +185,7 @@ private:
 class InputTile : public QFrame {
 public:
 	static constexpr int kThumbW = 208, kThumbH = 117;
+	static constexpr int kTileW = kThumbW + 52; /* every card the same width, also when alone */
 
 	InputTile(int index, obs_source_t *scene, bool hasAudio, QWidget *parent)
 		: QFrame(parent),
@@ -179,6 +194,8 @@ public:
 	{
 		setObjectName("tile");
 		setCursor(Qt::PointingHandCursor);
+		setFixedWidth(kTileW);
+		setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 		auto *outer = new QHBoxLayout(this);
 		outer->setContentsMargins(4, 4, 4, 4);
 		outer->setSpacing(4);
@@ -449,7 +466,7 @@ public:
 			const int i = tileInput_[t];
 			tiles_[t]->SetState(i == program, i == preview);
 			if (tiles_[t]->Meter())
-				tiles_[t]->Meter()->Update(inputs_[i].audio.get());
+				tiles_[t]->Meter()->Update(inputs_[i].audio.get(), sw_->Audio().MixGain(inputs_[i].source));
 		}
 		if (recorder_.Active()) {
 			const qint64 sec = (QDateTime::currentMSecsSinceEpoch() - recordStart_) / 1000;
@@ -531,7 +548,7 @@ private:
 					    : "color_source_v3";
 	}
 
-	int Columns() const { return std::max(1, (width() - 4) / (InputTile::kThumbW + 36)); }
+	int Columns() const { return std::max(1, (width() - 4 + 6) / (InputTile::kTileW + 6)); }
 
 	QString CurrentTab() const
 	{
@@ -630,10 +647,14 @@ private:
 			if (in.type == type)
 				n++;
 		OBSDataAutoRelease s = obs_data_create();
+		if (type == "call") /* a ready call: its own stream id, the guest only opens the link */
+			obs_data_set_string(s, "stream_id", NewCallId().toUtf8().constData());
 		if (!Add(type, QString("%1 %2").arg(base).arg(n), s, CurrentTab(), 1.0, 0x1, true, false))
 			return;
 		const int index = (int)inputs_.size() - 1;
 		PropertiesDialog d(inputs_[index].source, QString("Свойства — %1").arg(inputs_[index].name), this);
+		if (type == "call")
+			AddCallHeader(d, inputs_[index].source);
 		if (d.exec() == QDialog::Accepted) {
 			RefreshAudio(index);
 			RebuildTiles();
@@ -644,6 +665,61 @@ private:
 			RebuildTiles();
 			SaveInputs();
 		}
+	}
+
+	/* ---- calls (VDO.Ninja): the guest opens a link in the browser, the call input receives it ---- */
+
+	static QString NewCallId()
+	{
+		static const char kChars[] = "abcdefghijkmnpqrstuvwxyz23456789";
+		QString id = "myobs";
+		for (int i = 0; i < 8; i++)
+			id += QChar(kChars[QRandomGenerator::global()->bounded((int)sizeof(kChars) - 1)]);
+		return id;
+	}
+
+	static QString GuestLink(obs_source_t *source)
+	{
+		OBSDataAutoRelease s = obs_source_get_settings(source);
+		const QString id = QString::fromUtf8(obs_data_get_string(s, "stream_id")).trimmed();
+		if (id.isEmpty())
+			return QString();
+		QString link = "https://vdo.ninja/?push=" + QUrl::toPercentEncoding(id);
+		const QString room = QString::fromUtf8(obs_data_get_string(s, "room_id")).trimmed();
+		if (!room.isEmpty())
+			link += "&room=" + QUrl::toPercentEncoding(room);
+		const QString pw = QString::fromUtf8(obs_data_get_string(s, "password"));
+		if (!pw.isEmpty())
+			link += "&password=" + QUrl::toPercentEncoding(pw);
+		return link;
+	}
+
+	void AddCallHeader(PropertiesDialog &d, obs_source_t *source)
+	{
+		auto *box = new QFrame(&d);
+		auto *v = new QVBoxLayout(box);
+		v->setContentsMargins(0, 0, 0, 6);
+		auto *title = new QLabel("<b>Ссылка для гостя</b> — отправьте её гостю: он открывает её в браузере "
+					 "(компьютер или телефон), разрешает камеру и микрофон — и появляется в этом входе.",
+					 box);
+		title->setWordWrap(true);
+		v->addWidget(title);
+		auto *row = new QHBoxLayout();
+		auto *link = new QLineEdit(box);
+		link->setReadOnly(true);
+		row->addWidget(link, 1);
+		auto *copy = new QPushButton("Копировать", box);
+		row->addWidget(copy);
+		v->addLayout(row);
+		connect(copy, &QPushButton::clicked, box, [link, copy]() {
+			QGuiApplication::clipboard()->setText(link->text());
+			copy->setText("Скопировано");
+			QTimer::singleShot(1500, copy, [copy]() { copy->setText("Копировать"); });
+		});
+		d.AddHeader(box, [link, source]() {
+			const QString l = GuestLink(source);
+			link->setText(l.isEmpty() ? QString("Укажите Stream ID ниже") : l);
+		});
 	}
 
 	/* A device may get or lose sound after its settings change. */
@@ -717,7 +793,7 @@ private:
 					SaveInputs();
 				});
 			}
-			grid_->addWidget(t, n / columns_, n % columns_);
+			grid_->addWidget(t, n / columns_, n % columns_, Qt::AlignLeft | Qt::AlignTop);
 			tiles_.push_back(t);
 			tileInput_.push_back(i);
 			n++;
@@ -814,6 +890,8 @@ private:
 		}
 		if (in.type != "clip" && in.type != "image") {
 			PropertiesDialog pd(in.source, QString("Свойства — %1").arg(in.name), this);
+			if (in.type == "call")
+				AddCallHeader(pd, in.source);
 			if (pd.exec() == QDialog::Accepted) {
 				RefreshAudio(index);
 				SaveInputs();
