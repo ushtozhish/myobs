@@ -1036,6 +1036,14 @@ void TestClipChaos()
 	std::vector<int> seen;
 	int empty = 0, foreign = 0, backwards = 0;
 	int lastFrame[4] = {-1, -1, -1, -1};
+	/* the code of a clip's first frame: the pattern counter when the recording began (not 0) */
+	int firstCode[4] = {0x1000, 0x1000, 0x1000, 0x1000};
+	for (int c : codes) {
+		const int id = c >> 12;
+		if (id >= 1 && id <= 3)
+			firstCode[id] = std::min(firstCode[id], c & 0xFFF);
+	}
+	int reported = 0;
 	size_t j = 0;
 	for (int c : codes) {
 		const int id = c >> 12, fr = c & 0xFFF;
@@ -1053,9 +1061,15 @@ void TestClipChaos()
 			else
 				j = k + 1;
 		}
-		/* within a clip the frame number only goes forward (a loop restarts near 0) */
-		if (lastFrame[id] >= 0 && fr < lastFrame[id] && fr > 15)
-			backwards++;
+		/* within a clip the frame number only goes forward (a loop restarts near its first frame) */
+		if (lastFrame[id] >= 0 && fr < lastFrame[id]) {
+			const bool wrap = fr <= firstCode[id] + 15;
+			if (!wrap)
+				backwards++;
+			if (reported++ < 12)
+				std::printf("  clip %d frame %d -> %d (first frame %d): %s\n", id, lastFrame[id], fr, firstCode[id],
+					    wrap ? "loop" : "BACK");
+		}
 		lastFrame[id] = fr;
 	}
 	std::printf("  [clip chaos] frames %zu, on-air changes %zu, seen %zu, foreign %d, empty %d, blended %d, "
