@@ -39,6 +39,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QShortcut>
 #include <QSpinBox>
 #include <QTabWidget>
@@ -200,7 +201,7 @@ inline QLabel *Note(const QString &text, QWidget *parent)
 inline void Narrow(QComboBox *c)
 {
 	c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-	c->setMinimumContentsLength(18);
+	c->setMinimumContentsLength(14);
 	c->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 }
 
@@ -212,6 +213,8 @@ inline QWidget *Page(QWidget *content, QWidget *parent)
 	scroll->setFrameShape(QFrame::NoFrame);
 	scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	scroll->setWidget(content);
+	/* the window grows to the page's narrowest layout: nothing is cut on the right */
+	scroll->setMinimumWidth(content->minimumSizeHint().width() + scroll->verticalScrollBar()->sizeHint().width() + 4);
 	return scroll;
 }
 
@@ -473,10 +476,11 @@ private:
 			QDir().mkpath(folder_->text());
 			QDesktopServices::openUrl(QUrl::fromLocalFile(folder_->text()));
 		});
-		fl->addWidget(folder_, 1);
 		fl->addWidget(browse);
 		fl->addWidget(open);
-		f->addRow("Папка записей", folderHost);
+		fl->addStretch(1);
+		f->addRow("Папка записей", folder_);
+		f->addRow("", folderHost);
 
 		pattern_ = new QLineEdit(s.value("record/pattern", appcfg::DefaultPattern()).toString(), w);
 		f->addRow("Имя файла", pattern_);
@@ -534,7 +538,8 @@ private:
 		quality_ = new QSpinBox(w);
 		quality_->setRange(1, 51);
 		quality_->setValue(s.value("record/quality", 20).toInt());
-		f->addRow("Качество CQP / CRF (меньше — лучше)", quality_);
+		quality_->setToolTip("Для CQP: меньше число — лучше качество и больше файл");
+		f->addRow("Качество CQP", quality_);
 
 		keyint_ = new QSpinBox(w);
 		keyint_->setRange(1, 600);
