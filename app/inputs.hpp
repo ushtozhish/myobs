@@ -248,8 +248,13 @@ public:
 
 	void SetText(const QString &type, const QString &name, const QColor &tabColor)
 	{
-		number_->setText(QString("%1  ·  %2").arg(index_ + 1).arg(type));
-		name_->setText(fontMetrics().elidedText(name, Qt::ElideMiddle, kThumbW));
+		/* each label's own font (style sheet sizes): the text never runs past the card */
+		number_->ensurePolished();
+		name_->ensurePolished();
+		number_->setText(number_->fontMetrics().elidedText(QString("%1  ·  %2").arg(index_ + 1).arg(type),
+								 Qt::ElideRight, kThumbW));
+		name_->setText(name_->fontMetrics().elidedText(name, Qt::ElideMiddle, kThumbW));
+		name_->setToolTip(name);
 		tabColor_ = tabColor;
 	}
 
@@ -324,6 +329,99 @@ private:
 	const char *state_ = "";
 };
 
+/* ---- a row of widgets that wraps onto further rows when there is no room (Qt's flow layout) ---- */
+
+class FlowLayout : public QLayout {
+public:
+	FlowLayout(QWidget *parent, int spacing) : QLayout(parent), spacing_(spacing)
+	{
+		setContentsMargins(0, 0, 0, 0);
+	}
+	~FlowLayout() override
+	{
+		while (QLayoutItem *item = takeAt(0))
+			delete item;
+	}
+	/* an empty gap between groups of buttons */
+	void addSpacing(int w)
+	{
+		auto *gap = new QWidget(parentWidget());
+		gap->setObjectName("flowGap");
+		gap->setFixedSize(w, 1);
+		addWidget(gap);
+	}
+	void addItem(QLayoutItem *item) override { items_.push_back(item); }
+	int count() const override { return (int)items_.size(); }
+	QLayoutItem *itemAt(int i) const override { return i >= 0 && i < count() ? items_[i] : nullptr; }
+	QLayoutItem *takeAt(int i) override
+	{
+		if (i < 0 || i >= count())
+			return nullptr;
+		QLayoutItem *item = items_[i];
+		items_.erase(items_.begin() + i);
+		return item;
+	}
+	Qt::Orientations expandingDirections() const override { return {}; }
+	bool hasHeightForWidth() const override { return true; }
+	int heightForWidth(int w) const override { return Arrange(QRect(0, 0, w, 0), false); }
+	void setGeometry(const QRect &r) override
+	{
+		QLayout::setGeometry(r);
+		Arrange(r, true);
+	}
+	QSize sizeHint() const override { return minimumSize(); }
+	QSize minimumSize() const override
+	{
+		QSize s;
+		for (QLayoutItem *item : items_)
+			s = s.expandedTo(item->minimumSize());
+		const QMargins m = contentsMargins();
+		return s + QSize(m.left() + m.right(), m.top() + m.bottom());
+	}
+
+private:
+	int Arrange(const QRect &r, bool apply) const
+	{
+		const QMargins m = contentsMargins();
+		const QRect area = r.adjusted(m.left(), m.top(), -m.right(), -m.bottom());
+		int x = area.x(), y = area.y(), rowH = 0;
+		/* a row is centred vertically on its tallest item */
+		std::vector<std::pair<QLayoutItem *, QPoint>> row;
+		auto flush = [&]() {
+			for (auto &it : row) {
+				const QSize sz = it.first->sizeHint();
+				if (apply)
+					it.first->setGeometry(QRect(QPoint(it.second.x(), it.second.y() + (rowH - sz.height()) / 2), sz));
+			}
+			row.clear();
+		};
+		for (QLayoutItem *item : items_) {
+			if (item->isEmpty())
+				continue;
+			const bool gap = item->widget() && item->widget()->objectName() == "flowGap";
+			if (gap && x == area.x())
+				continue; /* no gap at the start of a row */
+			const QSize sz = item->sizeHint();
+			if (x > area.x() && x + sz.width() > area.right() + 1) {
+				if (gap)
+					continue; /* nor at the end of one */
+				flush();
+				x = area.x();
+				y += rowH + spacing_;
+				rowH = 0;
+			}
+			row.push_back({item, QPoint(x, y)});
+			x += sz.width() + spacing_;
+			rowH = std::max(rowH, sz.height());
+		}
+		flush();
+		return y + rowH - r.y() + m.bottom();
+	}
+
+	std::vector<QLayoutItem *> items_;
+	int spacing_;
+};
+
 /* ---- panel ---- */
 
 class InputsPanel : public QWidget {
@@ -334,8 +432,9 @@ public:
 		root->setContentsMargins(0, 0, 0, 0);
 		root->setSpacing(6);
 
-		auto *bar = new QHBoxLayout();
-		bar->setSpacing(6);
+		/* the buttons flow onto a second row in a narrow window: never cut off */
+		auto *barHost = new QWidget(this);
+		auto *bar = new FlowLayout(barHost, 6);
 		auto *cut = new QPushButton("CUT", this);
 		cut->setObjectName("cut");
 		auto *fade = new QPushButton("FADE", this);
@@ -394,11 +493,10 @@ public:
 		connect(recordBtn_, &QPushButton::toggled, this, [this](bool on) { ToggleRecord(on); });
 		connect(recordBtn_, &QPushButton::customContextMenuRequested, this, [this]() { RecordMenu(); });
 		bar->addWidget(recordBtn_);
-		bar->addStretch();
 		status_ = new QLabel(this);
 		status_->setObjectName("switchStatus");
 		bar->addWidget(status_);
-		root->addLayout(bar);
+		root->addWidget(barHost);
 
 		tabs_ = new QTabBar(this);
 		tabs_->setObjectName("inputTabs");
@@ -688,9 +786,19 @@ private:
 		const QString room = QString::fromUtf8(obs_data_get_string(s, "room_id")).trimmed();
 		if (!room.isEmpty())
 			link += "&room=" + QUrl::toPercentEncoding(room);
-		const QString pw = QString::fromUtf8(obs_data_get_string(s, "password"));
+		/* same parameters the plugin itself puts into a push link (vdoninja-publish-settings.cpp) */
+		const QString pw = QString::fromUtf8(obs_data_get_string(s, "password")).trimmed();
 		if (!pw.isEmpty())
 			link += "&password=" + QUrl::toPercentEncoding(pw);
+		const QString salt = QString::fromUtf8(obs_data_get_string(s, "salt")).trimmed();
+		if (!salt.isEmpty() && salt != "vdo.ninja")
+			link += "&salt=" + QUrl::toPercentEncoding(salt);
+		QString wss = QString::fromUtf8(obs_data_get_string(s, "wss_host")).trimmed();
+		QString wssNorm = wss.toLower();
+		if (wssNorm.endsWith('/'))
+			wssNorm.chop(1);
+		if (!wss.isEmpty() && wssNorm != "wss://wss.vdo.ninja" && wssNorm != "wss://wss.vdo.ninja:443")
+			link += "&wss2=" + QUrl::toPercentEncoding(wss);
 		return link;
 	}
 

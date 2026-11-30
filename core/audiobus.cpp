@@ -314,7 +314,7 @@ float AudioBus::MixGain(obs_source_t *input) const
 {
 	std::lock_guard<std::mutex> lock(mutex_);
 	const Input *in = Find(input);
-	return in ? in->gain * in->autoGain : 0.0f;
+	return in ? in->gain * in->autoGain : 1.0f; /* not in the router: the meter shows the raw level */
 }
 
 void AudioBus::SetPicture(obs_source_t *program, obs_source_t *incoming, uint32_t rampMs)
