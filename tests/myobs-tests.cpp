@@ -1089,6 +1089,76 @@ void TestClipChaos()
 	Check(g_maxStep.load() < 0.05f, what);
 }
 
+/* Loop and replay of a clip as the operator uses it: an MP4 (the usual file), on air.
+ * loop on: the clip time wraps; loop off: it ends, then rewinding to 0 and going on air again plays. */
+void TestClipLoop()
+{
+	if (!obs_source_get_display_name("myobs_clip"))
+		return;
+	char *dir = os_get_executable_path_ptr("");
+	const std::string file = std::string(dir ? dir : "") + "loop-clip.mp4";
+	bfree(dir);
+	if (!MakeClip(file, 4, 0.2, 2)) {
+		Check(false, "clip loop: test clip (mp4) recorded");
+		return;
+	}
+	for (int mode = 0; mode < 3; mode++) {
+		obs_data_t *s = obs_data_create();
+		obs_data_set_string(s, "file", file.c_str());
+		obs_data_set_bool(s, "loop", true);
+		obs_data_set_int(s, "offair", mode);
+		obs_source_t *clip = obs_source_create_private("myobs_clip", "Loop clip", s);
+		obs_data_release(s);
+		obs_source_t *other = MakeSoundInput(5, 0.0);
+		{
+			myobs::Switcher sw;
+			const int a = sw.AddInput(clip, "clip");
+			const int b = sw.AddInput(other, "other");
+			std::this_thread::sleep_for(std::chrono::milliseconds(800));
+			sw.SetPreview(a);
+			sw.Cut();
+			const int64_t dur = obs_source_media_get_duration(clip);
+			int64_t last = -1, wraps = 0, maxT = 0;
+			for (int i = 0; i < 100; i++) { /* 5 s */
+				std::this_thread::sleep_for(std::chrono::milliseconds(50));
+				const int64_t t = obs_source_media_get_time(clip);
+				if (last >= 0 && t + 500 < last)
+					wraps++;
+				maxT = std::max(maxT, t);
+				last = t;
+			}
+			std::printf("  clip loop (mode %d): duration %lld ms, wraps %lld, max time %lld, state %d\n", mode,
+				    (long long)dur, (long long)wraps, (long long)maxT, (int)obs_source_media_get_state(clip));
+			Check(wraps >= 1 && maxT <= dur + 100, "clip loop (off-air mode " + std::to_string(mode) +
+								       "): «Повтор» starts the clip again");
+
+			/* loop off: plays to the end, stays; rewind to 0, off air and back on air: plays */
+			OBSDataAutoRelease cur = obs_source_get_settings(clip);
+			obs_data_set_bool(cur, "loop", false);
+			obs_source_update(clip, cur);
+			std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+			const bool ended = obs_source_media_get_state(clip) == OBS_MEDIA_STATE_ENDED;
+			obs_source_media_set_time(clip, 0);
+			sw.SetPreview(b);
+			sw.Cut();
+			std::this_thread::sleep_for(std::chrono::milliseconds(300));
+			sw.SetPreview(a);
+			sw.Cut();
+			std::this_thread::sleep_for(std::chrono::milliseconds(200));
+			const int64_t t0 = obs_source_media_get_time(clip);
+			std::this_thread::sleep_for(std::chrono::milliseconds(700));
+			const int64_t t1 = obs_source_media_get_time(clip);
+			std::printf("  clip replay (mode %d): ended %d, time %lld -> %lld, state %d\n", mode, ended ? 1 : 0,
+				    (long long)t0, (long long)t1, (int)obs_source_media_get_state(clip));
+			Check(ended, "clip end (mode " + std::to_string(mode) + "): without «Повтор» the clip ends");
+			Check(t1 > t0 + 300, "clip replay (mode " + std::to_string(mode) +
+						     "): rewound to the start and put on air again, the clip plays");
+		}
+		obs_source_release(other);
+		obs_source_release(clip);
+	}
+}
+
 void TestRemoveInput()
 {
 	obs_source_t *in[3] = {MakeInput(1), MakeInput(2), MakeInput(3)};
@@ -1169,6 +1239,7 @@ int main()
 		TestTriggers();
 		TestScreens();
 		TestRecording();
+		TestClipLoop();
 		TestClipChaos();
 	} else {
 		Check(false, "engine start");
