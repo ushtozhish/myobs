@@ -19,7 +19,8 @@ foreach ($patch in Get-ChildItem (Join-Path $root 'engine/patches/*.patch') | So
     if ($LASTEXITCODE) { throw "patch $($patch.Name) does not apply" }
 }
 
-cmake --preset windows-x64 `
+# the newer runner compiler warns in the engine's own code: warnings must not stop the engine build
+cmake --preset windows-x64 --compile-no-warning-as-error `
     -DENABLE_FRONTEND=OFF -DENABLE_BROWSER=OFF -DENABLE_WEBSOCKET=OFF -DENABLE_SCRIPTING=OFF `
     -DENABLE_AJA=OFF -DENABLE_VLC=OFF
 if ($LASTEXITCODE) { throw 'engine configure failed' }
