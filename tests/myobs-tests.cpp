@@ -1133,9 +1133,10 @@ void TestClipLoop()
 								       "): «Повтор» starts the clip again");
 
 			/* loop off: plays to the end, stays; rewind to 0, off air and back on air: plays */
-			OBSDataAutoRelease cur = obs_source_get_settings(clip);
+			obs_data_t *cur = obs_source_get_settings(clip);
 			obs_data_set_bool(cur, "loop", false);
 			obs_source_update(clip, cur);
+			obs_data_release(cur);
 			std::this_thread::sleep_for(std::chrono::milliseconds(3000));
 			const bool ended = obs_source_media_get_state(clip) == OBS_MEDIA_STATE_ENDED;
 			obs_source_media_set_time(clip, 0);
