@@ -186,7 +186,8 @@ private:
 class InputTile : public QFrame {
 public:
 	static constexpr int kThumbW = 208, kThumbH = 117;
-	static constexpr int kTileW = kThumbW + 52; /* every card the same width, also when alone */
+	/* every card the same width, also when alone: border 2+2, margins 4+4, thumbnail, gap 4, meter 8 */
+	static constexpr int kTileW = kThumbW + 26;
 
 	InputTile(int index, obs_source_t *scene, bool hasAudio, QWidget *parent)
 		: QFrame(parent),
@@ -496,6 +497,8 @@ public:
 		bar->addWidget(recordBtn_);
 		status_ = new QLabel(this);
 		status_->setObjectName("switchStatus");
+		/* room for its longest text up front: the row does not jump when a transition starts */
+		status_->setMinimumWidth(status_->fontMetrics().horizontalAdvance("в очереди: 000") + 8);
 		bar->addWidget(status_);
 		root->addWidget(barHost);
 
