@@ -395,9 +395,13 @@ public:
 		{
 			std::lock_guard<std::mutex> lock(play_);
 			offair_ = offair;
+			/* «Повтор» switched on for a clip that has already ended: it starts again */
+			if (loop && ended_) {
+				ended_ = false;
+				clipTime_ = 0.0;
+			}
 			loop_ = loop;
-			if (offair_ == 2 && !obs_source_active(source_))
-				playing_ = true;
+			Resolve();
 		}
 		if (path != path_) {
 			Close();
@@ -411,24 +415,30 @@ public:
 	void Activate()
 	{
 		std::lock_guard<std::mutex> lock(play_);
-		/* On air a clip plays, unless the operator paused it himself or it has ended. */
-		if (offair_ == 0 && !userPaused_ && !ended_)
-			playing_ = true;
+		onAir_ = true;
 		if (offair_ == 1) {
-			playing_ = true; /* clip time is already 0 and frame 0 is on screen */
+			/* clip time is already 0 and frame 0 is on screen */
+			clipTime_ = 0.0;
+			userPaused_ = false;
+			ended_ = false;
+		} else if (ended_) {
+			/* a clip that has ended plays again from the start when it goes on air again */
+			clipTime_ = 0.0;
 			ended_ = false;
 		}
+		/* on air a clip plays, unless the operator paused it himself */
+		Resolve();
 	}
 
 	void Deactivate()
 	{
 		std::lock_guard<std::mutex> lock(play_);
-		if (offair_ == 0) {
-			playing_ = false; /* frozen on the last shown frame */
-		} else if (offair_ == 1) {
-			playing_ = false;
+		onAir_ = false;
+		if (offair_ == 1) {
 			clipTime_ = 0.0; /* cue: the next ticks put frame 0 on screen */
+			ended_ = false;
 		}
+		Resolve(); /* 0: frozen on the last shown frame; 1: waits on frame 0; 2: plays on */
 	}
 
 	/* ---- every video frame (graphics thread) ---- */
@@ -695,6 +705,8 @@ public:
 
 	/* ---- media controls (UI) ---- */
 
+	/* Off air only the "never stop" mode plays: play, restart and seek on a clip off air cue
+	 * it, and it plays once it is on air (before, it ran off air and could end there). */
 	void PlayPause(bool pause)
 	{
 		std::lock_guard<std::mutex> lock(play_);
@@ -702,25 +714,26 @@ public:
 			clipTime_ = 0.0;
 			ended_ = false;
 		}
-		playing_ = !pause;
 		userPaused_ = pause;
+		Resolve();
 	}
 
 	void Restart()
 	{
 		std::lock_guard<std::mutex> lock(play_);
 		clipTime_ = 0.0;
-		playing_ = true;
 		userPaused_ = false;
 		ended_ = false;
+		Resolve();
 	}
 
 	void Stop()
 	{
 		std::lock_guard<std::mutex> lock(play_);
 		clipTime_ = 0.0;
-		playing_ = false;
+		userPaused_ = true;
 		ended_ = false;
+		Resolve();
 	}
 
 	int64_t TimeMs()
@@ -733,7 +746,9 @@ public:
 	{
 		std::lock_guard<std::mutex> lock(play_);
 		clipTime_ = std::max(0.0, ms / 1000.0);
+		/* rewinding an ended clip cues it again: on air it plays on from there */
 		ended_ = false;
+		Resolve();
 	}
 
 	int64_t DurationMs() const
@@ -741,6 +756,9 @@ public:
 		const double fps = fps_.load();
 		return fps > 0.0 ? (int64_t)(count_.load() * 1000.0 / fps) : 0;
 	}
+
+	/* Whether the clip time runs. Called under play_. */
+	void Resolve() { playing_ = !userPaused_ && !ended_ && (onAir_ || offair_ == 2); }
 
 	obs_media_state State()
 	{
@@ -863,8 +881,10 @@ private:
 
 	void Seek(int64_t idx)
 	{
-		const int64_t ts = start_ + av_rescale_q(idx, av_inv_q(rate_), timeBase_);
-		av_seek_frame(fmt_, stream_, ts, AVSEEK_FLAG_BACKWARD);
+		const int64_t ts = start_ + av_rescale_q(std::max<int64_t>(idx, 0), av_inv_q(rate_), timeBase_);
+		/* no key frame at or before ts (the very start of some files): the first one after it */
+		if (av_seek_frame(fmt_, stream_, ts, AVSEEK_FLAG_BACKWARD) < 0 && av_seek_frame(fmt_, stream_, ts, 0) < 0)
+			blog(LOG_WARNING, "[MyOBS Clip] seek to frame %lld failed", (long long)idx);
 		avcodec_flush_buffers(ctx_);
 		eof_ = false;
 		draining_ = false;
@@ -1003,6 +1023,8 @@ private:
 			return;
 		}
 		int64_t next = -1; /* index the decoder will produce next without a seek */
+		int64_t seekFor = -1, backoff = 0; /* a seek that landed past its frame starts earlier */
+		bool justSought = false;
 		for (;;) {
 			int64_t target = 0;
 			{
@@ -1018,7 +1040,11 @@ private:
 
 			/* Sequential decoding unless the target is behind or far ahead (one GOP or more). */
 			if (next < 0 || target < next || target > next + 12) {
-				Seek(target);
+				if (target != seekFor)
+					backoff = 0;
+				Seek(target - backoff);
+				seekFor = target;
+				justSought = true;
 				next = -1;
 			}
 
@@ -1043,12 +1069,23 @@ private:
 			next = idx + 1;
 			lastIndex_ = std::max(lastIndex_, idx);
 			decoded_++;
+			const bool first = justSought;
+			justSought = false;
 			std::lock_guard<std::mutex> lock(cache_);
 			if (!frames_.count(idx) && InWindow(idx)) {
 				frames_[idx] = f;
 				failed_.erase(idx);
 			} else {
 				av_frame_free(&f);
+			}
+			/* The decoder went past the wanted frame without producing it. Right after a seek:
+			 * the seek landed behind it, start earlier. Otherwise the file has no frame with
+			 * this number (uneven time stamps): never wait for it again. */
+			if (idx > target && !frames_.count(target)) {
+				if (first && backoff < 64)
+					backoff = backoff * 2 + (idx - target) + 1;
+				else
+					failed_.insert(target);
 			}
 		}
 		CloseFile();
@@ -1108,6 +1145,7 @@ private:
 	bool playing_ = false;
 	bool userPaused_ = false;
 	bool ended_ = false;
+	bool onAir_ = false;
 	int offair_ = 0;
 	std::atomic<bool> loop_{false};
 
