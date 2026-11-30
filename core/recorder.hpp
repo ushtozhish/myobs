@@ -3,13 +3,16 @@
 // Video: H.264, 4:2:0, a key frame every 10 frames, no B-frames, constant 40 Mbit/s - instant
 // seeking in editing, hardware decoding everywhere. NVIDIA NVENC when present, x264 otherwise.
 // Sound: track 1 = bus «Мастер-стрим», tracks 2.. = buses A, B (as chosen), AAC 320 kbit/s.
-// Container: MKV by default (a recording cut by a crash stays readable).
+// Container: MKV by default (a recording cut by a crash stays readable); the file extension
+// chooses it (.mkv, .mp4, .mov). Encoder, rate control, preset, audio bitrate: RecordSettings.
 #pragma once
 
 #include <obs.h>
 
 #include <atomic>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace myobs {
 
@@ -19,7 +22,25 @@ struct RecordSettings {
 	uint32_t keyframeEvery = 10; // frames
 	uint32_t audioTracks = 0x1;  // bit per bus: bit 0 Мастер-стрим, bit 1 A, bit 2 B
 	bool preferNvenc = true;
+	/* Settings window («Настройки» → «Запись»); the defaults are the working codec above. */
+	std::string videoEncoder;          // encoder id (obs_nvenc_h264_tex, obs_x264, ...); empty = automatic
+	std::string rateControl = "CBR";   // CBR, VBR, CQP (x264: CQP = CRF)
+	uint32_t quality = 20;             // CQP / CRF value
+	std::string preset;                // encoder preset; empty = the encoder's working default
+	uint32_t audioKbps = 320;
 };
+
+/* Video encoders known to the recorder, in the order they are offered. */
+struct EncoderInfo {
+	const char *id;
+	const char *name;
+	const char *family; // "nvenc", "amf", "qsv", "x264"
+};
+const EncoderInfo *KnownEncoders(size_t &count);
+bool EncoderRegistered(const char *encoderId);
+const EncoderInfo *FindEncoder(const std::string &id); // nullptr: unknown
+/* presets of an encoder family: (value, title), the first one is the working default */
+std::vector<std::pair<std::string, std::string>> EncoderPresets(const std::string &family);
 
 class Recorder {
 public:

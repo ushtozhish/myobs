@@ -18,6 +18,7 @@
 #include "switcher.hpp"
 #include "thumbs.hpp"
 #include "recorder.hpp"
+#include "appconfig.hpp"
 #include "screens.hpp"
 
 #include <QDateTime>
@@ -487,8 +488,8 @@ public:
 		recordBtn_ = new QPushButton("● Запись", this);
 		recordBtn_->setObjectName("record");
 		recordBtn_->setCheckable(true);
-		recordBtn_->setToolTip("Запись эфира в рабочем кодеке (H.264, ключевой кадр каждые 10 кадров, без B-кадров).\n"
-				       "Правая кнопка — дорожки звука и папка.");
+		recordBtn_->setToolTip("Запись эфира. Кодек, папка, дорожки: Файл → Настройки → Запись.\n"
+				       "Правая кнопка — дорожки звука, папка и настройки записи.");
 		recordBtn_->setContextMenuPolicy(Qt::CustomContextMenu);
 		connect(recordBtn_, &QPushButton::toggled, this, [this](bool on) { ToggleRecord(on); });
 		connect(recordBtn_, &QPushButton::customContextMenuRequested, this, [this]() { RecordMenu(); });
@@ -576,6 +577,12 @@ public:
 		const size_t pending = sw_->PendingRequests();
 		status_->setText(sw_->Transitioning() ? "переход…" : pending ? QString("в очереди: %1").arg(pending) : "");
 	}
+
+	/* menu and hot keys (settings.hpp) */
+	void ToggleRecording() { recordBtn_->toggle(); }
+	bool Recording() const { return recorder_.Active(); }
+	void ScreensOff() { screens_->AllOff(); }
+	std::function<void()> onRecordSettings;
 
 	/* Demo / screenshots: tile thumbnail widgets with their scenes; select a tab by name. */
 	std::vector<std::pair<QWidget *, obs_source_t *>> ThumbTargets() const
@@ -1066,8 +1073,7 @@ private:
 
 	static QString RecordFolder()
 	{
-		const QString def = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) + "/MyOBS";
-		return QSettings().value("record/folder", def).toString();
+		return appcfg::RecordFolder();
 	}
 
 	void ToggleRecord(bool on)
@@ -1077,12 +1083,7 @@ private:
 			recordBtn_->setText("● Запись");
 			return;
 		}
-		QDir().mkpath(RecordFolder());
-		myobs::RecordSettings rs;
-		rs.path = (RecordFolder() + "/MyOBS_" + QDateTime::currentDateTime().toString("yyyy-MM-dd_HH-mm-ss") +
-			   ".mkv")
-				  .toStdString();
-		rs.audioTracks = (uint32_t)QSettings().value("record/tracks", 1).toInt();
+		const myobs::RecordSettings rs = appcfg::LoadRecord(); /* Файл → Настройки → Запись */
 		if (!recorder_.Start(rs)) {
 			QMessageBox::warning(this, "MyOBS",
 					     QString("Запись не началась: %1").arg(QString::fromStdString(recorder_.Error())));
@@ -1108,7 +1109,13 @@ private:
 		menu.addSeparator();
 		QAction *folder = menu.addAction("Папка записей: " + RecordFolder());
 		QAction *open = menu.addAction("Открыть папку");
+		menu.addSeparator();
+		QAction *all = menu.addAction("Все настройки записи…");
 		QAction *chosen = menu.exec(QCursor::pos());
+		if (chosen == all && onRecordSettings) {
+			onRecordSettings();
+			return;
+		}
 		if (!chosen)
 			return;
 		for (int b = 0; b < 3; b++)

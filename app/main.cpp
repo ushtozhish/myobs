@@ -15,6 +15,7 @@
 #include "switcher.hpp"
 #include "inputs.hpp"
 #include "demo.hpp"
+#include "settings.hpp"
 
 #include <QApplication>
 #include <QDateTime>
@@ -26,6 +27,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
+#include <QProcess>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
@@ -143,6 +145,8 @@ public:
 		inputs_ = new InputsPanel(switcher_.get(), this);
 		root->addWidget(inputs_, 4);
 
+		SetupMenuAndHotkeys(root);
+
 		auto *timer = new QTimer(this);
 		connect(timer, &QTimer::timeout, this, [this]() { Tick(); });
 		timer->start(500);
@@ -183,10 +187,73 @@ public:
 			switcher_->SetPreview(2);
 		});
 		QTimer::singleShot(7000, this, [shot]() { shot("3_tab_cameras.png"); });
-		QTimer::singleShot(7500, this, []() { QApplication::quit(); });
+		QTimer::singleShot(7500, this, [this, dir]() {
+			/* the settings window, three pages */
+			appsettings::SettingsDialog d(this, hooks_, hotkeys_);
+			d.resize(720, 640);
+			d.show();
+			QApplication::processEvents();
+			d.grab().save(dir + "/4_settings_video.png");
+			d.ShowTab(appsettings::SettingsDialog::TabRecord);
+			QApplication::processEvents();
+			d.grab().save(dir + "/5_settings_record.png");
+			d.ShowTab(appsettings::SettingsDialog::TabHotkeys);
+			QApplication::processEvents();
+			d.grab().save(dir + "/6_settings_hotkeys.png");
+			blog(LOG_INFO, "demo screenshot settings");
+			d.close();
+		});
+		QTimer::singleShot(8000, this, []() { QApplication::quit(); });
 	}
 
 private:
+	/* menu bar «Файл / Эфир / Справка» and the hot keys (settings.hpp) */
+	void SetupMenuAndHotkeys(QVBoxLayout *root)
+	{
+		setFocusPolicy(Qt::ClickFocus); /* a click on a tile takes the focus out of a text field */
+		hooks_.cut = [this]() { switcher_->Cut(); };
+		hooks_.fade = [this]() { switcher_->Fade((uint32_t)QSettings().value("switcher/fadeMs", 500).toInt()); };
+		hooks_.toggleRecord = [this]() { inputs_->ToggleRecording(); };
+		hooks_.recording = [this]() { return inputs_->Recording(); };
+		hooks_.screensOff = [this]() { inputs_->ScreensOff(); };
+		hooks_.previewInput = [this](int i) {
+			if (i >= 0 && i < switcher_->InputCount())
+				switcher_->SetPreview(i);
+		};
+		hooks_.programInput = [this](int i) {
+			if (i >= 0 && i < switcher_->InputCount()) {
+				switcher_->SetPreview(i);
+				switcher_->Cut();
+			}
+		};
+		hooks_.quit = [this]() {
+			close();
+			QApplication::quit();
+		};
+		hooks_.restart = [this]() {
+			appcfg::RestartRequested() = true;
+			close();
+			QApplication::quit();
+		};
+		hooks_.hotkeysChanged = [this]() {
+			if (hotkeys_)
+				hotkeys_->Reload();
+			if (menu_)
+				menu_->UpdateTexts();
+		};
+		hotkeys_ = new appsettings::HotkeyManager(this, hooks_);
+		menu_ = new appsettings::MainMenu(this, hooks_, [this](int tab) { OpenSettings(tab); });
+		root->setMenuBar(menu_->Bar());
+		inputs_->onRecordSettings = [this]() { OpenSettings(appsettings::SettingsDialog::TabRecord); };
+	}
+
+	void OpenSettings(int tab)
+	{
+		appsettings::SettingsDialog d(this, hooks_, hotkeys_);
+		d.ShowTab(tab);
+		d.exec();
+	}
+
 	void RefreshSwitch()
 	{
 		inputs_->Refresh();
@@ -276,6 +343,9 @@ private:
 	std::vector<AspectHolder *> holders_;
 	uint32_t lastLagged_ = 0;
 	uint32_t lastSkipped_ = 0;
+	appsettings::Hooks hooks_;
+	appsettings::HotkeyManager *hotkeys_ = nullptr;
+	appsettings::MainMenu *menu_ = nullptr;
 };
 
 } // namespace
@@ -307,12 +377,14 @@ int main(int argc, char *argv[])
 #endif
 
 
+	/* project format and sample rate: Файл → Настройки (applied at start) */
+	const appcfg::VideoFormat format = appcfg::LoadVideo();
 	obs_video_info ovi = {};
 	ovi.graphics_module = "libobs-d3d11";
-	ovi.fps_num = (uint32_t)settings.value("video/fps", 50).toUInt();
-	ovi.fps_den = 1;
-	ovi.base_width = ovi.output_width = (uint32_t)settings.value("video/width", 1920).toUInt();
-	ovi.base_height = ovi.output_height = (uint32_t)settings.value("video/height", 1080).toUInt();
+	ovi.fps_num = format.fpsNum;
+	ovi.fps_den = format.fpsDen;
+	ovi.base_width = ovi.output_width = format.width;
+	ovi.base_height = ovi.output_height = format.height;
 	ovi.output_format = VIDEO_FORMAT_NV12;
 	ovi.adapter = adapter;
 	ovi.gpu_conversion = true;
@@ -326,7 +398,7 @@ int main(int argc, char *argv[])
 		return 1;
 	}
 	obs_audio_info ai = {};
-	ai.samples_per_sec = 48000;
+	ai.samples_per_sec = appcfg::LoadSampleRate();
 	ai.speakers = SPEAKERS_STEREO;
 	obs_reset_audio(&ai);
 
@@ -347,5 +419,9 @@ int main(int argc, char *argv[])
 	obs_shutdown();
 	if (g_log)
 		std::fclose(g_log);
+	g_log = nullptr;
+	/* «Сохранить и перезапустить»: the new copy starts once this one has let go of the devices */
+	if (appcfg::RestartRequested())
+		QProcess::startDetached(QCoreApplication::applicationFilePath(), {});
 	return result;
 }

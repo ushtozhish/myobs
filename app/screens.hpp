@@ -101,6 +101,15 @@ public:
 		}
 	}
 
+	/* hot key «Выключить все экраны» */
+	void AllOff()
+	{
+		std::map<QString, std::pair<Kind, int>> chosen = chosen_;
+		for (auto &[id, c] : chosen)
+			if (c.first != Kind::Off)
+				Set(id, Kind::Off);
+	}
+
 	/* an input was removed: screens showing it go off, later indices move down */
 	void InputRemoved(int index)
 	{
