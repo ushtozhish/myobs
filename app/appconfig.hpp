@@ -135,6 +135,7 @@ inline const std::vector<HotkeyDef> &Hotkeys()
 		l.push_back({"cut", "CUT — Preview в эфир", QKeySequence(Qt::Key_Space)});
 		l.push_back({"fade", "FADE — Preview в эфир переходом", QKeySequence(Qt::Key_Return)});
 		l.push_back({"record", "Запись старт / стоп", QKeySequence(Qt::CTRL | Qt::Key_R)});
+		l.push_back({"stream", "Стрим старт / стоп (все платформы)", QKeySequence()});
 		l.push_back({"screensOff", "Выключить все экраны (вывод во весь экран)", QKeySequence(Qt::Key_Escape)});
 		for (int i = 1; i <= 9; i++)
 			l.push_back({QString("preview%1").arg(i), QString("Вход %1 в Preview").arg(i),

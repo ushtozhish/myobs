@@ -9,7 +9,9 @@
  *
  * In the project: video format, sound (sample rate, routing, devices), recording, switcher, inputs
  * and tabs, triggers, screens, overlays, streaming, mixer. QSettings keeps only what belongs to
- * the computer: hot keys, render GPU, remote control (OSC), folders, recent projects.
+ * the computer: hot keys, render GPU, remote control (OSC), folders, recent projects, stream keys
+ * («streamKeys/<id>» - never in a project file that may be passed around). Calls keep their
+ * ducking and return settings in the input's settings (inputs/list), the return bus in mixer/busCalls.
  *
  * Every change is saved by itself a second later (and at exit); the program's own state (fader
  * positions) is looked at every 10 s. Groups that other parts of the

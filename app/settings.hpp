@@ -100,6 +100,7 @@ struct Hooks {
 	std::function<void()> cut, fade, toggleRecord, screensOff, quit;
 	std::function<void(int)> previewInput, programInput; // 0-based input
 	std::function<bool()> recording;
+	std::function<bool()> streaming; // any platform on
 	std::function<void()> restart;      // stop everything, start the program again
 	std::function<void()> hotkeysChanged;
 	std::function<void()> audioChanged; // Звук: the PFL monitoring device changed
@@ -180,6 +181,8 @@ private:
 			hooks_.toggleRecord();
 		else if (id == "screensOff" && hooks_.screensOff)
 			hooks_.screensOff();
+		else if (id == "stream")
+			myobs::Commands().Run("stream/toggle");
 		else if (id.startsWith("preview") && hooks_.previewInput)
 			hooks_.previewInput(id.mid(7).toInt() - 1);
 		else if (id.startsWith("program") && hooks_.programInput)
@@ -916,6 +919,8 @@ public:
 			if (hooks_.toggleRecord)
 				hooks_.toggleRecord();
 		});
+		stream_ = air->addAction("");
+		connect(stream_, &QAction::triggered, this, []() { myobs::Commands().Run("stream/toggle"); });
 		screens_ = air->addAction("");
 		connect(screens_, &QAction::triggered, this, [this]() {
 			if (hooks_.screensOff)
@@ -949,6 +954,8 @@ public:
 		fade_->setText(withKey("FADE", "fade"));
 		const bool rec = hooks_.recording && hooks_.recording();
 		record_->setText(withKey(rec ? "Запись: стоп" : "Запись: старт", "record"));
+		const bool live = hooks_.streaming && hooks_.streaming();
+		stream_->setText(withKey(live ? "Стрим: стоп (все платформы)" : "Стрим: старт (все платформы)", "stream"));
 		screens_->setText(withKey("Выключить все экраны", "screensOff"));
 	}
 
@@ -957,7 +964,7 @@ private:
 	Hooks hooks_;
 	std::function<void(int)> openSettings_;
 	QMenuBar *bar_ = nullptr;
-	QAction *cut_ = nullptr, *fade_ = nullptr, *record_ = nullptr, *screens_ = nullptr;
+	QAction *cut_ = nullptr, *fade_ = nullptr, *record_ = nullptr, *screens_ = nullptr, *stream_ = nullptr;
 };
 
 } // namespace appsettings

@@ -338,6 +338,7 @@ private:
 		hooks_.fade = []() { myobs::Commands().Run("fade"); };
 		hooks_.toggleRecord = []() { myobs::Commands().Run("record/toggle"); };
 		hooks_.recording = [this]() { return inputs_->Recording(); };
+		hooks_.streaming = [this]() { return inputs_->Streams() && inputs_->Streams()->AnyOn(); };
 		hooks_.screensOff = []() { myobs::Commands().Run("screens/off"); };
 		hooks_.previewInput = [](int i) { myobs::Commands().Run("preview", {i + 1}); };
 		hooks_.programInput = [](int i) { myobs::Commands().Run("program", {i + 1}); };
