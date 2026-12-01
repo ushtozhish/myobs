@@ -48,8 +48,10 @@ void TestProject()
 	const std::filesystem::path file = dir / std::filesystem::path(u8"Проект тест.myobs");
 	std::string err;
 	const bool saved = p.Save(file, &err);
-	Check(saved, "project: saved " + file.string() + " " + err);
-	Check(!std::filesystem::exists(file.string() + ".tmp"), "project: no temporary file left");
+	Check(saved, "project: saved to a file with a Cyrillic name " + err);
+	std::filesystem::path tmp = file; /* (path::string() throws on Windows for Cyrillic) */
+	tmp += ".tmp";
+	Check(!std::filesystem::exists(tmp), "project: no temporary file left");
 
 	myobs::ProjectData q;
 	const bool loaded = q.Load(file, &err);
@@ -73,6 +75,8 @@ void TestProject()
 	Check(myobs::JsonUnquote(q.Get("inputs/currentTab"), tab) && tab == "Камеры \"студия\"\\1\n",
 	      "project: text with quotes, backslash, newline and Cyrillic survives");
 
+	const bool again = q.Save(file, &err);
+	Check(again, "project: saved again over the existing file (autosave) " + err);
 	/* save again: identical file (stable order, no growth of indentation) */
 	const std::string a = p.ToJson(), b = q.ToJson();
 	Check(a == b, "project: saving a loaded project gives the same file");
