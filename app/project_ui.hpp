@@ -44,7 +44,7 @@ public:
 	{
 		setWindowTitle("Новый проект — MyOBS");
 		setObjectName("settingsDialog");
-		setStyleSheet(appsettings::kDialogStyle);
+		setStyleSheet(QString(appsettings::kDialogStyle) + "QDialog#settingsDialog QRadioButton { color: #d8dade; }");
 		auto *root = new QVBoxLayout(this);
 		auto *f = appsettings::Form(nullptr);
 		root->addLayout(f);
