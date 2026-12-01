@@ -40,6 +40,12 @@ jobs:
         shell: pwsh
         run: ./ci/run-tests.ps1
 
+      - name: Windows installer (Inno Setup) in MyOBS-Setup.zip
+        id: installer
+        continue-on-error: true
+        shell: pwsh
+        run: ./ci/build-installer.ps1
+
       - name: Demo screenshots
         continue-on-error: true
         shell: pwsh
@@ -86,8 +92,10 @@ jobs:
           $head = (git ls-remote origin refs/heads/main).Split()[0]
           if ($head -ne '${{ github.sha }}') { Write-Host "not the newest commit ($head), not publishing"; exit 0 }
           Compress-Archive -Path runtime/* -DestinationPath MyOBS-test-build.zip -Force
+          $files = @('MyOBS-test-build.zip')
+          if (Test-Path MyOBS-Setup.zip) { $files += 'MyOBS-Setup.zip' } else { Write-Host 'no installer this time' }
           gh release delete test-build --yes --cleanup-tag 2>$null
-          gh release create test-build MyOBS-test-build.zip --prerelease --target ${{ github.sha }} --title "MyOBS — тестовая сборка" --notes "Тестовая сборка с коммита ${{ github.sha }}. Распаковать zip, запустить bin/64bit/myobs.exe."
+          gh release create test-build @files --prerelease --target ${{ github.sha }} --title "MyOBS — тестовая сборка" --notes "Тестовая сборка с коммита ${{ github.sha }}. Установка: MyOBS-Setup.zip — распаковать и запустить MyOBS-Setup.exe (ярлык в меню «Пуск», удаление через «Приложения»). Без установки: MyOBS-test-build.zip — распаковать, запустить bin/64bit/myobs.exe."
 
       - name: Upload MyOBS
         if: always()

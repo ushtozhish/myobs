@@ -33,6 +33,7 @@
 #include <QTimer>
 #include <QFrame>
 #include "triggers_ui.hpp"
+#include "commands.hpp"
 
 #include <QGuiApplication>
 #include <QScreen>
@@ -446,10 +447,11 @@ public:
 		fadeMs_->setRange(40, 10000);
 		fadeMs_->setSingleStep(100);
 		fadeMs_->setSuffix(" мс");
-		fadeMs_->setValue(QSettings().value("switcher/fadeMs", 500).toInt());
-		connect(fadeMs_, &QSpinBox::valueChanged, this, [](int v) { QSettings().setValue("switcher/fadeMs", v); });
-		connect(cut, &QPushButton::clicked, this, [this]() { sw_->Cut(); });
-		connect(fade, &QPushButton::clicked, this, [this]() { sw_->Fade((uint32_t)fadeMs_->value()); });
+		fadeMs_->setValue(proj::Store().value("switcher/fadeMs", 500).toInt());
+		connect(fadeMs_, &QSpinBox::valueChanged, this, [](int v) { proj::Store().setValue("switcher/fadeMs", v); });
+		/* through the command bus, like hot keys and OSC (commands.hpp) */
+		connect(cut, &QPushButton::clicked, this, []() { myobs::Commands().Run("cut"); });
+		connect(fade, &QPushButton::clicked, this, [this]() { myobs::Commands().Run("fade", {fadeMs_->value()}); });
 		bar->addWidget(cut);
 		bar->addWidget(fade);
 		bar->addWidget(fadeMs_);
@@ -515,7 +517,7 @@ public:
 		connect(tabs_, &QTabBar::currentChanged, this, [this](int) {
 			if (restoringTabs_)
 				return;
-			QSettings().setValue("inputs/currentTab", CurrentTab());
+			proj::Store().setValue("inputs/currentTab", CurrentTab());
 			RebuildTiles();
 		});
 		connect(tabs_, &QTabBar::customContextMenuRequested, this,
@@ -589,6 +591,13 @@ public:
 	void ToggleRecording() { recordBtn_->toggle(); }
 	bool Recording() const { return recorder_.Active(); }
 	void ScreensOff() { screens_->AllOff(); }
+	ScreenOutputs *Screens() { return screens_.get(); }
+	/* the project file takes the latest state (fader positions, ...) before it is saved */
+	void SaveState()
+	{
+		SaveTabs();
+		SaveInputs();
+	}
 	std::function<void()> onRecordSettings;
 	appstreams::StreamControl *Streams() const { return streams_; }
 
@@ -600,11 +609,17 @@ public:
 			out.push_back({t->Thumb(), t->Scene()});
 		return out;
 	}
-	void SelectTab(const QString &name)
+	/* by name or by number (0 = «Все») */
+	bool SelectTab(const QString &name)
 	{
+		bool isNumber = false;
+		const int n = name.toInt(&isNumber);
 		for (int i = 0; i < tabs_->count(); i++)
-			if (tabs_->tabText(i) == name)
+			if (tabs_->tabText(i) == name || (isNumber && i == n)) {
 				tabs_->setCurrentIndex(i);
+				return true;
+			}
+		return false;
 	}
 
 	/* Window timer, 2 Hz: keep tile displays bound to their windows. */
@@ -891,11 +906,8 @@ private:
 			scenes.push_back(scene);
 			auto *t = new InputTile(i, scene, in.audio != nullptr, host_);
 			t->SetText(TypeTitle(in.type), in.name, TabColor(in.tab));
-			t->onClick = [this](int idx) { sw_->SetPreview(idx); };
-			t->onDoubleClick = [this](int idx) {
-				sw_->SetPreview(idx);
-				sw_->Cut();
-			};
+			t->onClick = [](int idx) { myobs::Commands().Run("preview", {idx + 1}); };
+			t->onDoubleClick = [](int idx) { myobs::Commands().Run("program", {idx + 1}); };
 			t->onMenu = [this](int idx) {
 				/* the menu may rebuild the tiles: run it after this event is done */
 				QMetaObject::invokeMethod(this, [this, idx]() { Menu(idx); }, Qt::QueuedConnection);
@@ -1105,7 +1117,7 @@ private:
 	void RecordMenu()
 	{
 		QMenu menu(this);
-		const uint32_t tracks = (uint32_t)QSettings().value("record/tracks", 1).toInt();
+		const uint32_t tracks = (uint32_t)proj::Store().value("record/tracks", 1).toInt();
 		static const char *names[3] = {"Дорожка: Мастер-стрим", "Дорожка: шина A", "Дорожка: шина B"};
 		QAction *acts[3];
 		for (int b = 0; b < 3; b++) {
@@ -1131,12 +1143,12 @@ private:
 				uint32_t t = chosen->isChecked() ? (tracks | (1u << b)) : (tracks & ~(1u << b));
 				if (!t)
 					t = 1; /* at least one track */
-				QSettings().setValue("record/tracks", (int)t);
+				proj::Store().setValue("record/tracks", (int)t);
 			}
 		if (chosen == folder) {
 			const QString dir = QFileDialog::getExistingDirectory(this, "Папка записей", RecordFolder());
 			if (!dir.isEmpty())
-				QSettings().setValue("record/folder", dir);
+				proj::Store().setValue("record/folder", dir);
 		} else if (chosen == open) {
 			QDir().mkpath(RecordFolder());
 			QDesktopServices::openUrl(QUrl::fromLocalFile(RecordFolder()));
@@ -1197,14 +1209,14 @@ private:
 
 	double DeviceDelay(const QString &id) const
 	{
-		return QJsonDocument::fromJson(QSettings().value("audio/deviceDelay").toByteArray()).object()[id].toDouble(40.0);
+		return QJsonDocument::fromJson(proj::Store().value("audio/deviceDelay").toByteArray()).object()[id].toDouble(40.0);
 	}
 
 	void SetDeviceDelay(const QString &id, double ms)
 	{
-		QJsonObject o = QJsonDocument::fromJson(QSettings().value("audio/deviceDelay").toByteArray()).object();
+		QJsonObject o = QJsonDocument::fromJson(proj::Store().value("audio/deviceDelay").toByteArray()).object();
 		o[id] = ms;
-		QSettings().setValue("audio/deviceDelay", QJsonDocument(o).toJson(QJsonDocument::Compact));
+		proj::Store().setValue("audio/deviceDelay", QJsonDocument(o).toJson(QJsonDocument::Compact));
 		auto it = sinks_.find(id);
 		if (it != sinks_.end())
 			it->second->SetDelayMs(ms);
@@ -1235,7 +1247,7 @@ private:
 
 	QJsonObject BusSends() const
 	{
-		return QJsonDocument::fromJson(QSettings().value("audio/busToDevice").toByteArray()).object();
+		return QJsonDocument::fromJson(proj::Store().value("audio/busToDevice").toByteArray()).object();
 	}
 
 	void SetBusDevice(int bus, const QString &id, bool on)
@@ -1247,7 +1259,7 @@ private:
 		uint32_t mask = (uint32_t)o[id].toInt(0);
 		mask = on ? (mask | (1u << bus)) : (mask & ~(1u << bus));
 		o[id] = (int)mask;
-		QSettings().setValue("audio/busToDevice", QJsonDocument(o).toJson(QJsonDocument::Compact));
+		proj::Store().setValue("audio/busToDevice", QJsonDocument(o).toJson(QJsonDocument::Compact));
 	}
 
 	void RestoreBusSends()
@@ -1446,7 +1458,7 @@ private:
 		}
 		tabs_->setCurrentIndex(sel);
 		restoringTabs_ = false;
-		QSettings().setValue("inputs/currentTab", CurrentTab());
+		proj::Store().setValue("inputs/currentTab", CurrentTab());
 		RebuildTiles();
 	}
 
@@ -1455,17 +1467,17 @@ private:
 		QJsonArray arr;
 		for (const Tab &t : tabList_)
 			arr.append(QJsonObject{{"name", t.name}, {"color", t.color.name()}});
-		QSettings().setValue("inputs/tabs", QJsonDocument(arr).toJson(QJsonDocument::Compact));
+		proj::Store().setValue("inputs/tabs", QJsonDocument(arr).toJson(QJsonDocument::Compact));
 	}
 
 	void RestoreTabs()
 	{
-		const QJsonArray arr = QJsonDocument::fromJson(QSettings().value("inputs/tabs").toByteArray()).array();
+		const QJsonArray arr = QJsonDocument::fromJson(proj::Store().value("inputs/tabs").toByteArray()).array();
 		for (const auto &v : arr)
 			tabList_.push_back({v.toObject()["name"].toString(), QColor(v.toObject()["color"].toString())});
 		restoringTabs_ = true;
 		tabs_->addTab("Все");
-		const QString current = QSettings().value("inputs/currentTab").toString();
+		const QString current = proj::Store().value("inputs/currentTab").toString();
 		for (const Tab &t : tabList_) {
 			const int i = tabs_->addTab(t.name);
 			tabs_->setTabTextColor(i, t.color);
@@ -1496,12 +1508,12 @@ private:
 			o["settings"] = QJsonDocument::fromJson(QByteArray(obs_data_get_json(s))).object();
 			arr.append(o);
 		}
-		QSettings().setValue("inputs/list", QJsonDocument(arr).toJson(QJsonDocument::Compact));
+		proj::Store().setValue("inputs/list", QJsonDocument(arr).toJson(QJsonDocument::Compact));
 	}
 
 	void RestoreInputs()
 	{
-		const QJsonArray arr = QJsonDocument::fromJson(QSettings().value("inputs/list").toByteArray()).array();
+		const QJsonArray arr = QJsonDocument::fromJson(proj::Store().value("inputs/list").toByteArray()).array();
 		/* saved position -> input as restored (null if it could not be created): trigger targets
 		 * are saved by position */
 		std::vector<triggersui::InputRef> saved;

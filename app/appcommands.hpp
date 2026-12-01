@@ -1,0 +1,280 @@
+/* The program's commands (core/commands.hpp): RegisterCommands() gives each its handler.
+ * Buttons, hot keys, the menu, OSC (control.hpp) and the «Управление» page run them through
+ * myobs::Commands(). Commands of other parts (stream, overlays) are registered by their code;
+ * until then the «Управление» list shows them as not connected. */
+#pragma once
+
+#include <obs.hpp>
+#include <util/base.h>
+#include <util/platform.h>
+
+#include "commands.hpp"
+#include "inputs.hpp"
+
+#include <QObject>
+#include <QString>
+#include <QTimer>
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <map>
+#include <string>
+
+namespace control {
+
+/* ---- smooth fader moves (volume / bus with «за N с») ---- */
+
+class Ramps : public QObject {
+public:
+	static Ramps &Get()
+	{
+		static Ramps *r = new Ramps();
+		return *r;
+	}
+
+	/* key: what moves; get/set: its linear level; the move goes in dB (as the ear hears) */
+	void Start(const std::string &key, float target, double sec, std::function<float()> get,
+		   std::function<void(float)> set)
+	{
+		if (sec <= 0.0) {
+			ramps_.erase(key);
+			set(target);
+			return;
+		}
+		Ramp r;
+		r.fromDb = Db(get());
+		r.toDb = Db(target);
+		r.target = target;
+		r.start = os_gettime_ns();
+		r.ns = (uint64_t)(sec * 1e9);
+		r.set = std::move(set);
+		ramps_[key] = std::move(r);
+		if (!timer_.isActive())
+			timer_.start();
+	}
+	void Cancel(const std::string &key) { ramps_.erase(key); }
+	void Clear() { ramps_.clear(); }
+
+private:
+	struct Ramp {
+		double fromDb = -96, toDb = 0;
+		float target = 1.0f;
+		uint64_t start = 0, ns = 1;
+		std::function<void(float)> set;
+	};
+	static double Db(float mul) { return mul > 0.0000159f ? 20.0 * std::log10(mul) : -96.0; }
+
+	Ramps()
+	{
+		timer_.setInterval(20);
+		connect(&timer_, &QTimer::timeout, this, [this]() { Step(); });
+	}
+	void Step()
+	{
+		const uint64_t now = os_gettime_ns();
+		for (auto it = ramps_.begin(); it != ramps_.end();) {
+			Ramp &r = it->second;
+			const double t = std::min(1.0, (double)(now - r.start) / (double)r.ns);
+			if (t >= 1.0) {
+				r.set(r.target);
+				it = ramps_.erase(it);
+				continue;
+			}
+			const double db = r.fromDb + (r.toDb - r.fromDb) * t;
+			r.set(db <= -95.9 ? 0.0f : (float)std::pow(10.0, db / 20.0));
+			++it;
+		}
+		if (ramps_.empty())
+			timer_.stop();
+	}
+	QTimer timer_;
+	std::map<std::string, Ramp> ramps_;
+};
+
+/* ---- the commands ---- */
+
+/* input by number from 1 or by name (exact, then any case); -1 if none */
+inline int FindInput(myobs::Switcher *sw, const myobs::CommandArgs &a, size_t i)
+{
+	if (i >= a.size())
+		return -1;
+	if (a[i].isNumber) {
+		const int n = (int)std::lround(a[i].number) - 1;
+		return n >= 0 && n < sw->InputCount() ? n : -1;
+	}
+	const QString name = QString::fromStdString(a[i].text).trimmed();
+	for (int k = 0; k < sw->InputCount(); k++)
+		if (QString::fromStdString(sw->InputName(k)) == name)
+			return k;
+	for (int k = 0; k < sw->InputCount(); k++)
+		if (QString::fromStdString(sw->InputName(k)).compare(name, Qt::CaseInsensitive) == 0)
+			return k;
+	bool isNumber = false;
+	const int n = name.toInt(&isNumber) - 1;
+	return isNumber && n >= 0 && n < sw->InputCount() ? n : -1;
+}
+
+/* bus by letter (M, A, B, ...) or number 0-5 (0 = Мастер-стрим); -1 if none */
+inline int FindBus(const myobs::CommandArgs &a, size_t i)
+{
+	if (i >= a.size())
+		return -1;
+	if (a[i].isNumber) {
+		const int n = (int)std::lround(a[i].number);
+		return n >= 0 && n < 6 ? n : -1;
+	}
+	const QString t = QString::fromStdString(a[i].text).trimmed().toUpper();
+	if (t == "M" || t == "MASTER" || t == "М")
+		return 0;
+	if (t.size() == 1 && t[0] >= 'A' && t[0] <= 'E')
+		return t[0].unicode() - 'A' + 1;
+	return -1;
+}
+
+/* 1 / 0 / toggle */
+inline bool Flag(const myobs::CommandArgs &a, size_t i, bool current)
+{
+	if (i >= a.size())
+		return !current;
+	const QString t = QString::fromStdString(a[i].text).trimmed().toLower();
+	if (t == "on" || t == "true" || t == "1" || t == "вкл")
+		return true;
+	if (t == "off" || t == "false" || t == "0" || t == "выкл")
+		return false;
+	if (t == "toggle")
+		return !current;
+	return myobs::ArgNumber(a, i, current ? 1 : 0) != 0;
+}
+
+struct Context {
+	myobs::Switcher *sw = nullptr;
+	InputsPanel *inputs = nullptr;
+	std::function<uint32_t()> fadeMs; /* the FADE time set in the window */
+};
+
+inline void RegisterCommands(const Context &c)
+{
+	using myobs::CommandArgs;
+	myobs::CommandBus &bus = myobs::Commands();
+	myobs::Switcher *sw = c.sw;
+	InputsPanel *inputs = c.inputs;
+	auto fadeMs = c.fadeMs;
+
+	bus.Register("cut", [sw](const CommandArgs &) {
+		sw->Cut();
+		return true;
+	});
+	bus.Register("fade", [sw, fadeMs](const CommandArgs &a) {
+		const int ms = myobs::ArgInt(a, 0, fadeMs ? (int)fadeMs() : 500);
+		sw->Fade((uint32_t)std::clamp(ms, 1, 60000));
+		return true;
+	});
+	bus.Register("preview", [sw](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		if (i < 0)
+			return false;
+		sw->SetPreview(i);
+		return true;
+	});
+	bus.Register("program", [sw](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		if (i < 0)
+			return false;
+		sw->SetPreview(i);
+		sw->Cut();
+		return true;
+	});
+	bus.Register("program/fade", [sw, fadeMs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		if (i < 0)
+			return false;
+		sw->SetPreview(i);
+		sw->Fade((uint32_t)std::clamp(myobs::ArgInt(a, 1, fadeMs ? (int)fadeMs() : 500), 1, 60000));
+		return true;
+	});
+	bus.Register("record/toggle", [inputs](const CommandArgs &) {
+		inputs->ToggleRecording();
+		return true;
+	});
+	bus.Register("record/start", [inputs](const CommandArgs &) {
+		if (!inputs->Recording())
+			inputs->ToggleRecording();
+		return true;
+	});
+	bus.Register("record/stop", [inputs](const CommandArgs &) {
+		if (inputs->Recording())
+			inputs->ToggleRecording();
+		return true;
+	});
+	bus.Register("screens/off", [inputs](const CommandArgs &) {
+		inputs->ScreensOff();
+		return true;
+	});
+	bus.Register("screen", [sw, inputs](const CommandArgs &a) {
+		const int n = myobs::ArgInt(a, 0, -1);
+		const QString what = QString::fromStdString(myobs::ArgText(a, 1));
+		return inputs->Screens() && inputs->Screens()->SetByNumber(n, what, FindInput(sw, a, 1));
+	});
+	bus.Register("volume", [sw](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		const double db = myobs::ArgNumber(a, 1, std::nan(""));
+		if (i < 0 || std::isnan(db))
+			return false;
+		OBSSourceAutoRelease src = obs_source_get_ref(sw->InputSource(i));
+		if (!src)
+			return false;
+		const float target = std::isinf(db) && db < 0 ? 0.0f : (float)std::pow(10.0, std::min(db, 20.0) / 20.0);
+		OBSSource keep = src.Get();
+		Ramps::Get().Start("volume:" + std::to_string((uintptr_t)src.Get()), target, myobs::ArgNumber(a, 2, 0.0),
+				   [keep]() { return obs_source_get_volume(keep); },
+				   [keep](float v) { obs_source_set_volume(keep, v); });
+		return true;
+	});
+	bus.Register("mute", [sw](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *src = i >= 0 ? sw->InputSource(i) : nullptr;
+		if (!src)
+			return false;
+		obs_source_set_muted(src, Flag(a, 1, obs_source_muted(src)));
+		return true;
+	});
+	bus.Register("bus", [sw](const CommandArgs &a) {
+		const int b = FindBus(a, 0);
+		const double db = myobs::ArgNumber(a, 1, std::nan(""));
+		if (b < 0 || std::isnan(db))
+			return false;
+		const float target = std::isinf(db) && db < 0 ? 0.0f : (float)std::pow(10.0, std::min(db, 20.0) / 20.0);
+		Ramps::Get().Start("bus:" + std::to_string(b), target, myobs::ArgNumber(a, 2, 0.0),
+				   [sw, b]() { return sw->Audio().BusLevel(b); },
+				   [sw, b](float v) { sw->Audio().SetBusLevel(b, v); });
+		return true;
+	});
+	bus.Register("bus/mute", [sw](const CommandArgs &a) {
+		const int b = FindBus(a, 0);
+		if (b < 0)
+			return false;
+		sw->Audio().SetBusMute(b, Flag(a, 1, sw->Audio().BusMute(b)));
+		return true;
+	});
+	bus.Register("trigger", [sw](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		const QString ev = QString::fromStdString(myobs::ArgText(a, 1, "onair")).toLower();
+		if (i < 0 || (ev != "onair" && ev != "offair" && ev != "on" && ev != "off"))
+			return false;
+		return sw->FireInputTriggers(i, ev.startsWith("off") ? myobs::TriggerEvent::OffAir
+								      : myobs::TriggerEvent::OnAir);
+	});
+	bus.Register("tab", [inputs](const CommandArgs &a) {
+		const QString name = QString::fromStdString(myobs::ArgText(a, 0, "0"));
+		return inputs->SelectTab(name == "Все" ? QString("0") : name);
+	});
+	bus.SetListener([](const std::string &name, const CommandArgs &a, bool ok) {
+		std::string line = name;
+		for (const myobs::CommandArg &x : a)
+			line += x.isNumber ? " " + x.text : " \"" + x.text + "\"";
+		blog(ok ? LOG_DEBUG : LOG_WARNING, "command %s%s", line.c_str(), ok ? "" : " - not done");
+	});
+}
+
+} // namespace control

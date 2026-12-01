@@ -16,6 +16,9 @@
 #include "inputs.hpp"
 #include "demo.hpp"
 #include "settings.hpp"
+#include "appcommands.hpp"
+#include "control.hpp"
+#include "project_ui.hpp"
 
 #include <QApplication>
 #include <QDateTime>
@@ -144,6 +147,9 @@ public:
 		Thumbs::Get().Start();
 		inputs_ = new InputsPanel(switcher_.get(), this);
 		root->addWidget(inputs_, 4);
+		proj::Store().SetBeforeSave([this]() { inputs_->SaveState(); });
+		proj::Store().SetOnSaved([this]() { UpdateTitle(); });
+		UpdateTitle();
 
 		SetupMenuAndHotkeys(root);
 
@@ -159,6 +165,13 @@ public:
 
 	~MainWindow() override
 	{
+		/* the project takes the final state, then nothing calls into the window any more */
+		proj::Store().Save();
+		proj::Store().SetBeforeSave(nullptr);
+		proj::Store().SetOnSaved(nullptr);
+		control::Osc::Get().Shutdown();
+		control::Ramps::Get().Clear();
+		myobs::Commands().Clear();
 		preview_->DestroyDisplay();
 		program_->DestroyDisplay();
 		delete inputs_;
@@ -204,6 +217,21 @@ public:
 			d.ShowTab(appsettings::SettingsDialog::TabHotkeys);
 			QApplication::processEvents();
 			d.grab().save(dir + "/6_settings_hotkeys.png");
+			d.ShowControl();
+			QApplication::processEvents();
+			d.grab().save(dir + "/7_settings_control.png");
+			{
+				projui::NewProjectDialog np(this);
+				np.show();
+				QApplication::processEvents();
+				np.grab().save(dir + "/8_new_project.png");
+			}
+			/* the project file holds the demo inputs */
+			proj::Store().Save();
+			myobs::ProjectData saved;
+			const bool ok = proj::Model::Read(proj::Store().Path(), saved, nullptr);
+			blog(LOG_INFO, "demo project %s: %s, %d keys, inputs %s", proj::Store().Path().toUtf8().constData(),
+			     ok ? "read back" : "NOT READ", (int)saved.values.size(), saved.Has("inputs/list") ? "saved" : "MISSING");
 			blog(LOG_INFO, "demo screenshot settings");
 			d.close();
 		});
@@ -223,21 +251,16 @@ private:
 	void SetupMenuAndHotkeys(QVBoxLayout *root)
 	{
 		setFocusPolicy(Qt::ClickFocus); /* a click on a tile takes the focus out of a text field */
-		hooks_.cut = [this]() { switcher_->Cut(); };
-		hooks_.fade = [this]() { switcher_->Fade((uint32_t)QSettings().value("switcher/fadeMs", 500).toInt()); };
-		hooks_.toggleRecord = [this]() { inputs_->ToggleRecording(); };
+		/* every action is a command (appcommands.hpp): the menu, hot keys, buttons and OSC run the same */
+		control::RegisterCommands({switcher_.get(), inputs_,
+					   []() { return (uint32_t)proj::Store().value("switcher/fadeMs", 500).toInt(); }});
+		hooks_.cut = []() { myobs::Commands().Run("cut"); };
+		hooks_.fade = []() { myobs::Commands().Run("fade"); };
+		hooks_.toggleRecord = []() { myobs::Commands().Run("record/toggle"); };
 		hooks_.recording = [this]() { return inputs_->Recording(); };
-		hooks_.screensOff = [this]() { inputs_->ScreensOff(); };
-		hooks_.previewInput = [this](int i) {
-			if (i >= 0 && i < switcher_->InputCount())
-				switcher_->SetPreview(i);
-		};
-		hooks_.programInput = [this](int i) {
-			if (i >= 0 && i < switcher_->InputCount()) {
-				switcher_->SetPreview(i);
-				switcher_->Cut();
-			}
-		};
+		hooks_.screensOff = []() { myobs::Commands().Run("screens/off"); };
+		hooks_.previewInput = [](int i) { myobs::Commands().Run("preview", {i + 1}); };
+		hooks_.programInput = [](int i) { myobs::Commands().Run("program", {i + 1}); };
 		hooks_.quit = [this]() {
 			close();
 			QApplication::quit();
@@ -256,8 +279,21 @@ private:
 		hotkeys_ = new appsettings::HotkeyManager(this, hooks_);
 		menu_ = new appsettings::MainMenu(this, hooks_, [this](int tab) { OpenSettings(tab); });
 		root->setMenuBar(menu_->Bar());
+		fileMenu_ = new projui::FileMenu(this, menu_->Bar()->actions().first()->menu(), hooks_);
+
+		/* remote control (OSC) with tally feedback */
+		control::Osc::Get().SetState([this]() { return switcher_->Program(); }, [this]() { return switcher_->Preview(); },
+					     [this]() { return inputs_->Recording(); });
+		control::Osc::Get().Apply();
 		inputs_->onRecordSettings = [this]() { OpenSettings(appsettings::SettingsDialog::TabRecord); };
 		inputs_->Streams()->onSettings = [this]() { OpenSettings(appsettings::SettingsDialog::TabStream); };
+	}
+
+	/* «MyOBS — project name»; a project that cannot be saved says so */
+	void UpdateTitle()
+	{
+		const QString error = proj::Store().LastError();
+		setWindowTitle("MyOBS — " + proj::Store().Name() + (error.isEmpty() ? QString() : "  (НЕ СОХРАНЯЕТСЯ: " + error + ")"));
 	}
 
 	void OpenSettings(int tab)
@@ -359,6 +395,7 @@ private:
 	appsettings::Hooks hooks_;
 	appsettings::HotkeyManager *hotkeys_ = nullptr;
 	appsettings::MainMenu *menu_ = nullptr;
+	projui::FileMenu *fileMenu_ = nullptr;
 };
 
 } // namespace
@@ -375,6 +412,14 @@ int main(int argc, char *argv[])
 	OpenLog();
 	if (!demoDir.isEmpty())
 		demo::Prepare(QDir(demoDir).absolutePath());
+
+	/* the project (project.hpp): from the command line (a .myobs opened in Explorer), else the last one */
+	QString projectFile, projectWarning;
+	for (const QString &arg : QCoreApplication::arguments().mid(1)) /* Unicode paths (not argv) */
+		if (arg.endsWith(".myobs", Qt::CaseInsensitive))
+			projectFile = QFileInfo(arg).absoluteFilePath();
+	proj::OpenAtStart(projectFile, demoDir.isEmpty() ? QString() : QDir(demoDir).absolutePath(), projectWarning);
+	blog(LOG_INFO, "project: %s", proj::Store().Path().toUtf8().constData());
 
 	if (!obs_startup("ru-RU", nullptr, nullptr)) {
 		QMessageBox::critical(nullptr, "MyOBS", "Движок не запустился.");
@@ -426,6 +471,10 @@ int main(int argc, char *argv[])
 			window->RunDemo(QDir(demoDir).absolutePath());
 		}
 		window->show();
+		if (!projectWarning.isEmpty() && demoDir.isEmpty())
+			QTimer::singleShot(0, window.get(), [w = window.get(), projectWarning]() {
+				QMessageBox::warning(w, "Проект", projectWarning);
+			});
 		result = app.exec();
 	} /* displays go before the engine */
 

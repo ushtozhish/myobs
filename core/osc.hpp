@@ -27,6 +27,9 @@ bool ParseOsc(const uint8_t *data, size_t size, std::vector<OscMessage> &out);
 // Numbers that are whole go as int32 ('i'), others as float32 ('f'); text as 's'.
 std::vector<uint8_t> EncodeOsc(const OscMessage &m);
 
+// IPv4 addresses of this computer (to type into a tablet / Companion), loopback excluded
+std::vector<std::string> LocalIPv4();
+
 class OscServer {
 public:
 	// called on the server thread for every message; `from` = sender's IP address

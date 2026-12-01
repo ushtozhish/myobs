@@ -18,6 +18,8 @@
 #include <QLabel>
 #include <QScreen>
 #include <QSettings>
+
+#include "project.hpp"
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWindow>
@@ -87,18 +89,40 @@ public:
 			windows_[screenId] = std::move(w);
 		}
 		if (save)
-			QSettings().setValue("screens/" + screenId, Encode(kind, index));
+			proj::Store().setValue("screens/" + screenId, Encode(kind, index));
 	}
 
 	void Restore()
 	{
 		for (QScreen *sc : QGuiApplication::screens()) {
-			const QString v = QSettings().value("screens/" + sc->name()).toString();
+			const QString v = proj::Store().value("screens/" + sc->name()).toString();
 			int index = -1;
 			const Kind kind = Decode(v, index);
 			if (kind != Kind::Off)
 				Set(sc->name(), kind, index, false);
 		}
+	}
+
+	/* command «screen <n> <what>»: n = monitor number from 1 (as in the «Экраны» window);
+	 * what = off | program | preview | input number from 1 (or the input's index via inputIndex) */
+	bool SetByNumber(int n, const QString &what, int inputIndex = -1)
+	{
+		const auto screens = QGuiApplication::screens();
+		if (n < 1 || n > screens.size())
+			return false;
+		const QString id = screens[n - 1]->name();
+		const QString w = what.trimmed().toLower();
+		if (w == "off" || w == "0" || w == "выкл")
+			Set(id, Kind::Off);
+		else if (w == "program" || w == "эфир")
+			Set(id, Kind::Program);
+		else if (w == "preview")
+			Set(id, Kind::Preview);
+		else if (inputIndex >= 0 && sw_->InputScene(inputIndex))
+			Set(id, Kind::Input, inputIndex);
+		else
+			return false;
+		return true;
 	}
 
 	/* hot key «Выключить все экраны» */

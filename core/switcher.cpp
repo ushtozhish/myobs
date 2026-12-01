@@ -194,6 +194,19 @@ void Switcher::FireTriggers(int oldProgram, int newProgram)
 	fire(newProgram, TriggerEvent::OnAir);
 }
 
+bool Switcher::FireInputTriggers(int index, TriggerEvent event)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (index < 0 || index >= (int)triggers_.size())
+		return false;
+	const uint64_t now = os_gettime_ns();
+	for (const Trigger &t : triggers_[index])
+		if (t.event == event)
+			for (const TriggerAction &a : t.actions)
+				scheduled_.push_back({now + (uint64_t)(std::max(0.0, a.delaySec) * 1e9), a, sources_[index]});
+	return true;
+}
+
 /* engine thread, mutex held */
 void Switcher::RunAction(const TriggerAction &a, obs_source_t *self)
 {

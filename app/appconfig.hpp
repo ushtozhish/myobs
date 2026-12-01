@@ -1,8 +1,10 @@
-/* Program settings kept in QSettings, in one place: project video format, sound, recording, hot keys.
+/* Program settings in one place: project video format, sound, recording (in the project file,
+ * project.hpp) and hot keys (QSettings, the computer's).
  * Read at start (main.cpp), by «● Запись» (inputs.hpp) and by the «Настройки» window (settings.hpp). */
 #pragma once
 
 #include "recorder.hpp"
+#include "project.hpp" // app/project.hpp
 
 #include <QDateTime>
 #include <QDir>
@@ -27,7 +29,7 @@ struct VideoFormat {
 
 inline VideoFormat LoadVideo()
 {
-	QSettings s;
+	auto &s = proj::Store();
 	VideoFormat f;
 	f.width = std::max(16u, s.value("video/width", 1920).toUInt());
 	f.height = std::max(16u, s.value("video/height", 1080).toUInt());
@@ -43,7 +45,7 @@ inline VideoFormat LoadVideo()
 
 inline void SaveVideo(const VideoFormat &f)
 {
-	QSettings s;
+	auto &s = proj::Store();
 	s.setValue("video/width", f.width);
 	s.setValue("video/height", f.height);
 	s.setValue("video/fpsNum", f.fpsNum);
@@ -53,7 +55,7 @@ inline void SaveVideo(const VideoFormat &f)
 
 inline uint32_t LoadSampleRate()
 {
-	const uint32_t r = QSettings().value("audio/sampleRate", 48000).toUInt();
+	const uint32_t r = proj::Store().value("audio/sampleRate", 48000).toUInt();
 	return r == 44100 ? 44100 : 48000;
 }
 
@@ -62,7 +64,7 @@ inline uint32_t LoadSampleRate()
 inline QString RecordFolder()
 {
 	const QString def = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) + "/MyOBS";
-	return QSettings().value("record/folder", def).toString();
+	return proj::Store().value("record/folder", def).toString();
 }
 
 inline QString DefaultPattern()
@@ -87,14 +89,14 @@ inline QString ExpandPattern(QString pattern, const QDateTime &t)
 
 inline QString Container()
 {
-	const QString c = QSettings().value("record/container", "mkv").toString();
+	const QString c = proj::Store().value("record/container", "mkv").toString();
 	return c == "mp4" || c == "mov" ? c : "mkv";
 }
 
 /* everything «● Запись» needs, path included (a new file name each time) */
 inline myobs::RecordSettings LoadRecord()
 {
-	QSettings s;
+	auto &s = proj::Store();
 	myobs::RecordSettings rs;
 	rs.audioTracks = (uint32_t)s.value("record/tracks", 1).toInt();
 	if (!rs.audioTracks)

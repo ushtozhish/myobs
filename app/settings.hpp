@@ -12,6 +12,7 @@
 #include <obs.hpp>
 
 #include "appconfig.hpp"
+#include "control.hpp"
 #include "recorder.hpp"
 #include "streams.hpp"
 #ifdef _WIN32
@@ -292,6 +293,8 @@ public:
 		tabs_->addTab(Page(streamPage_, this), "Стрим");
 		tabs_->addTab(Page(AudioPage(), this), "Звук");
 		tabs_->addTab(Page(HotkeysPage(), this), "Горячие клавиши");
+		control_ = new control::ControlPage(this);
+		controlTab_ = tabs_->addTab(Page(control_, this), "Управление");
 		root->addWidget(tabs_, 1);
 
 		restartNote_ = Note("", this);
@@ -336,6 +339,7 @@ public:
 	}
 
 	void ShowTab(int index) { tabs_->setCurrentIndex(index); }
+	void ShowControl() { tabs_->setCurrentIndex(controlTab_); } /* «Управление»: commands, OSC */
 	enum Tab { TabVideo = 0, TabRecord = 1, TabStream = 2, TabAudio = 3, TabHotkeys = 4 };
 
 private:
@@ -460,7 +464,7 @@ private:
 	{
 		auto *w = new QWidget(this);
 		auto *f = Form(w);
-		QSettings s;
+		auto &s = proj::Store(); /* recording settings belong to the project */
 
 		auto *folderHost = new QWidget(w);
 		auto *fl = new QHBoxLayout(folderHost);
@@ -725,10 +729,10 @@ private:
 			return false;
 		}
 
-		QSettings s;
+		auto &s = proj::Store(); /* format, sound and recording: the project's; the GPU: the computer's */
 		appcfg::SaveVideo(ChosenVideo());
 		if (!gpu_->currentData().toString().isEmpty())
-			s.setValue("video/renderGpu", gpu_->currentData().toString());
+			QSettings().setValue("video/renderGpu", gpu_->currentData().toString());
 		s.setValue("audio/sampleRate", rate48_->currentData().toInt());
 
 		s.setValue("record/folder", QDir::fromNativeSeparators(folder_->text().trimmed()));
@@ -751,6 +755,7 @@ private:
 
 		for (const appcfg::HotkeyDef &h : appcfg::Hotkeys())
 			appcfg::SetHotkey(h.id, keys_[h.id]->keySequence());
+		control_->Save();
 		if (hooks_.hotkeysChanged)
 			hooks_.hotkeysChanged();
 		UpdateRestartNote();
@@ -794,6 +799,8 @@ private:
 	QComboBox *rate48_ = nullptr;
 	appstreams::StreamSettingsPage *streamPage_ = nullptr;
 	std::map<QString, QKeySequenceEdit *> keys_;
+	control::ControlPage *control_ = nullptr;
+	int controlTab_ = 0;
 };
 
 /* ---- «О программе» ---- */

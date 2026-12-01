@@ -60,6 +60,8 @@ public:
 	// Triggers of an input (see triggers.hpp); replaced as a whole.
 	void SetTriggers(int index, std::vector<Trigger> triggers);
 	std::vector<Trigger> Triggers(int index) const;
+	// Runs an input's triggers of one event now, as if it went on (or off) air (command «trigger»).
+	bool FireInputTriggers(int index, TriggerEvent event);
 	// Called on the engine thread for ShowScreen actions (screen id, input index).
 	void SetScreenHandler(std::function<void(const std::string &, int)> handler);
 

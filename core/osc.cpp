@@ -1,5 +1,6 @@
 #include "osc.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -219,6 +220,30 @@ std::vector<uint8_t> EncodeOsc(const OscMessage &m)
 			Put32(out, bits);
 		}
 	}
+	return out;
+}
+
+std::vector<std::string> LocalIPv4()
+{
+	std::vector<std::string> out;
+	if (!NetStart())
+		return out;
+	char host[256] = {};
+	if (gethostname(host, sizeof(host) - 1) != 0)
+		return out;
+	addrinfo hints = {};
+	hints.ai_family = AF_INET;
+	addrinfo *res = nullptr;
+	if (getaddrinfo(host, nullptr, &hints, &res) != 0)
+		return out;
+	for (addrinfo *a = res; a; a = a->ai_next) {
+		char ip[64] = {};
+		inet_ntop(AF_INET, &((sockaddr_in *)a->ai_addr)->sin_addr, ip, sizeof(ip));
+		const std::string s = ip;
+		if (!s.empty() && s.rfind("127.", 0) != 0 && std::find(out.begin(), out.end(), s) == out.end())
+			out.push_back(s);
+	}
+	freeaddrinfo(res);
 	return out;
 }
 
