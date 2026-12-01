@@ -279,7 +279,7 @@ public:
 			static const char *types[] = {"mic", "camera", "call", "clip"};
 			for (int k = 0; k < 15; k++) {
 				OBSDataAutoRelease s = obs_data_create();
-				obs_data_set_double(s, "level", 0.15 + 0.03 * (k % 7));
+				obs_data_set_double(s, "level", 0.06 + 0.02 * (k % 7));
 				obs_data_set_double(s, "freq", 150.0 + 23.0 * k);
 				obs_data_set_int(s, "seed", 10 + k);
 				obs_data_set_double(s, "pan", (k % 3 - 1) * 0.3);

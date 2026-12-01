@@ -72,6 +72,8 @@ QPushButton#chAfv:checked { background: #4a2c0c; border-color: #f28c1e; color: #
 QPushButton#dest { background: #16181b; border: 1px solid #3a3f47; padding: 0; text-align: left; }
 QLabel#destText { color: #c9ccd1; font-size: 10px; }
 QScrollArea#chScroll, QWidget#chHost { background: #121417; }
+QFrame#chStrip[narrow="true"] QLabel#chName { font-size: 10px; }
+QFrame#chStrip[narrow="true"] QPushButton { font-size: 9px; }
 )";
 
 /* A push button whose text wraps onto more lines instead of being cut (the button grows). */
@@ -143,37 +145,26 @@ public:
 		  busCount_(busCount)
 	{
 		setObjectName("chStrip");
+		setProperty("narrow", narrow);
 		setFixedWidth(narrow ? kNarrow : kWide);
+		setToolTip(QString("%1 · %2 — %3").arg(ch.index + 1).arg(InputsPanel::TypeName(ch.type), ch.name));
 		auto *v = new QVBoxLayout(this);
 		v->setContentsMargins(3, 3, 3, 4);
 		v->setSpacing(3);
-		auto *type = new QLabel(QString("%1 · %2").arg(ch.index + 1).arg(InputsPanel::TypeName(ch.type)), this);
+		/* narrow: the number only (the type is in the tooltip) */
+		auto *type = new QLabel(narrow ? QString::number(ch.index + 1)
+					       : QString("%1 · %2").arg(ch.index + 1).arg(InputsPanel::TypeName(ch.type)),
+					this);
 		type->setObjectName("chType");
+		type->ensurePolished();
 		type->setText(type->fontMetrics().elidedText(type->text(), Qt::ElideRight, width() - 8));
 		auto *name = new QLabel(this);
 		name->setObjectName("chName");
-		name->setWordWrap(true);
 		name->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
 		name->setToolTip(ch.name);
-		/* two lines at most, the rest elided (the tooltip has the whole name) */
-		{
-			name->ensurePolished();
-			const QFontMetrics fm = name->fontMetrics();
-			const int w = width() - 8;
-			QString first = ch.name, rest;
-			if (fm.horizontalAdvance(ch.name) > w) {
-				int cut = ch.name.size();
-				while (cut > 1 && fm.horizontalAdvance(ch.name.left(cut)) > w)
-					cut--;
-				const int space = ch.name.left(cut).lastIndexOf(' ');
-				if (space > 0)
-					cut = space;
-				first = ch.name.left(cut).trimmed();
-				rest = fm.elidedText(ch.name.mid(cut).trimmed(), Qt::ElideRight, w);
-			}
-			name->setText(rest.isEmpty() ? first : first + "\n" + rest);
-			name->setFixedHeight(fm.lineSpacing() * 2 + 2);
-		}
+		name->ensurePolished();
+		name->setText(TwoLines(ch.name, name->fontMetrics(), width() - 8));
+		name->setFixedHeight(name->fontMetrics().lineSpacing() * 2 + 2);
 		type->setAlignment(Qt::AlignHCenter);
 		v->addWidget(type);
 		v->addWidget(name);
@@ -191,8 +182,11 @@ public:
 
 		mute_ = SmallToggle("MUTE", "mute", "Выключить звук входа (как кнопка на плитке)", this);
 		pfl_ = SmallToggle("PFL", "pfl", "Прослушка до фейдера на устройстве прослушки (Настройки → Звук)", this);
-		auto *mp = narrow ? static_cast<QBoxLayout *>(new QVBoxLayout()) : static_cast<QBoxLayout *>(new QHBoxLayout());
+		auto *mp = new QHBoxLayout();
 		mp->setSpacing(2);
+		if (narrow)
+			for (QPushButton *b : {mute_, pfl_})
+				b->setMinimumWidth(10);
 		mp->addWidget(mute_);
 		mp->addWidget(pfl_);
 		v->addLayout(mp);
@@ -224,6 +218,24 @@ public:
 		connect(afv_, &QPushButton::toggled, this, [this](bool on) { ip_->SetInputAfv(index_, on); });
 		v->addWidget(afv_);
 		Refresh(-1, -1);
+	}
+
+	/* a name on two lines at most: whole words, a word too long is elided; the rest elided on line 2 */
+	static QString TwoLines(const QString &name, const QFontMetrics &fm, int w)
+	{
+		const QStringList words = name.split(' ', Qt::SkipEmptyParts);
+		if (words.isEmpty())
+			return QString();
+		QString line1 = words[0];
+		int k = 1;
+		if (fm.horizontalAdvance(line1) > w)
+			line1 = fm.elidedText(line1, Qt::ElideRight, w);
+		else
+			while (k < words.size() && fm.horizontalAdvance(line1 + ' ' + words[k]) <= w)
+				line1 += ' ' + words[k++];
+		if (k >= words.size())
+			return line1;
+		return line1 + "\n" + fm.elidedText(QStringList(words.mid(k)).join(' '), Qt::ElideRight, w);
 	}
 
 	int Index() const { return index_; }
@@ -336,7 +348,7 @@ public:
 	{
 		setObjectName("busStrip");
 		setProperty("bus", bus);
-		setFixedWidth(104);
+		setFixedWidth(100);
 		auto *v = new QVBoxLayout(this);
 		v->setContentsMargins(4, 4, 4, 4);
 		v->setSpacing(4);
@@ -348,13 +360,16 @@ public:
 		v->addWidget(name);
 		auto *mid = new QHBoxLayout();
 		mid->setSpacing(4);
-		meter_ = new audioui::StereoMeter(this, 16);
+		meter_ = new audioui::StereoMeter(this, 18);
 		fader_ = new audioui::FaderWidget(Qt::Vertical, audioui::FaderWidget::Size::Big, this);
+		fader_->setFixedWidth(58);
 		fader_->SetDb(BusSettings::LevelDb(bus));
 		fader_->onChanged = [this](double db) { sw_->Audio().SetBusLevel(bus_, (float)audioui::LinFromDb(db)); };
 		fader_->onReleased = [this]() { BusSettings::SetLevelDb(bus_, fader_->Db()); };
+		mid->addStretch(1);
 		mid->addWidget(meter_);
-		mid->addWidget(fader_, 1);
+		mid->addWidget(fader_);
+		mid->addStretch(1);
 		v->addLayout(mid, 1);
 		mute_ = SmallToggle("MUTE", "mute", "Выключить шину целиком (стрим, устройства, звонки)", this);
 		connect(mute_, &QPushButton::toggled, this, [this](bool on) {
@@ -561,7 +576,7 @@ public:
 		busRow_ = new QHBoxLayout(busArea_);
 		busRow_->setContentsMargins(4, 4, 4, 4);
 		busRow_->setSpacing(6);
-		busArea_->setFixedHeight(300);
+		busArea_->setFixedHeight(300); /* adapted to the panel height in resizeEvent */
 		root->addWidget(busArea_);
 
 		/* filters */
@@ -675,7 +690,7 @@ public:
 		const bool pfl = sw_->Audio().AnyPfl();
 		pflLamp_->setVisible(pfl);
 		if (pfl) {
-			const QString t = "PFL → " + (pflName_.isEmpty() ? QString("?") : pflName_);
+			const QString t = "PFL → " + (pflName_.isEmpty() ? QString("нет устройства") : pflName_);
 			pflLamp_->setText(pflLamp_->fontMetrics().elidedText(t, Qt::ElideRight, 220));
 			pflLamp_->setToolTip("Прослушка до фейдера: " + (pflName_.isEmpty() ? QString("устройство не выбрано") : pflName_));
 		}
@@ -691,6 +706,8 @@ protected:
 	void resizeEvent(QResizeEvent *e) override
 	{
 		QFrame::resizeEvent(e);
+		/* buses take about a third of a tall panel, never less than a usable fader */
+		busArea_->setFixedHeight(std::clamp(height() * 34 / 100, 230, 320));
 		Layout(false);
 	}
 
@@ -731,7 +748,7 @@ private:
 		const int rows = std::max(1, (n + perRow - 1) / perRow);
 		const int hAvail = std::max(200, scroll_->viewport()->height());
 		/* rows share the height, each at least tall enough for a usable fader */
-		const int stripH = rows == 1 ? hAvail : std::max(250, (hAvail - 4 * (rows - 1)) / rows);
+		const int stripH = rows == 1 ? hAvail : std::max(narrow ? 215 : 250, (hAvail - 4 * (rows - 1)) / rows);
 		if (!force && shown == shownIdx_ && narrow == narrow_ && perRow == perRow_ && stripH == stripH_)
 			return;
 		const bool rebuild = force || narrow != narrow_ || shown != shownIdx_;

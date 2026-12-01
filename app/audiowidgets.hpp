@@ -23,6 +23,7 @@
 #include <atomic>
 #include <cmath>
 #include <functional>
+#include <vector>
 
 namespace audioui {
 
@@ -337,18 +338,24 @@ protected:
 
 		/* scale */
 		if (vert && !compact) {
-			static const int marks[] = {10, 5, 0, -5, -10, -20, -30, -40, -60};
-			g.setPen(QColor("#6d737c"));
-			for (int m : marks) {
-				const int y = Pixel(PosFromDb(m));
-				g.drawLine(scaleX - 3, y, scaleX, y);
-				const QString t = m > 0 ? QString("+%1").arg(m) : m == 0 ? QString("0") : QString::fromUtf8("−%1").arg(-m);
-				g.setPen(m == 0 ? QColor("#c9ccd1") : QColor("#6d737c"));
-				g.drawText(QRect(0, y - 6, scaleX - 4, 12), Qt::AlignRight | Qt::AlignVCenter, t);
+			/* labels from 0 dB outwards, each only where it does not touch one already drawn */
+			static const int marks[] = {0, 10, 5, -5, -10, -20, -30, -40, -60};
+			std::vector<int> drawn;
+			auto label = [&](int y, const QString &t, const QColor &c) {
+				for (int d : drawn)
+					if (std::abs(d - y) < 11)
+						return;
+				drawn.push_back(y);
 				g.setPen(QColor("#6d737c"));
-			}
-			const int y = Pixel(0.0);
-			g.drawText(QRect(0, y - 6, scaleX - 4, 12), Qt::AlignRight | Qt::AlignVCenter, QString::fromUtf8("−∞"));
+				g.drawLine(scaleX - 3, y, scaleX, y);
+				g.setPen(c);
+				g.drawText(QRect(0, y - 6, scaleX - 4, 12), Qt::AlignRight | Qt::AlignVCenter, t);
+			};
+			label(Pixel(0.0), QString::fromUtf8("−∞"), QColor("#6d737c"));
+			for (int m : marks)
+				label(Pixel(PosFromDb(m)),
+				      m > 0 ? QString("+%1").arg(m) : m == 0 ? QString("0") : QString::fromUtf8("−%1").arg(-m),
+				      m == 0 ? QColor("#c9ccd1") : QColor("#6d737c"));
 		} else if (vert) {
 			g.setPen(QColor("#4a4f57"));
 			for (int m : {0, -10, -20, -40}) {

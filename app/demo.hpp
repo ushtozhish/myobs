@@ -235,11 +235,11 @@ inline void Prepare(const QString &dir)
 	color["settings"] = QJsonObject{{"color", (qint64)0xFF000000LL}, {"width", 1920}, {"height", 1080}};
 	inputs.append(color);
 	/* inputs with sound for the mixer */
-	inputs.append(ToneInput("mic", "Микрофон ведущего", 0.45, 1, -0.3, false));
-	inputs.append(ToneInput("mic", "Микрофон гостя", 0.35, 2, 0.3, false));
-	inputs.append(ToneInput("call", "Звонок · Алматы", 0.4, 3, 0.0, false));
-	inputs.append(ToneInput("clip", "Музыка · подложка", 0.5, 4, 0.1, false, 0.35));
-	inputs.append(ToneInput("camera", "Камера 4 · звук зала", 0.3, 5, -0.1, true));
+	inputs.append(ToneInput("mic", "Микрофон ведущего", 0.22, 1, -0.3, false));
+	inputs.append(ToneInput("mic", "Микрофон гостя", 0.16, 2, 0.3, false));
+	inputs.append(ToneInput("call", "Звонок · Алматы", 0.2, 3, 0.0, false));
+	inputs.append(ToneInput("clip", "Музыка · подложка", 0.3, 4, 0.1, false, 0.35));
+	inputs.append(ToneInput("camera", "Камера 4 · звук зала", 0.15, 5, -0.1, true));
 	QSettings s;
 	s.clear();
 	s.setValue("inputs/list", QJsonDocument(inputs).toJson(QJsonDocument::Compact));
