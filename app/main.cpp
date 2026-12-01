@@ -35,6 +35,7 @@
 #include <QSplitter>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QThread>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -384,6 +385,10 @@ private:
 	void SetupMixer()
 	{
 		mixer_ = new mixerui::MixerPanel(inputs_, switcher_.get(), this);
+		mixer_->callName = [](const QString &id) { /* «call:<stream id>» -> the call input's name */
+			obs_source_t *call = myobs::Calls::Get().CallForSink(id.toStdString());
+			return call ? QString("Звонок: %1").arg(obs_source_get_name(call)) : id;
+		};
 		mixer_->hide();
 		inputs_->onInputsChanged = [this]() {
 			if (mixer_)
@@ -571,6 +576,14 @@ int main(int argc, char *argv[])
 		QMessageBox::critical(nullptr, "MyOBS", "Движок не запустился.");
 		return 1;
 	}
+	/* plugins (calls) hand some work to the UI thread: run it in the Qt event loop */
+	obs_set_ui_task_handler([](obs_task_t task, void *param, bool wait) {
+		auto run = [task, param]() { task(param); };
+		if (QThread::currentThread() == qApp->thread())
+			run();
+		else
+			QMetaObject::invokeMethod(qApp, run, wait ? Qt::BlockingQueuedConnection : Qt::QueuedConnection);
+	});
 
 	QSettings settings;
 	std::string gpu = "default";

@@ -17,6 +17,7 @@
 #include "devices.hpp"
 #include "display.hpp"
 #include "props.hpp"
+#include "calls_ui.hpp"
 #include "switcher.hpp"
 #include "thumbs.hpp"
 #include "recorder.hpp"
@@ -168,11 +169,23 @@ public:
 		/* each label's own font (style sheet sizes): the text never runs past the card */
 		number_->ensurePolished();
 		name_->ensurePolished();
+		type_ = type;
 		number_->setText(number_->fontMetrics().elidedText(QString("%1  ·  %2").arg(index_ + 1).arg(type),
 								 Qt::ElideRight, kThumbW));
 		name_->setText(name_->fontMetrics().elidedText(name, Qt::ElideMiddle, kThumbW));
 		name_->setToolTip(name);
 		tabColor_ = tabColor;
+	}
+
+	/* a short state after the type (calls: «ждём гостя», «гость на связи»), coloured; details in the tooltip */
+	void SetStatus(const QString &status, const QColor &color, const QString &tip)
+	{
+		const QString text = QString("%1  ·  %2  ·  %3").arg(index_ + 1).arg(type_, status);
+		const QString shown = number_->fontMetrics().elidedText(text, Qt::ElideRight, kThumbW);
+		if (number_->text() != shown)
+			number_->setText(shown);
+		number_->setStyleSheet(QString("color: %1;").arg(color.name()));
+		number_->setToolTip(tip);
 	}
 
 	void SetState(bool program, bool preview)
@@ -258,6 +271,7 @@ private:
 	QPushButton *mute_ = nullptr;
 	audioui::StereoMeter *meter_ = nullptr;
 	QColor tabColor_;
+	QString type_;
 	const char *state_ = "";
 };
 
@@ -517,6 +531,7 @@ public:
 	/* Window timer, 25 Hz: tile colours, meters, switch status. */
 	void Refresh()
 	{
+		RefreshCalls();
 		const int program = sw_->Program(), preview = sw_->Preview();
 		for (Input &in : inputs_)
 			if (in.audio)
@@ -749,6 +764,10 @@ private:
 			sw_->Audio().SetInputToSink(sw_->InputSource(index), d.toStdString(), true);
 		}
 		sw_->SetAudioAfv(index, afv);
+		if (type == "call" && myobs::Calls::IsCall(src)) { /* guest meter (ducking), return sink in the router */
+			myobs::Calls::Get().Attach(src, &sw_->Audio());
+			callsui::Apply(src, CallInputList());
+		}
 		Input in{type, name, tab, routes, devices, afv, std::move(src), nullptr, sourceId};
 		if (hasAudio)
 			in.audio = std::make_unique<InputAudio>(in.source);
@@ -814,8 +833,10 @@ private:
 			if (in.type == type)
 				n++;
 		OBSDataAutoRelease s = obs_data_create();
-		if (type == "call") /* a ready call: its own stream id, the guest only opens the link */
-			obs_data_set_string(s, "stream_id", NewCallId().toUtf8().constData());
+		if (type == "call") { /* a ready call: its own stream id, the guest only opens the link */
+			obs_data_set_string(s, "stream_id", myobs::Calls::NewStreamId().c_str());
+			obs_data_set_bool(s, "use_native_receiver", true); /* MyOBS has no Browser Source */
+		}
 		/* a microphone is live by itself (no picture to follow) */
 		if (!Add(type, QString("%1 %2").arg(base).arg(n), s, CurrentTab(), 1.0, 0x1, type != "mic", false))
 			return;
@@ -829,6 +850,7 @@ private:
 			SaveInputs();
 		} else if (sw_->RemoveInput(index)) {
 			ClearTiles();
+			myobs::Calls::Get().Detach(inputs_[index].source); /* no-op for other inputs */
 			inputs_.erase(inputs_.begin() + index);
 			RebuildTiles();
 			SaveInputs();
@@ -837,67 +859,40 @@ private:
 
 	/* ---- calls (VDO.Ninja): the guest opens a link in the browser, the call input receives it ---- */
 
-	static QString NewCallId()
-	{
-		static const char kChars[] = "abcdefghijkmnpqrstuvwxyz23456789";
-		QString id = "myobs";
-		for (int i = 0; i < 8; i++)
-			id += QChar(kChars[QRandomGenerator::global()->bounded((int)sizeof(kChars) - 1)]);
-		return id;
-	}
-
-	static QString GuestLink(obs_source_t *source)
-	{
-		OBSDataAutoRelease s = obs_source_get_settings(source);
-		const QString id = QString::fromUtf8(obs_data_get_string(s, "stream_id")).trimmed();
-		if (id.isEmpty())
-			return QString();
-		QString link = "https://vdo.ninja/?push=" + QUrl::toPercentEncoding(id);
-		const QString room = QString::fromUtf8(obs_data_get_string(s, "room_id")).trimmed();
-		if (!room.isEmpty())
-			link += "&room=" + QUrl::toPercentEncoding(room);
-		/* same parameters the plugin itself puts into a push link (vdoninja-publish-settings.cpp) */
-		const QString pw = QString::fromUtf8(obs_data_get_string(s, "password")).trimmed();
-		if (!pw.isEmpty())
-			link += "&password=" + QUrl::toPercentEncoding(pw);
-		const QString salt = QString::fromUtf8(obs_data_get_string(s, "salt")).trimmed();
-		if (!salt.isEmpty() && salt != "vdo.ninja")
-			link += "&salt=" + QUrl::toPercentEncoding(salt);
-		QString wss = QString::fromUtf8(obs_data_get_string(s, "wss_host")).trimmed();
-		QString wssNorm = wss.toLower();
-		if (wssNorm.endsWith('/'))
-			wssNorm.chop(1);
-		if (!wss.isEmpty() && wssNorm != "wss://wss.vdo.ninja" && wssNorm != "wss://wss.vdo.ninja:443")
-			link += "&wss2=" + QUrl::toPercentEncoding(wss);
-		return link;
-	}
-
 	void AddCallHeader(PropertiesDialog &d, obs_source_t *source)
 	{
-		auto *box = new QFrame(&d);
-		auto *v = new QVBoxLayout(box);
-		v->setContentsMargins(0, 0, 0, 6);
-		auto *title = new QLabel("<b>Ссылка для гостя</b> — отправьте её гостю: он открывает её в браузере "
-					 "(компьютер или телефон), разрешает камеру и микрофон — и появляется в этом входе.",
-					 box);
-		title->setWordWrap(true);
-		v->addWidget(title);
-		auto *row = new QHBoxLayout();
-		auto *link = new QLineEdit(box);
-		link->setReadOnly(true);
-		row->addWidget(link, 1);
-		auto *copy = new QPushButton("Копировать", box);
-		row->addWidget(copy);
-		v->addLayout(row);
-		connect(copy, &QPushButton::clicked, box, [link, copy]() {
-			QGuiApplication::clipboard()->setText(link->text());
-			copy->setText("Скопировано");
-			QTimer::singleShot(1500, copy, [copy]() { copy->setText("Копировать"); });
-		});
-		d.AddHeader(box, [link, source]() {
-			const QString l = GuestLink(source);
-			link->setText(l.isEmpty() ? QString("Укажите Stream ID ниже") : l);
-		});
+		auto *refresh = new std::function<void()>();
+		QWidget *box = callsui::LinkBox(&d, source, refresh);
+		d.AddHeader(box, [refresh]() { (*refresh)(); });
+		QObject::connect(box, &QObject::destroyed, [refresh]() { delete refresh; });
+	}
+
+	/* inputs by name, for the call settings (ducking targets) */
+	callsui::InputList CallInputList() const
+	{
+		callsui::InputList list;
+		for (const Input &in : inputs_)
+			list.push_back({in.name, in.source.Get()});
+		return list;
+	}
+
+	void CallDucking(int index)
+	{
+		if (callsui::DuckDialog(this, inputs_[index].source, CallInputList()))
+			SaveInputs();
+	}
+
+	void CallReturn(int index)
+	{
+		if (callsui::ReturnDialog(this, inputs_[index].source, sw_->Audio(), [this, index](int bus) {
+			    SetRoute(index, bus, false); /* mix-minus: the guest does not hear himself */
+		    }))
+			SaveInputs();
+	}
+
+	void CopyCallLink(int index)
+	{
+		QGuiApplication::clipboard()->setText(callsui::Link(inputs_[index].source));
 	}
 
 	/* A device may get or lose sound after its settings change. */
@@ -1005,6 +1000,13 @@ private:
 		}
 		tabMenu->addSeparator();
 		QAction *newTab = tabMenu->addAction("Новая вкладка…");
+		QAction *callLink = nullptr, *callDuck = nullptr, *callReturn = nullptr;
+		if (inputs_[index].type == "call" && myobs::Calls::IsCall(inputs_[index].source)) {
+			menu.addSection("Звонок");
+			callLink = menu.addAction("Скопировать ссылку для гостя");
+			callDuck = menu.addAction("Приглушение зала, когда гость говорит…");
+			callReturn = menu.addAction("Возврат гостю (звук и картинка)…");
+		}
 		menu.addSeparator();
 		QAction *remove = menu.addAction("Удалить");
 		QAction *chosen = menu.exec(QCursor::pos());
@@ -1012,6 +1014,12 @@ private:
 			return;
 		if (chosen == props) {
 			Properties(index);
+		} else if (callLink && chosen == callLink) {
+			CopyCallLink(index);
+		} else if (callDuck && chosen == callDuck) {
+			CallDucking(index);
+		} else if (callReturn && chosen == callReturn) {
+			CallReturn(index);
 		} else if (chosen == trig) {
 			EditTriggers(index);
 		} else if (chosen == rename) {
@@ -1028,6 +1036,25 @@ private:
 			for (auto &[a, name] : tabActions)
 				if (a == chosen)
 					SetInputTab(index, name);
+		}
+	}
+
+	/* calls: return feeds follow the mixer's bus destinations; call state on the tiles (~2 Hz) */
+	void RefreshCalls()
+	{
+		const qint64 now = QDateTime::currentMSecsSinceEpoch();
+		if (now - callsRefreshedAt_ < 500)
+			return;
+		callsRefreshedAt_ = now;
+		myobs::Calls::Get().Update();
+		for (size_t t = 0; t < tiles_.size(); t++) {
+			const Input &in = inputs_[tileInput_[t]];
+			if (in.type != "call" || !myobs::Calls::IsCall(in.source))
+				continue;
+			QString tip;
+			QColor color;
+			const QString text = callsui::StatusText(in.source, &tip, &color);
+			tiles_[t]->SetStatus(text, color, tip);
 		}
 	}
 
@@ -1127,6 +1154,7 @@ private:
 			return;
 		}
 		ClearTiles(); /* tiles use the input's audio and display: drop them first */
+		myobs::Calls::Get().Detach(inputs_[index].source); /* a call: its return feed and sink go too */
 		inputs_.erase(inputs_.begin() + index);
 		screens_->InputRemoved(index);
 		RebuildTiles();
@@ -1582,6 +1610,9 @@ private:
 		}
 		for (auto &[index, json] : triggers)
 			sw_->SetTriggers(index, triggersui::FromJson(json, saved));
+		for (const Input &in : inputs_) /* ducking targets of calls exist now */
+			if (in.type == "call" && myobs::Calls::IsCall(in.source))
+				callsui::Apply(in.source, CallInputList());
 	}
 
 	myobs::Switcher *sw_;
@@ -1605,4 +1636,5 @@ private:
 	QTimer *saveTimer_ = nullptr;
 	qint64 recordStart_ = 0;
 	bool restoringTabs_ = false;
+	qint64 callsRefreshedAt_ = 0;
 };
