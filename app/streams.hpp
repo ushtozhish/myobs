@@ -845,10 +845,14 @@ private:
 		if (rows_.empty() && !st.empty())
 			RebuildRows();
 		QString enc;
+		bool shared = false;
 		for (const myobs::StreamStatus &s : st) {
-			enc = QString::fromStdString(s.encoder) + (s.sharedVideo ? " (кодер общий)" : "");
-			break;
+			const myobs::EncoderInfo *e = myobs::FindEncoder(s.encoder);
+			enc = e ? QString::fromUtf8(e->name) : QString::fromStdString(s.encoder);
+			shared = shared || s.sharedVideo;
 		}
+		if (st.size() > 1 || shared)
+			enc += " — один кодер на все платформы" + QString(AnyRecordingShares(st) ? " и запись" : "");
 		summary_->setText(on ? QString("Платформ в эфире: %1 из %2. Видеокодер: %3.").arg(live).arg((int)st.size()).arg(enc)
 				     : "Эфир выключен.");
 		for (Row &row : rows_) {
@@ -897,6 +901,12 @@ private:
 								 .arg(cong)
 						       : "—");
 		}
+	}
+
+	/* a platform got an encoder that already existed and no other platform made it: the recording's */
+	static bool AnyRecordingShares(const std::vector<myobs::StreamStatus> &st)
+	{
+		return !st.empty() && st.front().sharedVideo;
 	}
 
 	QWidget *parent_ = nullptr;
