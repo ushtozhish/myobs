@@ -3,11 +3,23 @@
  *
  * Saved with the call input's own settings (so the project keeps them):
  *   myobs_duck_on, myobs_duck_threshold, myobs_duck_depth, myobs_duck_attack, myobs_duck_hold,
- *   myobs_duck_release, myobs_duck_buses, myobs_duck_inputs (input names), myobs_return_video.
+ *   myobs_duck_release, myobs_duck_buses, myobs_duck_inputs (input names), myobs_return_video,
+ *   myobs_return_source (what the picture shows: myobs::ReturnVideo), myobs_return_input (input name).
  * The return bus itself is a bus destination of the mixer (sink "call:<id>", QSettings mixer/busCalls). */
 #pragma once
 
 #include <obs.hpp>
+
+#if __has_include("i18n.hpp")
+#include "i18n.hpp"
+#elif !defined(MYOBS_TR_FALLBACK)
+#define MYOBS_TR_FALLBACK /* until the interface languages (i18n.hpp) arrive */
+#include <QCoreApplication>
+inline QString TR(const char *context, const char *source, const char *disambiguation = nullptr, int n = -1)
+{
+	return QCoreApplication::translate(context, source, disambiguation, n);
+}
+#endif
 
 #include "calls.hpp"
 #include "audiobus.hpp"
@@ -15,6 +27,7 @@
 #include "props.hpp"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QClipboard>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -147,7 +160,18 @@ inline void Apply(obs_source_t *call, const InputList &inputs)
 	myobs::Calls &calls = myobs::Calls::Get();
 	calls.SetDuck(call, LoadDuck(call, inputs));
 	OBSDataAutoRelease s = obs_source_get_settings(call);
-	calls.SetReturn(call, {obs_data_get_bool(s, "myobs_return_video")});
+	myobs::CallReturn r;
+	r.video = obs_data_get_bool(s, "myobs_return_video");
+	r.source = (myobs::ReturnVideo)std::clamp((int)obs_data_get_int(s, "myobs_return_source"), 0, 5);
+	const QString input = QString::fromUtf8(obs_data_get_string(s, "myobs_return_input"));
+	if (r.source == myobs::ReturnVideo::Input) {
+		for (const auto &[name, src] : inputs)
+			if (name == input && src != call)
+				r.input = src;
+		if (!r.input)
+			r.source = myobs::ReturnVideo::None;
+	}
+	calls.SetReturn(call, r);
 }
 
 /* ---- guest link box (top of the call's properties) ---- */
@@ -319,7 +343,7 @@ inline void SaveBusToCall(int bus, const QString &sinkId, bool on)
 
 /* mixMinus(bus): the program takes the call itself off that bus (the guest must not hear himself) */
 inline bool ReturnDialog(QWidget *parent, obs_source_t *call, myobs::AudioBus &audio,
-			 const std::function<void(int)> &mixMinus)
+			 const std::function<void(int)> &mixMinus, const InputList &inputs = {})
 {
 	const std::string sink = myobs::Calls::SinkId(call);
 	QDialog dlg(parent);
@@ -360,6 +384,33 @@ inline bool ReturnDialog(QWidget *parent, obs_source_t *call, myobs::AudioBus &a
 	auto *video = new QCheckBox("Картинка программы гостю (видео-возврат)", &dlg);
 	video->setChecked(myobs::Calls::Get().Return(call).video);
 	root->addWidget(video);
+	/* what that picture is (triggers «Send to the guest» can change it during the show) */
+	auto *pictureRow = new QHBoxLayout();
+	auto *pictureLabel = new QLabel(TR("Calls", "The guest sees"), &dlg);
+	auto *picture = new QComboBox(&dlg);
+	{
+		using V = myobs::ReturnVideo;
+		const myobs::CallReturn cur = myobs::Calls::Get().Return(call);
+		picture->addItem(TR("Calls", "Program"), (int)V::Program);
+		picture->addItem(TR("Calls", "Program without overlays"), (int)V::Clean);
+		picture->addItem(TR("Calls", "Preview"), (int)V::Preview);
+		picture->addItem(TR("Calls", "Multiview"), (int)V::Multiview);
+		for (size_t i = 0; i < inputs.size(); i++)
+			if (inputs[i].second != call)
+				picture->addItem(TR("Calls", "Input: %1").arg(inputs[i].first), 100 + (int)i);
+		picture->addItem(TR("Calls", "Nothing (black)"), (int)V::None);
+		int data = (int)cur.source;
+		if (cur.source == V::Input)
+			for (size_t i = 0; i < inputs.size(); i++)
+				if (inputs[i].second == cur.input)
+					data = 100 + (int)i;
+		picture->setCurrentIndex(std::max(0, picture->findData(data)));
+	}
+	picture->setEnabled(video->isChecked());
+	QObject::connect(video, &QCheckBox::toggled, picture, &QWidget::setEnabled);
+	pictureRow->addWidget(pictureLabel);
+	pictureRow->addWidget(picture, 1);
+	root->addLayout(pictureRow);
 	auto *linkNote = new QLabel(&dlg);
 	linkNote->setWordWrap(true);
 	root->addWidget(linkNote);
@@ -398,10 +449,23 @@ inline bool ReturnDialog(QWidget *parent, obs_source_t *call, myobs::AudioBus &a
 	}
 	if (chosen >= 0 && mixMinus)
 		mixMinus(chosen);
+	myobs::CallReturn r;
+	r.video = video->isChecked();
+	const int p = picture->currentData().toInt();
+	QString inputName;
+	if (p >= 100) {
+		r.source = myobs::ReturnVideo::Input;
+		r.input = inputs[(size_t)(p - 100)].second;
+		inputName = inputs[(size_t)(p - 100)].first;
+	} else {
+		r.source = (myobs::ReturnVideo)p;
+	}
 	OBSDataAutoRelease s = obs_data_create();
-	obs_data_set_bool(s, "myobs_return_video", video->isChecked());
+	obs_data_set_bool(s, "myobs_return_video", r.video);
+	obs_data_set_int(s, "myobs_return_source", (int)r.source);
+	obs_data_set_string(s, "myobs_return_input", inputName.toUtf8().constData());
 	obs_source_update(call, s);
-	myobs::Calls::Get().SetReturn(call, {video->isChecked()});
+	myobs::Calls::Get().SetReturn(call, r);
 	myobs::Calls::Get().Update();
 	return true;
 }

@@ -3,6 +3,17 @@
  * Read at start (main.cpp), by «● Запись» (inputs.hpp) and by the «Настройки» window (settings.hpp). */
 #pragma once
 
+#if __has_include("i18n.hpp")
+#include "i18n.hpp"
+#elif !defined(MYOBS_TR_FALLBACK)
+#define MYOBS_TR_FALLBACK /* until the interface languages (i18n.hpp) arrive */
+#include <QCoreApplication>
+inline QString TR(const char *context, const char *source, const char *disambiguation = nullptr, int n = -1)
+{
+	return QCoreApplication::translate(context, source, disambiguation, n);
+}
+#endif
+
 #include "recorder.hpp"
 #include "project.hpp" // app/project.hpp
 
@@ -134,6 +145,9 @@ inline const std::vector<HotkeyDef> &Hotkeys()
 		std::vector<HotkeyDef> l;
 		l.push_back({"cut", "CUT — Preview в эфир", QKeySequence(Qt::Key_Space)});
 		l.push_back({"fade", "FADE — Preview в эфир переходом", QKeySequence(Qt::Key_Return)});
+		l.push_back({"merge", TR("Hotkeys", "MERGE — Preview to air with the Merge transition"), QKeySequence(Qt::Key_M)});
+		l.push_back({"stinger1", TR("Hotkeys", "Stinger 1 — Preview to air under stinger 1"), QKeySequence()});
+		l.push_back({"stinger2", TR("Hotkeys", "Stinger 2 — Preview to air under stinger 2"), QKeySequence()});
 		l.push_back({"record", "Запись старт / стоп", QKeySequence(Qt::CTRL | Qt::Key_R)});
 		l.push_back({"stream", "Стрим старт / стоп (все платформы)", QKeySequence()});
 		l.push_back({"screensOff", "Выключить все экраны (вывод во весь экран)", QKeySequence(Qt::Key_Escape)});

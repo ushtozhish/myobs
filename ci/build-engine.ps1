@@ -20,9 +20,9 @@ foreach ($patch in Get-ChildItem (Join-Path $root 'engine/patches/*.patch') | So
 }
 
 # the newer runner compiler warns in the engine's own code: warnings must not stop the engine build
-# Browser input: obs-browser with the CEF build OBS pins (downloaded by the preset), without its Qt docks.
+# Browser input: obs-browser with the CEF build OBS pins (downloaded by the preset).
 cmake --preset windows-x64 --compile-no-warning-as-error `
-    -DENABLE_FRONTEND=OFF -DENABLE_BROWSER=ON -DENABLE_BROWSER_PANELS=OFF -DENABLE_WEBSOCKET=OFF -DENABLE_SCRIPTING=OFF `
+    -DENABLE_FRONTEND=OFF -DENABLE_BROWSER=ON -DENABLE_WEBSOCKET=OFF -DENABLE_SCRIPTING=OFF `
     -DENABLE_AJA=OFF -DENABLE_VLC=OFF
 if ($LASTEXITCODE) { throw 'engine configure failed' }
 cmake --build --preset windows-x64 --config RelWithDebInfo --parallel

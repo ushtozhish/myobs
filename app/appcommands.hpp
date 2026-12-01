@@ -171,6 +171,36 @@ inline void RegisterCommands(const Context &c)
 		sw->Fade((uint32_t)std::clamp(ms, 1, 60000));
 		return true;
 	});
+	/* merge [ms]: without a number the length set next to the MERGE button */
+	bus.Register("merge", [sw](const CommandArgs &a) {
+		sw->Merge((uint32_t)std::clamp(myobs::ArgInt(a, 0, transui::MergeMs()), 1, 60000));
+		return true;
+	});
+	bus.Register("program/merge", [sw](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		if (i < 0)
+			return false;
+		sw->SetPreview(i);
+		sw->Merge((uint32_t)std::clamp(myobs::ArgInt(a, 1, transui::MergeMs()), 1, 60000));
+		return true;
+	});
+	/* stinger <1|2> [input]: preview (or the input) to air under the stinger; no file = CUT */
+	bus.Register("stinger", [sw](const CommandArgs &a) {
+		const int slot = myobs::ArgInt(a, 0, 1) - 1;
+		if (slot < 0 || slot >= myobs::kStingerSlots)
+			return false;
+		if (a.size() > 1) {
+			const int i = FindInput(sw, a, 1);
+			if (i < 0)
+				return false;
+			sw->SetPreview(i);
+		}
+		sw->Stinger(slot);
+		return true;
+	});
+	bus.Register("browser/refresh", [sw, inputs](const CommandArgs &a) {
+		return inputs->RefreshBrowserInput(FindInput(sw, a, 0));
+	});
 	bus.Register("preview", [sw](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		if (i < 0)

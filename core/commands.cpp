@@ -44,9 +44,13 @@ const std::vector<CommandDef> &CommandCatalog()
 	static const std::vector<CommandDef> list = {
 		{"cut", "", "CUT: Preview в эфир", "cut"},
 		{"fade", "[мс]", "FADE: Preview в эфир переходом (без числа — длительность из окна)", "fade 1500"},
+		{"merge", "[ms]", "MERGE: Preview to air with the Merge transition (no number: the length set next to the button)",
+		 "merge 1000"},
+		{"stinger", "<1|2> [input]", "Stinger 1 / 2: Preview (or the input) to air under the stinger video", "stinger 1"},
 		{"preview", "<вход>", "Вход в Preview (номер с 1 или имя)", "preview 3"},
 		{"program", "<вход>", "Вход сразу в эфир (CUT)", "program 3"},
 		{"program/fade", "<вход> [мс]", "Вход в эфир переходом FADE", "program/fade 3 1000"},
+		{"program/merge", "<input> [ms]", "Input to air with the Merge transition", "program/merge 3 1000"},
 		{"record/start", "", "Запись: старт", "record/start"},
 		{"record/stop", "", "Запись: стоп", "record/stop"},
 		{"record/toggle", "", "Запись: старт / стоп", "record/toggle"},
@@ -74,6 +78,7 @@ const std::vector<CommandDef> &CommandCatalog()
 		{"multiview", "[1|0]", "Показать / скрыть окно мультивью", "multiview 1"},
 		{"trigger", "<вход> onair|offair|ended", "Запустить триггеры входа: как при выходе в эфир / из эфира / в конце видео",
 		 "trigger 4 onair"},
+		{"browser/refresh", "<input>", "Browser input: load its page again (without the cache)", "browser/refresh 5"},
 		{"tab", "<вкладка>", "Открыть вкладку входов (имя или номер, 0 — «Все»)", "tab Камеры"},
 	};
 	return list;

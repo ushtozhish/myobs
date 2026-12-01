@@ -186,6 +186,10 @@ private:
 			hooks_.screensOff();
 		else if (id == "stream")
 			myobs::Commands().Run("stream/toggle");
+		else if (id == "merge")
+			myobs::Commands().Run("merge");
+		else if (id == "stinger1" || id == "stinger2")
+			myobs::Commands().Run("stinger", {id == "stinger1" ? 1 : 2});
 		else if (id.startsWith("preview") && hooks_.previewInput)
 			hooks_.previewInput(id.mid(7).toInt() - 1);
 		else if (id.startsWith("program") && hooks_.programInput)
@@ -916,6 +920,12 @@ public:
 			if (hooks_.fade)
 				hooks_.fade();
 		});
+		merge_ = air->addAction("");
+		connect(merge_, &QAction::triggered, this, []() { myobs::Commands().Run("merge"); });
+		for (int k = 0; k < 2; k++) {
+			stinger_[k] = air->addAction("");
+			connect(stinger_[k], &QAction::triggered, this, [k]() { myobs::Commands().Run("stinger", {k + 1}); });
+		}
 		air->addSeparator();
 		record_ = air->addAction("");
 		connect(record_, &QAction::triggered, this, [this]() {
@@ -955,6 +965,9 @@ public:
 		};
 		cut_->setText(withKey("CUT", "cut"));
 		fade_->setText(withKey("FADE", "fade"));
+		merge_->setText(withKey("MERGE", "merge"));
+		stinger_[0]->setText(withKey(TR("Menu", "Stinger 1"), "stinger1"));
+		stinger_[1]->setText(withKey(TR("Menu", "Stinger 2"), "stinger2"));
 		const bool rec = hooks_.recording && hooks_.recording();
 		record_->setText(withKey(rec ? "Запись: стоп" : "Запись: старт", "record"));
 		const bool live = hooks_.streaming && hooks_.streaming();
@@ -968,6 +981,7 @@ private:
 	std::function<void(int)> openSettings_;
 	QMenuBar *bar_ = nullptr;
 	QAction *cut_ = nullptr, *fade_ = nullptr, *record_ = nullptr, *screens_ = nullptr, *stream_ = nullptr;
+	QAction *merge_ = nullptr, *stinger_[2] = {};
 };
 
 } // namespace appsettings

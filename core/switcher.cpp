@@ -83,8 +83,15 @@ bool Switcher::RemoveInput(int index)
 			t.actions.erase(std::remove_if(t.actions.begin(), t.actions.end(),
 						       [gone](const TriggerAction &a) { return a.target == gone; }),
 					t.actions.end());
+	for (auto &list : triggers_) /* «send to the guest» this input: nothing instead */
+		for (Trigger &t : list)
+			for (TriggerAction &a : t.actions)
+				if (a.guestInput == gone) {
+					a.guestInput = nullptr;
+					a.guestVideo = ReturnVideo::None;
+				}
 	scheduled_.erase(std::remove_if(scheduled_.begin(), scheduled_.end(),
-					[gone](const Scheduled &x) { return x.self == gone || x.action.target == gone; }),
+					[gone](const Scheduled &x) { return x.self == gone || x.action.target == gone || x.action.guestInput == gone; }),
 			 scheduled_.end());
 	for (OverlayState &o : overlays_)
 		if (o.content == gone)

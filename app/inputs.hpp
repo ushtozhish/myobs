@@ -44,6 +44,8 @@
 #include "commands.hpp"
 #include "inputrecorder.hpp"
 #include "overlays_ui.hpp"
+#include "transitions_ui.hpp"
+#include "multiview_ui.hpp"
 
 #include <QGuiApplication>
 #include <QScreen>
@@ -614,6 +616,8 @@ public:
 		bar->addWidget(cut);
 		bar->addWidget(fade);
 		bar->addWidget(fadeMs_);
+		transBar_ = new transui::TransitionBar(sw_, this); /* MERGE, Stinger 1 / 2 */
+		bar->addWidget(transBar_);
 		bar->addSpacing(18);
 		overlayBar_ = new overlaysui::OverlayBar(sw_, this);
 		bar->addWidget(overlayBar_);
@@ -631,6 +635,10 @@ public:
 		auto *addCall = new QPushButton("+ Звонок", this);
 		addCall->setToolTip("Прямой звонок (VDO.Ninja): гость подключается по ссылке из браузера или телефона");
 		connect(addCall, &QPushButton::clicked, this, [this]() { AddDevice("call", "Звонок"); });
+		auto *addBrowser = new QPushButton(TR("Inputs", "+ Browser"), this);
+		addBrowser->setToolTip(TR("Inputs", "A web page as an input (web graphics, overlays, widgets): URL, size, "
+						     "frame rate, own CSS; its sound goes through the mixer"));
+		connect(addBrowser, &QPushButton::clicked, this, [this]() { AddDevice("browser", TR("Inputs", "Browser")); });
 		connect(addClip, &QPushButton::clicked, this, [this]() { AddClipDialog(); });
 		connect(addImage, &QPushButton::clicked, this, [this]() { AddImageDialog(); });
 		connect(addColor, &QPushButton::clicked, this, [this]() { AddColorDialog(); });
@@ -641,6 +649,7 @@ public:
 		bar->addWidget(addDeckLink);
 		bar->addWidget(addNdi);
 		bar->addWidget(addCall);
+		bar->addWidget(addBrowser);
 		auto *addMic = new QPushButton("+ Микрофон", this);
 		addMic->setToolTip("Микрофон или линейный вход звуковой карты (только звук)");
 		connect(addMic, &QPushButton::clicked, this, [this]() { AddDevice("mic", "Микрофон"); });
@@ -724,6 +733,35 @@ public:
 		RestoreTabs();
 		RestoreInputs();
 		RestoreBusSends();
+		/* stingers of the project: decoded in the background, the buttons show «loading…» */
+		transui::StingerLoader::Get().SetSwitcher(sw_);
+		transui::StingerLoader::Get().LoadAll();
+		/* what a call's return picture draws (graphics thread): a new reference or nothing */
+		myobs::Calls::Get().SetFeedResolver([sw = sw_](myobs::ReturnVideo kind, obs_source_t *input) -> obs_source_t * {
+			switch (kind) {
+			case myobs::ReturnVideo::Program:
+				return obs_get_output_source(0);
+			case myobs::ReturnVideo::Clean:
+				return obs_source_get_ref(sw->CleanProgram());
+			case myobs::ReturnVideo::Preview:
+				return sw->InputSceneRef(sw->Preview());
+			case myobs::ReturnVideo::Multiview:
+				return mvui::Source() ? obs_source_get_ref(mvui::Source()) : nullptr;
+			case myobs::ReturnVideo::Input:
+				for (int i = 0; input && i < sw->InputCount(); i++)
+					if (sw->InputSource(i) == input)
+						return sw->InputSceneRef(i);
+				return nullptr;
+			case myobs::ReturnVideo::None:
+				break;
+			}
+			return nullptr;
+		});
+		/* trigger «Send to the guest» (engine thread, already applied): kept in the project */
+		sw_->SetGuestHandler([this](int callIndex, const myobs::TriggerAction &a) {
+			QMetaObject::invokeMethod(this, [this, callIndex, a]() { GuestFeedApplied(callIndex, a); },
+						  Qt::QueuedConnection);
+		});
 		screens_ = std::make_unique<ScreenOutputs>(sw_, [this]() {
 			QStringList n;
 			for (const Input &in : inputs_)
@@ -760,6 +798,9 @@ public:
 	{
 		sw_->SetScreenHandler(nullptr);
 		sw_->SetRecordHandler(nullptr);
+		sw_->SetGuestHandler(nullptr);
+		transui::StingerLoader::Get().SetSwitcher(nullptr);
+		myobs::Calls::Get().SetFeedResolver(nullptr);
 		/* closing during a show: every file is finished before the engine goes (this waits) */
 		inputRec_.clear(); /* per-input recordings: files closed */
 		recorder_->Stop();
@@ -895,6 +936,22 @@ public:
 		if (index >= 0 && index < (int)inputs_.size())
 			EditTriggers(index);
 	}
+
+	void OpenProperties(int index)
+	{
+		if (index >= 0 && index < (int)inputs_.size())
+			Properties(index);
+	}
+
+	/* command «browser/refresh»: false if the input is not a browser */
+	bool RefreshBrowserInput(int index)
+	{
+		if (index < 0 || index >= (int)inputs_.size() || inputs_[index].type != "browser")
+			return false;
+		RefreshBrowser(index);
+		return true;
+	}
+	transui::TransitionBar *TransitionBar() const { return transBar_; }
 
 	/* menu and hot keys (settings.hpp) */
 	void ToggleRecording() { recordBtn_->toggle(); }
@@ -1050,6 +1107,7 @@ private:
 		       : type == "ndi"      ? "NDI"
 		       : type == "call"     ? "Звонок"
 		       : type == "mic"      ? "Микрофон"
+		       : type == "browser"  ? TR("Inputs", "Browser")
 					    : type;
 	}
 
@@ -1062,6 +1120,7 @@ private:
 		       : type == "ndi"      ? "myobs_ndi"
 		       : type == "call"     ? "vdoninja_source"
 		       : type == "mic"      ? "wasapi_input_capture"
+		       : type == "browser"  ? "browser_source"
 					    : "color_source_v3";
 	}
 
@@ -1171,7 +1230,19 @@ private:
 		OBSDataAutoRelease s = obs_data_create();
 		if (type == "call") { /* a ready call: its own stream id, the guest only opens the link */
 			obs_data_set_string(s, "stream_id", myobs::Calls::NewStreamId().c_str());
-			obs_data_set_bool(s, "use_native_receiver", true); /* MyOBS has no Browser Source */
+			obs_data_set_bool(s, "use_native_receiver", true); /* calls use their own receiver */
+		}
+		if (type == "browser") { /* the canvas size and rate, sound through the mixer, keeps running */
+			obs_video_info ovi = {};
+			obs_get_video_info(&ovi);
+			obs_data_set_string(s, "url", "https://obsproject.com/browser-source");
+			obs_data_set_int(s, "width", ovi.base_width ? ovi.base_width : 1920);
+			obs_data_set_int(s, "height", ovi.base_height ? ovi.base_height : 1080);
+			obs_data_set_bool(s, "fps_custom", true);
+			obs_data_set_int(s, "fps", ovi.fps_den ? std::clamp((int)std::lround((double)ovi.fps_num / ovi.fps_den), 1, 60) : 30);
+			obs_data_set_bool(s, "reroute_audio", true);
+			obs_data_set_bool(s, "shutdown", false);
+			obs_data_set_bool(s, "restart_when_active", false);
 		}
 		/* a microphone is live by itself (no picture to follow) */
 		if (!Add(type, QString("%1 %2").arg(base).arg(n), s, CurrentTab(), 1.0, 0x1, type != "mic", false))
@@ -1224,6 +1295,43 @@ private:
 			    SetRoute(index, bus, false); /* mix-minus: the guest does not hear himself */
 		    }))
 			SaveInputs();
+	}
+
+	/* trigger «Send to the guest» was applied by the engine: the call keeps it (project), the mixer
+	 * shows the bus going to the call, and the call itself leaves the bus it hears (mix-minus) */
+	void GuestFeedApplied(int callIndex, const myobs::TriggerAction &a)
+	{
+		if (callIndex < 0 || callIndex >= (int)inputs_.size() || !myobs::Calls::IsCall(inputs_[callIndex].source))
+			return;
+		obs_source_t *call = inputs_[callIndex].source;
+		const myobs::CallReturn r = myobs::Calls::Get().Return(call);
+		OBSDataAutoRelease s = obs_data_create();
+		obs_data_set_int(s, "myobs_return_source", (int)r.source);
+		QString inputName;
+		for (const Input &in : inputs_)
+			if (in.source.Get() == r.input)
+				inputName = in.name;
+		obs_data_set_string(s, "myobs_return_input", inputName.toUtf8().constData());
+		obs_source_update(call, s);
+		if (a.guestBus != myobs::kGuestBusKeep) {
+			const std::string sink = myobs::Calls::SinkId(call);
+			for (int b = 0; b < myobs::kMaxBuses; b++)
+				callsui::SaveBusToCall(b, QString::fromStdString(sink), sw_->Audio().BusToSink(b, sink));
+			if (a.guestBus >= 0)
+				SetRoute(callIndex, a.guestBus, false);
+		}
+		myobs::Calls::Get().Update();
+		SaveInputs();
+	}
+
+	/* browser input: load the page again, without the cache (its own button «refreshnocache») */
+	void RefreshBrowser(int index)
+	{
+		obs_source_t *src = inputs_[index].source;
+		obs_properties_t *props = obs_source_properties(src);
+		if (obs_property_t *p = props ? obs_properties_get(props, "refreshnocache") : nullptr)
+			obs_property_button_clicked(p, src);
+		obs_properties_destroy(props);
 	}
 
 	void CopyCallLink(int index)
@@ -1360,6 +1468,11 @@ private:
 			callDuck = menu.addAction("Приглушение зала, когда гость говорит…");
 			callReturn = menu.addAction("Возврат гостю (звук и картинка)…");
 		}
+		QAction *browserRefresh = nullptr;
+		if (inputs_[index].type == "browser") {
+			menu.addSection(TR("Inputs", "Browser"));
+			browserRefresh = menu.addAction(TR("Inputs", "Refresh the page"));
+		}
 		menu.addSeparator();
 		QAction *protect = menu.addAction("Защита эфира: в эфир только двойным кликом по картинке");
 		protect->setCheckable(true);
@@ -1387,6 +1500,8 @@ private:
 			CallDucking(index);
 		} else if (callReturn && chosen == callReturn) {
 			CallReturn(index);
+		} else if (browserRefresh && chosen == browserRefresh) {
+			RefreshBrowser(index);
 		} else if (chosen == trig) {
 			EditTriggers(index);
 		} else if (chosen == rename) {
@@ -1522,6 +1637,14 @@ private:
 			return;
 		}
 		StopInputRecording(inputs_[index].source.Get()); /* its own recording ends (file finished in the background) */
+		for (obs_source_t *call : myobs::Calls::Get().List()) { /* a guest who saw this input sees nothing */
+			myobs::CallReturn r = myobs::Calls::Get().Return(call);
+			if (r.input == inputs_[index].source.Get()) {
+				r.input = nullptr;
+				r.source = myobs::ReturnVideo::None;
+				myobs::Calls::Get().SetReturn(call, r);
+			}
+		}
 		ClearTiles(); /* tiles use the input's audio and display: drop them first */
 		myobs::Calls::Get().Detach(inputs_[index].source); /* a call: its return feed and sink go too */
 		inputs_.erase(inputs_.begin() + index);
@@ -2047,6 +2170,7 @@ private:
 	std::vector<QThread *> stoppers_;            /* recordings being finished in the background */
 	int savingProgram_ = 0;
 	std::map<obs_source_t *, int> savingInputs_;
+	transui::TransitionBar *transBar_ = nullptr;
 	overlaysui::OverlayBar *overlayBar_ = nullptr;
 	QPushButton *recordBtn_ = nullptr;
 	appstreams::StreamControl *streams_ = nullptr;

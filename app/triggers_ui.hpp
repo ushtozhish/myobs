@@ -7,6 +7,19 @@
 
 #include <obs.hpp>
 
+#if __has_include("i18n.hpp")
+#include "i18n.hpp"
+#elif !defined(MYOBS_TR_FALLBACK)
+#define MYOBS_TR_FALLBACK /* until the interface languages (i18n.hpp) arrive */
+#include <QCoreApplication>
+inline QString TR(const char *context, const char *source, const char *disambiguation = nullptr, int n = -1)
+{
+	return QCoreApplication::translate(context, source, disambiguation, n);
+}
+#endif
+
+#include "audiowidgets.hpp"
+#include "calls.hpp"
 #include "program.hpp"
 #include "triggers.hpp"
 
@@ -62,6 +75,10 @@ inline QJsonArray ToJson(const std::vector<myobs::Trigger> &triggers, const std:
 			o["overlayChannel"] = a.overlayChannel;
 			o["overlayShow"] = a.overlayShow;
 			o["recordOp"] = (int)a.recordOp;
+			o["airTransition"] = (int)a.airTransition;
+			o["guestVideo"] = (int)a.guestVideo;
+			o["guestInput"] = a.guestInput ? IndexOf(inputs, a.guestInput) : -1;
+			o["guestBus"] = a.guestBus;
 			actions.append(o);
 		}
 		arr.append(QJsonObject{{"event", (int)t.event}, {"actions", actions}});
@@ -94,6 +111,13 @@ inline std::vector<myobs::Trigger> FromJson(const QJsonArray &arr, const std::ve
 			a.overlayChannel = std::clamp(o["overlayChannel"].toInt(0), 0, myobs::kOverlayChannels - 1);
 			a.overlayShow = o["overlayShow"].toBool(true);
 			a.recordOp = (myobs::TriggerAction::RecordOp)std::clamp(o["recordOp"].toInt(0), 0, 3);
+			a.airTransition = (myobs::TriggerAction::AirTransition)std::clamp(o["airTransition"].toInt(0), 0, 5);
+			a.guestVideo = (myobs::ReturnVideo)std::clamp(o["guestVideo"].toInt(0), 0, 5);
+			const int gi = o["guestInput"].toInt(-1);
+			a.guestInput = gi >= 0 && gi < (int)inputs.size() ? inputs[gi].source : nullptr;
+			a.guestBus = std::clamp(o["guestBus"].toInt(myobs::kGuestBusKeep), myobs::kGuestBusNone, myobs::kMaxBuses - 1);
+			if (a.kind == myobs::TriggerAction::Kind::SendToGuest && a.guestVideo == myobs::ReturnVideo::Input && !a.guestInput)
+				a.guestVideo = myobs::ReturnVideo::None; /* the input sent to the guest is gone */
 			trig.actions.push_back(a);
 		}
 		out.push_back(trig);
@@ -155,6 +179,7 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 				kind->addItem("Экран: показать", (int)A::Kind::ShowScreen);
 				kind->addItem("Оверлей", (int)A::Kind::Overlay);
 				kind->addItem("Запись", (int)A::Kind::Record);
+				kind->addItem(TR("Triggers", "Send to the guest"), (int)A::Kind::SendToGuest);
 				kind->setCurrentIndex(kind->findData((int)a->kind));
 				auto *target = new QComboBox(host);
 				target->addItem("этот вход", -1);
@@ -203,15 +228,83 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 					QObject::connect(fromSilence, &QCheckBox::toggled, &d, [a](bool v) { a->fromSilence = v; });
 					QObject::connect(ramp, &QDoubleSpinBox::valueChanged, &d, [a](double v) { a->rampSec = v; });
 				} else if (a->kind == A::Kind::GoOnAir) {
+					using T = A::AirTransition;
+					if (a->airTransition == T::Auto) /* older projects: FADE with a length, else CUT */
+						a->airTransition = a->transitionMs ? T::Fade : T::Cut;
+					auto *how = new QComboBox(host);
+					how->addItem("CUT", (int)T::Cut);
+					how->addItem("FADE", (int)T::Fade);
+					how->addItem("MERGE", (int)T::Merge);
+					how->addItem(TR("Triggers", "Stinger 1"), (int)T::Stinger1);
+					how->addItem(TR("Triggers", "Stinger 2"), (int)T::Stinger2);
+					how->setCurrentIndex(std::max(0, how->findData((int)a->airTransition)));
+					how->setToolTip(TR("Triggers", "How the target goes on air; a stinger uses its own file and cut "
+								       "point (⚙ next to the stinger buttons)"));
 					auto *tr = new QSpinBox(host);
-					tr->setRange(0, 10000);
+					tr->setRange(40, 10000);
 					tr->setSingleStep(100);
-					tr->setSpecialValueText("CUT");
-					tr->setPrefix("FADE ");
-					tr->setSuffix(" мс");
-					tr->setValue((int)a->transitionMs);
-					grid->addWidget(tr, row, 2, 1, 2);
-					QObject::connect(tr, &QSpinBox::valueChanged, &d, [a](int v) { a->transitionMs = (uint32_t)v; });
+					tr->setSuffix(TR("Triggers", " ms"));
+					const bool timed = a->airTransition == T::Fade || a->airTransition == T::Merge;
+					if (timed && !a->transitionMs)
+						a->transitionMs = a->airTransition == T::Merge ? 1000 : 500;
+					tr->setValue(a->transitionMs ? (int)a->transitionMs : 500);
+					tr->setEnabled(timed);
+					grid->addWidget(how, row, 2);
+					grid->addWidget(tr, row, 3);
+					QObject::connect(how, &QComboBox::currentIndexChanged, &d, [a, how, tr]() {
+						a->airTransition = (A::AirTransition)how->currentData().toInt();
+						const bool timedNow = a->airTransition == T::Fade || a->airTransition == T::Merge;
+						tr->setEnabled(timedNow);
+						a->transitionMs = timedNow ? (uint32_t)tr->value() : 0;
+					});
+					QObject::connect(tr, &QSpinBox::valueChanged, &d, [a](int v) {
+						if (a->airTransition == T::Fade || a->airTransition == T::Merge)
+							a->transitionMs = (uint32_t)v;
+					});
+				} else if (a->kind == A::Kind::SendToGuest) {
+					/* «Цель» is the call; what it gets back: picture and sound */
+					if (!a->target || !myobs::Calls::IsCall(a->target))
+						for (const InputRef &r : inputs)
+							if (myobs::Calls::IsCall(r.source)) {
+								a->target = r.source;
+								target->setCurrentIndex(std::max(0, target->findData(IndexOf(inputs, r.source))));
+								break;
+							}
+					target->setToolTip(TR("Triggers", "The call (guest) that gets this return"));
+					using V = myobs::ReturnVideo;
+					auto *video = new QComboBox(host);
+					video->addItem(TR("Triggers", "picture: program"), (int)V::Program);
+					video->addItem(TR("Triggers", "picture: program without overlays"), (int)V::Clean);
+					video->addItem(TR("Triggers", "picture: preview"), (int)V::Preview);
+					video->addItem(TR("Triggers", "picture: multiview"), (int)V::Multiview);
+					for (size_t i = 0; i < inputs.size(); i++)
+						video->addItem(TR("Triggers", "picture: %1").arg(inputs[i].name), 100 + (int)i);
+					video->addItem(TR("Triggers", "picture: none"), (int)V::None);
+					const int vcur = a->guestVideo == V::Input ? 100 + IndexOf(inputs, a->guestInput) : (int)a->guestVideo;
+					video->setCurrentIndex(std::max(0, video->findData(vcur)));
+					video->setToolTip(TR("Triggers", "What the guest sees. The guest's link must carry a picture "
+									 "(«Return to the guest» of the call: picture on)."));
+					auto *bus = new QComboBox(host);
+					bus->addItem(TR("Triggers", "sound: as it is"), myobs::kGuestBusKeep);
+					for (int b = 0; b < audioui::BusCount(); b++)
+						bus->addItem(b == 0 ? TR("Triggers", "sound: Master") : TR("Triggers", "sound: bus %1").arg(audioui::BusLetter(b)), b);
+					bus->addItem(TR("Triggers", "sound: none"), myobs::kGuestBusNone);
+					bus->setCurrentIndex(std::max(0, bus->findData(a->guestBus)));
+					bus->setToolTip(TR("Triggers", "What the guest hears (the call itself is taken off that bus: mix-minus)"));
+					grid->addWidget(video, row, 2, 1, 2);
+					grid->addWidget(bus, row, 4, 1, 2);
+					QObject::connect(video, &QComboBox::currentIndexChanged, &d, [a, video, &inputs]() {
+						const int v = video->currentData().toInt();
+						if (v >= 100) {
+							a->guestVideo = V::Input;
+							a->guestInput = inputs[(size_t)(v - 100)].source;
+						} else {
+							a->guestVideo = (V)v;
+							a->guestInput = nullptr;
+						}
+					});
+					QObject::connect(bus, &QComboBox::currentIndexChanged, &d,
+							 [a, bus]() { a->guestBus = bus->currentData().toInt(); });
 				} else if (a->kind == A::Kind::Overlay) {
 					auto *channel = new QComboBox(host);
 					for (int ch = 0; ch < myobs::kOverlayChannels; ch++)

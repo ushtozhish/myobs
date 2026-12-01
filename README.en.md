@@ -30,21 +30,18 @@ air. MyOBS is built differently:
 - **Audio on the same frame clock** as video, so it never drifts after pauses or seeks.
 - **Discrete GPU only** for rendering, even when the main monitor is on the integrated one.
 
-**Works now (0.9 beta):** Preview/Program with CUT and FADE on a frame tick; inputs — clip, image,
-colour, camera, DeckLink, NDI, microphone, VDO.Ninja call with a ready guest link; vMix-style tiles;
+**Works now (0.9 beta):** Preview/Program with CUT, FADE, Merge and two stingers (alpha video, frame-exact
+cut point, own sound) on a frame tick; inputs — clip, image, colour, camera, DeckLink, NDI, microphone,
+browser (obs-browser / CEF: URL, size, fps, custom CSS, sound through the mixer), VDO.Ninja call with a
+ready guest link and a switchable return feed (program, clean, preview, multiview, an input; any bus); vMix-style tiles;
 mixer with Master + up to 5 buses, PFL, AFV, device and call destinations; per-input triggers; 4 overlay
 channels; screens and a GPU multiview; crash-safe recorder of the program and of single inputs;
 multistreaming with one encoder; command bus with hot keys and OSC; project files; load line and
 analytics; Windows installer.
 
-**Planned next:** Merge and stingers; inputs (clip, camera, DeckLink, NDI,
-image, browser, WebRTC calls, compositions — each input is a layered scene); vMix-style tiles with live
-thumbnails, audio meter/fader, overlay buttons and record; colour-coded tabs; audio buses Master/A/B,
-PFL, audio-follows-video, noise suppression, gate and echo cancellation for calls; 4 overlay channels;
-any source to any monitor or LED wall; vMix-style triggers; multistreaming (YouTube and Telegram via API,
-Instagram and TikTok by key) with a merged chat; crash-safe recorder; 16:9 or 9:16 projects; colour
-correction (lift/gamma/gain/offset, curves, LUT), keying, deinterlacing; hotkeys and OSC for every
-function; load monitor and input analytics; MyOBS Encoder — a separate background transcoder.
+**Planned next:** compositions (each input a layered scene); noise suppression, gate and echo
+cancellation for calls; a merged chat of the platforms; colour correction (lift/gamma/gain/offset,
+curves, LUT), keying, deinterlacing; MyOBS Encoder — a separate background transcoder.
 
 **Testing.** Every stage is gated by automatic tests: each test frame carries its own number, and every
 frame of the program output is checked for flashes, order and pauses.
@@ -67,7 +64,7 @@ decisions; Claude writes the code, the tests and the CI.
 ## Roadmap
 
 1. **Core** — engine on the discrete GPU, own Program/Preview, CI and automatic tests. *(done)*
-2. **Switcher and inputs** — frame-accurate CUT / Fade / Merge, Clip, camera, image, calls, tile UI. *(done, Merge next)*
+2. **Switcher and inputs** — frame-accurate CUT / Fade / Merge, Clip, camera, image, calls, tile UI. *(done)*
 3. **Audio** — buses, PFL, tile faders, automatic A/V sync test. *(done)*
 4. **Outputs** — multistreaming, recorder, screens and LED walls, overlays. *(done)*
 5. **Triggers, OSC, analytics, MyOBS Encoder, installer.** *(done except MyOBS Encoder)*

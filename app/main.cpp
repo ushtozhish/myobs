@@ -139,7 +139,7 @@ public:
 	{
 		setObjectName("MyOBS");
 		setAttribute(Qt::WA_StyledBackground);
-		setStyleSheet(QString(kStyle) + overlaysui::kStyle);
+		setStyleSheet(QString(kStyle) + overlaysui::kStyle + transui::kStyle);
 		setWindowTitle("MyOBS");
 		resize(1440, 900);
 
@@ -444,8 +444,163 @@ public:
 				blog(LOG_INFO, "demo analytics text:\n%s", analytics_->Text().toUtf8().constData());
 			}
 		});
-		QTimer::singleShot(21400, this, [this]() { DemoChecks(); });
-		QTimer::singleShot(21600, this, []() { QApplication::quit(); });
+		/* transitions: Merge caught in the middle, a stinger over the switch, the stinger settings */
+		QTimer::singleShot(21300, this, [this]() {
+			if (analytics_)
+				analytics_->close();
+			inputs_->SelectTab("0");
+			transui::StingerLoader::Get().SetClip(0, DemoStingerClip(), 500, false);
+			switcher_->SetPreview(2);
+			myobs::Commands().Run("merge", {3000});
+		});
+		QTimer::singleShot(22750, this, [shot]() { shot("17_merge.png"); });
+		QTimer::singleShot(25000, this, [this]() {
+			switcher_->SetPreview(1);
+			myobs::Commands().Run("stinger", {1});
+		});
+		QTimer::singleShot(25420, this, [shot]() { shot("18_stinger.png"); });
+		QTimer::singleShot(26400, this, [this, dir]() {
+			QTimer::singleShot(600, this, [dir]() {
+				if (QWidget *w = QApplication::activeModalWidget()) {
+					w->grab().save(dir + "/18b_stinger_settings.png");
+					blog(LOG_INFO, "demo screenshot 18b_stinger_settings.png");
+					w->close();
+				}
+			});
+			transui::StingerDialog(this);
+		});
+		/* the browser input: web graphics (a lower third made in HTML / CSS) on air */
+		QTimer::singleShot(27800, this, [this]() {
+			const char *html =
+				"data:text/html;charset=utf-8,<html><body style='margin:0;background:linear-gradient(120deg,%23123a5c,%230b1724);"
+				"font-family:Segoe UI,Arial;overflow:hidden'><div style='position:absolute;left:6%25;bottom:12%25;"
+				"padding:28px 48px;background:rgba(224,49,43,.92);color:white;border-radius:10px;font-size:64px;"
+				"font-weight:700'>MyOBS · Browser</div><div style='position:absolute;left:6%25;top:10%25;color:%2378c8ff;"
+				"font-size:44px'>HTML / CSS graphics as an input</div></body></html>";
+			obs_video_info ovi = {};
+			obs_get_video_info(&ovi);
+			OBSDataAutoRelease s = obs_data_create();
+			obs_data_set_string(s, "url", html);
+			obs_data_set_int(s, "width", ovi.base_width);
+			obs_data_set_int(s, "height", ovi.base_height);
+			obs_data_set_bool(s, "fps_custom", true);
+			obs_data_set_int(s, "fps", 30);
+			obs_data_set_bool(s, "reroute_audio", true);
+			obs_data_set_string(s, "css", "body { margin: 0; }");
+			inputs_->AddDemoInput("browser", "Web · графика", "browser_source", s, true);
+			const int i = switcher_->InputCount() - 1;
+			blog(LOG_INFO, "demo browser input: %s", obs_source_get_display_name("browser_source") ? "available" : "NOT AVAILABLE");
+			myobs::Commands().Run("program", {i + 1});
+		});
+		QTimer::singleShot(32000, this, [shot]() { shot("19_browser.png"); });
+		QTimer::singleShot(32300, this, [this, dir]() {
+			QTimer::singleShot(800, this, [dir]() {
+				if (QWidget *w = QApplication::activeModalWidget()) {
+					w->grab().save(dir + "/19b_browser_properties.png");
+					blog(LOG_INFO, "demo screenshot 19b_browser_properties.png");
+					w->close();
+				}
+			});
+			inputs_->OpenProperties(switcher_->InputCount() - 1);
+		});
+		/* triggers: «go on air» with MERGE / a stinger and «send to the guest» */
+		QTimer::singleShot(33800, this, [this, dir]() {
+			int splash = -1, call = -1, cam = -1;
+			for (int i = 0; i < switcher_->InputCount(); i++) {
+				const std::string n = switcher_->InputName(i);
+				if (n == "Заставка")
+					splash = i;
+				if (n == "Звонок · Алматы")
+					call = i;
+				if (cam < 0 && inputs_->InputType(i) == "camera")
+					cam = i;
+			}
+			if (splash < 0)
+				return;
+			std::vector<myobs::Trigger> t = switcher_->Triggers(splash);
+			using A = myobs::TriggerAction;
+			A air;
+			air.kind = A::Kind::GoOnAir;
+			air.target = cam >= 0 ? switcher_->InputSource(cam) : nullptr;
+			air.airTransition = A::AirTransition::Merge;
+			air.transitionMs = 1500;
+			air.delaySec = 8.0;
+			A guest;
+			guest.kind = A::Kind::SendToGuest;
+			guest.target = call >= 0 ? switcher_->InputSource(call) : nullptr;
+			guest.guestVideo = myobs::ReturnVideo::Clean;
+			guest.guestBus = 1;
+			A sting;
+			sting.kind = A::Kind::GoOnAir;
+			sting.target = cam >= 0 ? switcher_->InputSource(cam) : nullptr;
+			sting.airTransition = A::AirTransition::Stinger1;
+			bool added = false;
+			for (myobs::Trigger &tr : t)
+				if (tr.event == myobs::TriggerEvent::OnAir) {
+					tr.actions.push_back(air);
+					tr.actions.push_back(guest);
+					added = true;
+				}
+			if (!added)
+				t.push_back({myobs::TriggerEvent::OnAir, {air, guest}});
+			t.push_back({myobs::TriggerEvent::OffAir, {sting}});
+			switcher_->SetTriggers(splash, t);
+			QTimer::singleShot(700, this, [dir]() {
+				if (QWidget *w = QApplication::activeModalWidget()) {
+					w->grab().save(dir + "/20_triggers_transitions_guest.png");
+					blog(LOG_INFO, "demo screenshot 20_triggers_transitions_guest.png");
+					w->close();
+				}
+			});
+			inputs_->OpenTriggers(splash);
+		});
+		QTimer::singleShot(35200, this, [this]() { DemoChecks(); });
+		QTimer::singleShot(35400, this, []() { QApplication::quit(); });
+	}
+
+	/* a stinger made by the program for the demo: a coloured band with soft edges and the name
+	 * sweeping across (transparent around it), half the canvas size */
+	static std::shared_ptr<const myobs::StingerClip> DemoStingerClip()
+	{
+		obs_video_info ovi = {};
+		obs_get_video_info(&ovi);
+		auto c = std::make_shared<myobs::StingerClip>();
+		c->width = std::max(2u, ovi.base_width / 2);
+		c->height = std::max(2u, ovi.base_height / 2);
+		c->fps = ovi.fps_den ? (double)ovi.fps_num / ovi.fps_den : 30.0;
+		c->alpha = true;
+		c->path = "demo";
+		const int frames = std::max(8, (int)std::lround(c->fps * 1.2));
+		for (int f = 0; f < frames; f++) {
+			const double t = (double)f / (frames - 1);
+			QImage img((int)c->width, (int)c->height, QImage::Format_RGBA8888_Premultiplied);
+			img.fill(Qt::transparent);
+			QPainter p(&img);
+			p.setRenderHint(QPainter::Antialiasing);
+			const double w = c->width, h = c->height;
+			const double x = -0.9 * w + t * 2.3 * w; /* the band crosses the whole picture */
+			QPolygonF band;
+			band << QPointF(x, 0) << QPointF(x + 0.75 * w, 0) << QPointF(x + 0.55 * w, h) << QPointF(x - 0.2 * w, h);
+			QLinearGradient g(QPointF(x - 0.2 * w, 0), QPointF(x + 0.75 * w, 0));
+			g.setColorAt(0.0, QColor(166, 110, 230, 0));
+			g.setColorAt(0.18, QColor(166, 110, 230, 235));
+			g.setColorAt(0.55, QColor(58, 142, 230, 245));
+			g.setColorAt(0.85, QColor(224, 49, 43, 235));
+			g.setColorAt(1.0, QColor(224, 49, 43, 0));
+			p.setPen(Qt::NoPen);
+			p.setBrush(g);
+			p.drawPolygon(band);
+			QFont font("Segoe UI", (int)(h / 7), QFont::Bold);
+			p.setFont(font);
+			p.setPen(QColor(255, 255, 255, 240));
+			p.drawText(QRectF(x, 0, 0.6 * w, h), Qt::AlignCenter, "MyOBS");
+			p.end();
+			std::vector<uint8_t> px((size_t)c->width * c->height * 4);
+			for (int y = 0; y < (int)c->height; y++)
+				std::memcpy(&px[(size_t)y * c->width * 4], img.constScanLine(y), (size_t)c->width * 4);
+			c->frames.push_back(std::move(px));
+		}
+		return c;
 	}
 
 	/* checks after the demo show (CI fails on «demo check FAIL»): the project file holds the whole show
