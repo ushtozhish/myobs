@@ -8,6 +8,8 @@
  *      as stream "<A>_r"; call B views "<A>_r" exactly as it views a guest. Asserted: B connects to
  *      signaling, the peer connects (offer/answer/ICE), video frames are decoded at the program
  *      size and the tone arrives as sound.
+ *   5. a real guest: Chrome (headless, fake camera and microphone) opens the guest link exactly as
+ *      the guest does on his phone; the call input must show his picture and sound.
  *   If the public signaling server cannot be reached, the network part is reported as SKIPPED.
  *
  * Exit code 0 = all passed. The log goes to stdout (visible in the CI log), including every
@@ -28,7 +30,9 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <random>
 #include <string>
@@ -440,6 +444,82 @@ void TestEndToEnd()
 	obs_source_release(program);
 }
 
+/* ---- 5: a real browser as the guest ---- */
+
+std::string FindChrome()
+{
+	std::vector<std::string> paths;
+	for (const char *env : {"ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"})
+		if (const char *base = std::getenv(env))
+			paths.push_back(std::string(base) + "\\Google\\Chrome\\Application\\chrome.exe");
+	paths.push_back("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe");
+	for (const std::string &p : paths)
+		if (std::filesystem::exists(p))
+			return p;
+	return {};
+}
+
+void TestBrowserGuest()
+{
+#ifdef _WIN32
+	const std::string chrome = FindChrome();
+	if (chrome.empty()) {
+		std::printf("[SKIP] browser guest: Chrome is not installed here\n");
+		return;
+	}
+	std::mt19937 rng(std::random_device{}());
+	const std::string id = "myobsguest" + std::to_string(rng() % 100000000);
+	obs_source_t *call = MakeCall("Guest call", id);
+	if (!call)
+		return;
+	g_guest.blocks.clear();
+	obs_source_add_audio_capture_callback(call, OnGuestAudio, nullptr);
+	{
+		myobs::Switcher sw;
+		myobs::Calls &calls = myobs::Calls::Get();
+		calls.Attach(call, &sw.Audio());
+		obs_source_inc_showing(call);
+		/* the link the operator copies, plus autostart: nobody clicks «start» in a headless browser */
+		const std::string link = myobs::Calls::GuestLink(call, {}) + "&autostart";
+		const std::string profile = (std::filesystem::temp_directory_path() / ("myobs-chrome-" + id)).string();
+		const std::string cmd = "start \"\" \"" + chrome + "\" --headless=new --no-first-run --no-default-browser-check "
+					"--use-fake-device-for-media-stream --use-fake-ui-for-media-stream "
+					"--autoplay-policy=no-user-gesture-required --user-data-dir=\"" + profile + "\" \"" + link + "\"";
+		std::printf("  guest browser: %s\n", link.c_str());
+		std::fflush(stdout);
+		std::system(cmd.c_str());
+		myobs::CallStatus st;
+		const auto t0 = std::chrono::steady_clock::now();
+		long long secs = 0;
+		while ((secs = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - t0).count()) < 90) {
+			st = myobs::Calls::Status(call);
+			if (st.videoFrames >= 60 && st.audioFrames >= 100)
+				break;
+			Wait(500);
+		}
+		std::printf("  after %lld s: signaling %d, guest %d, video frames %lld (%dx%d), audio frames %lld, sound peak %.3f, "
+			    "last step \"%s\"\n",
+			    secs, st.signaling, st.guest, st.videoFrames, st.width, st.height, st.audioFrames, g_guest.Recent(1000),
+			    st.event.c_str());
+		if (!st.signaling) {
+			std::printf("[SKIP] browser guest: the signaling server is not reachable\n");
+		} else {
+			Check(st.guest, "browser guest: the guest's browser connected to the call");
+			Check(st.videoFrames >= 60, "browser guest: his picture arrives (" + std::to_string(st.videoFrames) + " frames, " +
+							     std::to_string(st.width) + "x" + std::to_string(st.height) + ")");
+			Check(st.audioFrames >= 100, "browser guest: his sound arrives (" + std::to_string(st.audioFrames) + " frames)");
+		}
+		std::system("taskkill /F /T /IM chrome.exe >nul 2>&1");
+		obs_source_dec_showing(call);
+		calls.Detach(call);
+	}
+	obs_source_remove_audio_capture_callback(call, OnGuestAudio, nullptr);
+	obs_source_release(call);
+#else
+	std::printf("[SKIP] browser guest: Windows only\n");
+#endif
+}
+
 } // namespace
 
 int main()
@@ -452,6 +532,7 @@ int main()
 		TestLink();
 		TestDucking();
 		TestEndToEnd();
+		TestBrowserGuest();
 	} else {
 		Check(false, "engine start");
 	}
