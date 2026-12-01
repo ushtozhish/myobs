@@ -5,6 +5,11 @@
  * the input takes the current video frame and exactly one tick of audio, resampled to the engine
  * rate, so picture and sound follow the program clock without drift or growing delay. */
 
+/* texts shown in the program are English; MyOBS translates them (context "Plugins") */
+#ifndef QT_TRANSLATE_NOOP
+#define QT_TRANSLATE_NOOP(scope, x) x
+#endif
+
 #include <obs-module.h>
 #include <util/platform.h>
 
@@ -231,12 +236,12 @@ obs_properties_t *GetProperties()
 	obs_properties_t *props = obs_properties_create();
 	if (!g_ndi) {
 		obs_properties_add_text(props, "info_text",
-					"NDI Runtime не найден. Установите NDI Tools или NDI Runtime (ndi.video) и перезапустите MyOBS.",
+					QT_TRANSLATE_NOOP("Plugins", "NDI Runtime not found. Install NDI Tools or NDI Runtime (ndi.video) and restart MyOBS."),
 					OBS_TEXT_INFO);
 		return props;
 	}
 	obs_property_t *list =
-		obs_properties_add_list(props, "ndi_name", "Источник NDI", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+		obs_properties_add_list(props, "ndi_name", QT_TRANSLATE_NOOP("Plugins", "NDI source"), OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
 	NDIlib_find_instance_t f = Finder();
 	uint32_t n = 0;
 	const NDIlib_source_t *sources = f ? g_ndi->find_get_current_sources(f, &n) : nullptr;
@@ -249,9 +254,9 @@ obs_properties_t *GetProperties()
 		names.push_back(sources[i].p_ndi_name ? sources[i].p_ndi_name : "");
 	for (const std::string &name : names)
 		obs_property_list_add_string(list, name.c_str(), name.c_str());
-	obs_properties_add_button2(props, "refresh", "Обновить список источников", RefreshClicked, nullptr);
-	obs_properties_add_bool(props, "low_bandwidth", "Низкое качество (меньше нагрузка на сеть)");
-	obs_properties_add_bool(props, "audio", "Звук");
+	obs_properties_add_button2(props, "refresh", QT_TRANSLATE_NOOP("Plugins", "Refresh the source list"), RefreshClicked, nullptr);
+	obs_properties_add_bool(props, "low_bandwidth", QT_TRANSLATE_NOOP("Plugins", "Low quality (less network load)"));
+	obs_properties_add_bool(props, "audio", QT_TRANSLATE_NOOP("Plugins", "Sound"));
 	return props;
 }
 

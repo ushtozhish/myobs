@@ -1,0 +1,3341 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="ru_RU" sourcelanguage="en">
+<context>
+    <name>Analytics</name>
+    <message>
+        <source>Analytics — MyOBS</source>
+        <translation>Аналитика — MyOBS</translation>
+    </message>
+    <message>
+        <source>What</source>
+        <translation>Что</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Состояние</translation>
+    </message>
+    <message>
+        <source>Frames</source>
+        <translation>Кадры</translation>
+    </message>
+    <message>
+        <source>Dropped</source>
+        <translation>Пропущено</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Подробно</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>The whole table as text — paste it into a message to support</source>
+        <translation>Вся таблица текстом — вставить в сообщение в поддержку</translation>
+    </message>
+    <message>
+        <source>Copied to the clipboard.</source>
+        <translation>Скопировано в буфер обмена.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Engine and computer</source>
+        <translation>Движок и компьютер</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>Процессор</translation>
+    </message>
+    <message>
+        <source>GPU: </source>
+        <translation>Видеокарта: </translation>
+    </message>
+    <message>
+        <source>video encoder (NVENC/AMF/QSV): </source>
+        <translation>видеокодер (NVENC/AMF/QSV): </translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation>Память</translation>
+    </message>
+    <message>
+        <source>MyOBS %1 GB</source>
+        <translation>MyOBS %1 ГБ</translation>
+    </message>
+    <message>
+        <source>computer: %1 of %2 GB in use</source>
+        <translation>компьютер: занято %1 из %2 ГБ</translation>
+    </message>
+    <message>
+        <source>Program render</source>
+        <translation>Рендер эфира</translation>
+    </message>
+    <message>
+        <source>%1 / %2 ms</source>
+        <translation>%1 / %2 мс</translation>
+    </message>
+    <message>
+        <source>%1×%2, %3 fps; GPU frame time against the frame budget; dropped = the frame was late</source>
+        <translation>%1×%2, %3 к/с; время кадра на ГП против бюджета кадра; пропуск = кадр не успел</translation>
+    </message>
+    <message>
+        <source>Encoding (frames handed to encoders)</source>
+        <translation>Кодирование (выдача кадров кодерам)</translation>
+    </message>
+    <message>
+        <source>frames dropped</source>
+        <translation>есть пропуски</translation>
+    </message>
+    <message>
+        <source>no drops</source>
+        <translation>без пропусков</translation>
+    </message>
+    <message>
+        <source>frames the encoder could not take in time (encoder overload)</source>
+        <translation>кадры, которые кодер не успел забрать (перегрузка кодера)</translation>
+    </message>
+    <message>
+        <source>Multiview</source>
+        <translation>Мультивью</translation>
+    </message>
+    <message>
+        <source>shown</source>
+        <translation>показывается</translation>
+    </message>
+    <message>
+        <source>not shown</source>
+        <translation>не показывается</translation>
+    </message>
+    <message>
+        <source>%1×%2, %3 fps, composed in %4 ms; low priority: the program goes first, drops are given to the program</source>
+        <translation>%1×%2, %3 к/с, сборка %4 мс; низкий приоритет: эфир первым, пропуски отданы эфиру</translation>
+    </message>
+    <message>
+        <source>not drawn, no GPU load</source>
+        <translation>не рисуется и не нагружает ГП</translation>
+    </message>
+    <message>
+        <source>Outputs</source>
+        <translation>Выходы</translation>
+    </message>
+    <message>
+        <source>Recording</source>
+        <translation>Запись</translation>
+    </message>
+    <message>
+        <source>running</source>
+        <translation>идёт</translation>
+    </message>
+    <message>
+        <source>encoder %1%2, encoding %3 fps, %4 MB written</source>
+        <translation>кодер %1%2, кодирует %3 к/с, записано %4 МБ</translation>
+    </message>
+    <message>
+        <source> (shared with the stream)</source>
+        <translation> (общий со стримом)</translation>
+    </message>
+    <message>
+        <source>not recording</source>
+        <translation>выключена</translation>
+    </message>
+    <message>
+        <source>last error: </source>
+        <translation>последняя ошибка: </translation>
+    </message>
+    <message>
+        <source>Stream</source>
+        <translation>Стрим</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>выключен</translation>
+    </message>
+    <message>
+        <source> in %1 s</source>
+        <translation> через %1 с</translation>
+    </message>
+    <message>
+        <source> (%1 attempts)</source>
+        <translation> (попыток %1)</translation>
+    </message>
+    <message>
+        <source>%1 kbps, network congestion %2%, live for %3 min; </source>
+        <translation>%1 кбит/с, перегрузка сети %2%, в эфире %3 мин; </translation>
+    </message>
+    <message>
+        <source>encoder </source>
+        <translation>кодер </translation>
+    </message>
+    <message>
+        <source> (shared)</source>
+        <translation> (общий)</translation>
+    </message>
+    <message>
+        <source>; error: </source>
+        <translation>; ошибка: </translation>
+    </message>
+    <message>
+        <source>Stream: </source>
+        <translation>Стрим: </translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>Входы</translation>
+    </message>
+    <message>
+        <source>ON AIR</source>
+        <translation>В ЭФИРЕ</translation>
+    </message>
+    <message>
+        <source>, running</source>
+        <translation>, работает</translation>
+    </message>
+    <message>
+        <source>running (screen)</source>
+        <translation>работает (экран)</translation>
+    </message>
+    <message>
+        <source>%1 fps</source>
+        <translation>%1 к/с</translation>
+    </message>
+    <message>
+        <source>longest gap between frames %1 ms</source>
+        <translation>самая длинная пауза между кадрами %1 мс</translation>
+    </message>
+    <message>
+        <source>decoder: </source>
+        <translation>декодер: </translation>
+    </message>
+    <message>
+        <source>receiver not started</source>
+        <translation>приёмник не запущен</translation>
+    </message>
+    <message>
+        <source>no connection to the call server</source>
+        <translation>нет связи с сервером звонков</translation>
+    </message>
+    <message>
+        <source>guest connected</source>
+        <translation>гость на связи</translation>
+    </message>
+    <message>
+        <source>waiting for the guest</source>
+        <translation>ждём гостя</translation>
+    </message>
+    <message>
+        <source>call: </source>
+        <translation>звонок: </translation>
+    </message>
+    <message>
+        <source>from the guest: %1 video frames, %2 audio frames</source>
+        <translation>от гостя кадров %1, звука %2</translation>
+    </message>
+    <message>
+        <source>last step: </source>
+        <translation>последний шаг: </translation>
+    </message>
+    <message>
+        <source>MyOBS — analytics, %1
+</source>
+        <translation>MyOBS — аналитика, %1
+</translation>
+    </message>
+</context>
+<context>
+    <name>Calls</name>
+    <message>
+        <source>call module not loaded</source>
+        <translation>модуль звонков не загружен</translation>
+    </message>
+    <message>
+        <source>not started</source>
+        <translation>не запущен</translation>
+    </message>
+    <message>
+        <source>no connection to the server</source>
+        <translation>нет связи с сервером</translation>
+    </message>
+    <message>
+        <source>waiting for the guest</source>
+        <translation>ждём гостя</translation>
+    </message>
+    <message>
+        <source>guest is connecting</source>
+        <translation>гость подключается</translation>
+    </message>
+    <message>
+        <source>guest connected</source>
+        <translation>гость на связи</translation>
+    </message>
+    <message>
+        <source> · return feed</source>
+        <translation> · возврат</translation>
+    </message>
+    <message>
+        <source> · return feed: error</source>
+        <translation> · возврат: ошибка</translation>
+    </message>
+    <message>
+        <source>Call %1
+%2
+Video frames: %3 (%4×%5), audio: %6
+Return feed to the guest: %7</source>
+        <translation>Звонок %1
+%2
+Кадров видео: %3 (%4×%5), звука: %6
+Возврат гостю: %7</translation>
+    </message>
+    <message>
+        <source>running</source>
+        <translation>идёт</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>выключен</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Guest link&lt;/b&gt; — send it to the guest (messenger, e-mail). The guest opens it on a phone or computer (Chrome, Safari, Edge), allows the camera and microphone and presses the start button — and appears in this input right away.</source>
+        <translation>&lt;b&gt;Ссылка для гостя&lt;/b&gt; — отправьте её гостю (мессенджер, почта). Гость открывает её на телефоне или компьютере (Chrome, Safari, Edge), разрешает камеру и микрофон и нажимает кнопку старта — и сразу появляется в этом входе.</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Скопировано</translation>
+    </message>
+    <message>
+        <source>Enter the Stream ID below</source>
+        <translation>Укажите Stream ID ниже</translation>
+    </message>
+    <message>
+        <source>State: &lt;span style=&apos;color:%1&apos;&gt;&lt;b&gt;%2&lt;/b&gt;&lt;/span&gt;</source>
+        <translation>Состояние: &lt;span style=&apos;color:%1&apos;&gt;&lt;b&gt;%2&lt;/b&gt;&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Room ducking — %1</source>
+        <translation>Приглушение зала — %1</translation>
+    </message>
+    <message>
+        <source>When the guest talks (their level is above the threshold), the chosen inputs and buses smoothly go down by the set depth and come back when the guest is silent.</source>
+        <translation>Когда гость говорит (его уровень выше порога), выбранные входы и шины плавно уходят вниз на заданную глубину и возвращаются, когда гость замолчал.</translation>
+    </message>
+    <message>
+        <source>Enable ducking</source>
+        <translation>Включить приглушение</translation>
+    </message>
+    <message>
+        <source> dB</source>
+        <translation> дБ</translation>
+    </message>
+    <message>
+        <source>Threshold (guest talks)</source>
+        <translation>Порог (гость говорит)</translation>
+    </message>
+    <message>
+        <source>Depth</source>
+        <translation>Глубина</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>Attack (down)</source>
+        <translation>Атака (вниз)</translation>
+    </message>
+    <message>
+        <source>Hold</source>
+        <translation>Удержание</translation>
+    </message>
+    <message>
+        <source>Release (up)</source>
+        <translation>Возврат (вверх)</translation>
+    </message>
+    <message>
+        <source>Inputs to duck</source>
+        <translation>Какие входы приглушать</translation>
+    </message>
+    <message>
+        <source>no inputs with sound</source>
+        <translation>нет входов со звуком</translation>
+    </message>
+    <message>
+        <source>Buses to duck (everything on the bus except the guests)</source>
+        <translation>Какие шины приглушать (всё на шине, кроме гостей)</translation>
+    </message>
+    <message>
+        <source>Master</source>
+        <translation>Мастер</translation>
+    </message>
+    <message>
+        <source>Bus </source>
+        <translation>Шина </translation>
+    </message>
+    <message>
+        <source>guest now: %1 dB%2</source>
+        <translation>гость сейчас: %1 дБ%2</translation>
+    </message>
+    <message>
+        <source> — talking</source>
+        <translation> — говорит</translation>
+    </message>
+    <message>
+        <source>guest now: silence</source>
+        <translation>гость сейчас: тишина</translation>
+    </message>
+    <message>
+        <source>Return feed to the guest — %1</source>
+        <translation>Возврат гостю — %1</translation>
+    </message>
+    <message>
+        <source>The guest hears the chosen bus (mix-minus: the bus without the guest — the call input is taken off it automatically) and, if needed, sees the program picture. A bus can also be sent to a call from the mixer (bus destination → a call / all calls).</source>
+        <translation>Гость слышит выбранную шину (микс-минус: шина без него самого — вход звонка с неё снимается автоматически) и, если нужно, видит картинку программы. Шину в звонок можно направить и из микшера (назначение шины → звонок / все звонки).</translation>
+    </message>
+    <message>
+        <source>Sound to the guest</source>
+        <translation>Звук гостю</translation>
+    </message>
+    <message>
+        <source>No return feed</source>
+        <translation>Без возврата</translation>
+    </message>
+    <message>
+        <source>Master (the whole program)</source>
+        <translation>Мастер (весь эфир)</translation>
+    </message>
+    <message>
+        <source>The mixer has a bus sent to «All calls» — it goes to this guest too.</source>
+        <translation>В микшере есть шина с назначением «Все звонки» — она тоже идёт этому гостю.</translation>
+    </message>
+    <message>
+        <source>Program picture to the guest (video return)</source>
+        <translation>Картинка программы гостю (видео-возврат)</translation>
+    </message>
+    <message>
+        <source>Video return changes the guest link: after «OK» send the new link to the guest.</source>
+        <translation>Видео-возврат меняет ссылку гостя: после «OK» отправьте гостю новую ссылку.</translation>
+    </message>
+    <message>
+        <source>Guest link (already includes the return feed):</source>
+        <translation>Ссылка гостя (уже учитывает возврат):</translation>
+    </message>
+    <message>
+        <source>The guest sees</source>
+        <translation>Гость видит</translation>
+    </message>
+    <message>
+        <source>Program</source>
+        <translation>Program</translation>
+    </message>
+    <message>
+        <source>Program without overlays</source>
+        <translation>Program без наложений</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Preview</translation>
+    </message>
+    <message>
+        <source>Multiview</source>
+        <translation>Мультивью</translation>
+    </message>
+    <message>
+        <source>Input: %1</source>
+        <translation>Вход: %1</translation>
+    </message>
+    <message>
+        <source>Nothing (black)</source>
+        <translation>Ничего (чёрный)</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>CUT: Preview to air</source>
+        <translation>CUT: Preview в эфир</translation>
+    </message>
+    <message>
+        <source>[ms]</source>
+        <translation>[мс]</translation>
+    </message>
+    <message>
+        <source>FADE: Preview to air with a transition (no number — the duration from the window)</source>
+        <translation>FADE: Preview в эфир переходом (без числа — длительность из окна)</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt;</source>
+        <translation>&lt;вход&gt;</translation>
+    </message>
+    <message>
+        <source>Input to Preview (a number from 1 or a name)</source>
+        <translation>Вход в Preview (номер с 1 или имя)</translation>
+    </message>
+    <message>
+        <source>Input straight to air (CUT)</source>
+        <translation>Вход сразу в эфир (CUT)</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; [ms]</source>
+        <translation>&lt;вход&gt; [мс]</translation>
+    </message>
+    <message>
+        <source>Input to air with a FADE transition</source>
+        <translation>Вход в эфир переходом FADE</translation>
+    </message>
+    <message>
+        <source>Recording: start</source>
+        <translation>Запись: старт</translation>
+    </message>
+    <message>
+        <source>Recording: stop</source>
+        <translation>Запись: стоп</translation>
+    </message>
+    <message>
+        <source>Recording: start / stop</source>
+        <translation>Запись: старт / стоп</translation>
+    </message>
+    <message>
+        <source>[platform]</source>
+        <translation>[платформа]</translation>
+    </message>
+    <message>
+        <source>Stream: start (all platforms or one)</source>
+        <translation>Стрим: старт (все платформы или одна)</translation>
+    </message>
+    <message>
+        <source>Stream: stop (all platforms or one)</source>
+        <translation>Стрим: стоп (все платформы или одна)</translation>
+    </message>
+    <message>
+        <source>Stream: start / stop</source>
+        <translation>Стрим: старт / стоп</translation>
+    </message>
+    <message>
+        <source>&lt;channel 1–4&gt; show|hide|toggle [input] | input &lt;input&gt; | transition cut|fade|slide [ms]</source>
+        <translation>&lt;канал 1–4&gt; show|hide|toggle [вход] | input &lt;вход&gt; | transition cut|fade|slide [мс]</translation>
+    </message>
+    <message>
+        <source>Overlay: show / take off / which input / transition</source>
+        <translation>Оверлей: показать / убрать / какой вход / переход</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; [1|0]</source>
+        <translation>&lt;вход&gt; [1|0]</translation>
+    </message>
+    <message>
+        <source>Separate recording of an input (● REC on the tile): start / stop</source>
+        <translation>Отдельная запись входа (● REC на плитке): старт / стоп</translation>
+    </message>
+    <message>
+        <source>&lt;screen&gt; off|program|clean|preview|&lt;input&gt;</source>
+        <translation>&lt;экран&gt; off|program|clean|preview|&lt;вход&gt;</translation>
+    </message>
+    <message>
+        <source>What a screen shows (screen number from 1)</source>
+        <translation>Что показывает экран (номер экрана с 1)</translation>
+    </message>
+    <message>
+        <source>Turn off all screens</source>
+        <translation>Выключить все экраны</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;dB&gt; [over s]</source>
+        <translation>&lt;вход&gt; &lt;дБ&gt; [за с]</translation>
+    </message>
+    <message>
+        <source>Input volume in dB (fader), smoothly over N seconds</source>
+        <translation>Громкость входа в дБ (фейдер), плавно за N секунд</translation>
+    </message>
+    <message>
+        <source>volume &quot;Microphone&quot; -6 2</source>
+        <translation>volume &quot;Микрофон&quot; -6 2</translation>
+    </message>
+    <message>
+        <source>Mute / unmute an input (no number — toggle)</source>
+        <translation>Выключить / включить звук входа (без числа — переключить)</translation>
+    </message>
+    <message>
+        <source>&lt;M|A|B…|number 0–5&gt; &lt;dB&gt; [over s]</source>
+        <translation>&lt;M|A|B…|номер 0–5&gt; &lt;дБ&gt; [за с]</translation>
+    </message>
+    <message>
+        <source>Bus volume (M or 0 — Master stream), smoothly over N seconds</source>
+        <translation>Громкость шины (M или 0 — Мастер-стрим), плавно за N секунд</translation>
+    </message>
+    <message>
+        <source>&lt;M|A|B…|number 0–5&gt; [1|0]</source>
+        <translation>&lt;M|A|B…|номер 0–5&gt; [1|0]</translation>
+    </message>
+    <message>
+        <source>Mute / unmute a bus (no number — toggle)</source>
+        <translation>Выключить / включить шину (без числа — переключить)</translation>
+    </message>
+    <message>
+        <source>Input PFL: pre-fade listen on the monitoring device (no number — toggle)</source>
+        <translation>PFL входа: прослушка до фейдера на устройстве прослушки (без числа — переключить)</translation>
+    </message>
+    <message>
+        <source>pfl &quot;Microphone 1&quot; 1</source>
+        <translation>pfl &quot;Микрофон 1&quot; 1</translation>
+    </message>
+    <message>
+        <source>Turn PFL off on all inputs</source>
+        <translation>Выключить PFL у всех входов</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;M|A|B…&gt; [1|0]</source>
+        <translation>&lt;вход&gt; &lt;M|A|B…&gt; [1|0]</translation>
+    </message>
+    <message>
+        <source>Send the input sound to a bus / take it off the bus (buttons M A B on the tile)</source>
+        <translation>Послать звук входа на шину / убрать с шины (кнопки M A B на плитке)</translation>
+    </message>
+    <message>
+        <source>Input AFV: sound only while the input is on air (no number — toggle)</source>
+        <translation>AFV входа: звук только пока вход в эфире (без числа — переключить)</translation>
+    </message>
+    <message>
+        <source>Show / hide the mixer panel</source>
+        <translation>Показать / скрыть панель микшера</translation>
+    </message>
+    <message>
+        <source>Show / hide the multiview window</source>
+        <translation>Показать / скрыть окно мультивью</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; onair|offair|ended</source>
+        <translation>&lt;вход&gt; onair|offair|ended</translation>
+    </message>
+    <message>
+        <source>Run the input triggers: as on going on air / off air / at the end of the video</source>
+        <translation>Запустить триггеры входа: как при выходе в эфир / из эфира / в конце видео</translation>
+    </message>
+    <message>
+        <source>&lt;tab&gt;</source>
+        <translation>&lt;вкладка&gt;</translation>
+    </message>
+    <message>
+        <source>Open an inputs tab (name or number, 0 — «All»)</source>
+        <translation>Открыть вкладку входов (имя или номер, 0 — «Все»)</translation>
+    </message>
+    <message>
+        <source>tab Cameras</source>
+        <translation>tab Камеры</translation>
+    </message>
+</context>
+<context>
+    <name>Control</name>
+    <message>
+        <source>Every action is a command: buttons, hotkeys, triggers and a network controller (OSC) call the same commands. The OSC address of a command: /myobs/ + name, for example /myobs/fade 1500.</source>
+        <translation>Каждое действие — команда: кнопки, горячие клавиши, триггеры и пульт по сети (OSC) вызывают одни и те же команды. OSC-адрес команды: /myobs/ + имя, например /myobs/fade 1500.</translation>
+    </message>
+    <message>
+        <source>Accept OSC commands over the network (UDP)</source>
+        <translation>Принимать команды OSC по сети (UDP)</translation>
+    </message>
+    <message>
+        <source>UDP port</source>
+        <translation>Порт UDP</translation>
+    </message>
+    <message>
+        <source>Send the state back (tally, recording)</source>
+        <translation>Отправлять состояние обратно (tally, запись)</translation>
+    </message>
+    <message>
+        <source>Controller IP address, for example 192.168.1.20</source>
+        <translation>IP-адрес пульта, например 192.168.1.20</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Адрес</translation>
+    </message>
+    <message>
+        <source>Port</source>
+        <translation>Порт</translation>
+    </message>
+    <message>
+        <source>Sent: /myobs/tally/program n, /myobs/tally/preview n (input number, 0 — none), /myobs/record/state 1|0 — on every change and once a second.</source>
+        <translation>Отправляется: /myobs/tally/program n, /myobs/tally/preview n (номер входа, 0 — нет), /myobs/record/state 1|0 — при каждом изменении и раз в секунду.</translation>
+    </message>
+    <message>
+        <source>Command, for example: preview 2</source>
+        <translation>Команда, например: preview 2</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Выполнить</translation>
+    </message>
+    <message>
+        <source>Try a command:</source>
+        <translation>Проверить команду:</translation>
+    </message>
+    <message>
+        <source>Done: </source>
+        <translation>Выполнено: </translation>
+    </message>
+    <message>
+        <source>Not done: </source>
+        <translation>Не выполнено: </translation>
+    </message>
+    <message>
+        <source> (no such command, no such input, or the command is not connected yet)</source>
+        <translation> (нет такой команды, нет такого входа или команда ещё не подключена)</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;All commands&lt;/b&gt; (input — a number from 1 or a name in quotes):&lt;/p&gt;&lt;table cellspacing=&apos;0&apos; cellpadding=&apos;3&apos;&gt;</source>
+        <translation>&lt;p&gt;&lt;b&gt;Все команды&lt;/b&gt; (вход — номер с 1 или имя в кавычках):&lt;/p&gt;&lt;table cellspacing=&apos;0&apos; cellpadding=&apos;3&apos;&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;tr&gt;&lt;td style=&apos;white-space:nowrap&apos;&gt;&lt;b&gt;/myobs/%1&lt;/b&gt; %2&lt;/td&gt;&lt;td&gt;%3%4&lt;br&gt;&lt;span style=&apos;color:#8a8f97&apos;&gt;example: %5&lt;/span&gt;&lt;/td&gt;&lt;/tr&gt;</source>
+        <translation>&lt;tr&gt;&lt;td style=&apos;white-space:nowrap&apos;&gt;&lt;b&gt;/myobs/%1&lt;/b&gt; %2&lt;/td&gt;&lt;td&gt;%3%4&lt;br&gt;&lt;span style=&apos;color:#8a8f97&apos;&gt;пример: %5&lt;/span&gt;&lt;/td&gt;&lt;/tr&gt;</translation>
+    </message>
+    <message>
+        <source> &lt;span style=&apos;color:#f28c1e&apos;&gt;(not connected yet)&lt;/span&gt;</source>
+        <translation> &lt;span style=&apos;color:#f28c1e&apos;&gt;(ещё не подключена)&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>IP of this computer: </source>
+        <translation>IP этого компьютера: </translation>
+    </message>
+    <message>
+        <source>OSC is off. </source>
+        <translation>OSC выключен. </translation>
+    </message>
+    <message>
+        <source>Listening on UDP port %1. %2Messages received: %3%4</source>
+        <translation>Слушает UDP-порт %1. %2Принято сообщений: %3%4</translation>
+    </message>
+    <message>
+        <source>, the last from %1 (%2)</source>
+        <translation>, последнее от %1 (%2)</translation>
+    </message>
+    <message>
+        <source>OSC not started: </source>
+        <translation>OSC не запущен: </translation>
+    </message>
+    <message>
+        <source>press «Apply»</source>
+        <translation>нажмите «Применить»</translation>
+    </message>
+</context>
+<context>
+    <name>Core</name>
+    <message>
+        <source>port %1 is used by another program</source>
+        <translation>порт %1 занят другой программой</translation>
+    </message>
+    <message>
+        <source>%1 (character %2)</source>
+        <translation>%1 (символ %2)</translation>
+    </message>
+    <message>
+        <source>expected the character %1</source>
+        <translation>ожидался символ %1</translation>
+    </message>
+    <message>
+        <source>output error (%1)</source>
+        <translation>ошибка выхода (%1)</translation>
+    </message>
+    <message>
+        <source>video encoder %1 is unavailable</source>
+        <translation>видеокодер %1 недоступен</translation>
+    </message>
+    <message>
+        <source>output %1 is unavailable</source>
+        <translation>выход %1 недоступен</translation>
+    </message>
+    <message>
+        <source>the output did not start: %1</source>
+        <translation>не запустился выход: %1</translation>
+    </message>
+    <message>
+        <source>network unavailable (WSAStartup)</source>
+        <translation>сеть недоступна (WSAStartup)</translation>
+    </message>
+    <message>
+        <source>could not create the UDP socket</source>
+        <translation>не удалось создать UDP-сокет</translation>
+    </message>
+    <message>
+        <source>broken \u</source>
+        <translation>обрыв \u</translation>
+    </message>
+    <message>
+        <source>error in \u</source>
+        <translation>ошибка в \u</translation>
+    </message>
+    <message>
+        <source>expected a string</source>
+        <translation>ожидалась строка</translation>
+    </message>
+    <message>
+        <source>control character in a string</source>
+        <translation>управляющий символ в строке</translation>
+    </message>
+    <message>
+        <source>invalid escape sequence</source>
+        <translation>неверная escape-последовательность</translation>
+    </message>
+    <message>
+        <source>unterminated string</source>
+        <translation>незакрытая строка</translation>
+    </message>
+    <message>
+        <source>nesting too deep</source>
+        <translation>слишком глубокая вложенность</translation>
+    </message>
+    <message>
+        <source>unexpected end of file</source>
+        <translation>обрыв файла</translation>
+    </message>
+    <message>
+        <source>invalid value</source>
+        <translation>неверное значение</translation>
+    </message>
+    <message>
+        <source>this is not a MyOBS project file</source>
+        <translation>это не файл проекта MyOBS</translation>
+    </message>
+    <message>
+        <source>extra text after the project</source>
+        <translation>лишний текст после проекта</translation>
+    </message>
+    <message>
+        <source>could not create the file</source>
+        <translation>не удалось создать файл</translation>
+    </message>
+    <message>
+        <source>could not write the file (disk full?)</source>
+        <translation>не удалось записать файл (диск заполнен?)</translation>
+    </message>
+    <message>
+        <source>could not replace the project file</source>
+        <translation>не удалось заменить файл проекта</translation>
+    </message>
+    <message>
+        <source>the file does not open</source>
+        <translation>файл не открывается</translation>
+    </message>
+    <message>
+        <source>x264 H.264 (CPU)</source>
+        <translation>x264 H.264 (процессор)</translation>
+    </message>
+    <message>
+        <source>P5 — slower (quality, default)</source>
+        <translation>P5 — медленнее (качество, по умолчанию)</translation>
+    </message>
+    <message>
+        <source>P1 — fastest</source>
+        <translation>P1 — самый быстрый</translation>
+    </message>
+    <message>
+        <source>P4 — medium</source>
+        <translation>P4 — средний</translation>
+    </message>
+    <message>
+        <source>P7 — highest quality</source>
+        <translation>P7 — самое высокое качество</translation>
+    </message>
+    <message>
+        <source>Quality (default)</source>
+        <translation>Качество (по умолчанию)</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Баланс</translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation>Скорость</translation>
+    </message>
+    <message>
+        <source>TU4 — balanced (default)</source>
+        <translation>TU4 — баланс (по умолчанию)</translation>
+    </message>
+    <message>
+        <source>TU1 — highest quality</source>
+        <translation>TU1 — самое высокое качество</translation>
+    </message>
+    <message>
+        <source>TU7 — fastest</source>
+        <translation>TU7 — самый быстрый</translation>
+    </message>
+    <message>
+        <source>veryfast (default)</source>
+        <translation>veryfast (по умолчанию)</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>выключено</translation>
+    </message>
+    <message>
+        <source>connecting…</source>
+        <translation>подключение…</translation>
+    </message>
+    <message>
+        <source>live</source>
+        <translation>в эфире</translation>
+    </message>
+    <message>
+        <source>reconnecting</source>
+        <translation>переподключение</translation>
+    </message>
+    <message>
+        <source>invalid server address</source>
+        <translation>неверный адрес сервера</translation>
+    </message>
+    <message>
+        <source>could not connect to the server</source>
+        <translation>не удалось подключиться к серверу</translation>
+    </message>
+    <message>
+        <source>the server did not accept the stream key</source>
+        <translation>сервер не принял ключ трансляции</translation>
+    </message>
+    <message>
+        <source>the connection to the server was lost</source>
+        <translation>связь с сервером прервалась</translation>
+    </message>
+    <message>
+        <source>the codec is not supported by this output</source>
+        <translation>кодек не поддерживается этим выходом</translation>
+    </message>
+    <message>
+        <source>no disk space</source>
+        <translation>нет места</translation>
+    </message>
+    <message>
+        <source>encoder error</source>
+        <translation>ошибка кодера</translation>
+    </message>
+    <message>
+        <source>the server closed the connection</source>
+        <translation>сервер закрыл соединение</translation>
+    </message>
+    <message>
+        <source>no server address</source>
+        <translation>нет адреса сервера</translation>
+    </message>
+    <message>
+        <source>the AAC audio encoder is unavailable</source>
+        <translation>кодер звука AAC недоступен</translation>
+    </message>
+    <message>
+        <source>the rtmp_custom service is unavailable (rtmp-services module)</source>
+        <translation>сервис rtmp_custom недоступен (модуль rtmp-services)</translation>
+    </message>
+    <message>
+        <source>the output did not start</source>
+        <translation>не запустился выход</translation>
+    </message>
+</context>
+<context>
+    <name>Demo</name>
+    <message>
+        <source>Camera 1</source>
+        <translation>Камера 1</translation>
+    </message>
+    <message>
+        <source>CAMERA 1 · HOST</source>
+        <translation>КАМЕРА 1 · ВЕДУЩИЙ</translation>
+    </message>
+    <message>
+        <source>Cameras</source>
+        <translation>Камеры</translation>
+    </message>
+    <message>
+        <source>Camera 2</source>
+        <translation>Камера 2</translation>
+    </message>
+    <message>
+        <source>CAMERA 2 · GUEST</source>
+        <translation>КАМЕРА 2 · ГОСТЬ</translation>
+    </message>
+    <message>
+        <source>Camera 3</source>
+        <translation>Камера 3</translation>
+    </message>
+    <message>
+        <source>CAMERA 3 · WIDE</source>
+        <translation>КАМЕРА 3 · ОБЩИЙ</translation>
+    </message>
+    <message>
+        <source>Placeholder</source>
+        <translation>Заставка</translation>
+    </message>
+    <message>
+        <source>SHOW PLACEHOLDER</source>
+        <translation>ЗАСТАВКА ЭФИРА</translation>
+    </message>
+    <message>
+        <source>Graphics</source>
+        <translation>Графика</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Титр</translation>
+    </message>
+    <message>
+        <source>TITLE · FIRST LAST NAME</source>
+        <translation>ТИТР · ИМЯ ФАМИЛИЯ</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Чёрный</translation>
+    </message>
+    <message>
+        <source>Host microphone</source>
+        <translation>Микрофон ведущего</translation>
+    </message>
+    <message>
+        <source>Guest microphone</source>
+        <translation>Микрофон гостя</translation>
+    </message>
+    <message>
+        <source>Call · Almaty</source>
+        <translation>Звонок · Алматы</translation>
+    </message>
+    <message>
+        <source>Music · bed</source>
+        <translation>Музыка · подложка</translation>
+    </message>
+    <message>
+        <source>Camera 4 · room sound</source>
+        <translation>Камера 4 · звук зала</translation>
+    </message>
+    <message>
+        <source>Anna Ivanova</source>
+        <translation>Анна Иванова</translation>
+    </message>
+    <message>
+        <source>studio guest · Almaty</source>
+        <translation>гость студии · Алматы</translation>
+    </message>
+    <message>
+        <source>Lower third · title</source>
+        <translation>Плашка · титр</translation>
+    </message>
+    <message>
+        <source>Logo</source>
+        <translation>Логотип</translation>
+    </message>
+    <message>
+        <source>Channel %1</source>
+        <translation>Канал %1</translation>
+    </message>
+    <message>
+        <source>Web · graphics</source>
+        <translation>Web · графика</translation>
+    </message>
+</context>
+<context>
+    <name>Hotkeys</name>
+    <message>
+        <source>CUT — Preview to air</source>
+        <translation>CUT — Preview в эфир</translation>
+    </message>
+    <message>
+        <source>FADE — Preview to air with a transition</source>
+        <translation>FADE — Preview в эфир переходом</translation>
+    </message>
+    <message>
+        <source>Recording start / stop</source>
+        <translation>Запись старт / стоп</translation>
+    </message>
+    <message>
+        <source>Stream start / stop (all platforms)</source>
+        <translation>Стрим старт / стоп (все платформы)</translation>
+    </message>
+    <message>
+        <source>Turn off all screens (full-screen outputs)</source>
+        <translation>Выключить все экраны (вывод во весь экран)</translation>
+    </message>
+    <message>
+        <source>Input %1 to Preview</source>
+        <translation>Вход %1 в Preview</translation>
+    </message>
+    <message>
+        <source>Input %1 straight to air (CUT)</source>
+        <translation>Вход %1 сразу в эфир (CUT)</translation>
+    </message>
+    <message>
+        <source>MERGE — Preview to air with the Merge transition</source>
+        <translation>MERGE — Preview в эфир переходом Merge</translation>
+    </message>
+    <message>
+        <source>Stinger 1 — Preview to air under stinger 1</source>
+        <translation>Stinger 1 — Preview в эфир стингером 1</translation>
+    </message>
+    <message>
+        <source>Stinger 2 — Preview to air under stinger 2</source>
+        <translation>Stinger 2 — Preview в эфир стингером 2</translation>
+    </message>
+</context>
+<context>
+    <name>Inputs</name>
+    <message>
+        <source>All</source>
+        <translation>Все</translation>
+    </message>
+    <message>
+        <source>Audio follows video: sounds only while the input is on air; smoothly on FADE</source>
+        <translation>Звук следует за картинкой: звучит, только пока вход в эфире; на FADE — плавно</translation>
+    </message>
+    <message>
+        <source>Mute the input (same as MUTE in the mixer)</source>
+        <translation>Выключить звук входа (то же, что MUTE в микшере)</translation>
+    </message>
+    <message>
+        <source>Click on the name — to Preview
+Right click — menu: properties, triggers, tab, delete</source>
+        <translation>Клик по названию — в Preview
+Правая кнопка — меню: свойства, триггеры, вкладка, удалить</translation>
+    </message>
+    <message>
+        <source>Double click on the picture — straight to air (CUT, «Air protection»)</source>
+        <translation>Двойной клик по картинке — сразу в эфир (CUT, «Защита эфира»)</translation>
+    </message>
+    <message>
+        <source>Click on the picture — straight to air (CUT)</source>
+        <translation>Клик по картинке — сразу в эфир (CUT)</translation>
+    </message>
+    <message>
+        <source>saving…</source>
+        <translation>сохраняется…</translation>
+    </message>
+    <message>
+        <source>The separate recording file is being finished and closed — wait a second</source>
+        <translation>Файл отдельной записи дописывается и закрывается — подождите секунду</translation>
+    </message>
+    <message>
+        <source>Bus M «Master stream»: stream and program recording</source>
+        <translation>Шина M «Мастер-стрим»: стрим и запись эфира</translation>
+    </message>
+    <message>
+        <source>Bus %1</source>
+        <translation>Шина %1</translation>
+    </message>
+    <message>
+        <source>Overlay %1: show this input over the program; again — take it off.
+Transition and duration — right click on «%1 · …» in the «Overlays» row.</source>
+        <translation>Оверлей %1: показать этот вход поверх эфира; ещё раз — убрать.
+Переход и длительность — правой кнопкой на «%1 · …» в строке «Оверлеи».</translation>
+    </message>
+    <message>
+        <source>Separate recording of this input (its picture and sound) into the recordings folder.
+Codec and bitrate — as for the program recording (File → Settings → Recording).</source>
+        <translation>Отдельная запись этого входа (картинка и его звук) в папку записей.
+Кодек и битрейт — как у записи эфира (Файл → Настройки → Запись).</translation>
+    </message>
+    <message>
+        <source>Input triggers (lit — the input has triggers). Click — trigger editor.</source>
+        <translation>Триггеры входа (горит — триггеры есть). Клик — редактор триггеров.</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>+ Clip</source>
+        <translation>+ Клип</translation>
+    </message>
+    <message>
+        <source>+ Image</source>
+        <translation>+ Картинка</translation>
+    </message>
+    <message>
+        <source>+ Colour</source>
+        <translation>+ Цвет</translation>
+    </message>
+    <message>
+        <source>+ Camera</source>
+        <translation>+ Камера</translation>
+    </message>
+    <message>
+        <source>Camera or capture card (DirectShow)</source>
+        <translation>Камера или карта захвата (DirectShow)</translation>
+    </message>
+    <message>
+        <source>Camera</source>
+        <translation>Камера</translation>
+    </message>
+    <message>
+        <source>+ Call</source>
+        <translation>+ Звонок</translation>
+    </message>
+    <message>
+        <source>Direct call (VDO.Ninja): the guest joins with a link from a browser or phone</source>
+        <translation>Прямой звонок (VDO.Ninja): гость подключается по ссылке из браузера или телефона</translation>
+    </message>
+    <message>
+        <source>Call</source>
+        <translation>Звонок</translation>
+    </message>
+    <message>
+        <source>+ Microphone</source>
+        <translation>+ Микрофон</translation>
+    </message>
+    <message>
+        <source>Microphone or sound card line input (sound only)</source>
+        <translation>Микрофон или линейный вход звуковой карты (только звук)</translation>
+    </message>
+    <message>
+        <source>Microphone</source>
+        <translation>Микрофон</translation>
+    </message>
+    <message>
+        <source>Mixer</source>
+        <translation>Микшер</translation>
+    </message>
+    <message>
+        <source>Mixer panel on the right: master, buses A/B, channels of all inputs with sound</source>
+        <translation>Панель микшера справа: мастер, шины A/B, каналы всех входов со звуком</translation>
+    </message>
+    <message>
+        <source>🔊 Sound on tiles</source>
+        <translation>🔊 Звук на плитках</translation>
+    </message>
+    <message>
+        <source>Show or hide the level and fader on the input tiles</source>
+        <translation>Показать или скрыть уровень и фейдер на плитках входов</translation>
+    </message>
+    <message>
+        <source>Screens</source>
+        <translation>Экраны</translation>
+    </message>
+    <message>
+        <source>Full-screen output of inputs, Program or Preview to monitors and LED</source>
+        <translation>Вывод входов, Program или Preview во весь экран на мониторы и LED</translation>
+    </message>
+    <message>
+        <source>● Record</source>
+        <translation>● Запись</translation>
+    </message>
+    <message>
+        <source>Program recording. Codec, folder, tracks: File → Settings → Recording.
+Right click — sound tracks, folder and recording settings.</source>
+        <translation>Запись эфира. Кодек, папка, дорожки: Файл → Настройки → Запись.
+Правая кнопка — дорожки звука, папка и настройки записи.</translation>
+    </message>
+    <message>
+        <source>queued: 000</source>
+        <translation>в очереди: 000</translation>
+    </message>
+    <message>
+        <source>Right click — new tab, rename, colour, delete</source>
+        <translation>Правая кнопка — новая вкладка, переименовать, цвет, удалить</translation>
+    </message>
+    <message>
+        <source>● Saving…</source>
+        <translation>● Сохраняется…</translation>
+    </message>
+    <message>
+        <source>transition…</source>
+        <translation>переход…</translation>
+    </message>
+    <message>
+        <source>queued: %1</source>
+        <translation>в очереди: %1</translation>
+    </message>
+    <message>
+        <source>Recording of input «%1» did not start: %2</source>
+        <translation>Запись входа «%1» не началась: %2</translation>
+    </message>
+    <message>
+        <source>Clip</source>
+        <translation>Клип</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Картинка</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Цвет</translation>
+    </message>
+    <message>
+        <source>Could not create input «%1».</source>
+        <translation>Не удалось создать вход «%1».</translation>
+    </message>
+    <message>
+        <source>Clips</source>
+        <translation>Клипы</translation>
+    </message>
+    <message>
+        <source>Video (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;All files (*.*)</source>
+        <translation>Видео (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;Все файлы (*.*)</translation>
+    </message>
+    <message>
+        <source>Images</source>
+        <translation>Картинки</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.tga *.gif *.webp);;All files (*.*)</source>
+        <translation>Картинки (*.png *.jpg *.jpeg *.bmp *.tga *.gif *.webp);;Все файлы (*.*)</translation>
+    </message>
+    <message>
+        <source>Colour %1</source>
+        <translation>Цвет %1</translation>
+    </message>
+    <message>
+        <source>DeckLink is unavailable: the Blackmagic Desktop Video driver is not installed.</source>
+        <translation>DeckLink недоступен: не установлен драйвер Blackmagic Desktop Video.</translation>
+    </message>
+    <message>
+        <source>The module of input «%1» is not loaded.</source>
+        <translation>Модуль входа «%1» не загружен.</translation>
+    </message>
+    <message>
+        <source>Properties — %1</source>
+        <translation>Свойства — %1</translation>
+    </message>
+    <message>
+        <source>Properties…</source>
+        <translation>Свойства…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Переименовать…</translation>
+    </message>
+    <message>
+        <source>Triggers…</source>
+        <translation>Триггеры…</translation>
+    </message>
+    <message>
+        <source>Stop the separate recording of the input</source>
+        <translation>Остановить отдельную запись входа</translation>
+    </message>
+    <message>
+        <source>Record this input separately (● REC)</source>
+        <translation>Записывать этот вход отдельно (● REC)</translation>
+    </message>
+    <message>
+        <source>To overlay</source>
+        <translation>В оверлей</translation>
+    </message>
+    <message>
+        <source>Take off overlay %1</source>
+        <translation>Убрать из оверлея %1</translation>
+    </message>
+    <message>
+        <source>Show in overlay %1</source>
+        <translation>Показать в оверлее %1</translation>
+    </message>
+    <message>
+        <source>Tab</source>
+        <translation>Вкладка</translation>
+    </message>
+    <message>
+        <source>No tab</source>
+        <translation>Без вкладки</translation>
+    </message>
+    <message>
+        <source>New tab…</source>
+        <translation>Новая вкладка…</translation>
+    </message>
+    <message>
+        <source>Copy the guest link</source>
+        <translation>Скопировать ссылку для гостя</translation>
+    </message>
+    <message>
+        <source>Room ducking while the guest talks…</source>
+        <translation>Приглушение зала, когда гость говорит…</translation>
+    </message>
+    <message>
+        <source>Return feed to the guest (sound and picture)…</source>
+        <translation>Возврат гостю (звук и картинка)…</translation>
+    </message>
+    <message>
+        <source>Air protection: to air only with a double click on the picture</source>
+        <translation>Защита эфира: в эфир только двойным кликом по картинке</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Переименовать</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Обзор…</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Pause, continue from the same frame</source>
+        <translation>Пауза, продолжить с того же кадра</translation>
+    </message>
+    <message>
+        <source>From the start when going on air</source>
+        <translation>С начала при выходе в эфир</translation>
+    </message>
+    <message>
+        <source>Keep playing</source>
+        <translation>Не останавливать проигрывание</translation>
+    </message>
+    <message>
+        <source>Off air</source>
+        <translation>Вне эфира</translation>
+    </message>
+    <message>
+        <source>Loop</source>
+        <translation>Повтор</translation>
+    </message>
+    <message>
+        <source>The input is on air, in a transition or in an overlay now — it cannot be deleted.</source>
+        <translation>Вход сейчас в эфире, в переходе или в оверлее — его нельзя удалить.</translation>
+    </message>
+    <message>
+        <source>Recording did not start: %1</source>
+        <translation>Запись не началась: %1</translation>
+    </message>
+    <message>
+        <source>Track: Master stream</source>
+        <translation>Дорожка: Мастер-стрим</translation>
+    </message>
+    <message>
+        <source>Track: bus A</source>
+        <translation>Дорожка: шина A</translation>
+    </message>
+    <message>
+        <source>Track: bus B</source>
+        <translation>Дорожка: шина B</translation>
+    </message>
+    <message>
+        <source>Recordings folder: </source>
+        <translation>Папка записей: </translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation>Открыть папку</translation>
+    </message>
+    <message>
+        <source>All recording settings…</source>
+        <translation>Все настройки записи…</translation>
+    </message>
+    <message>
+        <source>Recordings folder</source>
+        <translation>Папка записей</translation>
+    </message>
+    <message>
+        <source>Screen %1: %2 (%3×%4)</source>
+        <translation>Экран %1: %2 (%3×%4)</translation>
+    </message>
+    <message>
+        <source>Mixer — sound routing</source>
+        <translation>Микшер — маршрутизация звука</translation>
+    </message>
+    <message>
+        <source>M
+Master stream</source>
+        <translation>M
+Мастер-стрим</translation>
+    </message>
+    <message>
+        <source>Device delay: lines up the room sound with the screens</source>
+        <translation>Задержка устройства: выравнивает звук в зале с экранами</translation>
+    </message>
+    <message>
+        <source>Buses → devices</source>
+        <translation>Шины → устройства</translation>
+    </message>
+    <message>
+        <source>Bus M (Master stream)</source>
+        <translation>Шина M (Мастер-стрим)</translation>
+    </message>
+    <message>
+        <source>Bus </source>
+        <translation>Шина </translation>
+    </message>
+    <message>
+        <source>No sound output devices found.</source>
+        <translation>Звуковые устройства вывода не найдены.</translation>
+    </message>
+    <message>
+        <source>New tab</source>
+        <translation>Новая вкладка</translation>
+    </message>
+    <message>
+        <source>Colour…</source>
+        <translation>Цвет…</translation>
+    </message>
+    <message>
+        <source>Delete the tab (the inputs stay)</source>
+        <translation>Удалить вкладку (входы останутся)</translation>
+    </message>
+    <message>
+        <source>Rename the tab</source>
+        <translation>Переименовать вкладку</translation>
+    </message>
+    <message>
+        <source>Tab colour</source>
+        <translation>Цвет вкладки</translation>
+    </message>
+    <message>
+        <source>+ Browser</source>
+        <translation>+ Браузер</translation>
+    </message>
+    <message>
+        <source>A web page as an input (web graphics, overlays, widgets): URL, size, frame rate, own CSS; its sound goes through the mixer</source>
+        <translation>Веб-страница как вход (веб-графика, наложения, виджеты): адрес, размер, частота кадров, свой CSS; звук страницы идёт через микшер</translation>
+    </message>
+    <message>
+        <source>Browser</source>
+        <translation>Браузер</translation>
+    </message>
+    <message>
+        <source>Refresh the page</source>
+        <translation>Обновить страницу</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>Recording and streaming are running</source>
+        <translation>Идёт запись и стрим</translation>
+    </message>
+    <message>
+        <source>Recording is running</source>
+        <translation>Идёт запись</translation>
+    </message>
+    <message>
+        <source>Streaming is running</source>
+        <translation>Идёт стрим</translation>
+    </message>
+    <message>
+        <source>Close MyOBS</source>
+        <translation>Закрыть MyOBS</translation>
+    </message>
+    <message>
+        <source>. Stop and close the program?
+The recording files will be finished and closed.</source>
+        <translation>. Остановить и закрыть программу?
+Файлы записи будут дописаны и закрыты.</translation>
+    </message>
+    <message>
+        <source>Open project</source>
+        <translation>Открыть проект</translation>
+    </message>
+    <message>
+        <source>Open project «%1»?
+
+The current project is saved, MyOBS restarts with the new project.</source>
+        <translation>Открыть проект «%1»?
+
+Текущий проект сохранится, MyOBS перезапустится с новым проектом.</translation>
+    </message>
+    <message>
+        <source>Multiview</source>
+        <translation>Мультивью</translation>
+    </message>
+    <message>
+        <source>Multiview window: Program, Preview and all inputs with labels and tally borders.
+Double click — full screen. On a separate monitor: «Screens» → «Multiview».</source>
+        <translation>Окно мультивью: Program, Preview и все входы с подписями и рамками эфира.
+Двойной клик — во весь экран. На отдельный монитор: «Экраны» → «Мультивью».</translation>
+    </message>
+    <message>
+        <source>Analytics</source>
+        <translation>Аналитика</translation>
+    </message>
+    <message>
+        <source>Table: load, render, recording and every stream platform, frames of every input</source>
+        <translation>Таблица: нагрузка, рендер, запись и каждая платформа стрима, кадры каждого входа</translation>
+    </message>
+    <message>
+        <source>  (NOT SAVED: </source>
+        <translation>  (НЕ СОХРАНЯЕТСЯ: </translation>
+    </message>
+    <message>
+        <source>Call: %1</source>
+        <translation>Звонок: %1</translation>
+    </message>
+    <message>
+        <source>CPU %1 (MyOBS %2)   |   GPU %3, encoder %4   |   </source>
+        <translation>ЦП %1 (MyOBS %2)   |   ГП %3, кодер %4   |   </translation>
+    </message>
+    <message>
+        <source>%1   |   %2x%3 %4 fps   |   render %5 / %6 ms   |   render drops %7 of %8   |   encoder drops %9</source>
+        <translation>%1   |   %2x%3 %4 к/с   |   рендер %5 / %6 мс   |   пропуск рендер %7 из %8   |   пропуск кодер %9</translation>
+    </message>
+    <message>
+        <source>The engine did not start.</source>
+        <translation>Движок не запустился.</translation>
+    </message>
+    <message>
+        <source>Video did not start (code %1).</source>
+        <translation>Видео не запустилось (код %1).</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Проект</translation>
+    </message>
+</context>
+<context>
+    <name>Menu</name>
+    <message>
+        <source>Stinger 1</source>
+        <translation>Stinger 1</translation>
+    </message>
+    <message>
+        <source>Stinger 2</source>
+        <translation>Stinger 2</translation>
+    </message>
+</context>
+<context>
+    <name>Mixer</name>
+    <message>
+        <source>Drag anywhere on the strip (no jump) · wheel — ±1 dB · double click — 0 dB · Ctrl — fine</source>
+        <translation>Тяните в любом месте полосы (без скачка) · колесо — ±1 дБ · двойной клик — 0 дБ · Ctrl — точно</translation>
+    </message>
+    <message>
+        <source>Mute the input (like the button on the tile)</source>
+        <translation>Выключить звук входа (как кнопка на плитке)</translation>
+    </message>
+    <message>
+        <source>Pre-fade listen on the monitoring device (Settings → Sound)</source>
+        <translation>Прослушка до фейдера на устройстве прослушки (Настройки → Звук)</translation>
+    </message>
+    <message>
+        <source>Bus M «Master stream»: stream and program recording</source>
+        <translation>Шина M «Мастер-стрим»: стрим и запись эфира</translation>
+    </message>
+    <message>
+        <source>Bus </source>
+        <translation>Шина </translation>
+    </message>
+    <message>
+        <source>Audio follows video: sounds only while the input is on air</source>
+        <translation>Звук следует за картинкой: звучит, только пока вход в эфире</translation>
+    </message>
+    <message>
+        <source>MASTER</source>
+        <translation>МАСТЕР</translation>
+    </message>
+    <message>
+        <source>BUS </source>
+        <translation>ШИНА </translation>
+    </message>
+    <message>
+        <source>Bus M «Master stream»: what goes to the stream and the program recording</source>
+        <translation>Шина M «Мастер-стрим»: то, что идёт в стрим и запись эфира</translation>
+    </message>
+    <message>
+        <source>Mute the whole bus (stream, devices, calls)</source>
+        <translation>Выключить шину целиком (стрим, устройства, звонки)</translation>
+    </message>
+    <message>
+        <source>Where the bus goes: stream and recording, sound devices, calls</source>
+        <translation>Куда идёт шина: стрим и запись, звуковые устройства, звонки</translation>
+    </message>
+    <message>
+        <source>Stream and recording</source>
+        <translation>Стрим и запись</translation>
+    </message>
+    <message>
+        <source>All calls</source>
+        <translation>Все звонки</translation>
+    </message>
+    <message>
+        <source>— nowhere —</source>
+        <translation>— никуда —</translation>
+    </message>
+    <message>
+        <source>%1 and %2 more</source>
+        <translation>%1 и ещё %2</translation>
+    </message>
+    <message>
+        <source>Where the bus goes:
+</source>
+        <translation>Куда идёт шина:
+</translation>
+    </message>
+    <message>
+        <source>nowhere</source>
+        <translation>никуда</translation>
+    </message>
+    <message>
+        <source>Sound devices</source>
+        <translation>Звуковые устройства</translation>
+    </message>
+    <message>
+        <source>no output devices</source>
+        <translation>нет устройств вывода</translation>
+    </message>
+    <message>
+        <source>Calls</source>
+        <translation>Звонки</translation>
+    </message>
+    <message>
+        <source>no active calls</source>
+        <translation>нет активных звонков</translation>
+    </message>
+    <message>
+        <source>Call </source>
+        <translation>Звонок </translation>
+    </message>
+    <message>
+        <source>MIXER</source>
+        <translation>МИКШЕР</translation>
+    </message>
+    <message>
+        <source>Number of buses, routing and devices, monitoring device</source>
+        <translation>Число шин, маршрутизация и устройства, устройство прослушки</translation>
+    </message>
+    <message>
+        <source>Pin: the panel stays on the right and takes its place.
+Unpinned: opens on top and hides on a click outside it.</source>
+        <translation>Закрепить: панель стоит справа и занимает место.
+Не закреплена: открывается поверх и прячется по клику вне её.</translation>
+    </message>
+    <message>
+        <source>Close the mixer (the «Mixer» button opens it again)</source>
+        <translation>Закрыть микшер (кнопка «Микшер» откроет снова)</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Все</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Активные</translation>
+    </message>
+    <message>
+        <source>Cameras</source>
+        <translation>Камеры</translation>
+    </message>
+    <message>
+        <source>Mics</source>
+        <translation>Мики</translation>
+    </message>
+    <message>
+        <source>Media</source>
+        <translation>Медиа</translation>
+    </message>
+    <message>
+        <source>All inputs with sound</source>
+        <translation>Все входы со звуком</translation>
+    </message>
+    <message>
+        <source>Only those whose sound goes to the buses now</source>
+        <translation>Только те, чей звук сейчас идёт в шины</translation>
+    </message>
+    <message>
+        <source>Cameras, DeckLink, NDI</source>
+        <translation>Камеры, DeckLink, NDI</translation>
+    </message>
+    <message>
+        <source>Microphones and line inputs</source>
+        <translation>Микрофоны и линейные входы</translation>
+    </message>
+    <message>
+        <source>Calls (VDO.Ninja)</source>
+        <translation>Звонки (VDO.Ninja)</translation>
+    </message>
+    <message>
+        <source>Clips and other media</source>
+        <translation>Клипы и прочие медиа</translation>
+    </message>
+    <message>
+        <source>No inputs with sound. Add a microphone, a camera with sound, a clip or a call.</source>
+        <translation>Нет входов со звуком. Добавьте микрофон, камеру со звуком, клип или звонок.</translation>
+    </message>
+    <message>
+        <source>device not connected</source>
+        <translation>устройство не подключено</translation>
+    </message>
+    <message>
+        <source>no device</source>
+        <translation>нет устройства</translation>
+    </message>
+    <message>
+        <source>Pre-fade listen: </source>
+        <translation>Прослушка до фейдера: </translation>
+    </message>
+    <message>
+        <source>no device chosen</source>
+        <translation>устройство не выбрано</translation>
+    </message>
+    <message>
+        <source>PFL is on, but no monitoring device is chosen: File → Settings → Sound → «Monitoring device (PFL)».</source>
+        <translation>PFL включён, но устройство прослушки не выбрано: Файл → Настройки → Звук → «Устройство прослушки (PFL)».</translation>
+    </message>
+    <message>
+        <source>No inputs in this filter now.</source>
+        <translation>В этом фильтре сейчас нет входов.</translation>
+    </message>
+    <message>
+        <source>Number of buses</source>
+        <translation>Число шин</translation>
+    </message>
+    <message>
+        <source>Routing and devices…</source>
+        <translation>Маршрутизация и устройства…</translation>
+    </message>
+    <message>
+        <source>Monitoring device (PFL)…</source>
+        <translation>Устройство прослушки (PFL)…</translation>
+    </message>
+</context>
+<context>
+    <name>Multiview</name>
+    <message>
+        <source>MyOBS — Multiview</source>
+        <translation>MyOBS — Мультивью</translation>
+    </message>
+    <message>
+        <source>Multiview  ·  double click — full screen, Esc — back</source>
+        <translation>Мультивью  ·  двойной клик — во весь экран, Esc — обратно</translation>
+    </message>
+</context>
+<context>
+    <name>Overlays</name>
+    <message>
+        <source>Overlays</source>
+        <translation>Оверлеи</translation>
+    </message>
+    <message>
+        <source>empty</source>
+        <translation>пусто</translation>
+    </message>
+    <message>
+        <source>Overlay %1: %2
+Transition: %3 %4 ms
+Click — show / take off. Right click — what to show, transition.
+An input goes into a channel with the buttons 1–4 under the tile picture.</source>
+        <translation>Оверлей %1: %2
+Переход: %3 %4 мс
+Клик — показать / убрать. Правая кнопка — что показывать, переход.
+Вход в канал — кнопками 1–4 под картинкой плитки.</translation>
+    </message>
+    <message>
+        <source>Overlay %1</source>
+        <translation>Оверлей %1</translation>
+    </message>
+    <message>
+        <source>Take off</source>
+        <translation>Убрать</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Показать</translation>
+    </message>
+    <message>
+        <source>What to show</source>
+        <translation>Что показывать</translation>
+    </message>
+    <message>
+        <source>Transition</source>
+        <translation>Переход</translation>
+    </message>
+    <message>
+        <source>CUT — at once</source>
+        <translation>CUT — сразу</translation>
+    </message>
+    <message>
+        <source>FADE — dissolve</source>
+        <translation>FADE — растворение</translation>
+    </message>
+    <message>
+        <source>SLIDE — slide in from the left</source>
+        <translation>SLIDE — выезд слева</translation>
+    </message>
+    <message>
+        <source>Duration: %1 ms</source>
+        <translation>Длительность: %1 мс</translation>
+    </message>
+    <message>
+        <source>%1 ms</source>
+        <translation>%1 мс</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation>Другая…</translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation>Оверлей</translation>
+    </message>
+    <message>
+        <source>Transition duration, ms:</source>
+        <translation>Длительность перехода, мс:</translation>
+    </message>
+</context>
+<context>
+    <name>Plugins</name>
+    <message>
+        <source>the file did not open</source>
+        <translation>файл не открылся</translation>
+    </message>
+    <message>
+        <source>no stream information</source>
+        <translation>нет данных о потоках</translation>
+    </message>
+    <message>
+        <source>no video</source>
+        <translation>нет видео</translation>
+    </message>
+    <message>
+        <source>the decoder did not open</source>
+        <translation>декодер не открылся</translation>
+    </message>
+    <message>
+        <source>copying a frame from the hardware decoder</source>
+        <translation>копирование кадра из видеоблока</translation>
+    </message>
+    <message>
+        <source>Clip</source>
+        <translation>Клип</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Video (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;All files (*.*)</source>
+        <translation>Видео (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;Все файлы (*.*)</translation>
+    </message>
+    <message>
+        <source>Off air</source>
+        <translation>Вне эфира</translation>
+    </message>
+    <message>
+        <source>Pause, continue from the same frame</source>
+        <translation>Пауза, продолжить с того же кадра</translation>
+    </message>
+    <message>
+        <source>From the start when going on air</source>
+        <translation>С начала при выходе в эфир</translation>
+    </message>
+    <message>
+        <source>Keep playing</source>
+        <translation>Не останавливать проигрывание</translation>
+    </message>
+    <message>
+        <source>Loop</source>
+        <translation>Повтор</translation>
+    </message>
+    <message>
+        <source>NDI Runtime not found. Install NDI Tools or NDI Runtime (ndi.video) and restart MyOBS.</source>
+        <translation>NDI Runtime не найден. Установите NDI Tools или NDI Runtime (ndi.video) и перезапустите MyOBS.</translation>
+    </message>
+    <message>
+        <source>NDI source</source>
+        <translation>Источник NDI</translation>
+    </message>
+    <message>
+        <source>Refresh the source list</source>
+        <translation>Обновить список источников</translation>
+    </message>
+    <message>
+        <source>Low quality (less network load)</source>
+        <translation>Низкое качество (меньше нагрузка на сеть)</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Звук</translation>
+    </message>
+</context>
+<context>
+    <name>Project</name>
+    <message>
+        <source>/MyOBS/Projects</source>
+        <translation>/MyOBS/Проекты</translation>
+    </message>
+    <message>
+        <source>Untitled</source>
+        <translation>Без имени</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Проект</translation>
+    </message>
+    <message>
+        <source>Project «%1» did not open: %2.
+A new project was created.</source>
+        <translation>Проект «%1» не открылся: %2.
+Создан новый проект.</translation>
+    </message>
+    <message>
+        <source>My project</source>
+        <translation>Мой проект</translation>
+    </message>
+    <message>
+        <source>New project</source>
+        <translation>Новый проект</translation>
+    </message>
+    <message>
+        <source>The project is not saved to «%1»: %2</source>
+        <translation>Проект не сохраняется в «%1»: %2</translation>
+    </message>
+    <message>
+        <source>MyOBS projects (*.myobs)</source>
+        <translation>Проекты MyOBS (*.myobs)</translation>
+    </message>
+    <message>
+        <source>New project — MyOBS</source>
+        <translation>Новый проект — MyOBS</translation>
+    </message>
+    <message>
+        <source>For example: Concert 12 December</source>
+        <translation>Например: Концерт 12 декабря</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Выбрать…</translation>
+    </message>
+    <message>
+        <source>Project folder</source>
+        <translation>Папка проекта</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Папка</translation>
+    </message>
+    <message>
+        <source>16:9 — landscape</source>
+        <translation>16:9 — горизонтальный</translation>
+    </message>
+    <message>
+        <source>9:16 — portrait (Reels, Shorts, TikTok)</source>
+        <translation>9:16 — вертикальный (Reels, Shorts, TikTok)</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Формат</translation>
+    </message>
+    <message>
+        <source>Size and frame rate</source>
+        <translation>Размер и частота</translation>
+    </message>
+    <message>
+        <source>Take the inputs, sound and settings from the current project</source>
+        <translation>Взять входы, звук и настройки из текущего проекта</translation>
+    </message>
+    <message>
+        <source>The project opens at once: the program restarts in the new format. The current project is saved.</source>
+        <translation>Проект откроется сразу: программа перезапустится в новом формате. Текущий проект сохранён.</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Создать</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Enter the project name</source>
+        <translation>Введите название проекта</translation>
+    </message>
+    <message>
+        <source>%1×%2  %3 fps</source>
+        <translation>%1×%2  %3 к/с</translation>
+    </message>
+    <message>
+        <source>New project…</source>
+        <translation>Новый проект…</translation>
+    </message>
+    <message>
+        <source>Open project…</source>
+        <translation>Открыть проект…</translation>
+    </message>
+    <message>
+        <source>Recent projects</source>
+        <translation>Недавние проекты</translation>
+    </message>
+    <message>
+        <source>Save project</source>
+        <translation>Сохранить проект</translation>
+    </message>
+    <message>
+        <source>Save project as…</source>
+        <translation>Сохранить проект как…</translation>
+    </message>
+    <message>
+        <source>Show the project file</source>
+        <translation>Показать файл проекта</translation>
+    </message>
+    <message>
+        <source>Open project</source>
+        <translation>Открыть проект</translation>
+    </message>
+    <message>
+        <source>This project is already open.</source>
+        <translation>Этот проект уже открыт.</translation>
+    </message>
+    <message>
+        <source>Project «%1» does not open: %2.</source>
+        <translation>Проект «%1» не открывается: %2.</translation>
+    </message>
+    <message>
+        <source>Could not create «%1»: %2.</source>
+        <translation>Не удалось создать «%1»: %2.</translation>
+    </message>
+    <message>
+        <source>The project was not saved: </source>
+        <translation>Проект не сохранился: </translation>
+    </message>
+    <message>
+        <source>
+Save it to another place: File → Save project as…</source>
+        <translation>
+Сохраните его в другое место: Файл → Сохранить проект как…</translation>
+    </message>
+    <message>
+        <source>Save project as</source>
+        <translation>Сохранить проект как</translation>
+    </message>
+    <message>
+        <source>(empty)</source>
+        <translation>(пусто)</translation>
+    </message>
+    <message>
+        <source>Recording and streaming are running</source>
+        <translation>Идёт запись и стрим</translation>
+    </message>
+    <message>
+        <source>Recording is running</source>
+        <translation>Идёт запись</translation>
+    </message>
+    <message>
+        <source>Streaming is running</source>
+        <translation>Идёт стрим</translation>
+    </message>
+    <message>
+        <source>. Stop and open another project?
+MyOBS restarts with the new project.</source>
+        <translation>. Остановить и открыть другой проект?
+MyOBS перезапустится с новым проектом.</translation>
+    </message>
+</context>
+<context>
+    <name>Properties</name>
+    <message>
+        <source>This input has no settings.</source>
+        <translation>У этого входа нет настроек.</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Обзор…</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Папка</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>  (offline)</source>
+        <translation>  (нет в сети)</translation>
+    </message>
+</context>
+<context>
+    <name>Screens</name>
+    <message>
+        <source>off</source>
+        <translation>выкл</translation>
+    </message>
+    <message>
+        <source>program</source>
+        <translation>эфир</translation>
+    </message>
+    <message>
+        <source>clean</source>
+        <translation>чистый</translation>
+    </message>
+    <message>
+        <source>multiview</source>
+        <translation>мультивью</translation>
+    </message>
+    <message>
+        <source>Screens — full-screen outputs</source>
+        <translation>Экраны — вывод во весь экран</translation>
+    </message>
+    <message>
+        <source>Screen %1: %2 (%3×%4)</source>
+        <translation>Экран %1: %2 (%3×%4)</translation>
+    </message>
+    <message>
+        <source>  — the MyOBS window is here</source>
+        <translation>  — здесь окно MyOBS</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Выкл</translation>
+    </message>
+    <message>
+        <source>Program (on air)</source>
+        <translation>Program (эфир)</translation>
+    </message>
+    <message>
+        <source>Program without overlays</source>
+        <translation>Program без наложений</translation>
+    </message>
+    <message>
+        <source>Multiview (Program, Preview and all inputs)</source>
+        <translation>Мультивью (Program, Preview и все входы)</translation>
+    </message>
+    <message>
+        <source>An input on a screen runs independently of the program: the clip plays, the camera runs. The trigger «Screen: show» switches the screen by itself.</source>
+        <translation>Вход на экране работает независимо от эфира: клип играет, камера идёт. Триггер «Экран: показать» переключает экран сам.</translation>
+    </message>
+</context>
+<context>
+    <name>Settings</name>
+    <message>
+        <source>1920×1080  25 fps (1080p25)</source>
+        <translation>1920×1080  25 к/с (1080p25)</translation>
+    </message>
+    <message>
+        <source>1920×1080  50 fps (1080p50)</source>
+        <translation>1920×1080  50 к/с (1080p50)</translation>
+    </message>
+    <message>
+        <source>1920×1080  29.97 fps</source>
+        <translation>1920×1080  29.97 к/с</translation>
+    </message>
+    <message>
+        <source>1920×1080  59.94 fps</source>
+        <translation>1920×1080  59.94 к/с</translation>
+    </message>
+    <message>
+        <source>1920×1080  30 fps</source>
+        <translation>1920×1080  30 к/с</translation>
+    </message>
+    <message>
+        <source>1920×1080  60 fps</source>
+        <translation>1920×1080  60 к/с</translation>
+    </message>
+    <message>
+        <source>1280×720  50 fps (720p50)</source>
+        <translation>1280×720  50 к/с (720p50)</translation>
+    </message>
+    <message>
+        <source>1280×720  59.94 fps</source>
+        <translation>1280×720  59.94 к/с</translation>
+    </message>
+    <message>
+        <source>1280×720  60 fps</source>
+        <translation>1280×720  60 к/с</translation>
+    </message>
+    <message>
+        <source>3840×2160  25 fps (UHD)</source>
+        <translation>3840×2160  25 к/с (UHD)</translation>
+    </message>
+    <message>
+        <source>3840×2160  30 fps (UHD)</source>
+        <translation>3840×2160  30 к/с (UHD)</translation>
+    </message>
+    <message>
+        <source>3840×2160  50 fps (UHD)</source>
+        <translation>3840×2160  50 к/с (UHD)</translation>
+    </message>
+    <message>
+        <source>3840×2160  60 fps (UHD)</source>
+        <translation>3840×2160  60 к/с (UHD)</translation>
+    </message>
+    <message>
+        <source>Settings — MyOBS</source>
+        <translation>Настройки — MyOBS</translation>
+    </message>
+    <message>
+        <source>Project / Video</source>
+        <translation>Проект / Видео</translation>
+    </message>
+    <message>
+        <source>Recording</source>
+        <translation>Запись</translation>
+    </message>
+    <message>
+        <source>Stream</source>
+        <translation>Стрим</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Звук</translation>
+    </message>
+    <message>
+        <source>Hotkeys</source>
+        <translation>Горячие клавиши</translation>
+    </message>
+    <message>
+        <source>Control</source>
+        <translation>Управление</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Интерфейс</translation>
+    </message>
+    <message>
+        <source>Save and restart</source>
+        <translation>Сохранить и перезапустить</translation>
+    </message>
+    <message>
+        <source>Save the settings and restart MyOBS with the new format</source>
+        <translation>Сохранить настройки и перезапустить MyOBS с новым форматом</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>ОК</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <source>Project: &lt;b&gt;%1&lt;/b&gt; — %2 (saved automatically; File → New / Open / Save as)</source>
+        <translation>Проект: &lt;b&gt;%1&lt;/b&gt; — %2 (сохраняется сам; Файл → Новый / Открыть / Сохранить как)</translation>
+    </message>
+    <message>
+        <source>Running now: &lt;b&gt;%1×%2, %3 fps&lt;/b&gt;</source>
+        <translation>Сейчас работает: &lt;b&gt;%1×%2, %3 к/с&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Custom format…</source>
+        <translation>Свой формат…</translation>
+    </message>
+    <message>
+        <source>Project format</source>
+        <translation>Формат проекта</translation>
+    </message>
+    <message>
+        <source> fps</source>
+        <translation> к/с</translation>
+    </message>
+    <message>
+        <source>Custom format</source>
+        <translation>Свой формат</translation>
+    </message>
+    <message>
+        <source>%1 (%2 GB)</source>
+        <translation>%1 (%2 ГБ)</translation>
+    </message>
+    <message>
+        <source>Default GPU</source>
+        <translation>Видеокарта по умолчанию</translation>
+    </message>
+    <message>
+        <source>Render GPU</source>
+        <translation>Видеокарта рендера</translation>
+    </message>
+    <message>
+        <source>Rendering always runs on a discrete GPU; the integrated one is not in the list.</source>
+        <translation>Рендер всегда идёт на дискретной видеокарте; встроенная в список не входит.</translation>
+    </message>
+    <message>
+        <source>The project format and the GPU apply after the program restarts: the engine does not change the format while recording, calls, NDI or screen outputs run.</source>
+        <translation>Формат проекта и видеокарта применяются после перезапуска программы: движок не меняет формат, пока идут запись, звонки, NDI или вывод на экраны.</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Выбрать…</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>Recordings folder</source>
+        <translation>Папка записей</translation>
+    </message>
+    <message>
+        <source>File name</source>
+        <translation>Имя файла</translation>
+    </message>
+    <message>
+        <source>MKV — recommended (the file is readable even after a crash)</source>
+        <translation>MKV — рекомендуется (файл читается даже после сбоя)</translation>
+    </message>
+    <message>
+        <source>Container</source>
+        <translation>Контейнер</translation>
+    </message>
+    <message>
+        <source>Automatic (NVIDIA NVENC H.264)</source>
+        <translation>Автоматически (NVIDIA NVENC H.264)</translation>
+    </message>
+    <message>
+        <source>Automatic (x264 H.264)</source>
+        <translation>Автоматически (x264 H.264)</translation>
+    </message>
+    <message>
+        <source>Video encoder</source>
+        <translation>Видеокодер</translation>
+    </message>
+    <message>
+        <source>The list has only the encoders available on this computer.</source>
+        <translation>В списке только кодеры, которые есть на этом компьютере.</translation>
+    </message>
+    <message>
+        <source>CBR — constant bitrate (recommended)</source>
+        <translation>CBR — постоянный битрейт (рекомендуется)</translation>
+    </message>
+    <message>
+        <source>VBR — variable bitrate</source>
+        <translation>VBR — переменный битрейт</translation>
+    </message>
+    <message>
+        <source>CQP — constant quality</source>
+        <translation>CQP — постоянное качество</translation>
+    </message>
+    <message>
+        <source>Rate control</source>
+        <translation>Управление битрейтом</translation>
+    </message>
+    <message>
+        <source> kbps</source>
+        <translation> кбит/с</translation>
+    </message>
+    <message>
+        <source>Video bitrate</source>
+        <translation>Битрейт видео</translation>
+    </message>
+    <message>
+        <source>For CQP: a lower number — better quality and a bigger file</source>
+        <translation>Для CQP: меньше число — лучше качество и больше файл</translation>
+    </message>
+    <message>
+        <source>CQP quality</source>
+        <translation>Качество CQP</translation>
+    </message>
+    <message>
+        <source> frames</source>
+        <translation> кадров</translation>
+    </message>
+    <message>
+        <source>Keyframe every</source>
+        <translation>Ключевой кадр каждые</translation>
+    </message>
+    <message>
+        <source>Encoder preset</source>
+        <translation>Пресет кодера</translation>
+    </message>
+    <message>
+        <source>%1 kbps</source>
+        <translation>%1 кбит/с</translation>
+    </message>
+    <message>
+        <source>AAC audio</source>
+        <translation>Звук AAC</translation>
+    </message>
+    <message>
+        <source>Track 1: Master stream</source>
+        <translation>Дорожка 1: Мастер-стрим</translation>
+    </message>
+    <message>
+        <source>Track: bus A</source>
+        <translation>Дорожка: шина A</translation>
+    </message>
+    <message>
+        <source>Track: bus B</source>
+        <translation>Дорожка: шина B</translation>
+    </message>
+    <message>
+        <source>Sound tracks</source>
+        <translation>Дорожки звука</translation>
+    </message>
+    <message>
+        <source>Default editing-friendly codec: H.264, CBR 40 Mbps, a keyframe every 10 frames, no B-frames. The settings apply from the next recording.</source>
+        <translation>Рабочий кодек для монтажа по умолчанию: H.264, CBR 40 Мбит/с, ключевой кадр каждые 10 кадров, без B-кадров. Настройки действуют со следующей записи.</translation>
+    </message>
+    <message>
+        <source>Intel QSV sets the keyframe interval in whole seconds only: the nearest number of seconds is used (at least 1).</source>
+        <translation>Intel QSV задаёт ключевой кадр только целыми секундами: будет ближайшее число секунд (не меньше 1).</translation>
+    </message>
+    <message>
+        <source>10 frames — handy for editing (fast scrubbing).</source>
+        <translation>10 кадров — удобно для монтажа (быстрая перемотка).</translation>
+    </message>
+    <message>
+        <source>Example: </source>
+        <translation>Пример: </translation>
+    </message>
+    <message>
+        <source>   (%Y year, %m month, %d day, %H hour, %M minute, %S second)</source>
+        <translation>   (%Y год, %m месяц, %d день, %H час, %M минута, %S секунда)</translation>
+    </message>
+    <message>
+        <source>48 kHz (video, recommended)</source>
+        <translation>48 кГц (видео, рекомендуется)</translation>
+    </message>
+    <message>
+        <source>44.1 kHz</source>
+        <translation>44.1 кГц</translation>
+    </message>
+    <message>
+        <source>Sample rate</source>
+        <translation>Частота дискретизации</translation>
+    </message>
+    <message>
+        <source>Running now: %1 Hz, stereo. The rate applies after a restart.</source>
+        <translation>Сейчас работает: %1 Гц, стерео. Частота применяется после перезапуска.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>(not connected) </source>
+        <translation>(не подключено) </translation>
+    </message>
+    <message>
+        <source>Monitoring device (PFL)</source>
+        <translation>Устройство прослушки (PFL)</translation>
+    </message>
+    <message>
+        <source>The sound engineer&apos;s headphones: when PFL is pressed on a mixer channel, this device hears only such channels, before their fader; otherwise — what is routed to it in the mixer.</source>
+        <translation>Наушники звукорежиссёра: когда на канале микшера нажата PFL, это устройство слышит только такие каналы, до их фейдера; иначе — то, что на него назначено в микшере.</translation>
+    </message>
+    <message>
+        <source>Buses (Master, A, B…), their levels and destinations, devices — in the «Mixer» panel.</source>
+        <translation>Шины (Мастер, A, B…), их уровни и назначения, устройства — в панели «Микшер».</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Язык</translation>
+    </message>
+    <message>
+        <source>The interface language changes after the program restarts («Save and restart»).</source>
+        <translation>Язык интерфейса сменится после перезапуска программы («Сохранить и перезапустить»).</translation>
+    </message>
+    <message>
+        <source>The keys work while the main window is active and the cursor is not in a text field. Click a field and press a key; the cross removes the key.</source>
+        <translation>Клавиши работают, когда активно главное окно и курсор не стоит в поле ввода. Щёлкните поле и нажмите клавишу; крестик — убрать клавишу.</translation>
+    </message>
+    <message>
+        <source>Default: </source>
+        <translation>По умолчанию: </translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>нет</translation>
+    </message>
+    <message>
+        <source>Restore the default keys</source>
+        <translation>Вернуть клавиши по умолчанию</translation>
+    </message>
+    <message>
+        <source>The interface language changes after the program restarts.</source>
+        <translation>Язык интерфейса сменится после перезапуска программы.</translation>
+    </message>
+    <message>
+        <source>The project format, the GPU, the sample rate and the interface language apply after the program restarts.</source>
+        <translation>Формат проекта, видеокарта, частота звука и язык интерфейса применятся после перезапуска программы.</translation>
+    </message>
+    <message>
+        <source>%1: «%2» and «%3»</source>
+        <translation>%1: «%2» и «%3»</translation>
+    </message>
+    <message>
+        <source>One key is assigned to two actions:
+</source>
+        <translation>Одна клавиша назначена на два действия:
+</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>Перезапуск</translation>
+    </message>
+    <message>
+        <source>Recording is running. Stop the recording and restart the program?</source>
+        <translation>Идёт запись. Остановить запись и перезапустить программу?</translation>
+    </message>
+    <message>
+        <source>About — MyOBS</source>
+        <translation>О программе — MyOBS</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;MyOBS&lt;/b&gt; %1 (beta) — a live production program on the OBS engine (libobs %2).&lt;/p&gt;&lt;p&gt;Build: %3%4&lt;/p&gt;&lt;p&gt;Source code: &lt;a href=&quot;%5&quot;&gt;%5&lt;/a&gt;&lt;/p&gt;&lt;p&gt;Logs: &lt;a href=&quot;%6&quot;&gt;%7&lt;/a&gt;&lt;/p&gt;</source>
+        <translation>&lt;p&gt;&lt;b&gt;MyOBS&lt;/b&gt; %1 (бета) — программа для прямого эфира на движке OBS (libobs %2).&lt;/p&gt;&lt;p&gt;Сборка: %3%4&lt;/p&gt;&lt;p&gt;Исходный код: &lt;a href=&quot;%5&quot;&gt;%5&lt;/a&gt;&lt;/p&gt;&lt;p&gt;Журналы (логи): &lt;a href=&quot;%6&quot;&gt;%7&lt;/a&gt;&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>local</source>
+        <translation>локальная</translation>
+    </message>
+    <message>
+        <source>commit </source>
+        <translation>коммит </translation>
+    </message>
+    <message>
+        <source>Open the logs folder</source>
+        <translation>Открыть папку логов</translation>
+    </message>
+    <message>
+        <source>Open GitHub</source>
+        <translation>Открыть GitHub</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Settings…</source>
+        <translation>Настройки…</translation>
+    </message>
+    <message>
+        <source>Recording settings…</source>
+        <translation>Настройки записи…</translation>
+    </message>
+    <message>
+        <source>Hotkeys…</source>
+        <translation>Горячие клавиши…</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Выход</translation>
+    </message>
+    <message>
+        <source>Live</source>
+        <translation>Эфир</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Справка</translation>
+    </message>
+    <message>
+        <source>About</source>
+        <translation>О программе</translation>
+    </message>
+    <message>
+        <source>MyOBS on GitHub</source>
+        <translation>MyOBS на GitHub</translation>
+    </message>
+    <message>
+        <source>Recording: stop</source>
+        <translation>Запись: стоп</translation>
+    </message>
+    <message>
+        <source>Recording: start</source>
+        <translation>Запись: старт</translation>
+    </message>
+    <message>
+        <source>Stream: stop (all platforms)</source>
+        <translation>Стрим: стоп (все платформы)</translation>
+    </message>
+    <message>
+        <source>Stream: start (all platforms)</source>
+        <translation>Стрим: старт (все платформы)</translation>
+    </message>
+    <message>
+        <source>Turn off all screens</source>
+        <translation>Выключить все экраны</translation>
+    </message>
+</context>
+<context>
+    <name>Stream</name>
+    <message>
+        <source>YouTube Studio → «Create» → «Go live» → «Stream key». The RTMPS address is already filled in.</source>
+        <translation>YouTube Studio → «Создать» → «Начать трансляцию» → «Ключ трансляции». Адрес RTMPS уже вписан.</translation>
+    </message>
+    <message>
+        <source>Telegram: channel or group → «Live stream» → «Start with…» → «Server URL» and «Stream key».</source>
+        <translation>Telegram: канал или группа → «Трансляция» → «Начать с помощью…» → «URL сервера» и «Ключ трансляции».</translation>
+    </message>
+    <message>
+        <source>Instagram on a computer: «Create» → «Live» → «Stream URL» and «Stream key» (the key works for one broadcast).</source>
+        <translation>Instagram на компьютере: «Создать» → «Прямой эфир» → «URL трансляции» и «Ключ трансляции» (ключ действует для одного эфира).</translation>
+    </message>
+    <message>
+        <source>TikTok LIVE Center / LIVE Studio: «Server URL» and «Stream Key» (not every account has a key).</source>
+        <translation>TikTok LIVE Center / LIVE Studio: «Server URL» и «Stream Key» (ключ есть не у всех аккаунтов).</translation>
+    </message>
+    <message>
+        <source>Facebook: «Live video» (Live Producer) → «Streaming software» → «Stream key».</source>
+        <translation>Facebook: «Прямой эфир» (Live Producer) → «Программа для трансляции» → «Ключ трансляции».</translation>
+    </message>
+    <message>
+        <source>VK Video</source>
+        <translation>VK Видео</translation>
+    </message>
+    <message>
+        <source>rtmp://… (from the VK stream settings)</source>
+        <translation>rtmp://… (из настроек трансляции VK)</translation>
+    </message>
+    <message>
+        <source>VK Video → «Create a stream» → «Streaming software»: URL and key.</source>
+        <translation>VK Видео → «Создать трансляцию» → «Программа для трансляции»: URL и ключ.</translation>
+    </message>
+    <message>
+        <source>Twitch: «Creator Dashboard» → «Settings» → «Stream» → «Primary Stream key».</source>
+        <translation>Twitch: «Панель автора» → «Настройки» → «Трансляция» → «Основной ключ трансляции».</translation>
+    </message>
+    <message>
+        <source>Custom server</source>
+        <translation>Свой сервер</translation>
+    </message>
+    <message>
+        <source>rtmp://…, rtmps://… or srt://host:port</source>
+        <translation>rtmp://…, rtmps://… или srt://хост:порт</translation>
+    </message>
+    <message>
+        <source>RTMP / RTMPS: address and key. SRT: address srt://host:port (parameters can be added to the address: ?streamid=…&amp;passphrase=…); the «Key» field for SRT is the streamid.</source>
+        <translation>RTMP / RTMPS: адрес и ключ. SRT: адрес srt://хост:порт (параметры можно дописать в адрес: ?streamid=…&amp;passphrase=…); поле «Ключ» для SRT — streamid.</translation>
+    </message>
+    <message>
+        <source>Master stream</source>
+        <translation>Мастер-стрим</translation>
+    </message>
+    <message>
+        <source>Bus A</source>
+        <translation>Шина A</translation>
+    </message>
+    <message>
+        <source>Bus B</source>
+        <translation>Шина B</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Live encoder&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Кодер эфира&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>The same encoder as the recording (one encoder for the recording and all platforms)</source>
+        <translation>Тот же кодер, что у записи (один кодер на запись и все платформы)</translation>
+    </message>
+    <message>
+        <source>Automatic (NVIDIA NVENC H.264)</source>
+        <translation>Автоматически (NVIDIA NVENC H.264)</translation>
+    </message>
+    <message>
+        <source>Automatic (x264 H.264)</source>
+        <translation>Автоматически (x264 H.264)</translation>
+    </message>
+    <message>
+        <source>Video encoder</source>
+        <translation>Видеокодер</translation>
+    </message>
+    <message>
+        <source>CBR — constant bitrate (for live)</source>
+        <translation>CBR — постоянный битрейт (для эфира)</translation>
+    </message>
+    <message>
+        <source>VBR — variable bitrate</source>
+        <translation>VBR — переменный битрейт</translation>
+    </message>
+    <message>
+        <source>Rate control</source>
+        <translation>Управление битрейтом</translation>
+    </message>
+    <message>
+        <source> kbps</source>
+        <translation> кбит/с</translation>
+    </message>
+    <message>
+        <source>Video bitrate</source>
+        <translation>Битрейт видео</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <translation> с</translation>
+    </message>
+    <message>
+        <source>Keyframe every</source>
+        <translation>Ключевой кадр каждые</translation>
+    </message>
+    <message>
+        <source>Encoder preset</source>
+        <translation>Пресет кодера</translation>
+    </message>
+    <message>
+        <source>%1 kbps</source>
+        <translation>%1 кбит/с</translation>
+    </message>
+    <message>
+        <source>AAC audio</source>
+        <translation>Звук AAC</translation>
+    </message>
+    <message>
+        <source>For YouTube, Twitch, Facebook: CBR, keyframe 2 s. If the settings match the recording, one encoder serves the recording and the stream (less load). The settings apply from the next start of a platform.</source>
+        <translation>Для YouTube, Twitch, Facebook: CBR, ключевой кадр 2 с. Если настройки совпадают с записью, кодер один на запись и эфир (меньше нагрузка). Настройки действуют со следующего включения платформы.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Platforms&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Платформы&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Platforms marked «Go live» start with the «● Live» button; each can also be started on its own in the «Stream» window. Keys are stored only on this computer.</source>
+        <translation>Отмеченные «В эфир» запускаются кнопкой «● Эфир»; каждую можно включить и отдельно в окне «Стрим». Ключи хранятся только на этом компьютере.</translation>
+    </message>
+    <message>
+        <source>+ Add a platform</source>
+        <translation>+ Добавить платформу</translation>
+    </message>
+    <message>
+        <source>The encoder is shared with the recording: the picture is encoded once for the recording and all platforms.</source>
+        <translation>Кодер общий с записью: картинка кодируется один раз для записи и всех платформ.</translation>
+    </message>
+    <message>
+        <source>A separate live encoder (the settings differ from the recording). All platforms use one live encoder.</source>
+        <translation>Свой кодер эфира (настройки отличаются от записи). Все платформы используют один кодер эфира.</translation>
+    </message>
+    <message>
+        <source>Go live</source>
+        <translation>В эфир</translation>
+    </message>
+    <message>
+        <source>Start with the «● Live» button</source>
+        <translation>Запускать кнопкой «● Эфир»</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Server</source>
+        <translation>Сервер</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Ключ</translation>
+    </message>
+    <message>
+        <source>stream key</source>
+        <translation>ключ трансляции</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Показать</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Скрыть</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Звук</translation>
+    </message>
+    <message>
+        <source>● Live</source>
+        <translation>● Эфир</translation>
+    </message>
+    <message>
+        <source>Live: start / stop all platforms marked «Go live».
+Right click — the «Stream» window (state of every platform).</source>
+        <translation>Эфир: запустить / остановить все платформы, отмеченные «В эфир».
+Правая кнопка — окно «Стрим» (состояние каждой платформы).</translation>
+    </message>
+    <message>
+        <source>Stream</source>
+        <translation>Стрим</translation>
+    </message>
+    <message>
+        <source>Live platforms: state, bitrate, losses, reconnects; start and stop of each</source>
+        <translation>Платформы эфира: состояние, битрейт, потери, переподключения; старт и стоп каждой</translation>
+    </message>
+    <message>
+        <source>Live</source>
+        <translation>Эфир</translation>
+    </message>
+    <message>
+        <source>No platforms to go live. Add a platform (YouTube, Telegram, …) and mark «Go live»: File → Settings → Stream.</source>
+        <translation>Нет платформ для эфира. Добавьте платформу (YouTube, Telegram, …) и отметьте «В эфир»: Файл → Настройки → Стрим.</translation>
+    </message>
+    <message>
+        <source>Did not start:
+</source>
+        <translation>Не запустились:
+</translation>
+    </message>
+    <message>
+        <source>Stream — live platforms</source>
+        <translation>Стрим — платформы эфира</translation>
+    </message>
+    <message>
+        <source>Studio server</source>
+        <translation>Студийный сервер</translation>
+    </message>
+    <message>
+        <source>: no server address</source>
+        <translation>: не указан адрес сервера</translation>
+    </message>
+    <message>
+        <source>: no stream key</source>
+        <translation>: не указан ключ трансляции</translation>
+    </message>
+    <message>
+        <source>▶ Start all</source>
+        <translation>▶ Начать все</translation>
+    </message>
+    <message>
+        <source>■ Stop all</source>
+        <translation>■ Остановить все</translation>
+    </message>
+    <message>
+        <source>Settings…</source>
+        <translation>Настройки…</translation>
+    </message>
+    <message>
+        <source>Start all platforms marked «Go live»</source>
+        <translation>Запустить все платформы, отмеченные «В эфир»</translation>
+    </message>
+    <message>
+        <source>Platform</source>
+        <translation>Платформа</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Состояние</translation>
+    </message>
+    <message>
+        <source>Bitrate</source>
+        <translation>Битрейт</translation>
+    </message>
+    <message>
+        <source>Lost frames</source>
+        <translation>Потери кадров</translation>
+    </message>
+    <message>
+        <source>Congestion</source>
+        <translation>Перегрузка</translation>
+    </message>
+    <message>
+        <source>no address</source>
+        <translation>адрес не задан</translation>
+    </message>
+    <message>
+        <source> · not in «Live»</source>
+        <translation> · не в «Эфир»</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Старт</translation>
+    </message>
+    <message>
+        <source>No platforms. «Settings…» → «+ Add a platform».</source>
+        <translation>Платформ нет. «Настройки…» → «+ Добавить платформу».</translation>
+    </message>
+    <message>
+        <source>● LIVE </source>
+        <translation>● ЭФИР </translation>
+    </message>
+    <message>
+        <source>● LIVE %1/%2</source>
+        <translation>● ЭФИР %1/%2</translation>
+    </message>
+    <message>
+        <source> — one encoder for all platforms</source>
+        <translation> — один кодер на все платформы</translation>
+    </message>
+    <message>
+        <source> and the recording</source>
+        <translation> и запись</translation>
+    </message>
+    <message>
+        <source>Platforms live: %1 of %2. Video encoder: %3.</source>
+        <translation>Платформ в эфире: %1 из %2. Видеокодер: %3.</translation>
+    </message>
+    <message>
+        <source>Live is off.</source>
+        <translation>Эфир выключен.</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#8a8f97&apos;&gt;off&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#8a8f97&apos;&gt;выключено&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Стоп</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#3ec46d&apos;&gt;&lt;b&gt;● live&lt;/b&gt;&lt;/span&gt; </source>
+        <translation>&lt;span style=&apos;color:#3ec46d&apos;&gt;&lt;b&gt;● в эфире&lt;/b&gt;&lt;/span&gt; </translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#e0b31e&apos;&gt;connecting… (attempt %1)&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#e0b31e&apos;&gt;подключение… (попытка %1)&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#e0b31e&apos;&gt;connecting…&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#e0b31e&apos;&gt;подключение…&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#e07b1e&apos;&gt;&lt;b&gt;reconnect %1&lt;/b&gt; in %2 s&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#e07b1e&apos;&gt;&lt;b&gt;переподключение %1&lt;/b&gt; через %2 с&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>выключено</translation>
+    </message>
+</context>
+<context>
+    <name>Transitions</name>
+    <message>
+        <source>%1 frames, %2×%3, %4 fps, %5 ms%6%7</source>
+        <translation>%1 кадров, %2×%3, %4 к/с, %5 мс%6%7</translation>
+    </message>
+    <message>
+        <source>, alpha</source>
+        <translation>, с альфой</translation>
+    </message>
+    <message>
+        <source>, no alpha (covers the picture)</source>
+        <translation>, без альфы (закрывает картинку)</translation>
+    </message>
+    <message>
+        <source>, with sound</source>
+        <translation>, со звуком</translation>
+    </message>
+    <message>
+        <source>Stingers</source>
+        <translation>Стингеры</translation>
+    </message>
+    <message>
+        <source>A stinger is a short video with transparency played over the switch. The CUT under it happens exactly at the cut point (ms from its start, frame-exact). Files: MOV ProRes 4444, WebM VP8/VP9 with alpha, other video (without alpha it covers the picture), or a PNG sequence (choose its first file, name_00000.png). Up to 10 s.</source>
+        <translation>Стингер — короткий ролик с прозрачностью поверх переключения. CUT под ним происходит ровно в точке реза (мс от начала ролика, с точностью до кадра). Файлы: MOV ProRes 4444, WebM VP8/VP9 с альфа-каналом, другое видео (без альфы закрывает картинку) или последовательность PNG (выберите первый файл, имя_00000.png). До 10 с.</translation>
+    </message>
+    <message>
+        <source>Stinger %1</source>
+        <translation>Стингер %1</translation>
+    </message>
+    <message>
+        <source>no file: the button does a CUT</source>
+        <translation>нет файла: кнопка делает CUT</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Выбрать…</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>When the picture under the stinger changes, counted from its first frame</source>
+        <translation>Когда под стингером меняется картинка, от его первого кадра</translation>
+    </message>
+    <message>
+        <source>Cut point</source>
+        <translation>Точка реза</translation>
+    </message>
+    <message>
+        <source>Play the stinger&apos;s sound (into Master)</source>
+        <translation>Звук стингера (в Мастер)</translation>
+    </message>
+    <message>
+        <source>loading…</source>
+        <translation>загрузка…</translation>
+    </message>
+    <message>
+        <source>Error: %1</source>
+        <translation>Ошибка: %1</translation>
+    </message>
+    <message>
+        <source>Loaded</source>
+        <translation>Загружен</translation>
+    </message>
+    <message>
+        <source>Stinger file</source>
+        <translation>Файл стингера</translation>
+    </message>
+    <message>
+        <source>Video with alpha (*.mov *.webm *.mkv *.mp4 *.avi *.png);;All files (*.*)</source>
+        <translation>Видео с альфой (*.mov *.webm *.mkv *.mp4 *.avi *.png);;Все файлы (*.*)</translation>
+    </message>
+    <message>
+        <source>Merge: Preview to air, the pictures blend with a zoom and a move (frame-exact, like FADE)</source>
+        <translation>Merge: Preview в эфир, картинки смешиваются с приближением и сдвигом (по кадрам, как FADE)</translation>
+    </message>
+    <message>
+        <source>Length of the Merge transition</source>
+        <translation>Длительность перехода Merge</translation>
+    </message>
+    <message>
+        <source>Stinger settings: files, cut points, sound</source>
+        <translation>Настройки стингеров: файлы, точки реза, звук</translation>
+    </message>
+    <message>
+        <source> · loading…</source>
+        <translation> · загрузка…</translation>
+    </message>
+    <message>
+        <source>Stinger %1: preview to air under a stinger video.</source>
+        <translation>Стингер %1: Preview в эфир под роликом-стингером.</translation>
+    </message>
+    <message>
+        <source>Loading %1…</source>
+        <translation>Загрузка %1…</translation>
+    </message>
+    <message>
+        <source>Not loaded: %1
+The button does a CUT.</source>
+        <translation>Не загружен: %1
+Кнопка делает CUT.</translation>
+    </message>
+    <message>
+        <source>No file: the button does a CUT.</source>
+        <translation>Нет файла: кнопка делает CUT.</translation>
+    </message>
+    <message>
+        <source>%1
+%2
+Cut point %3 ms, sound %4</source>
+        <translation>%1
+%2
+Точка реза %3 мс, звук %4</translation>
+    </message>
+    <message>
+        <source>(made by the program)</source>
+        <translation>(сделан программой)</translation>
+    </message>
+    <message>
+        <source>on</source>
+        <translation>вкл</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>выкл</translation>
+    </message>
+    <message>
+        <source>Right click: settings.</source>
+        <translation>Правая кнопка: настройки.</translation>
+    </message>
+    <message>
+        <source>Preview to air with this stinger</source>
+        <translation>Preview в эфир этим стингером</translation>
+    </message>
+    <message>
+        <source>Settings…</source>
+        <translation>Настройки…</translation>
+    </message>
+</context>
+<context>
+    <name>Triggers</name>
+    <message>
+        <source>Triggers — %1</source>
+        <translation>Триггеры — %1</translation>
+    </message>
+    <message>
+        <source>When it goes on air</source>
+        <translation>Когда уходит в эфир</translation>
+    </message>
+    <message>
+        <source>When it goes off air</source>
+        <translation>Когда уходит из эфира</translation>
+    </message>
+    <message>
+        <source>When the video has ended</source>
+        <translation>Когда видео закончилось</translation>
+    </message>
+    <message>
+        <source>+ Action</source>
+        <translation>+ Действие</translation>
+    </message>
+    <message>
+        <source>Sound: volume</source>
+        <translation>Звук: громкость</translation>
+    </message>
+    <message>
+        <source>Go to air</source>
+        <translation>Перейти в эфир</translation>
+    </message>
+    <message>
+        <source>Screen: show</source>
+        <translation>Экран: показать</translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation>Оверлей</translation>
+    </message>
+    <message>
+        <source>Recording</source>
+        <translation>Запись</translation>
+    </message>
+    <message>
+        <source>this input</source>
+        <translation>этот вход</translation>
+    </message>
+    <message>
+        <source>off (−∞)</source>
+        <translation>выкл (−∞)</translation>
+    </message>
+    <message>
+        <source>as it was</source>
+        <translation>как было</translation>
+    </message>
+    <message>
+        <source>level, dB</source>
+        <translation>уровень, дБ</translation>
+    </message>
+    <message>
+        <source> dB</source>
+        <translation> дБ</translation>
+    </message>
+    <message>
+        <source>from silence</source>
+        <translation>из тишины</translation>
+    </message>
+    <message>
+        <source>Start from silence: the input fades in</source>
+        <translation>Начать с тишины: вход плавно выходит</translation>
+    </message>
+    <message>
+        <source>over </source>
+        <translation>за </translation>
+    </message>
+    <message>
+        <source> s</source>
+        <translation> с</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>channel %1</source>
+        <translation>канал %1</translation>
+    </message>
+    <message>
+        <source>show the target</source>
+        <translation>показать цель</translation>
+    </message>
+    <message>
+        <source>take off</source>
+        <translation>убрать</translation>
+    </message>
+    <message>
+        <source>«show the target» puts the input from «Target» into the channel and shows it; «take off» takes the channel off (the target does not matter). The transition is a channel setting.</source>
+        <translation>«показать цель» ставит вход из «Цель» в канал и показывает его; «убрать» убирает канал (цель не важна). Переход — настройка канала.</translation>
+    </message>
+    <message>
+        <source>program recording: start</source>
+        <translation>запись эфира: старт</translation>
+    </message>
+    <message>
+        <source>program recording: stop</source>
+        <translation>запись эфира: стоп</translation>
+    </message>
+    <message>
+        <source>separate recording of the target: start</source>
+        <translation>отдельная запись цели: старт</translation>
+    </message>
+    <message>
+        <source>separate recording of the target: stop</source>
+        <translation>отдельная запись цели: стоп</translation>
+    </message>
+    <message>
+        <source>Program recording (the «● Record» button) or the separate recording of the input from «Target» (● REC on the tile)</source>
+        <translation>Запись эфира (кнопка «● Запись») или отдельная запись входа из «Цель» (● REC на плитке)</translation>
+    </message>
+    <message>
+        <source>after </source>
+        <translation>через </translation>
+    </message>
+    <message>
+        <source>Delete the action</source>
+        <translation>Удалить действие</translation>
+    </message>
+    <message>
+        <source>«as it was» brings the volume back to the input fader; triggers do not move the fader.</source>
+        <translation>«как было» возвращает громкость к фейдеру входа; фейдер триггеры не двигают.</translation>
+    </message>
+    <message>
+        <source>Send to the guest</source>
+        <translation>Что отправить гостю</translation>
+    </message>
+    <message>
+        <source>Stinger 1</source>
+        <translation>Stinger 1</translation>
+    </message>
+    <message>
+        <source>Stinger 2</source>
+        <translation>Stinger 2</translation>
+    </message>
+    <message>
+        <source>How the target goes on air; a stinger uses its own file and cut point (⚙ next to the stinger buttons)</source>
+        <translation>Как цель уходит в эфир; стингер берёт свой файл и точку реза (⚙ рядом с кнопками стингеров)</translation>
+    </message>
+    <message>
+        <source>The call (guest) that gets this return</source>
+        <translation>Звонок (гость), которому идёт этот возврат</translation>
+    </message>
+    <message>
+        <source>picture: program</source>
+        <translation>картинка: эфир</translation>
+    </message>
+    <message>
+        <source>picture: program without overlays</source>
+        <translation>картинка: эфир без наложений</translation>
+    </message>
+    <message>
+        <source>picture: preview</source>
+        <translation>картинка: Preview</translation>
+    </message>
+    <message>
+        <source>picture: multiview</source>
+        <translation>картинка: мультивью</translation>
+    </message>
+    <message>
+        <source>picture: %1</source>
+        <translation>картинка: %1</translation>
+    </message>
+    <message>
+        <source>picture: none</source>
+        <translation>картинка: нет</translation>
+    </message>
+    <message>
+        <source>What the guest sees. The guest&apos;s link must carry a picture («Return to the guest» of the call: picture on).</source>
+        <translation>Что видит гость. Ссылка гостя должна быть с картинкой («Возврат гостю» у звонка: картинка включена).</translation>
+    </message>
+    <message>
+        <source>sound: as it is</source>
+        <translation>звук: как есть</translation>
+    </message>
+    <message>
+        <source>sound: Master</source>
+        <translation>звук: Мастер</translation>
+    </message>
+    <message>
+        <source>sound: bus %1</source>
+        <translation>звук: шина %1</translation>
+    </message>
+    <message>
+        <source>sound: none</source>
+        <translation>звук: нет</translation>
+    </message>
+    <message>
+        <source>What the guest hears (the call itself is taken off that bus: mix-minus)</source>
+        <translation>Что слышит гость (сам звонок с этой шины снимается: mix-minus)</translation>
+    </message>
+</context>
+</TS>

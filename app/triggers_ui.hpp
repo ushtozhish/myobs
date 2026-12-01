@@ -5,18 +5,10 @@
  * Also JSON (de)serialisation; targets are saved by input position. */
 #pragma once
 
+#include "i18n.hpp"
+
 #include <obs.hpp>
 
-#if __has_include("i18n.hpp")
-#include "i18n.hpp"
-#elif !defined(MYOBS_TR_FALLBACK)
-#define MYOBS_TR_FALLBACK /* until the interface languages (i18n.hpp) arrive */
-#include <QCoreApplication>
-inline QString TR(const char *context, const char *source, const char *disambiguation = nullptr, int n = -1)
-{
-	return QCoreApplication::translate(context, source, disambiguation, n);
-}
-#endif
 
 #include "audiowidgets.hpp"
 #include "calls.hpp"
@@ -139,7 +131,7 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 			lists[(int)t.event].push_back(a);
 
 	QDialog d(parent);
-	d.setWindowTitle(QString("Триггеры — %1").arg(inputName));
+	d.setWindowTitle(TR("Triggers", "Triggers — %1").arg(inputName));
 	auto *root = new QVBoxLayout(&d);
 	auto *scroll = new QScrollArea(&d);
 	scroll->setWidgetResizable(true);
@@ -157,14 +149,14 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 			delete item;
 		}
 		int row = 0;
-		static const char *titles[myobs::kTriggerEvents] = {"Когда уходит в эфир", "Когда уходит из эфира",
-								   "Когда видео закончилось"};
+		const QString titles[myobs::kTriggerEvents] = {TR("Triggers", "When it goes on air"), TR("Triggers", "When it goes off air"),
+								   TR("Triggers", "When the video has ended")};
 		for (int ev = 0; ev < myobs::kTriggerEvents; ev++) {
 			if (ev == (int)myobs::TriggerEvent::VideoEnded && !media && lists[ev].empty())
 				continue; /* only clips end */
-			auto *title = new QLabel(QString("<b>%1</b>").arg(QString::fromUtf8(titles[ev])), host);
+			auto *title = new QLabel(QString("<b>%1</b>").arg(titles[ev]), host);
 			grid->addWidget(title, row, 0, 1, 4);
-			auto *add = new QPushButton("+ Действие", host);
+			auto *add = new QPushButton(TR("Triggers", "+ Action"), host);
 			grid->addWidget(add, row, 6, 1, 2);
 			QObject::connect(add, &QPushButton::clicked, &d, [&, ev]() {
 				lists[ev].push_back(A{});
@@ -174,15 +166,15 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 			for (size_t k = 0; k < lists[ev].size(); k++) {
 				A *a = &lists[ev][k];
 				auto *kind = new QComboBox(host);
-				kind->addItem("Звук: громкость", (int)A::Kind::Volume);
-				kind->addItem("Перейти в эфир", (int)A::Kind::GoOnAir);
-				kind->addItem("Экран: показать", (int)A::Kind::ShowScreen);
-				kind->addItem("Оверлей", (int)A::Kind::Overlay);
-				kind->addItem("Запись", (int)A::Kind::Record);
+				kind->addItem(TR("Triggers", "Sound: volume"), (int)A::Kind::Volume);
+				kind->addItem(TR("Triggers", "Go to air"), (int)A::Kind::GoOnAir);
+				kind->addItem(TR("Triggers", "Screen: show"), (int)A::Kind::ShowScreen);
+				kind->addItem(TR("Triggers", "Overlay"), (int)A::Kind::Overlay);
+				kind->addItem(TR("Triggers", "Recording"), (int)A::Kind::Record);
 				kind->addItem(TR("Triggers", "Send to the guest"), (int)A::Kind::SendToGuest);
 				kind->setCurrentIndex(kind->findData((int)a->kind));
 				auto *target = new QComboBox(host);
-				target->addItem("этот вход", -1);
+				target->addItem(TR("Triggers", "this input"), -1);
 				for (size_t i = 0; i < inputs.size(); i++)
 					target->addItem(inputs[i].name, (int)i);
 				target->setCurrentIndex(std::max(0, target->findData(a->target ? IndexOf(inputs, a->target) : -1)));
@@ -198,23 +190,23 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 				});
 				if (a->kind == A::Kind::Volume) {
 					auto *level = new QComboBox(host);
-					level->addItem("выкл (−∞)", (int)A::Level::Off);
-					level->addItem("как было", (int)A::Level::Restore);
-					level->addItem("уровень, дБ", (int)A::Level::Db);
+					level->addItem(TR("Triggers", "off (−∞)"), (int)A::Level::Off);
+					level->addItem(TR("Triggers", "as it was"), (int)A::Level::Restore);
+					level->addItem(TR("Triggers", "level, dB"), (int)A::Level::Db);
 					level->setCurrentIndex(level->findData((int)a->level));
 					auto *db = new QDoubleSpinBox(host);
 					db->setRange(-60.0, 12.0);
-					db->setSuffix(" дБ");
+					db->setSuffix(TR("Triggers", " dB"));
 					db->setValue(a->db);
 					db->setEnabled(a->level == A::Level::Db);
-					auto *fromSilence = new QCheckBox("из тишины", host);
+					auto *fromSilence = new QCheckBox(TR("Triggers", "from silence"), host);
 					fromSilence->setChecked(a->fromSilence);
-					fromSilence->setToolTip("Начать с тишины: вход плавно выходит");
+					fromSilence->setToolTip(TR("Triggers", "Start from silence: the input fades in"));
 					auto *ramp = new QDoubleSpinBox(host);
 					ramp->setRange(0.0, 60.0);
 					ramp->setSingleStep(0.5);
-					ramp->setPrefix("за ");
-					ramp->setSuffix(" с");
+					ramp->setPrefix(TR("Triggers", "over "));
+					ramp->setSuffix(TR("Triggers", " s"));
 					ramp->setValue(a->rampSec);
 					grid->addWidget(level, row, 2);
 					grid->addWidget(db, row, 3);
@@ -308,14 +300,13 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 				} else if (a->kind == A::Kind::Overlay) {
 					auto *channel = new QComboBox(host);
 					for (int ch = 0; ch < myobs::kOverlayChannels; ch++)
-						channel->addItem(QString("канал %1").arg(ch + 1), ch);
+						channel->addItem(TR("Triggers", "channel %1").arg(ch + 1), ch);
 					channel->setCurrentIndex(std::clamp(a->overlayChannel, 0, myobs::kOverlayChannels - 1));
 					auto *op = new QComboBox(host);
-					op->addItem("показать цель", true);
-					op->addItem("убрать", false);
+					op->addItem(TR("Triggers", "show the target"), true);
+					op->addItem(TR("Triggers", "take off"), false);
 					op->setCurrentIndex(a->overlayShow ? 0 : 1);
-					op->setToolTip("«показать цель» ставит вход из «Цель» в канал и показывает его; "
-						       "«убрать» убирает канал (цель не важна). Переход — настройка канала.");
+					op->setToolTip(TR("Triggers", "«show the target» puts the input from «Target» into the channel and shows it; «take off» takes the channel off (the target does not matter). The transition is a channel setting."));
 					grid->addWidget(channel, row, 2);
 					grid->addWidget(op, row, 3);
 					QObject::connect(channel, &QComboBox::currentIndexChanged, &d,
@@ -324,12 +315,12 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 							 [a, op]() { a->overlayShow = op->currentData().toBool(); });
 				} else if (a->kind == A::Kind::Record) {
 					auto *op = new QComboBox(host);
-					op->addItem("запись эфира: старт", (int)A::RecordOp::ProgramStart);
-					op->addItem("запись эфира: стоп", (int)A::RecordOp::ProgramStop);
-					op->addItem("отдельная запись цели: старт", (int)A::RecordOp::InputStart);
-					op->addItem("отдельная запись цели: стоп", (int)A::RecordOp::InputStop);
+					op->addItem(TR("Triggers", "program recording: start"), (int)A::RecordOp::ProgramStart);
+					op->addItem(TR("Triggers", "program recording: stop"), (int)A::RecordOp::ProgramStop);
+					op->addItem(TR("Triggers", "separate recording of the target: start"), (int)A::RecordOp::InputStart);
+					op->addItem(TR("Triggers", "separate recording of the target: stop"), (int)A::RecordOp::InputStop);
 					op->setCurrentIndex(std::max(0, op->findData((int)a->recordOp)));
-					op->setToolTip("Запись эфира (кнопка «● Запись») или отдельная запись входа из «Цель» (● REC на плитке)");
+					op->setToolTip(TR("Triggers", "Program recording (the «● Record» button) or the separate recording of the input from «Target» (● REC on the tile)"));
 					grid->addWidget(op, row, 2, 1, 2);
 					QObject::connect(op, &QComboBox::currentIndexChanged, &d,
 							 [a, op]() { a->recordOp = (A::RecordOp)op->currentData().toInt(); });
@@ -348,14 +339,14 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 				auto *delay = new QDoubleSpinBox(host);
 				delay->setRange(0.0, 3600.0);
 				delay->setSingleStep(0.5);
-				delay->setPrefix("через ");
-				delay->setSuffix(" с");
+				delay->setPrefix(TR("Triggers", "after "));
+				delay->setSuffix(TR("Triggers", " s"));
 				delay->setValue(a->delaySec);
 				grid->addWidget(delay, row, 6);
 				QObject::connect(delay, &QDoubleSpinBox::valueChanged, &d, [a](double v) { a->delaySec = v; });
 				auto *del = new QPushButton("×", host);
 				del->setStyleSheet("padding: 2px 8px;"); /* the window's button padding would hide the × */
-				del->setToolTip("Удалить действие");
+				del->setToolTip(TR("Triggers", "Delete the action"));
 				grid->addWidget(del, row, 7);
 				QObject::connect(del, &QPushButton::clicked, &d, [&, ev, k]() {
 					lists[ev].erase(lists[ev].begin() + (long)k);
@@ -369,7 +360,7 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 	};
 	rebuild();
 
-	auto *hint = new QLabel("«как было» возвращает громкость к фейдеру входа; фейдер триггеры не двигают.", &d);
+	auto *hint = new QLabel(TR("Triggers", "«as it was» brings the volume back to the input fader; triggers do not move the fader."), &d);
 	hint->setWordWrap(true);
 	root->addWidget(hint);
 	auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);

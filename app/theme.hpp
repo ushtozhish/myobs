@@ -1,9 +1,9 @@
-/* One dark look for the whole program and Russian texts of Qt's own buttons.
+/* One dark look for the whole program and Qt's own button texts in the interface language.
  *
  * Every window that has no style of its own (message boxes, input and colour dialogs, the trigger
  * editor, context menus, scroll bars) takes the dark palette on the Fusion style, so nothing is
  * light in a dark studio. Qt's standard buttons and menus (OK / Cancel / Yes / No, copy / paste)
- * come in Russian without shipping Qt's translation files. */
+ * come in Russian or Kazakh even without Qt's translation files. */
 #pragma once
 
 #include <QApplication>
@@ -47,13 +47,18 @@ inline void ApplyDark(QApplication &app)
 	app.setStyleSheet("QToolTip { color: #e4e6ea; background: #22252a; border: 1px solid #3a3f47; padding: 3px; }");
 }
 
-/* Qt's own texts in Russian (standard buttons, text field menus, the colour dialog) */
-class RussianQt : public QTranslator {
+/* Qt's own texts (standard buttons, text field menus, the colour dialog, key names) in the interface
+ * language - the operator's Russian words, and Kazakh, which Qt does not ship. Asked before Qt's own
+ * qtbase_xx.qm (i18n.hpp), whatever the context. */
+class QtTexts : public QTranslator {
 public:
+	explicit QtTexts(QString code) : code_(std::move(code)) {}
 	bool isEmpty() const override { return false; }
-	QString translate(const char *, const char *source, const char * = nullptr, int = -1) const override
+	QString translate(const char *context, const char *source, const char * = nullptr, int = -1) const override
 	{
-		static const QHash<QString, QString> t = {
+		if (!context || context[0] != 'Q') /* Qt's classes only; MyOBS's own texts are in its .qm */
+			return QString();
+		static const QHash<QString, QString> ru = {
 			{"OK", "OK"},
 			{"&OK", "OK"},
 			{"Cancel", "Отмена"},
@@ -109,14 +114,77 @@ public:
 			{"Space", "Пробел"},
 			{"Return", "Enter"},
 		};
+		static const QHash<QString, QString> kk = {
+			{"OK", "OK"},
+			{"&OK", "OK"},
+			{"Cancel", "Болдырмау"},
+			{"&Cancel", "Болдырмау"},
+			{"Close", "Жабу"},
+			{"&Close", "Жабу"},
+			{"Yes", "Иә"},
+			{"&Yes", "Иә"},
+			{"No", "Жоқ"},
+			{"&No", "Жоқ"},
+			{"Yes to &All", "Барлығына иә"},
+			{"N&o to All", "Барлығына жоқ"},
+			{"Apply", "Қолдану"},
+			{"Save", "Сақтау"},
+			{"&Save", "Сақтау"},
+			{"Save All", "Барлығын сақтау"},
+			{"Open", "Ашу"},
+			{"&Open", "Ашу"},
+			{"Discard", "Сақтамау"},
+			{"Don't Save", "Сақтамау"},
+			{"Abort", "Тоқтату"},
+			{"Retry", "Қайталау"},
+			{"Ignore", "Өткізіп жіберу"},
+			{"Help", "Анықтама"},
+			{"Reset", "Тастау"},
+			{"Restore Defaults", "Әдепкі"},
+			{"Show Details...", "Толығырақ…"},
+			{"Hide Details...", "Толығырақты жасыру"},
+			{"&Undo", "Болдырмау"},
+			{"&Redo", "Қайталау"},
+			{"Cu&t", "Қию"},
+			{"&Copy", "Көшіру"},
+			{"&Paste", "Қою"},
+			{"Delete", "Жою"},
+			{"Select All", "Барлығын таңдау"},
+			{"&Step up", "Көбірек"},
+			{"Step &down", "Азырақ"},
+			{"Select Color", "Түс"},
+			{"&Basic colors", "Негізгі түстер"},
+			{"&Custom colors", "Өз түстерім"},
+			{"Cu&stom colors", "Өз түстерім"},
+			{"&Add to Custom Colors", "Өз түстеріме қосу"},
+			{"&Pick Screen Color", "Экраннан түс алу"},
+			{"Hu&e:", "Реңк:"},
+			{"&Sat:", "Қанық.:"},
+			{"&Val:", "Жарық.:"},
+			{"&Red:", "Қызыл:"},
+			{"&Green:", "Жасыл:"},
+			{"Bl&ue:", "Көк:"},
+			{"A&lpha channel:", "Мөлдірлік:"},
+			{"&HTML:", "HTML:"},
+			{"Press shortcut", "Пернені басыңыз"},
+			{"Space", "Бос орын"},
+			{"Return", "Enter"},
+		};
+		const QHash<QString, QString> &t = code_ == "kk" ? kk : ru;
 		auto it = t.constFind(QString::fromUtf8(source));
 		return it == t.constEnd() ? QString() : it.value();
 	}
+
+private:
+	QString code_;
 };
 
-inline void InstallRussian(QApplication &app)
+/* for i18n::Install: Russian and Kazakh get the table, English keeps Qt's own texts */
+inline void InstallQtTexts(QCoreApplication &app, const QString &code)
 {
-	static RussianQt tr;
+	if (code != "ru" && code != "kk")
+		return;
+	static QtTexts tr(code);
 	app.installTranslator(&tr);
 }
 

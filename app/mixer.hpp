@@ -12,6 +12,8 @@
  * filter, bus count); the per-input fader / mute / routes are saved with the inputs. */
 #pragma once
 
+#include "i18n.hpp"
+
 #include "audiowidgets.hpp"
 #include "devices.hpp"
 #include "inputs.hpp"
@@ -181,8 +183,8 @@ public:
 		mid->addWidget(fader_, 1);
 		v->addLayout(mid, 1);
 
-		mute_ = SmallToggle("MUTE", "mute", "Выключить звук входа (как кнопка на плитке)", this);
-		pfl_ = SmallToggle("PFL", "pfl", "Прослушка до фейдера на устройстве прослушки (Настройки → Звук)", this);
+		mute_ = SmallToggle("MUTE", "mute", TR("Mixer", "Mute the input (like the button on the tile)"), this);
+		pfl_ = SmallToggle("PFL", "pfl", TR("Mixer", "Pre-fade listen on the monitoring device (Settings → Sound)"), this);
 		auto *mp = new QHBoxLayout();
 		mp->setSpacing(2);
 		if (narrow)
@@ -205,8 +207,8 @@ public:
 		buses->setSpacing(2);
 		for (int b = 0; b < busCount_; b++) {
 			auto *btn = SmallToggle(audioui::BusLetter(b), "bus",
-						b == 0 ? QString("Шина M «Мастер-стрим»: стрим и запись эфира")
-						       : "Шина " + audioui::BusLetter(b),
+						b == 0 ? TR("Mixer", "Bus M «Master stream»: stream and program recording")
+						       : TR("Mixer", "Bus ") + audioui::BusLetter(b),
 						this);
 			btn->setProperty("bus", b);
 			btn->setMinimumWidth(12);
@@ -215,7 +217,7 @@ public:
 			busBtns_.push_back(btn);
 		}
 		v->addLayout(buses);
-		afv_ = SmallToggle("AFV", "chAfv", "Звук следует за картинкой: звучит, только пока вход в эфире", this);
+		afv_ = SmallToggle("AFV", "chAfv", TR("Mixer", "Audio follows video: sounds only while the input is on air"), this);
 		connect(afv_, &QPushButton::toggled, this, [this](bool on) { ip_->SetInputAfv(index_, on); });
 		v->addWidget(afv_);
 		Refresh(-1, -1);
@@ -353,11 +355,11 @@ public:
 		auto *v = new QVBoxLayout(this);
 		v->setContentsMargins(4, 4, 4, 4);
 		v->setSpacing(4);
-		auto *name = new QLabel(bus == 0 ? QString("МАСТЕР") : "ШИНА " + audioui::BusLetter(bus), this);
+		auto *name = new QLabel(bus == 0 ? TR("Mixer", "MASTER") : TR("Mixer", "BUS ") + audioui::BusLetter(bus), this);
 		name->setObjectName("busName");
 		name->setAlignment(Qt::AlignHCenter);
-		name->setToolTip(bus == 0 ? QString("Шина M «Мастер-стрим»: то, что идёт в стрим и запись эфира")
-					  : "Шина " + audioui::BusLetter(bus));
+		name->setToolTip(bus == 0 ? TR("Mixer", "Bus M «Master stream»: what goes to the stream and the program recording")
+					  : TR("Mixer", "Bus ") + audioui::BusLetter(bus));
 		v->addWidget(name);
 		auto *mid = new QHBoxLayout();
 		mid->setSpacing(4);
@@ -372,7 +374,7 @@ public:
 		mid->addWidget(fader_);
 		mid->addStretch(1);
 		v->addLayout(mid, 1);
-		mute_ = SmallToggle("MUTE", "mute", "Выключить шину целиком (стрим, устройства, звонки)", this);
+		mute_ = SmallToggle("MUTE", "mute", TR("Mixer", "Mute the whole bus (stream, devices, calls)"), this);
 		connect(mute_, &QPushButton::toggled, this, [this](bool on) {
 			sw_->Audio().SetBusMute(bus_, on);
 			BusSettings::SetBit("mixer/busMutes", bus_, on, false);
@@ -380,7 +382,7 @@ public:
 		v->addWidget(mute_);
 		dest_ = new WrapButton(this);
 		dest_->setObjectName("dest");
-		dest_->setToolTip("Куда идёт шина: стрим и запись, звуковые устройства, звонки");
+		dest_->setToolTip(TR("Mixer", "Where the bus goes: stream and recording, sound devices, calls"));
 		connect(dest_, &QPushButton::clicked, this, [this]() { DestMenu(); });
 		v->addWidget(dest_);
 		UpdateDest();
@@ -407,21 +409,21 @@ public:
 		QStringList parts;
 		myobs::AudioBus &a = sw_->Audio();
 		if (a.BusToOutput(bus_))
-			parts << "Стрим и запись";
+			parts << TR("Mixer", "Stream and recording");
 		for (const myobs::AudioDeviceInfo &d : Devices())
 			if (ip_->BusDeviceSend(bus_, QString::fromStdString(d.id)))
 				parts << QString::fromStdString(d.name);
 		if (a.BusToAllCalls(bus_))
-			parts << "Все звонки";
+			parts << TR("Mixer", "All calls");
 		else
 			for (const QString &id : CallIds())
 				if (a.BusToSink(bus_, id.toStdString()))
 					parts << callName_(id);
-		const QString text = parts.isEmpty() ? QString("— никуда —") : parts.size() > 2 ? QString("%1 и ещё %2").arg(parts[0]).arg(parts.size() - 1) : parts.join(", ");
+		const QString text = parts.isEmpty() ? TR("Mixer", "— nowhere —") : parts.size() > 2 ? TR("Mixer", "%1 and %2 more").arg(parts[0]).arg(parts.size() - 1) : parts.join(", ");
 		if (text != shown_) {
 			shown_ = text;
 			dest_->SetText(QString::fromUtf8("→ ") + text);
-			dest_->setToolTip("Куда идёт шина:\n" + (parts.isEmpty() ? QString("никуда") : parts.join("\n")));
+			dest_->setToolTip(TR("Mixer", "Where the bus goes:\n") + (parts.isEmpty() ? TR("Mixer", "nowhere") : parts.join("\n")));
 		}
 	}
 
@@ -450,10 +452,10 @@ private:
 	{
 		QMenu menu(this);
 		myobs::AudioBus &a = sw_->Audio();
-		QAction *out = menu.addAction("Стрим и запись");
+		QAction *out = menu.addAction(TR("Mixer", "Stream and recording"));
 		out->setCheckable(true);
 		out->setChecked(a.BusToOutput(bus_));
-		menu.addSection("Звуковые устройства");
+		menu.addSection(TR("Mixer", "Sound devices"));
 		std::vector<std::pair<QAction *, QString>> devs;
 		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices()) {
 			const QString id = QString::fromStdString(d.id);
@@ -463,9 +465,9 @@ private:
 			devs.push_back({act, id});
 		}
 		if (devs.empty())
-			menu.addAction("нет устройств вывода")->setEnabled(false);
-		menu.addSection("Звонки");
-		QAction *all = menu.addAction("Все звонки");
+			menu.addAction(TR("Mixer", "no output devices"))->setEnabled(false);
+		menu.addSection(TR("Mixer", "Calls"));
+		QAction *all = menu.addAction(TR("Mixer", "All calls"));
 		all->setCheckable(true);
 		all->setChecked(a.BusToAllCalls(bus_));
 		std::vector<std::pair<QAction *, QString>> calls;
@@ -476,7 +478,7 @@ private:
 			calls.push_back({act, id});
 		}
 		if (calls.empty())
-			menu.addAction("нет активных звонков")->setEnabled(false);
+			menu.addAction(TR("Mixer", "no active calls"))->setEnabled(false);
 		QAction *chosen = menu.exec(dest_->mapToGlobal(QPoint(0, dest_->height())));
 		if (!chosen)
 			return;
@@ -522,7 +524,7 @@ public:
 		setAttribute(Qt::WA_StyledBackground);
 		setStyleSheet(kMixerStyle);
 		setMinimumWidth(340);
-		callName = [](const QString &id) { return "Звонок " + id.mid((int)std::strlen(myobs::kCallSinkPrefix)); };
+		callName = [](const QString &id) { return TR("Mixer", "Call ") + id.mid((int)std::strlen(myobs::kCallSinkPrefix)); };
 		auto *root = new QVBoxLayout(this);
 		root->setContentsMargins(6, 6, 6, 6);
 		root->setSpacing(6);
@@ -530,7 +532,7 @@ public:
 		/* header */
 		auto *head = new QHBoxLayout();
 		head->setSpacing(6);
-		auto *title = new QLabel("МИКШЕР", this);
+		auto *title = new QLabel(TR("Mixer", "MIXER"), this);
 		title->setObjectName("mixerTitle");
 		head->addWidget(title);
 		pflLamp_ = new QLabel(this);
@@ -540,15 +542,14 @@ public:
 		head->addStretch(1);
 		auto *gear = new QPushButton(QString::fromUtf8("⚙"), this);
 		gear->setObjectName("mixTool");
-		gear->setToolTip("Число шин, маршрутизация и устройства, устройство прослушки");
+		gear->setToolTip(TR("Mixer", "Number of buses, routing and devices, monitoring device"));
 		connect(gear, &QPushButton::clicked, this, [this, gear]() { GearMenu(gear); });
 		head->addWidget(gear);
 		pin_ = new QPushButton(QString::fromUtf8("📌"), this);
 		pin_->setObjectName("mixTool");
 		pin_->setCheckable(true);
 		pin_->setChecked(QSettings().value("mixer/pinned", true).toBool());
-		pin_->setToolTip("Закрепить: панель стоит справа и занимает место.\n"
-				 "Не закреплена: открывается поверх и прячется по клику вне её.");
+		pin_->setToolTip(TR("Mixer", "Pin: the panel stays on the right and takes its place.\nUnpinned: opens on top and hides on a click outside it."));
 		connect(pin_, &QPushButton::toggled, this, [this](bool on) {
 			QSettings().setValue("mixer/pinned", on);
 			if (onPinned)
@@ -557,7 +558,7 @@ public:
 		head->addWidget(pin_);
 		auto *close = new QPushButton(QString::fromUtf8("✕"), this);
 		close->setObjectName("mixTool");
-		close->setToolTip("Закрыть микшер (кнопка «Микшер» откроет снова)");
+		close->setToolTip(TR("Mixer", "Close the mixer (the «Mixer» button opens it again)"));
 		connect(close, &QPushButton::clicked, this, [this]() {
 			if (onClose)
 				onClose();
@@ -583,18 +584,18 @@ public:
 		/* filters */
 		auto *filters = new QHBoxLayout();
 		filters->setSpacing(3);
-		static const char *names[] = {"Все", "Активные", "Камеры", "Мики", "Звонки", "Медиа"};
-		static const char *tips[] = {"Все входы со звуком", "Только те, чей звук сейчас идёт в шины",
-					     "Камеры, DeckLink, NDI", "Микрофоны и линейные входы", "Звонки (VDO.Ninja)",
-					     "Клипы и прочие медиа"};
+		const QString names[] = {TR("Mixer", "All"), TR("Mixer", "Active"), TR("Mixer", "Cameras"), TR("Mixer", "Mics"), TR("Mixer", "Calls"), TR("Mixer", "Media")};
+		const QString tips[] = {TR("Mixer", "All inputs with sound"), TR("Mixer", "Only those whose sound goes to the buses now"),
+					     TR("Mixer", "Cameras, DeckLink, NDI"), TR("Mixer", "Microphones and line inputs"), TR("Mixer", "Calls (VDO.Ninja)"),
+					     TR("Mixer", "Clips and other media")};
 		auto *group = new QButtonGroup(this);
 		filter_ = QSettings().value("mixer/filter", 0).toInt();
 		for (int f = 0; f < 6; f++) {
-			auto *b = new QPushButton(QString::fromUtf8(names[f]), this);
+			auto *b = new QPushButton(names[f], this);
 			b->setObjectName("mixFilter");
 			b->setCheckable(true);
 			b->setChecked(f == filter_);
-			b->setToolTip(QString::fromUtf8(tips[f]));
+			b->setToolTip(tips[f]);
 			b->setFocusPolicy(Qt::NoFocus);
 			group->addButton(b, f);
 			filters->addWidget(b);
@@ -620,7 +621,7 @@ public:
 		grid_->setSpacing(4);
 		grid_->setAlignment(Qt::AlignTop | Qt::AlignLeft);
 		scroll_->setWidget(host_);
-		empty_ = new QLabel("Нет входов со звуком. Добавьте микрофон, камеру со звуком, клип или звонок.", host_);
+		empty_ = new QLabel(TR("Mixer", "No inputs with sound. Add a microphone, a camera with sound, a clip or a call."), host_);
 		empty_->setObjectName("chType");
 		empty_->setWordWrap(true);
 		root->addWidget(scroll_, 1);
@@ -650,7 +651,7 @@ public:
 			if (QString::fromStdString(d.id) == id)
 				pflName_ = QString::fromStdString(d.name);
 		if (pflName_.isEmpty() && !id.isEmpty())
-			pflName_ = "устройство не подключено";
+			pflName_ = TR("Mixer", "device not connected");
 	}
 
 	/* inputs changed: strips again */
@@ -693,14 +694,13 @@ public:
 		const bool pfl = sw_->Audio().AnyPfl();
 		pflLamp_->setVisible(pfl);
 		if (pfl) {
-			const QString t = "PFL → " + (pflName_.isEmpty() ? QString("нет устройства") : pflName_);
+			const QString t = "PFL → " + (pflName_.isEmpty() ? TR("Mixer", "no device") : pflName_);
 			pflLamp_->setText(pflLamp_->fontMetrics().elidedText(t, Qt::ElideRight, 220));
-			pflLamp_->setToolTip("Прослушка до фейдера: " + (pflName_.isEmpty() ? QString("устройство не выбрано") : pflName_));
+			pflLamp_->setToolTip(TR("Mixer", "Pre-fade listen: ") + (pflName_.isEmpty() ? TR("Mixer", "no device chosen") : pflName_));
 		}
 		const bool noDevice = pfl && QSettings().value("mixer/pflDevice").toString().isEmpty();
 		if (noDevice != hint_->isVisible()) {
-			hint_->setText("PFL включён, но устройство прослушки не выбрано: Файл → Настройки → Звук → "
-				       "«Устройство прослушки (PFL)».");
+			hint_->setText(TR("Mixer", "PFL is on, but no monitoring device is chosen: File → Settings → Sound → «Monitoring device (PFL)»."));
 			hint_->setVisible(noDevice);
 		}
 	}
@@ -782,8 +782,8 @@ private:
 		}
 		empty_->setVisible(strips_.empty());
 		if (strips_.empty()) {
-			empty_->setText(channels_.empty() ? "Нет входов со звуком. Добавьте микрофон, камеру со звуком, клип или звонок."
-							  : "В этом фильтре сейчас нет входов.");
+			empty_->setText(channels_.empty() ? TR("Mixer", "No inputs with sound. Add a microphone, a camera with sound, a clip or a call.")
+							  : TR("Mixer", "No inputs in this filter now."));
 			grid_->addWidget(empty_, 0, 0);
 		}
 		const int program = sw_->Program(), preview = sw_->Preview();
@@ -812,7 +812,7 @@ private:
 	void GearMenu(QWidget *anchor)
 	{
 		QMenu menu(this);
-		QMenu *count = menu.addMenu("Число шин");
+		QMenu *count = menu.addMenu(TR("Mixer", "Number of buses"));
 		std::vector<std::pair<QAction *, int>> counts;
 		for (int n = 3; n <= myobs::kMaxBuses; n++) {
 			QStringList letters;
@@ -823,8 +823,8 @@ private:
 			a->setChecked(n == audioui::BusCount());
 			counts.push_back({a, n});
 		}
-		QAction *routing = menu.addAction("Маршрутизация и устройства…");
-		QAction *settings = menu.addAction("Устройство прослушки (PFL)…");
+		QAction *routing = menu.addAction(TR("Mixer", "Routing and devices…"));
+		QAction *settings = menu.addAction(TR("Mixer", "Monitoring device (PFL)…"));
 		QAction *chosen = menu.exec(anchor->mapToGlobal(QPoint(0, anchor->height())));
 		if (!chosen)
 			return;

@@ -4,6 +4,8 @@
  * until then the «Управление» list shows them as not connected. */
 #pragma once
 
+#include "i18n.hpp"
+
 #include <obs.hpp>
 #include <util/base.h>
 #include <util/platform.h>
@@ -400,7 +402,8 @@ inline void RegisterCommands(const Context &c)
 	});
 	bus.Register("tab", [inputs](const CommandArgs &a) {
 		const QString name = QString::fromStdString(myobs::ArgText(a, 0, "0"));
-		return inputs->SelectTab(name == "Все" ? QString("0") : name);
+		return inputs->SelectTab(name == "Все" || name.compare("all", Qt::CaseInsensitive) == 0 || name == TR("Inputs", "All") ? QString("0")
+															  : name);
 	});
 	bus.SetListener([](const std::string &name, const CommandArgs &a, bool ok) {
 		std::string line = name;

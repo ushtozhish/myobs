@@ -8,6 +8,8 @@
  * StereoMeter - two bars -60..0 dBFS with peak hold. */
 #pragma once
 
+#include "i18n.hpp"
+
 #include <obs.hpp>
 
 #include "audiobus.hpp"
@@ -231,8 +233,7 @@ public:
 	{
 		setFocusPolicy(Qt::WheelFocus);
 		setCursor(o == Qt::Vertical ? Qt::SizeVerCursor : Qt::SizeHorCursor);
-		setToolTip(QString::fromUtf8("Тяните в любом месте полосы (без скачка) · колесо — ±1 дБ · "
-					     "двойной клик — 0 дБ · Ctrl — точно"));
+		setToolTip(TR("Mixer", "Drag anywhere on the strip (no jump) · wheel — ±1 dB · double click — 0 dB · Ctrl — fine"));
 		if (o == Qt::Vertical) {
 			setMinimumSize(size == Size::Big ? 52 : 34, size == Size::Big ? 90 : 70);
 			setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);

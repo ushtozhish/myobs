@@ -23,6 +23,7 @@
 #include "multiview_ui.hpp"
 #include "analytics.hpp"
 #include "theme.hpp"
+#include "i18n.hpp"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -264,7 +265,7 @@ public:
 		QTimer::singleShot(3200, this, [this]() { switcher_->Fade(2000); });
 		QTimer::singleShot(4200, this, [shot]() { shot("2_fade.png"); });
 		QTimer::singleShot(6000, this, [this]() {
-			inputs_->SelectTab("Камеры");
+			inputs_->SelectTab(TR("Demo", "Cameras"));
 			switcher_->SetPreview(2);
 		});
 		QTimer::singleShot(7000, this, [shot]() { shot("3_tab_cameras.png"); });
@@ -287,6 +288,9 @@ public:
 			d.ShowControl();
 			QApplication::processEvents();
 			d.grab().save(dir + "/6b_settings_control.png");
+			d.ShowInterface();
+			QApplication::processEvents();
+			d.grab().save(dir + "/6d_settings_interface.png");
 			{
 				projui::NewProjectDialog np(this);
 				np.show();
@@ -308,9 +312,9 @@ public:
 			ShowMixer(true);
 			for (int i = 0; i < switcher_->InputCount(); i++) {
 				const std::string name = switcher_->InputName(i);
-				if (name == "Микрофон гостя")
+				if (QString::fromStdString(name) == TR("Demo", "Guest microphone"))
 					switcher_->Audio().SetPfl(switcher_->InputSource(i), true);
-				if (name == "Звонок · Алматы")
+				if (QString::fromStdString(name) == TR("Demo", "Call · Almaty"))
 					switcher_->Audio().SetAutoLevel(switcher_->InputSource(i), 0.0f, 8000);
 			}
 			switcher_->Audio().SetBusLevel(1, (float)audioui::LinFromDb(-6.0));
@@ -328,7 +332,7 @@ public:
 				obs_data_set_double(s, "freq", 150.0 + 23.0 * k);
 				obs_data_set_int(s, "seed", 10 + k);
 				obs_data_set_double(s, "pan", (k % 3 - 1) * 0.3);
-				inputs_->AddDemoInput(types[k % 4], QString("Канал %1").arg(k + 7), "myobs_demo_tone", s, k % 4 == 1);
+				inputs_->AddDemoInput(types[k % 4], TR("Demo", "Channel %1").arg(k + 7), "myobs_demo_tone", s, k % 4 == 1);
 			}
 		});
 		QTimer::singleShot(11600, this, [this, shot, dir]() {
@@ -364,14 +368,14 @@ public:
 		 * logo also recorded on its own (● REC), triggers on the «Заставка» (⚡) */
 		QTimer::singleShot(13000, this, [this]() {
 			ShowMixer(false);
-			inputs_->SelectTab("Графика");
-			auto find = [this](const char *name) {
+			inputs_->SelectTab(TR("Demo", "Graphics"));
+			auto find = [this](const QString &name) {
 				for (int i = 0; i < switcher_->InputCount(); i++)
-					if (switcher_->InputName(i) == name)
+					if (QString::fromStdString(switcher_->InputName(i)) == name)
 						return i;
 				return -1;
 			};
-			const int third = find("Плашка · титр"), logo = find("Логотип"), splash = find("Заставка");
+			const int third = find(TR("Demo", "Lower third · title")), logo = find(TR("Demo", "Logo")), splash = find(TR("Demo", "Placeholder"));
 			if (splash >= 0) {
 				myobs::TriggerAction a;
 				a.kind = myobs::TriggerAction::Kind::Overlay;
@@ -399,7 +403,7 @@ public:
 				}
 			});
 			for (int i = 0; i < switcher_->InputCount(); i++)
-				if (switcher_->InputName(i) == "Заставка")
+				if (QString::fromStdString(switcher_->InputName(i)) == TR("Demo", "Placeholder"))
 					inputs_->OpenTriggers(i);
 		});
 		/* the lower third goes out (FADE), the logo stays; the logo's own recording stops after the shot
@@ -408,7 +412,7 @@ public:
 		QTimer::singleShot(16600, this, [shot]() { shot("13_overlay_out.png"); });
 		QTimer::singleShot(16700, this, [this]() {
 			for (int i = 0; i < switcher_->InputCount(); i++)
-				if (switcher_->InputName(i) == "Логотип")
+				if (QString::fromStdString(switcher_->InputName(i)) == TR("Demo", "Logo"))
 					inputs_->SetInputRecording(i, false);
 		});
 		/* the multiview: on a screen (full-screen output), in its own window; the «Аналитика» table */
@@ -487,7 +491,7 @@ public:
 			obs_data_set_int(s, "fps", 30);
 			obs_data_set_bool(s, "reroute_audio", true);
 			obs_data_set_string(s, "css", "body { margin: 0; }");
-			inputs_->AddDemoInput("browser", "Web · графика", "browser_source", s, true);
+			inputs_->AddDemoInput("browser", TR("Demo", "Web · graphics"), "browser_source", s, true);
 			const int i = switcher_->InputCount() - 1;
 			blog(LOG_INFO, "demo browser input: %s", obs_source_get_display_name("browser_source") ? "available" : "NOT AVAILABLE");
 			myobs::Commands().Run("program", {i + 1});
@@ -507,10 +511,10 @@ public:
 		QTimer::singleShot(33800, this, [this, dir]() {
 			int splash = -1, call = -1, cam = -1;
 			for (int i = 0; i < switcher_->InputCount(); i++) {
-				const std::string n = switcher_->InputName(i);
-				if (n == "Заставка")
+				const QString n = QString::fromStdString(switcher_->InputName(i));
+				if (n == TR("Demo", "Placeholder"))
 					splash = i;
-				if (n == "Звонок · Алматы")
+				if (n == TR("Demo", "Call · Almaty"))
 					call = i;
 				if (cam < 0 && inputs_->InputType(i) == "camera")
 					cam = i;
@@ -624,7 +628,7 @@ public:
 		bool triggers = false, routes = true;
 		for (const auto &v : list) {
 			const QJsonObject o = v.toObject();
-			if (o["name"].toString() == "Заставка" && !o["triggers"].toArray().isEmpty())
+			if (o["name"].toString() == TR("Demo", "Placeholder") && !o["triggers"].toArray().isEmpty())
 				triggers = true;
 			if (!o.contains("routes") || !o.contains("volume") || !o.contains("afv") || !o.contains("settings"))
 				routes = false;
@@ -672,7 +676,7 @@ public:
 		QTimer::singleShot(3200, this, [this]() {
 			ShowMixer(true);
 			for (int i = 0; i < switcher_->InputCount(); i++)
-				if (switcher_->InputName(i) == "Микрофон гостя")
+				if (QString::fromStdString(switcher_->InputName(i)) == TR("Demo", "Guest microphone"))
 					switcher_->Audio().SetPfl(switcher_->InputSource(i), true);
 		});
 		QTimer::singleShot(4500, this, [shot]() { shot("v2_mixer_9x16.png"); });
@@ -721,10 +725,10 @@ protected:
 		const bool rec = inputs_ && inputs_->Recording();
 		const bool live = inputs_ && inputs_->Streams() && inputs_->Streams()->AnyOn();
 		if (!demo_ && !appcfg::RestartRequested() && (rec || live)) {
-			const QString what = rec && live ? "Идёт запись и стрим" : rec ? "Идёт запись" : "Идёт стрим";
+			const QString what = rec && live ? TR("Main", "Recording and streaming are running") : rec ? TR("Main", "Recording is running") : TR("Main", "Streaming is running");
 			const auto answer = QMessageBox::question(
-				this, "Закрыть MyOBS",
-				what + ". Остановить и закрыть программу?\nФайлы записи будут дописаны и закрыты.",
+				this, TR("Main", "Close MyOBS"),
+				what + TR("Main", ". Stop and close the program?\nThe recording files will be finished and closed."),
 				QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
 			if (answer != QMessageBox::Yes) {
 				e->ignore();
@@ -748,8 +752,8 @@ public:
 		if (file.isEmpty() || QDir::fromNativeSeparators(file) == proj::Store().Path())
 			return;
 		const auto answer = QMessageBox::question(
-			this, "Открыть проект",
-			QString("Открыть проект «%1»?\n\nТекущий проект сохранится, MyOBS перезапустится с новым проектом.")
+			this, TR("Main", "Open project"),
+			TR("Main", "Open project «%1»?\n\nThe current project is saved, MyOBS restarts with the new project.")
 				.arg(QDir::toNativeSeparators(file)),
 			QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
 		if (answer == QMessageBox::Yes && fileMenu_)
@@ -804,19 +808,18 @@ private:
 		auto *row = new QHBoxLayout();
 		row->setContentsMargins(0, 0, 0, 0);
 		row->addStretch(1);
-		auto *mv = new QPushButton("Мультивью", this);
+		auto *mv = new QPushButton(TR("Main", "Multiview"), this);
 		mv->setObjectName("mixerToggle");
 		mv->setCheckable(true);
-		mv->setToolTip("Окно мультивью: Program, Preview и все входы с подписями и рамками эфира.\n"
-			       "Двойной клик — во весь экран. На отдельный монитор: «Экраны» → «Мультивью».");
+		mv->setToolTip(TR("Main", "Multiview window: Program, Preview and all inputs with labels and tally borders.\nDouble click — full screen. On a separate monitor: «Screens» → «Multiview»."));
 		connect(mv, &QPushButton::clicked, this, [this, mv](bool) { multiview_->ShowWindow(this, !mv->isChecked()); });
 		multiview_->onWindowShown = [mv](bool on) {
 			const QSignalBlocker block(mv);
 			mv->setChecked(on);
 		};
 		row->addWidget(mv);
-		auto *an = new QPushButton("Аналитика", this);
-		an->setToolTip("Таблица: нагрузка, рендер, запись и каждая платформа стрима, кадры каждого входа");
+		auto *an = new QPushButton(TR("Main", "Analytics"), this);
+		an->setToolTip(TR("Main", "Table: load, render, recording and every stream platform, frames of every input"));
 		connect(an, &QPushButton::clicked, this, [this]() { ShowAnalytics(); });
 		row->addWidget(an);
 		root->addLayout(row);
@@ -897,7 +900,7 @@ private:
 	void UpdateTitle()
 	{
 		const QString error = proj::Store().LastError();
-		setWindowTitle("MyOBS — " + proj::Store().Name() + (error.isEmpty() ? QString() : "  (НЕ СОХРАНЯЕТСЯ: " + error + ")"));
+		setWindowTitle("MyOBS — " + proj::Store().Name() + (error.isEmpty() ? QString() : TR("Main", "  (NOT SAVED: ") + error + ")"));
 	}
 
 	void SetupMixer()
@@ -907,7 +910,7 @@ private:
 		mixer_->setAttribute(Qt::WA_NativeWindow);
 		mixer_->callName = [](const QString &id) { /* «call:<stream id>» -> the call input's name */
 			obs_source_t *call = myobs::Calls::Get().CallForSink(id.toStdString());
-			return call ? QString("Звонок: %1").arg(obs_source_get_name(call)) : id;
+			return call ? TR("Main", "Call: %1").arg(obs_source_get_name(call)) : id;
 		};
 		mixer_->hide();
 		inputs_->onInputsChanged = [this]() {
@@ -1038,9 +1041,9 @@ private:
 			load_->style()->unpolish(load_);
 			load_->style()->polish(load_);
 		}
-		load_->setText(QString("ЦП %1 (MyOBS %2)   |   ГП %3, кодер %4   |   ").arg(pct(sys_.cpu), pct(sys_.myobsCpu),
+		load_->setText(TR("Main", "CPU %1 (MyOBS %2)   |   GPU %3, encoder %4   |   ").arg(pct(sys_.cpu), pct(sys_.myobsCpu),
 									      pct(sys_.gpu), pct(sys_.encoder)) +
-			       QString("%1   |   %2x%3 %4 к/с   |   рендер %5 / %6 мс   |   пропуск рендер %7 из %8   |   пропуск кодер %9")
+			       TR("Main", "%1   |   %2x%3 %4 fps   |   render %5 / %6 ms   |   render drops %7 of %8   |   encoder drops %9")
 				       .arg(gpu_)
 				       .arg(ovi.base_width)
 				       .arg(ovi.base_height)
@@ -1112,8 +1115,7 @@ int main(int argc, char *argv[])
 	QApplication app(argc, argv);
 	QApplication::setApplicationName("MyOBS");
 	theme::ApplyDark(app);
-	theme::InstallRussian(app);
-	QString demoDir;
+	QString demoDir, language;
 	bool demoVertical = false, smoke = false;
 	for (int i = 1; i < argc; i++) {
 		if (QString(argv[i]) == "--demo-screenshots" && i + 1 < argc)
@@ -1125,10 +1127,15 @@ int main(int argc, char *argv[])
 		}
 		if (QString(argv[i]) == "--demo-vertical")
 			demoVertical = true;
+		/* interface language for this start only (demo screenshots): en | ru | kk */
+		if (QString(argv[i]) == "--lang" && i + 1 < argc)
+			language = QString(argv[i + 1]);
 	}
 	QApplication::setOrganizationName(demoDir.isEmpty() ? "MyOBS" : "MyOBS-demo");
+	/* the interface language (Settings → Interface), before any window; the demo is Russian unless --lang */
+	i18n::Install(app, language.isEmpty() && !demoDir.isEmpty() ? QString("ru") : language, theme::InstallQtTexts);
 	OpenLog();
-	blog(LOG_INFO, "MyOBS %s (beta), commit %s", MYOBS_VERSION, MYOBS_COMMIT);
+	blog(LOG_INFO, "MyOBS %s (beta), commit %s, interface %s", MYOBS_VERSION, MYOBS_COMMIT, i18n::Current().toUtf8().constData());
 	if (!demoDir.isEmpty())
 		demo::Prepare(QDir(demoDir).absolutePath(), demoVertical);
 
@@ -1162,8 +1169,8 @@ int main(int argc, char *argv[])
 	const QString pluginConfig =
 		QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/MyOBS/plugin_config";
 	QDir().mkpath(pluginConfig);
-	if (!obs_startup("ru-RU", QDir::toNativeSeparators(pluginConfig).toUtf8().constData(), nullptr)) {
-		QMessageBox::critical(nullptr, "MyOBS", "Движок не запустился.");
+	if (!obs_startup(i18n::ObsLocale(), QDir::toNativeSeparators(pluginConfig).toUtf8().constData(), nullptr)) {
+		QMessageBox::critical(nullptr, "MyOBS", TR("Main", "The engine did not start."));
 		return 1;
 	}
 	/* plugins (calls) hand some work to the UI thread: run it in the Qt event loop */
@@ -1200,7 +1207,7 @@ int main(int argc, char *argv[])
 	ovi.scale_type = OBS_SCALE_BICUBIC;
 	const int video = obs_reset_video(&ovi);
 	if (video != OBS_VIDEO_SUCCESS) {
-		QMessageBox::critical(nullptr, "MyOBS", QString("Видео не запустилось (код %1).").arg(video));
+		QMessageBox::critical(nullptr, "MyOBS", TR("Main", "Video did not start (code %1).").arg(video));
 		obs_shutdown();
 		return 1;
 	}
@@ -1261,7 +1268,7 @@ int main(int argc, char *argv[])
 		window->show();
 		if (!projectWarning.isEmpty() && demoDir.isEmpty())
 			QTimer::singleShot(0, window.get(), [w = window.get(), projectWarning]() {
-				QMessageBox::warning(w, "Проект", projectWarning);
+				QMessageBox::warning(w, TR("Main", "Project"), projectWarning);
 			});
 		result = app.exec();
 		if (instance)

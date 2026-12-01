@@ -40,6 +40,22 @@ if (-not (Test-Path (Join-Path $mbed 'CMakeLists.txt'))) {
     tar -xjf $tarball -C (Join-Path $root 'engine-build')
     if ($LASTEXITCODE) { throw 'mbedtls extract failed' }
 }
+# Qt Linguist's lrelease (interface translations, app/translations/*.ts) and Qt's own Russian texts
+# (qtbase_ru.qm): the engine's Qt build has neither. Taken from the official PySide6 wheel of the same
+# Qt version (6.11.1), pinned by hash.
+$qtTools = Join-Path $root 'engine-build/qt-linguist-6.11.1'
+if (-not (Test-Path (Join-Path $qtTools 'PySide6/lrelease.exe'))) {
+    New-Item -ItemType Directory -Force -Path $qtTools | Out-Null
+    $wheel = Join-Path $qtTools 'pyside6_essentials-6.11.1-cp310-abi3-win_amd64.whl'
+    python -m pip download --no-deps --only-binary=:all: --platform win_amd64 --python-version 3.12 'pyside6-essentials==6.11.1' -d $qtTools
+    if ($LASTEXITCODE -or -not (Test-Path $wheel)) { throw 'PySide6 wheel download failed' }
+    $hash = (Get-FileHash $wheel -Algorithm SHA256).Hash.ToLower()
+    if ($hash -ne '63311bd48e32c584599ab04b9ef7c324082374cd2c9fa533f978fb893bb47e40') { throw "PySide6 wheel hash mismatch: $hash" }
+    tar -xf $wheel -C $qtTools 'PySide6/lrelease.exe' 'PySide6/Qt6Core.dll' 'PySide6/translations/qtbase_ru.qm'
+    if ($LASTEXITCODE) { throw 'PySide6 wheel extract failed' }
+    Remove-Item $wheel
+}
+$env:MYOBS_LRELEASE_DIR = Join-Path $qtTools 'PySide6'
 $ldcArg = $ldc.Replace('\', '/')
 $mbedArg = $mbed.Replace('\', '/')
 
@@ -69,6 +85,10 @@ if (Test-Path $windeployqt) {
     New-Item -ItemType Directory -Force -Path (Join-Path $runtime 'bin/64bit/platforms') | Out-Null
     Copy-Item (Join-Path $qt.FullName 'plugins/platforms/qwindows.dll') (Join-Path $runtime 'bin/64bit/platforms')
 }
+# Qt's own Russian texts (file dialogs, standard buttons); MyOBS's own translations are built into myobs.exe
+$trDir = Join-Path $runtime 'bin/64bit/translations'
+New-Item -ItemType Directory -Force -Path $trDir | Out-Null
+Copy-Item (Join-Path $qtTools 'PySide6/translations/qtbase_ru.qm') $trDir
 # runtime DLLs of the engine dependencies (FFmpeg, zlib, x264...) - OBS copies them in its own build, we do it here
 $bin = Join-Path $runtime 'bin/64bit'
 foreach ($d in $deps) {

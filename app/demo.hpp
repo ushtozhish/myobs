@@ -6,6 +6,8 @@
  * visible desktop as well (CI). Settings of the demo are kept apart from the user's settings. */
 #pragma once
 
+#include "i18n.hpp"
+
 #include <obs.hpp>
 #include "thumbs.hpp"
 #include <graphics/graphics.h>
@@ -210,15 +212,15 @@ inline void Prepare(const QString &dir, bool vertical = false)
 	const int W = vertical ? 1080 : 1920, H = vertical ? 1920 : 1080;
 	QDir().mkpath(dir);
 	struct Pic {
-		const char *name, *title, *tab;
+		QString name, title, tab;
 		QColor a, b;
 	};
 	const Pic pics[] = {
-		{"Камера 1", "КАМЕРА 1 · ВЕДУЩИЙ", "Камеры", QColor("#1d3b5c"), QColor("#0d1a29")},
-		{"Камера 2", "КАМЕРА 2 · ГОСТЬ", "Камеры", QColor("#5c3a1d"), QColor("#29190d")},
-		{"Камера 3", "КАМЕРА 3 · ОБЩИЙ", "Камеры", QColor("#2d5c3a"), QColor("#0f2914")},
-		{"Заставка", "ЗАСТАВКА ЭФИРА", "Графика", QColor("#4a1d5c"), QColor("#1e0d29")},
-		{"Титр", "ТИТР · ИМЯ ФАМИЛИЯ", "Графика", QColor("#5c1d24"), QColor("#290d10")},
+		{TR("Demo", "Camera 1"), TR("Demo", "CAMERA 1 · HOST"), TR("Demo", "Cameras"), QColor("#1d3b5c"), QColor("#0d1a29")},
+		{TR("Demo", "Camera 2"), TR("Demo", "CAMERA 2 · GUEST"), TR("Demo", "Cameras"), QColor("#5c3a1d"), QColor("#29190d")},
+		{TR("Demo", "Camera 3"), TR("Demo", "CAMERA 3 · WIDE"), TR("Demo", "Cameras"), QColor("#2d5c3a"), QColor("#0f2914")},
+		{TR("Demo", "Placeholder"), TR("Demo", "SHOW PLACEHOLDER"), TR("Demo", "Graphics"), QColor("#4a1d5c"), QColor("#1e0d29")},
+		{TR("Demo", "Title"), TR("Demo", "TITLE · FIRST LAST NAME"), TR("Demo", "Graphics"), QColor("#5c1d24"), QColor("#290d10")},
 	};
 	QJsonArray inputs;
 	for (const Pic &p : pics) {
@@ -237,15 +239,15 @@ inline void Prepare(const QString &dir, bool vertical = false)
 		g.setFont(f);
 		g.setPen(Qt::white);
 		g.drawText(img.rect().adjusted(40, 0, -40, 0), Qt::AlignCenter | Qt::TextWordWrap,
-			   QString::fromUtf8(p.title).replace(" · ", vertical ? "\n" : " · "));
+			   QString(p.title).replace(" · ", vertical ? "\n" : " · "));
 		g.end();
 		QDir().mkpath(dir + (vertical ? "/inputs-9x16" : "/inputs"));
-		const QString file = dir + (vertical ? "/inputs-9x16/" : "/inputs/") + QString::fromUtf8(p.name) + ".png";
+		const QString file = dir + (vertical ? "/inputs-9x16/" : "/inputs/") + QString(p.name) + ".png";
 		img.save(file);
 		QJsonObject o;
 		o["type"] = "image";
-		o["name"] = QString::fromUtf8(p.name);
-		o["tab"] = QString::fromUtf8(p.tab);
+		o["name"] = QString(p.name);
+		o["tab"] = QString(p.tab);
 		o["volume"] = 1.0;
 		o["audioOnAir"] = true;
 		o["afv"] = true;
@@ -254,7 +256,7 @@ inline void Prepare(const QString &dir, bool vertical = false)
 	}
 	QJsonObject color;
 	color["type"] = "color";
-	color["name"] = "Чёрный";
+	color["name"] = TR("Demo", "Black");
 	color["tab"] = "";
 	color["volume"] = 1.0;
 	color["audioOnAir"] = true;
@@ -262,11 +264,11 @@ inline void Prepare(const QString &dir, bool vertical = false)
 	color["settings"] = QJsonObject{{"color", (qint64)0xFF000000LL}, {"width", W}, {"height", H}};
 	inputs.append(color);
 	/* inputs with sound for the mixer */
-	inputs.append(ToneInput("mic", "Микрофон ведущего", 0.22, 1, -0.3, false));
-	inputs.append(ToneInput("mic", "Микрофон гостя", 0.16, 2, 0.3, false));
-	inputs.append(ToneInput("call", "Звонок · Алматы", 0.2, 3, 0.0, false));
-	inputs.append(ToneInput("clip", "Музыка · подложка", 0.3, 4, 0.1, false, 0.35));
-	inputs.append(ToneInput("camera", "Камера 4 · звук зала", 0.15, 5, -0.1, true));
+	inputs.append(ToneInput("mic", TR("Demo", "Host microphone"), 0.22, 1, -0.3, false));
+	inputs.append(ToneInput("mic", TR("Demo", "Guest microphone"), 0.16, 2, 0.3, false));
+	inputs.append(ToneInput("call", TR("Demo", "Call · Almaty"), 0.2, 3, 0.0, false));
+	inputs.append(ToneInput("clip", TR("Demo", "Music · bed"), 0.3, 4, 0.1, false, 0.35));
+	inputs.append(ToneInput("camera", TR("Demo", "Camera 4 · room sound"), 0.15, 5, -0.1, true));
 	/* overlays: a lower third and a logo with transparency (tab «Графика») */
 	{
 		/* at the project's format (9:16 too): the lower third near the bottom, the logo top right */
@@ -279,11 +281,11 @@ inline void Prepare(const QString &dir, bool vertical = false)
 		g.fillRect(QRect(tx, ty, 14, 150), QColor("#e0312b"));
 		g.setPen(Qt::white);
 		g.setFont(QFont("Segoe UI", 44, QFont::Bold));
-		g.drawText(QRect(tx + 50, ty + 8, tw - 60, 80), Qt::AlignVCenter | Qt::AlignLeft, QString::fromUtf8("Анна Иванова"));
+		g.drawText(QRect(tx + 50, ty + 8, tw - 60, 80), Qt::AlignVCenter | Qt::AlignLeft, TR("Demo", "Anna Ivanova"));
 		g.setPen(QColor("#c9ccd1"));
 		g.setFont(QFont("Segoe UI", 28));
 		g.drawText(QRect(tx + 50, ty + 80, tw - 60, 60), Qt::AlignVCenter | Qt::AlignLeft,
-			   QString::fromUtf8("гость студии · Алматы"));
+			   TR("Demo", "studio guest · Almaty"));
 		g.end();
 		QImage logo(W, H, QImage::Format_ARGB32);
 		logo.fill(Qt::transparent);
@@ -297,14 +299,14 @@ inline void Prepare(const QString &dir, bool vertical = false)
 		l.setFont(QFont("Segoe UI", 40, QFont::Bold));
 		l.drawText(badge, Qt::AlignCenter, "LIVE");
 		l.end();
-		const std::pair<const char *, QImage *> ov[] = {{"Плашка · титр", &third}, {"Логотип", &logo}};
+		const std::pair<QString, QImage *> ov[] = {{TR("Demo", "Lower third · title"), &third}, {TR("Demo", "Logo"), &logo}};
 		for (const auto &[name, img] : ov) {
-			const QString file = dir + (vertical ? "/inputs-9x16/" : "/inputs/") + QString::fromUtf8(name).replace(QString::fromUtf8(" · "), "_") + ".png";
+			const QString file = dir + (vertical ? "/inputs-9x16/" : "/inputs/") + QString(name).replace(QString::fromUtf8(" · "), "_") + ".png";
 			img->save(file);
 			QJsonObject o;
 			o["type"] = "image";
-			o["name"] = QString::fromUtf8(name);
-			o["tab"] = QString::fromUtf8("Графика");
+			o["name"] = name;
+			o["tab"] = TR("Demo", "Graphics");
 			o["volume"] = 1.0;
 			o["afv"] = true;
 			o["settings"] = QJsonObject{{"file", file}};
@@ -315,8 +317,8 @@ inline void Prepare(const QString &dir, bool vertical = false)
 	s.clear();
 	s.setValue("inputs/list", QJsonDocument(inputs).toJson(QJsonDocument::Compact));
 	QJsonArray tabs;
-	tabs.append(QJsonObject{{"name", "Камеры"}, {"color", "#3a8ee6"}});
-	tabs.append(QJsonObject{{"name", "Графика"}, {"color", "#b56ce0"}});
+	tabs.append(QJsonObject{{"name", TR("Demo", "Cameras")}, {"color", "#3a8ee6"}});
+	tabs.append(QJsonObject{{"name", TR("Demo", "Graphics")}, {"color", "#b56ce0"}});
 	s.setValue("inputs/tabs", QJsonDocument(tabs).toJson(QJsonDocument::Compact));
 	s.setValue("inputs/currentTab", "");
 	s.setValue("switcher/fadeMs", 2000);

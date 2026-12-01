@@ -3,6 +3,8 @@
  * Changes are applied to the source at once; Cancel restores the settings it had on opening. */
 #pragma once
 
+#include "i18n.hpp"
+
 #include <obs.hpp>
 
 #include <QCheckBox>
@@ -90,7 +92,7 @@ private:
 		form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 		form->setRowWrapPolicy(QFormLayout::WrapLongRows);
 		if (!props_) {
-			form->addRow(new QLabel("У этого входа нет настроек.", host_));
+			form->addRow(new QLabel(TR("Properties", "This input has no settings."), host_));
 			return;
 		}
 		for (obs_property_t *p = obs_properties_first(props_); p; obs_property_next(&p))
@@ -112,7 +114,7 @@ private:
 		if (!obs_property_visible(p))
 			return;
 		const char *name = obs_property_name(p);
-		const QString label = QString::fromUtf8(obs_property_description(p));
+		const QString label = i18n::TrCore(QString::fromUtf8(obs_property_description(p)), "Plugins");
 		QWidget *w = nullptr;
 		switch (obs_property_get_type(p)) {
 		case OBS_PROPERTY_BOOL: {
@@ -183,19 +185,19 @@ private:
 			auto *h = new QHBoxLayout(row);
 			h->setContentsMargins(0, 0, 0, 0);
 			auto *e = new QLineEdit(QString::fromUtf8(obs_data_get_string(original_, name)), row);
-			auto *b = new QPushButton("Обзор…", row);
+			auto *b = new QPushButton(TR("Properties", "Browse…"), row);
 			h->addWidget(e, 1);
 			h->addWidget(b);
 			const bool dir = obs_property_path_type(p) == OBS_PATH_DIRECTORY;
-			const QString filter = QString::fromUtf8(obs_property_path_filter(p));
+			const QString filter = i18n::TrCore(QString::fromUtf8(obs_property_path_filter(p)), "Plugins");
 			auto apply = [this, p, name, e]() {
 				obs_data_set_string(original_, name, e->text().toUtf8().constData());
 				Changed(p);
 			};
 			connect(e, &QLineEdit::editingFinished, this, apply);
 			connect(b, &QPushButton::clicked, this, [this, e, dir, filter, apply]() {
-				const QString path = dir ? QFileDialog::getExistingDirectory(this, "Папка", e->text())
-							 : QFileDialog::getOpenFileName(this, "Файл", e->text(), filter);
+				const QString path = dir ? QFileDialog::getExistingDirectory(this, TR("Properties", "Folder"), e->text())
+							 : QFileDialog::getOpenFileName(this, TR("Properties", "File"), e->text(), filter);
 				if (!path.isEmpty()) {
 					e->setText(path);
 					apply();
@@ -210,7 +212,7 @@ private:
 			const size_t n = obs_property_list_item_count(p);
 			int current = -1;
 			for (size_t i = 0; i < n; i++) {
-				const QString text = QString::fromUtf8(obs_property_list_item_name(p, i));
+				const QString text = i18n::TrCore(QString::fromUtf8(obs_property_list_item_name(p, i)), "Plugins");
 				if (fmt == OBS_COMBO_FORMAT_INT) {
 					const long long v = obs_property_list_item_int(p, i);
 					c->addItem(text, QVariant::fromValue(v));
@@ -233,7 +235,7 @@ private:
 			if (current < 0 && fmt == OBS_COMBO_FORMAT_STRING && *obs_data_get_string(original_, name)) {
 				/* the saved choice is not offered now (device or NDI source offline): keep it visible */
 				const QString v = QString::fromUtf8(obs_data_get_string(original_, name));
-				c->addItem(v + "  (нет в сети)", v);
+				c->addItem(v + TR("Properties", "  (offline)"), v);
 				current = c->count() - 1;
 			}
 			c->setCurrentIndex(current);
@@ -272,7 +274,7 @@ private:
 			return; /* colours, fonts, editable lists: added when an input needs them */
 		}
 		w->setEnabled(obs_property_enabled(p));
-		const QString tip = QString::fromUtf8(obs_property_long_description(p));
+		const QString tip = i18n::TrCore(QString::fromUtf8(obs_property_long_description(p)), "Plugins");
 		if (!tip.isEmpty())
 			w->setToolTip(tip);
 		form->addRow(label, w);

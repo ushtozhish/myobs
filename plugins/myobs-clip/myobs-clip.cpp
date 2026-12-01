@@ -27,6 +27,11 @@
  * After a jump (start, resume, seek, loop) the sound fades in over 5 ms: no click.
  */
 
+/* texts shown in the program are English; MyOBS translates them (context "Plugins") */
+#ifndef QT_TRANSLATE_NOOP
+#define QT_TRANSLATE_NOOP(scope, x) x
+#endif
+
 #include <obs-module.h>
 #include <util/platform.h>
 #include <media-io/video-io.h>
@@ -698,9 +703,9 @@ public:
 	/* For the switch test: "decoder, decoded, shown, late". */
 	std::string Stats() const
 	{
-		return std::string(hwUsed_.load() ? "видеоблок" : "процессор") + ", декодировано " +
-		       std::to_string(decoded_.load()) + ", показано " + std::to_string(shownCount_.load()) +
-		       ", опоздало " + std::to_string(late_.load()) + (*error_.load() ? std::string(", ошибка: ") + error_.load() : std::string());
+		return std::string(hwUsed_.load() ? "hardware" : "CPU") + ", decoded " + std::to_string(decoded_.load()) + ", shown " +
+		       std::to_string(shownCount_.load()) + ", late " + std::to_string(late_.load()) +
+		       (*error_.load() ? std::string(", error: ") + error_.load() : std::string());
 	}
 
 	/* ---- media controls (UI) ---- */
@@ -804,18 +809,18 @@ private:
 	bool OpenFile()
 	{
 		if (avformat_open_input(&fmt_, path_.c_str(), nullptr, nullptr) < 0) {
-			error_ = "файл не открылся";
+			error_ = QT_TRANSLATE_NOOP("Plugins", "the file did not open");
 			blog(LOG_WARNING, "[MyOBS Clip] cannot open '%s'", path_.c_str());
 			return false;
 		}
 		if (avformat_find_stream_info(fmt_, nullptr) < 0) {
-			error_ = "нет данных о потоках";
+			error_ = QT_TRANSLATE_NOOP("Plugins", "no stream information");
 			return false;
 		}
 		const AVCodec *codec = nullptr;
 		stream_ = av_find_best_stream(fmt_, AVMEDIA_TYPE_VIDEO, -1, -1, &codec, 0);
 		if (stream_ < 0 || !codec) {
-			error_ = "нет видео";
+			error_ = QT_TRANSLATE_NOOP("Plugins", "no video");
 			return false;
 		}
 		AVStream *st = fmt_->streams[stream_];
@@ -836,7 +841,7 @@ private:
 			ctx_->thread_type = FF_THREAD_SLICE | FF_THREAD_FRAME;
 		}
 		if (avcodec_open2(ctx_, codec, nullptr) < 0) {
-			error_ = "декодер не открылся";
+			error_ = QT_TRANSLATE_NOOP("Plugins", "the decoder did not open");
 			return false;
 		}
 		hwUsed_ = hw_;
@@ -936,7 +941,7 @@ private:
 			AVFrame *sw = av_frame_alloc();
 			if (av_hwframe_transfer_data(sw, frame, 0) < 0) {
 				av_frame_free(&sw);
-				error_ = "копирование кадра из видеоблока";
+				error_ = QT_TRANSLATE_NOOP("Plugins", "copying a frame from the hardware decoder");
 				return nullptr;
 			}
 			av_frame_copy_props(sw, frame);
@@ -1193,7 +1198,7 @@ private:
 
 const char *GetName(void *)
 {
-	return "Клип";
+	return QT_TRANSLATE_NOOP("Plugins", "Clip");
 }
 
 void *Create(obs_data_t *settings, obs_source_t *source)
@@ -1217,13 +1222,13 @@ void Defaults(obs_data_t *settings)
 obs_properties_t *Properties(void *)
 {
 	obs_properties_t *props = obs_properties_create();
-	obs_properties_add_path(props, "file", "Файл", OBS_PATH_FILE,
-				"Видео (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;Все файлы (*.*)", nullptr);
-	obs_property_t *p = obs_properties_add_list(props, "offair", "Вне эфира", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
-	obs_property_list_add_int(p, "Пауза, продолжить с того же кадра", 0);
-	obs_property_list_add_int(p, "С начала при выходе в эфир", 1);
-	obs_property_list_add_int(p, "Не останавливать проигрывание", 2);
-	obs_properties_add_bool(props, "loop", "Повтор");
+	obs_properties_add_path(props, "file", QT_TRANSLATE_NOOP("Plugins", "File"), OBS_PATH_FILE,
+				QT_TRANSLATE_NOOP("Plugins", "Video (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;All files (*.*)"), nullptr);
+	obs_property_t *p = obs_properties_add_list(props, "offair", QT_TRANSLATE_NOOP("Plugins", "Off air"), OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "Pause, continue from the same frame"), 0);
+	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "From the start when going on air"), 1);
+	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "Keep playing"), 2);
+	obs_properties_add_bool(props, "loop", QT_TRANSLATE_NOOP("Plugins", "Loop"));
 	return props;
 }
 

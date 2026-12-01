@@ -38,8 +38,8 @@ std::string ArgText(const CommandArgs &a, size_t i, const std::string &def = "")
 
 struct CommandDef {
 	std::string name;  // "fade"
-	std::string args;  // "[мс]"
-	std::string title; // what it does (Russian, for the settings list)
+	std::string args;  // "[ms]"
+	std::string title; // what it does (English; the program shows it translated, context "Commands")
 	std::string example; // "fade 1500"
 };
 

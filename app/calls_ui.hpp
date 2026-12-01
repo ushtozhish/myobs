@@ -8,18 +8,10 @@
  * The return bus itself is a bus destination of the mixer (sink "call:<id>", QSettings mixer/busCalls). */
 #pragma once
 
+#include "i18n.hpp"
+
 #include <obs.hpp>
 
-#if __has_include("i18n.hpp")
-#include "i18n.hpp"
-#elif !defined(MYOBS_TR_FALLBACK)
-#define MYOBS_TR_FALLBACK /* until the interface languages (i18n.hpp) arrive */
-#include <QCoreApplication>
-inline QString TR(const char *context, const char *source, const char *disambiguation = nullptr, int n = -1)
-{
-	return QCoreApplication::translate(context, source, disambiguation, n);
-}
-#endif
 
 #include "calls.hpp"
 #include "audiobus.hpp"
@@ -71,38 +63,38 @@ inline QString StatusText(obs_source_t *call, QString *tip = nullptr, QColor *co
 	QString text;
 	QColor c("#9aa0a6");
 	if (!st.known) {
-		text = "модуль звонков не загружен";
+		text = TR("Calls", "call module not loaded");
 		c = QColor("#e0312b");
 	} else if (!st.running) {
-		text = "не запущен";
+		text = TR("Calls", "not started");
 	} else if (!st.signaling) {
-		text = "нет связи с сервером";
+		text = TR("Calls", "no connection to the server");
 		c = QColor("#e0312b");
 	} else if (!st.guest) {
-		text = "ждём гостя";
+		text = TR("Calls", "waiting for the guest");
 		c = QColor("#e0a32b");
 	} else if (st.videoFrames == 0 && st.audioFrames == 0) {
-		text = "гость подключается";
+		text = TR("Calls", "guest is connecting");
 		c = QColor("#e0a32b");
 	} else {
-		text = "гость на связи";
+		text = TR("Calls", "guest connected");
 		c = QColor("#2bb24c");
 	}
 	std::string err;
 	const bool ret = myobs::Calls::Get().ReturnRunning(call, &err);
 	if (ret)
-		text += " · возврат";
+		text += TR("Calls", " · return feed");
 	else if (!err.empty() && myobs::Calls::Get().ReturnBuses(call))
-		text += " · возврат: ошибка";
+		text += TR("Calls", " · return feed: error");
 	if (tip)
-		*tip = QString("Звонок %1\n%2\nКадров видео: %3 (%4×%5), звука: %6\nВозврат гостю: %7")
+		*tip = TR("Calls", "Call %1\n%2\nVideo frames: %3 (%4×%5), audio: %6\nReturn feed to the guest: %7")
 			       .arg(QString::fromStdString(myobs::Calls::StreamId(call)))
 			       .arg(QString::fromStdString(st.event))
 			       .arg(st.videoFrames)
 			       .arg(st.width)
 			       .arg(st.height)
 			       .arg(st.audioFrames)
-			       .arg(ret ? QString("идёт") : err.empty() ? QString("выключен") : QString::fromStdString(err));
+			       .arg(ret ? TR("Calls", "running") : err.empty() ? TR("Calls", "off") : QString::fromStdString(err));
 	if (color)
 		*color = c;
 	return text;
@@ -181,9 +173,7 @@ inline QWidget *LinkBox(QWidget *parent, obs_source_t *call, std::function<void(
 	auto *box = new QFrame(parent);
 	auto *v = new QVBoxLayout(box);
 	v->setContentsMargins(0, 0, 0, 6);
-	auto *title = new QLabel("<b>Ссылка для гостя</b> — отправьте её гостю (мессенджер, почта). Гость открывает её "
-				 "на телефоне или компьютере (Chrome, Safari, Edge), разрешает камеру и микрофон и нажимает "
-				 "кнопку старта — и сразу появляется в этом входе.",
+	auto *title = new QLabel(TR("Calls", "<b>Guest link</b> — send it to the guest (messenger, e-mail). The guest opens it on a phone or computer (Chrome, Safari, Edge), allows the camera and microphone and presses the start button — and appears in this input right away."),
 				 box);
 	title->setWordWrap(true);
 	v->addWidget(title);
@@ -191,7 +181,7 @@ inline QWidget *LinkBox(QWidget *parent, obs_source_t *call, std::function<void(
 	auto *link = new QLineEdit(box);
 	link->setReadOnly(true);
 	row->addWidget(link, 1);
-	auto *copy = new QPushButton("Копировать", box);
+	auto *copy = new QPushButton(TR("Calls", "Copy"), box);
 	row->addWidget(copy);
 	v->addLayout(row);
 	auto *state = new QLabel(box);
@@ -199,16 +189,16 @@ inline QWidget *LinkBox(QWidget *parent, obs_source_t *call, std::function<void(
 	v->addWidget(state);
 	QObject::connect(copy, &QPushButton::clicked, box, [link, copy]() {
 		QGuiApplication::clipboard()->setText(link->text());
-		copy->setText("Скопировано");
-		QTimer::singleShot(1500, copy, [copy]() { copy->setText("Копировать"); });
+		copy->setText(TR("Calls", "Copied"));
+		QTimer::singleShot(1500, copy, [copy]() { copy->setText(TR("Calls", "Copy")); });
 	});
 	auto update = [link, state, call]() {
 		const QString l = Link(call);
-		link->setText(l.isEmpty() ? QString("Укажите Stream ID ниже") : l);
+		link->setText(l.isEmpty() ? TR("Calls", "Enter the Stream ID below") : l);
 		QString tip;
 		QColor c;
 		const QString text = StatusText(call, &tip, &c);
-		state->setText(QString("Состояние: <span style='color:%1'><b>%2</b></span>").arg(c.name(), text.toHtmlEscaped()));
+		state->setText(TR("Calls", "State: <span style='color:%1'><b>%2</b></span>").arg(c.name(), text.toHtmlEscaped()));
 		state->setToolTip(tip);
 	};
 	auto *timer = new QTimer(box);
@@ -224,15 +214,14 @@ inline bool DuckDialog(QWidget *parent, obs_source_t *call, const InputList &inp
 {
 	myobs::CallDuck d = myobs::Calls::Get().Duck(call);
 	QDialog dlg(parent);
-	dlg.setWindowTitle(QString("Приглушение зала — %1").arg(obs_source_get_name(call)));
+	dlg.setWindowTitle(TR("Calls", "Room ducking — %1").arg(obs_source_get_name(call)));
 	dlg.setMinimumWidth(460);
 	auto *root = new QVBoxLayout(&dlg);
-	auto *intro = new QLabel("Когда гость говорит (его уровень выше порога), выбранные входы и шины плавно "
-				 "уходят вниз на заданную глубину и возвращаются, когда гость замолчал.",
+	auto *intro = new QLabel(TR("Calls", "When the guest talks (their level is above the threshold), the chosen inputs and buses smoothly go down by the set depth and come back when the guest is silent."),
 				 &dlg);
 	intro->setWordWrap(true);
 	root->addWidget(intro);
-	auto *on = new QCheckBox("Включить приглушение", &dlg);
+	auto *on = new QCheckBox(TR("Calls", "Enable ducking"), &dlg);
 	on->setChecked(d.enabled);
 	root->addWidget(on);
 
@@ -240,34 +229,34 @@ inline bool DuckDialog(QWidget *parent, obs_source_t *call, const InputList &inp
 	form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 	auto *threshold = new QDoubleSpinBox(&dlg);
 	threshold->setRange(-80, 0);
-	threshold->setSuffix(" дБ");
+	threshold->setSuffix(TR("Calls", " dB"));
 	threshold->setValue(d.thresholdDb);
 	auto *level = new QLabel(&dlg);
 	auto *thRow = new QHBoxLayout();
 	thRow->addWidget(threshold);
 	thRow->addWidget(level, 1);
-	form->addRow("Порог (гость говорит)", thRow);
+	form->addRow(TR("Calls", "Threshold (guest talks)"), thRow);
 	auto *depth = new QDoubleSpinBox(&dlg);
 	depth->setRange(1, 60);
-	depth->setSuffix(" дБ");
+	depth->setSuffix(TR("Calls", " dB"));
 	depth->setValue(d.depthDb);
-	form->addRow("Глубина", depth);
+	form->addRow(TR("Calls", "Depth"), depth);
 	auto ms = [&dlg](int v, int lo, int hi) {
 		auto *s = new QSpinBox(&dlg);
 		s->setRange(lo, hi);
-		s->setSuffix(" мс");
+		s->setSuffix(TR("Calls", " ms"));
 		s->setValue(v);
 		return s;
 	};
 	auto *attack = ms((int)d.attackMs, 1, 5000);
 	auto *hold = ms((int)d.holdMs, 0, 10000);
 	auto *release = ms((int)d.releaseMs, 1, 20000);
-	form->addRow("Атака (вниз)", attack);
-	form->addRow("Удержание", hold);
-	form->addRow("Возврат (вверх)", release);
+	form->addRow(TR("Calls", "Attack (down)"), attack);
+	form->addRow(TR("Calls", "Hold"), hold);
+	form->addRow(TR("Calls", "Release (up)"), release);
 	root->addLayout(form);
 
-	auto *inBox = new QGroupBox("Какие входы приглушать", &dlg);
+	auto *inBox = new QGroupBox(TR("Calls", "Inputs to duck"), &dlg);
 	auto *grid = new QGridLayout(inBox);
 	std::vector<std::pair<QCheckBox *, obs_source_t *>> inChecks;
 	int n = 0;
@@ -281,13 +270,13 @@ inline bool DuckDialog(QWidget *parent, obs_source_t *call, const InputList &inp
 		n++;
 	}
 	if (!n)
-		grid->addWidget(new QLabel("нет входов со звуком", inBox), 0, 0);
+		grid->addWidget(new QLabel(TR("Calls", "no inputs with sound"), inBox), 0, 0);
 	root->addWidget(inBox);
-	auto *busBox = new QGroupBox("Какие шины приглушать (всё на шине, кроме гостей)", &dlg);
+	auto *busBox = new QGroupBox(TR("Calls", "Buses to duck (everything on the bus except the guests)"), &dlg);
 	auto *busRow = new QHBoxLayout(busBox);
 	std::vector<QCheckBox *> busChecks;
 	for (int b = 0; b < audioui::BusCount(); b++) {
-		auto *c = new QCheckBox(b == 0 ? QString("Мастер") : "Шина " + audioui::BusLetter(b), busBox);
+		auto *c = new QCheckBox(b == 0 ? TR("Calls", "Master") : TR("Calls", "Bus ") + audioui::BusLetter(b), busBox);
 		c->setChecked((d.buses >> b) & 1u);
 		busRow->addWidget(c);
 		busChecks.push_back(c);
@@ -299,8 +288,8 @@ inline bool DuckDialog(QWidget *parent, obs_source_t *call, const InputList &inp
 	QObject::connect(timer, &QTimer::timeout, &dlg, [&]() {
 		const float db = myobs::Calls::Get().GuestPeakDb(call);
 		const bool talking = std::isfinite(db) && db > threshold->value();
-		level->setText(std::isfinite(db) ? QString("гость сейчас: %1 дБ%2").arg(db, 0, 'f', 0).arg(talking ? " — говорит" : "")
-						 : QString("гость сейчас: тишина"));
+		level->setText(std::isfinite(db) ? TR("Calls", "guest now: %1 dB%2").arg(db, 0, 'f', 0).arg(talking ? TR("Calls", " — talking") : "")
+						 : TR("Calls", "guest now: silence"));
 	});
 	timer->start(150);
 
@@ -347,18 +336,16 @@ inline bool ReturnDialog(QWidget *parent, obs_source_t *call, myobs::AudioBus &a
 {
 	const std::string sink = myobs::Calls::SinkId(call);
 	QDialog dlg(parent);
-	dlg.setWindowTitle(QString("Возврат гостю — %1").arg(obs_source_get_name(call)));
+	dlg.setWindowTitle(TR("Calls", "Return feed to the guest — %1").arg(obs_source_get_name(call)));
 	dlg.setMinimumWidth(460);
 	auto *root = new QVBoxLayout(&dlg);
-	auto *intro = new QLabel("Гость слышит выбранную шину (микс-минус: шина без него самого — вход звонка с неё "
-				 "снимается автоматически) и, если нужно, видит картинку программы. Шину в звонок можно "
-				 "направить и из микшера (назначение шины → звонок / все звонки).",
+	auto *intro = new QLabel(TR("Calls", "The guest hears the chosen bus (mix-minus: the bus without the guest — the call input is taken off it automatically) and, if needed, sees the program picture. A bus can also be sent to a call from the mixer (bus destination → a call / all calls)."),
 				 &dlg);
 	intro->setWordWrap(true);
 	root->addWidget(intro);
-	auto *busBox = new QGroupBox("Звук гостю", &dlg);
+	auto *busBox = new QGroupBox(TR("Calls", "Sound to the guest"), &dlg);
 	auto *bl = new QVBoxLayout(busBox);
-	auto *none = new QRadioButton("Без возврата", busBox);
+	auto *none = new QRadioButton(TR("Calls", "No return feed"), busBox);
 	bl->addWidget(none);
 	std::vector<QRadioButton *> radios;
 	int current = -1;
@@ -366,7 +353,7 @@ inline bool ReturnDialog(QWidget *parent, obs_source_t *call, myobs::AudioBus &a
 		if (audio.BusToSink(b, sink) && current < 0)
 			current = b;
 	for (int b = 0; b < audioui::BusCount(); b++) {
-		auto *r = new QRadioButton(b == 0 ? QString("Мастер (весь эфир)") : "Шина " + audioui::BusLetter(b), busBox);
+		auto *r = new QRadioButton(b == 0 ? TR("Calls", "Master (the whole program)") : TR("Calls", "Bus ") + audioui::BusLetter(b), busBox);
 		r->setChecked(b == current);
 		bl->addWidget(r);
 		radios.push_back(r);
@@ -376,12 +363,12 @@ inline bool ReturnDialog(QWidget *parent, obs_source_t *call, myobs::AudioBus &a
 	for (int b = 0; b < audioui::BusCount(); b++)
 		allCalls = allCalls || audio.BusToAllCalls(b);
 	if (allCalls) {
-		auto *note = new QLabel("В микшере есть шина с назначением «Все звонки» — она тоже идёт этому гостю.", busBox);
+		auto *note = new QLabel(TR("Calls", "The mixer has a bus sent to «All calls» — it goes to this guest too."), busBox);
 		note->setWordWrap(true);
 		bl->addWidget(note);
 	}
 	root->addWidget(busBox);
-	auto *video = new QCheckBox("Картинка программы гостю (видео-возврат)", &dlg);
+	auto *video = new QCheckBox(TR("Calls", "Program picture to the guest (video return)"), &dlg);
 	video->setChecked(myobs::Calls::Get().Return(call).video);
 	root->addWidget(video);
 	/* what that picture is (triggers «Send to the guest» can change it during the show) */
@@ -417,15 +404,15 @@ inline bool ReturnDialog(QWidget *parent, obs_source_t *call, myobs::AudioBus &a
 	auto *linkRow = new QHBoxLayout();
 	auto *link = new QLineEdit(&dlg);
 	link->setReadOnly(true);
-	auto *copy = new QPushButton("Копировать", &dlg);
+	auto *copy = new QPushButton(TR("Calls", "Copy"), &dlg);
 	linkRow->addWidget(link, 1);
 	linkRow->addWidget(copy);
 	root->addLayout(linkRow);
 	auto refreshLink = [&]() {
 		link->setText(QString::fromStdString(myobs::Calls::GuestLink(call, {video->isChecked()})));
 		linkNote->setText(video->isChecked() != myobs::Calls::Get().Return(call).video
-					  ? "Видео-возврат меняет ссылку гостя: после «OK» отправьте гостю новую ссылку."
-					  : "Ссылка гостя (уже учитывает возврат):");
+					  ? TR("Calls", "Video return changes the guest link: after «OK» send the new link to the guest.")
+					  : TR("Calls", "Guest link (already includes the return feed):"));
 	};
 	refreshLink();
 	QObject::connect(video, &QCheckBox::toggled, &dlg, refreshLink);

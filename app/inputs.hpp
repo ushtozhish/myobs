@@ -15,6 +15,8 @@
  * Inputs, their sound settings and the tabs are saved and restored between starts. */
 #pragma once
 
+#include "i18n.hpp"
+
 #include <obs.hpp>
 
 #include "audiowidgets.hpp"
@@ -162,7 +164,7 @@ public:
 			afv_->setObjectName("afv");
 			afv_->setCheckable(true);
 			afv_->setFixedSize(compact ? 32 : 36, 20);
-			afv_->setToolTip("Звук следует за картинкой: звучит, только пока вход в эфире; на FADE — плавно");
+			afv_->setToolTip(TR("Inputs", "Audio follows video: sounds only while the input is on air; smoothly on FADE"));
 			row->addWidget(afv_);
 			row->addStretch(1);
 			mute_ = new QPushButton("MUTE", sound_);
@@ -170,7 +172,7 @@ public:
 			mute_->setCheckable(true);
 			mute_->setFixedHeight(20);
 			mute_->setMinimumWidth(mute_->fontMetrics().horizontalAdvance("MUTE") + (compact ? 8 : 14));
-			mute_->setToolTip("Выключить звук входа (то же, что MUTE в микшере)");
+			mute_->setToolTip(TR("Inputs", "Mute the input (same as MUTE in the mixer)"));
 			row->addWidget(mute_);
 			col->addLayout(row);
 			left->addWidget(sound_);
@@ -182,9 +184,9 @@ public:
 		} else {
 			outer->addSpacing(8); /* every card the same width */
 		}
-		setToolTip("Клик по названию — в Preview\nПравая кнопка — меню: свойства, триггеры, вкладка, удалить");
-		thumb_->setToolTip(Protected() ? "Двойной клик по картинке — сразу в эфир (CUT, «Защита эфира»)"
-					       : "Клик по картинке — сразу в эфир (CUT)");
+		setToolTip(TR("Inputs", "Click on the name — to Preview\nRight click — menu: properties, triggers, tab, delete"));
+		thumb_->setToolTip(Protected() ? TR("Inputs", "Double click on the picture — straight to air (CUT, «Air protection»)")
+					       : TR("Inputs", "Click on the picture — straight to air (CUT)"));
 	}
 
 	/* «Защита эфира» (tile menu): on air only by a double click on the picture; kept on this computer */
@@ -201,10 +203,10 @@ public:
 	{
 		overlaysui::SetFlag(rec_, "rec", on);
 		overlaysui::SetFlag(rec_, "saving", saving && !on);
-		const QString text = on ? QString::fromUtf8("● ") + time : saving ? QString::fromUtf8("сохраняется…") : QString::fromUtf8("● REC");
+		const QString text = on ? QString::fromUtf8("● ") + time : saving ? TR("Inputs", "saving…") : QString::fromUtf8("● REC");
 		if (rec_->text() != text) {
 			rec_->setText(text);
-			rec_->setToolTip(saving && !on ? QString("Файл отдельной записи дописывается и закрывается — подождите секунду")
+			rec_->setToolTip(saving && !on ? TR("Inputs", "The separate recording file is being finished and closed — wait a second")
 						       : recTip_);
 		}
 		rec_->setEnabled(on || !saving);
@@ -324,8 +326,8 @@ private:
 			cubes_[b]->setObjectName("cube");
 			cubes_[b]->setCheckable(true);
 			cubes_[b]->setFixedSize(w, 20);
-			cubes_[b]->setToolTip(b == 0 ? QString("Шина M «Мастер-стрим»: стрим и запись эфира")
-						     : QString("Шина %1").arg(audioui::BusLetter(b)));
+			cubes_[b]->setToolTip(b == 0 ? TR("Inputs", "Bus M «Master stream»: stream and program recording")
+						     : TR("Inputs", "Bus %1").arg(audioui::BusLetter(b)));
 			row->addWidget(cubes_[b]);
 		}
 	}
@@ -339,8 +341,7 @@ private:
 			ov_[ch] = new QPushButton(QString::number(ch + 1), this);
 			ov_[ch]->setObjectName("tileOv");
 			ov_[ch]->setFixedSize(21, 20);
-			ov_[ch]->setToolTip(QString("Оверлей %1: показать этот вход поверх эфира; ещё раз — убрать.\n"
-						    "Переход и длительность — правой кнопкой на «%1 · …» в строке «Оверлеи».")
+			ov_[ch]->setToolTip(TR("Inputs", "Overlay %1: show this input over the program; again — take it off.\nTransition and duration — right click on «%1 · …» in the «Overlays» row.")
 						    .arg(ch + 1));
 			connect(ov_[ch], &QPushButton::clicked, this, [this, ch]() {
 				if (onOverlay)
@@ -359,10 +360,9 @@ private:
 		rec_->setFixedHeight(20);
 		rec_->ensurePolished(); /* the style sheet's font (10 px bold) */
 		rec_->setMinimumWidth(std::max(rec_->fontMetrics().horizontalAdvance(QString::fromUtf8("● 00:00:00")),
-					       rec_->fontMetrics().horizontalAdvance(QString::fromUtf8("сохраняется…"))) +
+					       rec_->fontMetrics().horizontalAdvance(TR("Inputs", "saving…"))) +
 				      8);
-		recTip_ = "Отдельная запись этого входа (картинка и его звук) в папку записей.\n"
-			  "Кодек и битрейт — как у записи эфира (Файл → Настройки → Запись).";
+		recTip_ = TR("Inputs", "Separate recording of this input (its picture and sound) into the recordings folder.\nCodec and bitrate — as for the program recording (File → Settings → Recording).");
 		rec_->setToolTip(recTip_);
 		connect(rec_, &QPushButton::clicked, this, [this]() {
 			if (onRecord)
@@ -380,7 +380,7 @@ private:
 			trig_->setFont(f);
 		}
 		trig_->setFixedSize(24, 20);
-		trig_->setToolTip("Триггеры входа (горит — триггеры есть). Клик — редактор триггеров.");
+		trig_->setToolTip(TR("Inputs", "Input triggers (lit — the input has triggers). Click — trigger editor."));
 		connect(trig_, &QPushButton::clicked, this, [this]() {
 			if (onTriggers)
 				onTriggers(index_);
@@ -444,7 +444,7 @@ private:
 			afv_->setObjectName("afv");
 			afv_->setCheckable(true);
 			afv_->setFixedSize(32, 20);
-			afv_->setToolTip("Звук следует за картинкой: звучит, только пока вход в эфире; на FADE — плавно");
+			afv_->setToolTip(TR("Inputs", "Audio follows video: sounds only while the input is on air; smoothly on FADE"));
 			row->addWidget(afv_);
 			row->addStretch(1);
 			mute_ = new QPushButton("MUTE", sound_);
@@ -452,7 +452,7 @@ private:
 			mute_->setCheckable(true);
 			mute_->setFixedHeight(20);
 			mute_->setMinimumWidth(mute_->fontMetrics().horizontalAdvance("MUTE") + 10);
-			mute_->setToolTip("Выключить звук входа (то же, что MUTE в микшере)");
+			mute_->setToolTip(TR("Inputs", "Mute the input (same as MUTE in the mixer)"));
 			row->addWidget(mute_);
 			outer->addWidget(sound_);
 		}
@@ -462,9 +462,9 @@ private:
 		name_ = new QLabel(this);
 		name_->setObjectName("tileName");
 		outer->addWidget(name_);
-		setToolTip("Клик по названию — в Preview\nПравая кнопка — меню: свойства, триггеры, вкладка, удалить");
-		thumb_->setToolTip(Protected() ? "Двойной клик по картинке — сразу в эфир (CUT, «Защита эфира»)"
-					       : "Клик по картинке — сразу в эфир (CUT)");
+		setToolTip(TR("Inputs", "Click on the name — to Preview\nRight click — menu: properties, triggers, tab, delete"));
+		thumb_->setToolTip(Protected() ? TR("Inputs", "Double click on the picture — straight to air (CUT, «Air protection»)")
+					       : TR("Inputs", "Click on the picture — straight to air (CUT)"));
 	}
 
 	bool vertical_ = false;
@@ -602,7 +602,7 @@ public:
 		fadeMs_ = new QSpinBox(this);
 		fadeMs_->setRange(40, 10000);
 		fadeMs_->setSingleStep(100);
-		fadeMs_->setSuffix(" мс");
+		fadeMs_->setSuffix(TR("Inputs", " ms"));
 		fadeMs_->setValue(proj::Store().value("switcher/fadeMs", 500).toInt());
 		connect(fadeMs_, &QSpinBox::valueChanged, this, [](int v) { proj::Store().setValue("switcher/fadeMs", v); });
 		/* Enter in the field gives the keys back to the switcher (Space = CUT, Enter = FADE) */
@@ -622,19 +622,19 @@ public:
 		overlayBar_ = new overlaysui::OverlayBar(sw_, this);
 		bar->addWidget(overlayBar_);
 		bar->addSpacing(18);
-		auto *addClip = new QPushButton("+ Клип", this);
-		auto *addImage = new QPushButton("+ Картинка", this);
-		auto *addColor = new QPushButton("+ Цвет", this);
-		auto *addCamera = new QPushButton("+ Камера", this);
-		addCamera->setToolTip("Камера или карта захвата (DirectShow)");
+		auto *addClip = new QPushButton(TR("Inputs", "+ Clip"), this);
+		auto *addImage = new QPushButton(TR("Inputs", "+ Image"), this);
+		auto *addColor = new QPushButton(TR("Inputs", "+ Colour"), this);
+		auto *addCamera = new QPushButton(TR("Inputs", "+ Camera"), this);
+		addCamera->setToolTip(TR("Inputs", "Camera or capture card (DirectShow)"));
 		auto *addDeckLink = new QPushButton("+ DeckLink", this);
-		connect(addCamera, &QPushButton::clicked, this, [this]() { AddDevice("camera", "Камера"); });
+		connect(addCamera, &QPushButton::clicked, this, [this]() { AddDevice("camera", TR("Inputs", "Camera")); });
 		connect(addDeckLink, &QPushButton::clicked, this, [this]() { AddDevice("decklink", "DeckLink"); });
 		auto *addNdi = new QPushButton("+ NDI", this);
 		connect(addNdi, &QPushButton::clicked, this, [this]() { AddDevice("ndi", "NDI"); });
-		auto *addCall = new QPushButton("+ Звонок", this);
-		addCall->setToolTip("Прямой звонок (VDO.Ninja): гость подключается по ссылке из браузера или телефона");
-		connect(addCall, &QPushButton::clicked, this, [this]() { AddDevice("call", "Звонок"); });
+		auto *addCall = new QPushButton(TR("Inputs", "+ Call"), this);
+		addCall->setToolTip(TR("Inputs", "Direct call (VDO.Ninja): the guest joins with a link from a browser or phone"));
+		connect(addCall, &QPushButton::clicked, this, [this]() { AddDevice("call", TR("Inputs", "Call")); });
 		auto *addBrowser = new QPushButton(TR("Inputs", "+ Browser"), this);
 		addBrowser->setToolTip(TR("Inputs", "A web page as an input (web graphics, overlays, widgets): URL, size, "
 						     "frame rate, own CSS; its sound goes through the mixer"));
@@ -650,41 +650,40 @@ public:
 		bar->addWidget(addNdi);
 		bar->addWidget(addCall);
 		bar->addWidget(addBrowser);
-		auto *addMic = new QPushButton("+ Микрофон", this);
-		addMic->setToolTip("Микрофон или линейный вход звуковой карты (только звук)");
-		connect(addMic, &QPushButton::clicked, this, [this]() { AddDevice("mic", "Микрофон"); });
+		auto *addMic = new QPushButton(TR("Inputs", "+ Microphone"), this);
+		addMic->setToolTip(TR("Inputs", "Microphone or sound card line input (sound only)"));
+		connect(addMic, &QPushButton::clicked, this, [this]() { AddDevice("mic", TR("Inputs", "Microphone")); });
 		bar->addWidget(addMic);
 		bar->addSpacing(18);
-		mixerBtn_ = new QPushButton("Микшер", this);
+		mixerBtn_ = new QPushButton(TR("Inputs", "Mixer"), this);
 		mixerBtn_->setObjectName("mixerToggle");
 		mixerBtn_->setCheckable(true);
-		mixerBtn_->setToolTip("Панель микшера справа: мастер, шины A/B, каналы всех входов со звуком");
+		mixerBtn_->setToolTip(TR("Inputs", "Mixer panel on the right: master, buses A/B, channels of all inputs with sound"));
 		connect(mixerBtn_, &QPushButton::toggled, this, [this](bool on) {
 			if (onMixerToggled)
 				onMixerToggled(on);
 		});
 		bar->addWidget(mixerBtn_);
-		tileSoundBtn_ = new QPushButton(QString::fromUtf8("🔊 Звук на плитках"), this);
+		tileSoundBtn_ = new QPushButton(TR("Inputs", "🔊 Sound on tiles"), this);
 		tileSoundBtn_->setObjectName("mixerToggle");
 		tileSoundBtn_->setCheckable(true);
 		tileSoundBtn_->setChecked(QSettings().value("mixer/tileSound", true).toBool());
-		tileSoundBtn_->setToolTip("Показать или скрыть уровень и фейдер на плитках входов");
+		tileSoundBtn_->setToolTip(TR("Inputs", "Show or hide the level and fader on the input tiles"));
 		connect(tileSoundBtn_, &QPushButton::toggled, this, [this](bool on) {
 			QSettings().setValue("mixer/tileSound", on);
 			for (InputTile *t : tiles_)
 				t->ShowSound(on);
 		});
 		bar->addWidget(tileSoundBtn_);
-		auto *screensBtn = new QPushButton("Экраны", this);
-		screensBtn->setToolTip("Вывод входов, Program или Preview во весь экран на мониторы и LED");
+		auto *screensBtn = new QPushButton(TR("Inputs", "Screens"), this);
+		screensBtn->setToolTip(TR("Inputs", "Full-screen output of inputs, Program or Preview to monitors and LED"));
 		connect(screensBtn, &QPushButton::clicked, this, [this]() { screens_->Dialog(this); });
 		bar->addWidget(screensBtn);
 		bar->addSpacing(18);
-		recordBtn_ = new QPushButton("● Запись", this);
+		recordBtn_ = new QPushButton(TR("Inputs", "● Record"), this);
 		recordBtn_->setObjectName("record");
 		recordBtn_->setCheckable(true);
-		recordBtn_->setToolTip("Запись эфира. Кодек, папка, дорожки: Файл → Настройки → Запись.\n"
-				       "Правая кнопка — дорожки звука, папка и настройки записи.");
+		recordBtn_->setToolTip(TR("Inputs", "Program recording. Codec, folder, tracks: File → Settings → Recording.\nRight click — sound tracks, folder and recording settings."));
 		recordBtn_->setContextMenuPolicy(Qt::CustomContextMenu);
 		connect(recordBtn_, &QPushButton::toggled, this, [this](bool on) { ToggleRecord(on); });
 		connect(recordBtn_, &QPushButton::customContextMenuRequested, this, [this]() { RecordMenu(); });
@@ -695,7 +694,7 @@ public:
 		status_ = new QLabel(this);
 		status_->setObjectName("switchStatus");
 		/* room for its longest text up front: the row does not jump when a transition starts */
-		status_->setMinimumWidth(status_->fontMetrics().horizontalAdvance("в очереди: 000") + 8);
+		status_->setMinimumWidth(status_->fontMetrics().horizontalAdvance(TR("Inputs", "queued: 000")) + 8);
 		bar->addWidget(status_);
 		root->addWidget(barHost);
 
@@ -704,7 +703,7 @@ public:
 		tabs_->setExpanding(false);
 		tabs_->setDrawBase(false);
 		tabs_->setContextMenuPolicy(Qt::CustomContextMenu);
-		tabs_->setToolTip("Правая кнопка — новая вкладка, переименовать, цвет, удалить");
+		tabs_->setToolTip(TR("Inputs", "Right click — new tab, rename, colour, delete"));
 		connect(tabs_, &QTabBar::currentChanged, this, [this](int) {
 			if (restoringTabs_)
 				return;
@@ -875,11 +874,11 @@ public:
 		if (recorder_->Active())
 			recordBtn_->setText(QString::fromUtf8("● ") + Clock((nowMs - recordStart_) / 1000));
 		else if (savingProgram_ > 0)
-			recordBtn_->setText(QString::fromUtf8("● Сохраняется…"));
-		else if (recordBtn_->text() != QString::fromUtf8("● Запись"))
-			recordBtn_->setText(QString::fromUtf8("● Запись"));
+			recordBtn_->setText(TR("Inputs", "● Saving…"));
+		else if (recordBtn_->text() != TR("Inputs", "● Record"))
+			recordBtn_->setText(TR("Inputs", "● Record"));
 		const size_t pending = sw_->PendingRequests();
-		status_->setText(sw_->Transitioning() ? "переход…" : pending ? QString("в очереди: %1").arg(pending) : "");
+		status_->setText(sw_->Transitioning() ? TR("Inputs", "transition…") : pending ? TR("Inputs", "queued: %1").arg(pending) : "");
 	}
 
 	static QString Clock(qint64 sec)
@@ -922,8 +921,8 @@ public:
 		rs.path = QDir::toNativeSeparators(path).toStdString();
 		auto rec = std::make_shared<myobs::InputRecorder>(sw_->Audio());
 		if (!rec->Start(sw_->InputScene(i), src, rs)) {
-			QMessageBox::warning(this, "MyOBS", QString("Запись входа «%1» не началась: %2")
-								    .arg(inputs_[i].name, QString::fromStdString(rec->Error())));
+			QMessageBox::warning(this, "MyOBS", TR("Inputs", "Recording of input «%1» did not start: %2")
+								    .arg(inputs_[i].name, i18n::TrCore(rec->Error())));
 			return false;
 		}
 		inputRec_[src] = {std::move(rec), QDateTime::currentMSecsSinceEpoch()};
@@ -1099,14 +1098,14 @@ private:
 
 	static QString TypeTitle(const QString &type)
 	{
-		return type == "clip"       ? "Клип"
-		       : type == "image"    ? "Картинка"
-		       : type == "color"    ? "Цвет"
-		       : type == "camera"   ? "Камера"
+		return type == "clip"       ? TR("Inputs", "Clip")
+		       : type == "image"    ? TR("Inputs", "Image")
+		       : type == "color"    ? TR("Inputs", "Colour")
+		       : type == "camera"   ? TR("Inputs", "Camera")
 		       : type == "decklink" ? "DeckLink"
 		       : type == "ndi"      ? "NDI"
-		       : type == "call"     ? "Звонок"
-		       : type == "mic"      ? "Микрофон"
+		       : type == "call"     ? TR("Inputs", "Call")
+		       : type == "mic"      ? TR("Inputs", "Microphone")
 		       : type == "browser"  ? TR("Inputs", "Browser")
 					    : type;
 	}
@@ -1146,7 +1145,7 @@ private:
 		const QByteArray id = sourceId.isEmpty() ? QByteArray(SourceId(type)) : sourceId.toUtf8();
 		OBSSourceAutoRelease src = obs_source_create(id.constData(), name.toUtf8().constData(), settings, nullptr);
 		if (!src) {
-			QMessageBox::warning(this, "MyOBS", QString("Не удалось создать вход «%1».").arg(name));
+			QMessageBox::warning(this, "MyOBS", TR("Inputs", "Could not create input «%1».").arg(name));
 			return false;
 		}
 		obs_source_set_volume(src, (float)volume);
@@ -1186,8 +1185,8 @@ private:
 	void AddClipDialog()
 	{
 		const QStringList files = QFileDialog::getOpenFileNames(
-			this, "Клипы", QSettings().value("paths/clips").toString(),
-			"Видео (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;Все файлы (*.*)");
+			this, TR("Inputs", "Clips"), QSettings().value("paths/clips").toString(),
+			TR("Inputs", "Video (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;All files (*.*)"));
 		if (!files.isEmpty())
 			QSettings().setValue("paths/clips", QFileInfo(files.first()).absolutePath());
 		AddFiles("clip", files);
@@ -1196,8 +1195,8 @@ private:
 	void AddImageDialog()
 	{
 		const QStringList files = QFileDialog::getOpenFileNames(
-			this, "Картинки", QSettings().value("paths/images").toString(),
-			"Картинки (*.png *.jpg *.jpeg *.bmp *.tga *.gif *.webp);;Все файлы (*.*)");
+			this, TR("Inputs", "Images"), QSettings().value("paths/images").toString(),
+			TR("Inputs", "Images (*.png *.jpg *.jpeg *.bmp *.tga *.gif *.webp);;All files (*.*)"));
 		if (!files.isEmpty())
 			QSettings().setValue("paths/images", QFileInfo(files.first()).absolutePath());
 		AddFiles("image", files);
@@ -1205,12 +1204,12 @@ private:
 
 	void AddColorDialog()
 	{
-		const QColor c = QColorDialog::getColor(Qt::black, this, "Цвет");
+		const QColor c = QColorDialog::getColor(Qt::black, this, TR("Inputs", "Colour"));
 		if (!c.isValid())
 			return;
 		OBSDataAutoRelease s = obs_data_create();
 		SetColor(s, c);
-		Add("color", QString("Цвет %1").arg(c.name()), s, CurrentTab(), 1.0, 0x1, true);
+		Add("color", TR("Inputs", "Colour %1").arg(c.name()), s, CurrentTab(), 1.0, 0x1, true);
 	}
 
 	/* Live device input: created, then its settings dialog; Cancel on creation removes it again. */
@@ -1219,8 +1218,8 @@ private:
 		if (!obs_source_get_display_name(SourceId(type))) {
 			QMessageBox::warning(this, "MyOBS",
 					     type == "decklink"
-						     ? QString("DeckLink недоступен: не установлен драйвер Blackmagic Desktop Video.")
-						     : QString("Модуль входа «%1» не загружен.").arg(TypeTitle(type)));
+						     ? TR("Inputs", "DeckLink is unavailable: the Blackmagic Desktop Video driver is not installed.")
+						     : TR("Inputs", "The module of input «%1» is not loaded.").arg(TypeTitle(type)));
 			return;
 		}
 		int n = 1;
@@ -1248,7 +1247,7 @@ private:
 		if (!Add(type, QString("%1 %2").arg(base).arg(n), s, CurrentTab(), 1.0, 0x1, type != "mic", false))
 			return;
 		const int index = (int)inputs_.size() - 1;
-		PropertiesDialog d(inputs_[index].source, QString("Свойства — %1").arg(inputs_[index].name), this);
+		PropertiesDialog d(inputs_[index].source, TR("Inputs", "Properties — %1").arg(inputs_[index].name), this);
 		if (type == "call")
 			AddCallHeader(d, inputs_[index].source);
 		if (d.exec() == QDialog::Accepted) {
@@ -1433,21 +1432,21 @@ private:
 		if (index < 0 || index >= (int)inputs_.size())
 			return;
 		QMenu menu(this);
-		QAction *props = menu.addAction("Свойства…");
-		QAction *rename = menu.addAction("Переименовать…");
-		QAction *trig = menu.addAction("Триггеры…");
-		QAction *isoRec = menu.addAction(InputRecording(index) ? "Остановить отдельную запись входа"
-								       : "Записывать этот вход отдельно (● REC)");
-		QMenu *ovMenu = menu.addMenu("В оверлей");
+		QAction *props = menu.addAction(TR("Inputs", "Properties…"));
+		QAction *rename = menu.addAction(TR("Inputs", "Rename…"));
+		QAction *trig = menu.addAction(TR("Inputs", "Triggers…"));
+		QAction *isoRec = menu.addAction(InputRecording(index) ? TR("Inputs", "Stop the separate recording of the input")
+								       : TR("Inputs", "Record this input separately (● REC)"));
+		QMenu *ovMenu = menu.addMenu(TR("Inputs", "To overlay"));
 		QAction *ovActs[myobs::kOverlayChannels];
 		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
 			const bool on = sw_->OverlayInput(ch) == index && sw_->OverlayOnAir(ch);
-			ovActs[ch] = ovMenu->addAction(on ? QString("Убрать из оверлея %1").arg(ch + 1)
-							  : QString("Показать в оверлее %1").arg(ch + 1));
+			ovActs[ch] = ovMenu->addAction(on ? TR("Inputs", "Take off overlay %1").arg(ch + 1)
+							  : TR("Inputs", "Show in overlay %1").arg(ch + 1));
 		}
-		QMenu *tabMenu = menu.addMenu("Вкладка");
+		QMenu *tabMenu = menu.addMenu(TR("Inputs", "Tab"));
 		auto *group = new QActionGroup(tabMenu);
-		QAction *none = tabMenu->addAction("Без вкладки");
+		QAction *none = tabMenu->addAction(TR("Inputs", "No tab"));
 		none->setCheckable(true);
 		none->setChecked(inputs_[index].tab.isEmpty());
 		group->addAction(none);
@@ -1460,13 +1459,13 @@ private:
 			tabActions.push_back({a, t.name});
 		}
 		tabMenu->addSeparator();
-		QAction *newTab = tabMenu->addAction("Новая вкладка…");
+		QAction *newTab = tabMenu->addAction(TR("Inputs", "New tab…"));
 		QAction *callLink = nullptr, *callDuck = nullptr, *callReturn = nullptr;
 		if (inputs_[index].type == "call" && myobs::Calls::IsCall(inputs_[index].source)) {
-			menu.addSection("Звонок");
-			callLink = menu.addAction("Скопировать ссылку для гостя");
-			callDuck = menu.addAction("Приглушение зала, когда гость говорит…");
-			callReturn = menu.addAction("Возврат гостю (звук и картинка)…");
+			menu.addSection(TR("Inputs", "Call"));
+			callLink = menu.addAction(TR("Inputs", "Copy the guest link"));
+			callDuck = menu.addAction(TR("Inputs", "Room ducking while the guest talks…"));
+			callReturn = menu.addAction(TR("Inputs", "Return feed to the guest (sound and picture)…"));
 		}
 		QAction *browserRefresh = nullptr;
 		if (inputs_[index].type == "browser") {
@@ -1474,11 +1473,11 @@ private:
 			browserRefresh = menu.addAction(TR("Inputs", "Refresh the page"));
 		}
 		menu.addSeparator();
-		QAction *protect = menu.addAction("Защита эфира: в эфир только двойным кликом по картинке");
+		QAction *protect = menu.addAction(TR("Inputs", "Air protection: to air only with a double click on the picture"));
 		protect->setCheckable(true);
 		protect->setChecked(InputTile::Protected());
 		menu.addSeparator();
-		QAction *remove = menu.addAction("Удалить");
+		QAction *remove = menu.addAction(TR("Inputs", "Delete"));
 		QAction *chosen = menu.exec(QCursor::pos());
 		if (!chosen)
 			return;
@@ -1551,7 +1550,7 @@ private:
 	{
 		bool ok = false;
 		const QString name =
-			QInputDialog::getText(this, "Переименовать", "Название", QLineEdit::Normal, inputs_[index].name, &ok)
+			QInputDialog::getText(this, TR("Inputs", "Rename"), TR("Inputs", "Name"), QLineEdit::Normal, inputs_[index].name, &ok)
 				.trimmed();
 		if (!ok || name.isEmpty())
 			return;
@@ -1568,7 +1567,7 @@ private:
 		if (in.type == "color") {
 			const long long abgr = obs_data_get_int(s, "color");
 			const QColor c = QColorDialog::getColor(
-				QColor((int)(abgr & 0xFF), (int)((abgr >> 8) & 0xFF), (int)((abgr >> 16) & 0xFF)), this, "Цвет");
+				QColor((int)(abgr & 0xFF), (int)((abgr >> 8) & 0xFF), (int)((abgr >> 16) & 0xFF)), this, TR("Inputs", "Colour"));
 			if (!c.isValid())
 				return;
 			SetColor(s, c);
@@ -1577,7 +1576,7 @@ private:
 			return;
 		}
 		if (in.type != "clip" && in.type != "image") {
-			PropertiesDialog pd(in.source, QString("Свойства — %1").arg(in.name), this);
+			PropertiesDialog pd(in.source, TR("Inputs", "Properties — %1").arg(in.name), this);
 			if (in.type == "call")
 				AddCallHeader(pd, in.source);
 			if (pd.exec() == QDialog::Accepted) {
@@ -1587,17 +1586,17 @@ private:
 			return;
 		}
 		QDialog d(this);
-		d.setWindowTitle(QString("Свойства — %1").arg(in.name));
+		d.setWindowTitle(TR("Inputs", "Properties — %1").arg(in.name));
 		d.setMinimumWidth(520);
 		auto *f = new QFormLayout(&d);
 		auto *file = new QLineEdit(QString::fromUtf8(obs_data_get_string(s, "file")), &d);
-		auto *browse = new QPushButton("Обзор…", &d);
+		auto *browse = new QPushButton(TR("Inputs", "Browse…"), &d);
 		auto *row = new QHBoxLayout();
 		row->addWidget(file, 1);
 		row->addWidget(browse);
-		f->addRow("Файл", row);
+		f->addRow(TR("Inputs", "File"), row);
 		connect(browse, &QPushButton::clicked, &d, [&]() {
-			const QString p = QFileDialog::getOpenFileName(&d, "Файл", QFileInfo(file->text()).absolutePath());
+			const QString p = QFileDialog::getOpenFileName(&d, TR("Inputs", "File"), QFileInfo(file->text()).absolutePath());
 			if (!p.isEmpty())
 				file->setText(p);
 		});
@@ -1605,12 +1604,12 @@ private:
 		QCheckBox *loop = nullptr;
 		if (in.type == "clip") {
 			offair = new QComboBox(&d);
-			offair->addItem("Пауза, продолжить с того же кадра", 0);
-			offair->addItem("С начала при выходе в эфир", 1);
-			offair->addItem("Не останавливать проигрывание", 2);
+			offair->addItem(TR("Inputs", "Pause, continue from the same frame"), 0);
+			offair->addItem(TR("Inputs", "From the start when going on air"), 1);
+			offair->addItem(TR("Inputs", "Keep playing"), 2);
 			offair->setCurrentIndex(std::max(0, offair->findData((int)obs_data_get_int(s, "offair"))));
-			f->addRow("Вне эфира", offair);
-			loop = new QCheckBox("Повтор", &d);
+			f->addRow(TR("Inputs", "Off air"), offair);
+			loop = new QCheckBox(TR("Inputs", "Loop"), &d);
 			loop->setChecked(obs_data_get_bool(s, "loop"));
 			f->addRow("", loop);
 		}
@@ -1633,7 +1632,7 @@ private:
 	{
 		if (!sw_->RemoveInput(index)) {
 			QMessageBox::information(this, "MyOBS",
-						 "Вход сейчас в эфире, в переходе или в оверлее — его нельзя удалить.");
+						 TR("Inputs", "The input is on air, in a transition or in an overlay now — it cannot be deleted."));
 			return;
 		}
 		StopInputRecording(inputs_[index].source.Get()); /* its own recording ends (file finished in the background) */
@@ -1701,7 +1700,7 @@ private:
 			std::shared_ptr<myobs::Recorder> old = std::move(recorder_);
 			recorder_ = std::make_shared<myobs::Recorder>();
 			savingProgram_++;
-			recordBtn_->setText(QString::fromUtf8("● Сохраняется…"));
+			recordBtn_->setText(TR("Inputs", "● Saving…"));
 			StopInBackground([old]() { old->Stop(); }, [this]() {
 				savingProgram_--;
 				Refresh();
@@ -1711,7 +1710,7 @@ private:
 		const myobs::RecordSettings rs = appcfg::LoadRecord(); /* Файл → Настройки → Запись */
 		if (!recorder_->Start(rs)) {
 			QMessageBox::warning(this, "MyOBS",
-					     QString("Запись не началась: %1").arg(QString::fromStdString(recorder_->Error())));
+					     TR("Inputs", "Recording did not start: %1").arg(i18n::TrCore(recorder_->Error())));
 			const QSignalBlocker block(recordBtn_);
 			recordBtn_->setChecked(false);
 			return;
@@ -1723,19 +1722,19 @@ private:
 	{
 		QMenu menu(this);
 		const uint32_t tracks = (uint32_t)proj::Store().value("record/tracks", 1).toInt();
-		static const char *names[3] = {"Дорожка: Мастер-стрим", "Дорожка: шина A", "Дорожка: шина B"};
+		const QString names[3] = {TR("Inputs", "Track: Master stream"), TR("Inputs", "Track: bus A"), TR("Inputs", "Track: bus B")};
 		QAction *acts[3];
 		for (int b = 0; b < 3; b++) {
-			acts[b] = menu.addAction(QString::fromUtf8(names[b]));
+			acts[b] = menu.addAction(names[b]);
 			acts[b]->setCheckable(true);
 			acts[b]->setChecked((tracks >> b) & 1u);
 			acts[b]->setEnabled(!recorder_->Active());
 		}
 		menu.addSeparator();
-		QAction *folder = menu.addAction("Папка записей: " + RecordFolder());
-		QAction *open = menu.addAction("Открыть папку");
+		QAction *folder = menu.addAction(TR("Inputs", "Recordings folder: ") + RecordFolder());
+		QAction *open = menu.addAction(TR("Inputs", "Open folder"));
 		menu.addSeparator();
-		QAction *all = menu.addAction("Все настройки записи…");
+		QAction *all = menu.addAction(TR("Inputs", "All recording settings…"));
 		QAction *chosen = menu.exec(QCursor::pos());
 		if (chosen == all && onRecordSettings) {
 			onRecordSettings();
@@ -1751,7 +1750,7 @@ private:
 				proj::Store().setValue("record/tracks", (int)t);
 			}
 		if (chosen == folder) {
-			const QString dir = QFileDialog::getExistingDirectory(this, "Папка записей", RecordFolder());
+			const QString dir = QFileDialog::getExistingDirectory(this, TR("Inputs", "Recordings folder"), RecordFolder());
 			if (!dir.isEmpty())
 				proj::Store().setValue("record/folder", dir);
 		} else if (chosen == open) {
@@ -1777,7 +1776,7 @@ private:
 		const auto screens = QGuiApplication::screens();
 		for (int i = 0; i < screens.size(); i++) {
 			QScreen *sc = screens[i];
-			out.push_back({sc->name(), QString("Экран %1: %2 (%3×%4)")
+			out.push_back({sc->name(), TR("Inputs", "Screen %1: %2 (%3×%4)")
 							   .arg(i + 1)
 							   .arg(sc->model().isEmpty() ? sc->name() : sc->model())
 							   .arg(sc->size().width() * sc->devicePixelRatio())
@@ -1887,7 +1886,7 @@ private:
 	{
 		const std::vector<myobs::AudioDeviceInfo> devices = myobs::ListOutputDevices();
 		QDialog d(this);
-		d.setWindowTitle("Микшер — маршрутизация звука");
+		d.setWindowTitle(TR("Inputs", "Mixer — sound routing"));
 		auto *root = new QVBoxLayout(&d);
 		auto *scroll = new QScrollArea(&d);
 		scroll->setWidgetResizable(true);
@@ -1901,7 +1900,7 @@ private:
 		const int devCol0 = 1 + busCount;
 		/* headers */
 		for (int b = 0; b < busCount; b++) {
-			auto *h = new QLabel(b == 0 ? QString("M\nМастер-стрим") : audioui::BusLetter(b), host);
+			auto *h = new QLabel(b == 0 ? TR("Inputs", "M\nMaster stream") : audioui::BusLetter(b), host);
 			h->setAlignment(Qt::AlignCenter);
 			grid->addWidget(h, 0, 1 + b);
 		}
@@ -1916,9 +1915,9 @@ private:
 			name->setAlignment(Qt::AlignCenter);
 			auto *delay = new QSpinBox(box);
 			delay->setRange(10, 1000);
-			delay->setSuffix(" мс");
+			delay->setSuffix(TR("Inputs", " ms"));
 			delay->setValue((int)DeviceDelay(id));
-			delay->setToolTip("Задержка устройства: выравнивает звук в зале с экранами");
+			delay->setToolTip(TR("Inputs", "Device delay: lines up the room sound with the screens"));
 			connect(delay, &QSpinBox::valueChanged, this, [this, id](int v) { SetDeviceDelay(id, v); });
 			v->addWidget(name);
 			v->addWidget(delay);
@@ -1952,12 +1951,12 @@ private:
 			}
 			row++;
 		}
-		auto *sep = new QLabel("Шины → устройства", host);
+		auto *sep = new QLabel(TR("Inputs", "Buses → devices"), host);
 		sep->setObjectName("mixerSection");
 		grid->addWidget(sep, row++, 0, 1, devCol0);
 		const QJsonObject sends = BusSends();
 		for (int b = 0; b < busCount; b++) {
-			grid->addWidget(new QLabel(b == 0 ? QString("Шина M (Мастер-стрим)") : "Шина " + audioui::BusLetter(b), host),
+			grid->addWidget(new QLabel(b == 0 ? TR("Inputs", "Bus M (Master stream)") : TR("Inputs", "Bus ") + audioui::BusLetter(b), host),
 					row, 0);
 			for (size_t k = 0; k < devices.size(); k++) {
 				const QString id = QString::fromStdString(devices[k].id);
@@ -1968,7 +1967,7 @@ private:
 			row++;
 		}
 		if (devices.empty())
-			grid->addWidget(new QLabel("Звуковые устройства вывода не найдены.", host), row++, 0, 1, devCol0);
+			grid->addWidget(new QLabel(TR("Inputs", "No sound output devices found."), host), row++, 0, 1, devCol0);
 		grid->setRowStretch(row, 1);
 		grid->setColumnStretch(devCol0 + (int)devices.size(), 1);
 		auto *bb = new QDialogButtonBox(QDialogButtonBox::Close, &d);
@@ -1984,8 +1983,8 @@ private:
 	{
 		bool ok = false;
 		const QString name =
-			QInputDialog::getText(this, "Новая вкладка", "Название", QLineEdit::Normal, QString(), &ok).trimmed();
-		if (!ok || name.isEmpty() || name == "Все")
+			QInputDialog::getText(this, TR("Inputs", "New tab"), TR("Inputs", "Name"), QLineEdit::Normal, QString(), &ok).trimmed();
+		if (!ok || name.isEmpty() || name == TR("Inputs", "All"))
 			return QString();
 		for (const Tab &t : tabList_)
 			if (t.name == name)
@@ -2000,13 +1999,13 @@ private:
 	void TabMenu(int index)
 	{
 		QMenu menu(this);
-		QAction *add = menu.addAction("Новая вкладка…");
+		QAction *add = menu.addAction(TR("Inputs", "New tab…"));
 		QAction *rename = nullptr, *color = nullptr, *remove = nullptr;
 		if (index > 0) {
 			menu.addSeparator();
-			rename = menu.addAction("Переименовать…");
-			color = menu.addAction("Цвет…");
-			remove = menu.addAction("Удалить вкладку (входы останутся)");
+			rename = menu.addAction(TR("Inputs", "Rename…"));
+			color = menu.addAction(TR("Inputs", "Colour…"));
+			remove = menu.addAction(TR("Inputs", "Delete the tab (the inputs stay)"));
 		}
 		QAction *chosen = menu.exec(QCursor::pos());
 		if (!chosen)
@@ -2021,9 +2020,9 @@ private:
 		if (chosen == rename) {
 			bool ok = false;
 			const QString name =
-				QInputDialog::getText(this, "Переименовать вкладку", "Название", QLineEdit::Normal, old, &ok)
+				QInputDialog::getText(this, TR("Inputs", "Rename the tab"), TR("Inputs", "Name"), QLineEdit::Normal, old, &ok)
 					.trimmed();
-			if (!ok || name.isEmpty() || name == "Все")
+			if (!ok || name.isEmpty() || name == TR("Inputs", "All"))
 				return;
 			tab.name = name;
 			for (Input &in : inputs_)
@@ -2031,7 +2030,7 @@ private:
 					in.tab = name;
 			select = name;
 		} else if (chosen == color) {
-			const QColor c = QColorDialog::getColor(tab.color, this, "Цвет вкладки");
+			const QColor c = QColorDialog::getColor(tab.color, this, TR("Inputs", "Tab colour"));
 			if (!c.isValid())
 				return;
 			tab.color = c;
@@ -2053,7 +2052,7 @@ private:
 		restoringTabs_ = true;
 		while (tabs_->count())
 			tabs_->removeTab(0);
-		tabs_->addTab("Все");
+		tabs_->addTab(TR("Inputs", "All"));
 		int sel = 0;
 		for (const Tab &t : tabList_) {
 			const int i = tabs_->addTab(t.name);
@@ -2081,7 +2080,7 @@ private:
 		for (const auto &v : arr)
 			tabList_.push_back({v.toObject()["name"].toString(), QColor(v.toObject()["color"].toString())});
 		restoringTabs_ = true;
-		tabs_->addTab("Все");
+		tabs_->addTab(TR("Inputs", "All"));
 		const QString current = proj::Store().value("inputs/currentTab").toString();
 		for (const Tab &t : tabList_) {
 			const int i = tabs_->addTab(t.name);

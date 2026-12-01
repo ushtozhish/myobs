@@ -3,6 +3,8 @@
 ;        /DVCMajor=14 /DVCMinor=44 /DVCBld=35211 installer.iss
 ; Program Files\MyOBS, Start menu shortcut, optional desktop shortcut, uninstaller,
 ; Microsoft Visual C++ 2015-2022 x64 runtime installed when missing or older, *.myobs opens in MyOBS.
+; Languages: English (default), Russian, Kazakh (ci/Kazakh.isl, unofficial, over Default.isl). A first
+; install also gives MyOBS the installer's language (Settings → Interface changes it later).
 
 #ifndef MyAppVersion
   #define MyAppVersion "0.1.0"
@@ -54,8 +56,20 @@ UninstallDisplayName=MyOBS {#MyAppVersion}
 VersionInfoVersion={#MyAppVersion}
 
 [Languages]
-Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+Name: "kazakh"; MessagesFile: "compiler:Default.isl,Kazakh.isl"
+
+[CustomMessages]
+english.ProjectFileType=MyOBS project
+russian.ProjectFileType=Проект MyOBS
+kazakh.ProjectFileType=MyOBS жобасы
+english.InstallingVCRedist=Installing Microsoft Visual C++ Runtime…
+russian.InstallingVCRedist=Установка Microsoft Visual C++ Runtime…
+kazakh.InstallingVCRedist=Microsoft Visual C++ Runtime орнатылуда…
+english.UiLanguage=en
+russian.UiLanguage=ru
+kazakh.UiLanguage=kk
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -78,13 +92,16 @@ Name: "{autodesktop}\MyOBS"; Filename: "{app}\{#MyAppExe}"; WorkingDir: "{app}\b
 [Registry]
 Root: HKA; Subkey: "Software\Classes\.myobs"; ValueType: string; ValueName: ""; ValueData: "MyOBS.Project"; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.myobs\OpenWithProgids"; ValueType: string; ValueName: "MyOBS.Project"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\MyOBS.Project"; ValueType: string; ValueName: ""; ValueData: "Проект MyOBS"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\MyOBS.Project"; ValueType: string; ValueName: ""; ValueData: "{cm:ProjectFileType}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\MyOBS.Project\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExe},0"
 Root: HKA; Subkey: "Software\Classes\MyOBS.Project\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExe}"" ""%1"""
 Root: HKA; Subkey: "Software\Classes\Applications\myobs.exe\SupportedTypes"; ValueType: string; ValueName: ".myobs"; ValueData: ""; Flags: uninsdeletekey
+; interface language of a first install = the installer's language (QSettings "ui/language"); a computer
+; that already has MyOBS settings keeps its own (Russian for the Russian-only versions)
+Root: HKCU; Subkey: "Software\MyOBS\MyOBS\ui"; ValueType: string; ValueName: "language"; ValueData: "{cm:UiLanguage}"; Check: FreshSettings
 
 [Run]
-Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Установка Microsoft Visual C++ Runtime…"; Check: VCRedistNeeded; Flags: waituntilterminated
+Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "{cm:InstallingVCRedist}"; Check: VCRedistNeeded; Flags: waituntilterminated
 Filename: "{app}\{#MyAppExe}"; Description: "{cm:LaunchProgram,MyOBS}"; WorkingDir: "{app}\bin\64bit"; Flags: nowait postinstall skipifsilent
 
 [Code]
@@ -99,6 +116,12 @@ begin
     RegQueryDWordValue(Root, RuntimeKey, 'Major', Major) and
     RegQueryDWordValue(Root, RuntimeKey, 'Minor', Minor) and
     RegQueryDWordValue(Root, RuntimeKey, 'Bld', Bld);
+end;
+
+{ no MyOBS settings on this computer yet (a first install) }
+function FreshSettings: Boolean;
+begin
+  Result := not RegKeyExists(HKCU, 'Software\MyOBS\MyOBS');
 end;
 
 { the bundled runtime is installed when none is there or the installed one is older }

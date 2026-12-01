@@ -4,6 +4,8 @@
  * «Экран: показать» switches a screen to an input. */
 #pragma once
 
+#include "i18n.hpp"
+
 #include <obs.hpp>
 
 #include "display.hpp"
@@ -117,15 +119,15 @@ public:
 			return false;
 		const QString id = screens[n - 1]->name();
 		const QString w = what.trimmed().toLower();
-		if (w == "off" || w == "0" || w == "выкл")
+		if (w == "off" || w == "0" || w == TR("Screens", "off") || w == QString::fromUtf8("выкл"))
 			Set(id, Kind::Off);
-		else if (w == "program" || w == "эфир")
+		else if (w == "program" || w == TR("Screens", "program") || w == QString::fromUtf8("эфир"))
 			Set(id, Kind::Program);
-		else if (w == "clean" || w == "programclean" || w == "чистый")
+		else if (w == "clean" || w == "programclean" || w == TR("Screens", "clean") || w == QString::fromUtf8("чистый"))
 			Set(id, Kind::ProgramClean);
 		else if (w == "preview")
 			Set(id, Kind::Preview);
-		else if (w == "multiview" || w == "мультивью")
+		else if (w == "multiview" || w == TR("Screens", "multiview") || w == QString::fromUtf8("мультивью"))
 			Set(id, Kind::Multiview);
 		else if (inputIndex >= 0 && sw_->InputScene(inputIndex))
 			Set(id, Kind::Input, inputIndex);
@@ -162,7 +164,7 @@ public:
 	void Dialog(QWidget *parent)
 	{
 		QDialog d(parent);
-		d.setWindowTitle("Экраны — вывод во весь экран");
+		d.setWindowTitle(TR("Screens", "Screens — full-screen outputs"));
 		auto *root = new QVBoxLayout(&d);
 		auto *grid = new QGridLayout();
 		root->addLayout(grid);
@@ -171,20 +173,20 @@ public:
 		QScreen *mine = parent && parent->window() ? parent->window()->screen() : nullptr;
 		for (int i = 0; i < screens.size(); i++) {
 			QScreen *sc = screens[i];
-			QString title = QString("Экран %1: %2 (%3×%4)")
+			QString title = TR("Screens", "Screen %1: %2 (%3×%4)")
 						.arg(i + 1)
 						.arg(sc->model().isEmpty() ? sc->name() : sc->model())
 						.arg((int)(sc->size().width() * sc->devicePixelRatio()))
 						.arg((int)(sc->size().height() * sc->devicePixelRatio()));
 			if (sc == mine)
-				title += "  — здесь окно MyOBS";
+				title += TR("Screens", "  — the MyOBS window is here");
 			grid->addWidget(new QLabel(title, &d), i, 0);
 			auto *combo = new QComboBox(&d);
-			combo->addItem("Выкл", "off");
-			combo->addItem("Program (эфир)", "program");
-			combo->addItem("Program без наложений", "programclean");
+			combo->addItem(TR("Screens", "Off"), "off");
+			combo->addItem(TR("Screens", "Program (on air)"), "program");
+			combo->addItem(TR("Screens", "Program without overlays"), "programclean");
 			combo->addItem("Preview", "preview");
-			combo->addItem("Мультивью (Program, Preview и все входы)", "multiview");
+			combo->addItem(TR("Screens", "Multiview (Program, Preview and all inputs)"), "multiview");
 			for (int k = 0; k < names.size(); k++)
 				combo->addItem(names[k], QString("input:%1").arg(k));
 			auto it = chosen_.find(sc->name());
@@ -198,8 +200,7 @@ public:
 			});
 			grid->addWidget(combo, i, 1);
 		}
-		auto *hint = new QLabel("Вход на экране работает независимо от эфира: клип играет, камера идёт. "
-					"Триггер «Экран: показать» переключает экран сам.",
+		auto *hint = new QLabel(TR("Screens", "An input on a screen runs independently of the program: the clip plays, the camera runs. The trigger «Screen: show» switches the screen by itself."),
 					&d);
 		hint->setWordWrap(true);
 		root->addWidget(hint);

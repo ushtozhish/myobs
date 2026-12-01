@@ -1,4 +1,5 @@
 #include "recorder.hpp"
+#include "messages.hpp"
 
 #include "encoders.hpp"
 
@@ -20,7 +21,7 @@ static const EncoderInfo kEncoders[] = {
 	{"obs_qsv11_v2", "Intel QSV H.264", "qsv"},
 	{"obs_qsv11_hevc", "Intel QSV HEVC (H.265)", "qsv"},
 	{"obs_qsv11_av1", "Intel QSV AV1", "qsv"},
-	{"obs_x264", "x264 H.264 (процессор)", "x264"},
+	{"obs_x264", QT_TRANSLATE_NOOP("Core", "x264 H.264 (CPU)"), "x264"},
 };
 
 const EncoderInfo *KnownEncoders(size_t &count)
@@ -45,25 +46,25 @@ bool EncoderRegistered(const char *encoderId)
 std::vector<std::pair<std::string, std::string>> EncoderPresets(const std::string &family)
 {
 	if (family == "nvenc")
-		return {{"p5", "P5 — медленнее (качество, по умолчанию)"},
-			{"p1", "P1 — самый быстрый"},
+		return {{"p5", QT_TRANSLATE_NOOP("Core", "P5 — slower (quality, default)")},
+			{"p1", QT_TRANSLATE_NOOP("Core", "P1 — fastest")},
 			{"p2", "P2"},
 			{"p3", "P3"},
-			{"p4", "P4 — средний"},
+			{"p4", QT_TRANSLATE_NOOP("Core", "P4 — medium")},
 			{"p6", "P6"},
-			{"p7", "P7 — самое высокое качество"}};
+			{"p7", QT_TRANSLATE_NOOP("Core", "P7 — highest quality")}};
 	if (family == "amf")
-		return {{"quality", "Качество (по умолчанию)"}, {"balanced", "Баланс"}, {"speed", "Скорость"}};
+		return {{"quality", QT_TRANSLATE_NOOP("Core", "Quality (default)")}, {"balanced", QT_TRANSLATE_NOOP("Core", "Balanced")}, {"speed", QT_TRANSLATE_NOOP("Core", "Speed")}};
 	if (family == "qsv")
-		return {{"TU4", "TU4 — баланс (по умолчанию)"},
-			{"TU1", "TU1 — самое высокое качество"},
+		return {{"TU4", QT_TRANSLATE_NOOP("Core", "TU4 — balanced (default)")},
+			{"TU1", QT_TRANSLATE_NOOP("Core", "TU1 — highest quality")},
 			{"TU2", "TU2"},
 			{"TU3", "TU3"},
 			{"TU5", "TU5"},
 			{"TU6", "TU6"},
-			{"TU7", "TU7 — самый быстрый"}};
+			{"TU7", QT_TRANSLATE_NOOP("Core", "TU7 — fastest")}};
 	if (family == "x264")
-		return {{"veryfast", "veryfast (по умолчанию)"}, {"ultrafast", "ultrafast"}, {"superfast", "superfast"},
+		return {{"veryfast", QT_TRANSLATE_NOOP("Core", "veryfast (default)")}, {"ultrafast", "ultrafast"}, {"superfast", "superfast"},
 			{"faster", "faster"},		  {"fast", "fast"},	      {"medium", "medium"},
 			{"slow", "slow"}};
 	return {};

@@ -8,6 +8,8 @@
  * Remote-control settings belong to the computer (QSettings "control/..."), not to the project. */
 #pragma once
 
+#include "i18n.hpp"
+
 #include <obs.hpp>
 #include <util/base.h>
 
@@ -111,7 +113,7 @@ public:
 				blog(LOG_INFO, "OSC: listening on UDP port %d", settings_.port);
 			else
 				blog(LOG_WARNING, "OSC: port %d: %s", settings_.port, server_.Error().c_str());
-			status_ = ok ? QString() : QString::fromStdString(server_.Error());
+			status_ = ok ? QString() : i18n::TrCore(server_.Error());
 		}
 		sent_ = {};
 		if (settings_.feedback && !settings_.feedbackHost.isEmpty())
@@ -186,45 +188,43 @@ public:
 	{
 		const OscSettings o = OscSettings::Load();
 		auto *v = new QVBoxLayout(this);
-		v->addWidget(Note("Каждое действие — команда: кнопки, горячие клавиши, триггеры и пульт по сети (OSC) "
-				  "вызывают одни и те же команды. OSC-адрес команды: /myobs/ + имя, например /myobs/fade 1500."));
+		v->addWidget(Note(TR("Control", "Every action is a command: buttons, hotkeys, triggers and a network controller (OSC) call the same commands. The OSC address of a command: /myobs/ + name, for example /myobs/fade 1500.")));
 
 		auto *f = new QFormLayout();
 		f->setRowWrapPolicy(QFormLayout::WrapLongRows);
 		f->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-		enabled_ = new QCheckBox("Принимать команды OSC по сети (UDP)", this);
+		enabled_ = new QCheckBox(TR("Control", "Accept OSC commands over the network (UDP)"), this);
 		enabled_->setChecked(o.enabled);
 		f->addRow(enabled_);
 		port_ = new QSpinBox(this);
 		port_->setRange(1, 65535);
 		port_->setValue(o.port);
-		f->addRow("Порт UDP", port_);
+		f->addRow(TR("Control", "UDP port"), port_);
 		status_ = Note("");
 		f->addRow(status_);
 
-		feedback_ = new QCheckBox("Отправлять состояние обратно (tally, запись)", this);
+		feedback_ = new QCheckBox(TR("Control", "Send the state back (tally, recording)"), this);
 		feedback_->setChecked(o.feedback);
 		f->addRow(feedback_);
 		host_ = new QLineEdit(o.feedbackHost, this);
-		host_->setPlaceholderText("IP-адрес пульта, например 192.168.1.20");
-		f->addRow("Адрес", host_);
+		host_->setPlaceholderText(TR("Control", "Controller IP address, for example 192.168.1.20"));
+		f->addRow(TR("Control", "Address"), host_);
 		feedbackPort_ = new QSpinBox(this);
 		feedbackPort_->setRange(1, 65535);
 		feedbackPort_->setValue(o.feedbackPort);
-		f->addRow("Порт", feedbackPort_);
-		f->addRow(Note("Отправляется: /myobs/tally/program n, /myobs/tally/preview n (номер входа, 0 — нет), "
-			       "/myobs/record/state 1|0 — при каждом изменении и раз в секунду."));
+		f->addRow(TR("Control", "Port"), feedbackPort_);
+		f->addRow(Note(TR("Control", "Sent: /myobs/tally/program n, /myobs/tally/preview n (input number, 0 — none), /myobs/record/state 1|0 — on every change and once a second.")));
 		v->addLayout(f);
 
 		/* try a command right here */
 		auto *tryRow = new QHBoxLayout();
 		tryLine_ = new QLineEdit(this);
-		tryLine_->setPlaceholderText("Команда, например: preview 2");
-		auto *run = new QPushButton("Выполнить", this);
+		tryLine_->setPlaceholderText(TR("Control", "Command, for example: preview 2"));
+		auto *run = new QPushButton(TR("Control", "Run"), this);
 		run->setAutoDefault(false);
 		tryRow->addWidget(tryLine_, 1);
 		tryRow->addWidget(run);
-		v->addWidget(new QLabel("Проверить команду:", this));
+		v->addWidget(new QLabel(TR("Control", "Try a command:"), this));
 		v->addLayout(tryRow);
 		tryResult_ = Note("");
 		v->addWidget(tryResult_);
@@ -233,9 +233,9 @@ public:
 			if (line.isEmpty())
 				return;
 			const bool ok = myobs::Commands().RunLine(line.toStdString());
-			tryResult_->setText(ok ? "Выполнено: " + line.toHtmlEscaped()
-					       : "Не выполнено: " + line.toHtmlEscaped() +
-							 " (нет такой команды, нет такого входа или команда ещё не подключена)");
+			tryResult_->setText(ok ? TR("Control", "Done: ") + line.toHtmlEscaped()
+					       : TR("Control", "Not done: ") + line.toHtmlEscaped() +
+							 TR("Control", " (no such command, no such input, or the command is not connected yet)"));
 		};
 		connect(run, &QPushButton::clicked, this, runIt);
 		connect(tryLine_, &QLineEdit::returnPressed, this, runIt);
@@ -245,17 +245,15 @@ public:
 		list->setWordWrap(true);
 		list->setTextFormat(Qt::RichText);
 		list->setTextInteractionFlags(Qt::TextSelectableByMouse);
-		QString html = "<p><b>Все команды</b> (вход — номер с 1 или имя в кавычках):</p>"
-			       "<table cellspacing='0' cellpadding='3'>";
+		QString html = TR("Control", "<p><b>All commands</b> (input — a number from 1 or a name in quotes):</p><table cellspacing='0' cellpadding='3'>");
 		for (const myobs::CommandDef &d : myobs::CommandCatalog()) {
 			const bool on = myobs::Commands().Has(d.name);
-			html += QString("<tr><td style='white-space:nowrap'><b>/myobs/%1</b> %2</td><td>%3%4<br>"
-					"<span style='color:#8a8f97'>пример: %5</span></td></tr>")
+			html += TR("Control", "<tr><td style='white-space:nowrap'><b>/myobs/%1</b> %2</td><td>%3%4<br><span style='color:#8a8f97'>example: %5</span></td></tr>")
 					.arg(QString::fromStdString(d.name).toHtmlEscaped(),
-					     QString::fromStdString(d.args).toHtmlEscaped(),
-					     QString::fromStdString(d.title).toHtmlEscaped(),
-					     on ? QString() : QString(" <span style='color:#f28c1e'>(ещё не подключена)</span>"),
-					     QString::fromStdString(d.example).toHtmlEscaped());
+					     i18n::TrCore(d.args, "Commands").toHtmlEscaped(),
+					     i18n::TrCore(d.title, "Commands").toHtmlEscaped(),
+					     on ? QString() : TR("Control", " <span style='color:#f28c1e'>(not connected yet)</span>"),
+					     i18n::TrCore(d.example, "Commands").toHtmlEscaped());
 		}
 		html += "</table>";
 		list->setText(html);
@@ -305,20 +303,20 @@ private:
 		QStringList ips;
 		for (const std::string &ip : myobs::LocalIPv4())
 			ips << QString::fromStdString(ip);
-		const QString where = ips.isEmpty() ? QString() : "IP этого компьютера: " + ips.join(", ") + ". ";
+		const QString where = ips.isEmpty() ? QString() : TR("Control", "IP of this computer: ") + ips.join(", ") + ". ";
 		if (!enabled_->isChecked())
-			status_->setText("OSC выключен. " + where);
+			status_->setText(TR("Control", "OSC is off. ") + where);
 		else if (Osc::Get().Running())
-			status_->setText(QString("Слушает UDP-порт %1. %2Принято сообщений: %3%4")
+			status_->setText(TR("Control", "Listening on UDP port %1. %2Messages received: %3%4")
 						 .arg(OscSettings::Load().port)
 						 .arg(where)
 						 .arg(Osc::Get().Received())
 						 .arg(Osc::Get().LastFrom().isEmpty()
 							      ? QString()
-							      : QString(", последнее от %1 (%2)")
+							      : TR("Control", ", the last from %1 (%2)")
 									.arg(Osc::Get().LastFrom(), Osc::Get().LastCommand())));
 		else
-			status_->setText("OSC не запущен: " + (Osc::Get().Error().isEmpty() ? QString("нажмите «Применить»")
+			status_->setText(TR("Control", "OSC not started: ") + (Osc::Get().Error().isEmpty() ? TR("Control", "press «Apply»")
 											 : Osc::Get().Error()) +
 					 ". " + where);
 	}

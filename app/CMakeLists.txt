@@ -1,5 +1,5 @@
 add_executable(myobs WIN32 main.cpp gpu.hpp display.hpp inputs.hpp thumbs.hpp demo.hpp props.hpp triggers_ui.hpp screens.hpp overlays_ui.hpp
-  appconfig.hpp settings.hpp streams.hpp audiowidgets.hpp mixer.hpp transitions_ui.hpp)
+  appconfig.hpp settings.hpp streams.hpp audiowidgets.hpp mixer.hpp transitions_ui.hpp i18n.hpp theme.hpp)
 target_link_libraries(myobs PRIVATE myobs-core OBS::libobs Qt6::Widgets Qt6::Network FFmpeg::avformat FFmpeg::avcodec FFmpeg::avutil)
 install(TARGETS myobs RUNTIME DESTINATION ${MYOBS_BIN_DIR})
 
@@ -10,3 +10,27 @@ if(NOT MYOBS_COMMIT)
                   OUTPUT_VARIABLE MYOBS_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 endif()
 target_compile_definitions(myobs PRIVATE MYOBS_VERSION="${PROJECT_VERSION}" MYOBS_COMMIT="${MYOBS_COMMIT}")
+
+# Interface languages: the texts are English in the code (TR(...) = QCoreApplication::translate); Russian
+# and Kazakh come from the Qt Linguist files translations/myobs_*.ts, compiled to .qm and built into the
+# program (resources :/i18n/). Update the .ts after changing texts: target update_translations (with Qt
+# Linguist tools), or lupdate with the same options by hand.
+set(MYOBS_TS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/translations/myobs_ru.ts ${CMAKE_CURRENT_SOURCE_DIR}/translations/myobs_kk.ts)
+file(GLOB MYOBS_TR_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/*.hpp ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
+     ${CMAKE_SOURCE_DIR}/core/*.hpp ${CMAKE_SOURCE_DIR}/core/*.cpp ${CMAKE_SOURCE_DIR}/plugins/*/*.cpp)
+find_package(Qt6 QUIET COMPONENTS LinguistTools)
+if(TARGET Qt6::lrelease)
+  qt_add_translations(myobs TS_FILES ${MYOBS_TS_FILES} SOURCES ${MYOBS_TR_SOURCES} RESOURCE_PREFIX "/i18n"
+                      LUPDATE_OPTIONS -tr-function-alias translate+=TR -locations none -no-obsolete)
+else()
+  # the engine's Qt build has no Linguist tools: lrelease of the same Qt version (ci/build-app.ps1)
+  find_program(MYOBS_LRELEASE NAMES lrelease lrelease-qt6 HINTS ENV MYOBS_LRELEASE_DIR REQUIRED)
+  set(MYOBS_QM_FILES)
+  foreach(ts ${MYOBS_TS_FILES})
+    get_filename_component(name ${ts} NAME_WE)
+    set(qm ${CMAKE_CURRENT_BINARY_DIR}/i18n/${name}.qm)
+    add_custom_command(OUTPUT ${qm} COMMAND ${MYOBS_LRELEASE} -silent ${ts} -qm ${qm} DEPENDS ${ts} VERBATIM)
+    list(APPEND MYOBS_QM_FILES ${qm})
+  endforeach()
+  qt_add_resources(myobs myobs_translations PREFIX "/i18n" BASE ${CMAKE_CURRENT_BINARY_DIR}/i18n FILES ${MYOBS_QM_FILES})
+endif()

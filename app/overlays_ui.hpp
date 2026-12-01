@@ -8,6 +8,8 @@
  * itself when a project opens. */
 #pragma once
 
+#include "i18n.hpp"
+
 #include "commands.hpp"
 #include "project.hpp"
 #include "switcher.hpp"
@@ -85,7 +87,7 @@ public:
 		auto *row = new QHBoxLayout(this);
 		row->setContentsMargins(0, 0, 0, 0);
 		row->setSpacing(4);
-		auto *title = new QLabel("Оверлеи", this);
+		auto *title = new QLabel(TR("Overlays", "Overlays"), this);
 		title->setObjectName("ovTitle");
 		row->addWidget(title);
 		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
@@ -107,14 +109,12 @@ public:
 		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
 			QPushButton *b = buttons_[ch];
 			const int input = sw_->OverlayInput(ch);
-			const QString full = input >= 0 ? QString::fromStdString(sw_->InputName(input)) : QString("пусто");
+			const QString full = input >= 0 ? QString::fromStdString(sw_->InputName(input)) : TR("Overlays", "empty");
 			/* long names: shortened in the middle, whole in the tooltip; the button grows with the text */
 			const QString shown = QString("%1 · %2").arg(ch + 1).arg(b->fontMetrics().elidedText(full, Qt::ElideMiddle, 150));
 			if (b->text() != shown)
 				b->setText(shown);
-			const QString tip = QString("Оверлей %1: %2\nПереход: %3 %4 мс\nКлик — показать / убрать. "
-						    "Правая кнопка — что показывать, переход.\n"
-						    "Вход в канал — кнопками 1–4 под картинкой плитки.")
+			const QString tip = TR("Overlays", "Overlay %1: %2\nTransition: %3 %4 ms\nClick — show / take off. Right click — what to show, transition.\nAn input goes into a channel with the buttons 1–4 under the tile picture.")
 						    .arg(ch + 1)
 						    .arg(full)
 						    .arg(TransitionName(sw_->OverlayTransitionOf(ch)))
@@ -131,10 +131,10 @@ private:
 	void Menu(int ch)
 	{
 		QMenu menu(this);
-		menu.addSection(QString("Оверлей %1").arg(ch + 1));
-		QAction *show = menu.addAction(sw_->OverlayOnAir(ch) ? "Убрать" : "Показать");
+		menu.addSection(TR("Overlays", "Overlay %1").arg(ch + 1));
+		QAction *show = menu.addAction(sw_->OverlayOnAir(ch) ? TR("Overlays", "Take off") : TR("Overlays", "Show"));
 		show->setEnabled(sw_->OverlayInput(ch) >= 0);
-		QMenu *content = menu.addMenu("Что показывать");
+		QMenu *content = menu.addMenu(TR("Overlays", "What to show"));
 		auto *cg = new QActionGroup(content);
 		const int current = sw_->OverlayInput(ch);
 		std::vector<std::pair<QAction *, int>> inputs;
@@ -145,27 +145,27 @@ private:
 			cg->addAction(a);
 			inputs.push_back({a, i});
 		}
-		QMenu *trMenu = menu.addMenu("Переход");
+		QMenu *trMenu = menu.addMenu(TR("Overlays", "Transition"));
 		auto *tg = new QActionGroup(trMenu);
 		std::vector<std::pair<QAction *, myobs::OverlayTransition>> trs;
 		for (auto t : {myobs::OverlayTransition::Cut, myobs::OverlayTransition::Fade, myobs::OverlayTransition::Slide}) {
-			QAction *a = trMenu->addAction(t == myobs::OverlayTransition::Cut	   ? "CUT — сразу"
-						       : t == myobs::OverlayTransition::Fade ? "FADE — растворение"
-											     : "SLIDE — выезд слева");
+			QAction *a = trMenu->addAction(t == myobs::OverlayTransition::Cut	   ? TR("Overlays", "CUT — at once")
+						       : t == myobs::OverlayTransition::Fade ? TR("Overlays", "FADE — dissolve")
+											     : TR("Overlays", "SLIDE — slide in from the left"));
 			a->setCheckable(true);
 			a->setChecked(sw_->OverlayTransitionOf(ch) == t);
 			tg->addAction(a);
 			trs.push_back({a, t});
 		}
-		QMenu *msMenu = menu.addMenu(QString("Длительность: %1 мс").arg(sw_->OverlayMs(ch)));
+		QMenu *msMenu = menu.addMenu(TR("Overlays", "Duration: %1 ms").arg(sw_->OverlayMs(ch)));
 		std::vector<std::pair<QAction *, int>> lengths;
 		for (int ms : {250, 500, 750, 1000, 1500, 2000}) {
-			QAction *a = msMenu->addAction(QString("%1 мс").arg(ms));
+			QAction *a = msMenu->addAction(TR("Overlays", "%1 ms").arg(ms));
 			a->setCheckable(true);
 			a->setChecked((int)sw_->OverlayMs(ch) == ms);
 			lengths.push_back({a, ms});
 		}
-		QAction *other = msMenu->addAction("Другая…");
+		QAction *other = msMenu->addAction(TR("Overlays", "Other…"));
 		QAction *chosen = menu.exec(QCursor::pos());
 		if (!chosen)
 			return;
@@ -188,7 +188,7 @@ private:
 				ms = v;
 		if (chosen == other) {
 			bool ok = false;
-			const int v = QInputDialog::getInt(this, "Оверлей", "Длительность перехода, мс:", ms, 1, 60000, 50, &ok);
+			const int v = QInputDialog::getInt(this, TR("Overlays", "Overlay"), TR("Overlays", "Transition duration, ms:"), ms, 1, 60000, 50, &ok);
 			if (!ok)
 				return;
 			ms = v;

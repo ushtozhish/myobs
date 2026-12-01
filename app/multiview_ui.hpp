@@ -6,6 +6,8 @@
  * of the thumbnails and no input is drawn twice. */
 #pragma once
 
+#include "i18n.hpp"
+
 #include <obs.hpp>
 
 #include "display.hpp"
@@ -159,11 +161,11 @@ public:
 	{
 		setAttribute(Qt::WA_DeleteOnClose);
 		setProperty("myobsHotkeys", true); /* the switcher's hot keys work here too (a monitor of the show) */
-		setWindowTitle("MyOBS — Мультивью");
+		setWindowTitle(TR("Multiview", "MyOBS — Multiview"));
 		setStyleSheet("background: #0b0c0e; color: #c9ccd1;");
 		auto *l = new QVBoxLayout(this);
 		l->setContentsMargins(4, 4, 4, 4);
-		title_ = new QLabel("Мультивью  ·  двойной клик — во весь экран, Esc — обратно", this);
+		title_ = new QLabel(TR("Multiview", "Multiview  ·  double click — full screen, Esc — back"), this);
 		title_->setWordWrap(true);
 		auto *frame = new QFrame(this);
 		auto *fl = new QVBoxLayout(frame);

@@ -1,4 +1,5 @@
 #include "streamer.hpp"
+#include "messages.hpp"
 
 #include <util/platform.h>
 #include <util/threading.h>
@@ -24,13 +25,13 @@ const char *StreamStateText(StreamState s)
 {
 	switch (s) {
 	case StreamState::Off:
-		return "выключено";
+		return QT_TRANSLATE_NOOP("Core", "off");
 	case StreamState::Connecting:
-		return "подключение…";
+		return QT_TRANSLATE_NOOP("Core", "connecting…");
 	case StreamState::Live:
-		return "в эфире";
+		return QT_TRANSLATE_NOOP("Core", "live");
 	case StreamState::Waiting:
-		return "переподключение";
+		return QT_TRANSLATE_NOOP("Core", "reconnecting");
 	}
 	return "";
 }
@@ -40,31 +41,31 @@ static std::string StopText(int code, const char *last)
 	std::string t;
 	switch (code) {
 	case OBS_OUTPUT_BAD_PATH:
-		t = "неверный адрес сервера";
+		t = QT_TRANSLATE_NOOP("Core", "invalid server address");
 		break;
 	case OBS_OUTPUT_CONNECT_FAILED:
-		t = "не удалось подключиться к серверу";
+		t = QT_TRANSLATE_NOOP("Core", "could not connect to the server");
 		break;
 	case OBS_OUTPUT_INVALID_STREAM:
-		t = "сервер не принял ключ трансляции";
+		t = QT_TRANSLATE_NOOP("Core", "the server did not accept the stream key");
 		break;
 	case OBS_OUTPUT_DISCONNECTED:
-		t = "связь с сервером прервалась";
+		t = QT_TRANSLATE_NOOP("Core", "the connection to the server was lost");
 		break;
 	case OBS_OUTPUT_UNSUPPORTED:
-		t = "кодек не поддерживается этим выходом";
+		t = QT_TRANSLATE_NOOP("Core", "the codec is not supported by this output");
 		break;
 	case OBS_OUTPUT_NO_SPACE:
-		t = "нет места";
+		t = QT_TRANSLATE_NOOP("Core", "no disk space");
 		break;
 	case OBS_OUTPUT_ENCODE_ERROR:
-		t = "ошибка кодера";
+		t = QT_TRANSLATE_NOOP("Core", "encoder error");
 		break;
 	case OBS_OUTPUT_SUCCESS:
-		t = "сервер закрыл соединение";
+		t = QT_TRANSLATE_NOOP("Core", "the server closed the connection");
 		break;
 	default:
-		t = "ошибка выхода (" + std::to_string(code) + ")";
+		t = Fill(kMsgOutputError, std::to_string(code));
 	}
 	if (last && *last)
 		t += ": " + std::string(last);
@@ -144,7 +145,7 @@ bool Streamer::Start(const StreamTarget &t)
 	std::lock_guard<std::mutex> lock(mutex_);
 	error_.clear();
 	if (t.server.empty()) {
-		error_ = "нет адреса сервера";
+		error_ = QT_TRANSLATE_NOOP("Core", "no server address");
 		return false;
 	}
 	for (auto &p : platforms_)
@@ -161,13 +162,13 @@ bool Streamer::Start(const StreamTarget &t)
 	p->video = AcquireVideoEncoder(vp, ("MyOBS stream video " + t.name).c_str(), &used, &p->sharedVideo);
 	p->encoderId = used.id;
 	if (!p->video) {
-		error_ = "видеокодер " + used.id + " недоступен";
+		error_ = Fill(kMsgEncoderUnavailable, used.id);
 		Release(*p);
 		return false;
 	}
 	p->audio = AcquireAudioEncoder(t.audioBus, settings_.audioKbps, ts, ("MyOBS stream audio " + t.name).c_str());
 	if (!p->audio) {
-		error_ = "кодер звука AAC недоступен";
+		error_ = QT_TRANSLATE_NOOP("Core", "the AAC audio encoder is unavailable");
 		Release(*p);
 		return false;
 	}
@@ -179,14 +180,14 @@ bool Streamer::Start(const StreamTarget &t)
 	p->service = obs_service_create("rtmp_custom", ("MyOBS service " + t.name).c_str(), ss, nullptr);
 	obs_data_release(ss);
 	if (!p->service) {
-		error_ = "сервис rtmp_custom недоступен (модуль rtmp-services)";
+		error_ = QT_TRANSLATE_NOOP("Core", "the rtmp_custom service is unavailable (rtmp-services module)");
 		Release(*p);
 		return false;
 	}
 	const char *type = ts ? "ffmpeg_mpegts_muxer" : "rtmp_output";
 	p->output = obs_output_create(type, ("MyOBS stream " + t.name).c_str(), nullptr, nullptr);
 	if (!p->output) {
-		error_ = std::string("выход ") + type + " недоступен";
+		error_ = Fill(kMsgOutputUnavailable, type);
 		Release(*p);
 		return false;
 	}
@@ -218,7 +219,7 @@ void Streamer::Connect(Platform &p)
 	if (!obs_output_start(p.output)) {
 		p.stopped = false;
 		const char *e = obs_output_get_last_error(p.output);
-		p.error = "не запустился выход" + std::string(e && *e ? std::string(": ") + e : "");
+		p.error = e && *e ? Fill(kMsgOutputNotStarted, e) : std::string(QT_TRANSLATE_NOOP("Core", "the output did not start"));
 		p.reconnects++;
 		const double delay =
 			std::min<double>(retryMaxMs_, retryFirstMs_ * std::pow(retryFactor_, std::max(0, p.reconnects - 1)));

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - 'README.md'
+      - 'README*.md'
       - 'docs/**'
   workflow_dispatch:
 
@@ -64,7 +64,14 @@ jobs:
           # the same program in a 9:16 project (portrait 1080x1920): v*_9x16.png
           $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$out`"", '--demo-vertical' -WorkingDirectory (Split-Path $exe) -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host 'vertical demo timed out' }
-          Get-ChildItem $out -ErrorAction SilentlyContinue | Format-Table Name, Length
+          # the same show in English and in Kazakh (texts of other lengths): en/*.png, kk/*.png
+          foreach ($lang in 'en', 'kk') {
+            $dir = Join-Path $out $lang
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$dir`"", '--lang', $lang -WorkingDirectory (Split-Path $exe) -PassThru
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "$lang demo timed out" }
+          }
+          Get-ChildItem $out -Recurse -Filter *.png -ErrorAction SilentlyContinue | Format-Table FullName, Length
           $log = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
           if ($log) { Get-Content $log.FullName | Select-Object -Last 40 }
 
@@ -88,7 +95,7 @@ jobs:
           git init -q -b screenshots
           git config user.name 'myobs-ci'
           git config user.email 'myobs-ci@users.noreply.github.com'
-          git add *.png
+          git add -A
           git commit -q -m "Screenshots of ${{ github.sha }}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots
 
@@ -97,7 +104,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
-          path: screenshots/*.png
+          path: screenshots/
           retention-days: 7
           if-no-files-found: ignore
 
@@ -115,7 +122,20 @@ jobs:
           if (-not (Test-Path MyOBS-Setup.zip)) { throw 'no installer: not publishing' }
           $files = @('MyOBS-test-build.zip', 'MyOBS-Setup.zip')
           gh release delete test-build --yes --cleanup-tag 2>$null
-          gh release create test-build @files --prerelease --target ${{ github.sha }} --title "MyOBS 0.9 (бета) — тестовая сборка" --notes "Тестовая сборка с коммита ${{ github.sha }}. Установка: MyOBS-Setup.zip — распаковать и запустить MyOBS-Setup.exe (ярлык в меню «Пуск», удаление через «Приложения»). Без установки: MyOBS-test-build.zip — распаковать, запустить bin/64bit/myobs.exe."
+          $notes = @"
+          **English** — test build from commit ${{ github.sha }}.
+          Install: MyOBS-Setup.zip — unpack and run MyOBS-Setup.exe (Start menu shortcut, uninstall in «Apps»). Without installing: MyOBS-test-build.zip — unpack, run bin/64bit/myobs.exe.
+          Interface: English, Russian, Kazakh (Settings → Interface).
+
+          **Русский** — тестовая сборка с коммита ${{ github.sha }}.
+          Установка: MyOBS-Setup.zip — распаковать и запустить MyOBS-Setup.exe (ярлык в меню «Пуск», удаление через «Приложения»). Без установки: MyOBS-test-build.zip — распаковать, запустить bin/64bit/myobs.exe.
+          Интерфейс: английский, русский, казахский (Настройки → Интерфейс).
+
+          **Қазақша** — ${{ github.sha }} коммитінен тестілік құрастыру.
+          Орнату: MyOBS-Setup.zip — ашып, MyOBS-Setup.exe іске қосыңыз («Бастау» мәзірінде белгіше, жою — «Қолданбалар» арқылы). Орнатусыз: MyOBS-test-build.zip — ашып, bin/64bit/myobs.exe іске қосыңыз.
+          Интерфейс: ағылшын, орыс, қазақ тілдері (Баптаулар → Интерфейс).
+          "@
+          gh release create test-build @files --prerelease --target ${{ github.sha }} --title "MyOBS 0.9 (beta) — test build / тестовая сборка / тестілік құрастыру" --notes $notes
 
       - name: Upload MyOBS
         if: always()

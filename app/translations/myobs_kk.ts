@@ -1,0 +1,3341 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="kk_KZ" sourcelanguage="en">
+<context>
+    <name>Analytics</name>
+    <message>
+        <source>Analytics — MyOBS</source>
+        <translation>Аналитика — MyOBS</translation>
+    </message>
+    <message>
+        <source>What</source>
+        <translation>Не</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <source>Frames</source>
+        <translation>Кадрлар</translation>
+    </message>
+    <message>
+        <source>Dropped</source>
+        <translation>Өткізілді</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Толығырақ</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Көшіру</translation>
+    </message>
+    <message>
+        <source>The whole table as text — paste it into a message to support</source>
+        <translation>Бүкіл кесте мәтін түрінде — қолдау қызметіне хатқа қойыңыз</translation>
+    </message>
+    <message>
+        <source>Copied to the clipboard.</source>
+        <translation>Алмасу буферіне көшірілді.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Жабу</translation>
+    </message>
+    <message>
+        <source>Engine and computer</source>
+        <translation>Қозғалтқыш және компьютер</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>Процессор</translation>
+    </message>
+    <message>
+        <source>GPU: </source>
+        <translation>Бейнекарта: </translation>
+    </message>
+    <message>
+        <source>video encoder (NVENC/AMF/QSV): </source>
+        <translation>бейнекодер (NVENC/AMF/QSV): </translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation>Жад</translation>
+    </message>
+    <message>
+        <source>MyOBS %1 GB</source>
+        <translation>MyOBS %1 ГБ</translation>
+    </message>
+    <message>
+        <source>computer: %1 of %2 GB in use</source>
+        <translation>компьютер: %2 ГБ-тың %1 ГБ бос емес</translation>
+    </message>
+    <message>
+        <source>Program render</source>
+        <translation>Эфир рендері</translation>
+    </message>
+    <message>
+        <source>%1 / %2 ms</source>
+        <translation>%1 / %2 мс</translation>
+    </message>
+    <message>
+        <source>%1×%2, %3 fps; GPU frame time against the frame budget; dropped = the frame was late</source>
+        <translation>%1×%2, %3 кадр/с; ГП-дағы кадр уақыты кадр бюджетімен салыстырғанда; өткізу = кадр үлгермеді</translation>
+    </message>
+    <message>
+        <source>Encoding (frames handed to encoders)</source>
+        <translation>Кодтау (кадрларды кодерлерге беру)</translation>
+    </message>
+    <message>
+        <source>frames dropped</source>
+        <translation>өткізулер бар</translation>
+    </message>
+    <message>
+        <source>no drops</source>
+        <translation>өткізусіз</translation>
+    </message>
+    <message>
+        <source>frames the encoder could not take in time (encoder overload)</source>
+        <translation>кодер уақытында алып үлгермеген кадрлар (кодердің шамадан тыс жүктелуі)</translation>
+    </message>
+    <message>
+        <source>Multiview</source>
+        <translation>Мультивью</translation>
+    </message>
+    <message>
+        <source>shown</source>
+        <translation>көрсетілуде</translation>
+    </message>
+    <message>
+        <source>not shown</source>
+        <translation>көрсетілмейді</translation>
+    </message>
+    <message>
+        <source>%1×%2, %3 fps, composed in %4 ms; low priority: the program goes first, drops are given to the program</source>
+        <translation>%1×%2, %3 кадр/с, жинау %4 мс; төмен басымдық: алдымен эфир, өткізулер эфирге берілген</translation>
+    </message>
+    <message>
+        <source>not drawn, no GPU load</source>
+        <translation>салынбайды және ГП-ны жүктемейді</translation>
+    </message>
+    <message>
+        <source>Outputs</source>
+        <translation>Шығыстар</translation>
+    </message>
+    <message>
+        <source>Recording</source>
+        <translation>Жазу</translation>
+    </message>
+    <message>
+        <source>running</source>
+        <translation>жүріп жатыр</translation>
+    </message>
+    <message>
+        <source>encoder %1%2, encoding %3 fps, %4 MB written</source>
+        <translation>кодер %1%2, %3 кадр/с кодтайды, %4 МБ жазылды</translation>
+    </message>
+    <message>
+        <source> (shared with the stream)</source>
+        <translation> (стриммен ортақ)</translation>
+    </message>
+    <message>
+        <source>not recording</source>
+        <translation>жазылмайды</translation>
+    </message>
+    <message>
+        <source>last error: </source>
+        <translation>соңғы қате: </translation>
+    </message>
+    <message>
+        <source>Stream</source>
+        <translation>Стрим</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>өшірулі</translation>
+    </message>
+    <message>
+        <source> in %1 s</source>
+        <translation> %1 с кейін</translation>
+    </message>
+    <message>
+        <source> (%1 attempts)</source>
+        <translation> (%1 әрекет)</translation>
+    </message>
+    <message>
+        <source>%1 kbps, network congestion %2%, live for %3 min; </source>
+        <translation>%1 кбит/с, желі жүктемесі %2%, эфирде %3 мин; </translation>
+    </message>
+    <message>
+        <source>encoder </source>
+        <translation>кодер </translation>
+    </message>
+    <message>
+        <source> (shared)</source>
+        <translation> (ортақ)</translation>
+    </message>
+    <message>
+        <source>; error: </source>
+        <translation>; қате: </translation>
+    </message>
+    <message>
+        <source>Stream: </source>
+        <translation>Стрим: </translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>Кірістер</translation>
+    </message>
+    <message>
+        <source>ON AIR</source>
+        <translation>ЭФИРДЕ</translation>
+    </message>
+    <message>
+        <source>, running</source>
+        <translation>, жұмыс істеп тұр</translation>
+    </message>
+    <message>
+        <source>running (screen)</source>
+        <translation>жұмыс істеп тұр (экран)</translation>
+    </message>
+    <message>
+        <source>%1 fps</source>
+        <translation>%1 кадр/с</translation>
+    </message>
+    <message>
+        <source>longest gap between frames %1 ms</source>
+        <translation>кадрлар арасындағы ең ұзақ үзіліс %1 мс</translation>
+    </message>
+    <message>
+        <source>decoder: </source>
+        <translation>декодер: </translation>
+    </message>
+    <message>
+        <source>receiver not started</source>
+        <translation>қабылдағыш іске қосылмаған</translation>
+    </message>
+    <message>
+        <source>no connection to the call server</source>
+        <translation>қоңырау серверімен байланыс жоқ</translation>
+    </message>
+    <message>
+        <source>guest connected</source>
+        <translation>қонақ байланыста</translation>
+    </message>
+    <message>
+        <source>waiting for the guest</source>
+        <translation>қонақты күтудеміз</translation>
+    </message>
+    <message>
+        <source>call: </source>
+        <translation>қоңырау: </translation>
+    </message>
+    <message>
+        <source>from the guest: %1 video frames, %2 audio frames</source>
+        <translation>қонақтан: %1 бейне кадр, %2 дыбыс кадры</translation>
+    </message>
+    <message>
+        <source>last step: </source>
+        <translation>соңғы қадам: </translation>
+    </message>
+    <message>
+        <source>MyOBS — analytics, %1
+</source>
+        <translation>MyOBS — аналитика, %1
+</translation>
+    </message>
+</context>
+<context>
+    <name>Calls</name>
+    <message>
+        <source>call module not loaded</source>
+        <translation>қоңырау модулі жүктелмеген</translation>
+    </message>
+    <message>
+        <source>not started</source>
+        <translation>іске қосылмаған</translation>
+    </message>
+    <message>
+        <source>no connection to the server</source>
+        <translation>сервермен байланыс жоқ</translation>
+    </message>
+    <message>
+        <source>waiting for the guest</source>
+        <translation>қонақты күтудеміз</translation>
+    </message>
+    <message>
+        <source>guest is connecting</source>
+        <translation>қонақ қосылуда</translation>
+    </message>
+    <message>
+        <source>guest connected</source>
+        <translation>қонақ байланыста</translation>
+    </message>
+    <message>
+        <source> · return feed</source>
+        <translation> · қайтару</translation>
+    </message>
+    <message>
+        <source> · return feed: error</source>
+        <translation> · қайтару: қате</translation>
+    </message>
+    <message>
+        <source>Call %1
+%2
+Video frames: %3 (%4×%5), audio: %6
+Return feed to the guest: %7</source>
+        <translation>Қоңырау %1
+%2
+Бейне кадрлары: %3 (%4×%5), дыбыс: %6
+Қонаққа қайтару: %7</translation>
+    </message>
+    <message>
+        <source>running</source>
+        <translation>жүріп жатыр</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>өшірулі</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Guest link&lt;/b&gt; — send it to the guest (messenger, e-mail). The guest opens it on a phone or computer (Chrome, Safari, Edge), allows the camera and microphone and presses the start button — and appears in this input right away.</source>
+        <translation>&lt;b&gt;Қонаққа сілтеме&lt;/b&gt; — оны қонаққа жіберіңіз (мессенджер, пошта). Қонақ оны телефонда немесе компьютерде (Chrome, Safari, Edge) ашады, камера мен микрофонға рұқсат беріп, бастау түймесін басады — және бірден осы кірісте пайда болады.</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Көшіру</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Көшірілді</translation>
+    </message>
+    <message>
+        <source>Enter the Stream ID below</source>
+        <translation>Төменде Stream ID көрсетіңіз</translation>
+    </message>
+    <message>
+        <source>State: &lt;span style=&apos;color:%1&apos;&gt;&lt;b&gt;%2&lt;/b&gt;&lt;/span&gt;</source>
+        <translation>Күйі: &lt;span style=&apos;color:%1&apos;&gt;&lt;b&gt;%2&lt;/b&gt;&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Room ducking — %1</source>
+        <translation>Залды бәсеңдету — %1</translation>
+    </message>
+    <message>
+        <source>When the guest talks (their level is above the threshold), the chosen inputs and buses smoothly go down by the set depth and come back when the guest is silent.</source>
+        <translation>Қонақ сөйлегенде (деңгейі шектен жоғары), таңдалған кірістер мен шиналар берілген тереңдікке біртіндеп төмендейді де, қонақ үндемей қалғанда қайта көтеріледі.</translation>
+    </message>
+    <message>
+        <source>Enable ducking</source>
+        <translation>Бәсеңдетуді қосу</translation>
+    </message>
+    <message>
+        <source> dB</source>
+        <translation> дБ</translation>
+    </message>
+    <message>
+        <source>Threshold (guest talks)</source>
+        <translation>Шек (қонақ сөйлейді)</translation>
+    </message>
+    <message>
+        <source>Depth</source>
+        <translation>Тереңдік</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>Attack (down)</source>
+        <translation>Шабуыл (төмен)</translation>
+    </message>
+    <message>
+        <source>Hold</source>
+        <translation>Ұстау</translation>
+    </message>
+    <message>
+        <source>Release (up)</source>
+        <translation>Қайту (жоғары)</translation>
+    </message>
+    <message>
+        <source>Inputs to duck</source>
+        <translation>Қай кірістерді бәсеңдету</translation>
+    </message>
+    <message>
+        <source>no inputs with sound</source>
+        <translation>дыбысы бар кірістер жоқ</translation>
+    </message>
+    <message>
+        <source>Buses to duck (everything on the bus except the guests)</source>
+        <translation>Қай шиналарды бәсеңдету (шинадағы қонақтардан басқасының бәрі)</translation>
+    </message>
+    <message>
+        <source>Master</source>
+        <translation>Мастер</translation>
+    </message>
+    <message>
+        <source>Bus </source>
+        <translation>Шина </translation>
+    </message>
+    <message>
+        <source>guest now: %1 dB%2</source>
+        <translation>қонақ қазір: %1 дБ%2</translation>
+    </message>
+    <message>
+        <source> — talking</source>
+        <translation> — сөйлеп тұр</translation>
+    </message>
+    <message>
+        <source>guest now: silence</source>
+        <translation>қонақ қазір: тыныштық</translation>
+    </message>
+    <message>
+        <source>Return feed to the guest — %1</source>
+        <translation>Қонаққа қайтару — %1</translation>
+    </message>
+    <message>
+        <source>The guest hears the chosen bus (mix-minus: the bus without the guest — the call input is taken off it automatically) and, if needed, sees the program picture. A bus can also be sent to a call from the mixer (bus destination → a call / all calls).</source>
+        <translation>Қонақ таңдалған шинаны естиді (микс-минус: шина қонақтың өзінсіз — қоңырау кірісі одан автоматты түрде алынады) және қажет болса, бағдарлама суретін көреді. Шинаны қоңырауға микшерден де жіберуге болады (шина бағыты → қоңырау / барлық қоңыраулар).</translation>
+    </message>
+    <message>
+        <source>Sound to the guest</source>
+        <translation>Қонаққа дыбыс</translation>
+    </message>
+    <message>
+        <source>No return feed</source>
+        <translation>Қайтарусыз</translation>
+    </message>
+    <message>
+        <source>Master (the whole program)</source>
+        <translation>Мастер (бүкіл эфир)</translation>
+    </message>
+    <message>
+        <source>The mixer has a bus sent to «All calls» — it goes to this guest too.</source>
+        <translation>Микшерде «Барлық қоңыраулар» бағыты бар шина бар — ол да осы қонаққа барады.</translation>
+    </message>
+    <message>
+        <source>Program picture to the guest (video return)</source>
+        <translation>Бағдарлама суреті қонаққа (бейне қайтару)</translation>
+    </message>
+    <message>
+        <source>Video return changes the guest link: after «OK» send the new link to the guest.</source>
+        <translation>Бейне қайтару қонақ сілтемесін өзгертеді: «OK» басқаннан кейін қонаққа жаңа сілтеме жіберіңіз.</translation>
+    </message>
+    <message>
+        <source>Guest link (already includes the return feed):</source>
+        <translation>Қонақ сілтемесі (қайтаруды ескереді):</translation>
+    </message>
+    <message>
+        <source>The guest sees</source>
+        <translation>Қонақ көреді</translation>
+    </message>
+    <message>
+        <source>Program</source>
+        <translation>Program</translation>
+    </message>
+    <message>
+        <source>Program without overlays</source>
+        <translation>Оверлейсіз Program</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Preview</translation>
+    </message>
+    <message>
+        <source>Multiview</source>
+        <translation>Мультивью</translation>
+    </message>
+    <message>
+        <source>Input: %1</source>
+        <translation>Кіріс: %1</translation>
+    </message>
+    <message>
+        <source>Nothing (black)</source>
+        <translation>Ештеңе (қара)</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>CUT: Preview to air</source>
+        <translation>CUT: Preview эфирге</translation>
+    </message>
+    <message>
+        <source>[ms]</source>
+        <translation>[мс]</translation>
+    </message>
+    <message>
+        <source>FADE: Preview to air with a transition (no number — the duration from the window)</source>
+        <translation>FADE: Preview эфирге ауысумен (сансыз — ұзақтық терезеден)</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt;</source>
+        <translation>&lt;кіріс&gt;</translation>
+    </message>
+    <message>
+        <source>Input to Preview (a number from 1 or a name)</source>
+        <translation>Кіріс Preview-ге (1-ден бастап нөмір немесе атауы)</translation>
+    </message>
+    <message>
+        <source>Input straight to air (CUT)</source>
+        <translation>Кіріс бірден эфирге (CUT)</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; [ms]</source>
+        <translation>&lt;кіріс&gt; [мс]</translation>
+    </message>
+    <message>
+        <source>Input to air with a FADE transition</source>
+        <translation>Кіріс эфирге FADE ауысуымен</translation>
+    </message>
+    <message>
+        <source>Recording: start</source>
+        <translation>Жазу: бастау</translation>
+    </message>
+    <message>
+        <source>Recording: stop</source>
+        <translation>Жазу: тоқтату</translation>
+    </message>
+    <message>
+        <source>Recording: start / stop</source>
+        <translation>Жазу: бастау / тоқтату</translation>
+    </message>
+    <message>
+        <source>[platform]</source>
+        <translation>[платформа]</translation>
+    </message>
+    <message>
+        <source>Stream: start (all platforms or one)</source>
+        <translation>Стрим: бастау (барлық платформалар немесе біреуі)</translation>
+    </message>
+    <message>
+        <source>Stream: stop (all platforms or one)</source>
+        <translation>Стрим: тоқтату (барлық платформалар немесе біреуі)</translation>
+    </message>
+    <message>
+        <source>Stream: start / stop</source>
+        <translation>Стрим: бастау / тоқтату</translation>
+    </message>
+    <message>
+        <source>&lt;channel 1–4&gt; show|hide|toggle [input] | input &lt;input&gt; | transition cut|fade|slide [ms]</source>
+        <translation>&lt;арна 1–4&gt; show|hide|toggle [кіріс] | input &lt;кіріс&gt; | transition cut|fade|slide [мс]</translation>
+    </message>
+    <message>
+        <source>Overlay: show / take off / which input / transition</source>
+        <translation>Оверлей: көрсету / алып тастау / қай кіріс / ауысу</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; [1|0]</source>
+        <translation>&lt;кіріс&gt; [1|0]</translation>
+    </message>
+    <message>
+        <source>Separate recording of an input (● REC on the tile): start / stop</source>
+        <translation>Кірісті жеке жазу (тақтайшадағы ● REC): бастау / тоқтату</translation>
+    </message>
+    <message>
+        <source>&lt;screen&gt; off|program|clean|preview|&lt;input&gt;</source>
+        <translation>&lt;экран&gt; off|program|clean|preview|&lt;кіріс&gt;</translation>
+    </message>
+    <message>
+        <source>What a screen shows (screen number from 1)</source>
+        <translation>Экран не көрсетеді (экран нөмірі 1-ден)</translation>
+    </message>
+    <message>
+        <source>Turn off all screens</source>
+        <translation>Барлық экрандарды өшіру</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;dB&gt; [over s]</source>
+        <translation>&lt;кіріс&gt; &lt;дБ&gt; [с ішінде]</translation>
+    </message>
+    <message>
+        <source>Input volume in dB (fader), smoothly over N seconds</source>
+        <translation>Кіріс дыбыс деңгейі дБ-мен (фейдер), N секунд ішінде біртіндеп</translation>
+    </message>
+    <message>
+        <source>volume &quot;Microphone&quot; -6 2</source>
+        <translation>volume &quot;Микрофон&quot; -6 2</translation>
+    </message>
+    <message>
+        <source>Mute / unmute an input (no number — toggle)</source>
+        <translation>Кіріс дыбысын өшіру / қосу (сансыз — ауыстыру)</translation>
+    </message>
+    <message>
+        <source>&lt;M|A|B…|number 0–5&gt; &lt;dB&gt; [over s]</source>
+        <translation>&lt;M|A|B…|нөмір 0–5&gt; &lt;дБ&gt; [с ішінде]</translation>
+    </message>
+    <message>
+        <source>Bus volume (M or 0 — Master stream), smoothly over N seconds</source>
+        <translation>Шина деңгейі (M немесе 0 — Мастер-стрим), N секунд ішінде біртіндеп</translation>
+    </message>
+    <message>
+        <source>&lt;M|A|B…|number 0–5&gt; [1|0]</source>
+        <translation>&lt;M|A|B…|нөмір 0–5&gt; [1|0]</translation>
+    </message>
+    <message>
+        <source>Mute / unmute a bus (no number — toggle)</source>
+        <translation>Шинаны өшіру / қосу (сансыз — ауыстыру)</translation>
+    </message>
+    <message>
+        <source>Input PFL: pre-fade listen on the monitoring device (no number — toggle)</source>
+        <translation>Кіріс PFL: тыңдау құрылғысында фейдерге дейін тыңдау (сансыз — ауыстыру)</translation>
+    </message>
+    <message>
+        <source>pfl &quot;Microphone 1&quot; 1</source>
+        <translation>pfl &quot;Микрофон 1&quot; 1</translation>
+    </message>
+    <message>
+        <source>Turn PFL off on all inputs</source>
+        <translation>Барлық кірістерде PFL өшіру</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;M|A|B…&gt; [1|0]</source>
+        <translation>&lt;кіріс&gt; &lt;M|A|B…&gt; [1|0]</translation>
+    </message>
+    <message>
+        <source>Send the input sound to a bus / take it off the bus (buttons M A B on the tile)</source>
+        <translation>Кіріс дыбысын шинаға жіберу / шинадан алу (тақтайшадағы M A B түймелері)</translation>
+    </message>
+    <message>
+        <source>Input AFV: sound only while the input is on air (no number — toggle)</source>
+        <translation>Кіріс AFV: дыбыс тек кіріс эфирде тұрғанда (сансыз — ауыстыру)</translation>
+    </message>
+    <message>
+        <source>Show / hide the mixer panel</source>
+        <translation>Микшер панелін көрсету / жасыру</translation>
+    </message>
+    <message>
+        <source>Show / hide the multiview window</source>
+        <translation>Мультивью терезесін көрсету / жасыру</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; onair|offair|ended</source>
+        <translation>&lt;кіріс&gt; onair|offair|ended</translation>
+    </message>
+    <message>
+        <source>Run the input triggers: as on going on air / off air / at the end of the video</source>
+        <translation>Кіріс триггерлерін іске қосу: эфирге шыққандағыдай / эфирден шыққандағыдай / бейне соңындағыдай</translation>
+    </message>
+    <message>
+        <source>&lt;tab&gt;</source>
+        <translation>&lt;қойынды&gt;</translation>
+    </message>
+    <message>
+        <source>Open an inputs tab (name or number, 0 — «All»)</source>
+        <translation>Кірістер қойындысын ашу (атауы немесе нөмірі, 0 — «Барлығы»)</translation>
+    </message>
+    <message>
+        <source>tab Cameras</source>
+        <translation>tab Камералар</translation>
+    </message>
+</context>
+<context>
+    <name>Control</name>
+    <message>
+        <source>Every action is a command: buttons, hotkeys, triggers and a network controller (OSC) call the same commands. The OSC address of a command: /myobs/ + name, for example /myobs/fade 1500.</source>
+        <translation>Әр әрекет — команда: түймелер, жылдам пернелер, триггерлер және желідегі пульт (OSC) бірдей командаларды шақырады. Команданың OSC мекенжайы: /myobs/ + атауы, мысалы /myobs/fade 1500.</translation>
+    </message>
+    <message>
+        <source>Accept OSC commands over the network (UDP)</source>
+        <translation>Желі арқылы OSC командаларын қабылдау (UDP)</translation>
+    </message>
+    <message>
+        <source>UDP port</source>
+        <translation>UDP порты</translation>
+    </message>
+    <message>
+        <source>Send the state back (tally, recording)</source>
+        <translation>Күйді кері жіберу (tally, жазу)</translation>
+    </message>
+    <message>
+        <source>Controller IP address, for example 192.168.1.20</source>
+        <translation>Пульттің IP мекенжайы, мысалы 192.168.1.20</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Мекенжай</translation>
+    </message>
+    <message>
+        <source>Port</source>
+        <translation>Порт</translation>
+    </message>
+    <message>
+        <source>Sent: /myobs/tally/program n, /myobs/tally/preview n (input number, 0 — none), /myobs/record/state 1|0 — on every change and once a second.</source>
+        <translation>Жіберіледі: /myobs/tally/program n, /myobs/tally/preview n (кіріс нөмірі, 0 — жоқ), /myobs/record/state 1|0 — әр өзгерісте және секундына бір рет.</translation>
+    </message>
+    <message>
+        <source>Command, for example: preview 2</source>
+        <translation>Команда, мысалы: preview 2</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Орындау</translation>
+    </message>
+    <message>
+        <source>Try a command:</source>
+        <translation>Команданы тексеру:</translation>
+    </message>
+    <message>
+        <source>Done: </source>
+        <translation>Орындалды: </translation>
+    </message>
+    <message>
+        <source>Not done: </source>
+        <translation>Орындалмады: </translation>
+    </message>
+    <message>
+        <source> (no such command, no such input, or the command is not connected yet)</source>
+        <translation> (мұндай команда жоқ, мұндай кіріс жоқ немесе команда әлі қосылмаған)</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;All commands&lt;/b&gt; (input — a number from 1 or a name in quotes):&lt;/p&gt;&lt;table cellspacing=&apos;0&apos; cellpadding=&apos;3&apos;&gt;</source>
+        <translation>&lt;p&gt;&lt;b&gt;Барлық командалар&lt;/b&gt; (кіріс — 1-ден бастап нөмір немесе тырнақшадағы атауы):&lt;/p&gt;&lt;table cellspacing=&apos;0&apos; cellpadding=&apos;3&apos;&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;tr&gt;&lt;td style=&apos;white-space:nowrap&apos;&gt;&lt;b&gt;/myobs/%1&lt;/b&gt; %2&lt;/td&gt;&lt;td&gt;%3%4&lt;br&gt;&lt;span style=&apos;color:#8a8f97&apos;&gt;example: %5&lt;/span&gt;&lt;/td&gt;&lt;/tr&gt;</source>
+        <translation>&lt;tr&gt;&lt;td style=&apos;white-space:nowrap&apos;&gt;&lt;b&gt;/myobs/%1&lt;/b&gt; %2&lt;/td&gt;&lt;td&gt;%3%4&lt;br&gt;&lt;span style=&apos;color:#8a8f97&apos;&gt;мысал: %5&lt;/span&gt;&lt;/td&gt;&lt;/tr&gt;</translation>
+    </message>
+    <message>
+        <source> &lt;span style=&apos;color:#f28c1e&apos;&gt;(not connected yet)&lt;/span&gt;</source>
+        <translation> &lt;span style=&apos;color:#f28c1e&apos;&gt;(әлі қосылмаған)&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>IP of this computer: </source>
+        <translation>Осы компьютердің IP: </translation>
+    </message>
+    <message>
+        <source>OSC is off. </source>
+        <translation>OSC өшірулі. </translation>
+    </message>
+    <message>
+        <source>Listening on UDP port %1. %2Messages received: %3%4</source>
+        <translation>UDP %1 портын тыңдап тұр. %2Қабылданған хабарлар: %3%4</translation>
+    </message>
+    <message>
+        <source>, the last from %1 (%2)</source>
+        <translation>, соңғысы %1 (%2) жақтан</translation>
+    </message>
+    <message>
+        <source>OSC not started: </source>
+        <translation>OSC іске қосылмаған: </translation>
+    </message>
+    <message>
+        <source>press «Apply»</source>
+        <translation>«Қолдану» түймесін басыңыз</translation>
+    </message>
+</context>
+<context>
+    <name>Core</name>
+    <message>
+        <source>port %1 is used by another program</source>
+        <translation>%1 порты басқа бағдарламамен бос емес</translation>
+    </message>
+    <message>
+        <source>%1 (character %2)</source>
+        <translation>%1 (%2-таңба)</translation>
+    </message>
+    <message>
+        <source>expected the character %1</source>
+        <translation>%1 таңбасы күтілді</translation>
+    </message>
+    <message>
+        <source>output error (%1)</source>
+        <translation>шығыс қатесі (%1)</translation>
+    </message>
+    <message>
+        <source>video encoder %1 is unavailable</source>
+        <translation>%1 бейнекодері қолжетімсіз</translation>
+    </message>
+    <message>
+        <source>output %1 is unavailable</source>
+        <translation>%1 шығысы қолжетімсіз</translation>
+    </message>
+    <message>
+        <source>the output did not start: %1</source>
+        <translation>шығыс іске қосылмады: %1</translation>
+    </message>
+    <message>
+        <source>network unavailable (WSAStartup)</source>
+        <translation>желі қолжетімсіз (WSAStartup)</translation>
+    </message>
+    <message>
+        <source>could not create the UDP socket</source>
+        <translation>UDP сокетін жасау мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>broken \u</source>
+        <translation>үзілген \u</translation>
+    </message>
+    <message>
+        <source>error in \u</source>
+        <translation>\u ішінде қате</translation>
+    </message>
+    <message>
+        <source>expected a string</source>
+        <translation>жол күтілді</translation>
+    </message>
+    <message>
+        <source>control character in a string</source>
+        <translation>жол ішінде басқару таңбасы</translation>
+    </message>
+    <message>
+        <source>invalid escape sequence</source>
+        <translation>қате escape-тізбек</translation>
+    </message>
+    <message>
+        <source>unterminated string</source>
+        <translation>жабылмаған жол</translation>
+    </message>
+    <message>
+        <source>nesting too deep</source>
+        <translation>тым терең ұялау</translation>
+    </message>
+    <message>
+        <source>unexpected end of file</source>
+        <translation>файл үзілген</translation>
+    </message>
+    <message>
+        <source>invalid value</source>
+        <translation>қате мән</translation>
+    </message>
+    <message>
+        <source>this is not a MyOBS project file</source>
+        <translation>бұл MyOBS жоба файлы емес</translation>
+    </message>
+    <message>
+        <source>extra text after the project</source>
+        <translation>жобадан кейін артық мәтін</translation>
+    </message>
+    <message>
+        <source>could not create the file</source>
+        <translation>файлды жасау мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>could not write the file (disk full?)</source>
+        <translation>файлды жазу мүмкін болмады (диск толы ма?)</translation>
+    </message>
+    <message>
+        <source>could not replace the project file</source>
+        <translation>жоба файлын ауыстыру мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>the file does not open</source>
+        <translation>файл ашылмайды</translation>
+    </message>
+    <message>
+        <source>x264 H.264 (CPU)</source>
+        <translation>x264 H.264 (процессор)</translation>
+    </message>
+    <message>
+        <source>P5 — slower (quality, default)</source>
+        <translation>P5 — баяуырақ (сапа, әдепкі)</translation>
+    </message>
+    <message>
+        <source>P1 — fastest</source>
+        <translation>P1 — ең жылдам</translation>
+    </message>
+    <message>
+        <source>P4 — medium</source>
+        <translation>P4 — орташа</translation>
+    </message>
+    <message>
+        <source>P7 — highest quality</source>
+        <translation>P7 — ең жоғары сапа</translation>
+    </message>
+    <message>
+        <source>Quality (default)</source>
+        <translation>Сапа (әдепкі)</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Баланс</translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation>Жылдамдық</translation>
+    </message>
+    <message>
+        <source>TU4 — balanced (default)</source>
+        <translation>TU4 — баланс (әдепкі)</translation>
+    </message>
+    <message>
+        <source>TU1 — highest quality</source>
+        <translation>TU1 — ең жоғары сапа</translation>
+    </message>
+    <message>
+        <source>TU7 — fastest</source>
+        <translation>TU7 — ең жылдам</translation>
+    </message>
+    <message>
+        <source>veryfast (default)</source>
+        <translation>veryfast (әдепкі)</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>өшірулі</translation>
+    </message>
+    <message>
+        <source>connecting…</source>
+        <translation>қосылуда…</translation>
+    </message>
+    <message>
+        <source>live</source>
+        <translation>эфирде</translation>
+    </message>
+    <message>
+        <source>reconnecting</source>
+        <translation>қайта қосылуда</translation>
+    </message>
+    <message>
+        <source>invalid server address</source>
+        <translation>сервер мекенжайы қате</translation>
+    </message>
+    <message>
+        <source>could not connect to the server</source>
+        <translation>серверге қосылу мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>the server did not accept the stream key</source>
+        <translation>сервер трансляция кілтін қабылдамады</translation>
+    </message>
+    <message>
+        <source>the connection to the server was lost</source>
+        <translation>сервермен байланыс үзілді</translation>
+    </message>
+    <message>
+        <source>the codec is not supported by this output</source>
+        <translation>кодекті бұл шығыс қолдамайды</translation>
+    </message>
+    <message>
+        <source>no disk space</source>
+        <translation>орын жоқ</translation>
+    </message>
+    <message>
+        <source>encoder error</source>
+        <translation>кодер қатесі</translation>
+    </message>
+    <message>
+        <source>the server closed the connection</source>
+        <translation>сервер байланысты жапты</translation>
+    </message>
+    <message>
+        <source>no server address</source>
+        <translation>сервер мекенжайы жоқ</translation>
+    </message>
+    <message>
+        <source>the AAC audio encoder is unavailable</source>
+        <translation>AAC дыбыс кодері қолжетімсіз</translation>
+    </message>
+    <message>
+        <source>the rtmp_custom service is unavailable (rtmp-services module)</source>
+        <translation>rtmp_custom қызметі қолжетімсіз (rtmp-services модулі)</translation>
+    </message>
+    <message>
+        <source>the output did not start</source>
+        <translation>шығыс іске қосылмады</translation>
+    </message>
+</context>
+<context>
+    <name>Demo</name>
+    <message>
+        <source>Camera 1</source>
+        <translation>Камера 1</translation>
+    </message>
+    <message>
+        <source>CAMERA 1 · HOST</source>
+        <translation>КАМЕРА 1 · ЖҮРГІЗУШІ</translation>
+    </message>
+    <message>
+        <source>Cameras</source>
+        <translation>Камералар</translation>
+    </message>
+    <message>
+        <source>Camera 2</source>
+        <translation>Камера 2</translation>
+    </message>
+    <message>
+        <source>CAMERA 2 · GUEST</source>
+        <translation>КАМЕРА 2 · ҚОНАҚ</translation>
+    </message>
+    <message>
+        <source>Camera 3</source>
+        <translation>Камера 3</translation>
+    </message>
+    <message>
+        <source>CAMERA 3 · WIDE</source>
+        <translation>КАМЕРА 3 · ЖАЛПЫ</translation>
+    </message>
+    <message>
+        <source>Placeholder</source>
+        <translation>Заставка</translation>
+    </message>
+    <message>
+        <source>SHOW PLACEHOLDER</source>
+        <translation>ЭФИР ЗАСТАВКАСЫ</translation>
+    </message>
+    <message>
+        <source>Graphics</source>
+        <translation>Графика</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Титр</translation>
+    </message>
+    <message>
+        <source>TITLE · FIRST LAST NAME</source>
+        <translation>ТИТР · АТЫ-ЖӨНІ</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Қара</translation>
+    </message>
+    <message>
+        <source>Host microphone</source>
+        <translation>Жүргізуші микрофоны</translation>
+    </message>
+    <message>
+        <source>Guest microphone</source>
+        <translation>Қонақ микрофоны</translation>
+    </message>
+    <message>
+        <source>Call · Almaty</source>
+        <translation>Қоңырау · Алматы</translation>
+    </message>
+    <message>
+        <source>Music · bed</source>
+        <translation>Музыка · фон</translation>
+    </message>
+    <message>
+        <source>Camera 4 · room sound</source>
+        <translation>Камера 4 · зал дыбысы</translation>
+    </message>
+    <message>
+        <source>Anna Ivanova</source>
+        <translation>Анна Иванова</translation>
+    </message>
+    <message>
+        <source>studio guest · Almaty</source>
+        <translation>студия қонағы · Алматы</translation>
+    </message>
+    <message>
+        <source>Lower third · title</source>
+        <translation>Плашка · титр</translation>
+    </message>
+    <message>
+        <source>Logo</source>
+        <translation>Логотип</translation>
+    </message>
+    <message>
+        <source>Channel %1</source>
+        <translation>%1-арна</translation>
+    </message>
+    <message>
+        <source>Web · graphics</source>
+        <translation>Web · графика</translation>
+    </message>
+</context>
+<context>
+    <name>Hotkeys</name>
+    <message>
+        <source>CUT — Preview to air</source>
+        <translation>CUT — Preview эфирге</translation>
+    </message>
+    <message>
+        <source>FADE — Preview to air with a transition</source>
+        <translation>FADE — Preview эфирге ауысумен</translation>
+    </message>
+    <message>
+        <source>Recording start / stop</source>
+        <translation>Жазу: бастау / тоқтату</translation>
+    </message>
+    <message>
+        <source>Stream start / stop (all platforms)</source>
+        <translation>Стрим: бастау / тоқтату (барлық платформалар)</translation>
+    </message>
+    <message>
+        <source>Turn off all screens (full-screen outputs)</source>
+        <translation>Барлық экрандарды өшіру (толық экранға шығару)</translation>
+    </message>
+    <message>
+        <source>Input %1 to Preview</source>
+        <translation>%1-кіріс Preview-ге</translation>
+    </message>
+    <message>
+        <source>Input %1 straight to air (CUT)</source>
+        <translation>%1-кіріс бірден эфирге (CUT)</translation>
+    </message>
+    <message>
+        <source>MERGE — Preview to air with the Merge transition</source>
+        <translation>MERGE — Preview эфирге Merge ауысуымен</translation>
+    </message>
+    <message>
+        <source>Stinger 1 — Preview to air under stinger 1</source>
+        <translation>Stinger 1 — Preview эфирге 1-стингермен</translation>
+    </message>
+    <message>
+        <source>Stinger 2 — Preview to air under stinger 2</source>
+        <translation>Stinger 2 — Preview эфирге 2-стингермен</translation>
+    </message>
+</context>
+<context>
+    <name>Inputs</name>
+    <message>
+        <source>All</source>
+        <translation>Барлығы</translation>
+    </message>
+    <message>
+        <source>Audio follows video: sounds only while the input is on air; smoothly on FADE</source>
+        <translation>Дыбыс суретке ілеседі: кіріс эфирде тұрғанда ғана естіледі; FADE кезінде — біртіндеп</translation>
+    </message>
+    <message>
+        <source>Mute the input (same as MUTE in the mixer)</source>
+        <translation>Кірістің дыбысын өшіру (микшердегі MUTE сияқты)</translation>
+    </message>
+    <message>
+        <source>Click on the name — to Preview
+Right click — menu: properties, triggers, tab, delete</source>
+        <translation>Атауын шерту — Preview-ге
+Оң жақ түйме — мәзір: қасиеттер, триггерлер, қойынды, жою</translation>
+    </message>
+    <message>
+        <source>Double click on the picture — straight to air (CUT, «Air protection»)</source>
+        <translation>Суретті қос шерту — бірден эфирге (CUT, «Эфирді қорғау»)</translation>
+    </message>
+    <message>
+        <source>Click on the picture — straight to air (CUT)</source>
+        <translation>Суретті шерту — бірден эфирге (CUT)</translation>
+    </message>
+    <message>
+        <source>saving…</source>
+        <translation>сақталуда…</translation>
+    </message>
+    <message>
+        <source>The separate recording file is being finished and closed — wait a second</source>
+        <translation>Жеке жазу файлы аяқталып, жабылуда — бір секунд күтіңіз</translation>
+    </message>
+    <message>
+        <source>Bus M «Master stream»: stream and program recording</source>
+        <translation>M шинасы «Мастер-стрим»: стрим және эфирді жазу</translation>
+    </message>
+    <message>
+        <source>Bus %1</source>
+        <translation>%1 шинасы</translation>
+    </message>
+    <message>
+        <source>Overlay %1: show this input over the program; again — take it off.
+Transition and duration — right click on «%1 · …» in the «Overlays» row.</source>
+        <translation>%1-оверлей: осы кірісті эфирдің үстінен көрсету; тағы бір рет — алып тастау.
+Ауысу мен ұзақтығы — «Оверлейлер» жолындағы «%1 · …» үстінен оң жақ түйме.</translation>
+    </message>
+    <message>
+        <source>Separate recording of this input (its picture and sound) into the recordings folder.
+Codec and bitrate — as for the program recording (File → Settings → Recording).</source>
+        <translation>Осы кірісті жазбалар қалтасына жеке жазу (суреті мен дыбысы).
+Кодек пен битрейт — эфир жазбасындағыдай (Файл → Баптаулар → Жазу).</translation>
+    </message>
+    <message>
+        <source>Input triggers (lit — the input has triggers). Click — trigger editor.</source>
+        <translation>Кіріс триггерлері (жанып тұрса — триггерлер бар). Шерту — триггер редакторы.</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>+ Clip</source>
+        <translation>+ Клип</translation>
+    </message>
+    <message>
+        <source>+ Image</source>
+        <translation>+ Сурет</translation>
+    </message>
+    <message>
+        <source>+ Colour</source>
+        <translation>+ Түс</translation>
+    </message>
+    <message>
+        <source>+ Camera</source>
+        <translation>+ Камера</translation>
+    </message>
+    <message>
+        <source>Camera or capture card (DirectShow)</source>
+        <translation>Камера немесе түсіру картасы (DirectShow)</translation>
+    </message>
+    <message>
+        <source>Camera</source>
+        <translation>Камера</translation>
+    </message>
+    <message>
+        <source>+ Call</source>
+        <translation>+ Қоңырау</translation>
+    </message>
+    <message>
+        <source>Direct call (VDO.Ninja): the guest joins with a link from a browser or phone</source>
+        <translation>Тікелей қоңырау (VDO.Ninja): қонақ браузерден немесе телефоннан сілтеме арқылы қосылады</translation>
+    </message>
+    <message>
+        <source>Call</source>
+        <translation>Қоңырау</translation>
+    </message>
+    <message>
+        <source>+ Microphone</source>
+        <translation>+ Микрофон</translation>
+    </message>
+    <message>
+        <source>Microphone or sound card line input (sound only)</source>
+        <translation>Микрофон немесе дыбыс картасының желілік кірісі (тек дыбыс)</translation>
+    </message>
+    <message>
+        <source>Microphone</source>
+        <translation>Микрофон</translation>
+    </message>
+    <message>
+        <source>Mixer</source>
+        <translation>Микшер</translation>
+    </message>
+    <message>
+        <source>Mixer panel on the right: master, buses A/B, channels of all inputs with sound</source>
+        <translation>Оң жақтағы микшер панелі: мастер, A/B шиналары, дыбысы бар барлық кірістердің арналары</translation>
+    </message>
+    <message>
+        <source>🔊 Sound on tiles</source>
+        <translation>🔊 Тақтайшада дыбыс</translation>
+    </message>
+    <message>
+        <source>Show or hide the level and fader on the input tiles</source>
+        <translation>Кіріс тақтайшаларындағы деңгей мен фейдерді көрсету немесе жасыру</translation>
+    </message>
+    <message>
+        <source>Screens</source>
+        <translation>Экрандар</translation>
+    </message>
+    <message>
+        <source>Full-screen output of inputs, Program or Preview to monitors and LED</source>
+        <translation>Кірістерді, Program немесе Preview-ді мониторлар мен LED-ке толық экранға шығару</translation>
+    </message>
+    <message>
+        <source>● Record</source>
+        <translation>● Жазу</translation>
+    </message>
+    <message>
+        <source>Program recording. Codec, folder, tracks: File → Settings → Recording.
+Right click — sound tracks, folder and recording settings.</source>
+        <translation>Эфирді жазу. Кодек, қалта, жолдар: Файл → Баптаулар → Жазу.
+Оң жақ түйме — дыбыс жолдары, қалта және жазу баптаулары.</translation>
+    </message>
+    <message>
+        <source>queued: 000</source>
+        <translation>кезекте: 000</translation>
+    </message>
+    <message>
+        <source>Right click — new tab, rename, colour, delete</source>
+        <translation>Оң жақ түйме — жаңа қойынды, атын өзгерту, түс, жою</translation>
+    </message>
+    <message>
+        <source>● Saving…</source>
+        <translation>● Сақталуда…</translation>
+    </message>
+    <message>
+        <source>transition…</source>
+        <translation>ауысу…</translation>
+    </message>
+    <message>
+        <source>queued: %1</source>
+        <translation>кезекте: %1</translation>
+    </message>
+    <message>
+        <source>Recording of input «%1» did not start: %2</source>
+        <translation>«%1» кірісін жазу басталмады: %2</translation>
+    </message>
+    <message>
+        <source>Clip</source>
+        <translation>Клип</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Сурет</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Түс</translation>
+    </message>
+    <message>
+        <source>Could not create input «%1».</source>
+        <translation>«%1» кірісін жасау мүмкін болмады.</translation>
+    </message>
+    <message>
+        <source>Clips</source>
+        <translation>Клиптер</translation>
+    </message>
+    <message>
+        <source>Video (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;All files (*.*)</source>
+        <translation>Бейне (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;Барлық файлдар (*.*)</translation>
+    </message>
+    <message>
+        <source>Images</source>
+        <translation>Суреттер</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.tga *.gif *.webp);;All files (*.*)</source>
+        <translation>Суреттер (*.png *.jpg *.jpeg *.bmp *.tga *.gif *.webp);;Барлық файлдар (*.*)</translation>
+    </message>
+    <message>
+        <source>Colour %1</source>
+        <translation>Түс %1</translation>
+    </message>
+    <message>
+        <source>DeckLink is unavailable: the Blackmagic Desktop Video driver is not installed.</source>
+        <translation>DeckLink қолжетімсіз: Blackmagic Desktop Video драйвері орнатылмаған.</translation>
+    </message>
+    <message>
+        <source>The module of input «%1» is not loaded.</source>
+        <translation>«%1» кіріс модулі жүктелмеген.</translation>
+    </message>
+    <message>
+        <source>Properties — %1</source>
+        <translation>Қасиеттер — %1</translation>
+    </message>
+    <message>
+        <source>Properties…</source>
+        <translation>Қасиеттер…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Атын өзгерту…</translation>
+    </message>
+    <message>
+        <source>Triggers…</source>
+        <translation>Триггерлер…</translation>
+    </message>
+    <message>
+        <source>Stop the separate recording of the input</source>
+        <translation>Кірістің жеке жазуын тоқтату</translation>
+    </message>
+    <message>
+        <source>Record this input separately (● REC)</source>
+        <translation>Осы кірісті бөлек жазу (● REC)</translation>
+    </message>
+    <message>
+        <source>To overlay</source>
+        <translation>Оверлейге</translation>
+    </message>
+    <message>
+        <source>Take off overlay %1</source>
+        <translation>%1-оверлейден алып тастау</translation>
+    </message>
+    <message>
+        <source>Show in overlay %1</source>
+        <translation>%1-оверлейде көрсету</translation>
+    </message>
+    <message>
+        <source>Tab</source>
+        <translation>Қойынды</translation>
+    </message>
+    <message>
+        <source>No tab</source>
+        <translation>Қойындысыз</translation>
+    </message>
+    <message>
+        <source>New tab…</source>
+        <translation>Жаңа қойынды…</translation>
+    </message>
+    <message>
+        <source>Copy the guest link</source>
+        <translation>Қонақ сілтемесін көшіру</translation>
+    </message>
+    <message>
+        <source>Room ducking while the guest talks…</source>
+        <translation>Қонақ сөйлегенде залды бәсеңдету…</translation>
+    </message>
+    <message>
+        <source>Return feed to the guest (sound and picture)…</source>
+        <translation>Қонаққа қайтару (дыбыс пен сурет)…</translation>
+    </message>
+    <message>
+        <source>Air protection: to air only with a double click on the picture</source>
+        <translation>Эфирді қорғау: эфирге тек суретті қос шертумен</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Атын өзгерту</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Шолу…</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Pause, continue from the same frame</source>
+        <translation>Кідірту, сол кадрдан жалғастыру</translation>
+    </message>
+    <message>
+        <source>From the start when going on air</source>
+        <translation>Эфирге шыққанда басынан</translation>
+    </message>
+    <message>
+        <source>Keep playing</source>
+        <translation>Ойнатуды тоқтатпау</translation>
+    </message>
+    <message>
+        <source>Off air</source>
+        <translation>Эфирден тыс</translation>
+    </message>
+    <message>
+        <source>Loop</source>
+        <translation>Қайталау</translation>
+    </message>
+    <message>
+        <source>The input is on air, in a transition or in an overlay now — it cannot be deleted.</source>
+        <translation>Кіріс қазір эфирде, ауысуда немесе оверлейде — оны жоюға болмайды.</translation>
+    </message>
+    <message>
+        <source>Recording did not start: %1</source>
+        <translation>Жазу басталмады: %1</translation>
+    </message>
+    <message>
+        <source>Track: Master stream</source>
+        <translation>Жол: Мастер-стрим</translation>
+    </message>
+    <message>
+        <source>Track: bus A</source>
+        <translation>Жол: A шинасы</translation>
+    </message>
+    <message>
+        <source>Track: bus B</source>
+        <translation>Жол: B шинасы</translation>
+    </message>
+    <message>
+        <source>Recordings folder: </source>
+        <translation>Жазбалар қалтасы: </translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation>Қалтаны ашу</translation>
+    </message>
+    <message>
+        <source>All recording settings…</source>
+        <translation>Жазудың барлық баптаулары…</translation>
+    </message>
+    <message>
+        <source>Recordings folder</source>
+        <translation>Жазбалар қалтасы</translation>
+    </message>
+    <message>
+        <source>Screen %1: %2 (%3×%4)</source>
+        <translation>%1-экран: %2 (%3×%4)</translation>
+    </message>
+    <message>
+        <source>Mixer — sound routing</source>
+        <translation>Микшер — дыбыс маршруттау</translation>
+    </message>
+    <message>
+        <source>M
+Master stream</source>
+        <translation>M
+Мастер-стрим</translation>
+    </message>
+    <message>
+        <source>Device delay: lines up the room sound with the screens</source>
+        <translation>Құрылғы кідірісі: залдағы дыбысты экрандармен теңестіреді</translation>
+    </message>
+    <message>
+        <source>Buses → devices</source>
+        <translation>Шиналар → құрылғылар</translation>
+    </message>
+    <message>
+        <source>Bus M (Master stream)</source>
+        <translation>M шинасы (Мастер-стрим)</translation>
+    </message>
+    <message>
+        <source>Bus </source>
+        <translation>Шина </translation>
+    </message>
+    <message>
+        <source>No sound output devices found.</source>
+        <translation>Дыбыс шығару құрылғылары табылмады.</translation>
+    </message>
+    <message>
+        <source>New tab</source>
+        <translation>Жаңа қойынды</translation>
+    </message>
+    <message>
+        <source>Colour…</source>
+        <translation>Түс…</translation>
+    </message>
+    <message>
+        <source>Delete the tab (the inputs stay)</source>
+        <translation>Қойындыны жою (кірістер қалады)</translation>
+    </message>
+    <message>
+        <source>Rename the tab</source>
+        <translation>Қойындының атын өзгерту</translation>
+    </message>
+    <message>
+        <source>Tab colour</source>
+        <translation>Қойынды түсі</translation>
+    </message>
+    <message>
+        <source>+ Browser</source>
+        <translation>+ Браузер</translation>
+    </message>
+    <message>
+        <source>A web page as an input (web graphics, overlays, widgets): URL, size, frame rate, own CSS; its sound goes through the mixer</source>
+        <translation>Веб-бет кіріс ретінде (веб-графика, оверлейлер, виджеттер): URL, өлшемі, кадр жиілігі, өз CSS-і; беттің дыбысы микшер арқылы өтеді</translation>
+    </message>
+    <message>
+        <source>Browser</source>
+        <translation>Браузер</translation>
+    </message>
+    <message>
+        <source>Refresh the page</source>
+        <translation>Бетті жаңарту</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>Recording and streaming are running</source>
+        <translation>Жазу мен стрим жүріп жатыр</translation>
+    </message>
+    <message>
+        <source>Recording is running</source>
+        <translation>Жазу жүріп жатыр</translation>
+    </message>
+    <message>
+        <source>Streaming is running</source>
+        <translation>Стрим жүріп жатыр</translation>
+    </message>
+    <message>
+        <source>Close MyOBS</source>
+        <translation>MyOBS жабу</translation>
+    </message>
+    <message>
+        <source>. Stop and close the program?
+The recording files will be finished and closed.</source>
+        <translation>. Тоқтатып, бағдарламаны жабу керек пе?
+Жазу файлдары аяқталып, жабылады.</translation>
+    </message>
+    <message>
+        <source>Open project</source>
+        <translation>Жобаны ашу</translation>
+    </message>
+    <message>
+        <source>Open project «%1»?
+
+The current project is saved, MyOBS restarts with the new project.</source>
+        <translation>«%1» жобасын ашу керек пе?
+
+Ағымдағы жоба сақталады, MyOBS жаңа жобамен қайта іске қосылады.</translation>
+    </message>
+    <message>
+        <source>Multiview</source>
+        <translation>Мультивью</translation>
+    </message>
+    <message>
+        <source>Multiview window: Program, Preview and all inputs with labels and tally borders.
+Double click — full screen. On a separate monitor: «Screens» → «Multiview».</source>
+        <translation>Мультивью терезесі: Program, Preview және барлық кірістер жазуларымен және эфир жиектерімен.
+Қос шерту — толық экран. Бөлек мониторға: «Экрандар» → «Мультивью».</translation>
+    </message>
+    <message>
+        <source>Analytics</source>
+        <translation>Аналитика</translation>
+    </message>
+    <message>
+        <source>Table: load, render, recording and every stream platform, frames of every input</source>
+        <translation>Кесте: жүктеме, рендер, жазу және әр стрим платформасы, әр кірістің кадрлары</translation>
+    </message>
+    <message>
+        <source>  (NOT SAVED: </source>
+        <translation>  (САҚТАЛМАЙДЫ: </translation>
+    </message>
+    <message>
+        <source>Call: %1</source>
+        <translation>Қоңырау: %1</translation>
+    </message>
+    <message>
+        <source>CPU %1 (MyOBS %2)   |   GPU %3, encoder %4   |   </source>
+        <translation>ОП %1 (MyOBS %2)   |   ГП %3, кодер %4   |   </translation>
+    </message>
+    <message>
+        <source>%1   |   %2x%3 %4 fps   |   render %5 / %6 ms   |   render drops %7 of %8   |   encoder drops %9</source>
+        <translation>%1   |   %2x%3 %4 кадр/с   |   рендер %5 / %6 мс   |   рендер өткізуі %8 ішінен %7   |   кодер өткізуі %9</translation>
+    </message>
+    <message>
+        <source>The engine did not start.</source>
+        <translation>Қозғалтқыш іске қосылмады.</translation>
+    </message>
+    <message>
+        <source>Video did not start (code %1).</source>
+        <translation>Бейне іске қосылмады (код %1).</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Жоба</translation>
+    </message>
+</context>
+<context>
+    <name>Menu</name>
+    <message>
+        <source>Stinger 1</source>
+        <translation>Stinger 1</translation>
+    </message>
+    <message>
+        <source>Stinger 2</source>
+        <translation>Stinger 2</translation>
+    </message>
+</context>
+<context>
+    <name>Mixer</name>
+    <message>
+        <source>Drag anywhere on the strip (no jump) · wheel — ±1 dB · double click — 0 dB · Ctrl — fine</source>
+        <translation>Жолақтың кез келген жерінен тартыңыз (секірусіз) · дөңгелек — ±1 дБ · қос шерту — 0 дБ · Ctrl — дәл</translation>
+    </message>
+    <message>
+        <source>Mute the input (like the button on the tile)</source>
+        <translation>Кірістің дыбысын өшіру (тақтайшадағы түйме сияқты)</translation>
+    </message>
+    <message>
+        <source>Pre-fade listen on the monitoring device (Settings → Sound)</source>
+        <translation>Тыңдау құрылғысында фейдерге дейін тыңдау (Баптаулар → Дыбыс)</translation>
+    </message>
+    <message>
+        <source>Bus M «Master stream»: stream and program recording</source>
+        <translation>M шинасы «Мастер-стрим»: стрим және эфирді жазу</translation>
+    </message>
+    <message>
+        <source>Bus </source>
+        <translation>Шина </translation>
+    </message>
+    <message>
+        <source>Audio follows video: sounds only while the input is on air</source>
+        <translation>Дыбыс суретке ілеседі: кіріс эфирде тұрғанда ғана естіледі</translation>
+    </message>
+    <message>
+        <source>MASTER</source>
+        <translation>МАСТЕР</translation>
+    </message>
+    <message>
+        <source>BUS </source>
+        <translation>ШИНА </translation>
+    </message>
+    <message>
+        <source>Bus M «Master stream»: what goes to the stream and the program recording</source>
+        <translation>M шинасы «Мастер-стрим»: стрим мен эфир жазбасына баратын дыбыс</translation>
+    </message>
+    <message>
+        <source>Mute the whole bus (stream, devices, calls)</source>
+        <translation>Шинаны толық өшіру (стрим, құрылғылар, қоңыраулар)</translation>
+    </message>
+    <message>
+        <source>Where the bus goes: stream and recording, sound devices, calls</source>
+        <translation>Шина қайда барады: стрим және жазу, дыбыс құрылғылары, қоңыраулар</translation>
+    </message>
+    <message>
+        <source>Stream and recording</source>
+        <translation>Стрим және жазу</translation>
+    </message>
+    <message>
+        <source>All calls</source>
+        <translation>Барлық қоңыраулар</translation>
+    </message>
+    <message>
+        <source>— nowhere —</source>
+        <translation>— ешқайда —</translation>
+    </message>
+    <message>
+        <source>%1 and %2 more</source>
+        <translation>%1 және тағы %2</translation>
+    </message>
+    <message>
+        <source>Where the bus goes:
+</source>
+        <translation>Шина қайда барады:
+</translation>
+    </message>
+    <message>
+        <source>nowhere</source>
+        <translation>ешқайда</translation>
+    </message>
+    <message>
+        <source>Sound devices</source>
+        <translation>Дыбыс құрылғылары</translation>
+    </message>
+    <message>
+        <source>no output devices</source>
+        <translation>шығару құрылғылары жоқ</translation>
+    </message>
+    <message>
+        <source>Calls</source>
+        <translation>Қоңыраулар</translation>
+    </message>
+    <message>
+        <source>no active calls</source>
+        <translation>белсенді қоңыраулар жоқ</translation>
+    </message>
+    <message>
+        <source>Call </source>
+        <translation>Қоңырау </translation>
+    </message>
+    <message>
+        <source>MIXER</source>
+        <translation>МИКШЕР</translation>
+    </message>
+    <message>
+        <source>Number of buses, routing and devices, monitoring device</source>
+        <translation>Шиналар саны, маршруттау және құрылғылар, тыңдау құрылғысы</translation>
+    </message>
+    <message>
+        <source>Pin: the panel stays on the right and takes its place.
+Unpinned: opens on top and hides on a click outside it.</source>
+        <translation>Бекіту: панель оң жақта тұрып, орын алады.
+Бекітілмесе: үстінен ашылады және сыртын шерткенде жасырылады.</translation>
+    </message>
+    <message>
+        <source>Close the mixer (the «Mixer» button opens it again)</source>
+        <translation>Микшерді жабу («Микшер» түймесі қайта ашады)</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Барлығы</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Белсенді</translation>
+    </message>
+    <message>
+        <source>Cameras</source>
+        <translation>Камералар</translation>
+    </message>
+    <message>
+        <source>Mics</source>
+        <translation>Микрофондар</translation>
+    </message>
+    <message>
+        <source>Media</source>
+        <translation>Медиа</translation>
+    </message>
+    <message>
+        <source>All inputs with sound</source>
+        <translation>Дыбысы бар барлық кірістер</translation>
+    </message>
+    <message>
+        <source>Only those whose sound goes to the buses now</source>
+        <translation>Тек дыбысы қазір шиналарға баратындар</translation>
+    </message>
+    <message>
+        <source>Cameras, DeckLink, NDI</source>
+        <translation>Камералар, DeckLink, NDI</translation>
+    </message>
+    <message>
+        <source>Microphones and line inputs</source>
+        <translation>Микрофондар және желілік кірістер</translation>
+    </message>
+    <message>
+        <source>Calls (VDO.Ninja)</source>
+        <translation>Қоңыраулар (VDO.Ninja)</translation>
+    </message>
+    <message>
+        <source>Clips and other media</source>
+        <translation>Клиптер және басқа медиа</translation>
+    </message>
+    <message>
+        <source>No inputs with sound. Add a microphone, a camera with sound, a clip or a call.</source>
+        <translation>Дыбысы бар кірістер жоқ. Микрофон, дыбысы бар камера, клип немесе қоңырау қосыңыз.</translation>
+    </message>
+    <message>
+        <source>device not connected</source>
+        <translation>құрылғы қосылмаған</translation>
+    </message>
+    <message>
+        <source>no device</source>
+        <translation>құрылғы жоқ</translation>
+    </message>
+    <message>
+        <source>Pre-fade listen: </source>
+        <translation>Фейдерге дейін тыңдау: </translation>
+    </message>
+    <message>
+        <source>no device chosen</source>
+        <translation>құрылғы таңдалмаған</translation>
+    </message>
+    <message>
+        <source>PFL is on, but no monitoring device is chosen: File → Settings → Sound → «Monitoring device (PFL)».</source>
+        <translation>PFL қосулы, бірақ тыңдау құрылғысы таңдалмаған: Файл → Баптаулар → Дыбыс → «Тыңдау құрылғысы (PFL)».</translation>
+    </message>
+    <message>
+        <source>No inputs in this filter now.</source>
+        <translation>Бұл сүзгіде қазір кірістер жоқ.</translation>
+    </message>
+    <message>
+        <source>Number of buses</source>
+        <translation>Шиналар саны</translation>
+    </message>
+    <message>
+        <source>Routing and devices…</source>
+        <translation>Маршруттау және құрылғылар…</translation>
+    </message>
+    <message>
+        <source>Monitoring device (PFL)…</source>
+        <translation>Тыңдау құрылғысы (PFL)…</translation>
+    </message>
+</context>
+<context>
+    <name>Multiview</name>
+    <message>
+        <source>MyOBS — Multiview</source>
+        <translation>MyOBS — Мультивью</translation>
+    </message>
+    <message>
+        <source>Multiview  ·  double click — full screen, Esc — back</source>
+        <translation>Мультивью  ·  қос шерту — толық экран, Esc — кері</translation>
+    </message>
+</context>
+<context>
+    <name>Overlays</name>
+    <message>
+        <source>Overlays</source>
+        <translation>Оверлейлер</translation>
+    </message>
+    <message>
+        <source>empty</source>
+        <translation>бос</translation>
+    </message>
+    <message>
+        <source>Overlay %1: %2
+Transition: %3 %4 ms
+Click — show / take off. Right click — what to show, transition.
+An input goes into a channel with the buttons 1–4 under the tile picture.</source>
+        <translation>%1-оверлей: %2
+Ауысу: %3 %4 мс
+Шерту — көрсету / алып тастау. Оң жақ түйме — не көрсету, ауысу.
+Кірісті арнаға қою — тақтайша суретінің астындағы 1–4 түймелерімен.</translation>
+    </message>
+    <message>
+        <source>Overlay %1</source>
+        <translation>%1-оверлей</translation>
+    </message>
+    <message>
+        <source>Take off</source>
+        <translation>Алып тастау</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Көрсету</translation>
+    </message>
+    <message>
+        <source>What to show</source>
+        <translation>Не көрсету</translation>
+    </message>
+    <message>
+        <source>Transition</source>
+        <translation>Ауысу</translation>
+    </message>
+    <message>
+        <source>CUT — at once</source>
+        <translation>CUT — бірден</translation>
+    </message>
+    <message>
+        <source>FADE — dissolve</source>
+        <translation>FADE — еру</translation>
+    </message>
+    <message>
+        <source>SLIDE — slide in from the left</source>
+        <translation>SLIDE — сол жақтан шығу</translation>
+    </message>
+    <message>
+        <source>Duration: %1 ms</source>
+        <translation>Ұзақтығы: %1 мс</translation>
+    </message>
+    <message>
+        <source>%1 ms</source>
+        <translation>%1 мс</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation>Басқа…</translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation>Оверлей</translation>
+    </message>
+    <message>
+        <source>Transition duration, ms:</source>
+        <translation>Ауысу ұзақтығы, мс:</translation>
+    </message>
+</context>
+<context>
+    <name>Plugins</name>
+    <message>
+        <source>the file did not open</source>
+        <translation>файл ашылмады</translation>
+    </message>
+    <message>
+        <source>no stream information</source>
+        <translation>ағындар туралы деректер жоқ</translation>
+    </message>
+    <message>
+        <source>no video</source>
+        <translation>бейне жоқ</translation>
+    </message>
+    <message>
+        <source>the decoder did not open</source>
+        <translation>декодер ашылмады</translation>
+    </message>
+    <message>
+        <source>copying a frame from the hardware decoder</source>
+        <translation>кадрды бейнеблоктан көшіру</translation>
+    </message>
+    <message>
+        <source>Clip</source>
+        <translation>Клип</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Video (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;All files (*.*)</source>
+        <translation>Бейне (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;Барлық файлдар (*.*)</translation>
+    </message>
+    <message>
+        <source>Off air</source>
+        <translation>Эфирден тыс</translation>
+    </message>
+    <message>
+        <source>Pause, continue from the same frame</source>
+        <translation>Кідірту, сол кадрдан жалғастыру</translation>
+    </message>
+    <message>
+        <source>From the start when going on air</source>
+        <translation>Эфирге шыққанда басынан</translation>
+    </message>
+    <message>
+        <source>Keep playing</source>
+        <translation>Ойнатуды тоқтатпау</translation>
+    </message>
+    <message>
+        <source>Loop</source>
+        <translation>Қайталау</translation>
+    </message>
+    <message>
+        <source>NDI Runtime not found. Install NDI Tools or NDI Runtime (ndi.video) and restart MyOBS.</source>
+        <translation>NDI Runtime табылмады. NDI Tools немесе NDI Runtime (ndi.video) орнатып, MyOBS-ты қайта іске қосыңыз.</translation>
+    </message>
+    <message>
+        <source>NDI source</source>
+        <translation>NDI көзі</translation>
+    </message>
+    <message>
+        <source>Refresh the source list</source>
+        <translation>Көздер тізімін жаңарту</translation>
+    </message>
+    <message>
+        <source>Low quality (less network load)</source>
+        <translation>Төмен сапа (желіге жүктеме аз)</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Дыбыс</translation>
+    </message>
+</context>
+<context>
+    <name>Project</name>
+    <message>
+        <source>/MyOBS/Projects</source>
+        <translation>/MyOBS/Жобалар</translation>
+    </message>
+    <message>
+        <source>Untitled</source>
+        <translation>Атаусыз</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Жоба</translation>
+    </message>
+    <message>
+        <source>Project «%1» did not open: %2.
+A new project was created.</source>
+        <translation>«%1» жобасы ашылмады: %2.
+Жаңа жоба жасалды.</translation>
+    </message>
+    <message>
+        <source>My project</source>
+        <translation>Менің жобам</translation>
+    </message>
+    <message>
+        <source>New project</source>
+        <translation>Жаңа жоба</translation>
+    </message>
+    <message>
+        <source>The project is not saved to «%1»: %2</source>
+        <translation>Жоба «%1» ішіне сақталмайды: %2</translation>
+    </message>
+    <message>
+        <source>MyOBS projects (*.myobs)</source>
+        <translation>MyOBS жобалары (*.myobs)</translation>
+    </message>
+    <message>
+        <source>New project — MyOBS</source>
+        <translation>Жаңа жоба — MyOBS</translation>
+    </message>
+    <message>
+        <source>For example: Concert 12 December</source>
+        <translation>Мысалы: 12 желтоқсандағы концерт</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Таңдау…</translation>
+    </message>
+    <message>
+        <source>Project folder</source>
+        <translation>Жоба қалтасы</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Қалта</translation>
+    </message>
+    <message>
+        <source>16:9 — landscape</source>
+        <translation>16:9 — көлденең</translation>
+    </message>
+    <message>
+        <source>9:16 — portrait (Reels, Shorts, TikTok)</source>
+        <translation>9:16 — тік (Reels, Shorts, TikTok)</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Формат</translation>
+    </message>
+    <message>
+        <source>Size and frame rate</source>
+        <translation>Өлшемі мен жиілігі</translation>
+    </message>
+    <message>
+        <source>Take the inputs, sound and settings from the current project</source>
+        <translation>Кірістерді, дыбысты және баптауларды ағымдағы жобадан алу</translation>
+    </message>
+    <message>
+        <source>The project opens at once: the program restarts in the new format. The current project is saved.</source>
+        <translation>Жоба бірден ашылады: бағдарлама жаңа форматта қайта іске қосылады. Ағымдағы жоба сақталды.</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Жасау</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <source>Enter the project name</source>
+        <translation>Жоба атауын енгізіңіз</translation>
+    </message>
+    <message>
+        <source>%1×%2  %3 fps</source>
+        <translation>%1×%2  %3 кадр/с</translation>
+    </message>
+    <message>
+        <source>New project…</source>
+        <translation>Жаңа жоба…</translation>
+    </message>
+    <message>
+        <source>Open project…</source>
+        <translation>Жобаны ашу…</translation>
+    </message>
+    <message>
+        <source>Recent projects</source>
+        <translation>Соңғы жобалар</translation>
+    </message>
+    <message>
+        <source>Save project</source>
+        <translation>Жобаны сақтау</translation>
+    </message>
+    <message>
+        <source>Save project as…</source>
+        <translation>Жобаны басқаша сақтау…</translation>
+    </message>
+    <message>
+        <source>Show the project file</source>
+        <translation>Жоба файлын көрсету</translation>
+    </message>
+    <message>
+        <source>Open project</source>
+        <translation>Жобаны ашу</translation>
+    </message>
+    <message>
+        <source>This project is already open.</source>
+        <translation>Бұл жоба ашық тұр.</translation>
+    </message>
+    <message>
+        <source>Project «%1» does not open: %2.</source>
+        <translation>«%1» жобасы ашылмайды: %2.</translation>
+    </message>
+    <message>
+        <source>Could not create «%1»: %2.</source>
+        <translation>«%1» жасау мүмкін болмады: %2.</translation>
+    </message>
+    <message>
+        <source>The project was not saved: </source>
+        <translation>Жоба сақталмады: </translation>
+    </message>
+    <message>
+        <source>
+Save it to another place: File → Save project as…</source>
+        <translation>
+Оны басқа жерге сақтаңыз: Файл → Жобаны басқаша сақтау…</translation>
+    </message>
+    <message>
+        <source>Save project as</source>
+        <translation>Жобаны басқаша сақтау</translation>
+    </message>
+    <message>
+        <source>(empty)</source>
+        <translation>(бос)</translation>
+    </message>
+    <message>
+        <source>Recording and streaming are running</source>
+        <translation>Жазу мен стрим жүріп жатыр</translation>
+    </message>
+    <message>
+        <source>Recording is running</source>
+        <translation>Жазу жүріп жатыр</translation>
+    </message>
+    <message>
+        <source>Streaming is running</source>
+        <translation>Стрим жүріп жатыр</translation>
+    </message>
+    <message>
+        <source>. Stop and open another project?
+MyOBS restarts with the new project.</source>
+        <translation>. Тоқтатып, басқа жобаны ашу керек пе?
+MyOBS жаңа жобамен қайта іске қосылады.</translation>
+    </message>
+</context>
+<context>
+    <name>Properties</name>
+    <message>
+        <source>This input has no settings.</source>
+        <translation>Бұл кірістің баптаулары жоқ.</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Шолу…</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Қалта</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>  (offline)</source>
+        <translation>  (желіде жоқ)</translation>
+    </message>
+</context>
+<context>
+    <name>Screens</name>
+    <message>
+        <source>off</source>
+        <translation>өшірулі</translation>
+    </message>
+    <message>
+        <source>program</source>
+        <translation>эфир</translation>
+    </message>
+    <message>
+        <source>clean</source>
+        <translation>таза</translation>
+    </message>
+    <message>
+        <source>multiview</source>
+        <translation>мультивью</translation>
+    </message>
+    <message>
+        <source>Screens — full-screen outputs</source>
+        <translation>Экрандар — толық экранға шығару</translation>
+    </message>
+    <message>
+        <source>Screen %1: %2 (%3×%4)</source>
+        <translation>%1-экран: %2 (%3×%4)</translation>
+    </message>
+    <message>
+        <source>  — the MyOBS window is here</source>
+        <translation>  — MyOBS терезесі осында</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Өшірулі</translation>
+    </message>
+    <message>
+        <source>Program (on air)</source>
+        <translation>Program (эфир)</translation>
+    </message>
+    <message>
+        <source>Program without overlays</source>
+        <translation>Оверлейсіз Program</translation>
+    </message>
+    <message>
+        <source>Multiview (Program, Preview and all inputs)</source>
+        <translation>Мультивью (Program, Preview және барлық кірістер)</translation>
+    </message>
+    <message>
+        <source>An input on a screen runs independently of the program: the clip plays, the camera runs. The trigger «Screen: show» switches the screen by itself.</source>
+        <translation>Экрандағы кіріс эфирге тәуелсіз жұмыс істейді: клип ойнайды, камера жүреді. «Экран: көрсету» триггері экранды өзі ауыстырады.</translation>
+    </message>
+</context>
+<context>
+    <name>Settings</name>
+    <message>
+        <source>1920×1080  25 fps (1080p25)</source>
+        <translation>1920×1080  25 кадр/с (1080p25)</translation>
+    </message>
+    <message>
+        <source>1920×1080  50 fps (1080p50)</source>
+        <translation>1920×1080  50 кадр/с (1080p50)</translation>
+    </message>
+    <message>
+        <source>1920×1080  29.97 fps</source>
+        <translation>1920×1080  29.97 кадр/с</translation>
+    </message>
+    <message>
+        <source>1920×1080  59.94 fps</source>
+        <translation>1920×1080  59.94 кадр/с</translation>
+    </message>
+    <message>
+        <source>1920×1080  30 fps</source>
+        <translation>1920×1080  30 кадр/с</translation>
+    </message>
+    <message>
+        <source>1920×1080  60 fps</source>
+        <translation>1920×1080  60 кадр/с</translation>
+    </message>
+    <message>
+        <source>1280×720  50 fps (720p50)</source>
+        <translation>1280×720  50 кадр/с (720p50)</translation>
+    </message>
+    <message>
+        <source>1280×720  59.94 fps</source>
+        <translation>1280×720  59.94 кадр/с</translation>
+    </message>
+    <message>
+        <source>1280×720  60 fps</source>
+        <translation>1280×720  60 кадр/с</translation>
+    </message>
+    <message>
+        <source>3840×2160  25 fps (UHD)</source>
+        <translation>3840×2160  25 кадр/с (UHD)</translation>
+    </message>
+    <message>
+        <source>3840×2160  30 fps (UHD)</source>
+        <translation>3840×2160  30 кадр/с (UHD)</translation>
+    </message>
+    <message>
+        <source>3840×2160  50 fps (UHD)</source>
+        <translation>3840×2160  50 кадр/с (UHD)</translation>
+    </message>
+    <message>
+        <source>3840×2160  60 fps (UHD)</source>
+        <translation>3840×2160  60 кадр/с (UHD)</translation>
+    </message>
+    <message>
+        <source>Settings — MyOBS</source>
+        <translation>Баптаулар — MyOBS</translation>
+    </message>
+    <message>
+        <source>Project / Video</source>
+        <translation>Жоба / Бейне</translation>
+    </message>
+    <message>
+        <source>Recording</source>
+        <translation>Жазу</translation>
+    </message>
+    <message>
+        <source>Stream</source>
+        <translation>Стрим</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Дыбыс</translation>
+    </message>
+    <message>
+        <source>Hotkeys</source>
+        <translation>Жылдам пернелер</translation>
+    </message>
+    <message>
+        <source>Control</source>
+        <translation>Басқару</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Интерфейс</translation>
+    </message>
+    <message>
+        <source>Save and restart</source>
+        <translation>Сақтау және қайта іске қосу</translation>
+    </message>
+    <message>
+        <source>Save the settings and restart MyOBS with the new format</source>
+        <translation>Баптауларды сақтап, MyOBS-ты жаңа форматпен қайта іске қосу</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Қолдану</translation>
+    </message>
+    <message>
+        <source>Project: &lt;b&gt;%1&lt;/b&gt; — %2 (saved automatically; File → New / Open / Save as)</source>
+        <translation>Жоба: &lt;b&gt;%1&lt;/b&gt; — %2 (өзі сақталады; Файл → Жаңа / Ашу / Басқаша сақтау)</translation>
+    </message>
+    <message>
+        <source>Running now: &lt;b&gt;%1×%2, %3 fps&lt;/b&gt;</source>
+        <translation>Қазір жұмыс істеп тұр: &lt;b&gt;%1×%2, %3 кадр/с&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Custom format…</source>
+        <translation>Өз форматы…</translation>
+    </message>
+    <message>
+        <source>Project format</source>
+        <translation>Жоба форматы</translation>
+    </message>
+    <message>
+        <source> fps</source>
+        <translation> кадр/с</translation>
+    </message>
+    <message>
+        <source>Custom format</source>
+        <translation>Өз форматы</translation>
+    </message>
+    <message>
+        <source>%1 (%2 GB)</source>
+        <translation>%1 (%2 ГБ)</translation>
+    </message>
+    <message>
+        <source>Default GPU</source>
+        <translation>Әдепкі бейнекарта</translation>
+    </message>
+    <message>
+        <source>Render GPU</source>
+        <translation>Рендер бейнекартасы</translation>
+    </message>
+    <message>
+        <source>Rendering always runs on a discrete GPU; the integrated one is not in the list.</source>
+        <translation>Рендер әрқашан дискретті бейнекартада жүреді; кіріктірілгені тізімге кірмейді.</translation>
+    </message>
+    <message>
+        <source>The project format and the GPU apply after the program restarts: the engine does not change the format while recording, calls, NDI or screen outputs run.</source>
+        <translation>Жоба форматы мен бейнекарта бағдарлама қайта іске қосылғаннан кейін қолданылады: жазу, қоңыраулар, NDI немесе экрандарға шығару жүріп тұрғанда қозғалтқыш форматты өзгертпейді.</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Таңдау…</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ашу</translation>
+    </message>
+    <message>
+        <source>Recordings folder</source>
+        <translation>Жазбалар қалтасы</translation>
+    </message>
+    <message>
+        <source>File name</source>
+        <translation>Файл атауы</translation>
+    </message>
+    <message>
+        <source>MKV — recommended (the file is readable even after a crash)</source>
+        <translation>MKV — ұсынылады (файл ақаудан кейін де оқылады)</translation>
+    </message>
+    <message>
+        <source>Container</source>
+        <translation>Контейнер</translation>
+    </message>
+    <message>
+        <source>Automatic (NVIDIA NVENC H.264)</source>
+        <translation>Автоматты (NVIDIA NVENC H.264)</translation>
+    </message>
+    <message>
+        <source>Automatic (x264 H.264)</source>
+        <translation>Автоматты (x264 H.264)</translation>
+    </message>
+    <message>
+        <source>Video encoder</source>
+        <translation>Бейнекодер</translation>
+    </message>
+    <message>
+        <source>The list has only the encoders available on this computer.</source>
+        <translation>Тізімде тек осы компьютердегі кодерлер бар.</translation>
+    </message>
+    <message>
+        <source>CBR — constant bitrate (recommended)</source>
+        <translation>CBR — тұрақты битрейт (ұсынылады)</translation>
+    </message>
+    <message>
+        <source>VBR — variable bitrate</source>
+        <translation>VBR — айнымалы битрейт</translation>
+    </message>
+    <message>
+        <source>CQP — constant quality</source>
+        <translation>CQP — тұрақты сапа</translation>
+    </message>
+    <message>
+        <source>Rate control</source>
+        <translation>Битрейтті басқару</translation>
+    </message>
+    <message>
+        <source> kbps</source>
+        <translation> кбит/с</translation>
+    </message>
+    <message>
+        <source>Video bitrate</source>
+        <translation>Бейне битрейті</translation>
+    </message>
+    <message>
+        <source>For CQP: a lower number — better quality and a bigger file</source>
+        <translation>CQP үшін: сан аз болса — сапа жақсы, файл үлкен</translation>
+    </message>
+    <message>
+        <source>CQP quality</source>
+        <translation>CQP сапасы</translation>
+    </message>
+    <message>
+        <source> frames</source>
+        <translation> кадр</translation>
+    </message>
+    <message>
+        <source>Keyframe every</source>
+        <translation>Негізгі кадр әр</translation>
+    </message>
+    <message>
+        <source>Encoder preset</source>
+        <translation>Кодер пресеті</translation>
+    </message>
+    <message>
+        <source>%1 kbps</source>
+        <translation>%1 кбит/с</translation>
+    </message>
+    <message>
+        <source>AAC audio</source>
+        <translation>AAC дыбысы</translation>
+    </message>
+    <message>
+        <source>Track 1: Master stream</source>
+        <translation>1-жол: Мастер-стрим</translation>
+    </message>
+    <message>
+        <source>Track: bus A</source>
+        <translation>Жол: A шинасы</translation>
+    </message>
+    <message>
+        <source>Track: bus B</source>
+        <translation>Жол: B шинасы</translation>
+    </message>
+    <message>
+        <source>Sound tracks</source>
+        <translation>Дыбыс жолдары</translation>
+    </message>
+    <message>
+        <source>Default editing-friendly codec: H.264, CBR 40 Mbps, a keyframe every 10 frames, no B-frames. The settings apply from the next recording.</source>
+        <translation>Монтажға ыңғайлы әдепкі кодек: H.264, CBR 40 Мбит/с, әр 10 кадр сайын негізгі кадр, B-кадрларсыз. Баптаулар келесі жазудан бастап қолданылады.</translation>
+    </message>
+    <message>
+        <source>Intel QSV sets the keyframe interval in whole seconds only: the nearest number of seconds is used (at least 1).</source>
+        <translation>Intel QSV негізгі кадрды тек бүтін секундтармен береді: ең жақын секунд саны болады (кемінде 1).</translation>
+    </message>
+    <message>
+        <source>10 frames — handy for editing (fast scrubbing).</source>
+        <translation>10 кадр — монтажға ыңғайлы (жылдам айналдыру).</translation>
+    </message>
+    <message>
+        <source>Example: </source>
+        <translation>Мысал: </translation>
+    </message>
+    <message>
+        <source>   (%Y year, %m month, %d day, %H hour, %M minute, %S second)</source>
+        <translation>   (%Y жыл, %m ай, %d күн, %H сағат, %M минут, %S секунд)</translation>
+    </message>
+    <message>
+        <source>48 kHz (video, recommended)</source>
+        <translation>48 кГц (бейне, ұсынылады)</translation>
+    </message>
+    <message>
+        <source>44.1 kHz</source>
+        <translation>44.1 кГц</translation>
+    </message>
+    <message>
+        <source>Sample rate</source>
+        <translation>Дискреттеу жиілігі</translation>
+    </message>
+    <message>
+        <source>Running now: %1 Hz, stereo. The rate applies after a restart.</source>
+        <translation>Қазір жұмыс істеп тұр: %1 Гц, стерео. Жиілік қайта іске қосқаннан кейін қолданылады.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Жоқ</translation>
+    </message>
+    <message>
+        <source>(not connected) </source>
+        <translation>(қосылмаған) </translation>
+    </message>
+    <message>
+        <source>Monitoring device (PFL)</source>
+        <translation>Тыңдау құрылғысы (PFL)</translation>
+    </message>
+    <message>
+        <source>The sound engineer&apos;s headphones: when PFL is pressed on a mixer channel, this device hears only such channels, before their fader; otherwise — what is routed to it in the mixer.</source>
+        <translation>Дыбыс режиссёрінің құлаққаптары: микшер арнасында PFL басылғанда, бұл құрылғы тек сондай арналарды олардың фейдеріне дейін естиді; әйтпесе — микшерде оған бағытталғанды.</translation>
+    </message>
+    <message>
+        <source>Buses (Master, A, B…), their levels and destinations, devices — in the «Mixer» panel.</source>
+        <translation>Шиналар (Мастер, A, B…), олардың деңгейлері мен бағыттары, құрылғылар — «Микшер» панелінде.</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Тіл</translation>
+    </message>
+    <message>
+        <source>The interface language changes after the program restarts («Save and restart»).</source>
+        <translation>Интерфейс тілі бағдарлама қайта іске қосылғаннан кейін ауысады («Сақтау және қайта іске қосу»).</translation>
+    </message>
+    <message>
+        <source>The keys work while the main window is active and the cursor is not in a text field. Click a field and press a key; the cross removes the key.</source>
+        <translation>Пернелер негізгі терезе белсенді және курсор енгізу өрісінде тұрмағанда жұмыс істейді. Өрісті шертіп, пернені басыңыз; айқыш — пернені алып тастау.</translation>
+    </message>
+    <message>
+        <source>Default: </source>
+        <translation>Әдепкі: </translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>жоқ</translation>
+    </message>
+    <message>
+        <source>Restore the default keys</source>
+        <translation>Әдепкі пернелерді қайтару</translation>
+    </message>
+    <message>
+        <source>The interface language changes after the program restarts.</source>
+        <translation>Интерфейс тілі бағдарлама қайта іске қосылғаннан кейін ауысады.</translation>
+    </message>
+    <message>
+        <source>The project format, the GPU, the sample rate and the interface language apply after the program restarts.</source>
+        <translation>Жоба форматы, бейнекарта, дыбыс жиілігі және интерфейс тілі бағдарлама қайта іске қосылғаннан кейін қолданылады.</translation>
+    </message>
+    <message>
+        <source>%1: «%2» and «%3»</source>
+        <translation>%1: «%2» және «%3»</translation>
+    </message>
+    <message>
+        <source>One key is assigned to two actions:
+</source>
+        <translation>Бір перне екі әрекетке тағайындалған:
+</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>Қайта іске қосу</translation>
+    </message>
+    <message>
+        <source>Recording is running. Stop the recording and restart the program?</source>
+        <translation>Жазу жүріп жатыр. Жазуды тоқтатып, бағдарламаны қайта іске қосу керек пе?</translation>
+    </message>
+    <message>
+        <source>About — MyOBS</source>
+        <translation>Бағдарлама туралы — MyOBS</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;MyOBS&lt;/b&gt; %1 (beta) — a live production program on the OBS engine (libobs %2).&lt;/p&gt;&lt;p&gt;Build: %3%4&lt;/p&gt;&lt;p&gt;Source code: &lt;a href=&quot;%5&quot;&gt;%5&lt;/a&gt;&lt;/p&gt;&lt;p&gt;Logs: &lt;a href=&quot;%6&quot;&gt;%7&lt;/a&gt;&lt;/p&gt;</source>
+        <translation>&lt;p&gt;&lt;b&gt;MyOBS&lt;/b&gt; %1 (бета) — OBS қозғалтқышындағы тікелей эфир бағдарламасы (libobs %2).&lt;/p&gt;&lt;p&gt;Құрастыру: %3%4&lt;/p&gt;&lt;p&gt;Бастапқы код: &lt;a href=&quot;%5&quot;&gt;%5&lt;/a&gt;&lt;/p&gt;&lt;p&gt;Журналдар (логтар): &lt;a href=&quot;%6&quot;&gt;%7&lt;/a&gt;&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>local</source>
+        <translation>жергілікті</translation>
+    </message>
+    <message>
+        <source>commit </source>
+        <translation>коммит </translation>
+    </message>
+    <message>
+        <source>Open the logs folder</source>
+        <translation>Логтар қалтасын ашу</translation>
+    </message>
+    <message>
+        <source>Open GitHub</source>
+        <translation>GitHub ашу</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Жабу</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Settings…</source>
+        <translation>Баптаулар…</translation>
+    </message>
+    <message>
+        <source>Recording settings…</source>
+        <translation>Жазу баптаулары…</translation>
+    </message>
+    <message>
+        <source>Hotkeys…</source>
+        <translation>Жылдам пернелер…</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Шығу</translation>
+    </message>
+    <message>
+        <source>Live</source>
+        <translation>Эфир</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Анықтама</translation>
+    </message>
+    <message>
+        <source>About</source>
+        <translation>Бағдарлама туралы</translation>
+    </message>
+    <message>
+        <source>MyOBS on GitHub</source>
+        <translation>MyOBS GitHub-та</translation>
+    </message>
+    <message>
+        <source>Recording: stop</source>
+        <translation>Жазу: тоқтату</translation>
+    </message>
+    <message>
+        <source>Recording: start</source>
+        <translation>Жазу: бастау</translation>
+    </message>
+    <message>
+        <source>Stream: stop (all platforms)</source>
+        <translation>Стрим: тоқтату (барлық платформалар)</translation>
+    </message>
+    <message>
+        <source>Stream: start (all platforms)</source>
+        <translation>Стрим: бастау (барлық платформалар)</translation>
+    </message>
+    <message>
+        <source>Turn off all screens</source>
+        <translation>Барлық экрандарды өшіру</translation>
+    </message>
+</context>
+<context>
+    <name>Stream</name>
+    <message>
+        <source>YouTube Studio → «Create» → «Go live» → «Stream key». The RTMPS address is already filled in.</source>
+        <translation>YouTube Studio → «Жасау» → «Трансляцияны бастау» → «Трансляция кілті». RTMPS мекенжайы жазылып қойған.</translation>
+    </message>
+    <message>
+        <source>Telegram: channel or group → «Live stream» → «Start with…» → «Server URL» and «Stream key».</source>
+        <translation>Telegram: арна немесе топ → «Трансляция» → «Көмегімен бастау…» → «Сервер URL» және «Трансляция кілті».</translation>
+    </message>
+    <message>
+        <source>Instagram on a computer: «Create» → «Live» → «Stream URL» and «Stream key» (the key works for one broadcast).</source>
+        <translation>Компьютердегі Instagram: «Жасау» → «Тікелей эфир» → «Трансляция URL» және «Трансляция кілті» (кілт бір эфирге жарамды).</translation>
+    </message>
+    <message>
+        <source>TikTok LIVE Center / LIVE Studio: «Server URL» and «Stream Key» (not every account has a key).</source>
+        <translation>TikTok LIVE Center / LIVE Studio: «Server URL» және «Stream Key» (кілт барлық аккаунттарда бола бермейді).</translation>
+    </message>
+    <message>
+        <source>Facebook: «Live video» (Live Producer) → «Streaming software» → «Stream key».</source>
+        <translation>Facebook: «Тікелей эфир» (Live Producer) → «Трансляция бағдарламасы» → «Трансляция кілті».</translation>
+    </message>
+    <message>
+        <source>VK Video</source>
+        <translation>VK Видео</translation>
+    </message>
+    <message>
+        <source>rtmp://… (from the VK stream settings)</source>
+        <translation>rtmp://… (VK трансляция баптауларынан)</translation>
+    </message>
+    <message>
+        <source>VK Video → «Create a stream» → «Streaming software»: URL and key.</source>
+        <translation>VK Видео → «Трансляция жасау» → «Трансляция бағдарламасы»: URL және кілт.</translation>
+    </message>
+    <message>
+        <source>Twitch: «Creator Dashboard» → «Settings» → «Stream» → «Primary Stream key».</source>
+        <translation>Twitch: «Автор панелі» → «Баптаулар» → «Трансляция» → «Негізгі трансляция кілті».</translation>
+    </message>
+    <message>
+        <source>Custom server</source>
+        <translation>Өз сервері</translation>
+    </message>
+    <message>
+        <source>rtmp://…, rtmps://… or srt://host:port</source>
+        <translation>rtmp://…, rtmps://… немесе srt://хост:порт</translation>
+    </message>
+    <message>
+        <source>RTMP / RTMPS: address and key. SRT: address srt://host:port (parameters can be added to the address: ?streamid=…&amp;passphrase=…); the «Key» field for SRT is the streamid.</source>
+        <translation>RTMP / RTMPS: мекенжай және кілт. SRT: srt://хост:порт мекенжайы (параметрлерді мекенжайға қосуға болады: ?streamid=…&amp;passphrase=…); SRT үшін «Кілт» өрісі — streamid.</translation>
+    </message>
+    <message>
+        <source>Master stream</source>
+        <translation>Мастер-стрим</translation>
+    </message>
+    <message>
+        <source>Bus A</source>
+        <translation>A шинасы</translation>
+    </message>
+    <message>
+        <source>Bus B</source>
+        <translation>B шинасы</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Live encoder&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Эфир кодері&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>The same encoder as the recording (one encoder for the recording and all platforms)</source>
+        <translation>Жазудағыдай кодер (жазу мен барлық платформаларға бір кодер)</translation>
+    </message>
+    <message>
+        <source>Automatic (NVIDIA NVENC H.264)</source>
+        <translation>Автоматты (NVIDIA NVENC H.264)</translation>
+    </message>
+    <message>
+        <source>Automatic (x264 H.264)</source>
+        <translation>Автоматты (x264 H.264)</translation>
+    </message>
+    <message>
+        <source>Video encoder</source>
+        <translation>Бейнекодер</translation>
+    </message>
+    <message>
+        <source>CBR — constant bitrate (for live)</source>
+        <translation>CBR — тұрақты битрейт (эфир үшін)</translation>
+    </message>
+    <message>
+        <source>VBR — variable bitrate</source>
+        <translation>VBR — айнымалы битрейт</translation>
+    </message>
+    <message>
+        <source>Rate control</source>
+        <translation>Битрейтті басқару</translation>
+    </message>
+    <message>
+        <source> kbps</source>
+        <translation> кбит/с</translation>
+    </message>
+    <message>
+        <source>Video bitrate</source>
+        <translation>Бейне битрейті</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <translation> с</translation>
+    </message>
+    <message>
+        <source>Keyframe every</source>
+        <translation>Негізгі кадр әр</translation>
+    </message>
+    <message>
+        <source>Encoder preset</source>
+        <translation>Кодер пресеті</translation>
+    </message>
+    <message>
+        <source>%1 kbps</source>
+        <translation>%1 кбит/с</translation>
+    </message>
+    <message>
+        <source>AAC audio</source>
+        <translation>AAC дыбысы</translation>
+    </message>
+    <message>
+        <source>For YouTube, Twitch, Facebook: CBR, keyframe 2 s. If the settings match the recording, one encoder serves the recording and the stream (less load). The settings apply from the next start of a platform.</source>
+        <translation>YouTube, Twitch, Facebook үшін: CBR, негізгі кадр 2 с. Баптаулар жазумен сәйкес келсе, жазу мен эфирге бір кодер (жүктеме аз). Баптаулар платформаның келесі қосылуынан бастап қолданылады.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Platforms&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Платформалар&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Platforms marked «Go live» start with the «● Live» button; each can also be started on its own in the «Stream» window. Keys are stored only on this computer.</source>
+        <translation>«Эфирге» белгіленгендер «● Эфир» түймесімен іске қосылады; әрқайсысын «Стрим» терезесінде бөлек те қосуға болады. Кілттер тек осы компьютерде сақталады.</translation>
+    </message>
+    <message>
+        <source>+ Add a platform</source>
+        <translation>+ Платформа қосу</translation>
+    </message>
+    <message>
+        <source>The encoder is shared with the recording: the picture is encoded once for the recording and all platforms.</source>
+        <translation>Кодер жазумен ортақ: сурет жазу мен барлық платформалар үшін бір рет кодталады.</translation>
+    </message>
+    <message>
+        <source>A separate live encoder (the settings differ from the recording). All platforms use one live encoder.</source>
+        <translation>Эфирдің жеке кодері (баптаулары жазудан өзгеше). Барлық платформалар бір эфир кодерін пайдаланады.</translation>
+    </message>
+    <message>
+        <source>Go live</source>
+        <translation>Эфирге</translation>
+    </message>
+    <message>
+        <source>Start with the «● Live» button</source>
+        <translation>«● Эфир» түймесімен іске қосу</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <source>Server</source>
+        <translation>Сервер</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Кілт</translation>
+    </message>
+    <message>
+        <source>stream key</source>
+        <translation>трансляция кілті</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Көрсету</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Жасыру</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Дыбыс</translation>
+    </message>
+    <message>
+        <source>● Live</source>
+        <translation>● Эфир</translation>
+    </message>
+    <message>
+        <source>Live: start / stop all platforms marked «Go live».
+Right click — the «Stream» window (state of every platform).</source>
+        <translation>Эфир: «Эфирге» белгіленген барлық платформаларды іске қосу / тоқтату.
+Оң жақ түйме — «Стрим» терезесі (әр платформаның күйі).</translation>
+    </message>
+    <message>
+        <source>Stream</source>
+        <translation>Стрим</translation>
+    </message>
+    <message>
+        <source>Live platforms: state, bitrate, losses, reconnects; start and stop of each</source>
+        <translation>Эфир платформалары: күйі, битрейт, жоғалтулар, қайта қосылулар; әрқайсысын бастау және тоқтату</translation>
+    </message>
+    <message>
+        <source>Live</source>
+        <translation>Эфир</translation>
+    </message>
+    <message>
+        <source>No platforms to go live. Add a platform (YouTube, Telegram, …) and mark «Go live»: File → Settings → Stream.</source>
+        <translation>Эфирге платформалар жоқ. Платформа қосып (YouTube, Telegram, …), «Эфирге» белгілеңіз: Файл → Баптаулар → Стрим.</translation>
+    </message>
+    <message>
+        <source>Did not start:
+</source>
+        <translation>Іске қосылмады:
+</translation>
+    </message>
+    <message>
+        <source>Stream — live platforms</source>
+        <translation>Стрим — эфир платформалары</translation>
+    </message>
+    <message>
+        <source>Studio server</source>
+        <translation>Студия сервері</translation>
+    </message>
+    <message>
+        <source>: no server address</source>
+        <translation>: сервер мекенжайы көрсетілмеген</translation>
+    </message>
+    <message>
+        <source>: no stream key</source>
+        <translation>: трансляция кілті көрсетілмеген</translation>
+    </message>
+    <message>
+        <source>▶ Start all</source>
+        <translation>▶ Барлығын бастау</translation>
+    </message>
+    <message>
+        <source>■ Stop all</source>
+        <translation>■ Барлығын тоқтату</translation>
+    </message>
+    <message>
+        <source>Settings…</source>
+        <translation>Баптаулар…</translation>
+    </message>
+    <message>
+        <source>Start all platforms marked «Go live»</source>
+        <translation>«Эфирге» белгіленген барлық платформаларды іске қосу</translation>
+    </message>
+    <message>
+        <source>Platform</source>
+        <translation>Платформа</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <source>Bitrate</source>
+        <translation>Битрейт</translation>
+    </message>
+    <message>
+        <source>Lost frames</source>
+        <translation>Жоғалған кадрлар</translation>
+    </message>
+    <message>
+        <source>Congestion</source>
+        <translation>Жүктеме</translation>
+    </message>
+    <message>
+        <source>no address</source>
+        <translation>мекенжай берілмеген</translation>
+    </message>
+    <message>
+        <source> · not in «Live»</source>
+        <translation> · «Эфирде» емес</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Бастау</translation>
+    </message>
+    <message>
+        <source>No platforms. «Settings…» → «+ Add a platform».</source>
+        <translation>Платформалар жоқ. «Баптаулар…» → «+ Платформа қосу».</translation>
+    </message>
+    <message>
+        <source>● LIVE </source>
+        <translation>● ЭФИР </translation>
+    </message>
+    <message>
+        <source>● LIVE %1/%2</source>
+        <translation>● ЭФИР %1/%2</translation>
+    </message>
+    <message>
+        <source> — one encoder for all platforms</source>
+        <translation> — барлық платформаларға бір кодер</translation>
+    </message>
+    <message>
+        <source> and the recording</source>
+        <translation> және жазу</translation>
+    </message>
+    <message>
+        <source>Platforms live: %1 of %2. Video encoder: %3.</source>
+        <translation>Эфирдегі платформалар: %2 ішінен %1. Бейнекодер: %3.</translation>
+    </message>
+    <message>
+        <source>Live is off.</source>
+        <translation>Эфир өшірулі.</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#8a8f97&apos;&gt;off&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#8a8f97&apos;&gt;өшірулі&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Тоқтату</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#3ec46d&apos;&gt;&lt;b&gt;● live&lt;/b&gt;&lt;/span&gt; </source>
+        <translation>&lt;span style=&apos;color:#3ec46d&apos;&gt;&lt;b&gt;● эфирде&lt;/b&gt;&lt;/span&gt; </translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#e0b31e&apos;&gt;connecting… (attempt %1)&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#e0b31e&apos;&gt;қосылуда… (%1-әрекет)&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#e0b31e&apos;&gt;connecting…&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#e0b31e&apos;&gt;қосылуда…&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#e07b1e&apos;&gt;&lt;b&gt;reconnect %1&lt;/b&gt; in %2 s&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#e07b1e&apos;&gt;&lt;b&gt;қайта қосылу %1&lt;/b&gt; %2 с кейін&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>өшірулі</translation>
+    </message>
+</context>
+<context>
+    <name>Transitions</name>
+    <message>
+        <source>%1 frames, %2×%3, %4 fps, %5 ms%6%7</source>
+        <translation>%1 кадр, %2×%3, %4 кадр/с, %5 мс%6%7</translation>
+    </message>
+    <message>
+        <source>, alpha</source>
+        <translation>, альфамен</translation>
+    </message>
+    <message>
+        <source>, no alpha (covers the picture)</source>
+        <translation>, альфасыз (суретті жабады)</translation>
+    </message>
+    <message>
+        <source>, with sound</source>
+        <translation>, дыбысымен</translation>
+    </message>
+    <message>
+        <source>Stingers</source>
+        <translation>Стингерлер</translation>
+    </message>
+    <message>
+        <source>A stinger is a short video with transparency played over the switch. The CUT under it happens exactly at the cut point (ms from its start, frame-exact). Files: MOV ProRes 4444, WebM VP8/VP9 with alpha, other video (without alpha it covers the picture), or a PNG sequence (choose its first file, name_00000.png). Up to 10 s.</source>
+        <translation>Стингер — ауыстырудың үстінен ойналатын мөлдірлігі бар қысқа ролик. Оның астындағы CUT дәл кесу нүктесінде болады (роликтің басынан мс, кадрға дейін дәл). Файлдар: MOV ProRes 4444, альфа-арнасы бар WebM VP8/VP9, басқа бейне (альфасыз суретті жабады) немесе PNG тізбегі (бірінші файлын таңдаңыз, атауы_00000.png). 10 с дейін.</translation>
+    </message>
+    <message>
+        <source>Stinger %1</source>
+        <translation>%1-стингер</translation>
+    </message>
+    <message>
+        <source>no file: the button does a CUT</source>
+        <translation>файл жоқ: түйме CUT жасайды</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Таңдау…</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Тазарту</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>When the picture under the stinger changes, counted from its first frame</source>
+        <translation>Стингер астындағы сурет қашан ауысады, оның бірінші кадрынан бастап</translation>
+    </message>
+    <message>
+        <source>Cut point</source>
+        <translation>Кесу нүктесі</translation>
+    </message>
+    <message>
+        <source>Play the stinger&apos;s sound (into Master)</source>
+        <translation>Стингер дыбысын ойнату (Мастерге)</translation>
+    </message>
+    <message>
+        <source>loading…</source>
+        <translation>жүктелуде…</translation>
+    </message>
+    <message>
+        <source>Error: %1</source>
+        <translation>Қате: %1</translation>
+    </message>
+    <message>
+        <source>Loaded</source>
+        <translation>Жүктелді</translation>
+    </message>
+    <message>
+        <source>Stinger file</source>
+        <translation>Стингер файлы</translation>
+    </message>
+    <message>
+        <source>Video with alpha (*.mov *.webm *.mkv *.mp4 *.avi *.png);;All files (*.*)</source>
+        <translation>Альфасы бар бейне (*.mov *.webm *.mkv *.mp4 *.avi *.png);;Барлық файлдар (*.*)</translation>
+    </message>
+    <message>
+        <source>Merge: Preview to air, the pictures blend with a zoom and a move (frame-exact, like FADE)</source>
+        <translation>Merge: Preview эфирге, суреттер жақындау мен жылжумен араласады (FADE сияқты кадрмен)</translation>
+    </message>
+    <message>
+        <source>Length of the Merge transition</source>
+        <translation>Merge ауысуының ұзақтығы</translation>
+    </message>
+    <message>
+        <source>Stinger settings: files, cut points, sound</source>
+        <translation>Стингер баптаулары: файлдар, кесу нүктелері, дыбыс</translation>
+    </message>
+    <message>
+        <source> · loading…</source>
+        <translation> · жүктелуде…</translation>
+    </message>
+    <message>
+        <source>Stinger %1: preview to air under a stinger video.</source>
+        <translation>%1-стингер: Preview эфирге стингер роликінің астында.</translation>
+    </message>
+    <message>
+        <source>Loading %1…</source>
+        <translation>%1 жүктелуде…</translation>
+    </message>
+    <message>
+        <source>Not loaded: %1
+The button does a CUT.</source>
+        <translation>Жүктелмеді: %1
+Түйме CUT жасайды.</translation>
+    </message>
+    <message>
+        <source>No file: the button does a CUT.</source>
+        <translation>Файл жоқ: түйме CUT жасайды.</translation>
+    </message>
+    <message>
+        <source>%1
+%2
+Cut point %3 ms, sound %4</source>
+        <translation>%1
+%2
+Кесу нүктесі %3 мс, дыбыс %4</translation>
+    </message>
+    <message>
+        <source>(made by the program)</source>
+        <translation>(бағдарлама жасаған)</translation>
+    </message>
+    <message>
+        <source>on</source>
+        <translation>қосулы</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>өшірулі</translation>
+    </message>
+    <message>
+        <source>Right click: settings.</source>
+        <translation>Оң жақ түйме: баптаулар.</translation>
+    </message>
+    <message>
+        <source>Preview to air with this stinger</source>
+        <translation>Preview эфирге осы стингермен</translation>
+    </message>
+    <message>
+        <source>Settings…</source>
+        <translation>Баптаулар…</translation>
+    </message>
+</context>
+<context>
+    <name>Triggers</name>
+    <message>
+        <source>Triggers — %1</source>
+        <translation>Триггерлер — %1</translation>
+    </message>
+    <message>
+        <source>When it goes on air</source>
+        <translation>Эфирге шыққанда</translation>
+    </message>
+    <message>
+        <source>When it goes off air</source>
+        <translation>Эфирден шыққанда</translation>
+    </message>
+    <message>
+        <source>When the video has ended</source>
+        <translation>Бейне аяқталғанда</translation>
+    </message>
+    <message>
+        <source>+ Action</source>
+        <translation>+ Әрекет</translation>
+    </message>
+    <message>
+        <source>Sound: volume</source>
+        <translation>Дыбыс: деңгей</translation>
+    </message>
+    <message>
+        <source>Go to air</source>
+        <translation>Эфирге өту</translation>
+    </message>
+    <message>
+        <source>Screen: show</source>
+        <translation>Экран: көрсету</translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation>Оверлей</translation>
+    </message>
+    <message>
+        <source>Recording</source>
+        <translation>Жазу</translation>
+    </message>
+    <message>
+        <source>this input</source>
+        <translation>осы кіріс</translation>
+    </message>
+    <message>
+        <source>off (−∞)</source>
+        <translation>өшірулі (−∞)</translation>
+    </message>
+    <message>
+        <source>as it was</source>
+        <translation>бұрынғыдай</translation>
+    </message>
+    <message>
+        <source>level, dB</source>
+        <translation>деңгей, дБ</translation>
+    </message>
+    <message>
+        <source> dB</source>
+        <translation> дБ</translation>
+    </message>
+    <message>
+        <source>from silence</source>
+        <translation>тыныштықтан</translation>
+    </message>
+    <message>
+        <source>Start from silence: the input fades in</source>
+        <translation>Тыныштықтан бастау: кіріс біртіндеп шығады</translation>
+    </message>
+    <message>
+        <source>over </source>
+        <translation>ұзақтығы </translation>
+    </message>
+    <message>
+        <source> s</source>
+        <translation> с</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>channel %1</source>
+        <translation>%1-арна</translation>
+    </message>
+    <message>
+        <source>show the target</source>
+        <translation>нысананы көрсету</translation>
+    </message>
+    <message>
+        <source>take off</source>
+        <translation>алып тастау</translation>
+    </message>
+    <message>
+        <source>«show the target» puts the input from «Target» into the channel and shows it; «take off» takes the channel off (the target does not matter). The transition is a channel setting.</source>
+        <translation>«нысананы көрсету» «Нысана» кірісін арнаға қойып, оны көрсетеді; «алып тастау» арнаны алып тастайды (нысана маңызды емес). Ауысу — арна баптауы.</translation>
+    </message>
+    <message>
+        <source>program recording: start</source>
+        <translation>эфирді жазу: бастау</translation>
+    </message>
+    <message>
+        <source>program recording: stop</source>
+        <translation>эфирді жазу: тоқтату</translation>
+    </message>
+    <message>
+        <source>separate recording of the target: start</source>
+        <translation>нысананы жеке жазу: бастау</translation>
+    </message>
+    <message>
+        <source>separate recording of the target: stop</source>
+        <translation>нысананы жеке жазу: тоқтату</translation>
+    </message>
+    <message>
+        <source>Program recording (the «● Record» button) or the separate recording of the input from «Target» (● REC on the tile)</source>
+        <translation>Эфирді жазу («● Жазу» түймесі) немесе «Нысана» кірісін жеке жазу (тақтайшадағы ● REC)</translation>
+    </message>
+    <message>
+        <source>after </source>
+        <translation>кідіріс </translation>
+    </message>
+    <message>
+        <source>Delete the action</source>
+        <translation>Әрекетті жою</translation>
+    </message>
+    <message>
+        <source>«as it was» brings the volume back to the input fader; triggers do not move the fader.</source>
+        <translation>«бұрынғыдай» дыбыс деңгейін кіріс фейдеріне қайтарады; триггерлер фейдерді жылжытпайды.</translation>
+    </message>
+    <message>
+        <source>Send to the guest</source>
+        <translation>Қонаққа не жіберу</translation>
+    </message>
+    <message>
+        <source>Stinger 1</source>
+        <translation>Stinger 1</translation>
+    </message>
+    <message>
+        <source>Stinger 2</source>
+        <translation>Stinger 2</translation>
+    </message>
+    <message>
+        <source>How the target goes on air; a stinger uses its own file and cut point (⚙ next to the stinger buttons)</source>
+        <translation>Нысана эфирге қалай шығады; стингер өз файлы мен кесу нүктесін пайдаланады (стингер түймелерінің жанындағы ⚙)</translation>
+    </message>
+    <message>
+        <source>The call (guest) that gets this return</source>
+        <translation>Осы қайтаруды алатын қоңырау (қонақ)</translation>
+    </message>
+    <message>
+        <source>picture: program</source>
+        <translation>сурет: эфир</translation>
+    </message>
+    <message>
+        <source>picture: program without overlays</source>
+        <translation>сурет: оверлейсіз эфир</translation>
+    </message>
+    <message>
+        <source>picture: preview</source>
+        <translation>сурет: Preview</translation>
+    </message>
+    <message>
+        <source>picture: multiview</source>
+        <translation>сурет: мультивью</translation>
+    </message>
+    <message>
+        <source>picture: %1</source>
+        <translation>сурет: %1</translation>
+    </message>
+    <message>
+        <source>picture: none</source>
+        <translation>сурет: жоқ</translation>
+    </message>
+    <message>
+        <source>What the guest sees. The guest&apos;s link must carry a picture («Return to the guest» of the call: picture on).</source>
+        <translation>Қонақ не көреді. Қонақ сілтемесі суретпен болуы керек (қоңыраудың «Қонаққа қайтару» ішінде сурет қосулы).</translation>
+    </message>
+    <message>
+        <source>sound: as it is</source>
+        <translation>дыбыс: сол күйінде</translation>
+    </message>
+    <message>
+        <source>sound: Master</source>
+        <translation>дыбыс: Мастер</translation>
+    </message>
+    <message>
+        <source>sound: bus %1</source>
+        <translation>дыбыс: %1 шинасы</translation>
+    </message>
+    <message>
+        <source>sound: none</source>
+        <translation>дыбыс: жоқ</translation>
+    </message>
+    <message>
+        <source>What the guest hears (the call itself is taken off that bus: mix-minus)</source>
+        <translation>Қонақ не естиді (қоңыраудың өзі сол шинадан алынады: mix-minus)</translation>
+    </message>
+</context>
+</TS>

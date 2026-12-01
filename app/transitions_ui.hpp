@@ -8,16 +8,7 @@
  * once on the next frame tick. */
 #pragma once
 
-#if __has_include("i18n.hpp")
 #include "i18n.hpp"
-#elif !defined(MYOBS_TR_FALLBACK)
-#define MYOBS_TR_FALLBACK /* until the interface languages (i18n.hpp) arrive */
-#include <QCoreApplication>
-inline QString TR(const char *context, const char *source, const char *disambiguation = nullptr, int n = -1)
-{
-	return QCoreApplication::translate(context, source, disambiguation, n);
-}
-#endif
 
 #include "commands.hpp"
 #include "project.hpp"

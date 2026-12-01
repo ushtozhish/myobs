@@ -1,4 +1,5 @@
 #include "osc.hpp"
+#include "messages.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -252,7 +253,7 @@ bool OscServer::Start(uint16_t port, Callback callback)
 	Stop();
 	error_.clear();
 	if (!NetStart()) {
-		error_ = "сеть недоступна (WSAStartup)";
+		error_ = QT_TRANSLATE_NOOP("Core", "network unavailable (WSAStartup)");
 		return false;
 	}
 	const auto s = (uintptr_t)socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -261,7 +262,7 @@ bool OscServer::Start(uint16_t port, Callback callback)
 #else
 	if ((int)s < 0) {
 #endif
-		error_ = "не удалось создать UDP-сокет";
+		error_ = QT_TRANSLATE_NOOP("Core", "could not create the UDP socket");
 		return false;
 	}
 	sockaddr_in addr = {};
@@ -270,7 +271,7 @@ bool OscServer::Start(uint16_t port, Callback callback)
 	addr.sin_addr.s_addr = htonl(INADDR_ANY);
 	if (bind((decltype(socket(0, 0, 0)))s, (sockaddr *)&addr, sizeof(addr)) != 0) {
 		CloseSock(s);
-		error_ = "порт " + std::to_string(port) + " занят другой программой";
+		error_ = Fill(kMsgPortBusy, std::to_string(port));
 		return false;
 	}
 	/* the loop wakes up 5 times a second to see Stop() */

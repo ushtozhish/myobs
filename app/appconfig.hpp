@@ -3,16 +3,7 @@
  * Read at start (main.cpp), by «● Запись» (inputs.hpp) and by the «Настройки» window (settings.hpp). */
 #pragma once
 
-#if __has_include("i18n.hpp")
 #include "i18n.hpp"
-#elif !defined(MYOBS_TR_FALLBACK)
-#define MYOBS_TR_FALLBACK /* until the interface languages (i18n.hpp) arrive */
-#include <QCoreApplication>
-inline QString TR(const char *context, const char *source, const char *disambiguation = nullptr, int n = -1)
-{
-	return QCoreApplication::translate(context, source, disambiguation, n);
-}
-#endif
 
 #include "recorder.hpp"
 #include "project.hpp" // app/project.hpp
@@ -143,19 +134,19 @@ inline const std::vector<HotkeyDef> &Hotkeys()
 {
 	static const std::vector<HotkeyDef> list = [] {
 		std::vector<HotkeyDef> l;
-		l.push_back({"cut", "CUT — Preview в эфир", QKeySequence(Qt::Key_Space)});
-		l.push_back({"fade", "FADE — Preview в эфир переходом", QKeySequence(Qt::Key_Return)});
+		l.push_back({"cut", TR("Hotkeys", "CUT — Preview to air"), QKeySequence(Qt::Key_Space)});
+		l.push_back({"fade", TR("Hotkeys", "FADE — Preview to air with a transition"), QKeySequence(Qt::Key_Return)});
 		l.push_back({"merge", TR("Hotkeys", "MERGE — Preview to air with the Merge transition"), QKeySequence(Qt::Key_M)});
 		l.push_back({"stinger1", TR("Hotkeys", "Stinger 1 — Preview to air under stinger 1"), QKeySequence()});
 		l.push_back({"stinger2", TR("Hotkeys", "Stinger 2 — Preview to air under stinger 2"), QKeySequence()});
-		l.push_back({"record", "Запись старт / стоп", QKeySequence(Qt::CTRL | Qt::Key_R)});
-		l.push_back({"stream", "Стрим старт / стоп (все платформы)", QKeySequence()});
-		l.push_back({"screensOff", "Выключить все экраны (вывод во весь экран)", QKeySequence(Qt::Key_Escape)});
+		l.push_back({"record", TR("Hotkeys", "Recording start / stop"), QKeySequence(Qt::CTRL | Qt::Key_R)});
+		l.push_back({"stream", TR("Hotkeys", "Stream start / stop (all platforms)"), QKeySequence()});
+		l.push_back({"screensOff", TR("Hotkeys", "Turn off all screens (full-screen outputs)"), QKeySequence(Qt::Key_Escape)});
 		for (int i = 1; i <= 9; i++)
-			l.push_back({QString("preview%1").arg(i), QString("Вход %1 в Preview").arg(i),
+			l.push_back({QString("preview%1").arg(i), TR("Hotkeys", "Input %1 to Preview").arg(i),
 				     QKeySequence(QKeyCombination(Qt::Key(Qt::Key_0 + i)))});
 		for (int i = 1; i <= 9; i++)
-			l.push_back({QString("program%1").arg(i), QString("Вход %1 сразу в эфир (CUT)").arg(i),
+			l.push_back({QString("program%1").arg(i), TR("Hotkeys", "Input %1 straight to air (CUT)").arg(i),
 				     QKeySequence(QKeyCombination(Qt::ControlModifier, Qt::Key(Qt::Key_0 + i)))});
 		return l;
 	}();

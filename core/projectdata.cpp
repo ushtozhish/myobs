@@ -1,4 +1,5 @@
 #include "projectdata.hpp"
+#include "messages.hpp"
 
 #include <cstdio>
 #include <fstream>
@@ -18,7 +19,7 @@ struct Reader {
 	bool Fail(const char *what)
 	{
 		if (error.empty())
-			error = std::string(what) + " (символ " + std::to_string(p) + ")";
+			error = Fill(kMsgAtCharacter, what, std::to_string(p));
 		return false;
 	}
 	void Ws()
@@ -33,7 +34,7 @@ struct Reader {
 			p++;
 			return true;
 		}
-		return Fail((std::string("ожидался символ ") + c).c_str());
+		return Fail(Fill(kMsgExpectedChar, std::string(1, c)).c_str());
 	}
 	static void Utf8(uint32_t cp, std::string &out)
 	{
@@ -56,7 +57,7 @@ struct Reader {
 	bool Hex4(uint32_t &v)
 	{
 		if (p + 4 > s.size())
-			return Fail("обрыв \\u");
+			return Fail(QT_TRANSLATE_NOOP("Core", "broken \\u"));
 		v = 0;
 		for (int i = 0; i < 4; i++) {
 			const char c = s[p++];
@@ -68,7 +69,7 @@ struct Reader {
 			else if (c >= 'A' && c <= 'F')
 				v |= (uint32_t)(c - 'A' + 10);
 			else
-				return Fail("ошибка в \\u");
+				return Fail(QT_TRANSLATE_NOOP("Core", "error in \\u"));
 		}
 		return true;
 	}
@@ -76,14 +77,14 @@ struct Reader {
 	{
 		Ws();
 		if (p >= s.size() || s[p] != '"')
-			return Fail("ожидалась строка");
+			return Fail(QT_TRANSLATE_NOOP("Core", "expected a string"));
 		p++;
 		while (p < s.size()) {
 			const char c = s[p++];
 			if (c == '"')
 				return true;
 			if ((unsigned char)c < 0x20)
-				return Fail("управляющий символ в строке");
+				return Fail(QT_TRANSLATE_NOOP("Core", "control character in a string"));
 			if (c != '\\') {
 				if (out)
 					*out += c;
@@ -119,20 +120,20 @@ struct Reader {
 				continue;
 			}
 			default:
-				return Fail("неверная escape-последовательность");
+				return Fail(QT_TRANSLATE_NOOP("Core", "invalid escape sequence"));
 			}
 			if (out)
 				*out += plain;
 		}
-		return Fail("незакрытая строка");
+		return Fail(QT_TRANSLATE_NOOP("Core", "unterminated string"));
 	}
 	bool Value(int depth = 0)
 	{
 		if (depth > 200)
-			return Fail("слишком глубокая вложенность");
+			return Fail(QT_TRANSLATE_NOOP("Core", "nesting too deep"));
 		Ws();
 		if (p >= s.size())
-			return Fail("обрыв файла");
+			return Fail(QT_TRANSLATE_NOOP("Core", "unexpected end of file"));
 		const char c = s[p];
 		if (c == '"')
 			return String(nullptr);
@@ -177,7 +178,7 @@ struct Reader {
 		}
 		if (!digits) {
 			p = start;
-			return Fail("неверное значение");
+			return Fail(QT_TRANSLATE_NOOP("Core", "invalid value"));
 		}
 		return true;
 	}
@@ -300,7 +301,7 @@ bool ProjectData::FromJson(const std::string &text, std::string *error)
 	bool isProject = false;
 	auto fail = [&]() {
 		if (error)
-			*error = r.error.empty() ? std::string("это не файл проекта MyOBS") : r.error;
+			*error = r.error.empty() ? std::string(QT_TRANSLATE_NOOP("Core", "this is not a MyOBS project file")) : r.error;
 		return false;
 	};
 	/* a UTF-8 BOM is allowed */
@@ -363,7 +364,7 @@ bool ProjectData::FromJson(const std::string &text, std::string *error)
 	}
 	r.Ws();
 	if (r.p != text.size()) {
-		r.Fail("лишний текст после проекта");
+		r.Fail(QT_TRANSLATE_NOOP("Core", "extra text after the project"));
 		return fail();
 	}
 	if (!isProject)
@@ -383,7 +384,7 @@ bool ProjectData::Save(const std::filesystem::path &file, std::string *error) co
 		std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
 		if (!f) {
 			if (error)
-				*error = "не удалось создать файл";
+				*error = QT_TRANSLATE_NOOP("Core", "could not create the file");
 			return false;
 		}
 		const std::string text = ToJson();
@@ -391,7 +392,7 @@ bool ProjectData::Save(const std::filesystem::path &file, std::string *error) co
 		f.flush();
 		if (!f) {
 			if (error)
-				*error = "не удалось записать файл (диск заполнен?)";
+				*error = QT_TRANSLATE_NOOP("Core", "could not write the file (disk full?)");
 			return false;
 		}
 	}
@@ -399,7 +400,7 @@ bool ProjectData::Save(const std::filesystem::path &file, std::string *error) co
 	if (ec) {
 		std::filesystem::remove(tmp, ec);
 		if (error)
-			*error = "не удалось заменить файл проекта";
+			*error = QT_TRANSLATE_NOOP("Core", "could not replace the project file");
 		return false;
 	}
 	return true;
@@ -410,7 +411,7 @@ bool ProjectData::Load(const std::filesystem::path &file, std::string *error)
 	std::ifstream f(file, std::ios::binary);
 	if (!f) {
 		if (error)
-			*error = "файл не открывается";
+			*error = QT_TRANSLATE_NOOP("Core", "the file does not open");
 		return false;
 	}
 	std::stringstream ss;

@@ -21,6 +21,8 @@
  * Opening another project restarts the program (the engine takes its format only at start). */
 #pragma once
 
+#include "i18n.hpp"
+
 #include "projectdata.hpp"
 
 #include <QCoreApplication>
@@ -72,7 +74,7 @@ inline QString Extension()
 
 inline QString DefaultFolder()
 {
-	return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/MyOBS/Проекты";
+	return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + TR("Project", "/MyOBS/Projects");
 }
 
 /* ---- value <-> JSON text ---- */
@@ -192,7 +194,7 @@ public:
 
 	/* ---- the file ---- */
 	QString Path() const { return path_; }
-	QString Name() const { return path_.isEmpty() ? QString("Без имени") : QFileInfo(path_).completeBaseName(); }
+	QString Name() const { return path_.isEmpty() ? TR("Project", "Untitled") : QFileInfo(path_).completeBaseName(); }
 	const myobs::ProjectData &Data() const { return data_; }
 	QString LastError() const { return error_; }
 
@@ -206,7 +208,7 @@ public:
 		std::string err;
 		if (!out.Load(std::filesystem::path(path.toStdWString()), &err)) {
 			if (error)
-				*error = QString::fromStdString(err);
+				*error = i18n::TrCore(err);
 			return false;
 		}
 		return true;
@@ -216,7 +218,7 @@ public:
 		std::string err;
 		if (!data.Save(std::filesystem::path(path.toStdWString()), &err)) {
 			if (error)
-				*error = QString::fromStdString(err);
+				*error = i18n::TrCore(err);
 			return false;
 		}
 		return true;
@@ -408,7 +410,7 @@ inline QString FreePath(const QString &folder, const QString &name)
 	for (const QChar c : QString("<>:\"/\\|?*"))
 		clean.replace(c, '_');
 	if (clean.isEmpty())
-		clean = "Проект";
+		clean = TR("Project", "Project");
 	QString path = folder + "/" + clean + "." + Extension();
 	for (int n = 2; QFileInfo::exists(path); n++)
 		path = folder + "/" + clean + QString(" %1.").arg(n) + Extension();
@@ -444,14 +446,14 @@ inline void OpenAtStart(const QString &fromCommandLine, const QString &folder, Q
 			Store().Use(path, std::move(data));
 			return;
 		}
-		warning = QString("Проект «%1» не открылся: %2.\nСоздан новый проект.").arg(QDir::toNativeSeparators(path), err);
+		warning = TR("Project", "Project «%1» did not open: %2.\nA new project was created.").arg(QDir::toNativeSeparators(path), err);
 	}
 	const bool first = s.value("project/last").toString().isEmpty() && fromCommandLine.isEmpty();
 	data = first ? FromLegacySettings(true) : myobs::ProjectData();
-	const QString file = FreePath(folder.isEmpty() ? DefaultFolder() : folder, first ? "Мой проект" : "Новый проект");
+	const QString file = FreePath(folder.isEmpty() ? DefaultFolder() : folder, first ? TR("Project", "My project") : TR("Project", "New project"));
 	QString err;
 	if (!Model::Write(file, data, &err) && warning.isEmpty())
-		warning = QString("Проект не сохраняется в «%1»: %2").arg(QDir::toNativeSeparators(file), err);
+		warning = TR("Project", "The project is not saved to «%1»: %2").arg(QDir::toNativeSeparators(file), err);
 	Store().Use(file, std::move(data));
 }
 

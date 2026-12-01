@@ -9,6 +9,8 @@
  * window and no text field has the focus: dialogs, menus and typing keep their keys. */
 #pragma once
 
+#include "i18n.hpp"
+
 #include <obs.hpp>
 
 #include "appconfig.hpp"
@@ -249,19 +251,19 @@ struct FormatPreset {
 inline const std::vector<FormatPreset> &FormatPresets()
 {
 	static const std::vector<FormatPreset> list = {
-		{"1920×1080  25 к/с (1080p25)", 1920, 1080, 25, 1},
-		{"1920×1080  50 к/с (1080p50)", 1920, 1080, 50, 1},
-		{"1920×1080  29.97 к/с", 1920, 1080, 30000, 1001},
-		{"1920×1080  59.94 к/с", 1920, 1080, 60000, 1001},
-		{"1920×1080  30 к/с", 1920, 1080, 30, 1},
-		{"1920×1080  60 к/с", 1920, 1080, 60, 1},
-		{"1280×720  50 к/с (720p50)", 1280, 720, 50, 1},
-		{"1280×720  59.94 к/с", 1280, 720, 60000, 1001},
-		{"1280×720  60 к/с", 1280, 720, 60, 1},
-		{"3840×2160  25 к/с (UHD)", 3840, 2160, 25, 1},
-		{"3840×2160  30 к/с (UHD)", 3840, 2160, 30, 1},
-		{"3840×2160  50 к/с (UHD)", 3840, 2160, 50, 1},
-		{"3840×2160  60 к/с (UHD)", 3840, 2160, 60, 1},
+		{QT_TRANSLATE_NOOP("Settings", "1920×1080  25 fps (1080p25)"), 1920, 1080, 25, 1},
+		{QT_TRANSLATE_NOOP("Settings", "1920×1080  50 fps (1080p50)"), 1920, 1080, 50, 1},
+		{QT_TRANSLATE_NOOP("Settings", "1920×1080  29.97 fps"), 1920, 1080, 30000, 1001},
+		{QT_TRANSLATE_NOOP("Settings", "1920×1080  59.94 fps"), 1920, 1080, 60000, 1001},
+		{QT_TRANSLATE_NOOP("Settings", "1920×1080  30 fps"), 1920, 1080, 30, 1},
+		{QT_TRANSLATE_NOOP("Settings", "1920×1080  60 fps"), 1920, 1080, 60, 1},
+		{QT_TRANSLATE_NOOP("Settings", "1280×720  50 fps (720p50)"), 1280, 720, 50, 1},
+		{QT_TRANSLATE_NOOP("Settings", "1280×720  59.94 fps"), 1280, 720, 60000, 1001},
+		{QT_TRANSLATE_NOOP("Settings", "1280×720  60 fps"), 1280, 720, 60, 1},
+		{QT_TRANSLATE_NOOP("Settings", "3840×2160  25 fps (UHD)"), 3840, 2160, 25, 1},
+		{QT_TRANSLATE_NOOP("Settings", "3840×2160  30 fps (UHD)"), 3840, 2160, 30, 1},
+		{QT_TRANSLATE_NOOP("Settings", "3840×2160  50 fps (UHD)"), 3840, 2160, 50, 1},
+		{QT_TRANSLATE_NOOP("Settings", "3840×2160  60 fps (UHD)"), 3840, 2160, 60, 1},
 	};
 	return list;
 }
@@ -293,20 +295,21 @@ public:
 	SettingsDialog(QWidget *parent, Hooks hooks, HotkeyManager *hotkeys)
 		: QDialog(parent), hooks_(std::move(hooks)), hotkeys_(hotkeys)
 	{
-		setWindowTitle("Настройки — MyOBS");
+		setWindowTitle(TR("Settings", "Settings — MyOBS"));
 		setObjectName("settingsDialog");
 		setStyleSheet(kDialogStyle);
 		auto *root = new QVBoxLayout(this);
 		tabs_ = new QTabWidget(this);
 		tabs_->setDocumentMode(true);
-		tabs_->addTab(Page(VideoPage(), this), "Проект / Видео");
-		tabs_->addTab(Page(RecordPage(), this), "Запись");
+		tabs_->addTab(Page(VideoPage(), this), TR("Settings", "Project / Video"));
+		tabs_->addTab(Page(RecordPage(), this), TR("Settings", "Recording"));
 		streamPage_ = new appstreams::StreamSettingsPage(this);
-		tabs_->addTab(Page(streamPage_, this), "Стрим");
-		tabs_->addTab(Page(AudioPage(), this), "Звук");
-		tabs_->addTab(Page(HotkeysPage(), this), "Горячие клавиши");
+		tabs_->addTab(Page(streamPage_, this), TR("Settings", "Stream"));
+		tabs_->addTab(Page(AudioPage(), this), TR("Settings", "Sound"));
+		tabs_->addTab(Page(HotkeysPage(), this), TR("Settings", "Hotkeys"));
 		control_ = new control::ControlPage(this);
-		controlTab_ = tabs_->addTab(Page(control_, this), "Управление");
+		controlTab_ = tabs_->addTab(Page(control_, this), TR("Settings", "Control"));
+		interfaceTab_ = tabs_->addTab(Page(InterfacePage(), this), TR("Settings", "Interface"));
 		root->addWidget(tabs_, 1);
 
 		restartNote_ = Note("", this);
@@ -315,17 +318,17 @@ public:
 		root->addWidget(restartNote_);
 
 		auto *bottom = new QHBoxLayout();
-		restartBtn_ = new QPushButton("Сохранить и перезапустить", this);
-		restartBtn_->setToolTip("Сохранить настройки и перезапустить MyOBS с новым форматом");
+		restartBtn_ = new QPushButton(TR("Settings", "Save and restart"), this);
+		restartBtn_->setToolTip(TR("Settings", "Save the settings and restart MyOBS with the new format"));
 		restartBtn_->setAutoDefault(false);
 		restartBtn_->hide();
 		connect(restartBtn_, &QPushButton::clicked, this, [this]() { SaveAndRestart(); });
 		bottom->addWidget(restartBtn_);
 		bottom->addStretch(1);
 		auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Apply, this);
-		bb->button(QDialogButtonBox::Ok)->setText("ОК");
-		bb->button(QDialogButtonBox::Cancel)->setText("Отмена");
-		bb->button(QDialogButtonBox::Apply)->setText("Применить");
+		bb->button(QDialogButtonBox::Ok)->setText(TR("Settings", "OK"));
+		bb->button(QDialogButtonBox::Cancel)->setText(TR("Settings", "Cancel"));
+		bb->button(QDialogButtonBox::Apply)->setText(TR("Settings", "Apply"));
 		for (QAbstractButton *b : bb->buttons())
 			if (auto *pb = qobject_cast<QPushButton *>(b))
 				pb->setAutoDefault(false);
@@ -352,6 +355,7 @@ public:
 
 	void ShowTab(int index) { tabs_->setCurrentIndex(index); }
 	void ShowControl() { tabs_->setCurrentIndex(controlTab_); } /* «Управление»: commands, OSC */
+	void ShowInterface() { tabs_->setCurrentIndex(interfaceTab_); } /* language */
 	enum Tab { TabVideo = 0, TabRecord = 1, TabStream = 2, TabAudio = 3, TabHotkeys = 4 };
 
 private:
@@ -370,11 +374,11 @@ private:
 			running_.fpsDen = ovi.fps_den;
 		}
 		const appcfg::VideoFormat saved = appcfg::LoadVideo();
-		f->addRow(Note(QString("Проект: <b>%1</b> — %2 (сохраняется сам; Файл → Новый / Открыть / Сохранить как)")
+		f->addRow(Note(TR("Settings", "Project: <b>%1</b> — %2 (saved automatically; File → New / Open / Save as)")
 				       .arg(proj::Store().Name().toHtmlEscaped(),
 					    QDir::toNativeSeparators(proj::Store().Path()).toHtmlEscaped()),
 			       w));
-		f->addRow(Note(QString("Сейчас работает: <b>%1×%2, %3 к/с</b>")
+		f->addRow(Note(TR("Settings", "Running now: <b>%1×%2, %3 fps</b>")
 				       .arg(running_.width)
 				       .arg(running_.height)
 				       .arg(FpsText(running_.fpsNum, running_.fpsDen)),
@@ -385,13 +389,13 @@ private:
 		int current = -1;
 		for (size_t i = 0; i < FormatPresets().size(); i++) {
 			const FormatPreset &p = FormatPresets()[i];
-			format_->addItem(QString::fromUtf8(p.title), (int)i);
+			format_->addItem(TR("Settings", p.title), (int)i);
 			if (p.w == saved.width && p.h == saved.height && p.num * saved.fpsDen == saved.fpsNum * p.den)
 				current = (int)i;
 		}
-		format_->addItem("Свой формат…", -1);
+		format_->addItem(TR("Settings", "Custom format…"), -1);
 		format_->setCurrentIndex(current >= 0 ? current : format_->count() - 1);
-		f->addRow("Формат проекта", format_);
+		f->addRow(TR("Settings", "Project format"), format_);
 
 		customHost_ = new QWidget(w);
 		auto *cl = new QHBoxLayout(customHost_);
@@ -408,7 +412,7 @@ private:
 		int fpsIndex = 5;
 		for (size_t i = 0; i < FpsChoices().size(); i++) {
 			const FpsChoice &c = FpsChoices()[i];
-			fps_->addItem(QString::fromUtf8(c.title) + " к/с", (int)i);
+			fps_->addItem(QString::fromUtf8(c.title) + TR("Settings", " fps"), (int)i);
 			if (c.num * saved.fpsDen == saved.fpsNum * c.den)
 				fpsIndex = (int)i;
 		}
@@ -418,7 +422,7 @@ private:
 		cl->addWidget(height_);
 		cl->addWidget(fps_);
 		cl->addStretch(1);
-		f->addRow("Свой формат", customHost_);
+		f->addRow(TR("Settings", "Custom format"), customHost_);
 		auto syncCustom = [this]() { customHost_->setEnabled(format_->currentData().toInt() < 0); };
 		connect(format_, &QComboBox::currentIndexChanged, this, [this, syncCustom]() {
 			syncCustom();
@@ -440,17 +444,16 @@ private:
 			const QString name = QString::fromStdString(a.nameUtf8);
 			if (gpu_->findData(name) >= 0)
 				continue;
-			gpu_->addItem(QString("%1 (%2 ГБ)").arg(name).arg(a.dedicated / (1024.0 * 1024 * 1024), 0, 'f', 0), name);
+			gpu_->addItem(TR("Settings", "%1 (%2 GB)").arg(name).arg(a.dedicated / (1024.0 * 1024 * 1024), 0, 'f', 0), name);
 		}
 #endif
 		if (gpu_->count() == 0)
-			gpu_->addItem(savedGpu.isEmpty() ? "Видеокарта по умолчанию" : savedGpu, savedGpu);
+			gpu_->addItem(savedGpu.isEmpty() ? TR("Settings", "Default GPU") : savedGpu, savedGpu);
 		gpu_->setCurrentIndex(std::max(0, gpu_->findData(savedGpu)));
 		connect(gpu_, &QComboBox::currentIndexChanged, this, [this]() { UpdateRestartNote(); });
-		f->addRow("Видеокарта рендера", gpu_);
-		f->addRow(Note("Рендер всегда идёт на дискретной видеокарте; встроенная в список не входит.", w));
-		f->addRow(Note("Формат проекта и видеокарта применяются после перезапуска программы: движок не "
-			       "меняет формат, пока идут запись, звонки, NDI или вывод на экраны.",
+		f->addRow(TR("Settings", "Render GPU"), gpu_);
+		f->addRow(Note(TR("Settings", "Rendering always runs on a discrete GPU; the integrated one is not in the list."), w));
+		f->addRow(Note(TR("Settings", "The project format and the GPU apply after the program restarts: the engine does not change the format while recording, calls, NDI or screen outputs run."),
 			       w));
 		return w;
 	}
@@ -486,12 +489,12 @@ private:
 		auto *fl = new QHBoxLayout(folderHost);
 		fl->setContentsMargins(0, 0, 0, 0);
 		folder_ = new QLineEdit(QDir::toNativeSeparators(appcfg::RecordFolder()), folderHost);
-		auto *browse = new QPushButton("Выбрать…", folderHost);
-		auto *open = new QPushButton("Открыть", folderHost);
+		auto *browse = new QPushButton(TR("Settings", "Choose…"), folderHost);
+		auto *open = new QPushButton(TR("Settings", "Open"), folderHost);
 		browse->setAutoDefault(false);
 		open->setAutoDefault(false);
 		connect(browse, &QPushButton::clicked, this, [this]() {
-			const QString dir = QFileDialog::getExistingDirectory(this, "Папка записей", folder_->text());
+			const QString dir = QFileDialog::getExistingDirectory(this, TR("Settings", "Recordings folder"), folder_->text());
 			if (!dir.isEmpty())
 				folder_->setText(QDir::toNativeSeparators(dir));
 		});
@@ -502,23 +505,23 @@ private:
 		fl->addWidget(browse);
 		fl->addWidget(open);
 		fl->addStretch(1);
-		f->addRow("Папка записей", folder_);
+		f->addRow(TR("Settings", "Recordings folder"), folder_);
 		f->addRow("", folderHost);
 
 		pattern_ = new QLineEdit(s.value("record/pattern", appcfg::DefaultPattern()).toString(), w);
-		f->addRow("Имя файла", pattern_);
+		f->addRow(TR("Settings", "File name"), pattern_);
 		patternPreview_ = Note("", w);
 		f->addRow(patternPreview_);
 		connect(pattern_, &QLineEdit::textChanged, this, [this]() { UpdatePatternPreview(); });
 
 		container_ = new QComboBox(w);
 		Narrow(container_);
-		container_->addItem("MKV — рекомендуется (файл читается даже после сбоя)", "mkv");
+		container_->addItem(TR("Settings", "MKV — recommended (the file is readable even after a crash)"), "mkv");
 		container_->addItem("MP4", "mp4");
 		container_->addItem("MOV", "mov");
 		container_->setCurrentIndex(std::max(0, container_->findData(appcfg::Container())));
 		connect(container_, &QComboBox::currentIndexChanged, this, [this]() { UpdatePatternPreview(); });
-		f->addRow("Контейнер", container_);
+		f->addRow(TR("Settings", "Container"), container_);
 		UpdatePatternPreview();
 
 		encoder_ = new QComboBox(w);
@@ -529,74 +532,73 @@ private:
 			if (type && obs_get_encoder_type(type) == OBS_ENCODER_VIDEO &&
 			    !(obs_get_encoder_caps(type) & (OBS_ENCODER_CAP_DEPRECATED | OBS_ENCODER_CAP_INTERNAL)))
 				registered[type] = true;
-		encoder_->addItem(registered.count("obs_nvenc_h264_tex") ? "Автоматически (NVIDIA NVENC H.264)"
-									  : "Автоматически (x264 H.264)",
+		encoder_->addItem(registered.count("obs_nvenc_h264_tex") ? TR("Settings", "Automatic (NVIDIA NVENC H.264)")
+									  : TR("Settings", "Automatic (x264 H.264)"),
 				  "");
 		size_t count = 0;
 		const myobs::EncoderInfo *known = myobs::KnownEncoders(count);
 		for (size_t i = 0; i < count; i++)
 			if (registered.count(known[i].id))
-				encoder_->addItem(QString::fromUtf8(known[i].name), QString::fromUtf8(known[i].id));
+				encoder_->addItem(i18n::TrCore(std::string(known[i].name)), QString::fromUtf8(known[i].id));
 		autoEncoder_ = registered.count("obs_nvenc_h264_tex") ? "obs_nvenc_h264_tex" : "obs_x264";
 		const QString savedEncoder = s.value("record/encoder", "").toString();
 		encoder_->setCurrentIndex(std::max(0, encoder_->findData(savedEncoder)));
-		f->addRow("Видеокодер", encoder_);
-		f->addRow(Note("В списке только кодеры, которые есть на этом компьютере.", w));
+		f->addRow(TR("Settings", "Video encoder"), encoder_);
+		f->addRow(Note(TR("Settings", "The list has only the encoders available on this computer."), w));
 
 		rate_ = new QComboBox(w);
 		Narrow(rate_);
-		rate_->addItem("CBR — постоянный битрейт (рекомендуется)", "CBR");
-		rate_->addItem("VBR — переменный битрейт", "VBR");
-		rate_->addItem("CQP — постоянное качество", "CQP");
+		rate_->addItem(TR("Settings", "CBR — constant bitrate (recommended)"), "CBR");
+		rate_->addItem(TR("Settings", "VBR — variable bitrate"), "VBR");
+		rate_->addItem(TR("Settings", "CQP — constant quality"), "CQP");
 		rate_->setCurrentIndex(std::max(0, rate_->findData(s.value("record/rateControl", "CBR").toString())));
-		f->addRow("Управление битрейтом", rate_);
+		f->addRow(TR("Settings", "Rate control"), rate_);
 
 		kbps_ = new QSpinBox(w);
 		kbps_->setRange(500, 400000);
 		kbps_->setSingleStep(1000);
-		kbps_->setSuffix(" кбит/с");
+		kbps_->setSuffix(TR("Settings", " kbps"));
 		kbps_->setValue(s.value("record/videoKbps", 40000).toInt());
-		f->addRow("Битрейт видео", kbps_);
+		f->addRow(TR("Settings", "Video bitrate"), kbps_);
 
 		quality_ = new QSpinBox(w);
 		quality_->setRange(1, 51);
 		quality_->setValue(s.value("record/quality", 20).toInt());
-		quality_->setToolTip("Для CQP: меньше число — лучше качество и больше файл");
-		f->addRow("Качество CQP", quality_);
+		quality_->setToolTip(TR("Settings", "For CQP: a lower number — better quality and a bigger file"));
+		f->addRow(TR("Settings", "CQP quality"), quality_);
 
 		keyint_ = new QSpinBox(w);
 		keyint_->setRange(1, 600);
-		keyint_->setSuffix(" кадров");
+		keyint_->setSuffix(TR("Settings", " frames"));
 		keyint_->setValue(s.value("record/keyint", 10).toInt());
-		f->addRow("Ключевой кадр каждые", keyint_);
+		f->addRow(TR("Settings", "Keyframe every"), keyint_);
 		keyintNote_ = Note("", w);
 		f->addRow(keyintNote_);
 
 		preset_ = new QComboBox(w);
 		Narrow(preset_);
-		f->addRow("Пресет кодера", preset_);
+		f->addRow(TR("Settings", "Encoder preset"), preset_);
 		savedPreset_ = s.value("record/preset", "").toString();
 
 		audioKbps_ = new QComboBox(w);
 		for (int k : {128, 160, 192, 256, 320})
-			audioKbps_->addItem(QString("%1 кбит/с").arg(k), k);
+			audioKbps_->addItem(TR("Settings", "%1 kbps").arg(k), k);
 		audioKbps_->setCurrentIndex(std::max(0, audioKbps_->findData(s.value("record/audioKbps", 320).toInt())));
-		f->addRow("Звук AAC", audioKbps_);
+		f->addRow(TR("Settings", "AAC audio"), audioKbps_);
 
 		auto *tracksHost = new QWidget(w);
 		auto *tl = new QVBoxLayout(tracksHost);
 		tl->setContentsMargins(0, 0, 0, 0);
 		const uint32_t tracks = (uint32_t)s.value("record/tracks", 1).toInt();
-		static const char *names[3] = {"Дорожка 1: Мастер-стрим", "Дорожка: шина A", "Дорожка: шина B"};
+		const QString names[3] = {TR("Settings", "Track 1: Master stream"), TR("Settings", "Track: bus A"), TR("Settings", "Track: bus B")};
 		for (int b = 0; b < 3; b++) {
-			tracks_[b] = new QCheckBox(QString::fromUtf8(names[b]), tracksHost);
+			tracks_[b] = new QCheckBox(names[b], tracksHost);
 			tracks_[b]->setChecked((tracks >> b) & 1u);
 			tl->addWidget(tracks_[b]);
 		}
-		f->addRow("Дорожки звука", tracksHost);
+		f->addRow(TR("Settings", "Sound tracks"), tracksHost);
 
-		f->addRow(Note("Рабочий кодек для монтажа по умолчанию: H.264, CBR 40 Мбит/с, ключевой кадр каждые 10 "
-			       "кадров, без B-кадров. Настройки действуют со следующей записи.",
+		f->addRow(Note(TR("Settings", "Default editing-friendly codec: H.264, CBR 40 Mbps, a keyframe every 10 frames, no B-frames. The settings apply from the next recording."),
 			       w));
 
 		connect(encoder_, &QComboBox::currentIndexChanged, this, [this]() { UpdateEncoderFields(); });
@@ -622,22 +624,21 @@ private:
 			const QSignalBlocker block(preset_);
 			preset_->clear();
 			for (const auto &[value, title] : myobs::EncoderPresets(family))
-				preset_->addItem(QString::fromStdString(title), QString::fromStdString(value));
+				preset_->addItem(i18n::TrCore(title), QString::fromStdString(value));
 			preset_->setCurrentIndex(std::max(0, preset_->findData(keep)));
 		}
 		const bool cqp = rate_->currentData().toString() == "CQP";
 		kbps_->setEnabled(!cqp);
 		quality_->setEnabled(cqp);
-		keyintNote_->setText(family == "qsv" ? "Intel QSV задаёт ключевой кадр только целыми секундами: будет "
-						       "ближайшее число секунд (не меньше 1)."
-						     : "10 кадров — удобно для монтажа (быстрая перемотка).");
+		keyintNote_->setText(family == "qsv" ? TR("Settings", "Intel QSV sets the keyframe interval in whole seconds only: the nearest number of seconds is used (at least 1).")
+						     : TR("Settings", "10 frames — handy for editing (fast scrubbing)."));
 	}
 
 	void UpdatePatternPreview()
 	{
-		patternPreview_->setText("Пример: " + appcfg::ExpandPattern(pattern_->text(), QDateTime::currentDateTime()) +
+		patternPreview_->setText(TR("Settings", "Example: ") + appcfg::ExpandPattern(pattern_->text(), QDateTime::currentDateTime()) +
 					 "." + container_->currentData().toString() +
-					 "   (%Y год, %m месяц, %d день, %H час, %M минута, %S секунда)");
+					 TR("Settings", "   (%Y year, %m month, %d day, %H hour, %M minute, %S second)"));
 	}
 
 	/* ---- Звук ---- */
@@ -648,27 +649,41 @@ private:
 		obs_audio_info ai = {};
 		runningRate_ = obs_get_audio_info(&ai) ? ai.samples_per_sec : appcfg::LoadSampleRate();
 		rate48_ = new QComboBox(w);
-		rate48_->addItem("48 кГц (видео, рекомендуется)", 48000);
-		rate48_->addItem("44.1 кГц", 44100);
+		rate48_->addItem(TR("Settings", "48 kHz (video, recommended)"), 48000);
+		rate48_->addItem(TR("Settings", "44.1 kHz"), 44100);
 		rate48_->setCurrentIndex(std::max(0, rate48_->findData((int)appcfg::LoadSampleRate())));
 		connect(rate48_, &QComboBox::currentIndexChanged, this, [this]() { UpdateRestartNote(); });
-		f->addRow("Частота дискретизации", rate48_);
-		f->addRow(Note(QString("Сейчас работает: %1 Гц, стерео. Частота применяется после перезапуска.")
+		f->addRow(TR("Settings", "Sample rate"), rate48_);
+		f->addRow(Note(TR("Settings", "Running now: %1 Hz, stereo. The rate applies after a restart.")
 				       .arg(runningRate_),
 			       w));
 		pflDevice_ = new QComboBox(w);
-		pflDevice_->addItem("Нет", QString());
+		pflDevice_->addItem(TR("Settings", "None"), QString());
 		const QString pflId = QSettings().value("mixer/pflDevice").toString();
 		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices())
 			pflDevice_->addItem(QString::fromStdString(d.name), QString::fromStdString(d.id));
 		if (!pflId.isEmpty() && pflDevice_->findData(pflId) < 0)
-			pflDevice_->addItem("(не подключено) " + pflId, pflId);
+			pflDevice_->addItem(TR("Settings", "(not connected) ") + pflId, pflId);
 		pflDevice_->setCurrentIndex(std::max(0, pflDevice_->findData(pflId)));
-		f->addRow("Устройство прослушки (PFL)", pflDevice_);
-		f->addRow(Note("Наушники звукорежиссёра: когда на канале микшера нажата PFL, это устройство слышит только "
-			       "такие каналы, до их фейдера; иначе — то, что на него назначено в микшере.",
+		f->addRow(TR("Settings", "Monitoring device (PFL)"), pflDevice_);
+		f->addRow(Note(TR("Settings", "The sound engineer's headphones: when PFL is pressed on a mixer channel, this device hears only such channels, before their fader; otherwise — what is routed to it in the mixer."),
 			       w));
-		f->addRow(Note("Шины (Мастер, A, B…), их уровни и назначения, устройства — в панели «Микшер».", w));
+		f->addRow(Note(TR("Settings", "Buses (Master, A, B…), their levels and destinations, devices — in the «Mixer» panel."), w));
+		return w;
+	}
+
+	/* ---- Интерфейс: the language (English / Русский / Қазақша), applied at the next start ---- */
+	QWidget *InterfacePage()
+	{
+		auto *w = new QWidget(this);
+		auto *f = Form(w);
+		language_ = new QComboBox(w);
+		for (const i18n::Language &l : i18n::Languages())
+			language_->addItem(QString::fromUtf8(l.name), QString::fromLatin1(l.code));
+		language_->setCurrentIndex(std::max(0, language_->findData(i18n::Current())));
+		connect(language_, &QComboBox::currentIndexChanged, this, [this]() { UpdateRestartNote(); });
+		f->addRow(TR("Settings", "Language"), language_);
+		f->addRow(Note(TR("Settings", "The interface language changes after the program restarts («Save and restart»)."), w));
 		return w;
 	}
 
@@ -677,8 +692,7 @@ private:
 	{
 		auto *w = new QWidget(this);
 		auto *v = new QVBoxLayout(w);
-		v->addWidget(Note("Клавиши работают, когда активно главное окно и курсор не стоит в поле ввода. "
-				  "Щёлкните поле и нажмите клавишу; крестик — убрать клавишу.",
+		v->addWidget(Note(TR("Settings", "The keys work while the main window is active and the cursor is not in a text field. Click a field and press a key; the cross removes the key."),
 				  w));
 		auto *grid = new QGridLayout();
 		grid->setColumnStretch(0, 1);
@@ -692,14 +706,14 @@ private:
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
 			edit->setMaximumSequenceLength(1);
 #endif
-			edit->setToolTip("По умолчанию: " + (h.def.isEmpty() ? QString("нет") : h.def.toString(QKeySequence::NativeText)));
+			edit->setToolTip(TR("Settings", "Default: ") + (h.def.isEmpty() ? TR("Settings", "none") : h.def.toString(QKeySequence::NativeText)));
 			grid->addWidget(label, row, 0);
 			grid->addWidget(edit, row, 1);
 			keys_[h.id] = edit;
 			row++;
 		}
 		v->addLayout(grid);
-		auto *reset = new QPushButton("Вернуть клавиши по умолчанию", w);
+		auto *reset = new QPushButton(TR("Settings", "Restore the default keys"), w);
 		reset->setAutoDefault(false);
 		connect(reset, &QPushButton::clicked, this, [this]() {
 			for (const appcfg::HotkeyDef &h : appcfg::Hotkeys())
@@ -722,7 +736,12 @@ private:
 				   (uint64_t)v.fpsNum * running_.fpsDen != (uint64_t)running_.fpsNum * v.fpsDen;
 		const bool gpu = gpu_->currentData().toString() != runningGpu_;
 		const bool audio = (uint32_t)rate48_->currentData().toInt() != runningRate_;
-		return video || gpu || audio;
+		return video || gpu || audio || LanguageChanged();
+	}
+
+	bool LanguageChanged() const
+	{
+		return language_ && language_->currentData().toString() != i18n::Current();
 	}
 
 	void UpdateRestartNote()
@@ -730,7 +749,15 @@ private:
 		if (!format_ || !gpu_ || !rate48_ || !restartNote_ || !restartBtn_)
 			return;
 		const bool need = NeedsRestart();
-		restartNote_->setText("Формат проекта, видеокарта и частота звука применятся после перезапуска программы.");
+		const bool onlyLanguage = LanguageChanged() && ![this]() {
+			const appcfg::VideoFormat v = ChosenVideo();
+			return v.width != running_.width || v.height != running_.height ||
+			       (uint64_t)v.fpsNum * running_.fpsDen != (uint64_t)running_.fpsNum * v.fpsDen ||
+			       gpu_->currentData().toString() != runningGpu_ ||
+			       (uint32_t)rate48_->currentData().toInt() != runningRate_;
+		}();
+		restartNote_->setText(onlyLanguage ? TR("Settings", "The interface language changes after the program restarts.")
+						   : TR("Settings", "The project format, the GPU, the sample rate and the interface language apply after the program restarts."));
 		restartNote_->setVisible(need);
 		restartBtn_->setVisible(need);
 	}
@@ -746,14 +773,14 @@ private:
 				continue;
 			const QString text = seq.toString(QKeySequence::NativeText);
 			if (used.count(text))
-				clashes << QString("%1: «%2» и «%3»").arg(text, used[text], h.title);
+				clashes << TR("Settings", "%1: «%2» and «%3»").arg(text, used[text], h.title);
 			else
 				used[text] = h.title;
 		}
 		if (!clashes.isEmpty()) {
 			tabs_->setCurrentIndex(TabHotkeys);
-			QMessageBox::warning(this, "Горячие клавиши",
-					     "Одна клавиша назначена на два действия:\n" + clashes.join("\n"));
+			QMessageBox::warning(this, TR("Settings", "Hotkeys"),
+					     TR("Settings", "One key is assigned to two actions:\n") + clashes.join("\n"));
 			return false;
 		}
 
@@ -785,6 +812,8 @@ private:
 				tracks |= 1u << b;
 		s.setValue("record/tracks", (int)(tracks ? tracks : 1u));
 		streamPage_->Save();
+		if (language_)
+			i18n::Save(language_->currentData().toString());
 
 		for (const appcfg::HotkeyDef &h : appcfg::Hotkeys())
 			appcfg::SetHotkey(h.id, keys_[h.id]->keySequence());
@@ -801,7 +830,7 @@ private:
 			return;
 		if (hooks_.recording && hooks_.recording()) {
 			const auto answer = QMessageBox::question(
-				this, "Перезапуск", "Идёт запись. Остановить запись и перезапустить программу?",
+				this, TR("Settings", "Restart"), TR("Settings", "Recording is running. Stop the recording and restart the program?"),
 				QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
 			if (answer != QMessageBox::Yes)
 				return;
@@ -832,6 +861,8 @@ private:
 	QComboBox *rate48_ = nullptr;
 	appstreams::StreamSettingsPage *streamPage_ = nullptr;
 	QComboBox *pflDevice_ = nullptr;
+	QComboBox *language_ = nullptr;
+	int interfaceTab_ = -1;
 	std::map<QString, QKeySequenceEdit *> keys_;
 	control::ControlPage *control_ = nullptr;
 	int controlTab_ = 0;
@@ -842,7 +873,7 @@ private:
 inline void AboutDialog(QWidget *parent)
 {
 	QDialog d(parent);
-	d.setWindowTitle("О программе — MyOBS");
+	d.setWindowTitle(TR("Settings", "About — MyOBS"));
 	auto *v = new QVBoxLayout(&d);
 	const QString commit = QString::fromUtf8(MYOBS_COMMIT);
 	const QString logs = QDir::toNativeSeparators(LogFolder());
@@ -851,23 +882,20 @@ inline void AboutDialog(QWidget *parent)
 	text->setTextFormat(Qt::RichText);
 	text->setOpenExternalLinks(true);
 	text->setTextInteractionFlags(Qt::TextBrowserInteraction);
-	text->setText(QString("<p><b>MyOBS</b> %1 (бета) — программа для прямого эфира на движке OBS (libobs %2).</p>"
-			      "<p>Сборка: %3%4</p>"
-			      "<p>Исходный код: <a href=\"%5\">%5</a></p>"
-			      "<p>Журналы (логи): <a href=\"%6\">%7</a></p>")
+	text->setText(TR("Settings", "<p><b>MyOBS</b> %1 (beta) — a live production program on the OBS engine (libobs %2).</p><p>Build: %3%4</p><p>Source code: <a href=\"%5\">%5</a></p><p>Logs: <a href=\"%6\">%7</a></p>")
 			      .arg(QString::fromUtf8(MYOBS_VERSION), QString::fromUtf8(obs_get_version_string()),
-				   commit.isEmpty() ? QString("локальная") : "коммит " + commit.left(7),
+				   commit.isEmpty() ? TR("Settings", "local") : TR("Settings", "commit ") + commit.left(7),
 				   QString(", ") + QString::fromUtf8(__DATE__), QString::fromUtf8(kRepoUrl),
 				   QUrl::fromLocalFile(LogFolder()).toString(), logs.toHtmlEscaped()));
 	v->addWidget(text);
 	auto *row = new QHBoxLayout();
-	auto *openLogs = new QPushButton("Открыть папку логов", &d);
+	auto *openLogs = new QPushButton(TR("Settings", "Open the logs folder"), &d);
 	openLogs->setAutoDefault(false);
 	QObject::connect(openLogs, &QPushButton::clicked, &d, []() {
 		QDir().mkpath(LogFolder());
 		QDesktopServices::openUrl(QUrl::fromLocalFile(LogFolder()));
 	});
-	auto *openRepo = new QPushButton("Открыть GitHub", &d);
+	auto *openRepo = new QPushButton(TR("Settings", "Open GitHub"), &d);
 	openRepo->setAutoDefault(false);
 	QObject::connect(openRepo, &QPushButton::clicked, &d,
 			 []() { QDesktopServices::openUrl(QUrl(QString::fromUtf8(kRepoUrl))); });
@@ -875,7 +903,7 @@ inline void AboutDialog(QWidget *parent)
 	row->addWidget(openRepo);
 	row->addStretch(1);
 	auto *bb = new QDialogButtonBox(QDialogButtonBox::Close, &d);
-	bb->button(QDialogButtonBox::Close)->setText("Закрыть");
+	bb->button(QDialogButtonBox::Close)->setText(TR("Settings", "Close"));
 	QObject::connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
 	row->addWidget(bb);
 	v->addLayout(row);
@@ -895,21 +923,21 @@ public:
 		bar_->setObjectName("mainMenu");
 		bar_->setStyleSheet(kMenuStyle);
 
-		QMenu *file = bar_->addMenu("Файл");
-		QAction *settings = file->addAction("Настройки…");
+		QMenu *file = bar_->addMenu(TR("Settings", "File"));
+		QAction *settings = file->addAction(TR("Settings", "Settings…"));
 		connect(settings, &QAction::triggered, this, [this]() { openSettings_(SettingsDialog::TabVideo); });
-		QAction *recordSettings = file->addAction("Настройки записи…");
+		QAction *recordSettings = file->addAction(TR("Settings", "Recording settings…"));
 		connect(recordSettings, &QAction::triggered, this, [this]() { openSettings_(SettingsDialog::TabRecord); });
-		QAction *keys = file->addAction("Горячие клавиши…");
+		QAction *keys = file->addAction(TR("Settings", "Hotkeys…"));
 		connect(keys, &QAction::triggered, this, [this]() { openSettings_(SettingsDialog::TabHotkeys); });
 		file->addSeparator();
-		QAction *quit = file->addAction("Выход");
+		QAction *quit = file->addAction(TR("Settings", "Exit"));
 		connect(quit, &QAction::triggered, this, [this]() {
 			if (hooks_.quit)
 				hooks_.quit();
 		});
 
-		QMenu *air = bar_->addMenu("Эфир");
+		QMenu *air = bar_->addMenu(TR("Settings", "Live"));
 		cut_ = air->addAction("");
 		connect(cut_, &QAction::triggered, this, [this]() {
 			if (hooks_.cut)
@@ -941,15 +969,15 @@ public:
 		});
 		connect(air, &QMenu::aboutToShow, this, [this]() { UpdateTexts(); });
 
-		QMenu *help = bar_->addMenu("Справка");
-		QAction *about = help->addAction("О программе");
+		QMenu *help = bar_->addMenu(TR("Settings", "Help"));
+		QAction *about = help->addAction(TR("Settings", "About"));
 		connect(about, &QAction::triggered, this, [this]() { AboutDialog(window_); });
-		QAction *logs = help->addAction("Открыть папку логов");
+		QAction *logs = help->addAction(TR("Settings", "Open the logs folder"));
 		connect(logs, &QAction::triggered, this, []() {
 			QDir().mkpath(LogFolder());
 			QDesktopServices::openUrl(QUrl::fromLocalFile(LogFolder()));
 		});
-		QAction *repo = help->addAction("MyOBS на GitHub");
+		QAction *repo = help->addAction(TR("Settings", "MyOBS on GitHub"));
 		connect(repo, &QAction::triggered, this, []() { QDesktopServices::openUrl(QUrl(QString::fromUtf8(kRepoUrl))); });
 		UpdateTexts();
 	}
@@ -969,10 +997,10 @@ public:
 		stinger_[0]->setText(withKey(TR("Menu", "Stinger 1"), "stinger1"));
 		stinger_[1]->setText(withKey(TR("Menu", "Stinger 2"), "stinger2"));
 		const bool rec = hooks_.recording && hooks_.recording();
-		record_->setText(withKey(rec ? "Запись: стоп" : "Запись: старт", "record"));
+		record_->setText(withKey(rec ? TR("Settings", "Recording: stop") : TR("Settings", "Recording: start"), "record"));
 		const bool live = hooks_.streaming && hooks_.streaming();
-		stream_->setText(withKey(live ? "Стрим: стоп (все платформы)" : "Стрим: старт (все платформы)", "stream"));
-		screens_->setText(withKey("Выключить все экраны", "screensOff"));
+		stream_->setText(withKey(live ? TR("Settings", "Stream: stop (all platforms)") : TR("Settings", "Stream: start (all platforms)"), "stream"));
+		screens_->setText(withKey(TR("Settings", "Turn off all screens"), "screensOff"));
 	}
 
 private:

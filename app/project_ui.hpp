@@ -5,6 +5,8 @@
  * (it is autosaved anyway, project.hpp). */
 #pragma once
 
+#include "i18n.hpp"
+
 #include "project.hpp"
 #include "settings.hpp"
 
@@ -33,7 +35,7 @@ namespace projui {
 
 inline QString Filter()
 {
-	return "Проекты MyOBS (*.myobs)";
+	return TR("Project", "MyOBS projects (*.myobs)");
 }
 
 /* ---- «Новый проект» ---- */
@@ -42,7 +44,7 @@ class NewProjectDialog : public QDialog {
 public:
 	explicit NewProjectDialog(QWidget *parent) : QDialog(parent)
 	{
-		setWindowTitle("Новый проект — MyOBS");
+		setWindowTitle(TR("Project", "New project — MyOBS"));
 		setObjectName("settingsDialog");
 		setStyleSheet(QString(appsettings::kDialogStyle) + "QDialog#settingsDialog QRadioButton { color: #d8dade; }");
 		auto *root = new QVBoxLayout(this);
@@ -50,8 +52,8 @@ public:
 		root->addLayout(f);
 
 		name_ = new QLineEdit(this);
-		name_->setPlaceholderText("Например: Концерт 12 декабря");
-		f->addRow("Название", name_);
+		name_->setPlaceholderText(TR("Project", "For example: Concert 12 December"));
+		f->addRow(TR("Project", "Name"), name_);
 
 		auto *folderHost = new QWidget(this);
 		auto *fl = new QHBoxLayout(folderHost);
@@ -59,22 +61,22 @@ public:
 		const QString lastFolder = proj::Store().Path().isEmpty() ? proj::DefaultFolder()
 									  : QFileInfo(proj::Store().Path()).absolutePath();
 		folder_ = new QLineEdit(QDir::toNativeSeparators(lastFolder), folderHost);
-		auto *browse = new QPushButton("Выбрать…", folderHost);
+		auto *browse = new QPushButton(TR("Project", "Choose…"), folderHost);
 		browse->setAutoDefault(false);
 		connect(browse, &QPushButton::clicked, this, [this]() {
-			const QString dir = QFileDialog::getExistingDirectory(this, "Папка проекта", folder_->text());
+			const QString dir = QFileDialog::getExistingDirectory(this, TR("Project", "Project folder"), folder_->text());
 			if (!dir.isEmpty())
 				folder_->setText(QDir::toNativeSeparators(dir));
 		});
 		fl->addWidget(folder_, 1);
 		fl->addWidget(browse);
-		f->addRow("Папка", folderHost);
+		f->addRow(TR("Project", "Folder"), folderHost);
 
 		auto *orientHost = new QWidget(this);
 		auto *ol = new QHBoxLayout(orientHost);
 		ol->setContentsMargins(0, 0, 0, 0);
-		horizontal_ = new QRadioButton("16:9 — горизонтальный", orientHost);
-		vertical_ = new QRadioButton("9:16 — вертикальный (Reels, Shorts, TikTok)", orientHost);
+		horizontal_ = new QRadioButton(TR("Project", "16:9 — landscape"), orientHost);
+		vertical_ = new QRadioButton(TR("Project", "9:16 — portrait (Reels, Shorts, TikTok)"), orientHost);
 		auto *group = new QButtonGroup(this);
 		group->addButton(horizontal_);
 		group->addButton(vertical_);
@@ -84,16 +86,15 @@ public:
 		ov->addWidget(vertical_);
 		ol->addLayout(ov);
 		ol->addStretch(1);
-		f->addRow("Формат", orientHost);
+		f->addRow(TR("Project", "Format"), orientHost);
 
 		format_ = new QComboBox(this);
 		appsettings::Narrow(format_);
-		f->addRow("Размер и частота", format_);
+		f->addRow(TR("Project", "Size and frame rate"), format_);
 
-		copy_ = new QCheckBox("Взять входы, звук и настройки из текущего проекта", this);
+		copy_ = new QCheckBox(TR("Project", "Take the inputs, sound and settings from the current project"), this);
 		f->addRow(copy_);
-		f->addRow(appsettings::Note("Проект откроется сразу: программа перезапустится в новом формате. "
-					    "Текущий проект сохранён.",
+		f->addRow(appsettings::Note(TR("Project", "The project opens at once: the program restarts in the new format. The current project is saved."),
 					    this));
 
 		const appcfg::VideoFormat now = appcfg::LoadVideo();
@@ -103,12 +104,12 @@ public:
 		connect(horizontal_, &QRadioButton::toggled, this, [this]() { FillFormats(Chosen()); });
 
 		auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-		bb->button(QDialogButtonBox::Ok)->setText("Создать");
-		bb->button(QDialogButtonBox::Cancel)->setText("Отмена");
+		bb->button(QDialogButtonBox::Ok)->setText(TR("Project", "Create"));
+		bb->button(QDialogButtonBox::Cancel)->setText(TR("Project", "Cancel"));
 		connect(bb, &QDialogButtonBox::accepted, this, [this]() {
 			if (name_->text().trimmed().isEmpty()) {
 				name_->setFocus();
-				name_->setPlaceholderText("Введите название проекта");
+				name_->setPlaceholderText(TR("Project", "Enter the project name"));
 				return;
 			}
 			accept();
@@ -147,8 +148,8 @@ private:
 		for (size_t i = 0; i < appsettings::FormatPresets().size(); i++) {
 			const appsettings::FormatPreset &p = appsettings::FormatPresets()[i];
 			const uint32_t w = vertical ? p.h : p.w, h = vertical ? p.w : p.h;
-			const QString title = vertical ? QString("%1×%2  %3 к/с").arg(w).arg(h).arg(appsettings::FpsText(p.num, p.den))
-						       : QString::fromUtf8(p.title);
+			const QString title = vertical ? TR("Project", "%1×%2  %3 fps").arg(w).arg(h).arg(appsettings::FpsText(p.num, p.den))
+						       : TR("Settings", p.title);
 			format_->addItem(title, (int)i);
 			const bool sameSize = std::max(w, h) == std::max(keep.width, keep.height) &&
 					      std::min(w, h) == std::min(keep.width, keep.height);
@@ -180,18 +181,18 @@ public:
 			file->insertAction(first, a);
 			return a;
 		};
-		connect(add("Новый проект…"), &QAction::triggered, this, [this]() { New(); });
-		connect(add("Открыть проект…"), &QAction::triggered, this, [this]() { Open(); });
-		recent_ = new QMenu("Недавние проекты", file);
+		connect(add(TR("Project", "New project…")), &QAction::triggered, this, [this]() { New(); });
+		connect(add(TR("Project", "Open project…")), &QAction::triggered, this, [this]() { Open(); });
+		recent_ = new QMenu(TR("Project", "Recent projects"), file);
 		file->insertMenu(first, recent_);
 		connect(recent_, &QMenu::aboutToShow, this, [this]() { FillRecent(); });
-		QAction *save = add("Сохранить проект");
+		QAction *save = add(TR("Project", "Save project"));
 		save->setShortcut(QKeySequence::Save);
 		save->setShortcutContext(Qt::WindowShortcut);
 		window->addAction(save);
 		connect(save, &QAction::triggered, this, [this]() { Save(); });
-		connect(add("Сохранить проект как…"), &QAction::triggered, this, [this]() { SaveAs(); });
-		connect(add("Показать файл проекта"), &QAction::triggered, this, []() {
+		connect(add(TR("Project", "Save project as…")), &QAction::triggered, this, [this]() { SaveAs(); });
+		connect(add(TR("Project", "Show the project file")), &QAction::triggered, this, []() {
 			QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(proj::Store().Path()).absolutePath()));
 		});
 		file->insertSeparator(first);
@@ -201,14 +202,14 @@ public:
 	void OpenPath(const QString &path)
 	{
 		if (QDir::fromNativeSeparators(path) == proj::Store().Path()) {
-			QMessageBox::information(window_, "Открыть проект", "Этот проект уже открыт.");
+			QMessageBox::information(window_, TR("Project", "Open project"), TR("Project", "This project is already open."));
 			return;
 		}
 		myobs::ProjectData data;
 		QString err;
 		if (!proj::Model::Read(path, data, &err)) {
-			QMessageBox::warning(window_, "Открыть проект",
-					     QString("Проект «%1» не открывается: %2.").arg(QDir::toNativeSeparators(path), err));
+			QMessageBox::warning(window_, TR("Project", "Open project"),
+					     TR("Project", "Project «%1» does not open: %2.").arg(QDir::toNativeSeparators(path), err));
 			return;
 		}
 		SwitchTo(path);
@@ -233,8 +234,8 @@ public:
 		const QString path = proj::FreePath(d.Folder(), d.Name());
 		QString err;
 		if (!proj::Model::Write(path, data, &err)) {
-			QMessageBox::warning(window_, "Новый проект",
-					     QString("Не удалось создать «%1»: %2.").arg(QDir::toNativeSeparators(path), err));
+			QMessageBox::warning(window_, TR("Project", "New project"),
+					     TR("Project", "Could not create «%1»: %2.").arg(QDir::toNativeSeparators(path), err));
 			return;
 		}
 		SwitchTo(path);
@@ -244,7 +245,7 @@ public:
 	{
 		const QString dir = proj::Store().Path().isEmpty() ? proj::DefaultFolder()
 								   : QFileInfo(proj::Store().Path()).absolutePath();
-		const QString path = QFileDialog::getOpenFileName(window_, "Открыть проект", dir, Filter());
+		const QString path = QFileDialog::getOpenFileName(window_, TR("Project", "Open project"), dir, Filter());
 		if (!path.isEmpty())
 			OpenPath(path);
 	}
@@ -252,19 +253,19 @@ public:
 	void Save()
 	{
 		if (!proj::Store().Save())
-			QMessageBox::warning(window_, "Сохранить проект",
-					     "Проект не сохранился: " + proj::Store().LastError() +
-						     "\nСохраните его в другое место: Файл → Сохранить проект как…");
+			QMessageBox::warning(window_, TR("Project", "Save project"),
+					     TR("Project", "The project was not saved: ") + proj::Store().LastError() +
+						     TR("Project", "\nSave it to another place: File → Save project as…"));
 	}
 
 	void SaveAs()
 	{
-		const QString path = QFileDialog::getSaveFileName(window_, "Сохранить проект как", proj::Store().Path(), Filter());
+		const QString path = QFileDialog::getSaveFileName(window_, TR("Project", "Save project as"), proj::Store().Path(), Filter());
 		if (path.isEmpty())
 			return;
 		const QString file = path.endsWith(".myobs", Qt::CaseInsensitive) ? path : path + ".myobs";
 		if (!proj::Store().SaveAs(file))
-			QMessageBox::warning(window_, "Сохранить проект как", "Проект не сохранился: " + proj::Store().LastError());
+			QMessageBox::warning(window_, TR("Project", "Save project as"), TR("Project", "The project was not saved: ") + proj::Store().LastError());
 	}
 
 private:
@@ -281,7 +282,7 @@ private:
 			connect(a, &QAction::triggered, this, [this, p]() { OpenPath(p); });
 		}
 		if (list.isEmpty())
-			recent_->addAction("(пусто)")->setEnabled(false);
+			recent_->addAction(TR("Project", "(empty)"))->setEnabled(false);
 	}
 
 	void SwitchTo(const QString &path)
@@ -289,10 +290,9 @@ private:
 		const bool rec = hooks_.recording && hooks_.recording();
 		const bool live = hooks_.streaming && hooks_.streaming();
 		if (rec || live) {
-			const QString what = rec && live ? "Идёт запись и стрим" : rec ? "Идёт запись" : "Идёт стрим";
-			const auto answer = QMessageBox::question(window_, "Открыть проект",
-								  what + ". Остановить и открыть другой проект?\n"
-									 "MyOBS перезапустится с новым проектом.",
+			const QString what = rec && live ? TR("Project", "Recording and streaming are running") : rec ? TR("Project", "Recording is running") : TR("Project", "Streaming is running");
+			const auto answer = QMessageBox::question(window_, TR("Project", "Open project"),
+								  what + TR("Project", ". Stop and open another project?\nMyOBS restarts with the new project."),
 								  QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
 			if (answer != QMessageBox::Yes)
 				return;

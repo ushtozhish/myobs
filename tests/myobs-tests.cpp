@@ -1679,16 +1679,16 @@ void DescribeVideo(const std::string &path)
 	avformat_close_input(&fmt);
 }
 
-/* "показано N" from the clip's statistics: frames handed to the screen so far */
+/* "shown N" from the clip's statistics: frames handed to the screen so far */
 long long ClipShown(obs_source_t *clip)
 {
 	calldata_t cd = {};
 	long long n = -1;
 	if (proc_handler_call(obs_source_get_proc_handler(clip), "get_stats", &cd)) {
 		const char *text = calldata_string(&cd, "text");
-		const char *p = text ? std::strstr(text, "показано ") : nullptr;
+		const char *p = text ? std::strstr(text, ", shown ") : nullptr;
 		if (p)
-			n = std::atoll(p + std::strlen("показано "));
+			n = std::atoll(p + std::strlen(", shown "));
 	}
 	calldata_free(&cd);
 	return n;
