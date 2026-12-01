@@ -27,6 +27,9 @@ cmake --preset windows-x64 --compile-no-warning-as-error `
 if ($LASTEXITCODE) { throw 'engine configure failed' }
 cmake --build --preset windows-x64 --config RelWithDebInfo --parallel
 if ($LASTEXITCODE) { throw 'engine build failed' }
+# the browser's page process is built only for the OBS user interface: build it here
+cmake --build --preset windows-x64 --config RelWithDebInfo --parallel --target obs-browser-helper
+if ($LASTEXITCODE) { throw 'browser page process build failed' }
 
 $install = Join-Path $work 'install'
 cmake --install build_x64 --prefix $install --config RelWithDebInfo
