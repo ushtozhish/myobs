@@ -1591,7 +1591,8 @@ void TestSwitcher()
 
 void TestPlugins()
 {
-	myobs::LoadPlugins({"obs-transitions", "win-dshow", "decklink", "image-source", "obs-ffmpeg", "obs-x264"});
+	myobs::LoadPlugins({"obs-transitions", "win-dshow", "decklink", "image-source", "obs-ffmpeg", "obs-x264",
+			    "obs-outputs", "rtmp-services"});
 	const char *name = obs_source_get_display_name("myobs_clip");
 	Check(name != nullptr, "«Клип» input registered (myobs_clip)");
 	Check(obs_source_get_display_name("dshow_input") != nullptr, "camera / capture card input registered (dshow_input)");
