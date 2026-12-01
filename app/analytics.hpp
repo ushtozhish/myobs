@@ -87,11 +87,15 @@ public:
 			obs_source_t *src = sw->InputSource(i);
 			if (!src || probes_.count(src) || !(obs_source_get_output_flags(src) & OBS_SOURCE_ASYNC_VIDEO))
 				continue;
+			if (live_ && !live_(i))
+				continue;
 			Probe p;
 			p.parent = OBSGetWeakRef(src);
-			p.filter = obs_source_create_private("myobs_fps_probe", "MyOBS frame counter", nullptr);
-			if (!p.filter)
+			obs_source_t *filter = obs_source_create_private("myobs_fps_probe", "MyOBS frame counter", nullptr);
+			if (!filter)
 				continue;
+			p.filter = filter; /* OBSSource takes its own reference */
+			obs_source_release(filter);
 			obs_source_filter_add(src, p.filter);
 			p.data = static_cast<ProbeData *>(obs_obj_get_data(p.filter));
 			p.timer.start();
@@ -115,6 +119,9 @@ public:
 		return fps;
 	}
 
+	/* which inputs get a counter (live ones: cameras, NDI, calls, clips) */
+	void SetFilter(std::function<bool(int)> live) { live_ = std::move(live); }
+
 	void Clear()
 	{
 		for (auto &[src, p] : probes_) {
@@ -134,6 +141,7 @@ private:
 		QElapsedTimer timer;
 	};
 	std::map<obs_source_t *, Probe> probes_;
+	std::function<bool(int)> live_;
 };
 
 /* ---- the window ---- */
@@ -144,6 +152,7 @@ struct Feeds {
 	std::function<std::vector<myobs::StreamStatus>()> streams;
 	std::function<const SysLoad *()> sys; // sampled by the main window twice a second
 	std::function<QString(int)> inputType; // «Камера», «Клип», ...
+	std::function<bool(int)> liveInput;    // has a frame rate of its own (camera, DeckLink, NDI, call, clip)
 	QString gpuName;
 };
 
@@ -195,6 +204,7 @@ public:
 		timer_ = new QTimer(this);
 		connect(timer_, &QTimer::timeout, this, [this]() { Update(); });
 		timer_->start(1000);
+		probes_.SetFilter(f_.liveInput);
 		probes_.Attach(f_.sw);
 		Update();
 	}

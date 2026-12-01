@@ -12,6 +12,7 @@
 // Names are pictures made by the UI (SetLabel, premultiplied BGRA): the engine needs no fonts.
 // Layout: the canvas has the project format (16:9 or 9:16); Preview left and Program right fill the
 // top half, the tiles (also of the project format) fill the bottom half, as many columns as needed.
+// Inputs without a picture (microphones) get no tile.
 #pragma once
 
 #include <obs.h>
@@ -38,7 +39,7 @@ public:
 	struct Layout {
 		uint32_t width = 0, height = 0;
 		Rect preview, program;
-		std::vector<Rect> tiles; // one per input, in input order
+		std::vector<Rect> tiles; // one per input with a picture, in input order
 	};
 	/* canvas w x h, n inputs */
 	static Layout MakeLayout(uint32_t w, uint32_t h, int n);

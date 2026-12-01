@@ -289,7 +289,14 @@ void Multiview::Compose(uint32_t cw, uint32_t ch)
 	gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
 	gs_ortho(0.0f, (float)cw, 0.0f, (float)ch, -100.0f, 100.0f);
 
-	const int n = sw_->InputCount();
+	/* tiles: inputs with a picture (microphones have none), numbered as inputs */
+	std::vector<int> shown;
+	for (int i = 0; i < sw_->InputCount(); i++) {
+		obs_source_t *src = sw_->InputSource(i);
+		if (src && (obs_source_get_output_flags(src) & OBS_SOURCE_VIDEO))
+			shown.push_back(i);
+	}
+	const int n = (int)shown.size();
 	const Layout l = MakeLayout(cw, ch, n);
 	const int program = sw_->Program(), preview = sw_->Preview();
 	const uint32_t bw = ovi.base_width, bh = ovi.base_height;
@@ -326,8 +333,9 @@ void Multiview::Compose(uint32_t cw, uint32_t ch)
 	DrawLabel(kProgram, pg, true);
 
 	/* inputs */
-	for (int i = 0; i < n && i < (int)l.tiles.size(); i++) {
-		const Rect r = inner(l.tiles[i], gap);
+	for (int k = 0; k < n && k < (int)l.tiles.size(); k++) {
+		const int i = shown[k];
+		const Rect r = inner(l.tiles[k], gap);
 		Box(r.x, r.y, r.w, r.h, 0x000000);
 		InRect(inner(r, t), bw, bh, [&]() { scene(sw_->InputScene(i), true); });
 		gs_enable_framebuffer_srgb(false);

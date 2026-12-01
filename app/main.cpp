@@ -168,6 +168,13 @@ public:
 		multiview_ = std::make_unique<mvui::Host>(switcher_.get()); /* before the inputs: screens may show it */
 		inputs_ = new InputsPanel(switcher_.get(), left);
 		leftLayout->addWidget(inputs_, 4);
+		{ /* 9:16 project: the tall monitors take less, the tiles more */
+			obs_video_info ovi = {};
+			if (obs_get_video_info(&ovi) && ovi.base_height > ovi.base_width) {
+				leftLayout->setStretch(leftLayout->indexOf(top), 4);
+				leftLayout->setStretch(leftLayout->indexOf(inputs_), 5);
+			}
+		}
 		proj::Store().SetBeforeSave([this]() { inputs_->SaveState(); });
 		proj::Store().SetOnSaved([this]() { UpdateTitle(); });
 		UpdateTitle();
@@ -511,6 +518,10 @@ private:
 			f.streams = [this]() { return inputs_->Streams() ? inputs_->Streams()->StatusList() : std::vector<myobs::StreamStatus>(); };
 			f.sys = [this]() { return &sys_; };
 			f.inputType = [this](int i) { return InputsPanel::TypeName(inputs_->InputType(i)); };
+			f.liveInput = [this](int i) {
+				static const QStringList live = {"camera", "decklink", "ndi", "call", "clip"};
+				return live.contains(inputs_->InputType(i));
+			};
 			f.gpuName = gpu_;
 			analytics_ = std::make_unique<analytics::Dialog>(this, f);
 			const QRect g = geometry();

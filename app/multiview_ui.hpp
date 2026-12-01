@@ -71,8 +71,11 @@ public:
 		const bool inUse = mv_->InUse();
 		if (inUse) {
 			std::vector<obs_source_t *> all;
-			for (int i = 0; i < n; i++)
-				all.push_back(sw_->InputScene(i));
+			for (int i = 0; i < n; i++) {
+				obs_source_t *src = sw_->InputSource(i);
+				if (src && (obs_source_get_output_flags(src) & OBS_SOURCE_VIDEO))
+					all.push_back(sw_->InputScene(i));
+			}
 			Thumbs::Get().SetExtra(all);
 		} else {
 			Thumbs::Get().SetExtra({});
