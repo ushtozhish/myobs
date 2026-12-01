@@ -234,7 +234,7 @@ public:
 		setToolTip(QString::fromUtf8("Тяните в любом месте полосы (без скачка) · колесо — ±1 дБ · "
 					     "двойной клик — 0 дБ · Ctrl — точно"));
 		if (o == Qt::Vertical) {
-			setMinimumSize(size == Size::Big ? 52 : 34, 90);
+			setMinimumSize(size == Size::Big ? 52 : 34, size == Size::Big ? 90 : 70);
 			setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
 		} else {
 			setMinimumSize(90, 22);

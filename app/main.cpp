@@ -301,6 +301,20 @@ public:
 			mixer_->grab().save(dir + "/10_mixer_many_panel.png");
 		});
 		/* the «Стрим» window: per-platform state (live, reconnecting, off) */
+		/* unpinned: the mixer over the right side of the window */
+		QTimer::singleShot(11650, this, [this]() { mixer_->SetPinned(false); });
+		QTimer::singleShot(11850, this, [this, dir]() {
+			/* the engine pictures go into the monitors first, the floating panel lies over them */
+			QApplication::processEvents();
+			auto targets = inputs_->ThumbTargets();
+			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+			QImage img = demo::Shot(this, targets, true, program_);
+			QPainter g(&img);
+			g.drawPixmap(mixer_->geometry().topLeft(), mixer_->grab());
+			g.end();
+			img.save(dir + "/9b_mixer_unpinned.png");
+		});
+		QTimer::singleShot(11950, this, [this]() { mixer_->SetPinned(true); });
 		QTimer::singleShot(12000, this, [this]() { inputs_->Streams()->ShowWindow(); });
 		QTimer::singleShot(12500, this, [this, dir]() {
 			if (QDialog *w = inputs_->Streams()->Window())
@@ -565,6 +579,8 @@ private:
 	void SetupMixer()
 	{
 		mixer_ = new mixerui::MixerPanel(inputs_, switcher_.get(), this);
+		/* a window of its own: floating (unpinned) it stays above the monitors, which are native windows */
+		mixer_->setAttribute(Qt::WA_NativeWindow);
 		mixer_->callName = [](const QString &id) { /* «call:<stream id>» -> the call input's name */
 			obs_source_t *call = myobs::Calls::Get().CallForSink(id.toStdString());
 			return call ? QString("Звонок: %1").arg(obs_source_get_name(call)) : id;

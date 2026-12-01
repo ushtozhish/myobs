@@ -634,6 +634,7 @@ public:
 	std::function<QString(const QString &)> callName;
 
 	bool Pinned() const { return pin_->isChecked(); }
+	void SetPinned(bool on) { pin_->setChecked(on); }
 
 	/* the PFL monitoring device (Настройки → Звук): opened and given to the router */
 	void ApplyPflDevice()
@@ -748,7 +749,8 @@ private:
 		const int rows = std::max(1, (n + perRow - 1) / perRow);
 		const int hAvail = std::max(200, scroll_->viewport()->height());
 		/* rows share the height, each at least tall enough for a usable fader */
-		const int stripH = rows == 1 ? hAvail : std::max(narrow ? 215 : 250, (hAvail - 4 * (rows - 1)) / rows);
+		/* a fader taller than ~0.5 m of travel helps nobody: a very tall panel leaves room below */
+		const int stripH = std::min(620, rows == 1 ? hAvail : std::max(narrow ? 240 : 260, (hAvail - 4 * (rows - 1)) / rows));
 		if (!force && shown == shownIdx_ && narrow == narrow_ && perRow == perRow_ && stripH == stripH_)
 			return;
 		const bool rebuild = force || narrow != narrow_ || shown != shownIdx_;
