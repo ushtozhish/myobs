@@ -102,6 +102,10 @@ QPushButton:pressed { background: #33373e; }
 QPushButton#cut { background: #5a1714; border-color: #e0312b; font-weight: bold; min-width: 70px; }
 QPushButton#fade { background: #4a2c0c; border-color: #f28c1e; font-weight: bold; min-width: 70px; }
 QSpinBox { background: #1b1d21; color: #d8dade; border: 1px solid #33373e; padding: 3px; }
+QSpinBox::up-button, QSpinBox::down-button { width: 16px; background: #2a2e34; border-left: 1px solid #33373e; }
+QSpinBox::up-button:hover, QSpinBox::down-button:hover { background: #33373e; }
+QSpinBox::up-arrow { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 5px solid #c9ccd1; }
+QSpinBox::down-arrow { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid #c9ccd1; }
 QLabel#switchStatus { color: #f28c1e; }
 QWidget#tilesHost { background: #15171a; }
 QScrollArea { background: #15171a; }

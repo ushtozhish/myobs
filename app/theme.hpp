@@ -105,6 +105,9 @@ public:
 			{"Bl&ue:", "Синий:"},
 			{"A&lpha channel:", "Прозрачность:"},
 			{"&HTML:", "HTML:"},
+			{"Press shortcut", "Нажмите клавишу"},
+			{"Space", "Пробел"},
+			{"Return", "Enter"},
 		};
 		auto it = t.constFind(QString::fromUtf8(source));
 		return it == t.constEnd() ? QString() : it.value();

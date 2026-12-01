@@ -83,11 +83,13 @@ inline QImage Shot(QWidget *window, const std::vector<std::pair<QWidget *, obs_s
 	auto paint = [&](QWidget *w, obs_source_t *src, bool program, bool checker) {
 		const QRect r(w->mapTo(window, QPoint(0, 0)), w->size());
 		/* only the part that is really on screen (a tile scrolled half out of the tiles area) */
-		const QRect vis = w->visibleRegion().boundingRect();
+		QRect vis = r; /* clipped by every parent (a scroll area) */
+		for (QWidget *p = w->parentWidget(); p && p != window; p = p->parentWidget())
+			vis &= QRect(p->mapTo(window, QPoint(0, 0)), p->size());
 		if (vis.isEmpty())
 			return;
 		g.save();
-		g.setClipRect(QRect(w->mapTo(window, vis.topLeft()), vis.size()));
+		g.setClipRect(vis);
 		const double scale = std::min((double)r.width() / ovi.base_width, (double)r.height() / ovi.base_height);
 		const int pw = std::max(1, (int)(ovi.base_width * scale)), ph = std::max(1, (int)(ovi.base_height * scale));
 		g.fillRect(r, QColor("#0b0c0e"));
