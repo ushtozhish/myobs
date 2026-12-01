@@ -1,6 +1,7 @@
 /* MyOBS inputs panel.
  *
- * Tiles: live thumbnail, number, type, name; audio meter, fader and mute for inputs with sound.
+ * Tiles: live thumbnail, number, type, name; stereo meter and fader (the same fader as the mixer
+ * panel, kept in sync through the source's volume) for inputs with sound; «🔊 Звук на плитках» hides them.
  * Click = Preview, double click = on air by CUT, right button = properties, rename, tab, remove.
  * Tabs: «Все» plus own colour-coded tabs; an input belongs to one tab or none.
  * CUT / FADE with the fade length; + Клип / + Картинка / + Цвет.
@@ -12,6 +13,7 @@
 
 #include <obs.hpp>
 
+#include "audiowidgets.hpp"
 #include "devices.hpp"
 #include "display.hpp"
 #include "props.hpp"
@@ -79,109 +81,7 @@
 #include <memory>
 #include <vector>
 
-/* ---- audio of one input: meter (engine audio thread -> atomic) and fader ---- */
-
-class InputAudio {
-public:
-	explicit InputAudio(obs_source_t *source) : source_(source)
-	{
-		meter_ = obs_volmeter_create(OBS_FADER_LOG);
-		obs_volmeter_attach_source(meter_, source);
-		obs_volmeter_add_callback(meter_, OnLevels, this);
-		fader_ = obs_fader_create(OBS_FADER_LOG);
-		obs_fader_attach_source(fader_, source);
-	}
-	~InputAudio()
-	{
-		obs_volmeter_remove_callback(meter_, OnLevels, this);
-		obs_volmeter_destroy(meter_);
-		obs_fader_destroy(fader_);
-	}
-	/* highest peak since the last call, dBFS */
-	float TakePeakDb()
-	{
-		float db = peak_.exchange(-100.0f);
-		/* a clip renders its own sound: its meter comes from the router */
-		const float lin = myobs::AudioBus::TakeInputPeak(source_);
-		if (lin > 0.0f)
-			db = std::max(db, 20.0f * std::log10(lin));
-		return db;
-	}
-	float Deflection() const { return obs_fader_get_deflection(fader_); }
-	void SetDeflection(float d) { obs_fader_set_deflection(fader_, d); }
-
-private:
-	static void OnLevels(void *param, const float *, const float *peak, const float *)
-	{
-		auto *self = static_cast<InputAudio *>(param);
-		float p = std::max(peak[0], peak[1]);
-		if (!std::isfinite(p))
-			p = -100.0f;
-		float prev = self->peak_.load();
-		while (p > prev && !self->peak_.compare_exchange_weak(prev, p)) {
-		}
-	}
-	obs_source_t *source_ = nullptr;
-	obs_volmeter_t *meter_ = nullptr;
-	obs_fader_t *fader_ = nullptr;
-	std::atomic<float> peak_{-100.0f};
-};
-
-/* Vertical level bar, -60..0 dBFS, falling display and peak hold. */
-class MeterBar : public QWidget {
-public:
-	explicit MeterBar(QWidget *parent) : QWidget(parent) { setFixedWidth(8); }
-	/* mixGain: what the router applies on top of the fader (AFV, triggers): the bar shows the sound
-	 * that really goes to the buses, so automatic fades are seen moving; a thin line marks the gain */
-	void Update(InputAudio *audio, float mixGain = 1.0f)
-	{
-		const float g = std::clamp(mixGain, 0.0f, 1.0f);
-		gain_ = g;
-		float p = audio ? audio->TakePeakDb() : -100.0f;
-		p = g > 0.0f ? p + 20.0f * std::log10(g) : -100.0f;
-		shown_ = std::max(p, shown_ - 1.5f);
-		if (p >= hold_) {
-			hold_ = p;
-			holdTicks_ = 30;
-		} else if (--holdTicks_ <= 0) {
-			hold_ = std::max(hold_ - 1.5f, shown_);
-		}
-		update();
-	}
-
-protected:
-	void paintEvent(QPaintEvent *) override
-	{
-		QPainter g(this);
-		g.fillRect(rect(), QColor("#0e0f11"));
-		auto y = [this](float db) {
-			return (int)(height() * (1.0 - (std::clamp(db, -60.0f, 0.0f) + 60.0) / 60.0));
-		};
-		const int top = y(shown_), y18 = y(-18.0f), y6 = y(-6.0f);
-		if (top < height()) {
-			const int a = std::max(top, y18);
-			g.fillRect(QRect(0, a, width(), height() - a), QColor("#8a8f97"));
-			if (top < y18) {
-				const int b = std::max(top, y6);
-				g.fillRect(QRect(0, b, width(), y18 - b), QColor("#f28c1e"));
-			}
-			if (top < y6)
-				g.fillRect(QRect(0, top, width(), y6 - top), QColor("#e0312b"));
-		}
-		if (hold_ > -60.0f)
-			g.fillRect(QRect(0, y(hold_), width(), 2), hold_ > -6.0f ? QColor("#e0312b") : QColor("#d8dade"));
-		if (gain_ < 0.999f) { /* automation / AFV level: cyan line, -60 dB at the bottom */
-			const int gy = gain_ > 0.0f ? y(20.0f * std::log10(gain_)) : height() - 2;
-			g.fillRect(QRect(0, std::min(gy, height() - 2), width(), 2), QColor("#3ec6e0"));
-		}
-	}
-
-private:
-	float shown_ = -100.0f;
-	float hold_ = -100.0f;
-	float gain_ = 1.0f;
-	int holdTicks_ = 0;
-};
+using audioui::InputAudio;
 
 /* ---- one tile ---- */
 
@@ -217,35 +117,48 @@ public:
 		name_->setObjectName("tileName");
 		left->addWidget(name_);
 		if (hasAudio) {
+			/* the fader over the whole card width (easy to grab), the buttons under it */
+			sound_ = new QWidget(this);
+			auto *col = new QVBoxLayout(sound_);
+			col->setContentsMargins(0, 0, 0, 0);
+			col->setSpacing(3);
+			fader_ = new audioui::FaderWidget(Qt::Horizontal, audioui::FaderWidget::Size::Compact, sound_);
+			col->addWidget(fader_);
 			auto *row = new QHBoxLayout();
 			row->setSpacing(4);
-			fader_ = new QSlider(Qt::Horizontal, this);
-			fader_->setRange(0, 1000);
-			fader_->setToolTip("Громкость входа");
 			static const char *busNames[3] = {"M", "A", "B"};
 			static const char *busTips[3] = {"Шина «Мастер-стрим»: стрим и запись эфира", "Шина A", "Шина B"};
 			for (int b = 0; b < 3; b++) {
-				cubes_[b] = new QPushButton(busNames[b], this);
+				cubes_[b] = new QPushButton(busNames[b], sound_);
 				cubes_[b]->setObjectName("cube");
 				cubes_[b]->setCheckable(true);
-				cubes_[b]->setFixedSize(20, 20);
+				cubes_[b]->setFixedSize(22, 20);
 				cubes_[b]->setToolTip(busTips[b]);
+				row->addWidget(cubes_[b]);
 			}
-			afv_ = new QPushButton("AFV", this);
+			afv_ = new QPushButton("AFV", sound_);
 			afv_->setObjectName("afv");
 			afv_->setCheckable(true);
 			afv_->setFixedSize(36, 20);
 			afv_->setToolTip("Звук следует за картинкой: звучит, только пока вход в эфире; на FADE — плавно");
-			row->addWidget(fader_, 1);
-			for (QPushButton *c : cubes_)
-				row->addWidget(c);
 			row->addWidget(afv_);
-			left->addLayout(row);
+			row->addStretch(1);
+			mute_ = new QPushButton("MUTE", sound_);
+			mute_->setObjectName("tileMute");
+			mute_->setCheckable(true);
+			mute_->setFixedHeight(20);
+			mute_->setMinimumWidth(mute_->fontMetrics().horizontalAdvance("MUTE") + 14);
+			mute_->setToolTip("Выключить звук входа (то же, что MUTE в микшере)");
+			row->addWidget(mute_);
+			col->addLayout(row);
+			left->addWidget(sound_);
 		}
 		outer->addLayout(left);
 		if (hasAudio) {
-			meter_ = new MeterBar(this);
+			meter_ = new audioui::StereoMeter(this, 8);
 			outer->addWidget(meter_);
+		} else {
+			outer->addSpacing(8); /* every card the same width */
 		}
 		setToolTip("Клик — в Preview\nДвойной клик — сразу в эфир (CUT)\nПравая кнопка — свойства, вкладка, удалить");
 	}
@@ -277,10 +190,23 @@ public:
 	void Sync(bool visible) { thumb_->Sync(visible); }
 	QWidget *Thumb() const { return thumb_; }
 	obs_source_t *Scene() const { return scene_; }
-	QSlider *Fader() const { return fader_; }
+	audioui::FaderWidget *Fader() const { return fader_; }
 	QPushButton *Cube(int bus) const { return cubes_[bus]; }
 	QPushButton *Afv() const { return afv_; }
-	MeterBar *Meter() const { return meter_; }
+	QPushButton *Mute() const { return mute_; }
+	audioui::StereoMeter *Meter() const { return meter_; }
+	/* «🔊 Звук на плитках»: the fader row and the meter; the card keeps its width */
+	void ShowSound(bool on)
+	{
+		if (sound_)
+			sound_->setVisible(on);
+		if (meter_) {
+			QSizePolicy sp = meter_->sizePolicy();
+			sp.setRetainSizeWhenHidden(true);
+			meter_->setSizePolicy(sp);
+			meter_->setVisible(on);
+		}
+	}
 
 	std::function<void(int)> onClick, onDoubleClick, onMenu;
 
@@ -325,10 +251,12 @@ private:
 	SourceDisplay *thumb_ = nullptr;
 	QLabel *number_ = nullptr;
 	QLabel *name_ = nullptr;
-	QSlider *fader_ = nullptr;
+	QWidget *sound_ = nullptr;
+	audioui::FaderWidget *fader_ = nullptr;
 	QPushButton *cubes_[3] = {nullptr, nullptr, nullptr};
 	QPushButton *afv_ = nullptr;
-	MeterBar *meter_ = nullptr;
+	QPushButton *mute_ = nullptr;
+	audioui::StereoMeter *meter_ = nullptr;
 	QColor tabColor_;
 	const char *state_ = "";
 };
@@ -479,11 +407,31 @@ public:
 		bar->addWidget(addDeckLink);
 		bar->addWidget(addNdi);
 		bar->addWidget(addCall);
+		auto *addMic = new QPushButton("+ Микрофон", this);
+		addMic->setToolTip("Микрофон или линейный вход звуковой карты (только звук)");
+		connect(addMic, &QPushButton::clicked, this, [this]() { AddDevice("mic", "Микрофон"); });
+		bar->addWidget(addMic);
 		bar->addSpacing(18);
-		auto *mixer = new QPushButton("Микшер", this);
-		mixer->setToolTip("Маршрутизация звука: входы и шины → шины и звуковые устройства");
-		connect(mixer, &QPushButton::clicked, this, [this]() { MixerDialog(); });
-		bar->addWidget(mixer);
+		mixerBtn_ = new QPushButton("Микшер", this);
+		mixerBtn_->setObjectName("mixerToggle");
+		mixerBtn_->setCheckable(true);
+		mixerBtn_->setToolTip("Панель микшера справа: мастер, шины A/B, каналы всех входов со звуком");
+		connect(mixerBtn_, &QPushButton::toggled, this, [this](bool on) {
+			if (onMixerToggled)
+				onMixerToggled(on);
+		});
+		bar->addWidget(mixerBtn_);
+		tileSoundBtn_ = new QPushButton(QString::fromUtf8("🔊 Звук на плитках"), this);
+		tileSoundBtn_->setObjectName("mixerToggle");
+		tileSoundBtn_->setCheckable(true);
+		tileSoundBtn_->setChecked(QSettings().value("mixer/tileSound", true).toBool());
+		tileSoundBtn_->setToolTip("Показать или скрыть уровень и фейдер на плитках входов");
+		connect(tileSoundBtn_, &QPushButton::toggled, this, [this](bool on) {
+			QSettings().setValue("mixer/tileSound", on);
+			for (InputTile *t : tiles_)
+				t->ShowSound(on);
+		});
+		bar->addWidget(tileSoundBtn_);
 		auto *screensBtn = new QPushButton("Экраны", this);
 		screensBtn->setToolTip("Вывод входов, Program или Preview во весь экран на мониторы и LED");
 		connect(screensBtn, &QPushButton::clicked, this, [this]() { screens_->Dialog(this); });
@@ -570,11 +518,36 @@ public:
 	void Refresh()
 	{
 		const int program = sw_->Program(), preview = sw_->Preview();
+		for (Input &in : inputs_)
+			if (in.audio)
+				in.audio->Poll(); /* once per tick: the tiles and the mixer show the same peaks */
 		for (size_t t = 0; t < tiles_.size(); t++) {
 			const int i = tileInput_[t];
-			tiles_[t]->SetState(i == program, i == preview);
-			if (tiles_[t]->Meter())
-				tiles_[t]->Meter()->Update(inputs_[i].audio.get(), sw_->Audio().MixGain(inputs_[i].source));
+			InputTile *tile = tiles_[t];
+			tile->SetState(i == program, i == preview);
+			const Input &in = inputs_[i];
+			if (!tile->Meter() || !in.audio)
+				continue;
+			const float gain = sw_->Audio().MixGain(in.source);
+			const bool muted = obs_source_muted(in.source);
+			tile->Meter()->SetLevels(in.audio->Db(0), in.audio->Db(1), gain);
+			tile->Meter()->SetDim(muted);
+			if (tile->Mute()->isChecked() != muted) {
+				const QSignalBlocker block(tile->Mute());
+				tile->Mute()->setChecked(muted);
+			}
+			tile->Fader()->SetDb(audioui::DbFromLin(obs_source_get_volume(in.source)));
+			tile->Fader()->SetAutoGain(gain);
+			tile->Fader()->SetAccent(muted ? QColor("#e0312b") : QColor());
+			for (int b = 0; b < 3; b++)
+				if (tile->Cube(b)->isChecked() != (((in.routes >> b) & 1u) != 0)) {
+					const QSignalBlocker block(tile->Cube(b));
+					tile->Cube(b)->setChecked((in.routes >> b) & 1u);
+				}
+			if (tile->Afv()->isChecked() != in.afv) {
+				const QSignalBlocker block(tile->Afv());
+				tile->Afv()->setChecked(in.afv);
+			}
 		}
 		if (recorder_.Active()) {
 			const qint64 sec = (QDateTime::currentMSecsSinceEpoch() - recordStart_) / 1000;
@@ -622,6 +595,68 @@ public:
 		return false;
 	}
 
+	/* ---- the mixer panel (mixer.hpp) works on the inputs through these ---- */
+	struct SoundChannel {
+		int index;
+		QString name, type;
+		obs_source_t *source;
+		InputAudio *audio;
+		uint32_t routes;
+		bool afv;
+	};
+	std::vector<SoundChannel> SoundChannels() const
+	{
+		std::vector<SoundChannel> out;
+		for (int i = 0; i < (int)inputs_.size(); i++)
+			if (inputs_[i].audio)
+				out.push_back({i, inputs_[i].name, inputs_[i].type, inputs_[i].source, inputs_[i].audio.get(),
+					       inputs_[i].routes, inputs_[i].afv});
+		return out;
+	}
+	static QString TypeName(const QString &type) { return TypeTitle(type); }
+	void SetInputRoute(int i, int bus, bool on)
+	{
+		if (i >= 0 && i < (int)inputs_.size())
+			SetRoute(i, bus, on);
+	}
+	void SetInputAfv(int i, bool on)
+	{
+		if (i < 0 || i >= (int)inputs_.size())
+			return;
+		inputs_[i].afv = on;
+		sw_->SetAudioAfv(i, on);
+		SaveInputs();
+	}
+	/* volume / mute changed: saved a moment later (a wheel or a drag gives many changes) */
+	void ScheduleSave()
+	{
+		if (!saveTimer_) {
+			saveTimer_ = new QTimer(this);
+			saveTimer_->setSingleShot(true);
+			saveTimer_->setInterval(400);
+			connect(saveTimer_, &QTimer::timeout, this, [this]() { SaveInputs(); });
+		}
+		saveTimer_->start();
+	}
+	void OpenRouting() { MixerDialog(); }
+	void EnsureDevice(const QString &id) { EnsureSink(id); }
+	void SetBusDeviceSend(int bus, const QString &id, bool on) { SetBusDevice(bus, id, on); }
+	bool BusDeviceSend(int bus, const QString &id) const { return ((uint32_t)BusSends()[id].toInt(0) >> bus) & 1u; }
+	void SetMixerButton(bool on)
+	{
+		const QSignalBlocker block(mixerBtn_);
+		mixerBtn_->setChecked(on);
+	}
+	QWidget *MixerButton() const { return mixerBtn_; }
+	std::function<void(bool)> onMixerToggled;
+	std::function<void()> onInputsChanged; /* inputs added / removed / renamed */
+
+	/* demo: an input with its own source type */
+	void AddDemoInput(const QString &type, const QString &name, const QString &sourceId, obs_data_t *settings, bool afv)
+	{
+		Add(type, name, settings, QString(), 1.0, 0x1, afv, true, {}, sourceId);
+	}
+
 	/* Window timer, 2 Hz: keep tile displays bound to their windows. */
 	void SyncDisplays(bool visible)
 	{
@@ -647,6 +682,7 @@ private:
 		bool afv = true;
 		OBSSourceAutoRelease source;
 		std::unique_ptr<InputAudio> audio;
+		QString sourceId; // a source type other than the type's own (demo)
 	};
 	struct Tab {
 		QString name;
@@ -662,6 +698,7 @@ private:
 		       : type == "decklink" ? "DeckLink"
 		       : type == "ndi"      ? "NDI"
 		       : type == "call"     ? "Звонок"
+		       : type == "mic"      ? "Микрофон"
 					    : type;
 	}
 
@@ -673,6 +710,7 @@ private:
 		       : type == "decklink" ? "decklink-input"
 		       : type == "ndi"      ? "myobs_ndi"
 		       : type == "call"     ? "vdoninja_source"
+		       : type == "mic"      ? "wasapi_input_capture"
 					    : "color_source_v3";
 	}
 
@@ -693,9 +731,10 @@ private:
 	}
 
 	bool Add(const QString &type, const QString &name, obs_data_t *settings, const QString &tab, double volume,
-		 uint32_t routes, bool afv, bool save = true, const QStringList &devices = {})
+		 uint32_t routes, bool afv, bool save = true, const QStringList &devices = {}, const QString &sourceId = {})
 	{
-		OBSSourceAutoRelease src = obs_source_create(SourceId(type), name.toUtf8().constData(), settings, nullptr);
+		const QByteArray id = sourceId.isEmpty() ? QByteArray(SourceId(type)) : sourceId.toUtf8();
+		OBSSourceAutoRelease src = obs_source_create(id.constData(), name.toUtf8().constData(), settings, nullptr);
 		if (!src) {
 			QMessageBox::warning(this, "MyOBS", QString("Не удалось создать вход «%1».").arg(name));
 			return false;
@@ -703,14 +742,14 @@ private:
 		obs_source_set_volume(src, (float)volume);
 		const bool hasAudio = myobs::SourceHasAudio(src);
 		const int index = sw_->AddInput(src, name.toStdString());
-		for (int b = 0; b < 3; b++)
+		for (int b = 0; b < myobs::kMaxBuses; b++)
 			sw_->SetAudioRoute(index, b, (routes >> b) & 1u);
 		for (const QString &d : devices) {
 			EnsureSink(d);
 			sw_->Audio().SetInputToSink(sw_->InputSource(index), d.toStdString(), true);
 		}
 		sw_->SetAudioAfv(index, afv);
-		Input in{type, name, tab, routes, devices, afv, std::move(src), nullptr};
+		Input in{type, name, tab, routes, devices, afv, std::move(src), nullptr, sourceId};
 		if (hasAudio)
 			in.audio = std::make_unique<InputAudio>(in.source);
 		inputs_.push_back(std::move(in));
@@ -777,7 +816,8 @@ private:
 		OBSDataAutoRelease s = obs_data_create();
 		if (type == "call") /* a ready call: its own stream id, the guest only opens the link */
 			obs_data_set_string(s, "stream_id", NewCallId().toUtf8().constData());
-		if (!Add(type, QString("%1 %2").arg(base).arg(n), s, CurrentTab(), 1.0, 0x1, true, false))
+		/* a microphone is live by itself (no picture to follow) */
+		if (!Add(type, QString("%1 %2").arg(base).arg(n), s, CurrentTab(), 1.0, 0x1, type != "mic", false))
 			return;
 		const int index = (int)inputs_.size() - 1;
 		PropertiesDialog d(inputs_[index].source, QString("Свойства — %1").arg(inputs_[index].name), this);
@@ -913,20 +953,22 @@ private:
 				QMetaObject::invokeMethod(this, [this, idx]() { Menu(idx); }, Qt::QueuedConnection);
 			};
 			if (in.audio) {
-				t->Fader()->setValue((int)std::lround(in.audio->Deflection() * 1000.0f));
+				t->Fader()->SetDb(audioui::DbFromLin(obs_source_get_volume(in.source)));
 				for (int b = 0; b < 3; b++) {
 					t->Cube(b)->setChecked((in.routes >> b) & 1u);
 					connect(t->Cube(b), &QPushButton::toggled, this, [this, i, b](bool v) { SetRoute(i, b, v); });
 				}
 				t->Afv()->setChecked(in.afv);
-				InputAudio *audio = in.audio.get();
-				connect(t->Fader(), &QSlider::valueChanged, this, [audio](int v) { audio->SetDeflection(v / 1000.0f); });
-				connect(t->Fader(), &QSlider::sliderReleased, this, [this]() { SaveInputs(); });
-				connect(t->Afv(), &QPushButton::toggled, this, [this, i](bool v) {
-					inputs_[i].afv = v;
-					sw_->SetAudioAfv(i, v);
-					SaveInputs();
+				obs_source_t *src = in.source;
+				t->Fader()->onChanged = [src](double db) { obs_source_set_volume(src, (float)audioui::LinFromDb(db)); };
+				t->Fader()->onReleased = [this]() { ScheduleSave(); };
+				connect(t->Afv(), &QPushButton::toggled, this, [this, i](bool v) { SetInputAfv(i, v); });
+				t->Mute()->setChecked(obs_source_muted(src));
+				connect(t->Mute(), &QPushButton::toggled, this, [this, src](bool v) {
+					obs_source_set_muted(src, v);
+					ScheduleSave();
 				});
+				t->ShowSound(tileSoundBtn_->isChecked());
 			}
 			grid_->addWidget(t, n / columns_, n % columns_, Qt::AlignLeft | Qt::AlignTop);
 			tiles_.push_back(t);
@@ -935,6 +977,8 @@ private:
 		}
 		Thumbs::Get().SetScenes(scenes);
 		Refresh();
+		if (onInputsChanged)
+			onInputsChanged();
 	}
 
 	void Menu(int index)
@@ -1270,7 +1314,7 @@ private:
 			if (!mask)
 				continue;
 			EnsureSink(it.key());
-			for (int b = 0; b < 3; b++)
+			for (int b = 0; b < myobs::kMaxBuses; b++)
 				if (mask & (1u << b))
 					sw_->Audio().SetBusToSink(b, it.key().toStdString(), true);
 		}
@@ -1292,11 +1336,11 @@ private:
 		grid->setVerticalSpacing(4);
 		scroll->setWidget(host);
 		root->addWidget(scroll, 1);
-		static const char *busNames[3] = {"M\nМастер-стрим", "A", "B"};
-		const int devCol0 = 4;
+		const int busCount = audioui::BusCount();
+		const int devCol0 = 1 + busCount;
 		/* headers */
-		for (int b = 0; b < 3; b++) {
-			auto *h = new QLabel(QString::fromUtf8(busNames[b]).replace("\\n", "\n"), host);
+		for (int b = 0; b < busCount; b++) {
+			auto *h = new QLabel(b == 0 ? QString("M\nМастер-стрим") : audioui::BusLetter(b), host);
 			h->setAlignment(Qt::AlignCenter);
 			grid->addWidget(h, 0, 1 + b);
 		}
@@ -1333,7 +1377,7 @@ private:
 			if (!inputs_[i].audio)
 				continue;
 			grid->addWidget(new QLabel(inputs_[i].name, host), row, 0);
-			for (int b = 0; b < 3; b++)
+			for (int b = 0; b < busCount; b++)
 				grid->addWidget(cube((inputs_[i].routes >> b) & 1u, [this, i, b](bool v) {
 							SetRoute(i, b, v);
 							RebuildTiles();
@@ -1349,11 +1393,11 @@ private:
 		}
 		auto *sep = new QLabel("Шины → устройства", host);
 		sep->setObjectName("mixerSection");
-		grid->addWidget(sep, row++, 0, 1, 4);
-		static const char *busRows[3] = {"Шина M (Мастер-стрим)", "Шина A", "Шина B"};
+		grid->addWidget(sep, row++, 0, 1, devCol0);
 		const QJsonObject sends = BusSends();
-		for (int b = 0; b < 3; b++) {
-			grid->addWidget(new QLabel(QString::fromUtf8(busRows[b]), host), row, 0);
+		for (int b = 0; b < busCount; b++) {
+			grid->addWidget(new QLabel(b == 0 ? QString("Шина M (Мастер-стрим)") : "Шина " + audioui::BusLetter(b), host),
+					row, 0);
 			for (size_t k = 0; k < devices.size(); k++) {
 				const QString id = QString::fromStdString(devices[k].id);
 				const bool on = ((uint32_t)sends[id].toInt(0) >> b) & 1u;
@@ -1363,7 +1407,7 @@ private:
 			row++;
 		}
 		if (devices.empty())
-			grid->addWidget(new QLabel("Звуковые устройства вывода не найдены.", host), row++, 0, 1, 4);
+			grid->addWidget(new QLabel("Звуковые устройства вывода не найдены.", host), row++, 0, 1, devCol0);
 		grid->setRowStretch(row, 1);
 		grid->setColumnStretch(devCol0 + (int)devices.size(), 1);
 		auto *bb = new QDialogButtonBox(QDialogButtonBox::Close, &d);
@@ -1505,6 +1549,9 @@ private:
 			o["triggers"] = triggersui::ToJson(sw_->Triggers(i), refs);
 			o["devices"] = QJsonArray::fromStringList(in.devices);
 			o["afv"] = in.afv;
+			o["muted"] = obs_source_muted(in.source);
+			if (!in.sourceId.isEmpty())
+				o["sourceId"] = in.sourceId;
 			o["settings"] = QJsonDocument::fromJson(QByteArray(obs_data_get_json(s))).object();
 			arr.append(o);
 		}
@@ -1523,8 +1570,10 @@ private:
 			const QByteArray json = QJsonDocument(o["settings"].toObject()).toJson(QJsonDocument::Compact);
 			OBSDataAutoRelease s = obs_data_create_from_json(json.constData());
 			if (Add(o["type"].toString(), o["name"].toString(), s, o["tab"].toString(), o["volume"].toDouble(1.0),
-				RoutesFrom(o), o["afv"].toBool(true), false, o["devices"].toVariant().toStringList())) {
+				RoutesFrom(o), o["afv"].toBool(true), false, o["devices"].toVariant().toStringList(),
+				o["sourceId"].toString())) {
 				const int index = (int)inputs_.size() - 1;
+				obs_source_set_muted(inputs_[index].source, o["muted"].toBool(false));
 				saved.push_back({o["name"].toString(), sw_->InputSource(index)});
 				triggers.push_back({index, o["triggers"].toArray()});
 			} else {
@@ -1551,6 +1600,9 @@ private:
 	myobs::Recorder recorder_;
 	QPushButton *recordBtn_ = nullptr;
 	appstreams::StreamControl *streams_ = nullptr;
+	QPushButton *mixerBtn_ = nullptr;
+	QPushButton *tileSoundBtn_ = nullptr;
+	QTimer *saveTimer_ = nullptr;
 	qint64 recordStart_ = 0;
 	bool restoringTabs_ = false;
 };

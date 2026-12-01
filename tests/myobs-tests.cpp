@@ -590,6 +590,7 @@ void TestMixer()
 
 		a.SetBusLevel(0, 0.5f);
 		float l = 0, r = 0;
+		std::this_thread::sleep_for(std::chrono::milliseconds(300)); /* past the ramp */
 		a.TakeBusPeak(0, l, r);
 		settle();
 		expect(g_mix[0].Recent(), 0.25, "bus M level 0.5: stream mix halves");

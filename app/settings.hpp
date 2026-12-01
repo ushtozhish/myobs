@@ -15,6 +15,7 @@
 #include "control.hpp"
 #include "recorder.hpp"
 #include "streams.hpp"
+#include "devices.hpp"
 #ifdef _WIN32
 #include "gpu.hpp"
 #endif
@@ -101,6 +102,7 @@ struct Hooks {
 	std::function<bool()> recording;
 	std::function<void()> restart;      // stop everything, start the program again
 	std::function<void()> hotkeysChanged;
+	std::function<void()> audioChanged; // Звук: the PFL monitoring device changed
 };
 
 /* ---- hot keys ---- */
@@ -640,7 +642,19 @@ private:
 		f->addRow(Note(QString("Сейчас работает: %1 Гц, стерео. Частота применяется после перезапуска.")
 				       .arg(runningRate_),
 			       w));
-		f->addRow(Note("Звуковые устройства и шины (Мастер-стрим, A, B) — в окне «Микшер».", w));
+		pflDevice_ = new QComboBox(w);
+		pflDevice_->addItem("Нет", QString());
+		const QString pflId = QSettings().value("mixer/pflDevice").toString();
+		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices())
+			pflDevice_->addItem(QString::fromStdString(d.name), QString::fromStdString(d.id));
+		if (!pflId.isEmpty() && pflDevice_->findData(pflId) < 0)
+			pflDevice_->addItem("(не подключено) " + pflId, pflId);
+		pflDevice_->setCurrentIndex(std::max(0, pflDevice_->findData(pflId)));
+		f->addRow("Устройство прослушки (PFL)", pflDevice_);
+		f->addRow(Note("Наушники звукорежиссёра: когда на канале микшера нажата PFL, это устройство слышит только "
+			       "такие каналы, до их фейдера; иначе — то, что на него назначено в микшере.",
+			       w));
+		f->addRow(Note("Шины (Мастер, A, B…), их уровни и назначения, устройства — в панели «Микшер».", w));
 		return w;
 	}
 
@@ -734,6 +748,11 @@ private:
 		if (!gpu_->currentData().toString().isEmpty())
 			QSettings().setValue("video/renderGpu", gpu_->currentData().toString());
 		s.setValue("audio/sampleRate", rate48_->currentData().toInt());
+		if (s.value("mixer/pflDevice").toString() != pflDevice_->currentData().toString()) {
+			s.setValue("mixer/pflDevice", pflDevice_->currentData().toString());
+			if (hooks_.audioChanged)
+				hooks_.audioChanged();
+		}
 
 		s.setValue("record/folder", QDir::fromNativeSeparators(folder_->text().trimmed()));
 		s.setValue("record/pattern", pattern_->text().trimmed().isEmpty() ? appcfg::DefaultPattern()
@@ -798,6 +817,7 @@ private:
 	QString savedPreset_;
 	QComboBox *rate48_ = nullptr;
 	appstreams::StreamSettingsPage *streamPage_ = nullptr;
+	QComboBox *pflDevice_ = nullptr;
 	std::map<QString, QKeySequenceEdit *> keys_;
 	control::ControlPage *control_ = nullptr;
 	int controlTab_ = 0;

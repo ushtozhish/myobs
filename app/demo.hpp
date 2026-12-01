@@ -20,6 +20,11 @@
 #include <QSettings>
 #include <QWidget>
 
+#include <util/platform.h>
+
+#include <atomic>
+#include <cmath>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -88,6 +93,93 @@ inline QImage Shot(QWidget *window, const std::vector<std::pair<QWidget *, obs_s
 	return img;
 }
 
+/* Demo sound: «myobs_demo_tone», a speech-like tone (bursts and pauses, stereo) so the meters and
+ * the mixer move on a machine without microphones (CI). Settings: level, freq, seed, pan. */
+struct DemoTone {
+	static constexpr double kPi = 3.14159265358979323846;
+	obs_source_t *source;
+	float level, freq, pan;
+	uint32_t seed;
+	std::atomic<bool> stop{false};
+	std::thread thread;
+	void Run()
+	{
+		constexpr uint32_t kRate = 48000, kChunk = 480;
+		std::vector<float> l(kChunk), r(kChunk);
+		uint64_t frames = 0, rng = 0x9E3779B97F4A7C15ull * (seed + 1);
+		const uint64_t start = os_gettime_ns();
+		double phase = 0.0;
+		while (!stop) {
+			for (uint32_t i = 0; i < kChunk; i++) {
+				const double t = (double)(frames + i) / kRate;
+				/* syllables (~4 Hz) inside phrases (~0.3 Hz) with short pauses */
+				const double phrase = 0.5 + 0.5 * std::sin(2 * kPi * (0.23 + 0.05 * seed) * t + seed);
+				const double syll = std::fabs(std::sin(2 * kPi * (3.1 + 0.4 * seed) * t));
+				const double env = phrase > 0.25 ? (0.25 + 0.75 * phrase) * (0.35 + 0.65 * syll) : 0.03;
+				rng = rng * 6364136223846793005ull + 1442695040888963407ull;
+				const double noise = ((rng >> 33) & 0xFFFF) / 32768.0 - 1.0;
+				phase += 2 * kPi * freq * (1.0 + 0.15 * std::sin(2 * kPi * 0.8 * t)) / kRate;
+				const double v = level * env * (0.75 * std::sin(phase) + 0.25 * std::sin(phase * 2.01) + 0.12 * noise);
+				l[i] = (float)(v * (1.0 - 0.5 * pan));
+				r[i] = (float)(v * (1.0 + 0.5 * pan));
+			}
+			obs_source_audio a = {};
+			a.data[0] = reinterpret_cast<const uint8_t *>(l.data());
+			a.data[1] = reinterpret_cast<const uint8_t *>(r.data());
+			a.frames = kChunk;
+			a.speakers = SPEAKERS_STEREO;
+			a.format = AUDIO_FORMAT_FLOAT_PLANAR;
+			a.samples_per_sec = kRate;
+			a.timestamp = start + frames * 1000000000ull / kRate;
+			obs_source_output_audio(source, &a);
+			frames += kChunk;
+			os_sleepto_ns(start + frames * 1000000000ull / kRate);
+		}
+	}
+};
+
+inline void RegisterSources()
+{
+	obs_source_info info = {};
+	info.id = "myobs_demo_tone";
+	info.type = OBS_SOURCE_TYPE_INPUT;
+	info.output_flags = OBS_SOURCE_AUDIO;
+	info.get_name = [](void *) { return "Demo tone"; };
+	info.create = [](obs_data_t *settings, obs_source_t *source) -> void * {
+		auto *t = new DemoTone{source,
+				       (float)obs_data_get_double(settings, "level"),
+				       (float)obs_data_get_double(settings, "freq"),
+				       (float)obs_data_get_double(settings, "pan"),
+				       (uint32_t)obs_data_get_int(settings, "seed")};
+		if (t->freq <= 0.0f)
+			t->freq = 220.0f;
+		t->thread = std::thread([t]() { t->Run(); });
+		return t;
+	};
+	info.destroy = [](void *data) {
+		auto *t = static_cast<DemoTone *>(data);
+		t->stop = true;
+		t->thread.join();
+		delete t;
+	};
+	obs_register_source(&info);
+}
+
+inline QJsonObject ToneInput(const QString &type, const QString &name, double level, int seed, double pan, bool afv,
+			     double volume = 1.0)
+{
+	QJsonObject o;
+	o["type"] = type;
+	o["name"] = name;
+	o["tab"] = "";
+	o["volume"] = volume;
+	o["routes"] = 1;
+	o["afv"] = afv;
+	o["sourceId"] = "myobs_demo_tone";
+	o["settings"] = QJsonObject{{"level", level}, {"freq", 140.0 + 37.0 * seed}, {"seed", seed}, {"pan", pan}};
+	return o;
+}
+
 /* Demo pictures and the demo input list (written into the demo settings before the window opens). */
 inline void Prepare(const QString &dir)
 {
@@ -142,6 +234,12 @@ inline void Prepare(const QString &dir)
 	color["afv"] = true;
 	color["settings"] = QJsonObject{{"color", (qint64)0xFF000000LL}, {"width", 1920}, {"height", 1080}};
 	inputs.append(color);
+	/* inputs with sound for the mixer */
+	inputs.append(ToneInput("mic", "Микрофон ведущего", 0.45, 1, -0.3, false));
+	inputs.append(ToneInput("mic", "Микрофон гостя", 0.35, 2, 0.3, false));
+	inputs.append(ToneInput("call", "Звонок · Алматы", 0.4, 3, 0.0, false));
+	inputs.append(ToneInput("clip", "Музыка · подложка", 0.5, 4, 0.1, false, 0.35));
+	inputs.append(ToneInput("camera", "Камера 4 · звук зала", 0.3, 5, -0.1, true));
 	QSettings s;
 	s.clear();
 	s.setValue("inputs/list", QJsonDocument(inputs).toJson(QJsonDocument::Compact));
@@ -152,6 +250,8 @@ inline void Prepare(const QString &dir)
 	s.setValue("inputs/currentTab", "");
 	s.setValue("switcher/fadeMs", 2000);
 	s.setValue("video/fps", 30);
+	s.setValue("mixer/open", false);
+	s.setValue("mixer/pinned", true);
 }
 
 } // namespace demo

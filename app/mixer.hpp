@@ -1,0 +1,844 @@
+/* MyOBS mixer panel (like vMix), docked on the right of the main window.
+ *
+ * Opened / closed by «Микшер»; 📌 pins it (docked, takes its room); unpinned it floats over the right
+ * side and hides on a click outside. Top: Мастер (bus M), buses A, B (up to 6): stereo meter after the
+ * bus fader, big fader, MUTE and the destination (стрим и запись / audio devices / a call / all calls).
+ * Below: a channel strip for every input with sound - name, stereo meter, big fader in dB (the same
+ * value as the tile fader: both are the source's volume), MUTE (the source's mute), PFL (pre-fade
+ * listen on the monitoring device, Настройки → Звук), bus buttons M/A/B.., AFV. Many channels go into
+ * narrow strips in rows. Filters: Все / Активные / Камеры / Мики / Звонки / Медиа.
+ *
+ * State is kept under «mixer/…» in the settings (bus levels, mutes, destinations, panel open/pinned,
+ * filter, bus count); the per-input fader / mute / routes are saved with the inputs. */
+#pragma once
+
+#include "audiowidgets.hpp"
+#include "devices.hpp"
+#include "inputs.hpp"
+#include "switcher.hpp"
+
+#include <QButtonGroup>
+#include <QFrame>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QMenu>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QSettings>
+#include <QSignalBlocker>
+#include <QStyle>
+#include <QVBoxLayout>
+
+#include <cstring>
+#include <functional>
+#include <vector>
+
+namespace mixerui {
+
+inline const char *kMixerStyle = R"(
+QFrame#mixerPanel { background: #121417; border-left: 1px solid #2c3036; }
+QLabel#mixerTitle { color: #e4e6ea; font-size: 13px; font-weight: bold; letter-spacing: 1px; }
+QLabel#mixerHint { color: #f28c1e; font-size: 11px; }
+QLabel#pflLamp { background: #4a2c0c; color: #ffb35c; border: 1px solid #f28c1e; padding: 1px 6px; font-weight: bold; font-size: 11px; }
+QPushButton#mixFilter { background: #1b1d21; color: #9aa0a8; border: 1px solid #2c3036; padding: 3px 8px; font-size: 11px; }
+QPushButton#mixFilter:checked { background: #2a2e34; color: #e4e6ea; border-bottom: 2px solid #f28c1e; }
+QPushButton#mixTool { background: #1b1d21; border: 1px solid #2c3036; padding: 2px 6px; min-width: 22px; }
+QPushButton#mixTool:checked { background: #4a2c0c; border-color: #f28c1e; }
+QFrame#busArea { background: #16181c; border-bottom: 1px solid #2c3036; }
+QFrame#busStrip { background: #1d2024; border: 1px solid #2c3036; border-top: 3px solid #5b616b; }
+QFrame#busStrip[bus="0"] { border-top-color: #e0312b; }
+QFrame#busStrip[bus="1"] { border-top-color: #3a8ee6; }
+QFrame#busStrip[bus="2"] { border-top-color: #3fb950; }
+QFrame#busStrip[bus="3"] { border-top-color: #b56ce0; }
+QFrame#busStrip[bus="4"] { border-top-color: #e0c13a; }
+QFrame#busStrip[bus="5"] { border-top-color: #36c2c2; }
+QLabel#busName { color: #e4e6ea; font-weight: bold; font-size: 12px; }
+QFrame#chStrip { background: #1b1e22; border: 1px solid #2a2e34; border-top: 3px solid #2a2e34; }
+QFrame#chStrip[state="program"] { border-top-color: #e0312b; background: #221a1a; }
+QFrame#chStrip[state="preview"] { border-top-color: #f28c1e; }
+QLabel#chName { color: #e4e6ea; font-size: 11px; font-weight: bold; }
+QLabel#chType { color: #7d838c; font-size: 10px; }
+QPushButton#mute, QPushButton#pfl, QPushButton#bus, QPushButton#chAfv {
+  padding: 0; font-size: 10px; font-weight: bold; color: #8a8f97; background: #16181b; border: 1px solid #3a3f47; min-height: 20px; }
+QPushButton#mute:checked { background: #e0312b; border-color: #ff5a4f; color: #fff; }
+QPushButton#pfl:checked { background: #f28c1e; border-color: #ffb35c; color: #1b1d21; }
+QPushButton#bus:checked { background: #3a8ee6; border-color: #6fb0f5; color: #fff; }
+QPushButton#bus[bus="0"]:checked { background: #c0392b; border-color: #e0312b; }
+QPushButton#chAfv:checked { background: #4a2c0c; border-color: #f28c1e; color: #fff; }
+QPushButton#dest { background: #16181b; border: 1px solid #3a3f47; padding: 0; text-align: left; }
+QLabel#destText { color: #c9ccd1; font-size: 10px; }
+QScrollArea#chScroll, QWidget#chHost { background: #121417; }
+)";
+
+/* A push button whose text wraps onto more lines instead of being cut (the button grows). */
+class WrapButton : public QPushButton {
+public:
+	explicit WrapButton(QWidget *parent) : QPushButton(parent)
+	{
+		label_ = new QLabel(this);
+		label_->setObjectName("destText");
+		label_->setWordWrap(true);
+		label_->setAttribute(Qt::WA_TransparentForMouseEvents);
+		auto *l = new QHBoxLayout(this);
+		l->setContentsMargins(5, 3, 5, 3);
+		l->addWidget(label_);
+		setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
+	}
+	void SetText(const QString &t)
+	{
+		label_->setText(t);
+		updateGeometry();
+	}
+	QSize sizeHint() const override
+	{
+		const int w = std::max(40, width() - 10);
+		return QSize(QPushButton::sizeHint().width(), label_->heightForWidth(w) + 8);
+	}
+	QSize minimumSizeHint() const override { return QSize(40, sizeHint().height()); }
+	bool hasHeightForWidth() const override { return true; }
+	int heightForWidth(int w) const override { return label_->heightForWidth(std::max(30, w - 10)) + 8; }
+
+private:
+	QLabel *label_ = nullptr;
+};
+
+inline QPushButton *SmallToggle(const QString &text, const char *object, const QString &tip, QWidget *parent)
+{
+	auto *b = new QPushButton(text, parent);
+	b->setObjectName(object);
+	b->setCheckable(true);
+	b->setToolTip(tip);
+	b->setFocusPolicy(Qt::NoFocus);
+	b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	b->setMinimumWidth(b->fontMetrics().horizontalAdvance(text) + 6);
+	return b;
+}
+
+inline void Repolish(QWidget *w)
+{
+	w->style()->unpolish(w);
+	w->style()->polish(w);
+	w->update();
+}
+
+/* ---- one input ---- */
+
+class ChannelStrip : public QFrame {
+public:
+	static constexpr int kWide = 86, kNarrow = 62;
+
+	ChannelStrip(InputsPanel *ip, myobs::Switcher *sw, const InputsPanel::SoundChannel &ch, bool narrow, int busCount,
+		     QWidget *parent)
+		: QFrame(parent),
+		  ip_(ip),
+		  sw_(sw),
+		  index_(ch.index),
+		  source_(ch.source),
+		  audio_(ch.audio),
+		  type_(ch.type),
+		  busCount_(busCount)
+	{
+		setObjectName("chStrip");
+		setFixedWidth(narrow ? kNarrow : kWide);
+		auto *v = new QVBoxLayout(this);
+		v->setContentsMargins(3, 3, 3, 4);
+		v->setSpacing(3);
+		auto *type = new QLabel(QString("%1 · %2").arg(ch.index + 1).arg(InputsPanel::TypeName(ch.type)), this);
+		type->setObjectName("chType");
+		type->setText(type->fontMetrics().elidedText(type->text(), Qt::ElideRight, width() - 8));
+		auto *name = new QLabel(this);
+		name->setObjectName("chName");
+		name->setWordWrap(true);
+		name->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
+		name->setToolTip(ch.name);
+		/* two lines at most, the rest elided (the tooltip has the whole name) */
+		{
+			name->ensurePolished();
+			const QFontMetrics fm = name->fontMetrics();
+			const int w = width() - 8;
+			QString first = ch.name, rest;
+			if (fm.horizontalAdvance(ch.name) > w) {
+				int cut = ch.name.size();
+				while (cut > 1 && fm.horizontalAdvance(ch.name.left(cut)) > w)
+					cut--;
+				const int space = ch.name.left(cut).lastIndexOf(' ');
+				if (space > 0)
+					cut = space;
+				first = ch.name.left(cut).trimmed();
+				rest = fm.elidedText(ch.name.mid(cut).trimmed(), Qt::ElideRight, w);
+			}
+			name->setText(rest.isEmpty() ? first : first + "\n" + rest);
+			name->setFixedHeight(fm.lineSpacing() * 2 + 2);
+		}
+		type->setAlignment(Qt::AlignHCenter);
+		v->addWidget(type);
+		v->addWidget(name);
+
+		auto *mid = new QHBoxLayout();
+		mid->setSpacing(3);
+		meter_ = new audioui::StereoMeter(this, narrow ? 9 : 11);
+		fader_ = new audioui::FaderWidget(Qt::Vertical,
+						 narrow ? audioui::FaderWidget::Size::Compact : audioui::FaderWidget::Size::Big, this);
+		fader_->onChanged = [this](double db) { obs_source_set_volume(source_, (float)audioui::LinFromDb(db)); };
+		fader_->onReleased = [this]() { ip_->ScheduleSave(); };
+		mid->addWidget(meter_);
+		mid->addWidget(fader_, 1);
+		v->addLayout(mid, 1);
+
+		mute_ = SmallToggle("MUTE", "mute", "Выключить звук входа (как кнопка на плитке)", this);
+		pfl_ = SmallToggle("PFL", "pfl", "Прослушка до фейдера на устройстве прослушки (Настройки → Звук)", this);
+		auto *mp = narrow ? static_cast<QBoxLayout *>(new QVBoxLayout()) : static_cast<QBoxLayout *>(new QHBoxLayout());
+		mp->setSpacing(2);
+		mp->addWidget(mute_);
+		mp->addWidget(pfl_);
+		v->addLayout(mp);
+		connect(mute_, &QPushButton::toggled, this, [this](bool on) {
+			obs_source_set_muted(source_, on);
+			ip_->ScheduleSave();
+		});
+		connect(pfl_, &QPushButton::toggled, this, [this](bool on) {
+			sw_->Audio().SetPfl(source_, on);
+			if (onPfl)
+				onPfl();
+		});
+
+		auto *buses = new QGridLayout();
+		buses->setSpacing(2);
+		for (int b = 0; b < busCount_; b++) {
+			auto *btn = SmallToggle(audioui::BusLetter(b), "bus",
+						b == 0 ? QString("Шина M «Мастер-стрим»: стрим и запись эфира")
+						       : "Шина " + audioui::BusLetter(b),
+						this);
+			btn->setProperty("bus", b);
+			btn->setMinimumWidth(12);
+			connect(btn, &QPushButton::toggled, this, [this, b](bool on) { ip_->SetInputRoute(index_, b, on); });
+			buses->addWidget(btn, b / 3, b % 3);
+			busBtns_.push_back(btn);
+		}
+		v->addLayout(buses);
+		afv_ = SmallToggle("AFV", "chAfv", "Звук следует за картинкой: звучит, только пока вход в эфире", this);
+		connect(afv_, &QPushButton::toggled, this, [this](bool on) { ip_->SetInputAfv(index_, on); });
+		v->addWidget(afv_);
+		Refresh(-1, -1);
+	}
+
+	int Index() const { return index_; }
+	const QString &Type() const { return type_; }
+	obs_source_t *Source() const { return source_; }
+	std::function<void()> onPfl;
+
+	/* sound is going out now: not muted, routed, AFV / automation open */
+	bool Active() const
+	{
+		return !obs_source_muted(source_) && obs_source_get_volume(source_) > 0.001f &&
+		       sw_->Audio().Routes(source_) != 0 && sw_->Audio().MixGain(source_) > 0.001f;
+	}
+
+	void Refresh(int program, int preview)
+	{
+		const bool muted = obs_source_muted(source_);
+		const float gain = sw_->Audio().MixGain(source_);
+		if (audio_)
+			meter_->SetLevels(audio_->Db(0), audio_->Db(1), gain);
+		meter_->SetDim(muted);
+		fader_->SetDb(audioui::DbFromLin(obs_source_get_volume(source_)));
+		fader_->SetAutoGain(gain);
+		Sync(mute_, muted);
+		Sync(pfl_, sw_->Audio().Pfl(source_));
+		const uint32_t routes = sw_->Audio().Routes(source_);
+		for (int b = 0; b < (int)busBtns_.size(); b++)
+			Sync(busBtns_[b], (routes >> b) & 1u);
+		Sync(afv_, sw_->Audio().Afv(source_));
+		const char *state = index_ == program ? "program" : index_ == preview ? "preview" : "idle";
+		if (state_ != state) {
+			state_ = state;
+			setProperty("state", state);
+			Repolish(this);
+		}
+	}
+
+private:
+	static void Sync(QPushButton *b, bool on)
+	{
+		if (b->isChecked() != on) {
+			const QSignalBlocker block(b);
+			b->setChecked(on);
+		}
+	}
+
+	InputsPanel *ip_;
+	myobs::Switcher *sw_;
+	int index_;
+	obs_source_t *source_;
+	InputAudio *audio_;
+	QString type_;
+	int busCount_;
+	audioui::StereoMeter *meter_ = nullptr;
+	audioui::FaderWidget *fader_ = nullptr;
+	QPushButton *mute_ = nullptr, *pfl_ = nullptr, *afv_ = nullptr;
+	std::vector<QPushButton *> busBtns_;
+	const char *state_ = "";
+};
+
+/* ---- bus state, kept under mixer/… ---- */
+
+struct BusSettings {
+	static QJsonArray Levels() { return QJsonDocument::fromJson(QSettings().value("mixer/busLevels").toByteArray()).array(); }
+	static double LevelDb(int b)
+	{
+		const QJsonArray a = Levels();
+		return b < a.size() ? a[b].toDouble(0.0) : 0.0;
+	}
+	static void SetLevelDb(int b, double db)
+	{
+		QJsonArray a = Levels();
+		while (a.size() < myobs::kMaxBuses)
+			a.append(0.0);
+		a[b] = db;
+		QSettings().setValue("mixer/busLevels", QJsonDocument(a).toJson(QJsonDocument::Compact));
+	}
+	static bool Bit(const char *key, int b, bool def)
+	{
+		return ((uint32_t)QSettings().value(key, def ? 0x3f : 0).toInt() >> b) & 1u;
+	}
+	static void SetBit(const char *key, int b, bool on, bool def)
+	{
+		uint32_t m = (uint32_t)QSettings().value(key, def ? 0x3f : 0).toInt();
+		m = on ? (m | (1u << b)) : (m & ~(1u << b));
+		QSettings().setValue(key, (int)m);
+	}
+	static QJsonObject Calls() { return QJsonDocument::fromJson(QSettings().value("mixer/busCalls").toByteArray()).object(); }
+	static void SetCall(int b, const QString &id, bool on)
+	{
+		QJsonObject o = Calls();
+		uint32_t m = (uint32_t)o[id].toInt(0);
+		m = on ? (m | (1u << b)) : (m & ~(1u << b));
+		o[id] = (int)m;
+		QSettings().setValue("mixer/busCalls", QJsonDocument(o).toJson(QJsonDocument::Compact));
+	}
+};
+
+/* ---- one bus ---- */
+
+class BusStrip : public QFrame {
+public:
+	BusStrip(InputsPanel *ip, myobs::Switcher *sw, int bus, std::function<QString(const QString &)> callName,
+		 QWidget *parent)
+		: QFrame(parent),
+		  ip_(ip),
+		  sw_(sw),
+		  bus_(bus),
+		  callName_(std::move(callName))
+	{
+		setObjectName("busStrip");
+		setProperty("bus", bus);
+		setFixedWidth(104);
+		auto *v = new QVBoxLayout(this);
+		v->setContentsMargins(4, 4, 4, 4);
+		v->setSpacing(4);
+		auto *name = new QLabel(bus == 0 ? QString("МАСТЕР") : "ШИНА " + audioui::BusLetter(bus), this);
+		name->setObjectName("busName");
+		name->setAlignment(Qt::AlignHCenter);
+		name->setToolTip(bus == 0 ? QString("Шина M «Мастер-стрим»: то, что идёт в стрим и запись эфира")
+					  : "Шина " + audioui::BusLetter(bus));
+		v->addWidget(name);
+		auto *mid = new QHBoxLayout();
+		mid->setSpacing(4);
+		meter_ = new audioui::StereoMeter(this, 16);
+		fader_ = new audioui::FaderWidget(Qt::Vertical, audioui::FaderWidget::Size::Big, this);
+		fader_->SetDb(BusSettings::LevelDb(bus));
+		fader_->onChanged = [this](double db) { sw_->Audio().SetBusLevel(bus_, (float)audioui::LinFromDb(db)); };
+		fader_->onReleased = [this]() { BusSettings::SetLevelDb(bus_, fader_->Db()); };
+		mid->addWidget(meter_);
+		mid->addWidget(fader_, 1);
+		v->addLayout(mid, 1);
+		mute_ = SmallToggle("MUTE", "mute", "Выключить шину целиком (стрим, устройства, звонки)", this);
+		connect(mute_, &QPushButton::toggled, this, [this](bool on) {
+			sw_->Audio().SetBusMute(bus_, on);
+			BusSettings::SetBit("mixer/busMutes", bus_, on, false);
+		});
+		v->addWidget(mute_);
+		dest_ = new WrapButton(this);
+		dest_->setObjectName("dest");
+		dest_->setToolTip("Куда идёт шина: стрим и запись, звуковые устройства, звонки");
+		connect(dest_, &QPushButton::clicked, this, [this]() { DestMenu(); });
+		v->addWidget(dest_);
+		UpdateDest();
+	}
+
+	void Refresh()
+	{
+		float l = 0.0f, r = 0.0f;
+		sw_->Audio().TakeBusPeak(bus_, l, r);
+		meter_->SetLevels((float)audioui::DbFromLin(l), (float)audioui::DbFromLin(r));
+		const bool muted = sw_->Audio().BusMute(bus_);
+		meter_->SetDim(muted);
+		if (mute_->isChecked() != muted) {
+			const QSignalBlocker block(mute_);
+			mute_->setChecked(muted);
+		}
+		fader_->SetDb(audioui::DbFromLin(sw_->Audio().BusLevel(bus_)));
+		if (++tick_ % 25 == 0) /* calls come and go */
+			UpdateDest();
+	}
+
+	void UpdateDest()
+	{
+		QStringList parts;
+		myobs::AudioBus &a = sw_->Audio();
+		if (a.BusToOutput(bus_))
+			parts << "Стрим и запись";
+		for (const myobs::AudioDeviceInfo &d : Devices())
+			if (ip_->BusDeviceSend(bus_, QString::fromStdString(d.id)))
+				parts << QString::fromStdString(d.name);
+		if (a.BusToAllCalls(bus_))
+			parts << "Все звонки";
+		else
+			for (const QString &id : CallIds())
+				if (a.BusToSink(bus_, id.toStdString()))
+					parts << callName_(id);
+		const QString text = parts.isEmpty() ? QString("— никуда —") : parts.size() > 2 ? QString("%1 и ещё %2").arg(parts[0]).arg(parts.size() - 1) : parts.join(", ");
+		if (text != shown_) {
+			shown_ = text;
+			dest_->SetText(QString::fromUtf8("→ ") + text);
+			dest_->setToolTip("Куда идёт шина:\n" + (parts.isEmpty() ? QString("никуда") : parts.join("\n")));
+		}
+	}
+
+private:
+	static const std::vector<myobs::AudioDeviceInfo> &Devices()
+	{
+		static std::vector<myobs::AudioDeviceInfo> cache;
+		static qint64 at = 0;
+		const qint64 now = QDateTime::currentMSecsSinceEpoch();
+		if (now - at > 5000) {
+			cache = myobs::ListOutputDevices();
+			at = now;
+		}
+		return cache;
+	}
+	QStringList CallIds() const
+	{
+		QStringList ids;
+		for (const std::string &id : sw_->Audio().SinkIds())
+			if (id.rfind(myobs::kCallSinkPrefix, 0) == 0)
+				ids << QString::fromStdString(id);
+		return ids;
+	}
+
+	void DestMenu()
+	{
+		QMenu menu(this);
+		myobs::AudioBus &a = sw_->Audio();
+		QAction *out = menu.addAction("Стрим и запись");
+		out->setCheckable(true);
+		out->setChecked(a.BusToOutput(bus_));
+		menu.addSection("Звуковые устройства");
+		std::vector<std::pair<QAction *, QString>> devs;
+		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices()) {
+			const QString id = QString::fromStdString(d.id);
+			QAction *act = menu.addAction(QString::fromStdString(d.name));
+			act->setCheckable(true);
+			act->setChecked(ip_->BusDeviceSend(bus_, id));
+			devs.push_back({act, id});
+		}
+		if (devs.empty())
+			menu.addAction("нет устройств вывода")->setEnabled(false);
+		menu.addSection("Звонки");
+		QAction *all = menu.addAction("Все звонки");
+		all->setCheckable(true);
+		all->setChecked(a.BusToAllCalls(bus_));
+		std::vector<std::pair<QAction *, QString>> calls;
+		for (const QString &id : CallIds()) {
+			QAction *act = menu.addAction(callName_(id));
+			act->setCheckable(true);
+			act->setChecked(a.BusToSink(bus_, id.toStdString()));
+			calls.push_back({act, id});
+		}
+		if (calls.empty())
+			menu.addAction("нет активных звонков")->setEnabled(false);
+		QAction *chosen = menu.exec(dest_->mapToGlobal(QPoint(0, dest_->height())));
+		if (!chosen)
+			return;
+		if (chosen == out) {
+			a.SetBusToOutput(bus_, out->isChecked());
+			BusSettings::SetBit("mixer/busOutput", bus_, out->isChecked(), true);
+		} else if (chosen == all) {
+			a.SetBusToAllCalls(bus_, all->isChecked());
+			BusSettings::SetBit("mixer/busAllCalls", bus_, all->isChecked(), false);
+		}
+		for (auto &[act, id] : devs)
+			if (act == chosen)
+				ip_->SetBusDeviceSend(bus_, id, act->isChecked());
+		for (auto &[act, id] : calls)
+			if (act == chosen) {
+				a.SetBusToSink(bus_, id.toStdString(), act->isChecked());
+				BusSettings::SetCall(bus_, id, act->isChecked());
+			}
+		UpdateDest();
+	}
+
+	InputsPanel *ip_;
+	myobs::Switcher *sw_;
+	int bus_;
+	std::function<QString(const QString &)> callName_;
+	audioui::StereoMeter *meter_ = nullptr;
+	audioui::FaderWidget *fader_ = nullptr;
+	QPushButton *mute_ = nullptr;
+	WrapButton *dest_ = nullptr;
+	QString shown_;
+	int tick_ = 0;
+};
+
+/* ---- the panel ---- */
+
+class MixerPanel : public QFrame {
+public:
+	enum Filter { All, Active, Cameras, Mics, Calls, Media };
+
+	MixerPanel(InputsPanel *ip, myobs::Switcher *sw, QWidget *parent) : QFrame(parent), ip_(ip), sw_(sw)
+	{
+		setObjectName("mixerPanel");
+		setAttribute(Qt::WA_StyledBackground);
+		setStyleSheet(kMixerStyle);
+		setMinimumWidth(340);
+		callName = [](const QString &id) { return "Звонок " + id.mid((int)std::strlen(myobs::kCallSinkPrefix)); };
+		auto *root = new QVBoxLayout(this);
+		root->setContentsMargins(6, 6, 6, 6);
+		root->setSpacing(6);
+
+		/* header */
+		auto *head = new QHBoxLayout();
+		head->setSpacing(6);
+		auto *title = new QLabel("МИКШЕР", this);
+		title->setObjectName("mixerTitle");
+		head->addWidget(title);
+		pflLamp_ = new QLabel(this);
+		pflLamp_->setObjectName("pflLamp");
+		pflLamp_->hide();
+		head->addWidget(pflLamp_);
+		head->addStretch(1);
+		auto *gear = new QPushButton(QString::fromUtf8("⚙"), this);
+		gear->setObjectName("mixTool");
+		gear->setToolTip("Число шин, маршрутизация и устройства, устройство прослушки");
+		connect(gear, &QPushButton::clicked, this, [this, gear]() { GearMenu(gear); });
+		head->addWidget(gear);
+		pin_ = new QPushButton(QString::fromUtf8("📌"), this);
+		pin_->setObjectName("mixTool");
+		pin_->setCheckable(true);
+		pin_->setChecked(QSettings().value("mixer/pinned", true).toBool());
+		pin_->setToolTip("Закрепить: панель стоит справа и занимает место.\n"
+				 "Не закреплена: открывается поверх и прячется по клику вне её.");
+		connect(pin_, &QPushButton::toggled, this, [this](bool on) {
+			QSettings().setValue("mixer/pinned", on);
+			if (onPinned)
+				onPinned(on);
+		});
+		head->addWidget(pin_);
+		auto *close = new QPushButton(QString::fromUtf8("✕"), this);
+		close->setObjectName("mixTool");
+		close->setToolTip("Закрыть микшер (кнопка «Микшер» откроет снова)");
+		connect(close, &QPushButton::clicked, this, [this]() {
+			if (onClose)
+				onClose();
+		});
+		head->addWidget(close);
+		root->addLayout(head);
+
+		hint_ = new QLabel(this);
+		hint_->setObjectName("mixerHint");
+		hint_->setWordWrap(true);
+		hint_->hide();
+		root->addWidget(hint_);
+
+		/* buses */
+		busArea_ = new QFrame(this);
+		busArea_->setObjectName("busArea");
+		busRow_ = new QHBoxLayout(busArea_);
+		busRow_->setContentsMargins(4, 4, 4, 4);
+		busRow_->setSpacing(6);
+		busArea_->setFixedHeight(300);
+		root->addWidget(busArea_);
+
+		/* filters */
+		auto *filters = new QHBoxLayout();
+		filters->setSpacing(3);
+		static const char *names[] = {"Все", "Активные", "Камеры", "Мики", "Звонки", "Медиа"};
+		static const char *tips[] = {"Все входы со звуком", "Только те, чей звук сейчас идёт в шины",
+					     "Камеры, DeckLink, NDI", "Микрофоны и линейные входы", "Звонки (VDO.Ninja)",
+					     "Клипы и прочие медиа"};
+		auto *group = new QButtonGroup(this);
+		filter_ = QSettings().value("mixer/filter", 0).toInt();
+		for (int f = 0; f < 6; f++) {
+			auto *b = new QPushButton(QString::fromUtf8(names[f]), this);
+			b->setObjectName("mixFilter");
+			b->setCheckable(true);
+			b->setChecked(f == filter_);
+			b->setToolTip(QString::fromUtf8(tips[f]));
+			b->setFocusPolicy(Qt::NoFocus);
+			group->addButton(b, f);
+			filters->addWidget(b);
+		}
+		filters->addStretch(1);
+		connect(group, &QButtonGroup::idClicked, this, [this](int f) {
+			filter_ = f;
+			QSettings().setValue("mixer/filter", f);
+			Layout(true);
+		});
+		root->addLayout(filters);
+
+		/* channels */
+		scroll_ = new QScrollArea(this);
+		scroll_->setObjectName("chScroll");
+		scroll_->setWidgetResizable(true);
+		scroll_->setFrameShape(QFrame::NoFrame);
+		host_ = new QWidget(scroll_);
+		host_->setObjectName("chHost");
+		grid_ = new QGridLayout(host_);
+		grid_->setContentsMargins(0, 0, 0, 0);
+		grid_->setSpacing(4);
+		grid_->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+		scroll_->setWidget(host_);
+		empty_ = new QLabel("Нет входов со звуком. Добавьте микрофон, камеру со звуком, клип или звонок.", host_);
+		empty_->setObjectName("chType");
+		empty_->setWordWrap(true);
+		root->addWidget(scroll_, 1);
+
+		RestoreBuses();
+		RebuildBuses();
+		Rebuild();
+	}
+
+	std::function<void()> onClose;
+	std::function<void(bool)> onPinned;
+	/* calls agent: the display name of a call sink («call:…»); default: its id */
+	std::function<QString(const QString &)> callName;
+
+	bool Pinned() const { return pin_->isChecked(); }
+
+	/* the PFL monitoring device (Настройки → Звук): opened and given to the router */
+	void ApplyPflDevice()
+	{
+		const QString id = QSettings().value("mixer/pflDevice").toString();
+		if (!id.isEmpty())
+			ip_->EnsureDevice(id);
+		sw_->Audio().SetPflSink(id.toStdString());
+		pflName_.clear();
+		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices())
+			if (QString::fromStdString(d.id) == id)
+				pflName_ = QString::fromStdString(d.name);
+		if (pflName_.isEmpty() && !id.isEmpty())
+			pflName_ = "устройство не подключено";
+	}
+
+	/* inputs changed: strips again */
+	void Rebuild()
+	{
+		for (ChannelStrip *s : strips_)
+			delete s;
+		strips_.clear();
+		channels_ = ip_->SoundChannels();
+		Layout(true);
+	}
+
+	void RebuildBuses()
+	{
+		for (BusStrip *b : buses_)
+			delete b;
+		buses_.clear();
+		while (QLayoutItem *it = busRow_->takeAt(0))
+			delete it;
+		for (int b = 0; b < audioui::BusCount(); b++) {
+			auto *s = new BusStrip(ip_, sw_, b, [this](const QString &id) { return callName(id); }, busArea_);
+			busRow_->addWidget(s);
+			buses_.push_back(s);
+		}
+		busRow_->addStretch(1);
+	}
+
+	/* window timer, 25 Hz */
+	void Refresh()
+	{
+		if (!isVisible())
+			return;
+		const int program = sw_->Program(), preview = sw_->Preview();
+		for (ChannelStrip *s : strips_)
+			s->Refresh(program, preview);
+		for (BusStrip *b : buses_)
+			b->Refresh();
+		if (filter_ == Active && ++activeTick_ % 12 == 0)
+			Layout(false); /* who is active changes */
+		const bool pfl = sw_->Audio().AnyPfl();
+		pflLamp_->setVisible(pfl);
+		if (pfl) {
+			const QString t = "PFL → " + (pflName_.isEmpty() ? QString("?") : pflName_);
+			pflLamp_->setText(pflLamp_->fontMetrics().elidedText(t, Qt::ElideRight, 220));
+			pflLamp_->setToolTip("Прослушка до фейдера: " + (pflName_.isEmpty() ? QString("устройство не выбрано") : pflName_));
+		}
+		const bool noDevice = pfl && QSettings().value("mixer/pflDevice").toString().isEmpty();
+		if (noDevice != hint_->isVisible()) {
+			hint_->setText("PFL включён, но устройство прослушки не выбрано: Файл → Настройки → Звук → "
+				       "«Устройство прослушки (PFL)».");
+			hint_->setVisible(noDevice);
+		}
+	}
+
+protected:
+	void resizeEvent(QResizeEvent *e) override
+	{
+		QFrame::resizeEvent(e);
+		Layout(false);
+	}
+
+private:
+	static int Category(const QString &type)
+	{
+		if (type == "camera" || type == "decklink" || type == "ndi")
+			return Cameras;
+		if (type == "mic")
+			return Mics;
+		if (type == "call")
+			return Calls;
+		return Media;
+	}
+
+	bool Visible(const InputsPanel::SoundChannel &ch) const
+	{
+		if (filter_ == All)
+			return true;
+		if (filter_ == Active)
+			return !obs_source_muted(ch.source) && obs_source_get_volume(ch.source) > 0.001f &&
+			       sw_->Audio().Routes(ch.source) != 0 && sw_->Audio().MixGain(ch.source) > 0.001f;
+		return Category(ch.type) == filter_;
+	}
+
+	/* channels into the grid: one row of wide strips when they fit, otherwise narrow strips in rows */
+	void Layout(bool force)
+	{
+		std::vector<int> shown;
+		for (int k = 0; k < (int)channels_.size(); k++)
+			if (Visible(channels_[k]))
+				shown.push_back(k);
+		const int avail = std::max(100, scroll_->viewport()->width());
+		const int n = (int)shown.size();
+		const bool narrow = n * (ChannelStrip::kWide + 4) > avail;
+		const int w = (narrow ? ChannelStrip::kNarrow : ChannelStrip::kWide) + 4;
+		const int perRow = std::max(1, avail / w);
+		const int rows = std::max(1, (n + perRow - 1) / perRow);
+		const int hAvail = std::max(200, scroll_->viewport()->height());
+		/* rows share the height, each at least tall enough for a usable fader */
+		const int stripH = rows == 1 ? hAvail : std::max(250, (hAvail - 4 * (rows - 1)) / rows);
+		if (!force && shown == shownIdx_ && narrow == narrow_ && perRow == perRow_ && stripH == stripH_)
+			return;
+		const bool rebuild = force || narrow != narrow_ || shown != shownIdx_;
+		shownIdx_ = shown;
+		narrow_ = narrow;
+		perRow_ = perRow;
+		stripH_ = stripH;
+		if (rebuild) {
+			for (ChannelStrip *s : strips_)
+				delete s;
+			strips_.clear();
+			const int busCount = audioui::BusCount();
+			for (int k : shown) {
+				auto *s = new ChannelStrip(ip_, sw_, channels_[k], narrow, busCount, host_);
+				s->onPfl = [this]() { Refresh(); };
+				strips_.push_back(s);
+			}
+		}
+		while (grid_->count())
+			delete grid_->takeAt(0);
+		for (int i = 0; i < (int)strips_.size(); i++) {
+			strips_[i]->setFixedHeight(stripH);
+			grid_->addWidget(strips_[i], i / perRow, i % perRow);
+			strips_[i]->show();
+		}
+		empty_->setVisible(strips_.empty());
+		if (strips_.empty()) {
+			empty_->setText(channels_.empty() ? "Нет входов со звуком. Добавьте микрофон, камеру со звуком, клип или звонок."
+							  : "В этом фильтре сейчас нет входов.");
+			grid_->addWidget(empty_, 0, 0);
+		}
+		const int program = sw_->Program(), preview = sw_->Preview();
+		for (ChannelStrip *s : strips_)
+			s->Refresh(program, preview);
+	}
+
+	void RestoreBuses()
+	{
+		myobs::AudioBus &a = sw_->Audio();
+		const QJsonObject calls = BusSettings::Calls();
+		for (int b = 0; b < myobs::kMaxBuses; b++) {
+			a.SetBusLevel(b, (float)audioui::LinFromDb(BusSettings::LevelDb(b)));
+			a.SetBusMute(b, BusSettings::Bit("mixer/busMutes", b, false));
+			a.SetBusToOutput(b, BusSettings::Bit("mixer/busOutput", b, true));
+			a.SetBusToAllCalls(b, BusSettings::Bit("mixer/busAllCalls", b, false));
+		}
+		/* sends to single calls: applied when the call's sink exists (calls agent), kept meanwhile */
+		for (auto it = calls.begin(); it != calls.end(); ++it)
+			for (int b = 0; b < myobs::kMaxBuses; b++)
+				if (((uint32_t)it.value().toInt(0) >> b) & 1u)
+					a.SetBusToSink(b, it.key().toStdString(), true);
+		ApplyPflDevice();
+	}
+
+	void GearMenu(QWidget *anchor)
+	{
+		QMenu menu(this);
+		QMenu *count = menu.addMenu("Число шин");
+		std::vector<std::pair<QAction *, int>> counts;
+		for (int n = 3; n <= myobs::kMaxBuses; n++) {
+			QStringList letters;
+			for (int b = 0; b < n; b++)
+				letters << audioui::BusLetter(b);
+			QAction *a = count->addAction(QString("%1: %2").arg(n).arg(letters.join(", ")));
+			a->setCheckable(true);
+			a->setChecked(n == audioui::BusCount());
+			counts.push_back({a, n});
+		}
+		QAction *routing = menu.addAction("Маршрутизация и устройства…");
+		QAction *settings = menu.addAction("Устройство прослушки (PFL)…");
+		QAction *chosen = menu.exec(anchor->mapToGlobal(QPoint(0, anchor->height())));
+		if (!chosen)
+			return;
+		if (chosen == routing)
+			ip_->OpenRouting();
+		else if (chosen == settings && onPflSettings)
+			onPflSettings();
+		for (auto &[a, n] : counts)
+			if (a == chosen) {
+				QSettings().setValue("mixer/busCount", n);
+				RebuildBuses();
+				Layout(true);
+			}
+	}
+
+public:
+	std::function<void()> onPflSettings; /* opens Настройки → Звук */
+
+private:
+	InputsPanel *ip_;
+	myobs::Switcher *sw_;
+	QLabel *pflLamp_ = nullptr, *hint_ = nullptr, *empty_ = nullptr;
+	QPushButton *pin_ = nullptr;
+	QFrame *busArea_ = nullptr;
+	QHBoxLayout *busRow_ = nullptr;
+	QScrollArea *scroll_ = nullptr;
+	QWidget *host_ = nullptr;
+	QGridLayout *grid_ = nullptr;
+	std::vector<BusStrip *> buses_;
+	std::vector<ChannelStrip *> strips_;
+	std::vector<InputsPanel::SoundChannel> channels_;
+	std::vector<int> shownIdx_;
+	bool narrow_ = false;
+	int perRow_ = 0, stripH_ = 0;
+	int filter_ = All;
+	int activeTick_ = 0;
+	QString pflName_;
+};
+
+} // namespace mixerui

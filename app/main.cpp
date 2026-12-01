@@ -14,6 +14,7 @@
 #include "plugins.hpp"
 #include "switcher.hpp"
 #include "inputs.hpp"
+#include "mixer.hpp"
 #include "demo.hpp"
 #include "settings.hpp"
 #include "appcommands.hpp"
@@ -31,6 +32,7 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QProcess>
+#include <QSplitter>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
@@ -104,6 +106,10 @@ QPushButton#cube:checked { background: #e0312b; border-color: #e0312b; color: #f
 QLabel#mixerSection { color: #f28c1e; padding-top: 8px; }
 QPushButton#record:checked { background: #e0312b; border-color: #e0312b; color: #fff; font-weight: bold; }
 QPushButton#afv:checked { background: #4a2c0c; border-color: #f28c1e; color: #fff; }
+QPushButton#tileMute { padding: 0 4px; font-size: 10px; font-weight: bold; color: #8a8f97; background: #1b1d21; border: 1px solid #3a3f47; }
+QPushButton#tileMute:checked { background: #e0312b; border-color: #ff5a4f; color: #fff; }
+QPushButton#mixerToggle:checked { background: #2a3a4f; border-color: #3a8ee6; color: #fff; }
+QSplitter::handle { background: #2c3036; }
 QSlider::groove:horizontal { height: 4px; background: #33373e; }
 QSlider::handle:horizontal { width: 10px; margin: -5px 0; background: #c9ccd1; }
 QSlider::sub-page:horizontal { background: #8a8f97; }
@@ -133,25 +139,37 @@ public:
 		load_->setWordWrap(true);
 		root->addWidget(load_);
 
-		preview_ = new SourceDisplay(SourceDisplay::Mode::Source, this);
-		program_ = new SourceDisplay(SourceDisplay::Mode::Program, this);
+		/* left: monitors and inputs; right: the mixer panel (docked when pinned) */
+		splitter_ = new QSplitter(Qt::Horizontal, this);
+		splitter_->setChildrenCollapsible(false);
+		splitter_->setHandleWidth(4);
+		auto *left = new QWidget(splitter_);
+		auto *leftLayout = new QVBoxLayout(left);
+		leftLayout->setContentsMargins(0, 0, 0, 0);
+		leftLayout->setSpacing(6);
+		splitter_->addWidget(left);
+		root->addWidget(splitter_, 1);
+
+		preview_ = new SourceDisplay(SourceDisplay::Mode::Source, left);
+		program_ = new SourceDisplay(SourceDisplay::Mode::Program, left);
 		auto *top = new QHBoxLayout();
 		top->setSpacing(8);
 		top->addWidget(Monitor(previewTitle_, preview_, "#f28c1e"), 1);
 		top->addWidget(Monitor(programTitle_, program_, "#e0312b"), 1);
 		previewTitle_->setText("PREVIEW");
 		programTitle_->setText("PROGRAM");
-		root->addLayout(top, 5);
+		leftLayout->addLayout(top, 5);
 
 		switcher_ = std::make_unique<myobs::Switcher>();
 		Thumbs::Get().Start();
-		inputs_ = new InputsPanel(switcher_.get(), this);
-		root->addWidget(inputs_, 4);
+		inputs_ = new InputsPanel(switcher_.get(), left);
+		leftLayout->addWidget(inputs_, 4);
 		proj::Store().SetBeforeSave([this]() { inputs_->SaveState(); });
 		proj::Store().SetOnSaved([this]() { UpdateTitle(); });
 		UpdateTitle();
 
 		SetupMenuAndHotkeys(root);
+		SetupMixer();
 
 		auto *timer = new QTimer(this);
 		connect(timer, &QTimer::timeout, this, [this]() { Tick(); });
@@ -165,6 +183,7 @@ public:
 
 	~MainWindow() override
 	{
+		qApp->removeEventFilter(this);
 		/* the project takes the final state, then nothing calls into the window any more */
 		proj::Store().Save();
 		proj::Store().SetBeforeSave(nullptr);
@@ -174,6 +193,8 @@ public:
 		myobs::Commands().Clear();
 		preview_->DestroyDisplay();
 		program_->DestroyDisplay();
+		delete mixer_; /* uses the inputs */
+		mixer_ = nullptr;
 		delete inputs_;
 		Thumbs::Get().Stop();
 		switcher_.reset();
@@ -244,6 +265,66 @@ public:
 			});
 		});
 		QTimer::singleShot(9000, this, []() { QApplication::quit(); });
+		/* the mixer: sound inputs talking, PFL on the guest, the call ducked by automation (moving),
+		 * bus A at -6 dB */
+		QTimer::singleShot(8000, this, [this]() {
+			ShowMixer(true);
+			for (int i = 0; i < switcher_->InputCount(); i++) {
+				const std::string name = switcher_->InputName(i);
+				if (name == "Микрофон гостя")
+					switcher_->Audio().SetPfl(switcher_->InputSource(i), true);
+				if (name == "Звонок · Алматы")
+					switcher_->Audio().SetAutoLevel(switcher_->InputSource(i), 0.0f, 8000);
+			}
+			switcher_->Audio().SetBusLevel(1, (float)audioui::LinFromDb(-6.0));
+		});
+		QTimer::singleShot(9800, this, [this, shot, dir]() {
+			shot("7_mixer.png");
+			mixer_->grab().save(dir + "/8_mixer_panel.png");
+		});
+		QTimer::singleShot(10000, this, [this]() {
+			/* 20 channels: narrow strips in rows */
+			static const char *types[] = {"mic", "camera", "call", "clip"};
+			for (int k = 0; k < 15; k++) {
+				OBSDataAutoRelease s = obs_data_create();
+				obs_data_set_double(s, "level", 0.15 + 0.03 * (k % 7));
+				obs_data_set_double(s, "freq", 150.0 + 23.0 * k);
+				obs_data_set_int(s, "seed", 10 + k);
+				obs_data_set_double(s, "pan", (k % 3 - 1) * 0.3);
+				inputs_->AddDemoInput(types[k % 4], QString("Канал %1").arg(k + 7), "myobs_demo_tone", s, k % 4 == 1);
+			}
+		});
+		QTimer::singleShot(11600, this, [this, shot, dir]() {
+			shot("9_mixer_many.png");
+			mixer_->grab().save(dir + "/10_mixer_many_panel.png");
+		});
+		QTimer::singleShot(12000, this, []() { QApplication::quit(); });
+	}
+
+protected:
+	void showEvent(QShowEvent *e) override
+	{
+		QWidget::showEvent(e);
+		if (mixer_)
+			QTimer::singleShot(0, this, [this]() { PlaceMixer(); });
+	}
+	void resizeEvent(QResizeEvent *e) override
+	{
+		QWidget::resizeEvent(e);
+		if (mixer_ && !mixer_->Pinned())
+			PlaceMixer();
+	}
+
+	/* unpinned mixer: a click outside it hides it */
+	bool eventFilter(QObject *obj, QEvent *e) override
+	{
+		if (e->type() == QEvent::MouseButtonPress && mixer_ && mixer_->isVisible() && !mixer_->Pinned() &&
+		    !QApplication::activePopupWidget()) {
+			auto *w = qobject_cast<QWidget *>(obj);
+			if (w && w->window() == this && w != mixer_ && !mixer_->isAncestorOf(w) && w != inputs_->MixerButton())
+				ShowMixer(false);
+		}
+		return QWidget::eventFilter(obj, e);
 	}
 
 private:
@@ -269,6 +350,10 @@ private:
 			appcfg::RestartRequested() = true;
 			close();
 			QApplication::quit();
+		};
+		hooks_.audioChanged = [this]() {
+			if (mixer_)
+				mixer_->ApplyPflDevice();
 		};
 		hooks_.hotkeysChanged = [this]() {
 			if (hotkeys_)
@@ -296,6 +381,63 @@ private:
 		setWindowTitle("MyOBS — " + proj::Store().Name() + (error.isEmpty() ? QString() : "  (НЕ СОХРАНЯЕТСЯ: " + error + ")"));
 	}
 
+	void SetupMixer()
+	{
+		mixer_ = new mixerui::MixerPanel(inputs_, switcher_.get(), this);
+		mixer_->hide();
+		inputs_->onInputsChanged = [this]() {
+			if (mixer_)
+				mixer_->Rebuild();
+		};
+		inputs_->onMixerToggled = [this](bool on) { ShowMixer(on); };
+		mixer_->onClose = [this]() { ShowMixer(false); };
+		mixer_->onPinned = [this](bool) { PlaceMixer(); };
+		mixer_->onPflSettings = [this]() { OpenSettings(appsettings::SettingsDialog::TabAudio); };
+		connect(splitter_, &QSplitter::splitterMoved, this, [this]() {
+			if (mixer_->Pinned() && mixer_->isVisible() && splitter_->sizes().size() > 1)
+				QSettings().setValue("mixer/width", splitter_->sizes()[1]);
+		});
+		qApp->installEventFilter(this);
+		ShowMixer(QSettings().value("mixer/open", false).toBool());
+	}
+
+	int MixerWidth() const { return std::max(360, QSettings().value("mixer/width", 640).toInt()); }
+
+	void ShowMixer(bool on)
+	{
+		QSettings().setValue("mixer/open", on);
+		inputs_->SetMixerButton(on);
+		mixer_->setVisible(on);
+		PlaceMixer();
+	}
+
+	/* pinned: the right pane of the splitter; unpinned: over the right side of the window */
+	void PlaceMixer()
+	{
+		const int w = MixerWidth();
+		if (mixer_->Pinned()) {
+			if (mixer_->parentWidget() != splitter_) {
+				splitter_->addWidget(mixer_);
+				splitter_->setStretchFactor(0, 1); /* a bigger window gives the room to the monitors */
+				splitter_->setStretchFactor(1, 0);
+				mixer_->setVisible(QSettings().value("mixer/open", false).toBool());
+			}
+			if (mixer_->isVisible()) {
+				const int total = splitter_->width();
+				splitter_->setSizes({std::max(200, total - w), w});
+			}
+		} else {
+			if (mixer_->parentWidget() != this) {
+				mixer_->setParent(this);
+				mixer_->setVisible(QSettings().value("mixer/open", false).toBool());
+			}
+			const QRect area = splitter_->geometry();
+			mixer_->setGeometry(area.right() - std::min(w, area.width()) + 1, area.top(), std::min(w, area.width()),
+					    area.height());
+			mixer_->raise();
+		}
+	}
+
 	void OpenSettings(int tab)
 	{
 		appsettings::SettingsDialog d(this, hooks_, hotkeys_);
@@ -306,6 +448,8 @@ private:
 	void RefreshSwitch()
 	{
 		inputs_->Refresh();
+		if (mixer_)
+			mixer_->Refresh();
 		const int pv = switcher_->Preview(), pg = switcher_->Program();
 		if (pv != shownPreview_ || switcher_->InputCount() != shownCount_) {
 			shownPreview_ = pv;
@@ -381,6 +525,8 @@ private:
 	QString gpu_;
 	std::unique_ptr<myobs::Switcher> switcher_;
 	InputsPanel *inputs_ = nullptr;
+	QSplitter *splitter_ = nullptr;
+	mixerui::MixerPanel *mixer_ = nullptr;
 	int shownPreview_ = -2;
 	int shownCount_ = -1;
 	SourceDisplay *preview_ = nullptr;
@@ -462,6 +608,8 @@ int main(int argc, char *argv[])
 
 	myobs::LoadPlugins();
 	obs_log_loaded_modules();
+	if (!demoDir.isEmpty())
+		demo::RegisterSources();
 
 	int result = 0;
 	{
