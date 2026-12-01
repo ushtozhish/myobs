@@ -1,0 +1,93 @@
+# MyOBS — brief for developers and agents
+
+Read this first. Then read the code you touch.
+
+## Product
+MyOBS is a live-broadcast switcher (vMix-style) for an experienced live operator (10 years of live shows).
+Own Qt 6 application on top of libobs (OBS engine as a library; OBS Studio UI not used). License GPL-3.0.
+UI language: Russian. Windows 10/11 x64. Operator's PC: RTX 2080 Super, 32 GB RAM.
+
+Goal now: bring the program to an almost-final version WITHOUT asking the operator anything —
+everything he wants is listed below. Nothing half-done: each feature must work end to end,
+be covered by an automated test where possible, and look right on the CI demo screenshots.
+
+## Requirements (from the operator)
+Switching
+- Inputs as tiles: click on the picture = straight to air (CUT); click on the name bar = to Preview.
+  Right click = menu. Under the picture: overlay buttons 1–4, ● REC (record this input), ⚡ (has triggers).
+- CUT / FADE / (Merge) exactly on a frame tick; clicks during a transition queue (last wins).
+- Tiles of a fixed size, never stretched; texts never cut off (wrap/elide + tooltip, buttons grow).
+- Input tabs. Project format chosen per project: 16:9 or 9:16 (vertical tiles 9:16 with sound column on the right).
+Inputs: clip (own myobs-clip), image, colour, camera (dshow), DeckLink, NDI (own myobs-ndi), call (VDO.Ninja), browser.
+Clips: loop, three off-air modes (pause & resume / from start / keep playing), precise seek, click-free sound.
+
+Sound (like vMix)
+- Mixer panel on the right, opened by «Микшер», 📌 pins it. Top: Master, Bus A, Bus B (up to 6 buses):
+  meter, BIG easy-to-grab fader, mute, destination (stream & record / audio device / a call / all calls).
+- Every channel strip: meter, big fader, mute, PFL (pre-fade listen on the monitoring device), M/A/B bus buttons, AFV.
+  18+ channels: narrow strips in rows. Filters: Все / Активные / Камеры / Мики / Звонки / Медиа.
+- Tile shows level + fader in sync with the mixer; «🔊 Звук на плитках» shows/hides it.
+- New input goes to Master only (bus M), the operator enables others himself.
+- Each audio output device appears in routing automatically; synchronous sound on all devices (drift buffer).
+- Faders must be easy to grab: wide handles, drag anywhere on the strip, mouse wheel, double-click = 0 dB,
+  value in dB shown, Ctrl+drag = fine.
+
+Triggers (per input)
+- Events: goes on air / goes off air / video ended. Actions: volume with ramp over N s (incl. «as it was»),
+  what a screen shows, overlay, go to air, recorder, what to send to a guest. «Sound follows picture, smoothly over N s».
+- Example «lunch»: placeholder on air → its sound fades in, studio camera and mic fade to zero, LED shows the placeholder;
+  coming back restores everything. Crossfade studio → clip; studio → ad: studio fades to zero, the ad comes in flat.
+- Automatic fader moves must be visible on faders/meters.
+
+Calls (VDO.Ninja, third_party/obs-vdoninja)
+- «+ Звонок» gives a ready guest link (copy button); the guest opens it on a phone/PC browser and appears in the input.
+  MUST really work end to end (the operator tested: link sent to his phone, nothing arrived).
+- Call tile: ducking of the room (when the guest talks, chosen inputs duck), return feed to the guest
+  (mix-minus: the program sound without the guest himself, chosen bus), optionally return video (program).
+
+Screens: full-screen outputs on any monitor/LED: Program, Program without overlays, Preview, Multiview, any input.
+Esc turns all off. Controlled by triggers.
+
+Overlays: 4 overlay channels (like vMix): content, transition, show/hide; input → channel by buttons 1–4 on the tile.
+
+Outputs
+- Recorder: program + separate inputs; settings window (codec NVENC/AMF/QSV/x264, CBR/VBR/CQP, bitrate, keyframe,
+  container MKV/MP4/MOV, tracks). Crash-safe (MKV).
+- Streaming: one encoder to many platforms (RTMP/RTMPS/SRT), each reconnects separately; platforms YouTube,
+  Telegram (RTMP key), Instagram, TikTok, custom. Status per platform (bitrate, dropped, reconnecting) in the UI.
+- Multiview output (program, preview, inputs) for a screen.
+
+Control: command bus — every action is a named command; buttons, hotkeys (settings tab), OSC (UDP, configurable port)
+and triggers call the same commands.
+
+Project: Файл → Новый / Открыть / Сохранить / Сохранить как (JSON project file with inputs, tabs, routing, triggers,
+screens, overlays, outputs). Autosave and restore of the last project on start.
+
+Monitoring: load line on top (CPU, GPU, encoder, render time, dropped frames); «Аналитика» popup table.
+
+Delivery: Windows installer .exe (Inno Setup or NSIS, built in CI), shipped inside a .zip; start menu shortcut,
+uninstaller, VC++ runtime included. Published to the GitHub release «test-build» (only the newest commit publishes).
+
+## Engineering rules
+- Repo /home/claude/myobs, remote GitHub ushtozhish/myobs, branch main. Several agents work in parallel:
+  `git pull --rebase origin main` before every commit and push; keep to your area; resolve conflicts keeping both sides.
+- Files use CRLF. Edit preserving line endings (python with newline='' / restore '\r\n', or the Edit tool carefully).
+- Builds and tests only in GitHub Actions (Windows). `gh` GraphQL is blocked: use REST via `gh api`:
+  runs: `gh api "repos/ushtozhish/myobs/actions/runs?per_page=5" -q '.workflow_runs[]|[.id,.head_sha[:7],.status,.conclusion]|@tsv'`
+  job: `gh api repos/ushtozhish/myobs/actions/runs/<id>/jobs -q '.jobs[0].id'`;
+  log: `gh api repos/ushtozhish/myobs/actions/jobs/<job>/logs` (grep "error C", "error LNK", "[FAIL]", "FAILED");
+  rerun: `gh api -X POST repos/ushtozhish/myobs/actions/runs/<id>/rerun`. A run takes ~10 min: poll with sleep loops
+  (≤9 min per shell call). Runs of other agents' commits may fail for their reasons — check whose files.
+- Local syntax checks: `g++ -std=c++20 -fsyntax-only -Wall -I core -I /tmp/stub2 -I /tmp/obsh/libobs -I /tmp/ffh <file>`
+  (core, plugins, tests). Qt 6 headers may be installed locally (qt6-base-dev) for app syntax checks.
+  libobs sources for reference: /tmp/obsh/libobs.
+- Demo screenshots: CI runs the app in demo mode and publishes PNGs to branch `screenshots`
+  (`git fetch origin screenshots`, view with the Read tool). Add demo states for new UI and LOOK at them.
+- Tests: tests/myobs-tests.cpp (engine-level, no GPU on CI, software render). Add tests for new mechanics.
+  Keep existing tests green (clip chaos click check < 0.05, frame order, recording, routing, triggers).
+- Use current library versions only. Current Qt 6 APIs.
+- Commit messages in English, ending with:
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01CzTHDNJauQ1i2yv6nzd4oL
+- Rule of three: if a problem is not solved after 3 attempts, stop and report what you found.
+- Report back in Russian, short: what works now, what is left/uncertain, CI run id.
