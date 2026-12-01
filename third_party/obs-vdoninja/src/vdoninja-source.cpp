@@ -4,6 +4,10 @@
  */
 
 #include "vdoninja-source.h"
+#include "vdoninja-guest-return.h"
+#include "vdoninja-publish-settings.h"
+
+#include <cstdarg>
 
 #include <rtc/rtcpreceivingsession.hpp>
 
@@ -56,7 +60,7 @@ const char *nativeVideoCodecName(NativeVideoCodec codec)
 
 constexpr const char *kInternalNativeSourceId = "vdoninja_native_source_internal";
 constexpr const char *kInternalNativeSourceSetting = "internal_native_receiver_source";
-constexpr int kViewRequestTimeoutMs = 15000;
+constexpr int kViewRequestTimeoutMs = 6000; // MyOBS: was 15000 (a guest opens the link any time)
 constexpr int kMinViewRequestGapMs = 1500;
 constexpr int64_t kNativeVideoStallBlankMs = 4000;
 constexpr uint32_t kMinSourceWidth = 320;
@@ -577,10 +581,61 @@ static const char *vdoninja_native_source_getname(void *)
 	return "VDO.Ninja Native Receiver (Internal)";
 }
 
+// MyOBS: the program talks to a call through procs of the call input.
+static void myobs_call_status_proc(void *data, calldata_t *cd)
+{
+	const auto status = static_cast<VDONinjaSource *>(data)->callStatus();
+	calldata_set_bool(cd, "running", status.running);
+	calldata_set_bool(cd, "signaling", status.signaling);
+	calldata_set_bool(cd, "guest", status.guest);
+	calldata_set_int(cd, "video_frames", static_cast<long long>(status.videoFrames));
+	calldata_set_int(cd, "audio_frames", static_cast<long long>(status.audioFrames));
+	calldata_set_int(cd, "width", status.width);
+	calldata_set_int(cd, "height", status.height);
+	calldata_set_string(cd, "event", status.event.c_str());
+}
+
+static void myobs_return_start_proc(void *data, calldata_t *cd)
+{
+	auto *self = static_cast<VDONinjaSource *>(data);
+	const char *id = calldata_string(cd, "stream_id");
+	std::string error;
+	const bool ok = self->startReturnFeed(id ? id : "", static_cast<int>(calldata_int(cd, "mixer")),
+	                                      calldata_bool(cd, "video"),
+	                                      static_cast<audio_t *>(calldata_ptr(cd, "audio")), error);
+	calldata_set_bool(cd, "ok", ok);
+	calldata_set_string(cd, "error", error.c_str());
+}
+
+static void myobs_return_stop_proc(void *data, calldata_t *)
+{
+	static_cast<VDONinjaSource *>(data)->stopReturnFeed();
+}
+
+static void myobs_return_status_proc(void *data, calldata_t *cd)
+{
+	std::string error;
+	calldata_set_bool(cd, "running", static_cast<VDONinjaSource *>(data)->returnFeedRunning(error));
+	calldata_set_string(cd, "error", error.c_str());
+}
+
 static void *vdoninja_source_create(obs_data_t *settings, obs_source_t *source)
 {
 	try {
-		return new VDONinjaSource(settings, source);
+		auto *created = new VDONinjaSource(settings, source);
+		proc_handler_t *ph = obs_source_get_proc_handler(source);
+		proc_handler_add(ph,
+		                 "void myobs_call_status(out bool running, out bool signaling, out bool guest, "
+		                 "out int video_frames, out int audio_frames, out int width, out int height, "
+		                 "out string event)",
+		                 myobs_call_status_proc, created);
+		proc_handler_add(ph, "void myobs_return_start(in string stream_id, in int mixer, in bool video, in ptr audio, out bool ok, "
+		                 "out string error)",
+		                 myobs_return_start_proc, created);
+		proc_handler_add(ph, "void myobs_return_stop()", myobs_return_stop_proc, created);
+		proc_handler_add(ph, "void myobs_return_status(out bool running, out string error)",
+		                 myobs_return_status_proc, created);
+		return created;
 	} catch (const std::exception &e) {
 		logError("Failed to create VDO.Ninja source: %s", e.what());
 		return nullptr;
@@ -1165,6 +1220,7 @@ VDONinjaSource::~VDONinjaSource()
 	nativeMediaTestAlphaSendPacketHook_ = nullptr;
 	nativeMediaTestAlphaReceiveFrameHook_ = nullptr;
 #endif
+	returnFeed_.reset(); // MyOBS
 	if (isInternalNativeSource()) {
 		disconnect();
 		resetNativeState();
@@ -1184,6 +1240,16 @@ void VDONinjaSource::loadSettings(obs_data_t *settings)
 {
 	internalNativeSource_ = obs_data_get_bool(settings, kInternalNativeSourceSetting);
 	settings_.useNativeReceiver = internalNativeSource_ || obs_data_get_bool(settings, "use_native_receiver");
+	// MyOBS ships no Browser Source (CEF): the browser-backed viewer cannot exist, a call always uses the
+	// native receiver. (Without this a call created with default settings silently never received the guest.)
+	if (!settings_.useNativeReceiver && !obs_source_get_display_name("browser_source")) {
+		settings_.useNativeReceiver = true;
+		static bool told = false;
+		if (!told) {
+			told = true;
+			logCall("no Browser Source in this program: calls use the native receiver");
+		}
+	}
 	settings_.streamId = trim(obs_data_get_string(settings, "stream_id"));
 	settings_.roomId = trim(obs_data_get_string(settings, "room_id"));
 	settings_.password = trim(obs_data_get_string(settings, "password"));
@@ -1418,6 +1484,7 @@ void VDONinjaSource::connectionThread()
 {
 	try {
 		logInfo("Connecting to VDO.Ninja stream: %s", settings_.streamId.c_str());
+		callEvent("connecting to signaling server %s", settings_.wssHost.c_str());
 		const auto callbackState = callbackState_;
 
 		peerManager_->initialize(signaling_.get());
@@ -1441,6 +1508,7 @@ void VDONinjaSource::connectionThread()
 			}
 			VDONinjaSource *self = guard.owner();
 			logInfo("Connected to publisher: %s", identity.uuid.c_str());
+			self->callEvent("guest joined (peer %s)", identity.uuid.c_str());
 			self->markNativePeerConnectedIfReady(identity, "peer-connected");
 		});
 
@@ -1450,6 +1518,7 @@ void VDONinjaSource::connectionThread()
 				return;
 			}
 			logInfo("Disconnected from publisher: %s", identity.uuid.c_str());
+			guard.owner()->callEvent("guest left (peer %s)", identity.uuid.c_str());
 			guard.owner()->handlePeerDisconnected(identity);
 		});
 
@@ -1487,6 +1556,7 @@ void VDONinjaSource::connectionThread()
 			}
 			VDONinjaSource *self = guard.owner();
 			logInfo("Connected to signaling server");
+			self->callEvent("connected to signaling server, waiting for the guest");
 
 			if (!self->settings_.roomId.empty()) {
 				self->signaling_->joinRoom(self->settings_.roomId, self->settings_.password);
@@ -1501,6 +1571,7 @@ void VDONinjaSource::connectionThread()
 				return;
 			}
 			logInfo("Disconnected from signaling server; existing native media remains active during reconnect");
+			guard.owner()->callEvent("signaling server disconnected (reconnecting)");
 		});
 
 		signaling_->setOnError([callbackState](const std::string &error) {
@@ -1509,6 +1580,7 @@ void VDONinjaSource::connectionThread()
 				return;
 			}
 			logError("Signaling error: %s", error.c_str());
+			guard.owner()->callEvent("signaling error: %s", error.c_str());
 			guard.owner()->handleSignalingAlert(error);
 		});
 
@@ -1529,6 +1601,7 @@ void VDONinjaSource::connectionThread()
 
 		if (!signaling_->connect(settings_.wssHost)) {
 			logError("Failed to connect to signaling server");
+			callEvent("FAILED to connect to signaling server %s (no internet?)", settings_.wssHost.c_str());
 			nativeRunning_ = false;
 			return;
 		}
@@ -2054,6 +2127,8 @@ void VDONinjaSource::requestViewStream(const char *reason, bool resetRetryCount)
 	if (signaling_->viewStream(settings_.streamId, settings_.password)) {
 		peerManager_->startViewing(settings_.streamId);
 		logInfo("Requested native stream playback (%s)", reason ? reason : "unknown");
+		callEvent("asked the server for the guest's stream %s (%s)", settings_.streamId.c_str(),
+		          reason ? reason : "unknown");
 	}
 }
 
@@ -2125,6 +2200,9 @@ void VDONinjaSource::serviceViewRetry()
 			awaitingPeerConnection_ = false;
 			logWarning("Native receiver did not get a peer within %d ms; backing off before retry",
 			           kViewRequestTimeoutMs);
+			if (viewRetryCount_ == 0)
+				logCall("%s: the guest has not opened the link yet; asking again every few seconds",
+				        settings_.streamId.c_str());
 		}
 		if (nextViewRetryTimeMs_ != 0 && now >= nextViewRetryTimeMs_ && signaling_ && signaling_->isConnected()) {
 			nextViewRetryTimeMs_ = 0;
@@ -2603,6 +2681,7 @@ void VDONinjaSource::onVideoTrack(const PeerEventIdentity &identity, std::shared
 	if (!hasH264 && !hasVP9 && !hasHEVC && !hasAV1) {
 		logError("Native receiver requires H.264, VP9, HEVC or AV1 video; offered codecs: %s",
 		         describeMediaCodecs(description).c_str());
+		callEvent("guest video codec not supported: %s", describeMediaCodecs(description).c_str());
 		return;
 	}
 	const NativeVideoCodec negotiatedCodec = hasVP9    ? NativeVideoCodec::VP9
@@ -2610,6 +2689,7 @@ void VDONinjaSource::onVideoTrack(const PeerEventIdentity &identity, std::shared
 	                                         : hasHEVC ? NativeVideoCodec::H265
 	                                                   : NativeVideoCodec::AV1;
 	logInfo("Native receiver selected %s", nativeVideoCodecName(negotiatedCodec));
+	callEvent("video track from the guest: %s", nativeVideoCodecName(negotiatedCodec));
 
 	std::string payloadSummary;
 	std::unordered_set<uint8_t> redPayloadTypes;
@@ -2964,6 +3044,7 @@ void VDONinjaSource::onAudioTrack(const PeerEventIdentity &identity, std::shared
 {
 	const std::string &uuid = identity.uuid;
 	logInfo("Received audio track from %s", uuid.c_str());
+	callEvent("audio track from the guest");
 
 	if (!track) {
 		return;
@@ -3922,6 +4003,102 @@ obs_source_t *VDONinjaSource::obsSourceHandle() const
 	return source_;
 }
 
+// ---- MyOBS: call status, step log and return feed ----
+
+void VDONinjaSource::callEvent(const char *format, ...)
+{
+	char buffer[768];
+	va_list args;
+	va_start(args, format);
+	vsnprintf(buffer, sizeof(buffer), format, args);
+	va_end(args);
+	logCall("%s: %s", settings_.streamId.c_str(), buffer);
+	std::lock_guard<std::mutex> lock(callEventMutex_);
+	callEvent_ = buffer;
+}
+
+VDONinjaSource::CallStatus VDONinjaSource::callStatus() const
+{
+	if (!isInternalNativeSource()) {
+		/* the wrapper reports its native receiver child */
+		obs_source_t *child = acquireActiveChildSource();
+		CallStatus status;
+		if (child) {
+			if (auto *native = static_cast<VDONinjaSource *>(obs_obj_get_data(child)))
+				status = native->callStatus();
+			obs_source_release(child);
+		} else {
+			status.event = settings_.streamId.empty() ? "no stream id" : "not started";
+		}
+		return status;
+	}
+	CallStatus status;
+	status.running = nativeRunning_.load();
+	status.signaling = signaling_ && signaling_->isConnected();
+	status.guest = connected_.load();
+	status.videoFrames = callVideoFrames_.load(std::memory_order_relaxed);
+	status.audioFrames = callAudioFrames_.load(std::memory_order_relaxed);
+	status.width = static_cast<uint32_t>(lastDecodedVideoWidth_);
+	status.height = static_cast<uint32_t>(lastDecodedVideoHeight_);
+	std::lock_guard<std::mutex> lock(callEventMutex_);
+	status.event = callEvent_;
+	return status;
+}
+
+bool VDONinjaSource::startReturnFeed(const std::string &returnStreamId, int mixer, bool video, audio_t *audio,
+                                     std::string &error)
+{
+	stopReturnFeed();
+	const auto encoders = GuestReturnOutput::videoEncoders();
+	if (encoders.empty()) {
+		error = "no H.264 encoder";
+		return false;
+	}
+	GuestReturnSettings rs;
+	rs.identity.streamId = returnStreamId;
+	rs.identity.password = settings_.password;
+	rs.identity.roomId = settings_.roomId;
+	rs.identity.salt = settings_.salt == DEFAULT_SALT ? std::string() : settings_.salt;
+	rs.identity.wssHost = settings_.wssHost == DEFAULT_WSS_HOST ? std::string() : settings_.wssHost;
+	rs.videoEncoder = encoders.front().id;
+	rs.audioTrack = mixer + 1;
+	rs.audio = audio;
+	rs.maxViewers = 2;
+	rs.customIceServers = settings_.customIceServersText;
+	rs.forceTurn = settings_.forceTurn;
+	/* without return video the picture is still needed by the transport: keep it tiny */
+	rs.videoBitrate = video ? 2500 : 150;
+	rs.maxHeight = video ? 720 : 360;
+	rs.frameRateDivisor = video ? 1 : 4;
+	returnFeed_ = std::make_unique<GuestReturnOutput>();
+	if (!returnFeed_->start(rs)) {
+		error = returnFeed_->error();
+		logCall("%s: return feed FAILED to start: %s", settings_.streamId.c_str(), error.c_str());
+		returnFeed_.reset();
+		return false;
+	}
+	logCall("%s: return feed to the guest started: stream %s, bus %d, video %s, encoder %s",
+	        settings_.streamId.c_str(), returnStreamId.c_str(), mixer, video ? "program" : "off",
+	        rs.videoEncoder.c_str());
+	return true;
+}
+
+void VDONinjaSource::stopReturnFeed()
+{
+	if (returnFeed_) {
+		returnFeed_.reset();
+		logCall("%s: return feed stopped", settings_.streamId.c_str());
+	}
+}
+
+bool VDONinjaSource::returnFeedRunning(std::string &error) const
+{
+	if (!returnFeed_)
+		return false;
+	error = returnFeed_->error();
+	return returnFeed_->busy();
+}
+
 bool VDONinjaSource::initializeVideoDecoder()
 {
 	if (videoDecoder_) {
@@ -3939,6 +4116,7 @@ bool VDONinjaSource::initializeVideoDecoder()
 	const AVCodec *codec = avcodec_find_decoder(codecId);
 	if (!codec) {
 		logError("FFmpeg %s decoder is unavailable", codecName);
+		callEvent("no FFmpeg %s decoder: guest video cannot be shown", codecName);
 		return false;
 	}
 
@@ -4643,7 +4821,9 @@ void VDONinjaSource::outputDecodedVideoFrameLocked(const AVFrame *frame, uint32_
 	if (!loggedFirstDecodedVideoFrame_.exchange(true)) {
 		logInfo("Native receiver decoded first video frame (%dx%d, format=%d)", frame->width, frame->height,
 		        frame->format);
+		callEvent("first video frame from the guest (%dx%d)", frame->width, frame->height);
 	}
+	callVideoFrames_.fetch_add(1, std::memory_order_relaxed);
 	if (frame->width != lastDecodedVideoWidth_ || frame->height != lastDecodedVideoHeight_) {
 		logInfo("Native receiver video resolution changed to %dx%d", frame->width, frame->height);
 		lastDecodedVideoWidth_ = frame->width;
@@ -4834,7 +5014,9 @@ void VDONinjaSource::outputDecodedAudioFrame(const AVFrame *frame, uint64_t time
 	if (!loggedFirstDecodedAudioFrame_.exchange(true)) {
 		logInfo("Native receiver decoded first audio frame (%d samples, format=%d, rate=%d)", frame->nb_samples,
 		        frame->format, frame->sample_rate);
+		callEvent("first sound from the guest (%d Hz)", frame->sample_rate);
 	}
+	callAudioFrames_.fetch_add(1, std::memory_order_relaxed);
 
 	const int inputChannels =
 	    frame->ch_layout.nb_channels > 0 ? static_cast<int>(frame->ch_layout.nb_channels) : audioChannels_;
@@ -5240,7 +5422,9 @@ void VDONinjaSource::syncChildLifecycleState(obs_source_t *child)
 	}
 
 	const bool shouldShow = showing_.load() || (source_ && obs_source_showing(source_));
-	const bool shouldBeActive = active_.load() || (source_ && obs_source_active(source_));
+	// MyOBS: the guest must be connected as soon as the call input exists and is shown (tiles, preview),
+	// not only when it is on air - the operator sees the guest before taking him to air.
+	const bool shouldBeActive = active_.load() || (source_ && obs_source_active(source_)) || shouldShow;
 	bool incShowing = false;
 	bool decShowing = false;
 	bool incActive = false;

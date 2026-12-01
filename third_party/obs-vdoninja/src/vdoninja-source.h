@@ -11,6 +11,9 @@
 #include <condition_variable>
 #include <deque>
 #include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
 #include <thread>
 #include <unordered_set>
 
@@ -122,6 +125,8 @@ void vdoninja_source_child_audio_capture(void *param, obs_source_t *source, cons
 void vdoninja_source_child_audio_activate(void *param, calldata_t *calldata);
 void vdoninja_source_child_audio_deactivate(void *param, calldata_t *calldata);
 
+class GuestReturnOutput; // MyOBS return feed (vdoninja-guest-return.h)
+
 class VDONinjaSource
 {
 public:
@@ -144,6 +149,26 @@ public:
 	std::string getStreamId() const;
 	obs_source_t *obsSourceHandle() const;
 	obs_source_t *acquireActiveChildSource() const;
+
+	// MyOBS: state of the call for the operator (tile status, logs, automatic test).
+	struct CallStatus {
+		bool running = false;   // the receiver is started (the call input is shown)
+		bool signaling = false; // connected to the signaling server
+		bool guest = false;     // the guest's peer connection is up
+		uint64_t videoFrames = 0;
+		uint64_t audioFrames = 0;
+		uint32_t width = 0;
+		uint32_t height = 0;
+		std::string event; // last step, human readable
+	};
+	CallStatus callStatus() const;
+	// MyOBS: return feed to the guest (sound: `audio` mix 0 if given, else OBS mix `mixer`; optionally
+	// the program picture), published as stream "<returnStreamId>" with the call's password/salt/server.
+	bool startReturnFeed(const std::string &returnStreamId, int mixer, bool video, audio_t *audio,
+	                     std::string &error);
+	void stopReturnFeed();
+	bool returnFeedRunning(std::string &error) const;
+	void callEvent(const char *format, ...);
 
 #if defined(VDONINJA_NATIVE_MEDIA_INTEGRATION_TEST)
 	using NativeMediaTestStageHook =
@@ -477,6 +502,12 @@ private:
 	RtpOutputTimestampMapper audioTimestampMapper_;
 	uint64_t lastAudioTimestampNs_ = 0;
 	std::atomic<int64_t> lastVideoTime_{0};
+	// MyOBS call state
+	std::atomic<uint64_t> callVideoFrames_{0};
+	std::atomic<uint64_t> callAudioFrames_{0};
+	mutable std::mutex callEventMutex_;
+	std::string callEvent_;
+	std::unique_ptr<GuestReturnOutput> returnFeed_;
 	std::atomic<int64_t> lastAudioTime_{0};
 	std::atomic<int64_t> lastKeyframeRequestTime_{0};
 	std::atomic<bool> videoOutputActive_{false};

@@ -1910,4 +1910,14 @@ void logDebug(const char *format, ...)
 	blog(LOG_DEBUG, "[VDO.Ninja] %s", buffer);
 }
 
+void logCall(const char *format, ...)
+{
+	va_list args;
+	va_start(args, format);
+	char buffer[1024];
+	vsnprintf(buffer, sizeof(buffer), format, args);
+	va_end(args);
+	blog(LOG_INFO, "[MyOBS call] %s", buffer);
+}
+
 } // namespace vdoninja

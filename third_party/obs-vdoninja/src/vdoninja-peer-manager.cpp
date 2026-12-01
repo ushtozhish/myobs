@@ -1884,6 +1884,7 @@ void VDONinjaPeerManager::installLocalDescriptionCallback(const std::shared_ptr<
 					}
 				}
 				logInfo("Sent answer to %s", uuid.c_str());
+				logCall("answer sent to the guest (%s)", uuid.c_str());
 				break;
 			default:
 				logDebug("Ignoring local description type '%s' for %s", description.typeString().c_str(), uuid.c_str());
@@ -1933,6 +1934,7 @@ void VDONinjaPeerManager::setupPeerConnectionCallbacks(std::shared_ptr<PeerInfo>
 			case rtc::PeerConnection::State::Connecting:
 				peer->state = ConnectionState::Connecting;
 				logInfo("Peer %s connecting", uuid.c_str());
+				logCall("ICE/DTLS: connecting to %s", uuid.c_str());
 				break;
 			case rtc::PeerConnection::State::Connected: {
 				peer->state = ConnectionState::Connected;
@@ -1947,6 +1949,7 @@ void VDONinjaPeerManager::setupPeerConnectionCallbacks(std::shared_ptr<PeerInfo>
 					route << "local=" << localCandidate.type() << ", remote=" << remoteCandidate.type()
 					      << ", transport=" << localCandidate.transportType();
 					logInfo("Peer %s selected ICE route: %s", uuid.c_str(), route.str().c_str());
+					logCall("ICE: connected to %s via %s", uuid.c_str(), route.str().c_str());
 				}
 				OnPeerConnectedCallback cb;
 				{
@@ -1962,6 +1965,7 @@ void VDONinjaPeerManager::setupPeerConnectionCallbacks(std::shared_ptr<PeerInfo>
 				peer->state = ConnectionState::Disconnected;
 				peer->terminalStateTimeMs.store(currentTimeMs());
 				logInfo("Peer %s disconnected", uuid.c_str());
+				logCall("ICE: %s disconnected", uuid.c_str());
 				if (!peer->disconnectNotified.exchange(true)) {
 					manager->dispatchPeerDisconnected(peer);
 				}
@@ -1972,6 +1976,7 @@ void VDONinjaPeerManager::setupPeerConnectionCallbacks(std::shared_ptr<PeerInfo>
 				peer->state = ConnectionState::Failed;
 				peer->terminalStateTimeMs.store(currentTimeMs());
 				logError("Peer %s connection failed", uuid.c_str());
+				logCall("ICE: connection to %s FAILED (no network route; a TURN server may be needed)", uuid.c_str());
 				if (!peer->disconnectNotified.exchange(true)) {
 					manager->dispatchPeerDisconnected(peer);
 				}
@@ -2047,6 +2052,7 @@ void VDONinjaPeerManager::setupPeerConnectionCallbacks(std::shared_ptr<PeerInfo>
 			    }
 			    if (state == rtc::PeerConnection::GatheringState::Complete) {
 				    logInfo("ICE gathering complete for %s", uuid.c_str());
+				    logCall("ICE: own candidates gathered for %s", uuid.c_str());
 				    auto peer = weakPeer.lock();
 				    if (peer && !peer->whepPublisher) {
 					    manager->bundleAndSendCandidates(peer);
@@ -3889,6 +3895,8 @@ void VDONinjaPeerManager::onSignalingOffer(const std::string &uuid, const std::s
 		}
 		logInfo("Prepared native viewer tracks for %s (video=%s, alpha=%s, audio=%s)", uuid.c_str(),
 		        hasVideoTrack ? "yes" : "no", hasAlphaVideoTrack ? "yes" : "no", hasAudioTrack ? "yes" : "no");
+		logCall("offer from the guest (%s): video %s, audio %s", uuid.c_str(), hasVideoTrack ? "yes" : "NO",
+		        hasAudioTrack ? "yes" : "NO");
 		peer->pc->setRemoteDescription(rtc::Description(constrainedSdp, rtc::Description::Type::Offer));
 		peer->remoteDescriptionSet.store(true);
 		drainPendingRemoteIceCandidates(peer);
@@ -3896,6 +3904,7 @@ void VDONinjaPeerManager::onSignalingOffer(const std::string &uuid, const std::s
 		        static_cast<int>(peer->pc->signalingState()));
 	} catch (const std::exception &e) {
 		logError("Failed to apply remote offer for %s: %s", uuid.c_str(), e.what());
+		logCall("guest offer rejected (%s): %s", uuid.c_str(), e.what());
 		disconnectPeer(uuid);
 	} catch (...) {
 		logError("Failed to apply remote offer for %s: unknown exception", uuid.c_str());
@@ -4188,6 +4197,11 @@ void VDONinjaPeerManager::onSignalingIceCandidate(const std::string &uuid, const
 	try {
 		peer->pc->addRemoteCandidate(rtc::Candidate(candidate, mid));
 		logDebug("Added ICE candidate from %s", uuid.c_str());
+		{
+			const size_t typ = candidate.find(" typ ");
+			const std::string kind = typ == std::string::npos ? "?" : candidate.substr(typ + 5, candidate.find(' ', typ + 5) - typ - 5);
+			logCall("ICE candidate from the guest (%s): %s", uuid.c_str(), kind.c_str());
+		}
 	} catch (const std::exception &e) {
 		logWarning("Failed to add ICE candidate from %s: %s", uuid.c_str(), e.what());
 	} catch (...) {
@@ -4218,6 +4232,7 @@ void VDONinjaPeerManager::drainPendingRemoteIceCandidates(const std::shared_ptr<
 		}
 	}
 	logInfo("Drained %zu/%zu queued ICE candidates for %s", added, candidates.size(), peer->uuid.c_str());
+	logCall("ICE: %zu early candidates from the guest applied (%s)", added, peer->uuid.c_str());
 }
 
 void VDONinjaPeerManager::bundleAndSendCandidates(const std::shared_ptr<PeerInfo> &peer)

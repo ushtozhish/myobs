@@ -1,4 +1,5 @@
 #include "audiobus.hpp"
+#include "calls.hpp"
 
 #include <util/platform.h>
 #include <util/util_uint64.h>
@@ -599,6 +600,10 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 	pfl.Clear();
 	bool anyPfl = false;
 
+	/* calls: ducking of the room while a guest talks (core/calls.hpp) */
+	Calls &calls = Calls::Get();
+	calls.BeginTick(util_mul_div64(N, 1000000000ULL, sampleRate));
+
 	float gains[N];
 	static thread_local obs_source_audio_mix mix;
 	static thread_local std::vector<float> cur[2];
@@ -624,6 +629,13 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 			gains[i] *= a;
 		}
 		in.autoGain = a;
+		{ /* ducked while a guest talks */
+			float d0, d1;
+			calls.InputRamp(in.source, &d0, &d1);
+			if (d0 != 1.0f || d1 != 1.0f)
+				for (size_t i = 0; i < N; i++)
+					gains[i] *= d0 + (d1 - d0) * (float)(i + 1) / (float)N;
+		}
 		/* a self-rendering sound gets the input's fader here (libobs applied it to queued sound) */
 		obs_source_t *const audioSrc = in.sound ? in.sound : in.source;
 		float vol = 1.0f;
@@ -723,20 +735,27 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		if (!outPresent)
 			continue;
 
-		auto add = [&](float *const *dst, size_t count) {
+		auto add = [&](float *const *dst, size_t count, float b0 = 1.0f, float b1 = 1.0f) {
 			for (size_t c = 0; c < count; c++) {
 				if (!dst[c])
 					continue;
 				const float *src = cur[c < 2 ? c : 1].data();
-				for (size_t i = 0; i < N; i++)
-					dst[c][i] += src[i];
+				if (b0 == 1.0f && b1 == 1.0f) {
+					for (size_t i = 0; i < N; i++)
+						dst[c][i] += src[i];
+				} else {
+					for (size_t i = 0; i < N; i++)
+						dst[c][i] += src[i] * (b0 + (b1 - b0) * (float)(i + 1) / (float)N);
+				}
 			}
 		};
 		for (int b = 0; b < kMaxBuses; b++) {
 			if (!(in.routes & (1u << b)))
 				continue;
+			float b0, b1; /* the bus ducked by a call while its guest talks */
+			calls.BusRamp(b, in.source, &b0, &b1);
 			float *d[2] = {buses[b].ch[0], buses[b].ch[1]};
-			add(d, 2);
+			add(d, 2, b0, b1);
 		}
 		for (const std::string &id : in.sinks) {
 			auto it = sinkMix.find(id);

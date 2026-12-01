@@ -114,7 +114,7 @@ bool GuestReturnOutput::start(const GuestReturnSettings &settings)
 	auto *audioSettings = obs_encoder_defaults(audioId.c_str());
 	obs_data_set_int(audioSettings, "bitrate", 128);
 	auto *audio = obs_audio_encoder_create(audioId.c_str(), "VDO.Ninja Guest Return Audio", audioSettings,
-	                                       static_cast<size_t>(settings.audioTrack - 1), nullptr);
+	                                       settings.audio ? 0 : static_cast<size_t>(settings.audioTrack - 1), nullptr);
 	obs_data_release(audioSettings);
 	bool videoConfigured = video != nullptr;
 	if (video) {
@@ -134,7 +134,7 @@ bool GuestReturnOutput::start(const GuestReturnSettings &settings)
 		obs_encoder_release(video);
 	}
 	if (audio) {
-		obs_encoder_set_audio(audio, obs_get_audio());
+		obs_encoder_set_audio(audio, settings.audio ? settings.audio : obs_get_audio());
 		obs_output_set_audio_encoder(output_, audio, 0);
 		obs_encoder_release(audio);
 	}

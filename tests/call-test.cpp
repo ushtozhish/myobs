@@ -1,0 +1,461 @@
+/* MyOBS calls test (run by CI on every change): VDO.Ninja calls end to end.
+ *
+ *   1. the call input is registered and uses the native receiver (MyOBS has no Browser Source);
+ *   2. guest link format (push / password / salt / server / return view);
+ *   3. ducking: while the «guest» talks, the chosen input goes down by N dB and comes back;
+ *   4. end to end through the public signaling server wss.vdo.ninja (the internet is there on CI):
+ *      call A publishes its return feed (program = moving test pattern, sound = bus M with a tone)
+ *      as stream "<A>_r"; call B views "<A>_r" exactly as it views a guest. Asserted: B connects to
+ *      signaling, the peer connects (offer/answer/ICE), video frames are decoded at the program
+ *      size and the tone arrives as sound.
+ *   If the public signaling server cannot be reached, the network part is reported as SKIPPED.
+ *
+ * Exit code 0 = all passed. The log goes to stdout (visible in the CI log), including every
+ * "[MyOBS call]" step of the plugin.
+ */
+
+#include <obs.h>
+#include <util/base.h>
+#include <util/platform.h>
+
+#include "audiobus.hpp"
+#include "calls.hpp"
+#include "plugins.hpp"
+#include "switcher.hpp"
+
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <random>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace {
+
+int g_failures = 0;
+
+void Check(bool ok, const std::string &what)
+{
+	std::printf("%s %s\n", ok ? "[ OK ]" : "[FAIL]", what.c_str());
+	std::fflush(stdout);
+	if (!ok)
+		g_failures++;
+}
+
+void LogHandler(int level, const char *format, va_list args, void *)
+{
+	if (level > LOG_INFO)
+		return;
+	char buf[4096];
+	std::vsnprintf(buf, sizeof(buf), format, args);
+	std::printf("  obs: %s\n", buf);
+	std::fflush(stdout);
+}
+
+constexpr uint32_t kW = 640, kH = 360;
+
+/* ---- test source: moving picture (async video) and a tone or a constant level ---- */
+
+struct Tone {
+	obs_source_t *source = nullptr;
+	std::atomic<float> level{0.0f}; /* amplitude; 0 = silent */
+	bool sine = false;
+	bool video = false;
+	uint32_t counter = 0;
+	double phase = 0.0;
+	double audioDebt = 0.0;
+	uint64_t audioStart = 0, audioFrames = 0;
+	std::vector<float> audio;
+	std::vector<uint8_t> y, uv;
+};
+
+void ToneTick(void *data, float seconds)
+{
+	auto *t = static_cast<Tone *>(data);
+	if (!t->audioStart)
+		t->audioStart = os_gettime_ns();
+	t->audioDebt += seconds * 48000.0;
+	const uint32_t n = (uint32_t)t->audioDebt;
+	if (n) {
+		t->audioDebt -= n;
+		t->audio.resize(n);
+		const float lv = t->level.load();
+		for (uint32_t i = 0; i < n; i++) {
+			if (t->sine) {
+				t->audio[i] = lv * (float)std::sin(t->phase);
+				t->phase += 2.0 * 3.14159265358979323846 * 440.0 / 48000.0;
+			} else {
+				t->audio[i] = lv;
+			}
+		}
+		obs_source_audio a = {};
+		a.speakers = SPEAKERS_STEREO;
+		a.format = AUDIO_FORMAT_FLOAT_PLANAR;
+		a.samples_per_sec = 48000;
+		a.frames = n;
+		a.data[0] = (const uint8_t *)t->audio.data();
+		a.data[1] = (const uint8_t *)t->audio.data();
+		a.timestamp = t->audioStart + t->audioFrames * 1000000000ULL / 48000;
+		t->audioFrames += n;
+		obs_source_output_audio(t->source, &a);
+	}
+	if (!t->video)
+		return;
+	/* moving bar on grey, NV12 */
+	const uint32_t bar = (t->counter * 8) % kW;
+	for (uint32_t yy = 0; yy < kH; yy++)
+		for (uint32_t x = 0; x < kW; x++)
+			t->y[(size_t)yy * kW + x] = (x >= bar && x < bar + 40) ? 235 : (uint8_t)(60 + (yy * 100) / kH);
+	obs_source_frame f = {};
+	f.data[0] = t->y.data();
+	f.data[1] = t->uv.data();
+	f.linesize[0] = kW;
+	f.linesize[1] = kW;
+	f.width = kW;
+	f.height = kH;
+	f.format = VIDEO_FORMAT_NV12;
+	f.timestamp = os_gettime_ns();
+	video_format_get_parameters_for_format(VIDEO_CS_709, VIDEO_RANGE_PARTIAL, VIDEO_FORMAT_NV12, f.color_matrix,
+					       f.color_range_min, f.color_range_max);
+	obs_source_output_video(t->source, &f);
+	t->counter++;
+}
+
+void RegisterTone()
+{
+	obs_source_info info = {};
+	info.id = "myobs_call_test_tone";
+	info.type = OBS_SOURCE_TYPE_INPUT;
+	info.output_flags = OBS_SOURCE_ASYNC_VIDEO | OBS_SOURCE_AUDIO;
+	info.get_name = [](void *) { return "Call test tone"; };
+	info.create = [](obs_data_t *settings, obs_source_t *source) -> void * {
+		auto *t = new Tone();
+		t->source = source;
+		t->level = (float)obs_data_get_double(settings, "level");
+		t->sine = obs_data_get_bool(settings, "sine");
+		t->video = obs_data_get_bool(settings, "video");
+		t->y.assign((size_t)kW * kH, 16);
+		t->uv.assign((size_t)kW * kH / 2, 128);
+		return t;
+	};
+	info.destroy = [](void *data) { delete static_cast<Tone *>(data); };
+	info.video_tick = ToneTick;
+	obs_register_source(&info);
+}
+
+obs_source_t *MakeTone(const char *name, float level, bool sine, bool video)
+{
+	obs_data_t *s = obs_data_create();
+	obs_data_set_double(s, "level", level);
+	obs_data_set_bool(s, "sine", sine);
+	obs_data_set_bool(s, "video", video);
+	obs_source_t *src = obs_source_create_private("myobs_call_test_tone", name, s);
+	obs_data_release(s);
+	return src;
+}
+
+void SetLevel(obs_source_t *src, float level)
+{
+	static_cast<Tone *>(obs_obj_get_data(src))->level = level;
+}
+
+/* ---- level of the Мастер-стрим mix over the last 300 ms ---- */
+
+struct Meter {
+	std::mutex m;
+	std::vector<std::pair<uint64_t, float>> blocks; /* time, peak */
+	void Add(float peak)
+	{
+		std::lock_guard<std::mutex> lock(m);
+		blocks.push_back({os_gettime_ns(), peak});
+		if (blocks.size() > 2000)
+			blocks.erase(blocks.begin(), blocks.begin() + 1000);
+	}
+	float Recent(uint64_t ms = 300)
+	{
+		const uint64_t from = os_gettime_ns() - ms * 1000000ULL;
+		std::lock_guard<std::mutex> lock(m);
+		float p = 0.0f;
+		for (auto &[t, v] : blocks)
+			if (t >= from)
+				p = std::max(p, v);
+		return p;
+	}
+};
+
+Meter g_master;
+Meter g_guest;
+
+void OnMaster(void *, size_t, struct audio_data *data)
+{
+	float p = 0.0f;
+	const float *l = (const float *)data->data[0];
+	for (uint32_t i = 0; l && i < data->frames; i++)
+		p = std::max(p, std::fabs(l[i]));
+	g_master.Add(p);
+}
+
+void OnGuestAudio(void *, obs_source_t *, const struct audio_data *data, bool)
+{
+	float p = 0.0f;
+	const float *l = (const float *)data->data[0];
+	for (uint32_t i = 0; l && i < data->frames; i++)
+		p = std::max(p, std::fabs(l[i]));
+	g_guest.Add(p);
+}
+
+void Wait(int ms)
+{
+	std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+}
+
+bool StartEngine()
+{
+	if (!obs_startup("en-US", nullptr, nullptr))
+		return false;
+	obs_video_info ovi = {};
+	ovi.graphics_module = "libobs-d3d11";
+	ovi.fps_num = 30;
+	ovi.fps_den = 1;
+	ovi.base_width = ovi.output_width = kW;
+	ovi.base_height = ovi.output_height = kH;
+	ovi.output_format = VIDEO_FORMAT_NV12;
+	ovi.gpu_conversion = true;
+	ovi.colorspace = VIDEO_CS_709;
+	ovi.range = VIDEO_RANGE_PARTIAL;
+	ovi.scale_type = OBS_SCALE_BICUBIC;
+	const int video = obs_reset_video(&ovi);
+	Check(video == OBS_VIDEO_SUCCESS, "video starts (obs_reset_video = " + std::to_string(video) + ")");
+	if (video != OBS_VIDEO_SUCCESS)
+		return false;
+	obs_audio_info ai = {};
+	ai.samples_per_sec = 48000;
+	ai.speakers = SPEAKERS_STEREO;
+	Check(obs_reset_audio(&ai), "audio starts");
+	/* plugins queue some work to the UI thread: this program has none, run it in place */
+	obs_set_ui_task_handler([](obs_task_t task, void *param, bool) { task(param); });
+	return true;
+}
+
+obs_source_t *MakeCall(const std::string &name, const std::string &streamId)
+{
+	obs_data_t *s = obs_data_create();
+	obs_data_set_string(s, "stream_id", streamId.c_str());
+	obs_data_set_bool(s, "use_native_receiver", true);
+	obs_source_t *call = obs_source_create(myobs::kCallSourceId, name.c_str(), s, nullptr);
+	obs_data_release(s);
+	return call;
+}
+
+/* ---- 1 + 2: registration, defaults, guest link ---- */
+
+void TestLink()
+{
+	Check(obs_source_get_display_name(myobs::kCallSourceId) != nullptr, "call input registered (vdoninja_source)");
+	Check(obs_source_get_display_name("browser_source") == nullptr,
+	      "no Browser Source in MyOBS (so a call must use the native receiver)");
+	/* a call made with the plugin defaults (no use_native_receiver) still gets the native receiver */
+	obs_data_t *s = obs_data_create();
+	obs_data_set_string(s, "stream_id", "myobslinktest");
+	obs_source_t *call = obs_source_create(myobs::kCallSourceId, "link test", s, nullptr);
+	obs_data_release(s);
+	Check(call != nullptr, "call input created");
+	if (!call)
+		return;
+	obs_source_inc_showing(call);
+	Wait(1500);
+	const myobs::CallStatus st = myobs::Calls::Status(call);
+	std::printf("  status: known %d, running %d, event \"%s\"\n", st.known, st.running, st.event.c_str());
+	Check(st.known, "call input answers myobs_call_status");
+	Check(st.running, "a shown call starts its receiver at once (not only on air), with default settings");
+	obs_source_dec_showing(call);
+
+	const std::string link = myobs::Calls::GuestLink(call, {});
+	std::printf("  guest link: %s\n", link.c_str());
+	Check(link == "https://vdo.ninja/?push=myobslinktest&webcam&view=myobslinktest_r&novideo",
+	      "guest link: push=<id>, webcam, views the return feed (sound only)");
+	Check(myobs::Calls::GuestLink(call, {true}) == "https://vdo.ninja/?push=myobslinktest&webcam&view=myobslinktest_r",
+	      "guest link with return video");
+	obs_data_t *u = obs_data_create();
+	obs_data_set_string(u, "password", "a b");
+	obs_data_set_string(u, "salt", "example.com");
+	obs_data_set_string(u, "wss_host", "wss://example.com:8443");
+	obs_source_update(call, u);
+	obs_data_release(u);
+	const std::string link2 = myobs::Calls::GuestLink(call, {});
+	std::printf("  guest link: %s\n", link2.c_str());
+	Check(link2 == "https://vdo.ninja/?push=myobslinktest&webcam&password=a%20b&salt=example.com&wss2=wss%3A%2F%2Fexample.com%3A8443&view=myobslinktest_r&novideo",
+	      "guest link carries password, salt and own signaling server");
+	const std::string id = myobs::Calls::NewStreamId();
+	Check(id.size() == 13 && id.rfind("myobs", 0) == 0, "new stream id: myobs + 8 characters (" + id + ")");
+	obs_source_release(call);
+}
+
+/* ---- 3: ducking ---- */
+
+void TestDucking()
+{
+	obs_source_t *room = MakeTone("room", 0.5f, false, false);
+	obs_source_t *guest = MakeTone("guest", 0.0f, false, false);
+	obs_add_raw_audio_callback(0, nullptr, OnMaster, nullptr);
+	{
+		myobs::Switcher sw;
+		sw.AddInput(room, "Room");
+		sw.AddInput(guest, "Guest");
+		sw.SetAudioAfv(0, false);
+		sw.SetAudioAfv(1, false);
+		myobs::Calls &calls = myobs::Calls::Get();
+		calls.Attach(guest, &sw.Audio()); /* any source can stand in for the guest here */
+		myobs::CallDuck d;
+		d.enabled = true;
+		d.thresholdDb = -30.0f;
+		d.depthDb = 20.0f; /* 0.5 -> 0.05 */
+		d.attackMs = 50;
+		d.holdMs = 200;
+		d.releaseMs = 300;
+		d.inputs = {room};
+		calls.SetDuck(guest, d);
+		Wait(1200);
+		float m = g_master.Recent();
+		std::printf("  guest silent: Мастер-стрим %.3f\n", m);
+		Check(std::fabs(m - 0.5f) < 0.02f, "ducking: guest silent - room at full level");
+		SetLevel(guest, 0.3f);
+		Wait(600);
+		m = g_master.Recent(200);
+		std::printf("  guest talks: Мастер-стрим %.3f (room 0.05 + guest 0.3), talking %d\n", m,
+			    calls.Talking(guest));
+		Check(std::fabs(m - 0.35f) < 0.02f, "ducking: guest talks - room goes down by 20 dB");
+		Check(calls.Talking(guest), "ducking: the guest is detected as talking");
+		SetLevel(guest, 0.0f);
+		Wait(1200);
+		m = g_master.Recent(200);
+		std::printf("  guest stopped: Мастер-стрим %.3f\n", m);
+		Check(std::fabs(m - 0.5f) < 0.02f, "ducking: after hold and release the room is back");
+
+		/* bus ducking: everything on bus M except the guest */
+		d.inputs.clear();
+		d.buses = 0x1;
+		calls.SetDuck(guest, d);
+		SetLevel(guest, 0.3f);
+		Wait(600);
+		m = g_master.Recent(200);
+		std::printf("  bus ducking, guest talks: Мастер-стрим %.3f\n", m);
+		Check(std::fabs(m - 0.35f) < 0.02f, "ducking a bus: the room on it goes down, the guest does not");
+		SetLevel(guest, 0.0f);
+		Wait(1200);
+		calls.Detach(guest);
+	}
+	obs_remove_raw_audio_callback(0, OnMaster, nullptr);
+	obs_source_release(room);
+	obs_source_release(guest);
+}
+
+/* ---- 4: end to end through wss.vdo.ninja ---- */
+
+void TestEndToEnd()
+{
+	std::mt19937 rng(std::random_device{}());
+	const std::string id = "myobsci" + std::to_string(rng() % 100000000);
+	obs_source_t *program = MakeTone("program", 0.25f, true, true);
+	obs_source_t *callA = MakeCall("Call A", id);
+	obs_source_t *callB = MakeCall("Call B", id + "_r");
+	Check(callA && callB, "two call inputs created");
+	if (!callA || !callB)
+		return;
+	obs_source_add_audio_capture_callback(callB, OnGuestAudio, nullptr);
+	{
+		myobs::Switcher sw;
+		sw.AddInput(program, "Program");
+		Wait(500); /* the first input goes to program */
+		myobs::Calls &calls = myobs::Calls::Get();
+		calls.Attach(callA, &sw.Audio());
+		calls.Attach(callB, &sw.Audio());
+		obs_source_inc_showing(callA);
+		obs_source_inc_showing(callB);
+
+		/* the return feed of A: bus M (the tone) and the program picture */
+		calls.SetReturn(callA, {true});
+		sw.Audio().SetBusToSink(0, myobs::Calls::SinkId(callA), true);
+		calls.Update();
+		std::string err;
+		const bool started = calls.ReturnRunning(callA, &err);
+		Check(started, "return feed of call A starts (stream " + id + "_r)" + (err.empty() ? "" : ": " + err));
+
+		/* B views "<A>_r" as it views a guest */
+		bool signaling = false, guest = false;
+		myobs::CallStatus st;
+		const auto t0 = std::chrono::steady_clock::now();
+		auto elapsed = [&]() {
+			return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - t0).count();
+		};
+		while (elapsed() < 90) {
+			calls.Update();
+			st = myobs::Calls::Status(callB);
+			signaling = signaling || st.signaling;
+			guest = guest || st.guest;
+			if (st.videoFrames >= 60 && st.audioFrames >= 100 && g_guest.Recent(500) > 0.1f)
+				break;
+			if (!signaling && elapsed() >= 25)
+				break; /* the server cannot be reached */
+			Wait(500);
+		}
+		std::printf("  after %lld s: signaling %d, guest %d, video frames %lld (%dx%d), audio frames %lld, "
+			    "sound peak %.3f, last step \"%s\"\n",
+			    (long long)elapsed(), st.signaling, st.guest, st.videoFrames, st.width, st.height,
+			    st.audioFrames, g_guest.Recent(500), st.event.c_str());
+		if (!signaling) {
+			std::printf("[SKIP] end to end: the public signaling server wss.vdo.ninja is not reachable from "
+				    "here (no internet?)\n");
+		} else {
+			Check(signaling, "end to end: call B connected to wss.vdo.ninja");
+			Check(guest, "end to end: peer connected (offer, answer, ICE, DTLS)");
+			Check(st.videoFrames >= 60, "end to end: video frames decoded (" + std::to_string(st.videoFrames) + ")");
+			Check(st.width == (int)kW && st.height == (int)kH,
+			      "end to end: picture at the program size (" + std::to_string(st.width) + "x" +
+				      std::to_string(st.height) + ")");
+			Check(st.audioFrames >= 100, "end to end: sound frames decoded (" + std::to_string(st.audioFrames) + ")");
+			const float peak = g_guest.Recent(500);
+			Check(peak > 0.1f && peak < 0.5f,
+			      "end to end: the tone arrives as sound of the call input (peak " + std::to_string(peak) + ")");
+			const myobs::CallStatus a = myobs::Calls::Status(callA);
+			std::printf("  call A (nobody pushes to it): signaling %d, guest %d, \"%s\"\n", a.signaling, a.guest,
+				    a.event.c_str());
+		}
+		sw.Audio().SetBusToSink(0, myobs::Calls::SinkId(callA), false);
+		calls.Update();
+		Check(!calls.ReturnRunning(callA), "return feed stops when no bus goes to the call");
+		obs_source_dec_showing(callA);
+		obs_source_dec_showing(callB);
+		calls.Detach(callA);
+		calls.Detach(callB);
+	}
+	obs_source_remove_audio_capture_callback(callB, OnGuestAudio, nullptr);
+	obs_source_release(callA);
+	obs_source_release(callB);
+	obs_source_release(program);
+}
+
+} // namespace
+
+int main()
+{
+	base_set_log_handler(LogHandler, nullptr);
+	std::printf("MyOBS calls test\n");
+	if (StartEngine()) {
+		RegisterTone();
+		myobs::LoadPlugins({"obs-x264", "obs-ffmpeg"});
+		TestLink();
+		TestDucking();
+		TestEndToEnd();
+	} else {
+		Check(false, "engine start");
+	}
+	obs_shutdown();
+	std::printf("%s: %d failure(s)\n", g_failures ? "FAILED" : "PASSED", g_failures);
+	return g_failures ? 1 : 0;
+}

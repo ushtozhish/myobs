@@ -1,5 +1,5 @@
 # MyOBS core: switcher and other engine-side logic shared by the program and the automatic tests.
-add_library(myobs-core STATIC switcher.cpp switcher.hpp plugins.cpp plugins.hpp audiobus.cpp audiobus.hpp program.cpp program.hpp devices.cpp devices.hpp drift.hpp screenfeeds.hpp triggers.hpp recorder.cpp recorder.hpp projectdata.cpp projectdata.hpp commands.cpp commands.hpp osc.cpp osc.hpp encoders.cpp encoders.hpp streamer.cpp streamer.hpp)
+add_library(myobs-core STATIC switcher.cpp switcher.hpp plugins.cpp plugins.hpp audiobus.cpp audiobus.hpp program.cpp program.hpp devices.cpp devices.hpp drift.hpp screenfeeds.hpp triggers.hpp recorder.cpp recorder.hpp calls.cpp calls.hpp projectdata.cpp projectdata.hpp commands.cpp commands.hpp osc.cpp osc.hpp encoders.cpp encoders.hpp streamer.cpp streamer.hpp)
 target_include_directories(myobs-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(myobs-core PUBLIC OBS::libobs)
 if(WIN32)

@@ -11,3 +11,8 @@ install(TARGETS myobs-drift-test RUNTIME DESTINATION ${MYOBS_BIN_DIR})
 add_executable(myobs-control-test control-test.cpp)
 target_link_libraries(myobs-control-test PRIVATE myobs-core)
 install(TARGETS myobs-control-test RUNTIME DESTINATION ${MYOBS_BIN_DIR})
+
+# calls (VDO.Ninja): link, ducking, and end to end through the public signaling server
+add_executable(myobs-call-test call-test.cpp)
+target_link_libraries(myobs-call-test PRIVATE myobs-core OBS::libobs)
+install(TARGETS myobs-call-test RUNTIME DESTINATION ${MYOBS_BIN_DIR})

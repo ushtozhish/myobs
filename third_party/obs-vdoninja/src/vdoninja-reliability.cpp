@@ -16,9 +16,11 @@ namespace
 
 constexpr int kSignalingReconnectBaseDelayMs = 1000;
 constexpr int kSignalingReconnectMaxDelayMs = 30000;
-constexpr int kViewerRetryInitialDelayMs = 15000;
-constexpr int kViewerRetrySecondDelayMs = 45000;
-constexpr int kViewerRetryLongDelayMs = 180000;
+// MyOBS: a call waits for a guest who opens the link at any moment; the original 15 s / 45 s / 3 min
+// back-off made a guest who came late wait minutes. Ask again every few seconds.
+constexpr int kViewerRetryInitialDelayMs = 3000;
+constexpr int kViewerRetrySecondDelayMs = 5000;
+constexpr int kViewerRetryLongDelayMs = 8000;
 constexpr int kViewerPeerRecoveryDelayMs = 5000;
 
 std::string asciiLowerCopy(std::string value)
