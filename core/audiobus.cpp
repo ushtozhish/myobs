@@ -4,6 +4,7 @@
 #include <util/util_uint64.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -63,7 +64,7 @@ void RegisterBus()
 }
 
 std::mutex g_peakMutex;
-std::map<obs_source_t *, float> g_peaks;
+std::map<obs_source_t *, std::array<float, 2>> g_peaks;
 
 /* the self-rendering sound source of an input (a clip), referenced, or null */
 obs_source_t *SoundSourceOf(obs_source_t *s)
@@ -87,9 +88,73 @@ float AudioBus::TakeInputPeak(obs_source_t *input)
 	auto it = g_peaks.find(input);
 	if (it == g_peaks.end())
 		return 0.0f;
-	const float p = it->second;
-	it->second = 0.0f;
+	const float p = std::max(it->second[0], it->second[1]);
+	it->second = {0.0f, 0.0f};
 	return p;
+}
+
+void AudioBus::TakeInputPeakStereo(obs_source_t *input, float &l, float &r)
+{
+	std::lock_guard<std::mutex> lock(g_peakMutex);
+	auto it = g_peaks.find(input);
+	l = r = 0.0f;
+	if (it == g_peaks.end())
+		return;
+	l = it->second[0];
+	r = it->second[1];
+	it->second = {0.0f, 0.0f};
+}
+
+/* ---- PFL of queued inputs ---- */
+
+void AudioBus::PflFifo::Push(const float *l, const float *r, size_t frames)
+{
+	std::lock_guard<std::mutex> lock(m);
+	ch[0].insert(ch[0].end(), l, l + frames);
+	ch[1].insert(ch[1].end(), r, r + frames);
+	/* never more than ~6 ticks behind: drop the oldest (headphones, not the program) */
+	const size_t cap = 6 * AUDIO_OUTPUT_FRAMES, keep = 2 * AUDIO_OUTPUT_FRAMES;
+	if (ch[0].size() > cap)
+		for (auto &c : ch)
+			c.erase(c.begin(), c.end() - (std::ptrdiff_t)keep);
+}
+
+void AudioBus::PflFifo::TakeAdd(float *l, float *r, size_t frames)
+{
+	std::lock_guard<std::mutex> lock(m);
+	/* start once two ticks are buffered: the source's own chunks do not line up with the ticks */
+	if (!primed && ch[0].size() >= 2 * frames)
+		primed = true;
+	if (!primed)
+		return;
+	const size_t n = std::min(frames, ch[0].size());
+	for (size_t i = 0; i < n; i++) {
+		l[i] += ch[0][i];
+		r[i] += ch[1][i];
+	}
+	for (auto &c : ch)
+		c.erase(c.begin(), c.begin() + (std::ptrdiff_t)n);
+	if (n < frames)
+		primed = false; /* ran dry: wait for two ticks again */
+}
+
+void AudioBus::PflCapture(void *param, obs_source_t *, const struct audio_data *data, bool)
+{
+	/* the source's sound as it arrives, before its fader and mute (pre-fade) */
+	if (!data || !data->data[0] || !data->frames)
+		return;
+	const float *l = reinterpret_cast<const float *>(data->data[0]);
+	const float *r = data->data[1] ? reinterpret_cast<const float *>(data->data[1]) : l;
+	static_cast<PflFifo *>(param)->Push(l, r, data->frames);
+}
+
+void AudioBus::StopPfl(Input &in)
+{
+	if (in.pflFifo) {
+		obs_source_remove_audio_capture_callback(in.source, PflCapture, in.pflFifo.get());
+		in.pflFifo.reset();
+	}
+	in.pfl = false;
 }
 
 void AudioBus::SetDebugStep(float threshold)
@@ -133,6 +198,7 @@ AudioBus::~AudioBus()
 		/* empty first: taking the router out must not deactivate inputs it never activated */
 		std::lock_guard<std::mutex> lock(mutex_);
 		for (Input &in : inputs_) {
+			StopPfl(in);
 			obs_source_release(in.sound);
 			obs_source_release(in.source);
 		}
@@ -201,6 +267,7 @@ void AudioBus::Remove(obs_source_t *input)
 				std::lock_guard<std::mutex> pl(g_peakMutex);
 				g_peaks.erase(it->source);
 			}
+			StopPfl(*it);
 			obs_source_release(it->sound);
 			obs_source_release(it->source);
 			inputs_.erase(it);
@@ -287,6 +354,133 @@ bool AudioBus::BusToSink(int bus, const std::string &id) const
 	std::lock_guard<std::mutex> lock(mutex_);
 	auto it = sinks_.find(id);
 	return it != sinks_.end() && bus >= 0 && bus < kMaxBuses && (it->second.buses & (1u << bus));
+}
+
+static bool ValidBus(int bus)
+{
+	return bus >= 0 && bus < kMaxBuses;
+}
+
+void AudioBus::SetBusLevel(int bus, float level)
+{
+	if (!ValidBus(bus))
+		return;
+	std::lock_guard<std::mutex> lock(mutex_);
+	busState_[bus].level = std::max(0.0f, level);
+}
+
+float AudioBus::BusLevel(int bus) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return ValidBus(bus) ? busState_[bus].level : 0.0f;
+}
+
+void AudioBus::SetBusMute(int bus, bool mute)
+{
+	if (!ValidBus(bus))
+		return;
+	std::lock_guard<std::mutex> lock(mutex_);
+	busState_[bus].mute = mute;
+}
+
+bool AudioBus::BusMute(int bus) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return ValidBus(bus) && busState_[bus].mute;
+}
+
+void AudioBus::SetBusToOutput(int bus, bool on)
+{
+	if (!ValidBus(bus))
+		return;
+	std::lock_guard<std::mutex> lock(mutex_);
+	busState_[bus].toOutput = on;
+}
+
+bool AudioBus::BusToOutput(int bus) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return ValidBus(bus) && busState_[bus].toOutput;
+}
+
+void AudioBus::SetBusToAllCalls(int bus, bool on)
+{
+	if (!ValidBus(bus))
+		return;
+	std::lock_guard<std::mutex> lock(mutex_);
+	busState_[bus].allCalls = on;
+}
+
+bool AudioBus::BusToAllCalls(int bus) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return ValidBus(bus) && busState_[bus].allCalls;
+}
+
+std::vector<std::string> AudioBus::SinkIds() const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	std::vector<std::string> ids;
+	for (auto &[id, s] : sinks_)
+		if (s.sink)
+			ids.push_back(id);
+	return ids;
+}
+
+void AudioBus::TakeBusPeak(int bus, float &l, float &r)
+{
+	l = r = 0.0f;
+	if (!ValidBus(bus))
+		return;
+	std::lock_guard<std::mutex> lock(mutex_);
+	l = busState_[bus].peak[0];
+	r = busState_[bus].peak[1];
+	busState_[bus].peak[0] = busState_[bus].peak[1] = 0.0f;
+}
+
+void AudioBus::SetPfl(obs_source_t *input, bool on)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	Input *in = Find(input);
+	if (!in || in->pfl == on)
+		return;
+	if (!on) {
+		StopPfl(*in);
+		return;
+	}
+	in->pfl = true;
+	if (!in->sound) { /* a clip's sound is pre-fade in the router already */
+		in->pflFifo = std::make_shared<PflFifo>();
+		obs_source_add_audio_capture_callback(in->source, PflCapture, in->pflFifo.get());
+	}
+}
+
+bool AudioBus::Pfl(obs_source_t *input) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	const Input *in = Find(input);
+	return in && in->pfl;
+}
+
+bool AudioBus::AnyPfl() const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	for (const Input &in : inputs_)
+		if (in.pfl)
+			return true;
+	return false;
+}
+
+void AudioBus::SetPflSink(const std::string &id)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	pflSink_ = id;
+}
+
+std::string AudioBus::PflSink() const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return pflSink_;
 }
 
 void AudioBus::SetAutoLevel(obs_source_t *input, float level, uint32_t rampMs, bool fromSilence)
@@ -394,17 +588,16 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 	std::vector<Dbg> dbg;
 	const bool debugging = g_debugStep.load() > 0.0f;
 
-	/* buses wanted by devices, and the per-device mixes */
-	uint32_t busesForSinks = 0;
-	for (auto &[id, s] : sinks_)
-		busesForSinks |= s.buses;
+	/* the buses (summed here, then their level goes on top), the per-device mixes and the PFL mix */
 	static thread_local Tick buses[kMaxBuses];
 	static thread_local std::map<std::string, Tick> sinkMix;
-	for (int b = 0; b < kMaxBuses; b++)
-		if (busesForSinks & (1u << b))
-			buses[b].Clear();
+	static thread_local Tick pfl;
+	for (Tick &b : buses)
+		b.Clear();
 	for (auto &[id, s] : sinks_)
 		sinkMix[id].Clear();
+	pfl.Clear();
+	bool anyPfl = false;
 
 	float gains[N];
 	static thread_local obs_source_audio_mix mix;
@@ -442,6 +635,24 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 			in.vol = vol;
 		}
 
+		/* PFL: the input's own sound before its fader, AFV and automation, straight to the PFL mix */
+		if (in.pfl) {
+			anyPfl = true;
+			if (in.sound) {
+				if (haveSound && !obs_source_audio_pending(in.sound)) {
+					obs_source_get_audio_mix(in.sound, &mix);
+					for (size_t c = 0; c < 2; c++) {
+						const float *src = mix.output[0].data[c < ch ? c : 0];
+						if (src)
+							for (size_t i = 0; i < N; i++)
+								pfl.ch[c][i] += src[i];
+					}
+				}
+			} else if (in.pflFifo) {
+				in.pflFifo->TakeAdd(pfl.ch[0], pfl.ch[1], N);
+			}
+		}
+
 		/* 1. this tick of the input -> held for the next call */
 		for (auto &c : cur)
 			c.assign(N, 0.0f);
@@ -468,14 +679,17 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 						cur[1] = cur[0];
 					present = true;
 					if (self) {
-						float peak = 0.0f;
+						float peak[2] = {0.0f, 0.0f};
 						for (size_t c = 0; c < ch; c++)
 							if (const float *src = mix.output[0].data[c])
 								for (size_t i = 0; i < N; i++)
-									peak = std::max(peak, std::fabs(src[i]));
+									peak[c] = std::max(peak[c], std::fabs(src[i]));
+						if (ch == 1)
+							peak[1] = peak[0];
 						std::lock_guard<std::mutex> pl(g_peakMutex);
-						float &pk = g_peaks[in.source];
-						pk = std::max(pk, peak * vol);
+						auto &pk = g_peaks[in.source];
+						for (int c = 0; c < 2; c++)
+							pk[c] = std::max(pk[c], peak[c] * vol);
 					}
 					if (offset) /* sound starting inside the tick: soft start */
 						for (size_t i = 0; i < kEdge && offset + i < N; i++)
@@ -521,12 +735,8 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		for (int b = 0; b < kMaxBuses; b++) {
 			if (!(in.routes & (1u << b)))
 				continue;
-			if (mixers & (1u << b))
-				add(out->output[b].data, channels);
-			if (busesForSinks & (1u << b)) {
-				float *d[2] = {buses[b].ch[0], buses[b].ch[1]};
-				add(d, 2);
-			}
+			float *d[2] = {buses[b].ch[0], buses[b].ch[1]};
+			add(d, 2);
 		}
 		for (const std::string &id : in.sinks) {
 			auto it = sinkMix.find(id);
@@ -537,17 +747,51 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		}
 	}
 
-	/* 3. devices: their direct inputs plus the buses sent to them, one tick each (also when silent,
-	 * so the device timeline never stops) */
+	/* 3. bus level and mute (ramped within the tick: no click), bus meters, then the bus into its
+	 * libobs mix (stream, recording track) */
+	uint32_t allCalls = 0;
+	for (int b = 0; b < kMaxBuses; b++) {
+		BusState &bs = busState_[b];
+		Tick &t = buses[b];
+		const float target = bs.mute ? 0.0f : bs.level;
+		const float g0 = bs.gain;
+		if (g0 != 1.0f || target != 1.0f)
+			for (size_t i = 0; i < N; i++) {
+				const float g = g0 + (target - g0) * (float)(i + 1) / (float)N;
+				t.ch[0][i] *= g;
+				t.ch[1][i] *= g;
+			}
+		bs.gain = target;
+		for (size_t c = 0; c < 2; c++)
+			for (size_t i = 0; i < N; i++)
+				bs.peak[c] = std::max(bs.peak[c], std::fabs(t.ch[c][i]));
+		if (bs.allCalls)
+			allCalls |= 1u << b;
+		if (!bs.toOutput || !(mixers & (1u << b)))
+			continue;
+		for (size_t c = 0; c < channels; c++)
+			if (float *dst = out->output[b].data[c]) {
+				const float *src = t.ch[c < 2 ? c : 1];
+				for (size_t i = 0; i < N; i++)
+					dst[i] += src[i];
+			}
+	}
+
+	/* 4. devices: their direct inputs plus the buses sent to them, one tick each (also when silent,
+	 * so the device timeline never stops). The PFL device hears only PFL while any PFL is on. */
 	for (auto &[id, s] : sinks_) {
 		Tick &t = sinkMix[id];
+		uint32_t mask = s.buses;
+		if (id.rfind(kCallSinkPrefix, 0) == 0)
+			mask |= allCalls;
 		for (int b = 0; b < kMaxBuses; b++)
-			if (s.buses & (1u << b))
+			if (mask & (1u << b))
 				for (size_t c = 0; c < 2; c++)
 					for (size_t i = 0; i < N; i++)
 						t.ch[c][i] += buses[b].ch[c][i];
+		const Tick &send = (anyPfl && id == pflSink_) ? pfl : t;
 		if (s.sink)
-			s.sink->Push(t.ch[0], t.ch[1], N);
+			s.sink->Push(send.ch[0], send.ch[1], N);
 	}
 
 	if (debugging && (mixers & 1u) && out->output[0].data[0]) {

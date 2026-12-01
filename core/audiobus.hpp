@@ -12,6 +12,9 @@
 // Each input routes to any set of buses and any set of audio devices («кубики» of the routing
 // matrix); each bus can also be sent to devices. AFV: the input sounds only while its picture is
 // on air (on a FADE the sound crossfades with it). Gains move with short ramps (no clicks).
+// Each bus has a master level and mute (its meter is taken after them) and goes to its libobs mix
+// («стрим и запись»), to devices and to calls (sinks «call:…», or all of them). PFL: while any input
+// has PFL on, the monitoring device hears only those inputs, before their faders.
 //
 // Timing: every input is taken by its timestamp in the same engine audio tick, so everything sent
 // to one bus or one device is summed sample-exactly - inputs never cut into each other.
@@ -34,6 +37,7 @@
 namespace myobs {
 
 constexpr int kMaxBuses = 6;
+constexpr const char *kCallSinkPrefix = "call:";
 
 void RegisterCoreSources(); // once, after obs_startup
 
@@ -82,6 +86,31 @@ public:
 	// What the router applies now on top of the fader: AFV gain x automation (0..1), for meters.
 	float MixGain(obs_source_t *input) const;
 
+	// Buses: master level (linear, ramped without clicks) and mute, applied to the bus mix - its
+	// libobs mix (stream, recording track) and every device / call it is sent to.
+	void SetBusLevel(int bus, float level);
+	float BusLevel(int bus) const;
+	void SetBusMute(int bus, bool mute);
+	bool BusMute(int bus) const;
+	// Destination «стрим и запись»: the bus goes into its libobs mix (on by default).
+	void SetBusToOutput(int bus, bool on);
+	bool BusToOutput(int bus) const;
+	// Calls are sinks with ids starting with kCallSinkPrefix; «все звонки» sends the bus to every one
+	// of them, also to calls added later.
+	void SetBusToAllCalls(int bus, bool on);
+	bool BusToAllCalls(int bus) const;
+	std::vector<std::string> SinkIds() const;
+	// Bus meter: highest linear peak per channel (after level and mute) since the last call.
+	void TakeBusPeak(int bus, float &l, float &r);
+
+	// PFL (pre-fade listen): while any input has PFL on, the PFL sink (monitoring device) hears only
+	// the PFL inputs, before their fader, mute, AFV and automation; otherwise its normal routing.
+	void SetPfl(obs_source_t *input, bool on);
+	bool Pfl(obs_source_t *input) const;
+	bool AnyPfl() const;
+	void SetPflSink(const std::string &id); // "" = no monitoring device
+	std::string PflSink() const;
+
 	// Picture on air changed: `program` (and `incoming` during a fade) get AFV sound; gains move
 	// over rampMs.
 	void SetPicture(obs_source_t *program, obs_source_t *incoming, uint32_t rampMs);
@@ -92,10 +121,20 @@ public:
 	// Meter for inputs that render their own sound (libobs meters see only queued sound):
 	// highest linear peak (after the fader) since the last call, 0 if none.
 	static float TakeInputPeak(obs_source_t *input);
+	static void TakeInputPeakStereo(obs_source_t *input, float &l, float &r);
 
 	// Called by the router source (audio thread).
 	bool Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixers, size_t channels, size_t sampleRate);
 	void Enum(obs_source_enum_proc_t cb, void *param);
+
+	/* PFL of a queued input: its sound as it arrives (before the fader), one tick taken per router tick */
+	struct PflFifo {
+		std::mutex m;
+		std::vector<float> ch[2];
+		bool primed = false;
+		void Push(const float *l, const float *r, size_t frames);
+		void TakeAdd(float *l, float *r, size_t frames);
+	};
 
 private:
 	struct Input {
@@ -116,12 +155,24 @@ private:
 		float vol = -1.0f;             // the fader applied to `sound` (last tick)
 		bool heldPresent = false;
 		bool beforePresent = false;
+		bool pfl = false;
+		std::shared_ptr<PflFifo> pflFifo; // queued inputs with PFL on: fed by a capture callback
+	};
+	struct BusState {
+		float level = 1.0f;
+		float gain = 1.0f; // applied now (ramps to mute ? 0 : level)
+		bool mute = false;
+		bool toOutput = true;
+		bool allCalls = false;
+		float peak[2] = {0.0f, 0.0f};
 	};
 	struct Sink {
 		std::shared_ptr<AudioSink> sink;
 		uint32_t buses = 0; // buses sent to this device
 	};
 	void Retarget(Input &in, uint32_t rampMs, size_t sampleRate);
+	static void PflCapture(void *param, obs_source_t *, const struct audio_data *data, bool muted);
+	static void StopPfl(Input &in);
 	Input *Find(obs_source_t *s);
 	const Input *Find(obs_source_t *s) const;
 	static void KeepMixActive(void *, size_t, struct audio_data *) {}
@@ -131,6 +182,8 @@ private:
 	mutable std::mutex mutex_;
 	std::vector<Input> inputs_;
 	std::map<std::string, Sink> sinks_;
+	BusState busState_[kMaxBuses];
+	std::string pflSink_;
 	obs_source_t *program_ = nullptr;
 	obs_source_t *incoming_ = nullptr;
 	obs_source_t *clock_ = nullptr; // silent queued source: its timestamp is the start of the tick

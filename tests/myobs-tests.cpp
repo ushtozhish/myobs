@@ -550,6 +550,97 @@ void TestRouting()
 		obs_source_release(s);
 }
 
+/* ---- mixer: bus master level and mute, bus meters, destinations, PFL to the monitoring device ---- */
+
+void TestMixer()
+{
+	obs_source_t *in[3] = {MakeSoundInput(1, 0.1), MakeSoundInput(2, 0.2), MakeSoundInput(3, 0.4)};
+	for (int m = 0; m < 3; m++)
+		obs_add_raw_audio_callback((size_t)m, nullptr, OnMix, &g_mix[m]);
+	auto dev = std::make_shared<MemorySink>();  /* PA: gets bus M */
+	auto mon = std::make_shared<MemorySink>();  /* operator's headphones: bus M, PFL device */
+	auto call = std::make_shared<MemorySink>(); /* a call: «все звонки» from bus A */
+	{
+		myobs::Switcher sw;
+		for (int i = 0; i < 3; i++) {
+			sw.AddInput(in[i], "Mix " + std::to_string(i + 1));
+			sw.SetAudioAfv(i, false);
+		}
+		/* 1 and 3 -> M, 2 -> A */
+		sw.SetAudioRoute(1, 0, false);
+		sw.SetAudioRoute(1, 1, true);
+		myobs::AudioBus &a = sw.Audio();
+		a.AddSink("dev", dev);
+		a.AddSink("mon", mon);
+		a.AddSink(std::string(myobs::kCallSinkPrefix) + "guest", call);
+		a.SetBusToSink(0, "dev", true);
+		a.SetBusToSink(0, "mon", true);
+		a.SetBusToAllCalls(1, true);
+		a.SetPflSink("mon");
+		auto settle = []() { std::this_thread::sleep_for(std::chrono::milliseconds(1500)); };
+		auto expect = [](double got, double want, const char *what) {
+			std::printf("  %-58s %.3f (expected %.3f)\n", what, got, want);
+			Check(std::fabs(got - want) < 0.02, std::string("mixer: ") + what);
+		};
+		settle();
+		expect(g_mix[0].Recent(), 0.5, "bus M: inputs 1 + 3");
+		expect(call->meter.Recent(), 0.2, "«все звонки»: the call gets bus A");
+
+		a.SetBusLevel(0, 0.5f);
+		float l = 0, r = 0;
+		a.TakeBusPeak(0, l, r);
+		settle();
+		expect(g_mix[0].Recent(), 0.25, "bus M level 0.5: stream mix halves");
+		expect(dev->meter.Recent(), 0.25, "bus M level 0.5: the device send halves too");
+		a.TakeBusPeak(0, l, r);
+		std::printf("  bus M meter peak %.3f / %.3f\n", l, r);
+		Check(std::fabs(l - 0.25f) < 0.02f && std::fabs(r - 0.25f) < 0.02f, "mixer: bus meter shows the level after the bus fader");
+		Check(std::fabs(a.BusLevel(0) - 0.5f) < 1e-6f, "mixer: bus level reads back");
+
+		a.SetBusMute(1, true);
+		settle();
+		expect(g_mix[1].Recent(), 0.0, "bus A muted: its mix is silent");
+		expect(call->meter.Recent(), 0.0, "bus A muted: the call hears nothing");
+		Check(a.BusMute(1), "mixer: bus mute reads back");
+		a.SetBusMute(1, false);
+		settle();
+		expect(g_mix[1].Recent(), 0.2, "bus A unmuted: back to input 2");
+
+		/* PFL: input 3 at fader 0.5, then muted - the headphones hear it whole, only it */
+		obs_source_set_volume(sw.InputSource(2), 0.5f);
+		settle();
+		expect(mon->meter.Recent(), 0.15, "no PFL: headphones get bus M ((0.1 + 0.2) x 0.5)");
+		a.SetPfl(sw.InputSource(2), true);
+		Check(a.AnyPfl() && a.Pfl(sw.InputSource(2)), "mixer: PFL state reads back");
+		settle();
+		expect(mon->meter.Recent(), 0.4, "PFL input 3: headphones hear it before its fader");
+		expect(dev->meter.Recent(), 0.15, "PFL does not touch the other devices");
+		expect(g_mix[0].Recent(), 0.15, "PFL does not touch the stream");
+		obs_source_set_muted(sw.InputSource(2), true);
+		settle();
+		expect(mon->meter.Recent(), 0.4, "PFL of a muted input still heard (pre-fade)");
+		expect(g_mix[0].Recent(), 0.05, "muted input left the stream");
+		a.SetPfl(sw.InputSource(0), true);
+		settle();
+		expect(mon->meter.Recent(), 0.5, "two inputs on PFL: both, before their faders");
+		a.SetPfl(sw.InputSource(0), false);
+		a.SetPfl(sw.InputSource(2), false);
+		obs_source_set_muted(sw.InputSource(2), false);
+		settle();
+		Check(!a.AnyPfl(), "mixer: PFL off everywhere");
+		expect(mon->meter.Recent(), 0.15, "PFL off: headphones back to bus M");
+
+		a.SetBusToOutput(0, false);
+		settle();
+		expect(g_mix[0].Recent(), 0.0, "bus M not to «стрим и запись»: stream mix silent");
+		expect(dev->meter.Recent(), 0.15, "... the device still gets bus M");
+	}
+	for (int m = 0; m < 3; m++)
+		obs_remove_raw_audio_callback((size_t)m, OnMix, &g_mix[m]);
+	for (obs_source_t *s : in)
+		obs_source_release(s);
+}
+
 /* ---- triggers: automatic sound when inputs go on / off air ---- */
 
 double LevelNow(double windowSec = 0.25)
@@ -1412,6 +1503,7 @@ int main()
 		TestRemoveInput();
 		TestAudio();
 		TestRouting();
+		TestMixer();
 		TestTriggers();
 		TestScreens();
 		TestRecording();
