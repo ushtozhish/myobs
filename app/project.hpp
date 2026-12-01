@@ -11,7 +11,8 @@
  * and tabs, triggers, screens, overlays, streaming, mixer. QSettings keeps only what belongs to
  * the computer: hot keys, render GPU, remote control (OSC), folders, recent projects.
  *
- * Every change is saved by itself a second later (and at exit). Groups that other parts of the
+ * Every change is saved by itself a second later (and at exit); the program's own state (fader
+ * positions) is looked at every 10 s. Groups that other parts of the
  * program may still keep in QSettings (kMirrored) are copied into the project on save and back to
  * QSettings when the project opens, so their state follows the project too.
  *
@@ -314,6 +315,19 @@ private:
 				Changed();
 		});
 		poll_->start();
+		/* state that changes without a setValue (a fader dragged): looked at every 10 s */
+		periodic_ = new QTimer(QCoreApplication::instance());
+		periodic_->setInterval(10000);
+		QObject::connect(periodic_, &QTimer::timeout, [this]() {
+			if (beforeSave_ && !saving_) {
+				saving_ = true;
+				beforeSave_();
+				saving_ = false;
+			}
+			if (dirty_)
+				Save();
+		});
+		periodic_->start();
 		QObject::connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, [this]() { Save(); });
 	}
 
@@ -376,6 +390,7 @@ private:
 	std::function<void()> onSaved_;
 	QTimer *debounce_ = nullptr;
 	QTimer *poll_ = nullptr;
+	QTimer *periodic_ = nullptr;
 };
 
 /* the store: proj::Store().value(...) / setValue(...) */

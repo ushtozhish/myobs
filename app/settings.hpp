@@ -360,6 +360,10 @@ private:
 			running_.fpsDen = ovi.fps_den;
 		}
 		const appcfg::VideoFormat saved = appcfg::LoadVideo();
+		f->addRow(Note(QString("Проект: <b>%1</b> — %2 (сохраняется сам; Файл → Новый / Открыть / Сохранить как)")
+				       .arg(proj::Store().Name().toHtmlEscaped(),
+					    QDir::toNativeSeparators(proj::Store().Path()).toHtmlEscaped()),
+			       w));
 		f->addRow(Note(QString("Сейчас работает: <b>%1×%2, %3 к/с</b>")
 				       .arg(running_.width)
 				       .arg(running_.height)
