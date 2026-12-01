@@ -611,6 +611,7 @@ public:
 		scroll_->setObjectName("chScroll");
 		scroll_->setWidgetResizable(true);
 		scroll_->setFrameShape(QFrame::NoFrame);
+		scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); /* strips wrap into rows instead */
 		host_ = new QWidget(scroll_);
 		host_->setObjectName("chHost");
 		grid_ = new QGridLayout(host_);
@@ -741,7 +742,8 @@ private:
 		for (int k = 0; k < (int)channels_.size(); k++)
 			if (Visible(channels_[k]))
 				shown.push_back(k);
-		const int avail = std::max(100, scroll_->viewport()->width());
+		/* room for the vertical scroll bar kept: rows never get wider than the panel */
+		const int avail = std::max(100, scroll_->width() - style()->pixelMetric(QStyle::PM_ScrollBarExtent) - 2);
 		const int n = (int)shown.size();
 		const bool narrow = n * (ChannelStrip::kWide + 4) > avail;
 		const int w = (narrow ? ChannelStrip::kNarrow : ChannelStrip::kWide) + 4;

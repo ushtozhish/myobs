@@ -317,7 +317,7 @@ public:
 			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
 			QImage img = demo::Shot(this, targets, true, program_);
 			QPainter g(&img);
-			g.drawPixmap(mixer_->geometry().topLeft(), mixer_->grab());
+			g.drawPixmap(mixer_->mapToGlobal(QPoint(0, 0)) - mapToGlobal(QPoint(0, 0)), mixer_->grab());
 			g.end();
 			img.save(dir + "/9b_mixer_unpinned.png");
 		});
