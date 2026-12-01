@@ -1,0 +1,263 @@
+/* MyOBS control tests (no engine): project file save -> load round trip, the command bus,
+ * the OSC parser and a real UDP OSC server driving the command bus.
+ * Exit code 0 = all passed. */
+
+#include "commands.hpp"
+#include "osc.hpp"
+#include "project.hpp"
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace {
+
+int g_failed = 0;
+
+void Check(bool ok, const std::string &what)
+{
+	std::printf("%s %s\n", ok ? "[ OK ]" : "[FAIL]", what.c_str());
+	std::fflush(stdout);
+	if (!ok)
+		g_failed++;
+}
+
+void TestProject()
+{
+	myobs::ProjectData p;
+	p.Set("video/width", "1080");
+	p.Set("video/height", "1920");
+	p.Set("video/fpsNum", "50");
+	p.Set("inputs/currentTab", myobs::JsonQuote("Камеры \"студия\"\\1\n"));
+	const std::string list = "[\n    {\n        \"name\": \"Камера 1\",\n        \"volume\": 0.5,\n"
+				 "        \"settings\": {\"file\": \"C:\\\\Видео\\\\клип.mp4\", \"loop\": true},\n"
+				 "        \"devices\": []\n    },\n    {\"name\": \"😀 emoji\", \"x\": null}\n]";
+	p.Set("inputs/list", list);
+	p.Set("mixer/strips", "{}");
+	p.Set("stream/targets", "[]");
+	p.Set("loose", "-1.5e3");
+
+	const std::filesystem::path dir = std::filesystem::temp_directory_path() / "myobs-control-test";
+	std::filesystem::create_directories(dir);
+	const std::filesystem::path file = dir / std::filesystem::path(u8"Проект тест.myobs");
+	std::string err;
+	const bool saved = p.Save(file, &err);
+	Check(saved, "project: saved " + file.string() + " " + err);
+	Check(!std::filesystem::exists(file.string() + ".tmp"), "project: no temporary file left");
+
+	myobs::ProjectData q;
+	const bool loaded = q.Load(file, &err);
+	Check(loaded, "project: loaded back " + err);
+	Check(q.values.size() == p.values.size(), "project: same number of keys after the round trip");
+	bool same = true;
+	auto squash = [](const std::string &s) {
+		std::string o;
+		for (char c : s)
+			if (c != ' ' && c != '\t' && c != '\n' && c != '\r')
+				o += c;
+		return o;
+	};
+	for (const auto &[k, v] : p.values)
+		if (squash(q.Get(k, "<missing>")) != squash(v)) {
+			same = false;
+			std::printf("   differs: %s: %s | %s\n", k.c_str(), v.c_str(), q.Get(k, "<missing>").c_str());
+		}
+	Check(same, "project: every value equal after save -> load");
+	std::string tab;
+	Check(myobs::JsonUnquote(q.Get("inputs/currentTab"), tab) && tab == "Камеры \"студия\"\\1\n",
+	      "project: text with quotes, backslash, newline and Cyrillic survives");
+
+	/* save again: identical file (stable order, no growth of indentation) */
+	const std::string a = p.ToJson(), b = q.ToJson();
+	Check(a == b, "project: saving a loaded project gives the same file");
+
+	myobs::ProjectData bad;
+	const bool broken = bad.FromJson("{\"video\": {\"width\": }}", &err);
+	Check(!broken, "project: broken JSON refused: " + err);
+	Check(!bad.FromJson("{\"video\": {\"width\": 5}}", &err), "project: JSON without the MyOBS mark refused");
+	Check(!bad.FromJson("[1,2]", &err), "project: not an object refused");
+	Check(bad.FromJson("\xEF\xBB\xBF{\"myobs\":1,\"a\":{\"b\":\"\\u0416\\ud83d\\ude00\"}}", &err) &&
+		      myobs::JsonUnquote(bad.Get("a/b"), tab) && tab == "Ж😀",
+	      "project: BOM, \\u escapes and surrogate pairs read");
+	p.RemoveGroup("inputs");
+	Check(!p.Has("inputs/list") && !p.Has("inputs/currentTab") && p.Has("video/width"), "project: a group removed");
+	std::filesystem::remove_all(dir);
+}
+
+void TestCommands()
+{
+	std::string name;
+	myobs::CommandArgs args;
+	Check(myobs::CommandBus::Parse("volume \"Камера 1\" -6.5 2", name, args) && name == "volume" && args.size() == 3 &&
+		      !args[0].isNumber && args[0].text == "Камера 1" && args[1].isNumber && args[1].number == -6.5 &&
+		      myobs::ArgInt(args, 2, 0) == 2,
+	      "commands: text form parsed (quoted name, numbers)");
+	Check(myobs::CommandBus::Parse("/myobs/record/toggle", name, args) && name == "record/toggle" && args.empty(),
+	      "commands: OSC address form parsed");
+	Check(myobs::CommandBus::FromAddress("/other/cut").empty(), "commands: foreign OSC address ignored");
+
+	myobs::CommandBus bus;
+	int cuts = 0;
+	double fade = -1;
+	bus.Register("cut", [&](const myobs::CommandArgs &) {
+		cuts++;
+		return true;
+	});
+	bus.Register("fade", [&](const myobs::CommandArgs &a) {
+		fade = myobs::ArgNumber(a, 0, 500);
+		return true;
+	});
+	Check(bus.RunLine("cut") && cuts == 1, "commands: cut runs its handler");
+	Check(bus.RunLine("fade 1500") && fade == 1500, "commands: fade 1500 gets its argument");
+	Check(!bus.RunLine("nothing 1"), "commands: unknown command refused");
+	bool catalogOk = true;
+	for (const myobs::CommandDef &d : myobs::CommandCatalog()) {
+		std::string n;
+		myobs::CommandArgs a;
+		if (!myobs::CommandBus::Parse(d.example, n, a) || n != d.name) {
+			catalogOk = false;
+			std::printf("   bad example: %s\n", d.example.c_str());
+		}
+	}
+	Check(catalogOk, "commands: every catalogue example parses to its command");
+}
+
+void TestOscParser()
+{
+	myobs::OscMessage m{"/myobs/volume", {myobs::CommandArg("Микрофон"), myobs::CommandArg(-6.5), myobs::CommandArg(3)}};
+	const std::vector<uint8_t> data = myobs::EncodeOsc(m);
+	Check(data.size() % 4 == 0, "osc: encoded message is 4-byte aligned");
+	std::vector<myobs::OscMessage> out;
+	Check(myobs::ParseOsc(data.data(), data.size(), out) && out.size() == 1 && out[0].address == m.address &&
+		      out[0].args.size() == 3 && out[0].args[0].text == "Микрофон" &&
+		      std::fabs(out[0].args[1].number + 6.5) < 1e-6 && out[0].args[2].number == 3,
+	      "osc: message round trip (s f i)");
+
+	/* a bundle with two messages, one with T and d arguments */
+	std::vector<uint8_t> b = {'#', 'b', 'u', 'n', 'd', 'l', 'e', 0, 0, 0, 0, 0, 0, 0, 0, 1};
+	auto add = [&b](const std::vector<uint8_t> &msg) {
+		const uint32_t n = (uint32_t)msg.size();
+		b.push_back((uint8_t)(n >> 24));
+		b.push_back((uint8_t)(n >> 16));
+		b.push_back((uint8_t)(n >> 8));
+		b.push_back((uint8_t)n);
+		b.insert(b.end(), msg.begin(), msg.end());
+	};
+	add(myobs::EncodeOsc({"/myobs/cut", {}}));
+	std::vector<uint8_t> td = {'/', 'x', 0, 0, ',', 'T', 'd', 0};
+	const double d = 2.25;
+	uint64_t bits;
+	std::memcpy(&bits, &d, 8);
+	for (int i = 7; i >= 0; i--)
+		td.push_back((uint8_t)(bits >> (i * 8)));
+	add(td);
+	out.clear();
+	Check(myobs::ParseOsc(b.data(), b.size(), out) && out.size() == 2 && out[0].address == "/myobs/cut" &&
+		      out[1].args.size() == 2 && out[1].args[0].number == 1 && out[1].args[1].number == 2.25,
+	      "osc: bundle with two messages (T, d) read");
+
+	out.clear();
+	std::vector<uint8_t> broken = data;
+	broken.resize(broken.size() - 3);
+	Check(!myobs::ParseOsc(broken.data(), broken.size(), out), "osc: cut-off packet refused");
+	const uint8_t junk[] = {'h', 'e', 'l', 'l', 'o', 0, 0, 0};
+	Check(!myobs::ParseOsc(junk, sizeof(junk), out), "osc: packet without '/' refused");
+}
+
+void TestOscServer()
+{
+	myobs::CommandBus bus;
+	std::mutex mu;
+	std::vector<std::string> ran;
+	auto note = [&](const std::string &s) {
+		std::lock_guard<std::mutex> lock(mu);
+		ran.push_back(s);
+	};
+	bus.Register("cut", [&](const myobs::CommandArgs &) {
+		note("cut");
+		return true;
+	});
+	bus.Register("fade", [&](const myobs::CommandArgs &a) {
+		note("fade " + std::to_string(myobs::ArgInt(a, 0, -1)));
+		return true;
+	});
+	bus.Register("program", [&](const myobs::CommandArgs &a) {
+		note("program " + std::to_string(myobs::ArgInt(a, 0, -1)));
+		return true;
+	});
+	bus.Register("volume", [&](const myobs::CommandArgs &a) {
+		char buf[128];
+		std::snprintf(buf, sizeof(buf), "volume %s %.1f", myobs::ArgText(a, 0).c_str(), myobs::ArgNumber(a, 1, 99));
+		note(buf);
+		return true;
+	});
+	bus.Register("record/toggle", [&](const myobs::CommandArgs &) {
+		note("record/toggle");
+		return true;
+	});
+
+	myobs::OscServer server;
+	uint16_t port = 0;
+	for (uint16_t p = 18000; p < 18050 && !port; p++)
+		if (server.Start(p, [&bus](const myobs::OscMessage &m, const std::string &) {
+			    bus.Run(myobs::CommandBus::FromAddress(m.address), m.args);
+		    }))
+			port = p;
+	Check(port != 0, "osc server: listens on a UDP port (" + std::to_string(port) + ")");
+	if (!port)
+		return;
+
+	/* a second server on the same port must refuse with a clear reason */
+	myobs::OscServer second;
+	const bool refused = !second.Start(port, nullptr);
+	Check(refused && !second.Error().empty(), "osc server: busy port reported (" + second.Error() + ")");
+
+	const std::vector<myobs::OscMessage> sent = {
+		{"/myobs/cut", {}},
+		{"/myobs/fade", {myobs::CommandArg(1500)}},
+		{"/myobs/program", {myobs::CommandArg(3)}},
+		{"/myobs/volume", {myobs::CommandArg("Камера 1"), myobs::CommandArg(-6.0)}},
+		{"/myobs/record/toggle", {}},
+	};
+	for (const myobs::OscMessage &m : sent) {
+		Check(myobs::OscServer::Send("127.0.0.1", port, m), "osc server: sent " + m.address);
+		std::this_thread::sleep_for(std::chrono::milliseconds(20));
+	}
+	const std::vector<std::string> want = {"cut", "fade 1500", "program 3", "volume Камера 1 -6.0", "record/toggle"};
+	for (int i = 0; i < 100; i++) {
+		{
+			std::lock_guard<std::mutex> lock(mu);
+			if (ran.size() >= want.size())
+				break;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(20));
+	}
+	{
+		std::lock_guard<std::mutex> lock(mu);
+		Check(ran == want, "osc server: every UDP message ran its command, in order, with its arguments");
+		for (const std::string &s : ran)
+			std::printf("   ran: %s\n", s.c_str());
+	}
+	Check(server.Received() == want.size(), "osc server: message count");
+	server.Stop();
+	Check(!server.Running(), "osc server: stops");
+	Check(second.Start(port, nullptr), "osc server: the port is free again after Stop");
+}
+
+} // namespace
+
+int main()
+{
+	TestProject();
+	TestCommands();
+	TestOscParser();
+	TestOscServer();
+	std::printf(g_failed ? "control tests: %d FAILED\n" : "control tests: all passed\n", g_failed);
+	return g_failed ? 1 : 0;
+}

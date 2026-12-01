@@ -195,6 +195,21 @@ void Indent(std::string &out, const std::string &value, const char *pad)
 	}
 }
 
+/* undoes Indent(): the value as it was given */
+std::string Unindent(const std::string &value)
+{
+	std::string out;
+	for (size_t i = 0; i < value.size(); i++) {
+		if (value[i] == '\r')
+			continue;
+		out += value[i];
+		if (value[i] == '\n')
+			for (int t = 0; t < 2 && i + 1 < value.size() && value[i + 1] == '\t'; t++)
+				i++;
+	}
+	return out;
+}
+
 std::string Trim(const std::string &s, size_t a, size_t b)
 {
 	while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\n' || s[a] == '\r'))
@@ -233,7 +248,7 @@ std::string JsonQuote(const std::string &utf8)
 bool JsonUnquote(const std::string &json, std::string &out)
 {
 	const std::string t = Trim(json, 0, json.size());
-	Reader r{t};
+	Reader r{t, 0, {}};
 	out.clear();
 	return r.String(&out) && r.p == t.size();
 }
@@ -281,7 +296,7 @@ std::string ProjectData::ToJson() const
 bool ProjectData::FromJson(const std::string &text, std::string *error)
 {
 	std::map<std::string, std::string> parsed;
-	Reader r{text};
+	Reader r{text, 0, {}};
 	bool isProject = false;
 	auto fail = [&]() {
 		if (error)
@@ -316,7 +331,7 @@ bool ProjectData::FromJson(const std::string &text, std::string *error)
 						const size_t start = r.p;
 						if (!r.Value())
 							return fail();
-						parsed[group == "general" ? name : group + "/" + name] = Trim(text, start, r.p);
+						parsed[group == "general" ? name : group + "/" + name] = Unindent(Trim(text, start, r.p));
 						r.Ws();
 						if (r.p < text.size() && text[r.p] == ',') {
 							r.p++;

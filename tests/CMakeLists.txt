@@ -6,3 +6,8 @@ install(TARGETS myobs-tests RUNTIME DESTINATION ${MYOBS_BIN_DIR})
 add_executable(myobs-drift-test drift-test.cpp)
 target_link_libraries(myobs-drift-test PRIVATE myobs-core)
 install(TARGETS myobs-drift-test RUNTIME DESTINATION ${MYOBS_BIN_DIR})
+
+# project file, command bus, OSC parser and UDP server (no engine needed)
+add_executable(myobs-control-test control-test.cpp)
+target_link_libraries(myobs-control-test PRIVATE myobs-core)
+install(TARGETS myobs-control-test RUNTIME DESTINATION ${MYOBS_BIN_DIR})
