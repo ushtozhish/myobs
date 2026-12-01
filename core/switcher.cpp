@@ -85,6 +85,7 @@ bool Switcher::RemoveInput(int index)
 	for (OverlayState &o : overlays_)
 		if (o.content == gone)
 			o.content = nullptr;
+	mediaEnded_.erase(gone);
 	overlayQueue_.erase(std::remove_if(overlayQueue_.begin(), overlayQueue_.end(),
 					   [gone](const OverlayRequest &r) { return r.input == gone; }),
 			    overlayQueue_.end());
@@ -176,6 +177,40 @@ void Switcher::SetScreenHandler(std::function<void(const std::string &, int)> ha
 	onScreen_ = std::move(handler);
 }
 
+void Switcher::SetRecordHandler(std::function<void(TriggerAction::RecordOp, int)> handler)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	onRecord_ = std::move(handler);
+}
+
+/* engine thread, mutex held: «video ended» of inputs that have such triggers (a clip reports
+ * OBS_MEDIA_STATE_ENDED; it fires once, again only after the clip played again) */
+void Switcher::CheckMediaEnded()
+{
+	const uint64_t now = os_gettime_ns();
+	for (size_t i = 0; i < sources_.size(); i++) {
+		bool wanted = false;
+		for (const Trigger &t : triggers_[i])
+			if (t.event == TriggerEvent::VideoEnded && !t.actions.empty())
+				wanted = true;
+		obs_source_t *s = sources_[i];
+		if (!wanted) {
+			mediaEnded_.erase(s);
+			continue;
+		}
+		const bool ended = obs_source_media_get_state(s) == OBS_MEDIA_STATE_ENDED;
+		auto it = mediaEnded_.find(s);
+		const bool was = it != mediaEnded_.end() && it->second;
+		mediaEnded_[s] = ended;
+		if (!ended || was || it == mediaEnded_.end())
+			continue; /* the first look only learns the state: an input added already ended does not fire */
+		for (const Trigger &t : triggers_[i])
+			if (t.event == TriggerEvent::VideoEnded)
+				for (const TriggerAction &a : t.actions)
+					scheduled_.push_back({now + (uint64_t)(std::max(0.0, a.delaySec) * 1e9), a, s});
+	}
+}
+
 int Switcher::IndexOf(obs_source_t *s) const
 {
 	for (size_t i = 0; i < sources_.size(); i++)
@@ -243,6 +278,10 @@ void Switcher::RunAction(const TriggerAction &a, obs_source_t *self)
 		if (a.overlayChannel >= 0 && a.overlayChannel < kOverlayChannels)
 			overlayQueue_.push_back({a.overlayShow ? OverlayRequest::Kind::Show : OverlayRequest::Kind::Hide,
 						 a.overlayChannel, a.overlayShow ? target : nullptr});
+		break;
+	case TriggerAction::Kind::Record:
+		if (onRecord_)
+			onRecord_(a.recordOp, index);
 		break;
 	}
 }
@@ -470,6 +509,7 @@ void Switcher::Tick()
 {
 	std::lock_guard<std::mutex> lock(mutex_);
 	frame_++;
+	CheckMediaEnded();
 	if (!scheduled_.empty()) {
 		const uint64_t now = os_gettime_ns();
 		std::vector<Scheduled> due;

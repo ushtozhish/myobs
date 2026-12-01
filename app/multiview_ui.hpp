@@ -158,6 +158,7 @@ public:
 	explicit Window(Host *host) : QWidget(nullptr, Qt::Window), host_(host)
 	{
 		setAttribute(Qt::WA_DeleteOnClose);
+		setProperty("myobsHotkeys", true); /* the switcher's hot keys work here too (a monitor of the show) */
 		setWindowTitle("MyOBS — Мультивью");
 		setStyleSheet("background: #0b0c0e; color: #c9ccd1;");
 		auto *l = new QVBoxLayout(this);
@@ -201,6 +202,16 @@ public:
 	}
 
 protected:
+	/* Esc in full screen belongs to this window (back to a window), not to «screens off» */
+	bool event(QEvent *e) override
+	{
+		if (e->type() == QEvent::ShortcutOverride && static_cast<QKeyEvent *>(e)->key() == Qt::Key_Escape &&
+		    isFullScreen()) {
+			e->accept();
+			return true;
+		}
+		return QWidget::event(e);
+	}
 	void closeEvent(QCloseEvent *e) override
 	{
 		if (host_ && host_->onWindowShown)

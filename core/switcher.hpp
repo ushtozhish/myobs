@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -69,6 +70,8 @@ public:
 	bool FireInputTriggers(int index, TriggerEvent event);
 	// Called on the engine thread for ShowScreen actions (screen id, input index).
 	void SetScreenHandler(std::function<void(const std::string &, int)> handler);
+	// Called on the engine thread for Record actions (operation, target input index).
+	void SetRecordHandler(std::function<void(TriggerAction::RecordOp, int)> handler);
 
 	// Overlays: kOverlayChannels channels over the program (program.hpp), like vMix. Requests are
 	// executed in the engine tick like CUT (also while a program fade runs), all of a tick in order.
@@ -138,6 +141,9 @@ private:
 	};
 	std::vector<Scheduled> scheduled_;
 	std::function<void(const std::string &, int)> onScreen_;
+	std::function<void(TriggerAction::RecordOp, int)> onRecord_;
+	std::map<obs_source_t *, bool> mediaEnded_; // inputs with «video ended» triggers: ended last tick
+	void CheckMediaEnded();
 	void FireTriggers(int oldProgram, int newProgram);
 	void RunAction(const TriggerAction &a, obs_source_t *self);
 	int IndexOf(obs_source_t *s) const;

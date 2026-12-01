@@ -747,6 +747,76 @@ void TestTriggers()
 		obs_source_release(s);
 }
 
+/* ---- «video ended» triggers: a clip that reports its end puts the next input on air and starts the
+ * recording (the program's handler); fires once per end ---- */
+
+std::atomic<int> g_mediaState{OBS_MEDIA_STATE_PLAYING};
+
+void RegisterTestMedia()
+{
+	obs_source_info info = {};
+	info.id = "myobs_test_media";
+	info.type = OBS_SOURCE_TYPE_INPUT;
+	info.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_CONTROLLABLE_MEDIA;
+	info.get_name = [](void *) { return "Test media"; };
+	info.create = [](obs_data_t *, obs_source_t *) -> void * { return new int(0); };
+	info.destroy = [](void *data) { delete static_cast<int *>(data); };
+	info.get_width = [](void *) { return kW; };
+	info.get_height = [](void *) { return kH; };
+	info.video_render = [](void *, gs_effect_t *) {};
+	info.media_get_state = [](void *) { return (obs_media_state)g_mediaState.load(); };
+	obs_register_source(&info);
+}
+
+void TestVideoEnded()
+{
+	using A = myobs::TriggerAction;
+	RegisterTestMedia();
+	obs_source_t *cam = MakeInput(1);
+	obs_source_t *clip = obs_source_create("myobs_test_media", "Clip", nullptr, nullptr);
+	{
+		myobs::Switcher sw;
+		sw.AddInput(cam, "Camera");
+		sw.AddInput(clip, "Clip");
+		std::atomic<int> recordStarts{0}, recordInput{-1};
+		sw.SetRecordHandler([&](A::RecordOp op, int index) {
+			if (op == A::RecordOp::ProgramStart)
+				recordStarts++;
+			recordInput = index;
+		});
+		A back;
+		back.kind = A::Kind::GoOnAir;
+		back.target = cam;
+		A rec;
+		rec.kind = A::Kind::Record;
+		rec.recordOp = A::RecordOp::ProgramStart;
+		sw.SetTriggers(1, {{myobs::TriggerEvent::VideoEnded, {back, rec}}});
+		g_mediaState = OBS_MEDIA_STATE_PLAYING;
+		sw.SetPreview(1);
+		sw.Cut();
+		for (int i = 0; i < 100 && sw.Program() != 1; i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		Check(sw.Program() == 1, "video ended: the clip plays on air, nothing fires yet");
+		g_mediaState = OBS_MEDIA_STATE_ENDED;
+		for (int i = 0; i < 100 && sw.Program() != 0; i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		Check(sw.Program() == 0, "video ended: the trigger puts the camera back on air");
+		Check(recordStarts == 1 && recordInput == 1, "video ended: the «Запись» action reaches the program's handler (its own input)");
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		Check(recordStarts == 1, "video ended: fires once per end (not on every tick)");
+		g_mediaState = OBS_MEDIA_STATE_PLAYING; /* played again (from the start) and ended again: fires again */
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		g_mediaState = OBS_MEDIA_STATE_ENDED;
+		for (int i = 0; i < 100 && recordStarts < 2; i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		Check(recordStarts == 2, "video ended: a clip that ends again fires again");
+		sw.SetRecordHandler(nullptr);
+	}
+	obs_source_release(clip);
+	obs_source_release(cam);
+}
+
 /* ---- screen outputs: an input on a screen runs independently of the program ---- */
 
 void TestScreens()
@@ -2073,6 +2143,7 @@ int main()
 		TestRouting();
 		TestMixer();
 		TestTriggers();
+		TestVideoEnded();
 		TestScreens();
 		TestOverlays();
 		TestOverlaySound();

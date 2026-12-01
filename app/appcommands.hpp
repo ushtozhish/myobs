@@ -362,10 +362,11 @@ inline void RegisterCommands(const Context &c)
 	bus.Register("trigger", [sw](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		const QString ev = QString::fromStdString(myobs::ArgText(a, 1, "onair")).toLower();
-		if (i < 0 || (ev != "onair" && ev != "offair" && ev != "on" && ev != "off"))
+		if (i < 0 || (ev != "onair" && ev != "offair" && ev != "on" && ev != "off" && ev != "ended"))
 			return false;
-		return sw->FireInputTriggers(i, ev.startsWith("off") ? myobs::TriggerEvent::OffAir
-								      : myobs::TriggerEvent::OnAir);
+		return sw->FireInputTriggers(i, ev == "ended"	       ? myobs::TriggerEvent::VideoEnded
+						: ev.startsWith("off") ? myobs::TriggerEvent::OffAir
+								       : myobs::TriggerEvent::OnAir);
 	});
 	bus.Register("tab", [inputs](const CommandArgs &a) {
 		const QString name = QString::fromStdString(myobs::ArgText(a, 0, "0"));

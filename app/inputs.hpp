@@ -738,12 +738,28 @@ public:
 			QMetaObject::invokeMethod(this, [this, id, index]() { screens_->Set(id, ScreenOutputs::Kind::Input, index); },
 						  Qt::QueuedConnection);
 		});
+		/* trigger «Запись» (engine thread): through the same commands as the buttons */
+		sw_->SetRecordHandler([this](myobs::TriggerAction::RecordOp op, int index) {
+			QMetaObject::invokeMethod(
+				this,
+				[op, index]() {
+					using Op = myobs::TriggerAction::RecordOp;
+					if (op == Op::ProgramStart)
+						myobs::Commands().Run("record/start");
+					else if (op == Op::ProgramStop)
+						myobs::Commands().Run("record/stop");
+					else
+						myobs::Commands().Run("record/input", {index + 1, op == Op::InputStart ? 1 : 0});
+				},
+				Qt::QueuedConnection);
+		});
 		RebuildTiles();
 	}
 
 	~InputsPanel() override
 	{
 		sw_->SetScreenHandler(nullptr);
+		sw_->SetRecordHandler(nullptr);
 		/* closing during a show: every file is finished before the engine goes (this waits) */
 		inputRec_.clear(); /* per-input recordings: files closed */
 		recorder_->Stop();
@@ -1650,7 +1666,7 @@ private:
 	void EditTriggers(int index)
 	{
 		std::vector<myobs::Trigger> t = sw_->Triggers(index);
-		if (!triggersui::Edit(this, inputs_[index].name, t, InputRefs(), ScreenList()))
+		if (!triggersui::Edit(this, inputs_[index].name, t, InputRefs(), ScreenList(), inputs_[index].type == "clip"))
 			return;
 		sw_->SetTriggers(index, t);
 		SaveInputs();

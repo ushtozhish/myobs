@@ -158,10 +158,13 @@ private:
 		       qobject_cast<QPlainTextEdit *>(f) || qobject_cast<QKeySequenceEdit *>(f);
 	}
 
+	/* the main window, or a window that shows the show (multiview): no dialog, menu or text field */
 	bool Allowed() const
 	{
-		return !suspended_ && QApplication::activeWindow() == window_ && !QApplication::activePopupWidget() &&
-		       !QApplication::activeModalWidget() && !TextFocus();
+		QWidget *active = QApplication::activeWindow();
+		const bool ours = active && (active == window_ || active->property("myobsHotkeys").toBool());
+		return !suspended_ && ours && !QApplication::activePopupWidget() && !QApplication::activeModalWidget() &&
+		       !TextFocus();
 	}
 
 	void UpdateEnabled()

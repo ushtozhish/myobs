@@ -1,5 +1,6 @@
 /* Trigger editor of an input (right button on a tile → «Триггеры…»), after the concept sketch:
- * two sections - «Когда уходит в эфир», «Когда уходит из эфира» - with rows of actions:
+ * sections «Когда уходит в эфир», «Когда уходит из эфира» and, for clips, «Когда видео закончилось»,
+ * with rows of actions:
  *   [Действие] [Цель] [Значение / экран / переход] [из тишины] [за, с] [через, с] [×]
  * Also JSON (de)serialisation; targets are saved by input position. */
 #pragma once
@@ -60,6 +61,7 @@ inline QJsonArray ToJson(const std::vector<myobs::Trigger> &triggers, const std:
 			o["screen"] = QString::fromStdString(a.screen);
 			o["overlayChannel"] = a.overlayChannel;
 			o["overlayShow"] = a.overlayShow;
+			o["recordOp"] = (int)a.recordOp;
 			actions.append(o);
 		}
 		arr.append(QJsonObject{{"event", (int)t.event}, {"actions", actions}});
@@ -73,7 +75,7 @@ inline std::vector<myobs::Trigger> FromJson(const QJsonArray &arr, const std::ve
 	for (const auto &v : arr) {
 		const QJsonObject t = v.toObject();
 		myobs::Trigger trig;
-		trig.event = (myobs::TriggerEvent)t["event"].toInt();
+		trig.event = (myobs::TriggerEvent)std::clamp(t["event"].toInt(), 0, myobs::kTriggerEvents - 1);
 		for (const auto &av : t["actions"].toArray()) {
 			const QJsonObject o = av.toObject();
 			myobs::TriggerAction a;
@@ -91,6 +93,7 @@ inline std::vector<myobs::Trigger> FromJson(const QJsonArray &arr, const std::ve
 			a.screen = o["screen"].toString().toStdString();
 			a.overlayChannel = std::clamp(o["overlayChannel"].toInt(0), 0, myobs::kOverlayChannels - 1);
 			a.overlayShow = o["overlayShow"].toBool(true);
+			a.recordOp = (myobs::TriggerAction::RecordOp)std::clamp(o["recordOp"].toInt(0), 0, 3);
 			trig.actions.push_back(a);
 		}
 		out.push_back(trig);
@@ -98,13 +101,15 @@ inline std::vector<myobs::Trigger> FromJson(const QJsonArray &arr, const std::ve
 	return out;
 }
 
-/* Edits `triggers` in place; returns true on OK. screens: (id, title). */
+/* Edits `triggers` in place; returns true on OK. screens: (id, title). media: the input is a clip
+ * (the «video ended» section is shown). */
 inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::Trigger> &triggers,
-		 const std::vector<InputRef> &inputs, const std::vector<std::pair<QString, QString>> &screens)
+		 const std::vector<InputRef> &inputs, const std::vector<std::pair<QString, QString>> &screens,
+		 bool media = false)
 {
 	using A = myobs::TriggerAction;
 	/* working copy: one list per event */
-	std::vector<A> lists[2];
+	std::vector<A> lists[myobs::kTriggerEvents];
 	for (const myobs::Trigger &t : triggers)
 		for (const A &a : t.actions)
 			lists[(int)t.event].push_back(a);
@@ -128,8 +133,11 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 			delete item;
 		}
 		int row = 0;
-		static const char *titles[2] = {"Когда уходит в эфир", "Когда уходит из эфира"};
-		for (int ev = 0; ev < 2; ev++) {
+		static const char *titles[myobs::kTriggerEvents] = {"Когда уходит в эфир", "Когда уходит из эфира",
+								   "Когда видео закончилось"};
+		for (int ev = 0; ev < myobs::kTriggerEvents; ev++) {
+			if (ev == (int)myobs::TriggerEvent::VideoEnded && !media && lists[ev].empty())
+				continue; /* only clips end */
 			auto *title = new QLabel(QString("<b>%1</b>").arg(QString::fromUtf8(titles[ev])), host);
 			grid->addWidget(title, row, 0, 1, 4);
 			auto *add = new QPushButton("+ Действие", host);
@@ -146,6 +154,7 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 				kind->addItem("Перейти в эфир", (int)A::Kind::GoOnAir);
 				kind->addItem("Экран: показать", (int)A::Kind::ShowScreen);
 				kind->addItem("Оверлей", (int)A::Kind::Overlay);
+				kind->addItem("Запись", (int)A::Kind::Record);
 				kind->setCurrentIndex(kind->findData((int)a->kind));
 				auto *target = new QComboBox(host);
 				target->addItem("этот вход", -1);
@@ -220,6 +229,17 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 							 [a, channel]() { a->overlayChannel = channel->currentData().toInt(); });
 					QObject::connect(op, &QComboBox::currentIndexChanged, &d,
 							 [a, op]() { a->overlayShow = op->currentData().toBool(); });
+				} else if (a->kind == A::Kind::Record) {
+					auto *op = new QComboBox(host);
+					op->addItem("запись эфира: старт", (int)A::RecordOp::ProgramStart);
+					op->addItem("запись эфира: стоп", (int)A::RecordOp::ProgramStop);
+					op->addItem("отдельная запись цели: старт", (int)A::RecordOp::InputStart);
+					op->addItem("отдельная запись цели: стоп", (int)A::RecordOp::InputStop);
+					op->setCurrentIndex(std::max(0, op->findData((int)a->recordOp)));
+					op->setToolTip("Запись эфира (кнопка «● Запись») или отдельная запись входа из «Цель» (● REC на плитке)");
+					grid->addWidget(op, row, 2, 1, 2);
+					QObject::connect(op, &QComboBox::currentIndexChanged, &d,
+							 [a, op]() { a->recordOp = (A::RecordOp)op->currentData().toInt(); });
 				} else {
 					auto *screen = new QComboBox(host);
 					for (auto &[id, name] : screens)
@@ -267,7 +287,7 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 	if (d.exec() != QDialog::Accepted)
 		return false;
 	triggers.clear();
-	for (int ev = 0; ev < 2; ev++)
+	for (int ev = 0; ev < myobs::kTriggerEvents; ev++)
 		if (!lists[ev].empty())
 			triggers.push_back({(myobs::TriggerEvent)ev, lists[ev]});
 	return true;

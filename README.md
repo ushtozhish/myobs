@@ -1,94 +1,294 @@
 # MyOBS
 
-**English** · [Русский](README.ru.md)
+**Русский** · [English](README.en.md)
 
-<a href="#️-support-the-dev"><img src="docs/support/badge-en.svg" height="30" alt="❤ Support the dev"></a>
+<a href="#️-поддержи-по-братски"><img src="docs/support/badge-ru.svg" height="30" alt="❤ Поддержи по-братски"></a>
 
-**A live production switcher for Windows: vMix-style switching, broadcast-hardware reliability.**
+**Программа для прямых эфиров под Windows: переключение как в vMix, надёжность как у эфирного железа.**
 
-> Status: **in development** (stage 1 of 5). The images below are **interface concepts**, not
-> screenshots of the finished program. Builds appear under Actions / Releases.
+> Версия **0.9.0 (бета)**. Всё, что описано ниже, работает целиком и проверяется автотестами при
+> каждой сборке. Сейчас программа проходит проверку на живом эфирном оборудовании.
+> Скачать: [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
 
-![Vertical 9:16 project](docs/concept/vertical.png)
+## Что такое MyOBS
 
-**MyOBS** is an open-source live production switcher for Windows in the spirit of vMix, built on the
-OBS engine (libobs) used as a library. The interface, switcher, clip playback, audio and triggers are
-its own.
+MyOBS — отдельная программа для живого эфира с несколькими камерами, клипами, звонками, титрами и
+LED-экранами. Внутри работает движок OBS (libobs) как библиотека. Интерфейс OBS Studio не
+используется: переключатель, плитки, микшер, триггеры, наложения, запись и стрим — свои.
 
-**Why.** OBS is great for a single streamer, but a multi-camera show with clips, calls and LED screens
-runs into its design. We measured it: on every take of a regular video clip OBS puts a blank frame on
-air. MyOBS is built differently:
+- **Эфир важнее всего.** Миниатюры, мультивью и экраны рисуются тем, что осталось от кадра.
+- **Переключение по такту.** CUT и FADE срабатывают на границе кадра. Клик во время перехода не
+  теряется: он встаёт в очередь (выполняется последний).
+- **Клипы как в монтажке.** Кадр выдаётся по номеру, пустых и чужих кадров не бывает. Звук без щелчков.
+- **Рендер только на дискретной видеокарте**, даже если монитор подключён к встроенной.
 
-- **The program output comes first.** Thumbnails, multiview and screens get whatever is left of the frame budget.
-- **Clips like in an editor.** On every output tick a clip hands over the frame *by number* from a
-  pre-decoded buffer, so a blank or foreign frame cannot happen. Pause means the number stops growing:
-  a clip resumes exactly where it left the air (vMix behaviour).
-- **Frame-accurate switching.** CUT, fade and Merge happen on a frame boundary; a click during a transition is queued, not lost.
-- **Standard working codec: H.264** (key frame every 10 frames, no B-frames) — instant seeking, NVIDIA hardware decoding, no third-party codecs.
-- **Audio on the same frame clock** as video, so it never drifts after pauses or seeks.
-- **Discrete GPU only** for rendering, even when the main monitor is on the integrated one.
+## Установка
 
-**Planned:** Preview/Program with CUT, Fade, Merge and stingers; inputs (clip, camera, DeckLink, NDI,
-image, browser, WebRTC calls, compositions — each input is a layered scene); vMix-style tiles with live
-thumbnails, audio meter/fader, overlay buttons and record; colour-coded tabs; audio buses Master/A/B,
-PFL, audio-follows-video, noise suppression, gate and echo cancellation for calls; 4 overlay channels;
-any source to any monitor or LED wall; vMix-style triggers; multistreaming (YouTube and Telegram via API,
-Instagram and TikTok by key) with a merged chat; crash-safe recorder; 16:9 or 9:16 projects; colour
-correction (lift/gamma/gain/offset, curves, LUT), keying, deinterlacing; hotkeys and OSC for every
-function; load monitor and input analytics; MyOBS Encoder — a separate background transcoder.
+1. Скачайте **MyOBS-Setup.zip** со страницы [test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
+2. Распакуйте и запустите **MyOBS-Setup.exe**. Нужны права администратора. Установщик сам ставит
+   Microsoft Visual C++ Runtime, если его нет.
+3. Ярлык появится в меню «Пуск» (по желанию и на рабочем столе). Файлы проектов `.myobs`
+   открываются двойным щелчком.
+4. Удаление: «Параметры» → «Приложения» → MyOBS.
 
-**Testing.** Every stage is gated by automatic tests: each test frame carries its own number, and every
-frame of the program output is checked for flashes, order and pauses.
+Без установки: **MyOBS-test-build.zip** — распаковать и запустить `bin/64bit/myobs.exe`.
 
-**Made with [Claude Code](https://claude.com/claude-code)** (Anthropic), model Claude Opus 5.5, medium
-reasoning effort. A human sets the goals, tests each stage on real broadcast hardware and makes the
-decisions; Claude writes the code, the tests and the CI.
+Требования: Windows 10 или 11 (64 бита), видеокарта с DirectX 11. Для записи и стрима на видеокарте
+NVIDIA используется NVENC, на AMD — AMF, на Intel — QSV, без них — x264 на процессоре.
 
-## Interface concept
+MyOBS запускается в одном экземпляре. Повторный запуск или двойной щелчок по файлу `.myobs`
+выводит уже открытое окно вперёд, а программа спрашивает, открыть ли этот проект.
 
-| | |
+## Первый проект
+
+**Файл → Новый проект…**: название, папка, формат **16:9** (горизонтальный) или **9:16**
+(вертикальный, для Reels, Shorts, TikTok), размер и частота кадров. Формат задаётся на весь проект.
+Программа перезапустится в новом формате. Галочка «Взять входы, звук и настройки из текущего
+проекта» копирует всё из открытого проекта.
+
+- Проект сохраняется сам через секунду после каждого изменения и при выходе.
+  **Ctrl+S** сохраняет сразу.
+- При запуске открывается последний проект. Папка по умолчанию: `Документы\MyOBS\Проекты`.
+- **Файл → Открыть проект… / Недавние проекты / Сохранить проект как… / Показать файл проекта**.
+- В файле проекта хранятся: формат, входы и их настройки, вкладки, звук (фейдеры, шины, AFV,
+  маршрутизация, устройства), микшер, триггеры, наложения, экраны, платформы стрима, настройки
+  записи и звонков (приглушение, возврат). **Ключей стрима в файле нет**: они хранятся только на
+  этом компьютере, поэтому файл проекта можно передавать другим.
+- Горячие клавиши, видеокарта, OSC и папки — настройки компьютера, они одинаковы для всех проектов.
+
+## Входы
+
+Кнопки над плитками: **+ Клип, + Картинка, + Цвет, + Камера, + DeckLink, + NDI, + Звонок, + Микрофон**.
+
+| Вход | Что это |
 |---|---|
-| ![Tile](docs/concept/tile.png) | ![Composition and Merge](docs/concept/compose.png) |
-| Input tile | Compositions and the Merge transition |
-| ![Triggers](docs/concept/triggers.png) | ![Streams](docs/concept/streams.png) |
-| Triggers | Multistreaming |
+| Клип | Видеофайл (MP4, MOV, MKV, MXF и другие). Свойства: «Повтор» и поведение вне эфира: пауза и продолжение с того же кадра, с начала при выходе в эфир или не останавливать |
+| Картинка | PNG, JPG и другие, прозрачность сохраняется (титры, логотипы) |
+| Цвет | Сплошной цвет в размер проекта |
+| Камера | Камера или карта захвата (DirectShow) |
+| DeckLink | Карты Blackmagic. Нужен драйвер Blackmagic Desktop Video |
+| NDI | Источник NDI в сети |
+| Микрофон | Микрофон или линейный вход звуковой карты, только звук |
+| Звонок | Гость по ссылке из браузера или телефона (VDO.Ninja), см. «Звонки» |
 
-![Input settings](docs/concept/input.png)
+**Плитка входа:**
+- клик по **картинке** — сразу в эфир (CUT). С «Защитой эфира» (меню плитки) — только двойной клик;
+- клик по **названию** (полоса снизу) — в Preview;
+- **правая кнопка** — меню: свойства, переименовать, триггеры, отдельная запись, оверлей, вкладка,
+  для звонков — ссылка, приглушение, возврат; удалить;
+- под картинкой: **1–4** — показать вход в канале наложения, **● REC** — записывать этот вход
+  отдельно, **⚡** — триггеры входа (горит, если они есть);
+- у входов со звуком: уровень, фейдер, кнопки шин **M A B …**, **AFV** и **MUTE**.
+  «🔊 Звук на плитках» прячет или показывает звук на всех плитках.
+- Прозрачные части картинки (титр, логотип) показаны на миниатюре шахматкой.
+- Вход в эфире, в переходе или в оверлее удалить нельзя: сначала уберите его из эфира.
 
-## Roadmap
+**Вкладки** — «Все» и свои, с цветом (правая кнопка по вкладкам: новая, переименовать, цвет,
+удалить). Каждый вход — в одной вкладке или без вкладки.
 
-1. **Core** — engine on the discrete GPU, own Program/Preview, CI and automatic tests. *(in progress)*
-2. **Switcher and inputs** — frame-accurate CUT / Fade / Merge, Clip, camera, image, calls, tile UI.
-3. **Audio** — buses, PFL, tile faders, automatic A/V sync test.
-4. **Outputs** — multistreaming, recorder, screens and LED walls, overlays.
-5. **Triggers, OSC, analytics, MyOBS Encoder, installer.**
+## Переключение
 
-## Building
+- **CUT** — Preview в эфир сразу. **FADE** — наплывом, длительность в поле рядом (мс).
+- PREVIEW (оранжевая рамка) и PROGRAM (красная рамка); над мониторами — имя входа.
+- Плитка в эфире — красная, в Preview — оранжевая.
+- Пока идёт переход, рядом с кнопками видно «переход…» или «в очереди: N».
 
-Built automatically on GitHub (**Actions** tab): the OBS engine is built once and cached, then the
-program and the automatic tests. The ready program folder is the `myobs-windows` artifact of each run.
+## Микшер
 
-Locally on Windows (Visual Studio 2026, CMake 3.28+):
+Кнопка **«Микшер»** открывает панель справа, **📌** закрепляет её (тогда мониторы и плитки
+сужаются), без закрепления панель лежит поверх окна и прячется по клику мимо неё.
+
+- Сверху — **Мастер** и шины **A, B** (через ⚙ — до 6 шин: M, A–E). У каждой: индикатор, большой
+  фейдер, MUTE и назначение: «стрим и запись», звуковое устройство, звонок или все звонки.
+- Каналы входов: индикатор, фейдер, **MUTE**, **PFL** (прослушка до фейдера на устройстве прослушки),
+  кнопки шин, **AFV** (звук только пока вход в эфире, на FADE — плавно).
+- Фильтры: Все / Активные / Камеры / Мики / Звонки / Медиа. При 18 и больше каналах полосы становятся узкими.
+- Фейдер: тянуть за любое место полосы, колесо мыши, **двойной клик = 0 дБ**, **Ctrl + перетаскивание**
+  — точно. Значение в дБ видно под фейдером. Автоматические движения (триггеры, приглушение) видны на фейдерах.
+- Новый вход идёт только в Мастер (шина M), остальные шины включаются вручную.
+- Устройство прослушки PFL: **Файл → Настройки → Звук**.
+- ⚙ → «Маршрутизация и устройства…»: матрица входы и шины → устройства, задержка каждого
+  устройства (выравнивание звука в зале с экранами). Новые устройства появляются сами.
+
+## Триггеры
+
+У каждого входа: правая кнопка → «Триггеры…» или **⚡** на плитке.
+
+- События: **уходит в эфир**, **уходит из эфира**, у клипов ещё **видео закончилось**
+  (у клипа с повтором конца нет).
+- Действия: **громкость** любого входа за N секунд (уровень в дБ, «выкл» или «как было», можно
+  «из тишины»); **перейти в эфир** (CUT или FADE); **экран: показать** вход на мониторе или LED;
+  **оверлей** (показать вход в канале или убрать канал); **запись** (эфира или отдельная запись
+  входа: старт / стоп). У каждого действия своя задержка «через N с».
+- Триггеры не двигают фейдер оператора: «как было» возвращает звук ровно к фейдеру.
+- Пример «обед»: заставка уходит в эфир → её звук плавно поднимается, камера студии и микрофон
+  уходят в ноль, LED показывает заставку; при возврате студии всё восстанавливается.
+
+## Звонки (гость по ссылке)
+
+1. **+ Звонок** создаёт вход с готовой ссылкой для гостя. Кнопка «Скопировать» в окне свойств или
+   правая кнопка по плитке → «Скопировать ссылку для гостя».
+2. Отправьте ссылку гостю. Он открывает её в браузере телефона или компьютера и разрешает камеру
+   и микрофон. Приложение ставить не нужно.
+3. Гость появляется во входе. Состояние видно на плитке: «ждём гостя», «гость на связи».
+
+- **Приглушение зала** (правая кнопка → «Приглушение зала, когда гость говорит…»): когда гость
+  говорит, выбранные входы и шины тише на заданное число дБ; порог, атака, удержание, отпускание.
+- **Возврат гостю** (правая кнопка → «Возврат гостю (звук и картинка)…»): гость слышит эфир без
+  самого себя (mix-minus) с выбранной шины, по желанию видит картинку эфира.
+- Нужен интернет. Связь идёт через сервер VDO.Ninja, картинка и звук — напрямую между компьютерами.
+
+## Наложения (оверлеи)
+
+4 канала поверх эфира, как в vMix. Строка **«Оверлеи»** рядом с CUT / FADE: «1 · Титр» — клик
+показывает или убирает содержимое канала. Правая кнопка — какой вход в канале, переход
+CUT / FADE / SLIDE и его длительность. Вход ставится в канал кнопками **1–4** под картинкой
+плитки (ещё раз — убрать). Канал в эфире горит красным.
+
+## Экраны и мультивью
+
+- **«Экраны»**: вывод на любой монитор или LED во весь экран: Program, Program без наложений,
+  Preview, мультивью или любой вход. **Esc** выключает все экраны. Экраны управляются и триггерами.
+- **«Мультивью»** (внизу справа): Program, Preview и все входы с подписями и рамками эфира в отдельном
+  окне; двойной клик — во весь экран, Esc — обратно. На отдельный монитор: «Экраны» → «Мультивью».
+- **«Аналитика»**: нагрузка, рендер, запись, каждая платформа стрима, кадры каждого входа. Кнопка
+  «Копировать» берёт всю таблицу текстом.
+- Строка нагрузки сверху: процессор, видеокарта, кодер, рендер кадра и пропуски. Красная — есть
+  перегрузка.
+
+## Запись
+
+- **● Запись** — запись эфира. После «стоп» кнопка показывает «● Сохраняется…», пока файл
+  дописывается. Эфир при этом не замирает.
+- Правая кнопка по «● Запись»: дорожки звука (Мастер, шина A, шина B), папка записей, открыть папку.
+- **Файл → Настройки → Запись**: папка (по умолчанию `Видео\MyOBS`), имя файла, контейнер
+  (MKV рекомендуется: файл читается даже после сбоя; MP4, MOV), кодер NVENC / AMF / QSV / x264,
+  CBR / VBR / CQP, битрейт, ключевой кадр, пресет, звук AAC.
+- **● REC** на плитке — отдельная запись входа (его картинка и его звук до AFV) в ту же папку,
+  с теми же настройками кодера.
+
+## Стрим
+
+**«Стрим»** открывает окно платформ: добавить платформу, адрес сервера и ключ, «Начать все» /
+«Остановить все» и Старт / Стоп у каждой. **● Эфир** в главном окне включает все платформы.
+Картинка кодируется один раз и уходит на все платформы. Каждая платформа переподключается сама,
+в окне видно состояние, битрейт, потери кадров и перегрузку.
+
+Где взять адрес и ключ:
+
+| Платформа | Где |
+|---|---|
+| YouTube | YouTube Studio → «Создать» → «Начать трансляцию» → «Ключ трансляции». Адрес RTMPS уже вписан |
+| Telegram | Канал или группа → «Трансляция» → «Начать с помощью…» → «URL сервера» и «Ключ трансляции» |
+| Instagram | Instagram на компьютере: «Создать» → «Прямой эфир» → «URL трансляции» и «Ключ трансляции» (ключ на один эфир) |
+| TikTok | TikTok LIVE Center / LIVE Studio: «Server URL» и «Stream Key» (ключ есть не у всех аккаунтов) |
+| Свой сервер | RTMP, RTMPS или SRT (`srt://хост:порт`, поле «Ключ» — streamid) |
+
+Ещё в списке: Facebook, VK Видео, Twitch. Ключи хранятся только на этом компьютере.
+
+## Горячие клавиши
+
+Меняются в **Файл → Горячие клавиши…**. Действуют, когда активно главное окно и курсор не в поле
+ввода. Кнопки главного окна не забирают клавиатуру: Пробел всегда CUT.
+
+| Клавиша | Действие |
+|---|---|
+| Пробел | CUT — Preview в эфир |
+| Enter | FADE — Preview в эфир переходом |
+| Ctrl+R | Запись старт / стоп |
+| — (задаётся) | Стрим старт / стоп (все платформы) |
+| Esc | Выключить все экраны |
+| 1 … 9 | Вход 1…9 в Preview |
+| Ctrl+1 … Ctrl+9 | Вход 1…9 сразу в эфир (CUT) |
+| Ctrl+S | Сохранить проект |
+
+## Управление по сети (OSC)
+
+**Файл → Настройки → Управление**: «Принимать команды OSC по сети (UDP)», порт (по умолчанию 8000),
+обратная отправка состояния (tally: `/myobs/tally/program n`, `/myobs/tally/preview n`,
+`/myobs/record/state 1|0`). Там же поле «Проверить команду» и полный список.
+
+Адрес команды: `/myobs/` + имя, например `/myobs/fade 1500`. Вход — номер с 1 или имя в кавычках.
+Кнопки, горячие клавиши, триггеры и OSC вызывают одни и те же команды.
+
+| Команда | Аргументы | Что делает |
+|---|---|---|
+| `cut` | | CUT: Preview в эфир |
+| `fade` | `[мс]` | FADE (без числа — длительность из окна) |
+| `preview` | `<вход>` | Вход в Preview |
+| `program` | `<вход>` | Вход сразу в эфир (CUT) |
+| `program/fade` | `<вход> [мс]` | Вход в эфир переходом FADE |
+| `record/start`, `record/stop`, `record/toggle` | | Запись эфира |
+| `record/input` | `<вход> [1\|0]` | Отдельная запись входа |
+| `stream/start`, `stream/stop` | `[платформа]` | Стрим: все платформы или одна |
+| `stream/toggle` | | Стрим старт / стоп |
+| `overlay` | `<канал 1–4> show\|hide\|toggle [вход]`, `input <вход>`, `transition cut\|fade\|slide [мс]` | Наложения |
+| `screen` | `<экран> off\|program\|clean\|preview\|<вход>` | Что показывает экран (номер с 1) |
+| `screens/off` | | Выключить все экраны |
+| `volume` | `<вход> <дБ> [за с]` | Громкость входа, плавно за N секунд |
+| `mute` | `<вход> [1\|0]` | Звук входа выкл / вкл |
+| `bus` | `<M\|A\|B…> <дБ> [за с]` | Громкость шины |
+| `bus/mute` | `<M\|A\|B…> [1\|0]` | Шина выкл / вкл |
+| `route` | `<вход> <M\|A\|B…> [1\|0]` | Звук входа на шину / с шины |
+| `afv` | `<вход> [1\|0]` | AFV входа |
+| `pfl` | `<вход> [1\|0]` | PFL входа |
+| `pfl/off` | | Выключить все PFL |
+| `trigger` | `<вход> onair\|offair\|ended` | Запустить триггеры входа (в эфир / из эфира / конец видео) |
+| `tab` | `<вкладка>` | Открыть вкладку входов (0 — «Все») |
+| `mixer` | `[1\|0]` | Панель микшера |
+| `multiview` | `[1\|0]` | Окно мультивью |
+
+Примеры: `program 3`, `volume "Микрофон 1" -6 2`, `bus A -10`, `overlay 1 toggle 5`, `route 2 A 1`.
+
+## Логи
+
+Каждый запуск пишет свой лог в `%LOCALAPPDATA%\MyOBS\logs` (например
+`C:\Users\<имя>\AppData\Local\MyOBS\logs`). Открыть: **Справка → Открыть папку логов**.
+Версия и коммит сборки — в **Справка → О программе** и в первой строке лога.
+При любой проблеме приложите лог этого запуска.
+
+## Известные ограничения бета-версии
+
+- Пока нет перехода Merge, стингеров, входа «Браузер», композиций, цветокоррекции и кеинга,
+  общего чата платформ и программы MyOBS Encoder.
+- Звонкам нужен интернет и публичный сервер VDO.Ninja. Если сеть гостя закрывает прямое
+  соединение, связь может не установиться.
+- Ключ Instagram действует на один эфир, ключ TikTok есть не у всех аккаунтов.
+- Формат проекта (размер, частота, 16:9 / 9:16) меняется только перезапуском, программа делает его сама.
+- Сборка проверяется автотестами на виртуальной машине без видеокарты (рендер программный).
+  NVENC, DeckLink, NDI и настоящие камеры проверяются на живом оборудовании.
+
+## Сборка из исходников
+
+Собирается автоматически на GitHub (вкладка **Actions**): движок OBS собирается один раз и кэшируется,
+затем программа, автотесты, установщик и его проверка (тихая установка, запуск, удаление).
+Локально на Windows (Visual Studio 2026, CMake 3.28+):
 
 ```
 pwsh ci/build-engine.ps1
 pwsh ci/build-app.ps1
 pwsh ci/run-tests.ps1
+pwsh ci/build-installer.ps1
 ```
 
-## ❤️ Support the dev
+## Как делается
 
-<a href="https://ushtozhish.github.io/support/"><img src="docs/support/support-en.svg" width="880" alt="Support the dev — Kaspi, page with a copy button"></a>
+Программа пишется с помощью **[Claude Code](https://claude.com/claude-code)** — ИИ-агента Anthropic
+для разработки, модель **Claude Opus 5.5**. Человек ставит задачи, проверяет этапы на живом
+оборудовании и принимает решения; код, тесты и автосборку пишет Claude.
+
+## ❤️ Поддержи по-братски
+
+<a href="https://ushtozhish.github.io/support/"><img src="docs/support/support-ru.svg" width="880" alt="Поддержи по-братски — Kaspi, страница поддержки"></a>
 
 > [!TIP]
-> Free and open source. If it helped you, chip in what you like — a voluntary gift, nothing in return, the tool stays free for everyone.
+> Программа бесплатная и с открытым кодом. Если помогла — закинь сколько не жалко. Это добровольный и безвозмездный подарок, взамен ничего не даётся, программа остаётся бесплатной для всех.
 >
-> - 🇰🇿 **Kaspi:** `4400 4303 6234 6964` (Artem V. — check the name before sending)
-> - 📱 **Page with a copy button:** https://ushtozhish.github.io/support/
->
-> 🇷🇺 **Поддержи по-братски:** Kaspi `4400 4303 6234 6964` (проверь имя: Артём В.). Добровольно и безвозмездно. · 🇰🇿 **Бауырша қолда:** [қолдау беті](https://ushtozhish.github.io/support/)
+> - 🇰🇿 **Kaspi:** `4400 4303 6234 6964` (проверь имя перед переводом: Артём В.)
+> - 📱 **Страница с кнопкой «Скопировать номер»:** https://ushtozhish.github.io/support/
 
-## License
+## Лицензия
 
-GPL-2.0-or-later for the MyOBS code; the calls module (obs-vdoninja, GPL-3.0) makes the distributed program GPL-3.0. Engine: [OBS Studio](https://github.com/obsproject/obs-studio) (libobs) — thanks to
-its authors. Not affiliated with or endorsed by the OBS Project.
+GPL-2.0-or-later для кода MyOBS; модуль звонков (obs-vdoninja, GPL-3.0) делает распространяемую программу GPL-3.0. Движок — [OBS Studio](https://github.com/obsproject/obs-studio) (libobs),
+спасибо его авторам. Проект не связан с OBS Project и не одобрен им.
+*Not affiliated with or endorsed by the OBS Project.*
