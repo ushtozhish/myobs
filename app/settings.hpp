@@ -844,7 +844,7 @@ inline void AboutDialog(QWidget *parent)
 	text->setTextFormat(Qt::RichText);
 	text->setOpenExternalLinks(true);
 	text->setTextInteractionFlags(Qt::TextBrowserInteraction);
-	text->setText(QString("<p><b>MyOBS</b> %1 — программа для прямого эфира на движке OBS (libobs %2).</p>"
+	text->setText(QString("<p><b>MyOBS</b> %1 (бета) — программа для прямого эфира на движке OBS (libobs %2).</p>"
 			      "<p>Сборка: %3%4</p>"
 			      "<p>Исходный код: <a href=\"%5\">%5</a></p>"
 			      "<p>Журналы (логи): <a href=\"%6\">%7</a></p>")

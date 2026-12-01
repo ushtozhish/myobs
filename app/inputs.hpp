@@ -31,6 +31,7 @@
 
 #include <QDateTime>
 #include <QSignalBlocker>
+#include <QThread>
 #include <QDir>
 #include <QDesktopServices>
 #include <QStandardPaths>
@@ -118,6 +119,7 @@ public:
 		setObjectName("tile");
 		setCursor(Qt::PointingHandCursor);
 		vertical_ = Vertical();
+		busCount_ = audioui::BusCount();
 		setFixedWidth(vertical_ ? kVTileW : kTileW);
 		setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 		if (vertical_) {
@@ -150,21 +152,14 @@ public:
 			fader_ = new audioui::FaderWidget(Qt::Horizontal, audioui::FaderWidget::Size::Compact, sound_);
 			col->addWidget(fader_);
 			auto *row = new QHBoxLayout();
-			row->setSpacing(4);
-			static const char *busNames[3] = {"M", "A", "B"};
-			static const char *busTips[3] = {"Шина «Мастер-стрим»: стрим и запись эфира", "Шина A", "Шина B"};
-			for (int b = 0; b < 3; b++) {
-				cubes_[b] = new QPushButton(busNames[b], sound_);
-				cubes_[b]->setObjectName("cube");
-				cubes_[b]->setCheckable(true);
-				cubes_[b]->setFixedSize(22, 20);
-				cubes_[b]->setToolTip(busTips[b]);
-				row->addWidget(cubes_[b]);
-			}
+			/* every bus the operator uses (3..6): compact when there are more than three */
+			const bool compact = busCount_ > 3;
+			row->setSpacing(compact ? 2 : 4);
+			BusButtons(row, compact ? 18 : 22);
 			afv_ = new QPushButton("AFV", sound_);
 			afv_->setObjectName("afv");
 			afv_->setCheckable(true);
-			afv_->setFixedSize(36, 20);
+			afv_->setFixedSize(compact ? 32 : 36, 20);
 			afv_->setToolTip("Звук следует за картинкой: звучит, только пока вход в эфире; на FADE — плавно");
 			row->addWidget(afv_);
 			row->addStretch(1);
@@ -172,7 +167,7 @@ public:
 			mute_->setObjectName("tileMute");
 			mute_->setCheckable(true);
 			mute_->setFixedHeight(20);
-			mute_->setMinimumWidth(mute_->fontMetrics().horizontalAdvance("MUTE") + 14);
+			mute_->setMinimumWidth(mute_->fontMetrics().horizontalAdvance("MUTE") + (compact ? 8 : 14));
 			mute_->setToolTip("Выключить звук входа (то же, что MUTE в микшере)");
 			row->addWidget(mute_);
 			col->addLayout(row);
@@ -199,12 +194,18 @@ public:
 		overlaysui::SetFlag(ov_[ch], "content", content && !onAir);
 		overlaysui::SetFlag(ov_[ch], "onair", content && onAir);
 	}
-	void SetRecording(bool on, const QString &time)
+	/* saving: the recording was stopped, its file is being finished (the button waits) */
+	void SetRecording(bool on, const QString &time, bool saving = false)
 	{
 		overlaysui::SetFlag(rec_, "rec", on);
-		const QString text = on ? QString::fromUtf8("● ") + time : QString::fromUtf8("● REC");
-		if (rec_->text() != text)
+		overlaysui::SetFlag(rec_, "saving", saving && !on);
+		const QString text = on ? QString::fromUtf8("● ") + time : saving ? QString::fromUtf8("сохраняется…") : QString::fromUtf8("● REC");
+		if (rec_->text() != text) {
 			rec_->setText(text);
+			rec_->setToolTip(saving && !on ? QString("Файл отдельной записи дописывается и закрывается — подождите секунду")
+						       : recTip_);
+		}
+		rec_->setEnabled(on || !saving);
 	}
 	void SetHasTriggers(bool has) { overlaysui::SetFlag(trig_, "has", has); }
 
@@ -248,7 +249,8 @@ public:
 	QWidget *Thumb() const { return thumb_; }
 	obs_source_t *Scene() const { return scene_; }
 	audioui::FaderWidget *Fader() const { return fader_; }
-	QPushButton *Cube(int bus) const { return cubes_[bus]; }
+	QPushButton *Cube(int bus) const { return bus >= 0 && bus < myobs::kMaxBuses ? cubes_[bus] : nullptr; }
+	int BusCount() const { return busCount_; }
 	QPushButton *Afv() const { return afv_; }
 	QPushButton *Mute() const { return mute_; }
 	audioui::StereoMeter *Meter() const { return meter_; }
@@ -312,6 +314,20 @@ protected:
 	}
 
 private:
+	/* the bus buttons M, A, B, ... (as many as the mixer uses) */
+	void BusButtons(QHBoxLayout *row, int w)
+	{
+		for (int b = 0; b < busCount_; b++) {
+			cubes_[b] = new QPushButton(audioui::BusLetter(b), sound_);
+			cubes_[b]->setObjectName("cube");
+			cubes_[b]->setCheckable(true);
+			cubes_[b]->setFixedSize(w, 20);
+			cubes_[b]->setToolTip(b == 0 ? QString("Шина M «Мастер-стрим»: стрим и запись эфира")
+						     : QString("Шина %1").arg(audioui::BusLetter(b)));
+			row->addWidget(cubes_[b]);
+		}
+	}
+
 	/* under the picture: overlays 1-4, own recording, triggers (9:16: recording on a line of its own) */
 	QLayout *ToolsRow(bool vertical)
 	{
@@ -320,7 +336,7 @@ private:
 		for (int ch = 0; ch < 4; ch++) {
 			ov_[ch] = new QPushButton(QString::number(ch + 1), this);
 			ov_[ch]->setObjectName("tileOv");
-			ov_[ch]->setFixedSize(22, 20);
+			ov_[ch]->setFixedSize(21, 20);
 			ov_[ch]->setToolTip(QString("Оверлей %1: показать этот вход поверх эфира; ещё раз — убрать.\n"
 						    "Переход и длительность — правой кнопкой на «%1 · …» в строке «Оверлеи».")
 						    .arg(ch + 1));
@@ -339,9 +355,13 @@ private:
 		rec_ = new QPushButton(QString::fromUtf8("● REC"), this);
 		rec_->setObjectName("tileRec");
 		rec_->setFixedHeight(20);
-		rec_->setMinimumWidth(rec_->fontMetrics().horizontalAdvance("● 00:00:00") + 10);
-		rec_->setToolTip("Отдельная запись этого входа (картинка и его звук) в папку записей.\n"
-				 "Кодек и битрейт — как у записи эфира (Файл → Настройки → Запись).");
+		rec_->ensurePolished(); /* the style sheet's font (10 px bold) */
+		rec_->setMinimumWidth(std::max(rec_->fontMetrics().horizontalAdvance(QString::fromUtf8("● 00:00:00")),
+					       rec_->fontMetrics().horizontalAdvance(QString::fromUtf8("сохраняется…"))) +
+				      8);
+		recTip_ = "Отдельная запись этого входа (картинка и его звук) в папку записей.\n"
+			  "Кодек и битрейт — как у записи эфира (Файл → Настройки → Запись).";
+		rec_->setToolTip(recTip_);
 		connect(rec_, &QPushButton::clicked, this, [this]() {
 			if (onRecord)
 				onRecord(index_);
@@ -402,19 +422,22 @@ private:
 		outer->addLayout(ToolsRow(true));
 		if (hasAudio) {
 			sound_ = new QWidget(this);
-			auto *row = new QHBoxLayout(sound_);
-			row->setContentsMargins(0, 0, 0, 0);
+			/* up to three buses: one line with AFV and MUTE; more: the bus buttons on a line of their own */
+			auto *lines = new QVBoxLayout(sound_);
+			lines->setContentsMargins(0, 0, 0, 0);
+			lines->setSpacing(3);
+			QHBoxLayout *row = new QHBoxLayout();
 			row->setSpacing(3);
-			static const char *busNames[3] = {"M", "A", "B"};
-			static const char *busTips[3] = {"Шина «Мастер-стрим»: стрим и запись эфира", "Шина A", "Шина B"};
-			for (int b = 0; b < 3; b++) {
-				cubes_[b] = new QPushButton(busNames[b], sound_);
-				cubes_[b]->setObjectName("cube");
-				cubes_[b]->setCheckable(true);
-				cubes_[b]->setFixedSize(20, 20);
-				cubes_[b]->setToolTip(busTips[b]);
-				row->addWidget(cubes_[b]);
+			if (busCount_ > 3) {
+				auto *busLine = new QHBoxLayout();
+				busLine->setSpacing(2);
+				BusButtons(busLine, 20);
+				busLine->addStretch(1);
+				lines->addLayout(busLine);
+			} else {
+				BusButtons(row, 20);
 			}
+			lines->addLayout(row);
 			afv_ = new QPushButton("AFV", sound_);
 			afv_->setObjectName("afv");
 			afv_->setCheckable(true);
@@ -450,11 +473,13 @@ private:
 	QLabel *name_ = nullptr;
 	QWidget *sound_ = nullptr;
 	audioui::FaderWidget *fader_ = nullptr;
-	QPushButton *cubes_[3] = {nullptr, nullptr, nullptr};
+	QPushButton *cubes_[myobs::kMaxBuses] = {};
+	int busCount_ = 3;
 	QPushButton *afv_ = nullptr;
 	QPushButton *mute_ = nullptr;
 	QPushButton *ov_[4] = {};
 	QPushButton *rec_ = nullptr;
+	QString recTip_;
 	QPushButton *trig_ = nullptr;
 	audioui::StereoMeter *meter_ = nullptr;
 	QColor tabColor_;
@@ -578,6 +603,11 @@ public:
 		fadeMs_->setSuffix(" мс");
 		fadeMs_->setValue(proj::Store().value("switcher/fadeMs", 500).toInt());
 		connect(fadeMs_, &QSpinBox::valueChanged, this, [](int v) { proj::Store().setValue("switcher/fadeMs", v); });
+		/* Enter in the field gives the keys back to the switcher (Space = CUT, Enter = FADE) */
+		connect(fadeMs_, &QSpinBox::editingFinished, this, [this]() {
+			if (fadeMs_->hasFocus() && window())
+				window()->setFocus(Qt::OtherFocusReason);
+		});
 		/* through the command bus, like hot keys and OSC (commands.hpp) */
 		connect(cut, &QPushButton::clicked, this, []() { myobs::Commands().Run("cut"); });
 		connect(fade, &QPushButton::clicked, this, [this]() { myobs::Commands().Run("fade", {fadeMs_->value()}); });
@@ -679,6 +709,9 @@ public:
 		auto *scroll = new QScrollArea(this);
 		scroll->setWidgetResizable(true);
 		scroll->setFrameShape(QFrame::NoFrame);
+		/* a window of its own: the tile pictures (native displays) are clipped to the tiles area by
+		 * Windows itself, a tile scrolled half out never draws over the buttons below */
+		scroll->viewport()->setAttribute(Qt::WA_NativeWindow);
 		host_ = new QWidget(scroll);
 		host_->setObjectName("tilesHost");
 		grid_ = new QGridLayout(host_);
@@ -711,8 +744,17 @@ public:
 	~InputsPanel() override
 	{
 		sw_->SetScreenHandler(nullptr);
+		/* closing during a show: every file is finished before the engine goes (this waits) */
 		inputRec_.clear(); /* per-input recordings: files closed */
-		recorder_.Stop();
+		recorder_->Stop();
+		for (QThread *t : stoppers_) { /* recordings stopped a moment ago: their files finish */
+			t->wait();
+			delete t; /* its connection (holding the recorder) goes with it */
+		}
+		stoppers_.clear();
+		/* calls: return feeds stop, their sinks leave the router while both still exist */
+		for (Input &in : inputs_)
+			myobs::Calls::Get().Detach(in.source);
 		screens_.reset();
 		for (InputTile *t : tiles_)
 			delete t;
@@ -746,7 +788,8 @@ public:
 			{
 				auto it = inputRec_.find(in.source.Get());
 				const bool rec = it != inputRec_.end() && it->second.rec->Active();
-				tile->SetRecording(rec, rec ? Clock((nowMs - it->second.start) / 1000) : QString());
+				tile->SetRecording(rec, rec ? Clock((nowMs - it->second.start) / 1000) : QString(),
+						   savingInputs_.count(in.source.Get()) != 0);
 			}
 			tile->SetHasTriggers(!sw_->Triggers(i).empty());
 			if (!tile->Meter() || !in.audio)
@@ -762,7 +805,7 @@ public:
 			tile->Fader()->SetDb(audioui::DbFromLin(obs_source_get_volume(in.source)));
 			tile->Fader()->SetAutoGain(gain);
 			tile->Fader()->SetAccent(muted ? QColor("#e0312b") : QColor());
-			for (int b = 0; b < 3; b++)
+			for (int b = 0; b < tile->BusCount(); b++)
 				if (tile->Cube(b)->isChecked() != (((in.routes >> b) & 1u) != 0)) {
 					const QSignalBlocker block(tile->Cube(b));
 					tile->Cube(b)->setChecked((in.routes >> b) & 1u);
@@ -772,8 +815,12 @@ public:
 				tile->Afv()->setChecked(in.afv);
 			}
 		}
-		if (recorder_.Active())
+		if (recorder_->Active())
 			recordBtn_->setText(QString::fromUtf8("● ") + Clock((nowMs - recordStart_) / 1000));
+		else if (savingProgram_ > 0)
+			recordBtn_->setText(QString::fromUtf8("● Сохраняется…"));
+		else if (recordBtn_->text() != QString::fromUtf8("● Запись"))
+			recordBtn_->setText(QString::fromUtf8("● Запись"));
 		const size_t pending = sw_->PendingRequests();
 		status_->setText(sw_->Transitioning() ? "переход…" : pending ? QString("в очереди: %1").arg(pending) : "");
 	}
@@ -800,7 +847,7 @@ public:
 			return false;
 		obs_source_t *src = inputs_[i].source;
 		if (!on) {
-			inputRec_.erase(src); /* stops and closes the file */
+			StopInputRecording(src);
 			Refresh();
 			return true;
 		}
@@ -816,7 +863,7 @@ public:
 		for (int n = 2; QFileInfo::exists(path); n++)
 			path = base + QString("_%1.").arg(n) + fi.suffix();
 		rs.path = QDir::toNativeSeparators(path).toStdString();
-		auto rec = std::make_unique<myobs::InputRecorder>(sw_->Audio());
+		auto rec = std::make_shared<myobs::InputRecorder>(sw_->Audio());
 		if (!rec->Start(sw_->InputScene(i), src, rs)) {
 			QMessageBox::warning(this, "MyOBS", QString("Запись входа «%1» не началась: %2")
 								    .arg(inputs_[i].name, QString::fromStdString(rec->Error())));
@@ -835,11 +882,18 @@ public:
 
 	/* menu and hot keys (settings.hpp) */
 	void ToggleRecording() { recordBtn_->toggle(); }
-	bool Recording() const { return recorder_.Active(); }
+	bool Recording() const { return recorder_->Active(); }
+	/* a stopped recording whose file is still being finished (in the background) */
+	bool RecordingSaving() const { return savingProgram_ > 0 || !savingInputs_.empty(); }
+	/* the mixer's number of buses changed: the tiles get their bus buttons anew */
+	void BusesChanged()
+	{
+		QMetaObject::invokeMethod(this, [this]() { RebuildTiles(); }, Qt::QueuedConnection);
+	}
 	void ScreensOff() { screens_->AllOff(); }
 	ScreenOutputs *Screens() { return screens_.get(); }
 	/* «Аналитика»: the recorder and the type of an input («Камера», «Клип», ...) */
-	const myobs::Recorder &RecorderState() const { return recorder_; }
+	const myobs::Recorder &RecorderState() const { return *recorder_; }
 	QString InputType(int i) const { return i >= 0 && i < (int)inputs_.size() ? inputs_[i].type : QString(); }
 	/* the project file takes the latest state (fader positions, ...) before it is saved */
 	void SaveState()
@@ -895,6 +949,11 @@ public:
 		if (i >= 0 && i < (int)inputs_.size())
 			SetRoute(i, bus, on);
 	}
+	bool InputRoute(int i, int bus) const
+	{
+		return i >= 0 && i < (int)inputs_.size() && bus >= 0 && bus < myobs::kMaxBuses && ((inputs_[i].routes >> bus) & 1u);
+	}
+	bool InputAfv(int i) const { return i >= 0 && i < (int)inputs_.size() && inputs_[i].afv; }
 	void SetInputAfv(int i, bool on)
 	{
 		if (i < 0 || i >= (int)inputs_.size())
@@ -1218,7 +1277,7 @@ private:
 			};
 			if (in.audio) {
 				t->Fader()->SetDb(audioui::DbFromLin(obs_source_get_volume(in.source)));
-				for (int b = 0; b < 3; b++) {
+				for (int b = 0; b < t->BusCount(); b++) {
 					t->Cube(b)->setChecked((in.routes >> b) & 1u);
 					connect(t->Cube(b), &QPushButton::toggled, this, [this, i, b](bool v) { SetRoute(i, b, v); });
 				}
@@ -1446,7 +1505,7 @@ private:
 						 "Вход сейчас в эфире, в переходе или в оверлее — его нельзя удалить.");
 			return;
 		}
-		inputRec_.erase(inputs_[index].source.Get()); /* its own recording ends */
+		StopInputRecording(inputs_[index].source.Get()); /* its own recording ends (file finished in the background) */
 		ClearTiles(); /* tiles use the input's audio and display: drop them first */
 		myobs::Calls::Get().Detach(inputs_[index].source); /* a call: its return feed and sink go too */
 		inputs_.erase(inputs_.begin() + index);
@@ -1459,6 +1518,38 @@ private:
 
 	/* ---- recording ---- */
 
+	/* Stops in a thread of its own (the file is finished there), then done() in the window. The
+	 * thread holds what it stops; the window never waits. At exit the panel waits for them all. */
+	void StopInBackground(std::function<void()> stop, std::function<void()> done)
+	{
+		QThread *t = QThread::create(std::move(stop));
+		stoppers_.push_back(t);
+		connect(t, &QThread::finished, this, [this, t, done]() {
+			stoppers_.erase(std::remove(stoppers_.begin(), stoppers_.end(), t), stoppers_.end());
+			t->deleteLater();
+			if (done)
+				done();
+		});
+		t->start();
+	}
+
+	void StopInputRecording(obs_source_t *src)
+	{
+		auto it = inputRec_.find(src);
+		if (it == inputRec_.end())
+			return;
+		std::shared_ptr<myobs::InputRecorder> rec = std::move(it->second.rec);
+		inputRec_.erase(it);
+		savingInputs_[src]++;
+		/* the recorder holds its own reference to the input: the pointer stays valid as a key */
+		StopInBackground([rec]() { rec->Stop(); }, [this, src]() {
+			auto s = savingInputs_.find(src);
+			if (s != savingInputs_.end() && --s->second <= 0)
+				savingInputs_.erase(s);
+			Refresh();
+		});
+	}
+
 	static QString RecordFolder()
 	{
 		return appcfg::RecordFolder();
@@ -1467,14 +1558,21 @@ private:
 	void ToggleRecord(bool on)
 	{
 		if (!on) {
-			recorder_.Stop();
-			recordBtn_->setText("● Запись");
+			/* never wait in the window during a show: the file is finished in the background */
+			std::shared_ptr<myobs::Recorder> old = std::move(recorder_);
+			recorder_ = std::make_shared<myobs::Recorder>();
+			savingProgram_++;
+			recordBtn_->setText(QString::fromUtf8("● Сохраняется…"));
+			StopInBackground([old]() { old->Stop(); }, [this]() {
+				savingProgram_--;
+				Refresh();
+			});
 			return;
 		}
 		const myobs::RecordSettings rs = appcfg::LoadRecord(); /* Файл → Настройки → Запись */
-		if (!recorder_.Start(rs)) {
+		if (!recorder_->Start(rs)) {
 			QMessageBox::warning(this, "MyOBS",
-					     QString("Запись не началась: %1").arg(QString::fromStdString(recorder_.Error())));
+					     QString("Запись не началась: %1").arg(QString::fromStdString(recorder_->Error())));
 			const QSignalBlocker block(recordBtn_);
 			recordBtn_->setChecked(false);
 			return;
@@ -1492,7 +1590,7 @@ private:
 			acts[b] = menu.addAction(QString::fromUtf8(names[b]));
 			acts[b]->setCheckable(true);
 			acts[b]->setChecked((tracks >> b) & 1u);
-			acts[b]->setEnabled(!recorder_.Active());
+			acts[b]->setEnabled(!recorder_->Active());
 		}
 		menu.addSeparator();
 		QAction *folder = menu.addAction("Папка записей: " + RecordFolder());
@@ -1924,12 +2022,15 @@ private:
 	int columns_ = 0;
 	std::map<QString, std::shared_ptr<myobs::DeviceSink>> sinks_;
 	std::unique_ptr<ScreenOutputs> screens_;
-	myobs::Recorder recorder_;
+	std::shared_ptr<myobs::Recorder> recorder_ = std::make_shared<myobs::Recorder>();
 	struct InputRec {
-		std::unique_ptr<myobs::InputRecorder> rec;
+		std::shared_ptr<myobs::InputRecorder> rec;
 		qint64 start = 0;
 	};
 	std::map<obs_source_t *, InputRec> inputRec_; /* per-input recordings by input */
+	std::vector<QThread *> stoppers_;            /* recordings being finished in the background */
+	int savingProgram_ = 0;
+	std::map<obs_source_t *, int> savingInputs_;
 	overlaysui::OverlayBar *overlayBar_ = nullptr;
 	QPushButton *recordBtn_ = nullptr;
 	appstreams::StreamControl *streams_ = nullptr;

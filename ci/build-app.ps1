@@ -65,7 +65,7 @@ if (Test-Path $windeployqt) {
     if ($LASTEXITCODE) { throw 'windeployqt failed' }
 } else {
     Write-Warning 'windeployqt not found; copying Qt DLLs directly'
-    Copy-Item (Join-Path $qt.FullName 'bin/Qt6Core.dll'), (Join-Path $qt.FullName 'bin/Qt6Gui.dll'), (Join-Path $qt.FullName 'bin/Qt6Widgets.dll') (Join-Path $runtime 'bin/64bit')
+    Copy-Item (Join-Path $qt.FullName 'bin/Qt6Core.dll'), (Join-Path $qt.FullName 'bin/Qt6Gui.dll'), (Join-Path $qt.FullName 'bin/Qt6Widgets.dll'), (Join-Path $qt.FullName 'bin/Qt6Network.dll') (Join-Path $runtime 'bin/64bit')
     New-Item -ItemType Directory -Force -Path (Join-Path $runtime 'bin/64bit/platforms') | Out-Null
     Copy-Item (Join-Path $qt.FullName 'plugins/platforms/qwindows.dll') (Join-Path $runtime 'bin/64bit/platforms')
 }

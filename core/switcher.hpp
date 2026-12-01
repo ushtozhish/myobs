@@ -46,6 +46,9 @@ public:
 	int InputCount() const;
 	std::string InputName(int index) const;
 	obs_source_t *InputScene(int index) const; // not referenced; valid while the switcher lives
+	// a new reference (release it) or nullptr: safe on another thread while inputs are removed
+	obs_source_t *InputSceneRef(int index) const;
+	obs_source_t *InputSourceRef(int index) const;
 
 	// Sound of an input (see audiobus.hpp): routes to buses (bit 0 = Мастер-стрим) and AFV.
 	// Inputs without sound ignore it. Devices and bus-to-device sends: Audio().

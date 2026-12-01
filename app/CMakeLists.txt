@@ -1,6 +1,6 @@
 add_executable(myobs WIN32 main.cpp gpu.hpp display.hpp inputs.hpp thumbs.hpp demo.hpp props.hpp triggers_ui.hpp screens.hpp overlays_ui.hpp
   appconfig.hpp settings.hpp streams.hpp audiowidgets.hpp mixer.hpp)
-target_link_libraries(myobs PRIVATE myobs-core OBS::libobs Qt6::Widgets FFmpeg::avformat FFmpeg::avcodec FFmpeg::avutil)
+target_link_libraries(myobs PRIVATE myobs-core OBS::libobs Qt6::Widgets Qt6::Network FFmpeg::avformat FFmpeg::avcodec FFmpeg::avutil)
 install(TARGETS myobs RUNTIME DESTINATION ${MYOBS_BIN_DIR})
 
 # version and commit for the About dialog

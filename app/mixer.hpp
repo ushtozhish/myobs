@@ -837,6 +837,7 @@ private:
 				QSettings().setValue("mixer/busCount", n);
 				RebuildBuses();
 				Layout(true);
+				ip_->BusesChanged(); /* the tiles show the bus buttons of every bus */
 			}
 	}
 

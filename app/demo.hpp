@@ -7,6 +7,7 @@
 #pragma once
 
 #include <obs.hpp>
+#include "thumbs.hpp"
 #include <graphics/graphics.h>
 #include <graphics/vec4.h>
 
@@ -68,28 +69,48 @@ inline QImage Capture(obs_source_t *source, uint32_t w, uint32_t h)
 	return out;
 }
 
-/* Window screenshot with the engine pictures painted into the display widgets. */
+/* Window screenshot with the engine pictures painted into the display widgets. The first
+ * `thumbCount` displays are tile thumbnails: a picture with transparency lies on a checkerboard, as
+ * in the program (thumbs.hpp). */
 inline QImage Shot(QWidget *window, const std::vector<std::pair<QWidget *, obs_source_t *>> &displays, bool withProgram,
-		   QWidget *programWidget)
+		   QWidget *programWidget, size_t thumbCount = 0)
 {
 	QImage img = window->grab().toImage().convertToFormat(QImage::Format_RGB32);
 	obs_video_info ovi = {};
 	obs_get_video_info(&ovi);
 	QPainter g(&img);
 	g.setRenderHint(QPainter::SmoothPixmapTransform);
-	auto paint = [&](QWidget *w, obs_source_t *src, bool program) {
+	auto paint = [&](QWidget *w, obs_source_t *src, bool program, bool checker) {
 		const QRect r(w->mapTo(window, QPoint(0, 0)), w->size());
+		/* only the part that is really on screen (a tile scrolled half out of the tiles area) */
+		const QRect vis = w->visibleRegion().boundingRect();
+		if (vis.isEmpty())
+			return;
+		g.save();
+		g.setClipRect(QRect(w->mapTo(window, vis.topLeft()), vis.size()));
 		const double scale = std::min((double)r.width() / ovi.base_width, (double)r.height() / ovi.base_height);
 		const int pw = std::max(1, (int)(ovi.base_width * scale)), ph = std::max(1, (int)(ovi.base_height * scale));
 		g.fillRect(r, QColor("#0b0c0e"));
-		const QImage pic = Capture(program ? nullptr : src, (uint32_t)pw, (uint32_t)ph);
-		if (!pic.isNull())
-			g.drawImage(QPoint(r.x() + (r.width() - pw) / 2, r.y() + (r.height() - ph) / 2), pic);
+		const QPoint at(r.x() + (r.width() - pw) / 2, r.y() + (r.height() - ph) / 2);
+		if (checker) {
+			const int cell = std::max(2, std::min(pw, ph) / 14);
+			for (int y = 0; y < ph; y += cell)
+				for (int x = 0; x < pw; x += cell)
+					g.fillRect(QRect(at + QPoint(x, y), QSize(std::min(cell, pw - x), std::min(cell, ph - y))),
+						   ((x / cell + y / cell) & 1) ? QColor("#3a3f45") : QColor("#2b3033"));
+		}
+		QImage pic = Capture(program ? nullptr : src, (uint32_t)pw, (uint32_t)ph);
+		if (!pic.isNull()) {
+			/* the engine's picture is premultiplied */
+			pic.reinterpretAsFormat(QImage::Format_RGBA8888_Premultiplied);
+			g.drawImage(at, pic);
+		}
+		g.restore();
 	};
-	for (auto &[w, src] : displays)
-		paint(w, src, false);
+	for (size_t i = 0; i < displays.size(); i++)
+		paint(displays[i].first, displays[i].second, false, i < thumbCount && Thumbs::HasVideo(displays[i].second));
 	if (withProgram && programWidget)
-		paint(programWidget, nullptr, true);
+		paint(programWidget, nullptr, true, false);
 	return img;
 }
 
@@ -246,33 +267,37 @@ inline void Prepare(const QString &dir, bool vertical = false)
 	inputs.append(ToneInput("camera", "Камера 4 · звук зала", 0.15, 5, -0.1, true));
 	/* overlays: a lower third and a logo with transparency (tab «Графика») */
 	{
-		QImage third(1920, 1080, QImage::Format_ARGB32);
+		/* at the project's format (9:16 too): the lower third near the bottom, the logo top right */
+		const int tx = vertical ? 60 : 120, ty = H - 260, tw = std::min(1100, W - 2 * tx);
+		QImage third(W, H, QImage::Format_ARGB32);
 		third.fill(Qt::transparent);
 		QPainter g(&third);
 		g.setRenderHint(QPainter::Antialiasing);
-		g.fillRect(QRect(120, 820, 1100, 150), QColor(20, 24, 32, 225));
-		g.fillRect(QRect(120, 820, 14, 150), QColor("#e0312b"));
+		g.fillRect(QRect(tx, ty, tw, 150), QColor(20, 24, 32, 225));
+		g.fillRect(QRect(tx, ty, 14, 150), QColor("#e0312b"));
 		g.setPen(Qt::white);
 		g.setFont(QFont("Segoe UI", 44, QFont::Bold));
-		g.drawText(QRect(170, 828, 1040, 80), Qt::AlignVCenter | Qt::AlignLeft, QString::fromUtf8("Анна Иванова"));
+		g.drawText(QRect(tx + 50, ty + 8, tw - 60, 80), Qt::AlignVCenter | Qt::AlignLeft, QString::fromUtf8("Анна Иванова"));
 		g.setPen(QColor("#c9ccd1"));
 		g.setFont(QFont("Segoe UI", 28));
-		g.drawText(QRect(170, 900, 1040, 60), Qt::AlignVCenter | Qt::AlignLeft, QString::fromUtf8("гость студии · Алматы"));
+		g.drawText(QRect(tx + 50, ty + 80, tw - 60, 60), Qt::AlignVCenter | Qt::AlignLeft,
+			   QString::fromUtf8("гость студии · Алматы"));
 		g.end();
-		QImage logo(1920, 1080, QImage::Format_ARGB32);
+		QImage logo(W, H, QImage::Format_ARGB32);
 		logo.fill(Qt::transparent);
 		QPainter l(&logo);
 		l.setRenderHint(QPainter::Antialiasing);
 		l.setBrush(QColor(224, 49, 43, 230));
 		l.setPen(Qt::NoPen);
-		l.drawRoundedRect(QRect(1600, 60, 240, 110), 18, 18);
+		const QRect badge(W - 320, 60, 240, 110);
+		l.drawRoundedRect(badge, 18, 18);
 		l.setPen(Qt::white);
 		l.setFont(QFont("Segoe UI", 40, QFont::Bold));
-		l.drawText(QRect(1600, 60, 240, 110), Qt::AlignCenter, "LIVE");
+		l.drawText(badge, Qt::AlignCenter, "LIVE");
 		l.end();
 		const std::pair<const char *, QImage *> ov[] = {{"Плашка · титр", &third}, {"Логотип", &logo}};
 		for (const auto &[name, img] : ov) {
-			const QString file = dir + "/" + QString::fromUtf8(name).replace(QString::fromUtf8(" · "), "_") + ".png";
+			const QString file = dir + (vertical ? "/inputs-9x16/" : "/inputs/") + QString::fromUtf8(name).replace(QString::fromUtf8(" · "), "_") + ".png";
 			img->save(file);
 			QJsonObject o;
 			o["type"] = "image";

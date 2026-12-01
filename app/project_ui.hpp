@@ -286,9 +286,13 @@ private:
 
 	void SwitchTo(const QString &path)
 	{
-		if (hooks_.recording && hooks_.recording()) {
+		const bool rec = hooks_.recording && hooks_.recording();
+		const bool live = hooks_.streaming && hooks_.streaming();
+		if (rec || live) {
+			const QString what = rec && live ? "Идёт запись и стрим" : rec ? "Идёт запись" : "Идёт стрим";
 			const auto answer = QMessageBox::question(window_, "Открыть проект",
-								  "Идёт запись. Остановить запись и открыть другой проект?",
+								  what + ". Остановить и открыть другой проект?\n"
+									 "MyOBS перезапустится с новым проектом.",
 								  QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
 			if (answer != QMessageBox::Yes)
 				return;

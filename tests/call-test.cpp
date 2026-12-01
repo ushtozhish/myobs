@@ -459,21 +459,45 @@ std::string FindChrome()
 	return {};
 }
 
-void TestBrowserGuest()
+/* What the guest's Chrome wrote to its log: console messages of the page and network errors
+ * (printed when the guest did not arrive, so the CI log shows why). */
+std::vector<std::string> ChromeLogLines(const std::filesystem::path &log)
 {
+	std::vector<std::string> out;
+	FILE *f = nullptr;
 #ifdef _WIN32
-	const std::string chrome = FindChrome();
-	if (chrome.empty()) {
-		std::printf("[SKIP] browser guest: Chrome is not installed here\n");
-		return;
+	_wfopen_s(&f, log.wstring().c_str(), L"rb");
+#else
+	f = std::fopen(log.string().c_str(), "rb");
+#endif
+	if (!f)
+		return out;
+	char line[2048];
+	while (std::fgets(line, sizeof(line), f)) {
+		std::string l(line);
+		while (!l.empty() && (l.back() == '\n' || l.back() == '\r'))
+			l.pop_back();
+		if (l.find("CONSOLE") != std::string::npos || l.find("ERR_") != std::string::npos ||
+		    l.find("getUserMedia") != std::string::npos || l.find("NotAllowed") != std::string::npos)
+			out.push_back(l.size() > 400 ? l.substr(0, 400) + "…" : l);
 	}
+	std::fclose(f);
+	return out;
+}
+
+/* one try: a new call input, a fresh Chrome profile; true = picture and sound arrived.
+ * pageUnreachable: Chrome could not load the guest page (network, not MyOBS). */
+bool GuestAttempt(int attempt, int seconds, myobs::CallStatus &st, bool &pageUnreachable)
+{
 	std::mt19937 rng(std::random_device{}());
 	const std::string id = "myobsguest" + std::to_string(rng() % 100000000);
+	pageUnreachable = false;
 	obs_source_t *call = MakeCall("Guest call", id);
 	if (!call)
-		return;
+		return false;
 	g_guest.blocks.clear();
 	obs_source_add_audio_capture_callback(call, OnGuestAudio, nullptr);
+	bool ok = false;
 	{
 		myobs::Switcher sw;
 		myobs::Calls &calls = myobs::Calls::Get();
@@ -481,40 +505,90 @@ void TestBrowserGuest()
 		obs_source_inc_showing(call);
 		/* the link the operator copies, plus autostart: nobody clicks «start» in a headless browser */
 		const std::string link = myobs::Calls::GuestLink(call, {}) + "&autostart";
-		const std::string profile = (std::filesystem::temp_directory_path() / ("myobs-chrome-" + id)).string();
-		const std::string cmd = "start \"\" \"" + chrome + "\" --headless=new --no-first-run --no-default-browser-check "
+		const std::filesystem::path profile = std::filesystem::temp_directory_path() / ("myobs-chrome-" + id);
+		const std::filesystem::path log = std::filesystem::temp_directory_path() / ("myobs-chrome-" + id + ".log");
+		const std::string cmd = "start \"\" \"" + FindChrome() + "\" --headless=new --no-first-run --no-default-browser-check "
 					"--use-fake-device-for-media-stream --use-fake-ui-for-media-stream "
-					"--autoplay-policy=no-user-gesture-required --user-data-dir=\"" + profile + "\" \"" + link + "\"";
-		std::printf("  guest browser: %s\n", link.c_str());
+					"--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling "
+					"--disable-renderer-backgrounding --enable-logging --v=0 --log-file=\"" + log.string() +
+					"\" --user-data-dir=\"" + profile.string() + "\" \"" + link + "\"";
+		std::printf("  guest browser (try %d): %s\n", attempt, link.c_str());
 		std::fflush(stdout);
 		std::system(cmd.c_str());
-		myobs::CallStatus st;
 		const auto t0 = std::chrono::steady_clock::now();
 		long long secs = 0;
-		while ((secs = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - t0).count()) < 90) {
+		while ((secs = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - t0).count()) <
+		       seconds) {
 			st = myobs::Calls::Status(call);
 			if (st.videoFrames >= 60 && st.audioFrames >= 100)
 				break;
 			Wait(500);
 		}
-		std::printf("  after %lld s: signaling %d, guest %d, video frames %lld (%dx%d), audio frames %lld, sound peak %.3f, "
-			    "last step \"%s\"\n",
-			    secs, st.signaling, st.guest, st.videoFrames, st.width, st.height, st.audioFrames, g_guest.Recent(1000),
-			    st.event.c_str());
-		if (!st.signaling) {
-			std::printf("[SKIP] browser guest: the signaling server is not reachable\n");
-		} else {
-			Check(st.guest, "browser guest: the guest's browser connected to the call");
-			Check(st.videoFrames >= 60, "browser guest: his picture arrives (" + std::to_string(st.videoFrames) + " frames, " +
-							     std::to_string(st.width) + "x" + std::to_string(st.height) + ")");
-			Check(st.audioFrames >= 100, "browser guest: his sound arrives (" + std::to_string(st.audioFrames) + " frames)");
-		}
+		ok = st.guest && st.videoFrames >= 60 && st.audioFrames >= 100;
+		std::printf("  try %d after %lld s: signaling %d, guest %d, video frames %lld (%dx%d), audio frames %lld, "
+			    "sound peak %.3f, last step \"%s\"\n",
+			    attempt, secs, st.signaling, st.guest, st.videoFrames, st.width, st.height, st.audioFrames,
+			    g_guest.Recent(1000), st.event.c_str());
 		std::system("taskkill /F /T /IM chrome.exe >nul 2>&1");
+		Wait(500);
+		if (!ok) {
+			const std::vector<std::string> lines = ChromeLogLines(log);
+			std::printf("  guest Chrome log (%zu lines of interest):\n", lines.size());
+			const size_t from = lines.size() > 40 ? lines.size() - 40 : 0;
+			for (size_t i = from; i < lines.size(); i++) {
+				std::printf("    chrome: %s\n", lines[i].c_str());
+				if (lines[i].find("ERR_") != std::string::npos && lines[i].find("vdo.ninja") != std::string::npos)
+					pageUnreachable = true;
+			}
+			if (lines.empty())
+				std::printf("    (nothing: Chrome wrote no log - it may not have started)\n");
+		}
+		std::fflush(stdout);
 		obs_source_dec_showing(call);
 		calls.Detach(call);
+		std::error_code ec;
+		std::filesystem::remove_all(profile, ec);
+		std::filesystem::remove(log, ec);
 	}
 	obs_source_remove_audio_capture_callback(call, OnGuestAudio, nullptr);
 	obs_source_release(call);
+	return ok;
+}
+
+void TestBrowserGuest()
+{
+#ifdef _WIN32
+	if (FindChrome().empty()) {
+		std::printf("[SKIP] browser guest: Chrome is not installed here\n");
+		return;
+	}
+	/* The guest part depends on the public site vdo.ninja and its server and on a headless browser on
+	 * a shared CI machine: one more try with a new call and a fresh browser before it counts as a
+	 * failure (both tries are in the log). */
+	myobs::CallStatus st;
+	bool unreachable = false;
+	bool ok = GuestAttempt(1, 60, st, unreachable);
+	if (!ok) {
+		std::printf("[RETRY] browser guest: no guest on the first try (%s); one more try\n",
+			    !st.signaling ? "signaling server not reachable" : unreachable ? "the guest page did not load" : "no peer");
+		std::fflush(stdout);
+		ok = GuestAttempt(2, 75, st, unreachable);
+	}
+	if (ok) {
+		Check(true, "browser guest: the guest's browser connected to the call");
+		Check(true, "browser guest: his picture arrives (" + std::to_string(st.videoFrames) + " frames, " +
+				    std::to_string(st.width) + "x" + std::to_string(st.height) + ")");
+		Check(true, "browser guest: his sound arrives (" + std::to_string(st.audioFrames) + " frames)");
+	} else if (!st.signaling) {
+		std::printf("[SKIP] browser guest: the signaling server wss.vdo.ninja is not reachable from here\n");
+	} else if (unreachable) {
+		std::printf("[SKIP] browser guest: the guest page https://vdo.ninja did not load in the browser (network)\n");
+	} else {
+		Check(st.guest, "browser guest: the guest's browser connected to the call (2 tries)");
+		Check(st.videoFrames >= 60, "browser guest: his picture arrives (" + std::to_string(st.videoFrames) + " frames, " +
+						     std::to_string(st.width) + "x" + std::to_string(st.height) + ")");
+		Check(st.audioFrames >= 100, "browser guest: his sound arrives (" + std::to_string(st.audioFrames) + " frames)");
+	}
 #else
 	std::printf("[SKIP] browser guest: Windows only\n");
 #endif

@@ -67,7 +67,7 @@ Type: filesandordirs; Name: "{app}\data"
 Type: filesandordirs; Name: "{app}\obs-plugins"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,*.ilk,myobs-tests.exe,myobs-drift-test.exe,myobs-control-test.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,*.ilk,myobs-tests.exe,myobs-drift-test.exe,myobs-control-test.exe,myobs-call-test.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Redist}"; DestDir: "{tmp}"; DestName: "vc_redist.x64.exe"; Flags: deleteafterinstall
 
 [Icons]

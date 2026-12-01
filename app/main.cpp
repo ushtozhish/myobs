@@ -22,9 +22,15 @@
 #include "project_ui.hpp"
 #include "multiview_ui.hpp"
 #include "analytics.hpp"
+#include "theme.hpp"
 
+#include <QAbstractButton>
 #include <QApplication>
+#include <QCloseEvent>
 #include <QDateTime>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QTabBar>
 #include <QFrame>
 #include <QStyle>
 #include <QTime>
@@ -52,6 +58,7 @@
 #ifdef _WIN32
 #include "gpu.hpp"
 #include "sysload.hpp"
+#include <windows.h>
 #endif
 
 
@@ -155,13 +162,18 @@ public:
 
 		preview_ = new SourceDisplay(SourceDisplay::Mode::Source, left);
 		program_ = new SourceDisplay(SourceDisplay::Mode::Program, left);
-		auto *top = new QHBoxLayout();
+		/* the monitors row is never taller than the monitors themselves: the rest goes to the tiles
+		 * (a narrow left side, e.g. 9:16 with the pinned mixer, has no empty bands above and below) */
+		left_ = left;
+		topRow_ = new QWidget(left);
+		auto *top = new QHBoxLayout(topRow_);
+		top->setContentsMargins(0, 0, 0, 0);
 		top->setSpacing(8);
 		top->addWidget(Monitor(previewTitle_, preview_, "#f28c1e"), 1);
 		top->addWidget(Monitor(programTitle_, program_, "#e0312b"), 1);
 		previewTitle_->setText("PREVIEW");
 		programTitle_->setText("PROGRAM");
-		leftLayout->addLayout(top, 5);
+		leftLayout->addWidget(topRow_, 5);
 
 		switcher_ = std::make_unique<myobs::Switcher>();
 		Thumbs::Get().Start();
@@ -171,7 +183,7 @@ public:
 		{ /* 9:16 project: the tall monitors take less, the tiles more */
 			obs_video_info ovi = {};
 			if (obs_get_video_info(&ovi) && ovi.base_height > ovi.base_width) {
-				leftLayout->setStretch(leftLayout->indexOf(top), 4);
+				leftLayout->setStretch(leftLayout->indexOf(topRow_), 4);
 				leftLayout->setStretch(leftLayout->indexOf(inputs_), 5);
 			}
 		}
@@ -182,6 +194,16 @@ public:
 		SetupMenuAndHotkeys(root);
 		SetupMixer();
 		SetupBottomRow(root);
+		/* window commands (OSC, hot keys, triggers): the mixer panel and the multiview window */
+		myobs::Commands().Register("mixer", [this](const myobs::CommandArgs &a) {
+			ShowMixer(control::Flag(a, 0, mixer_->isVisible()));
+			return true;
+		});
+		myobs::Commands().Register("multiview", [this](const myobs::CommandArgs &a) {
+			const bool on = control::Flag(a, 0, multiview_->WindowWidget() && multiview_->WindowWidget()->isVisible());
+			multiview_->ShowWindow(this, !on);
+			return true;
+		});
 
 		auto *timer = new QTimer(this);
 		connect(timer, &QTimer::timeout, this, [this]() { Tick(); });
@@ -224,9 +246,11 @@ public:
 		}
 		auto shot = [this, dir](const QString &name) {
 			QApplication::processEvents();
+			RefreshSwitch(); /* titles of this very moment (late timers may have run just now) */
 			auto targets = inputs_->ThumbTargets();
+			const size_t thumbs = targets.size();
 			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
-			const QImage img = demo::Shot(this, targets, true, program_);
+			const QImage img = demo::Shot(this, targets, true, program_, thumbs);
 			img.save(dir + "/" + name);
 			blog(LOG_INFO, "demo screenshot %s", name.toUtf8().constData());
 		};
@@ -315,8 +339,9 @@ public:
 				QApplication::processEvents();
 			/* the engine pictures go into the monitors first, the floating panel lies over them */
 			auto targets = inputs_->ThumbTargets();
+			const size_t thumbs = targets.size();
 			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
-			QImage img = demo::Shot(this, targets, true, program_);
+			QImage img = demo::Shot(this, targets, true, program_, thumbs);
 			QPainter g(&img);
 			g.drawPixmap(mixer_->mapToGlobal(QPoint(0, 0)) - mapToGlobal(QPoint(0, 0)), mixer_->grab());
 			g.end();
@@ -415,7 +440,59 @@ public:
 				blog(LOG_INFO, "demo analytics text:\n%s", analytics_->Text().toUtf8().constData());
 			}
 		});
+		QTimer::singleShot(21400, this, [this]() { DemoChecks(); });
 		QTimer::singleShot(21600, this, []() { QApplication::quit(); });
+	}
+
+	/* checks after the demo show (CI fails on «demo check FAIL»): the project file holds the whole show
+	 * and no stream key; every command of the list has its handler */
+	void DemoChecks()
+	{
+		auto check = [](bool ok, const QString &what) {
+			blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: %s", ok ? "OK" : "FAIL", what.toUtf8().constData());
+		};
+		inputs_->SaveState();
+		proj::Store().Save();
+		myobs::ProjectData saved;
+		QString err;
+		const bool read = proj::Model::Read(proj::Store().Path(), saved, &err);
+		check(read, "project file read back: " + proj::Store().Path() + " " + err);
+		QFile f(proj::Store().Path());
+		const QByteArray text = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+		const QJsonArray list = QJsonDocument::fromJson(QByteArray::fromStdString(saved.Get("inputs/list"))).array();
+		check(list.size() == switcher_->InputCount(),
+		      QString("project: every input (%1 of %2)").arg(list.size()).arg(switcher_->InputCount()));
+		bool triggers = false, routes = true;
+		for (const auto &v : list) {
+			const QJsonObject o = v.toObject();
+			if (o["name"].toString() == "Заставка" && !o["triggers"].toArray().isEmpty())
+				triggers = true;
+			if (!o.contains("routes") || !o.contains("volume") || !o.contains("afv") || !o.contains("settings"))
+				routes = false;
+		}
+		check(triggers, "project: triggers of an input");
+		check(routes, "project: sound of every input (fader, buses, AFV, settings)");
+		check(QJsonDocument::fromJson(QByteArray::fromStdString(saved.Get("inputs/tabs"))).array().size() == 2,
+		      "project: input tabs");
+		check(saved.Has("switcher/fadeMs"), "project: switcher (FADE length)");
+		check(saved.Has("video/width") || saved.Has("video/fps"), "project: video format");
+		bool overlays = false, mixer = false, stream = false;
+		for (const auto &[k, v] : saved.values) {
+			overlays = overlays || k.rfind("overlays/", 0) == 0;
+			mixer = mixer || k.rfind("mixer/", 0) == 0;
+			stream = stream || k.rfind("stream/", 0) == 0;
+		}
+		check(overlays, "project: overlay channels");
+		check(mixer, "project: mixer");
+		check(stream && text.contains("demo-telegram"), "project: stream platforms");
+		check(!text.contains("1234567890:demo-key") && !text.contains("abcd-efgh-ijkl-mnop") && !text.contains("streamKeys"),
+		      "project: no stream key in the file");
+		QStringList missing;
+		for (const myobs::CommandDef &d : myobs::CommandCatalog())
+			if (!myobs::Commands().Has(d.name))
+				missing << QString::fromStdString(d.name);
+		check(missing.isEmpty(), "every command connected" + (missing.isEmpty() ? QString() : ": missing " + missing.join(", ")));
+		check(!inputs_->RecordingSaving(), "no recording file left unfinished");
 	}
 
 	/* --demo-screenshots <folder> --demo-vertical: the same program in a 9:16 project on a 1080x1920
@@ -424,9 +501,11 @@ public:
 	{
 		auto shot = [this, dir](const QString &name) {
 			QApplication::processEvents();
+			RefreshSwitch();
 			auto targets = inputs_->ThumbTargets();
+			const size_t thumbs = targets.size();
 			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
-			demo::Shot(this, targets, true, program_).save(dir + "/" + name);
+			demo::Shot(this, targets, true, program_, thumbs).save(dir + "/" + name);
 			blog(LOG_INFO, "demo screenshot %s", name.toUtf8().constData());
 		};
 		QTimer::singleShot(2000, this, [this]() { switcher_->SetPreview(1); });
@@ -477,9 +556,63 @@ protected:
 			PlaceMixer();
 	}
 
+	/* closing during a show asks first; files are finished before the program ends */
+	void closeEvent(QCloseEvent *e) override
+	{
+		const bool rec = inputs_ && inputs_->Recording();
+		const bool live = inputs_ && inputs_->Streams() && inputs_->Streams()->AnyOn();
+		if (!demo_ && !appcfg::RestartRequested() && (rec || live)) {
+			const QString what = rec && live ? "Идёт запись и стрим" : rec ? "Идёт запись" : "Идёт стрим";
+			const auto answer = QMessageBox::question(
+				this, "Закрыть MyOBS",
+				what + ". Остановить и закрыть программу?\nФайлы записи будут дописаны и закрыты.",
+				QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+			if (answer != QMessageBox::Yes) {
+				e->ignore();
+				return;
+			}
+		}
+		e->accept();
+	}
+
+public:
+	void SetDemo(bool on) { demo_ = on; }
+
+	/* a second start of MyOBS (or a .myobs opened in Explorer) handed its file to this one */
+	void OpenFromOtherStart(const QString &file)
+	{
+		if (isMinimized())
+			showNormal();
+		show();
+		raise();
+		activateWindow();
+		if (file.isEmpty() || QDir::fromNativeSeparators(file) == proj::Store().Path())
+			return;
+		const auto answer = QMessageBox::question(
+			this, "Открыть проект",
+			QString("Открыть проект «%1»?\n\nТекущий проект сохранится, MyOBS перезапустится с новым проектом.")
+				.arg(QDir::toNativeSeparators(file)),
+			QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+		if (answer == QMessageBox::Yes && fileMenu_)
+			fileMenu_->OpenPath(file);
+	}
+
+protected:
 	/* unpinned mixer: a click outside it hides it */
 	bool eventFilter(QObject *obj, QEvent *e) override
 	{
+		if (obj == left_ && e->type() == QEvent::Resize)
+			FitMonitorRow();
+		/* buttons of the main window never keep the keyboard focus: Space is always CUT, Enter FADE,
+		 * never «press the button clicked last» (e.g. the recording button) */
+		if (e->type() == QEvent::FocusIn) {
+			auto *w = qobject_cast<QWidget *>(obj);
+			if (w && w->window() == this &&
+			    (qobject_cast<QAbstractButton *>(w) || qobject_cast<QTabBar *>(w) || qobject_cast<QSlider *>(w))) {
+				w->setFocusPolicy(Qt::NoFocus);
+				QTimer::singleShot(0, this, [this]() { setFocus(Qt::OtherFocusReason); });
+			}
+		}
 		if (e->type() == QEvent::MouseButtonPress && mixer_ && mixer_->isVisible() && !mixer_->Pinned() &&
 		    !QApplication::activePopupWidget()) {
 			auto *w = qobject_cast<QWidget *>(obj);
@@ -490,6 +623,22 @@ protected:
 	}
 
 private:
+	/* the monitors row: as tall as two monitors of the project's aspect at the left side's width */
+	void FitMonitorRow()
+	{
+		if (!left_ || !topRow_ || !previewTitle_)
+			return;
+		obs_video_info ovi = {};
+		const double aspect = obs_get_video_info(&ovi) && ovi.base_width && ovi.base_height
+					      ? (double)ovi.base_width / ovi.base_height
+					      : 16.0 / 9.0;
+		const int monW = std::max(1, (left_->width() - 8) / 2);
+		const int titleH = previewTitle_->sizeHint().height() + 2;
+		const int ideal = std::max(160, (int)(monW / aspect) + titleH + 2);
+		if (topRow_->maximumHeight() != ideal)
+			topRow_->setMaximumHeight(ideal);
+	}
+
 	/* bottom right: «Мультивью» (its own window) and «Аналитика» (the table of everything) */
 	void SetupBottomRow(QVBoxLayout *root)
 	{
@@ -554,8 +703,8 @@ private:
 		hooks_.previewInput = [](int i) { myobs::Commands().Run("preview", {i + 1}); };
 		hooks_.programInput = [](int i) { myobs::Commands().Run("program", {i + 1}); };
 		hooks_.quit = [this]() {
-			close();
-			QApplication::quit();
+			if (close()) /* the window may ask first (recording, stream) */
+				QApplication::quit();
 		};
 		hooks_.restart = [this]() {
 			appcfg::RestartRequested() = true;
@@ -668,10 +817,14 @@ private:
 		if (mixer_)
 			mixer_->Refresh();
 		const int pv = switcher_->Preview(), pg = switcher_->Program();
-		if (pv != shownPreview_ || switcher_->InputCount() != shownCount_) {
+		/* the picture follows the scene itself (an input removed or added keeps the count and index the
+		 * same while the scene changes): title and picture always name the same input */
+		obs_source_t *pvScene = switcher_->InputScene(pv);
+		if (pvScene != shownScene_ || pv != shownPreview_ || switcher_->InputCount() != shownCount_) {
 			shownPreview_ = pv;
 			shownCount_ = switcher_->InputCount();
-			preview_->SetSource(switcher_->InputScene(pv));
+			shownScene_ = pvScene;
+			preview_->SetSource(pvScene);
 		}
 		const QString pvName = QString::fromStdString(switcher_->InputName(pv));
 		const QString pgName = QString::fromStdString(switcher_->InputName(pg));
@@ -701,6 +854,7 @@ private:
 		if (obs_get_video_info(&ovi) && ovi.base_width && ovi.base_height)
 			for (AspectHolder *h : holders_)
 				h->SetAspect((double)ovi.base_width / ovi.base_height);
+		FitMonitorRow();
 		preview_->Sync(visible);
 		program_->Sync(visible);
 		inputs_->SyncDisplays(visible);
@@ -748,6 +902,9 @@ private:
 	mixerui::MixerPanel *mixer_ = nullptr;
 	int shownPreview_ = -2;
 	int shownCount_ = -1;
+	obs_source_t *shownScene_ = nullptr;
+	QWidget *left_ = nullptr;
+	QWidget *topRow_ = nullptr;
 	SourceDisplay *preview_ = nullptr;
 	SourceDisplay *program_ = nullptr;
 	QLabel *previewTitle_ = nullptr;
@@ -757,11 +914,37 @@ private:
 	std::vector<AspectHolder *> holders_;
 	uint32_t lastLagged_ = 0;
 	uint32_t lastSkipped_ = 0;
+	bool demo_ = false;
 	appsettings::Hooks hooks_;
 	appsettings::HotkeyManager *hotkeys_ = nullptr;
 	appsettings::MainMenu *menu_ = nullptr;
 	projui::FileMenu *fileMenu_ = nullptr;
 };
+
+/* ---- one MyOBS at a time (per Windows user) ---- */
+
+QString InstanceName()
+{
+	QString user = qEnvironmentVariable("USERNAME", qEnvironmentVariable("USER", "user"));
+	return "MyOBS-single-instance-" + QString::number(qHash(user), 16);
+}
+
+/* a MyOBS already runs: it gets the project file (may be empty) and comes to the front; true = handed over */
+bool HandToRunning(const QString &projectFile)
+{
+	QLocalSocket socket;
+	socket.connectToServer(InstanceName());
+	if (!socket.waitForConnected(700))
+		return false;
+#ifdef _WIN32
+	AllowSetForegroundWindow(ASFW_ANY); /* the running one may bring its window to the front */
+#endif
+	socket.write((QDir::fromNativeSeparators(projectFile) + "\n").toUtf8());
+	socket.waitForBytesWritten(1000);
+	socket.waitForReadyRead(1000); /* «ok» */
+	socket.disconnectFromServer();
+	return true;
+}
 
 } // namespace
 
@@ -769,16 +952,24 @@ int main(int argc, char *argv[])
 {
 	QApplication app(argc, argv);
 	QApplication::setApplicationName("MyOBS");
+	theme::ApplyDark(app);
+	theme::InstallRussian(app);
 	QString demoDir;
-	bool demoVertical = false;
+	bool demoVertical = false, smoke = false;
 	for (int i = 1; i < argc; i++) {
 		if (QString(argv[i]) == "--demo-screenshots" && i + 1 < argc)
 			demoDir = QString::fromLocal8Bit(argv[i + 1]);
+		/* installer check (CI): the installed program starts with the demo inputs and ends by itself */
+		if (QString(argv[i]) == "--smoke-test" && i + 1 < argc) {
+			demoDir = QString::fromLocal8Bit(argv[i + 1]);
+			smoke = true;
+		}
 		if (QString(argv[i]) == "--demo-vertical")
 			demoVertical = true;
 	}
 	QApplication::setOrganizationName(demoDir.isEmpty() ? "MyOBS" : "MyOBS-demo");
 	OpenLog();
+	blog(LOG_INFO, "MyOBS %s (beta), commit %s", MYOBS_VERSION, MYOBS_COMMIT);
 	if (!demoDir.isEmpty())
 		demo::Prepare(QDir(demoDir).absolutePath(), demoVertical);
 
@@ -787,6 +978,24 @@ int main(int argc, char *argv[])
 	for (const QString &arg : QCoreApplication::arguments().mid(1)) /* Unicode paths (not argv) */
 		if (arg.endsWith(".myobs", Qt::CaseInsensitive))
 			projectFile = QFileInfo(arg).absoluteFilePath();
+	/* a second start (or a double click on a .myobs while MyOBS runs): the running MyOBS takes it */
+	std::unique_ptr<QLocalServer> instance;
+	if (demoDir.isEmpty()) {
+		if (HandToRunning(projectFile)) {
+			blog(LOG_INFO, "MyOBS already runs: %s handed to it, this start ends",
+			     projectFile.isEmpty() ? "(no project)" : projectFile.toUtf8().constData());
+			if (g_log)
+				std::fclose(g_log);
+			return 0;
+		}
+		instance = std::make_unique<QLocalServer>();
+		instance->setSocketOptions(QLocalServer::UserAccessOption);
+		if (!instance->listen(InstanceName())) {
+			QLocalServer::removeServer(InstanceName()); /* a name left by a crashed start */
+			if (!instance->listen(InstanceName()))
+				blog(LOG_WARNING, "single instance: %s", instance->errorString().toUtf8().constData());
+		}
+	}
 	proj::OpenAtStart(projectFile, demoDir.isEmpty() ? QString() : QDir(demoDir).absolutePath(), projectWarning);
 	blog(LOG_INFO, "project: %s", proj::Store().Path().toUtf8().constData());
 
@@ -845,7 +1054,33 @@ int main(int argc, char *argv[])
 	int result = 0;
 	{
 		auto window = std::make_unique<MainWindow>(gpu);
-		if (!demoDir.isEmpty()) {
+		window->SetDemo(!demoDir.isEmpty());
+		if (instance) {
+			MainWindow *w = window.get();
+			QObject::connect(instance.get(), &QLocalServer::newConnection, w, [w, server = instance.get()]() {
+				while (QLocalSocket *c = server->nextPendingConnection()) {
+					QObject::connect(c, &QLocalSocket::disconnected, c, &QObject::deleteLater);
+					QObject::connect(c, &QLocalSocket::readyRead, w, [w, c]() {
+						if (!c->canReadLine())
+							return;
+						const QString file = QString::fromUtf8(c->readLine()).trimmed();
+						c->write("ok\n");
+						c->flush();
+						blog(LOG_INFO, "another start of MyOBS: %s",
+						     file.isEmpty() ? "bring to front" : file.toUtf8().constData());
+						/* after this event: the question is a modal dialog */
+						QTimer::singleShot(0, w, [w, file]() { w->OpenFromOtherStart(file); });
+					});
+				}
+			});
+		}
+		if (smoke) {
+			window->resize(1280, 800);
+			QTimer::singleShot(4000, window.get(), [w = window.get()]() {
+				blog(LOG_INFO, "smoke test: ok (window shown: %d, %dx%d)", (int)w->isVisible(), w->width(), w->height());
+				QApplication::quit();
+			});
+		} else if (!demoDir.isEmpty()) {
 			if (demoVertical) { /* a portrait 1080x1920 monitor, larger than the CI screen: not mapped */
 				window->setAttribute(Qt::WA_DontShowOnScreen);
 				window->resize(1080, 1920);
@@ -860,7 +1095,10 @@ int main(int argc, char *argv[])
 				QMessageBox::warning(w, "Проект", projectWarning);
 			});
 		result = app.exec();
+		if (instance)
+			instance->close(); /* a restarted MyOBS becomes the one that runs */
 	} /* displays go before the engine */
+	instance.reset();
 
 	obs_shutdown();
 	if (g_log)

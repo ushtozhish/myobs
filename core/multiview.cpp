@@ -235,7 +235,7 @@ void Multiview::UploadLabels()
 	}
 }
 
-void Multiview::DrawLabel(int slot, const Rect &r, bool big)
+void Multiview::DrawLabel(int slot, const Rect &r, bool big, double fixedScale)
 {
 	gs_texture_t *tex = nullptr;
 	uint32_t lw = 0, lh = 0;
@@ -250,7 +250,7 @@ void Multiview::DrawLabel(int slot, const Rect &r, bool big)
 	}
 	if (!lw || !lh)
 		return;
-	double scale = r.h * (big ? 0.085 : 0.15) / lh;
+	double scale = fixedScale > 0.0 ? fixedScale : r.h * (big ? 0.085 : 0.15) / lh;
 	if (lw * scale > r.w - 12)
 		scale = (r.w - 12) / (double)lw;
 	const int w = std::max(1, (int)(lw * scale)), h = std::max(1, (int)(lh * scale));
@@ -292,9 +292,10 @@ void Multiview::Compose(uint32_t cw, uint32_t ch)
 	/* tiles: inputs with a picture (microphones have none), numbered as inputs */
 	std::vector<int> shown;
 	for (int i = 0; i < sw_->InputCount(); i++) {
-		obs_source_t *src = sw_->InputSource(i);
+		obs_source_t *src = sw_->InputSourceRef(i); /* the window may remove an input meanwhile */
 		if (src && (obs_source_get_output_flags(src) & OBS_SOURCE_VIDEO))
 			shown.push_back(i);
+		obs_source_release(src);
 	}
 	const int n = (int)shown.size();
 	const Layout l = MakeLayout(cw, ch, n);
@@ -310,7 +311,9 @@ void Multiview::Compose(uint32_t cw, uint32_t ch)
 		std::lock_guard<std::mutex> lock(drawerMutex_);
 		drawer = drawer_;
 	}
-	auto scene = [&](obs_source_t *s, bool thumb) {
+	/* input i's scene, held while it is drawn (an input removed meanwhile is simply not drawn) */
+	auto scene = [&](int i, bool thumb) {
+		obs_source_t *s = sw_->InputSceneRef(i);
 		if (!s)
 			return;
 		gs_blend_state_push();
@@ -318,13 +321,14 @@ void Multiview::Compose(uint32_t cw, uint32_t ch)
 		if (!(thumb && drawer && drawer(s, bw, bh)))
 			obs_source_video_render(s);
 		gs_blend_state_pop();
+		obs_source_release(s);
 	};
 
 	/* Preview and Program */
 	const Rect pv = inner(l.preview, gap), pg = inner(l.program, gap);
 	Box(pv.x, pv.y, pv.w, pv.h, 0x000000);
 	Box(pg.x, pg.y, pg.w, pg.h, 0x000000);
-	InRect(inner(pv, tb), bw, bh, [&]() { scene(sw_->InputScene(preview), false); });
+	InRect(inner(pv, tb), bw, bh, [&]() { scene(preview, false); });
 	InRect(inner(pg, tb), bw, bh, []() { obs_render_main_texture_src_color_only(); });
 	gs_enable_framebuffer_srgb(false);
 	Frame(pv, tb, kOrange);
@@ -332,16 +336,30 @@ void Multiview::Compose(uint32_t cw, uint32_t ch)
 	DrawLabel(kPreview, pv, true);
 	DrawLabel(kProgram, pg, true);
 
-	/* inputs */
+	/* inputs: every tile label at one size (the longest name sets it), not each its own */
+	double tileScale = 0.0;
+	{
+		std::lock_guard<std::mutex> lock(labelMutex_);
+		for (int k = 0; k < n && k < (int)l.tiles.size(); k++) {
+			auto it = labels_.find(shown[k]);
+			if (it == labels_.end() || !it->second.w || !it->second.h)
+				continue;
+			const Rect r = inner(l.tiles[k], gap);
+			double sc = r.h * 0.15 / it->second.h;
+			if (it->second.w * sc > r.w - 12)
+				sc = (r.w - 12) / (double)it->second.w;
+			tileScale = tileScale > 0.0 ? std::min(tileScale, sc) : sc;
+		}
+	}
 	for (int k = 0; k < n && k < (int)l.tiles.size(); k++) {
 		const int i = shown[k];
 		const Rect r = inner(l.tiles[k], gap);
 		Box(r.x, r.y, r.w, r.h, 0x000000);
-		InRect(inner(r, t), bw, bh, [&]() { scene(sw_->InputScene(i), true); });
+		InRect(inner(r, t), bw, bh, [&]() { scene(i, true); });
 		gs_enable_framebuffer_srgb(false);
 		const bool onAir = i == program, inPreview = i == preview;
 		Frame(r, onAir || inPreview ? t : std::max(1, t / 2), onAir ? kRed : inPreview ? kOrange : kIdle);
-		DrawLabel(i, r, false);
+		DrawLabel(i, r, false, tileScale);
 	}
 
 	gs_enable_framebuffer_srgb(srgb);

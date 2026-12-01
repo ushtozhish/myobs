@@ -80,7 +80,7 @@ public:
 
 private:
 	void Compose(uint32_t cw, uint32_t ch);
-	void DrawLabel(int slot, const Rect &r, bool big);
+	void DrawLabel(int slot, const Rect &r, bool big, double fixedScale = 0.0);
 	void UploadLabels();
 
 	Link *link_ = nullptr;

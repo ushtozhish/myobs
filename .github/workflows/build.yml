@@ -48,6 +48,11 @@ jobs:
         shell: pwsh
         run: ./ci/build-installer.ps1
 
+      - name: Installer check (silent install, start of the installed program, silent uninstall)
+        if: ${{ !cancelled() && hashFiles('runtime/bin/64bit/myobs.exe') != '' }}
+        shell: pwsh
+        run: ./ci/smoke-installer.ps1
+
       - name: Demo screenshots
         continue-on-error: true
         shell: pwsh
@@ -62,6 +67,16 @@ jobs:
           Get-ChildItem $out -ErrorAction SilentlyContinue | Format-Table Name, Length
           $log = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
           if ($log) { Get-Content $log.FullName | Select-Object -Last 40 }
+
+      - name: Demo checks (project file holds the show without stream keys, every command connected)
+        if: ${{ !cancelled() && hashFiles('runtime/bin/64bit/myobs.exe') != '' }}
+        shell: pwsh
+        run: |
+          $logs = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -Filter *.txt -ErrorAction SilentlyContinue
+          $lines = @($logs | ForEach-Object { Select-String -Path $_.FullName -Pattern 'demo check (OK|FAIL)' } | ForEach-Object { $_.Line })
+          $lines | ForEach-Object { Write-Host $_ }
+          if (-not ($lines | Where-Object { $_ -match 'demo check OK' })) { throw 'the demo did not run its checks' }
+          if ($lines | Where-Object { $_ -match 'demo check FAIL' }) { throw 'demo checks failed' }
 
       - name: Publish screenshots to the screenshots branch
         if: github.ref == 'refs/heads/main'
@@ -97,10 +112,10 @@ jobs:
           $head = (git ls-remote origin refs/heads/main).Split()[0]
           if ($head -ne '${{ github.sha }}') { Write-Host "not the newest commit ($head), not publishing"; exit 0 }
           Compress-Archive -Path runtime/* -DestinationPath MyOBS-test-build.zip -Force
-          $files = @('MyOBS-test-build.zip')
-          if (Test-Path MyOBS-Setup.zip) { $files += 'MyOBS-Setup.zip' } else { Write-Host 'no installer this time' }
+          if (-not (Test-Path MyOBS-Setup.zip)) { throw 'no installer: not publishing' }
+          $files = @('MyOBS-test-build.zip', 'MyOBS-Setup.zip')
           gh release delete test-build --yes --cleanup-tag 2>$null
-          gh release create test-build @files --prerelease --target ${{ github.sha }} --title "MyOBS — тестовая сборка" --notes "Тестовая сборка с коммита ${{ github.sha }}. Установка: MyOBS-Setup.zip — распаковать и запустить MyOBS-Setup.exe (ярлык в меню «Пуск», удаление через «Приложения»). Без установки: MyOBS-test-build.zip — распаковать, запустить bin/64bit/myobs.exe."
+          gh release create test-build @files --prerelease --target ${{ github.sha }} --title "MyOBS 0.9 (бета) — тестовая сборка" --notes "Тестовая сборка с коммита ${{ github.sha }}. Установка: MyOBS-Setup.zip — распаковать и запустить MyOBS-Setup.exe (ярлык в меню «Пуск», удаление через «Приложения»). Без установки: MyOBS-test-build.zip — распаковать, запустить bin/64bit/myobs.exe."
 
       - name: Upload MyOBS
         if: always()

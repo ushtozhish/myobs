@@ -330,6 +330,35 @@ inline void RegisterCommands(const Context &c)
 		sw->Audio().SetBusMute(b, Flag(a, 1, sw->Audio().BusMute(b)));
 		return true;
 	});
+	bus.Register("pfl", [sw](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *src = i >= 0 ? sw->InputSource(i) : nullptr;
+		if (!src || !myobs::SourceHasAudio(src))
+			return false;
+		sw->Audio().SetPfl(src, Flag(a, 1, sw->Audio().Pfl(src)));
+		return true;
+	});
+	bus.Register("pfl/off", [sw](const CommandArgs &) {
+		for (int i = 0; i < sw->InputCount(); i++)
+			if (obs_source_t *src = sw->InputSource(i))
+				sw->Audio().SetPfl(src, false);
+		return true;
+	});
+	bus.Register("route", [sw, inputs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		const int b = FindBus(a, 1);
+		if (i < 0 || b < 0 || !sw->HasAudio(i))
+			return false;
+		inputs->SetInputRoute(i, b, Flag(a, 2, inputs->InputRoute(i, b)));
+		return true;
+	});
+	bus.Register("afv", [sw, inputs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		if (i < 0 || !sw->HasAudio(i))
+			return false;
+		inputs->SetInputAfv(i, Flag(a, 1, inputs->InputAfv(i)));
+		return true;
+	});
 	bus.Register("trigger", [sw](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		const QString ev = QString::fromStdString(myobs::ArgText(a, 1, "onair")).toLower();

@@ -3,7 +3,8 @@
  * After the program frame is rendered (obs_add_main_rendered_callback, engine graphics thread) every
  * input scene is drawn once into a small texture; each tile display only copies its texture. The
  * program frame always comes first, thumbnails use what is left: at more than 30 fps they are
- * refreshed every second frame. */
+ * refreshed every second frame. Inputs with a transparent picture (a lower third, a logo) are shown
+ * over a checkerboard, so an empty-looking tile is told apart from a black picture. */
 #pragma once
 
 #include <obs.hpp>
@@ -11,6 +12,7 @@
 #include <graphics/vec4.h>
 
 #include <algorithm>
+#include <cmath>
 #include <mutex>
 #include <vector>
 
@@ -36,6 +38,12 @@ public:
 				gs_texrender_destroy(e.tr);
 		for (gs_texrender_t *t : trash_)
 			gs_texrender_destroy(t);
+		if (checker_)
+			gs_texture_destroy(checker_);
+		checker_ = nullptr;
+		if (checkerSampler_)
+			gs_samplerstate_destroy(checkerSampler_);
+		checkerSampler_ = nullptr;
 		entries_.clear();
 		trash_.clear();
 		tiles_.clear();
@@ -75,13 +83,39 @@ public:
 			return false;
 		gs_effect_t *effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
 		gs_eparam_t *image = gs_effect_get_param_by_name(effect, "image");
+		gs_blend_state_push();
+		gs_enable_blending(true);
+		if (it->checker)
+			DrawChecker(effect, image, baseW, baseH);
+		/* the thumbnail is premultiplied (rendered with ONE / INVSRCALPHA) */
+		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
 		const bool previous = gs_framebuffer_srgb_enabled();
 		gs_enable_framebuffer_srgb(true);
 		gs_effect_set_texture_srgb(image, tex);
 		while (gs_effect_loop(effect, "Draw"))
 			gs_draw_sprite(tex, 0, baseW, baseH);
 		gs_enable_framebuffer_srgb(previous);
+		gs_blend_state_pop();
 		return true;
+	}
+
+	/* UI thread: does the input in this scene have a picture (a microphone has none: no checkerboard) */
+	static bool HasVideo(obs_source_t *scene)
+	{
+		obs_scene_t *sc = scene ? obs_scene_from_source(scene) : nullptr;
+		if (!sc)
+			return scene && (obs_source_get_output_flags(scene) & OBS_SOURCE_VIDEO);
+		bool video = false;
+		obs_scene_enum_items(
+			sc,
+			[](obs_scene_t *, obs_sceneitem_t *item, void *param) {
+				obs_source_t *s = obs_sceneitem_get_source(item);
+				if (s && (obs_source_get_output_flags(s) & OBS_SOURCE_VIDEO))
+					*static_cast<bool *>(param) = true;
+				return true;
+			},
+			&video);
+		return video;
 	}
 
 private:
@@ -90,7 +124,37 @@ private:
 		obs_source_t *key;
 		gs_texrender_t *tr;
 		bool ready;
+		bool checker; /* the input has a picture: a checkerboard under its transparent parts */
 	};
+
+	/* graphics thread: a checkerboard over the whole canvas (a 2x2 texture repeated, ~14 squares tall) */
+	void DrawChecker(gs_effect_t *effect, gs_eparam_t *image, uint32_t baseW, uint32_t baseH)
+	{
+		if (!checker_) {
+			const uint32_t a = 0xFF33302B, b = 0xFF453F3A; /* ABGR in memory order RGBA: dark greys */
+			const uint32_t px[4] = {a, b, b, a};
+			const uint8_t *data = reinterpret_cast<const uint8_t *>(px);
+			checker_ = gs_texture_create(2, 2, GS_RGBA, 1, &data, 0);
+			gs_sampler_info si = {};
+			si.filter = GS_FILTER_POINT;
+			si.address_u = GS_ADDRESS_WRAP;
+			si.address_v = GS_ADDRESS_WRAP;
+			si.address_w = GS_ADDRESS_WRAP;
+			si.max_anisotropy = 1;
+			checkerSampler_ = gs_samplerstate_create(&si);
+		}
+		if (!checker_ || !checkerSampler_)
+			return;
+		const float cell = std::max(1.0f, (float)std::min(baseW, baseH) / 14.0f); /* canvas units per square */
+		gs_blend_function(GS_BLEND_ONE, GS_BLEND_ZERO);
+		gs_matrix_push();
+		gs_matrix_scale3f(cell, cell, 1.0f);
+		gs_effect_set_texture(image, checker_);
+		gs_effect_set_next_sampler(image, checkerSampler_);
+		while (gs_effect_loop(effect, "Draw"))
+			gs_draw_sprite_subregion(checker_, 0, 0, 0, (uint32_t)std::ceil(baseW / cell), (uint32_t)std::ceil(baseH / cell));
+		gs_matrix_pop();
+	}
 
 	/* under mutex_: entries = tiles + extra (each scene once), existing textures kept */
 	void Apply()
@@ -106,7 +170,7 @@ private:
 				next.push_back(*it);
 				it->tr = nullptr;
 			} else {
-				next.push_back({OBSGetWeakRef(s), s, nullptr, false});
+				next.push_back({OBSGetWeakRef(s), s, nullptr, false, HasVideo(s)});
 			}
 		}
 		for (Entry &e : entries_)
@@ -159,5 +223,7 @@ private:
 	std::vector<Entry> entries_;
 	std::vector<obs_source_t *> tiles_, extra_;
 	std::vector<gs_texrender_t *> trash_;
+	gs_texture_t *checker_ = nullptr;
+	gs_samplerstate_t *checkerSampler_ = nullptr;
 	uint64_t frame_ = 0;
 };

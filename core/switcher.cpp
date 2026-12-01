@@ -253,6 +253,18 @@ obs_source_t *Switcher::InputScene(int index) const
 	return index >= 0 && index < (int)scenes_.size() ? obs_scene_get_source(scenes_[index]) : nullptr;
 }
 
+obs_source_t *Switcher::InputSceneRef(int index) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return index >= 0 && index < (int)scenes_.size() ? obs_source_get_ref(obs_scene_get_source(scenes_[index])) : nullptr;
+}
+
+obs_source_t *Switcher::InputSourceRef(int index) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return index >= 0 && index < (int)sources_.size() ? obs_source_get_ref(sources_[index]) : nullptr;
+}
+
 /* ---- overlays ---- */
 
 void Switcher::SetOverlayTransition(int ch, OverlayTransition tr, uint32_t ms)
