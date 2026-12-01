@@ -42,6 +42,8 @@ jobs:
 
       - name: Windows installer (Inno Setup) in MyOBS-Setup.zip
         id: installer
+        # built even when a test fails (checked on every run); published only with a green run
+        if: ${{ !cancelled() && hashFiles('runtime/bin/64bit/myobs.exe') != '' }}
         continue-on-error: true
         shell: pwsh
         run: ./ci/build-installer.ps1
