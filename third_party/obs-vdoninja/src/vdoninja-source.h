@@ -164,7 +164,7 @@ public:
 	CallStatus callStatus() const;
 	// MyOBS: return feed to the guest (sound: `audio` mix 0 if given, else OBS mix `mixer`; optionally
 	// the program picture), published as stream "<returnStreamId>" with the call's password/salt/server.
-	bool startReturnFeed(const std::string &returnStreamId, int mixer, bool video, audio_t *audio,
+	bool startReturnFeed(const std::string &returnStreamId, int mixer, bool video, audio_t *audio, video_t *videoOut,
 	                     std::string &error);
 	void stopReturnFeed();
 	bool returnFeedRunning(std::string &error) const;

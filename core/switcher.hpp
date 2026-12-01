@@ -1,15 +1,18 @@
-// MyOBS switcher core: Preview / Program, CUT and Fade on a frame boundary.
+// MyOBS switcher core: Preview / Program, CUT, FADE, Merge and stingers on a frame boundary.
 //
 // Every input is a scene (an input can hold layers). The program output (channel 0) is one transition
 // source (ProgramMix, our own CUT / FADE). UI calls (Cut, Fade, SetPreview) only enqueue requests; they are executed in the engine's
 // tick, before the frame is rendered, one request per frame. A click during a running fade is kept in
 // the queue and executed when the fade ends - never lost, never mixed into the running transition.
+// Merge is a FADE with a zoom / move morph (program.hpp). A stinger (stinger.hpp) plays its frames
+// over the program, one per tick; the CUT under it happens on the tick of its cut point.
 #pragma once
 
 #include <obs.h>
 
 #include "audiobus.hpp"
 #include "program.hpp"
+#include "stinger.hpp"
 #include "triggers.hpp"
 
 #include <atomic>
@@ -27,7 +30,9 @@ namespace myobs {
 class Switcher {
 public:
 	struct Event {
-		enum class Kind { Cut, FadeStart, FadeEnd, Preview, OverlayIn, OverlayOut, OverlayGone } kind;
+		// Merge reports FadeStart / FadeEnd; a stinger StingerStart, then Cut at its cut point, then
+		// StingerEnd when its last frame is gone.
+		enum class Kind { Cut, FadeStart, FadeEnd, Preview, OverlayIn, OverlayOut, OverlayGone, StingerStart, StingerEnd } kind;
 		int program;
 		int preview;
 		uint64_t frame;   // engine frame counter when executed
@@ -72,6 +77,9 @@ public:
 	void SetScreenHandler(std::function<void(const std::string &, int)> handler);
 	// Called on the engine thread for Record actions (operation, target input index).
 	void SetRecordHandler(std::function<void(TriggerAction::RecordOp, int)> handler);
+	// Called on the engine thread after a SendToGuest action was applied (Calls::ApplyGuestFeed):
+	// the call input's index and the action (the program saves it).
+	void SetGuestHandler(std::function<void(int, const TriggerAction &)> handler);
 
 	// Overlays: kOverlayChannels channels over the program (program.hpp), like vMix. Requests are
 	// executed in the engine tick like CUT (also while a program fade runs), all of a tick in order.
@@ -95,6 +103,17 @@ public:
 	void SetPreview(int index);
 	void Cut();
 	void Fade(uint32_t ms = 500);
+	void Merge(uint32_t ms = 1000);
+	void Stinger(int slot); // slot 0..kStingerSlots-1; a slot without a clip does a CUT
+
+	// Stinger slots (any thread): the decoded clip (nullptr = none), cut point in ms from its start,
+	// whether its sound plays (into Мастер-стрим).
+	void SetStinger(int slot, std::shared_ptr<const StingerClip> clip, uint32_t cutMs, bool audio);
+	std::shared_ptr<const StingerClip> StingerOf(int slot) const;
+	uint32_t StingerCutMs(int slot) const;
+	bool StingerAudio(int slot) const;
+	obs_source_t *StingerSoundSource() const; // the stinger's sound in the router (tests)
+	float FadeLevel() const { return fadeLevel_.load(); } // running FADE / Merge 0..1 (tests)
 
 	// State as of the last executed frame (any thread).
 	int Program() const { return program_.load(); }
@@ -107,7 +126,7 @@ public:
 
 private:
 	struct Request {
-		enum class Kind { Preview, Cut, Fade } kind;
+		enum class Kind { Preview, Cut, Fade, Merge, Stinger } kind;
 		int index;
 		uint32_t ms;
 	};
@@ -142,6 +161,23 @@ private:
 	std::vector<Scheduled> scheduled_;
 	std::function<void(const std::string &, int)> onScreen_;
 	std::function<void(TriggerAction::RecordOp, int)> onRecord_;
+	std::function<void(int, const TriggerAction &)> onGuest_;
+	struct StingerSlot {
+		std::shared_ptr<const StingerClip> clip;
+		uint32_t cutMs = 0;
+		bool audio = true;
+	};
+	StingerSlot stingers_[kStingerSlots];
+	std::unique_ptr<StingerSound> stingerSound_;
+	/* the running stinger (engine thread) */
+	std::shared_ptr<const StingerClip> stClip_;
+	bool stActive_ = false;
+	bool stCutDone_ = false;
+	uint32_t stFrame_ = 0, stTotal_ = 0, stCut_ = 0;
+	double stProgFps_ = 30.0;
+	void StingerCut();
+	void StingerTick();
+	std::atomic<float> fadeLevel_{0.0f};
 	std::map<obs_source_t *, bool> mediaEnded_; // inputs with «video ended» triggers: ended last tick
 	void CheckMediaEnded();
 	void FireTriggers(int oldProgram, int newProgram);

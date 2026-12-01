@@ -1003,7 +1003,11 @@ int main(int argc, char *argv[])
 	proj::OpenAtStart(projectFile, demoDir.isEmpty() ? QString() : QDir(demoDir).absolutePath(), projectWarning);
 	blog(LOG_INFO, "project: %s", proj::Store().Path().toUtf8().constData());
 
-	if (!obs_startup("ru-RU", nullptr, nullptr)) {
+	/* plugins keep their own files here (the browser input: its profile and cache) */
+	const QString pluginConfig =
+		QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/MyOBS/plugin_config";
+	QDir().mkpath(pluginConfig);
+	if (!obs_startup("ru-RU", QDir::toNativeSeparators(pluginConfig).toUtf8().constData(), nullptr)) {
 		QMessageBox::critical(nullptr, "MyOBS", "Движок не запустился.");
 		return 1;
 	}
@@ -1050,6 +1054,12 @@ int main(int argc, char *argv[])
 	ai.speakers = SPEAKERS_STEREO;
 	obs_reset_audio(&ai);
 
+	{ /* browser input: GPU texture sharing (the plugin itself turns it off on adapters it cannot use) */
+		obs_data_t *priv = obs_data_create();
+		obs_data_set_bool(priv, "BrowserHWAccel", settings.value("browser/hwAccel", true).toBool());
+		obs_apply_private_data(priv);
+		obs_data_release(priv);
+	}
 	myobs::LoadPlugins();
 	obs_log_loaded_modules();
 	if (!demoDir.isEmpty())

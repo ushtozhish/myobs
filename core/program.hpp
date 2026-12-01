@@ -15,11 +15,18 @@
 #include <obs.h>
 
 #include <cstdint>
+#include <memory>
 
 namespace myobs {
 
+struct StingerClip;
+
 constexpr int kOverlayChannels = 4;
 enum class OverlayTransition { Cut = 0, Fade = 1, Slide = 2 };
+// Program transitions between A and B: Fade = crossfade; Merge = crossfade with a zoom / move morph
+// (vMix «Merge»-like: the outgoing picture pushes in and slides away while the incoming one settles
+// from a zoom, bright parts of the incoming picture come through first).
+enum class MixTransition { Fade = 0, Merge = 1 };
 
 class ProgramMix {
 public:
@@ -28,9 +35,16 @@ public:
 
 	// Engine video thread (switcher tick).
 	void Cut(obs_source_t *scene);
-	void StartFade(obs_source_t *scene, uint32_t frames);
+	void StartFade(obs_source_t *scene, uint32_t frames, MixTransition kind = MixTransition::Fade);
 	bool Advance(); // once per frame; true when a running fade has just finished (B is now A)
 	bool Fading() const { return b_ != nullptr; }
+	float FadeLevel() const { return b_ ? t_ : 0.0f; } // 0..1 of the running fade / merge (tests)
+
+	// Stinger (engine video thread): its frame `index` is drawn over the program picture (under the
+	// overlays) until ClearStinger(); the switcher cuts A to B under it at the cut point.
+	void SetStinger(std::shared_ptr<const StingerClip> clip, int index);
+	void ClearStinger();
+	bool StingerOn() const { return stinger_ != nullptr; }
 
 	// Overlays (engine video thread, switcher tick). In: the scene comes in over `frames` (its
 	// content replaced if another one is there: the new one continues from the current state).
@@ -59,6 +73,7 @@ private:
 		int dir = 0;       // +1 coming in, -1 going out, 0 still
 	};
 	void RenderOverlays(uint32_t w, uint32_t h);
+	void RenderStinger(uint32_t w, uint32_t h);
 	bool EnsureGraphics();
 
 	void SetA(obs_source_t *scene);
@@ -73,6 +88,12 @@ private:
 	obs_source_t *b_ = nullptr; // referenced
 	float t_ = 0.0f;
 	float step_ = 0.0f;
+	MixTransition kind_ = MixTransition::Fade;
+	std::shared_ptr<const StingerClip> stinger_;
+	int stingerIndex_ = -1;
+	gs_texture_t *stingerTex_ = nullptr;
+	const StingerClip *texClip_ = nullptr; // what stingerTex_ holds
+	int texIndex_ = -1;
 	gs_texrender_t *texA_ = nullptr;
 	gs_texrender_t *texB_ = nullptr;
 	gs_effect_t *effect_ = nullptr;

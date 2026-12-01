@@ -11,6 +11,9 @@ Switcher::Switcher()
 {
 	mix_ = std::make_unique<ProgramMix>();
 	bus_ = std::make_unique<AudioBus>();
+	stingerSound_ = std::make_unique<StingerSound>();
+	if (stingerSound_->Source()) /* only Мастер-стрим, sounds whenever a stinger plays (not AFV) */
+		bus_->Add(stingerSound_->Source(), 0x1, false);
 	obs_add_tick_callback(TickCallback, this);
 }
 
@@ -19,6 +22,7 @@ Switcher::~Switcher()
 	obs_remove_tick_callback(TickCallback, this);
 	bus_.reset();
 	mix_.reset();
+	stingerSound_.reset();
 	for (obs_scene_t *s : scenes_) {
 		obs_source_dec_showing(obs_scene_get_source(s));
 		obs_scene_release(s);
@@ -183,6 +187,12 @@ void Switcher::SetRecordHandler(std::function<void(TriggerAction::RecordOp, int)
 	onRecord_ = std::move(handler);
 }
 
+void Switcher::SetGuestHandler(std::function<void(int, const TriggerAction &)> handler)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	onGuest_ = std::move(handler);
+}
+
 /* engine thread, mutex held: «video ended» of inputs that have such triggers (a clip reports
  * OBS_MEDIA_STATE_ENDED; it fires once, again only after the clip played again) */
 void Switcher::CheckMediaEnded()
@@ -266,9 +276,32 @@ void Switcher::RunAction(const TriggerAction &a, obs_source_t *self)
 		bus_->SetAutoLevel(target, level, (uint32_t)(std::max(0.0, a.rampSec) * 1000.0), a.fromSilence);
 		break;
 	}
-	case TriggerAction::Kind::GoOnAir:
+	case TriggerAction::Kind::GoOnAir: {
+		using T = TriggerAction::AirTransition;
 		queue_.push_back({Request::Kind::Preview, index, 0});
-		queue_.push_back({a.transitionMs ? Request::Kind::Fade : Request::Kind::Cut, -1, a.transitionMs});
+		switch (a.airTransition) {
+		case T::Auto:
+			queue_.push_back({a.transitionMs ? Request::Kind::Fade : Request::Kind::Cut, -1, a.transitionMs});
+			break;
+		case T::Cut:
+			queue_.push_back({Request::Kind::Cut, -1, 0});
+			break;
+		case T::Fade:
+			queue_.push_back({Request::Kind::Fade, -1, a.transitionMs ? a.transitionMs : 500});
+			break;
+		case T::Merge:
+			queue_.push_back({Request::Kind::Merge, -1, a.transitionMs ? a.transitionMs : 1000});
+			break;
+		case T::Stinger1:
+		case T::Stinger2:
+			queue_.push_back({Request::Kind::Stinger, a.airTransition == T::Stinger1 ? 0 : 1, 0});
+			break;
+		}
+		break;
+	}
+	case TriggerAction::Kind::SendToGuest:
+		if (Calls::Get().ApplyGuestFeed(target, a.guestVideo, a.guestInput, a.guestBus) && onGuest_)
+			onGuest_(index, a);
 		break;
 	case TriggerAction::Kind::ShowScreen:
 		if (onScreen_)
@@ -481,6 +514,85 @@ void Switcher::Fade(uint32_t ms)
 	queue_.push_back({Request::Kind::Fade, -1, ms});
 }
 
+void Switcher::Merge(uint32_t ms)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	queue_.push_back({Request::Kind::Merge, -1, ms});
+}
+
+void Switcher::Stinger(int slot)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	queue_.push_back({Request::Kind::Stinger, std::clamp(slot, 0, kStingerSlots - 1), 0});
+}
+
+void Switcher::SetStinger(int slot, std::shared_ptr<const StingerClip> clip, uint32_t cutMs, bool audio)
+{
+	if (slot < 0 || slot >= kStingerSlots)
+		return;
+	std::lock_guard<std::mutex> lock(mutex_);
+	stingers_[slot] = {std::move(clip), cutMs, audio}; /* a running stinger keeps its own clip */
+}
+
+std::shared_ptr<const StingerClip> Switcher::StingerOf(int slot) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return slot >= 0 && slot < kStingerSlots ? stingers_[slot].clip : nullptr;
+}
+
+uint32_t Switcher::StingerCutMs(int slot) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return slot >= 0 && slot < kStingerSlots ? stingers_[slot].cutMs : 0;
+}
+
+bool Switcher::StingerAudio(int slot) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return slot >= 0 && slot < kStingerSlots && stingers_[slot].audio;
+}
+
+obs_source_t *Switcher::StingerSoundSource() const
+{
+	return stingerSound_ ? stingerSound_->Source() : nullptr;
+}
+
+/* engine thread, mutex held: the CUT under the stinger, on the tick of its cut point */
+void Switcher::StingerCut()
+{
+	stCutDone_ = true;
+	const int target = fadeTarget_;
+	if (target < 0 || target >= (int)scenes_.size())
+		return;
+	mix_->Cut(obs_scene_get_source(scenes_[target]));
+	const int old = program_;
+	program_ = target;
+	preview_ = old >= 0 ? old : target;
+	bus_->SetPicture(sources_[target], nullptr, 120); /* AFV sound switches under the stinger, softly */
+	FireTriggers(old, target);
+	Emit(Event::Kind::Cut);
+}
+
+/* engine thread, mutex held: one stinger frame per tick */
+void Switcher::StingerTick()
+{
+	stFrame_++;
+	if (!stCutDone_ && stFrame_ >= stCut_)
+		StingerCut();
+	if (stFrame_ >= stTotal_) {
+		mix_->ClearStinger();
+		stActive_ = false;
+		stClip_.reset();
+		transitioning_ = false;
+		fadeTarget_ = -1;
+		Emit(Event::Kind::StingerEnd);
+		return;
+	}
+	const int index = (int)std::min<double>((double)stClip_->frames.size() - 1,
+						 std::floor(stFrame_ * stClip_->fps / stProgFps_ + 1e-6));
+	mix_->SetStinger(stClip_, index);
+}
+
 size_t Switcher::PendingRequests() const
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -537,8 +649,14 @@ void Switcher::Tick()
 	for (int ch = 0; ch < kOverlayChannels; ch++)
 		overlayDrawn_[ch] = mix_->OverlayDrawn(ch);
 
+	if (stActive_) {
+		StingerTick();
+		return; /* the stinger takes its frames; requests wait (also the frame it ends on) */
+	}
 	if (transitioning_) {
-		if (!mix_->Advance())
+		const bool done = mix_->Advance();
+		fadeLevel_ = mix_->FadeLevel();
+		if (!done)
 			return; /* fade running: requests wait */
 		/* Fade finished: the former preview is on air, the former program goes to preview (vMix). */
 		transitioning_ = false;
@@ -564,8 +682,30 @@ void Switcher::Tick()
 		if (target < 0 || target >= (int)scenes_.size())
 			continue;
 		obs_source_t *scene = obs_scene_get_source(scenes_[target]);
+		if (r.kind == Request::Kind::Stinger && r.index >= 0 && r.index < kStingerSlots && stingers_[r.index].clip) {
+			const StingerSlot &sl = stingers_[r.index];
+			obs_video_info ovi = {};
+			stProgFps_ = obs_get_video_info(&ovi) && ovi.fps_den ? (double)ovi.fps_num / ovi.fps_den : 30.0;
+			stClip_ = sl.clip;
+			stTotal_ = std::max<uint32_t>(
+				1, (uint32_t)std::ceil(stClip_->frames.size() * stProgFps_ / stClip_->fps - 1e-6));
+			stCut_ = std::min<uint32_t>(stTotal_ - 1, (uint32_t)std::lround(sl.cutMs * stProgFps_ / 1000.0));
+			stFrame_ = 0;
+			stCutDone_ = false;
+			stActive_ = true;
+			transitioning_ = true;
+			fadeTarget_ = target;
+			mix_->SetStinger(stClip_, 0);
+			if (sl.audio)
+				stingerSound_->Play(stClip_);
+			Emit(Event::Kind::StingerStart);
+			if (stCut_ == 0)
+				StingerCut();
+			break;
+		}
 		uint32_t frames = 0;
-		if (r.kind == Request::Kind::Fade && program_ >= 0 && target != program_) {
+		const bool mixed = r.kind == Request::Kind::Fade || r.kind == Request::Kind::Merge;
+		if (mixed && program_ >= 0 && target != program_) {
 			obs_video_info ovi = {};
 			if (obs_get_video_info(&ovi) && ovi.fps_den)
 				frames = (uint32_t)((uint64_t)r.ms * ovi.fps_num / (1000ull * ovi.fps_den));
@@ -579,7 +719,7 @@ void Switcher::Tick()
 			FireTriggers(old, target);
 			Emit(Event::Kind::Cut);
 		} else {
-			mix_->StartFade(scene, frames);
+			mix_->StartFade(scene, frames, r.kind == Request::Kind::Merge ? MixTransition::Merge : MixTransition::Fade);
 			fadeTarget_ = target;
 			transitioning_ = true;
 			/* AFV sound crossfades with the picture */

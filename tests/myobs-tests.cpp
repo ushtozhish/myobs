@@ -19,6 +19,8 @@
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/opt.h>
+#include <libswscale/swscale.h>
 }
 #include <graphics/graphics.h>
 #include <graphics/vec4.h>
@@ -49,6 +51,8 @@ extern "C" {
 #include "screenfeeds.hpp"
 #include "multiview.hpp"
 #include "switcher.hpp"
+#include "calls.hpp"
+#include "stinger.hpp"
 
 namespace {
 
@@ -190,7 +194,12 @@ void OnFrame(void *, video_data *frame)
 
 bool StartEngine()
 {
-	if (!obs_startup("en-US", nullptr, nullptr))
+	/* plugins keep their files here (the browser input needs an absolute profile folder) */
+	char *exe = os_get_executable_path_ptr("");
+	const std::string config = std::string(exe ? exe : "") + "test-plugin-config";
+	bfree(exe);
+	os_mkdirs(config.c_str());
+	if (!obs_startup("en-US", config.c_str(), nullptr))
 		return false;
 	obs_video_info ovi = {};
 	ovi.graphics_module = "libobs-d3d11";
@@ -2082,6 +2091,527 @@ void TestMultiview()
 		obs_source_release(s);
 }
 
+/* ---- Merge: a FADE with a zoom / move morph, frame-exact like FADE ---- */
+
+void TestMerge()
+{
+	using K = myobs::Switcher::Event::Kind;
+	/* 1. one Merge of 500 ms = 15 frames at 30 fps: the transition takes exactly 15 engine frames,
+	 *    the output shows mixed frames only in between, then the incoming input clean */
+	{
+		std::lock_guard<std::mutex> lock(g_mutex);
+		g_codes.clear();
+	}
+	g_unreadable = 0;
+	obs_source_t *in[2] = {MakeInput(1), MakeInput(2)};
+	std::mutex m;
+	uint64_t startFrame = 0, endFrame = 0;
+	std::vector<float> levels;
+	{
+		myobs::Switcher sw;
+		sw.SetEventCallback([&](const myobs::Switcher::Event &e) {
+			std::lock_guard<std::mutex> lock(m);
+			if (e.kind == K::FadeStart)
+				startFrame = e.frame;
+			if (e.kind == K::FadeEnd)
+				endFrame = e.frame;
+		});
+		sw.AddInput(in[0], "A");
+		sw.AddInput(in[1], "B");
+		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		video_scale_info conv = {};
+		conv.format = VIDEO_FORMAT_I420;
+		conv.width = kW;
+		conv.height = kH;
+		conv.range = VIDEO_RANGE_PARTIAL;
+		conv.colorspace = VIDEO_CS_709;
+		obs_add_raw_video_callback(&conv, OnFrame, nullptr);
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		sw.SetPreview(1);
+		sw.Merge(500);
+		for (int i = 0; i < 100 && (sw.PendingRequests() || sw.Transitioning() || levels.empty()); i++) {
+			const float l = sw.FadeLevel();
+			if (l > 0.0f && (levels.empty() || levels.back() != l))
+				levels.push_back(l);
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		}
+		while (sw.Transitioning())
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		std::this_thread::sleep_for(std::chrono::milliseconds(400));
+		obs_remove_raw_video_callback(OnFrame, nullptr);
+		Check(sw.Program() == 1 && sw.Preview() == 0, "merge: B on air, A to preview (like FADE)");
+	}
+	for (obs_source_t *s : in)
+		obs_source_release(s);
+	std::vector<int> codes;
+	{
+		std::lock_guard<std::mutex> lock(g_mutex);
+		codes = g_codes;
+	}
+	std::vector<int> seen;
+	for (int c : codes)
+		if (seen.empty() || seen.back() != (c >> 12))
+			seen.push_back(c >> 12);
+	const int mixed = g_unreadable.load();
+	std::printf("  merge 500 ms: engine frames %llu (expected 15), mixed output frames %d, levels sampled %zu, "
+		    "clean sequence %zu ids\n",
+		    (unsigned long long)(endFrame - startFrame), mixed, levels.size(), seen.size());
+	Check(endFrame - startFrame == 15, "merge: 500 ms at 30 fps takes exactly 15 frames (frame-exact)");
+	/* t = 0 is A itself, the last mixed frame is t = 14/15; the first and last steps can read clean */
+	Check(mixed >= 8 && mixed <= 14, "merge: mixed frames only during the transition (8..14 of 15)");
+	Check(seen == std::vector<int>({1, 2}), "merge: A, then B clean, nothing else");
+	bool rising = true;
+	for (size_t i = 1; i < levels.size(); i++)
+		rising = rising && levels[i] > levels[i - 1];
+	Check(rising && !levels.empty(), "merge: the morph advances every frame");
+
+	/* 2. merges with clicks during them: queued, never lost, no old picture after a switch */
+	RunSwitchScenario("merge + clicks", true, [](myobs::Switcher &sw, std::mt19937 &rng) {
+		for (int i = 0; i < 10; i++) {
+			sw.SetPreview((int)(rng() % 3));
+			sw.Merge(400);
+			std::this_thread::sleep_for(std::chrono::milliseconds(60 + rng() % 120));
+			if (i % 3 == 0)
+				sw.Cut();
+			std::this_thread::sleep_for(std::chrono::milliseconds(150 + rng() % 300));
+		}
+	}, 15);
+}
+
+/* ---- stinger: a video with alpha over the switch, CUT at its cut point ---- */
+
+/* frame code in the second strip (rows kH/9 .. 2kH/9), the first strip stays the input's */
+int SecondCode(const uint8_t *y, int linesize)
+{
+	const int row = 3 * (int)kH / 18;
+	int code = 0;
+	for (int b = 0; b < 16; b++) {
+		const int x = (2 * b + 1) * (int)kW / 32;
+		const uint8_t v = y[(size_t)row * linesize + x];
+		if (v > 60 && v < 190)
+			return -1; /* grey: no stinger frame there */
+		if (v > 126)
+			code |= 1 << b;
+	}
+	return code;
+}
+
+std::mutex g_pairMutex;
+std::vector<std::pair<int, int>> g_pairs; /* (input code, stinger code or -1) per output frame */
+
+void OnFramePair(void *, video_data *frame)
+{
+	const int y = kH / 18;
+	int code = 0;
+	for (int b = 0; b < 16; b++) {
+		const int x = (2 * b + 1) * (int)kW / 32;
+		const uint8_t v = frame->data[0][(size_t)y * frame->linesize[0] + x];
+		if (v > 60 && v < 190) {
+			code = -1;
+			break;
+		}
+		if (v > 126)
+			code |= 1 << b;
+	}
+	const int st = SecondCode(frame->data[0], (int)frame->linesize[0]);
+	std::lock_guard<std::mutex> lock(g_pairMutex);
+	g_pairs.push_back({code, st});
+}
+
+/* Writes a stinger: `frames` RGBA frames at 30 fps, transparent except the second strip, which
+ * carries the code 0xA000 | frame; sound: a constant level (0 = none). Tries the containers and
+ * codecs an FFmpeg build has: rawvideo RGBA in NUT / Matroska, or ProRes 4444 in MOV (prores = true). */
+bool MakeStinger(const std::string &path, int frames, float level, bool prores, std::string &how)
+{
+	os_unlink(path.c_str());
+	const char *fmtName = prores ? "mov" : nullptr;
+	const AVOutputFormat *ofmt = nullptr;
+	if (prores)
+		ofmt = av_guess_format("mov", nullptr, nullptr);
+	else
+		for (const char *n : {"nut", "matroska"})
+			if ((ofmt = av_guess_format(n, nullptr, nullptr)) != nullptr) {
+				fmtName = n;
+				break;
+			}
+	const AVCodec *vc = prores ? avcodec_find_encoder_by_name("prores_ks") : avcodec_find_encoder(AV_CODEC_ID_RAWVIDEO);
+	const AVCodec *ac = level > 0 ? avcodec_find_encoder(AV_CODEC_ID_PCM_S16LE) : nullptr;
+	if (!ofmt || !vc || (level > 0 && !ac)) {
+		how = std::string("not available: ") + (!ofmt ? "container " : "") + (!vc ? "video encoder " : "") +
+		      (level > 0 && !ac ? "pcm encoder" : "");
+		return false;
+	}
+	how = std::string(fmtName) + " / " + vc->name + (ac ? std::string(" + ") + ac->name : "");
+	AVFormatContext *oc = nullptr;
+	if (avformat_alloc_output_context2(&oc, ofmt, nullptr, path.c_str()) < 0)
+		return false;
+	AVStream *vs = avformat_new_stream(oc, nullptr);
+	AVCodecContext *v = avcodec_alloc_context3(vc);
+	v->width = kW;
+	v->height = kH;
+	v->time_base = {1, 30};
+	v->framerate = {30, 1};
+	v->pix_fmt = prores ? AV_PIX_FMT_YUVA444P10LE : AV_PIX_FMT_RGBA;
+	if (prores) {
+		av_opt_set(v->priv_data, "profile", "4444", 0);
+		av_opt_set_int(v->priv_data, "alpha_bits", 16, 0);
+	}
+	if (oc->oformat->flags & AVFMT_GLOBALHEADER)
+		v->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+	bool ok = avcodec_open2(v, vc, nullptr) >= 0;
+	if (ok) {
+		avcodec_parameters_from_context(vs->codecpar, v);
+		vs->time_base = v->time_base;
+	}
+	AVStream *as = nullptr;
+	AVCodecContext *a = nullptr;
+	if (ok && ac) {
+		as = avformat_new_stream(oc, nullptr);
+		a = avcodec_alloc_context3(ac);
+		a->sample_rate = 48000;
+		a->sample_fmt = AV_SAMPLE_FMT_S16;
+		AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
+		av_channel_layout_copy(&a->ch_layout, &stereo);
+		a->time_base = {1, 48000};
+		if (oc->oformat->flags & AVFMT_GLOBALHEADER)
+			a->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+		ok = avcodec_open2(a, ac, nullptr) >= 0;
+		if (ok) {
+			avcodec_parameters_from_context(as->codecpar, a);
+			as->time_base = a->time_base;
+		}
+	}
+	ok = ok && avio_open(&oc->pb, path.c_str(), AVIO_FLAG_WRITE) >= 0 && avformat_write_header(oc, nullptr) >= 0;
+	AVPacket *pkt = av_packet_alloc();
+	auto drain = [&](AVCodecContext *ctx, AVStream *st) {
+		while (avcodec_receive_packet(ctx, pkt) >= 0) {
+			av_packet_rescale_ts(pkt, ctx->time_base, st->time_base);
+			pkt->stream_index = st->index;
+			av_interleaved_write_frame(oc, pkt);
+		}
+	};
+	AVFrame *f = av_frame_alloc();
+	SwsContext *sws = nullptr;
+	const int strip = kH / 9, bw = kW / 16;
+	std::vector<uint8_t> rgba((size_t)kW * kH * 4);
+	for (int i = 0; ok && i < frames; i++) {
+		std::fill(rgba.begin(), rgba.end(), 0);
+		const uint32_t code = 0xA000u | (uint32_t)i;
+		for (int yy = strip; yy < 2 * strip; yy++)
+			for (int x = 0; x < (int)kW; x++) {
+				uint8_t *px = &rgba[((size_t)yy * kW + x) * 4];
+				const uint8_t val = ((code >> std::min(15, x / bw)) & 1) ? 255 : 0;
+				px[0] = px[1] = px[2] = val;
+				px[3] = 255;
+			}
+		f->format = v->pix_fmt;
+		f->width = kW;
+		f->height = kH;
+		av_frame_get_buffer(f, 0);
+		if (prores) {
+			sws = sws_getCachedContext(sws, kW, kH, AV_PIX_FMT_RGBA, kW, kH, AV_PIX_FMT_YUVA444P10LE, SWS_POINT,
+						   nullptr, nullptr, nullptr);
+			const uint8_t *src[4] = {rgba.data(), nullptr, nullptr, nullptr};
+			int stride[4] = {(int)kW * 4, 0, 0, 0};
+			sws_scale(sws, src, stride, 0, kH, f->data, f->linesize);
+		} else {
+			for (uint32_t yy = 0; yy < kH; yy++)
+				std::memcpy(f->data[0] + (size_t)yy * f->linesize[0], &rgba[(size_t)yy * kW * 4], kW * 4);
+		}
+		f->pts = i;
+		if (avcodec_send_frame(v, f) >= 0)
+			drain(v, vs);
+		av_frame_unref(f);
+	}
+	if (ok && a) { /* the sound: as long as the picture */
+		const int total = frames * 48000 / 30;
+		const int16_t sample = (int16_t)(level * 32767.0f);
+		for (int done = 0; done < total;) {
+			const int n = std::min(1024, total - done);
+			f->format = AV_SAMPLE_FMT_S16;
+			f->nb_samples = n;
+			AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
+			av_channel_layout_copy(&f->ch_layout, &stereo);
+			f->sample_rate = 48000;
+			av_frame_get_buffer(f, 0);
+			auto *d = (int16_t *)f->data[0];
+			for (int k = 0; k < n * 2; k++)
+				d[k] = sample;
+			f->pts = done;
+			if (avcodec_send_frame(a, f) >= 0)
+				drain(a, as);
+			av_frame_unref(f);
+			done += n;
+		}
+		avcodec_send_frame(a, nullptr);
+		drain(a, as);
+	}
+	if (ok) {
+		avcodec_send_frame(v, nullptr);
+		drain(v, vs);
+		av_write_trailer(oc);
+	}
+	sws_freeContext(sws);
+	av_frame_free(&f);
+	av_packet_free(&pkt);
+	avcodec_free_context(&v);
+	avcodec_free_context(&a);
+	if (oc->pb)
+		avio_closep(&oc->pb);
+	avformat_free_context(oc);
+	return ok && os_file_exists(path.c_str());
+}
+
+void TestStinger()
+{
+	using K = myobs::Switcher::Event::Kind;
+	constexpr int kFrames = 45; /* 1.5 s at 30 fps */
+	constexpr int kCutFrame = 20;
+	char *dir = os_get_executable_path_ptr("");
+	const std::string path = std::string(dir ? dir : "") + "myobs-test-stinger.nut";
+	bfree(dir);
+	std::string how;
+	const bool made = MakeStinger(path, kFrames, 0.25f, false, how);
+	std::printf("  stinger file %s (%s)\n", path.c_str(), how.c_str());
+	Check(made, "stinger: test file written (" + how + ")");
+	if (!made)
+		return;
+	std::string error;
+	auto clip = myobs::LoadStinger(path, kW, kH, 48000, 30.0, &error);
+	Check(clip && (int)clip->frames.size() == kFrames && clip->alpha, "stinger: decoded with alpha, every frame (" +
+	      std::to_string(clip ? clip->frames.size() : 0) + " frames)" + (error.empty() ? "" : ", " + error));
+	Check(clip && clip->audio[0].size() >= 70000, "stinger: its sound decoded (" +
+	      std::to_string(clip ? clip->audio[0].size() : 0) + " samples)");
+	if (!clip || clip->frames.empty())
+		return;
+	/* ProRes 4444 in MOV (alpha through the real codec), when the FFmpeg build can write it */
+	{
+		const std::string prores = path.substr(0, path.size() - 4) + ".mov";
+		std::string how2;
+		if (MakeStinger(prores, 6, 0.0f, true, how2)) {
+			auto p = myobs::LoadStinger(prores, kW, kH, 48000, 30.0, nullptr);
+			bool codes = p && p->frames.size() == 6;
+			for (size_t i = 0; codes && i < p->frames.size(); i++) { /* code strip opaque, the rest transparent */
+				const uint8_t *px = p->frames[i].data();
+				const size_t row = 3 * kH / 18, top = kH / 18;
+				codes = px[(row * kW + kW / 64) * 4 + 3] > 250 && px[(top * kW + kW / 64) * 4 + 3] < 5;
+			}
+			Check(codes && p->alpha, "stinger: ProRes 4444 with alpha decoded (" + how2 + ")");
+		} else {
+			std::printf("  ProRes 4444 test skipped: %s\n", how2.c_str());
+		}
+		os_unlink(prores.c_str());
+	}
+
+	{
+		std::lock_guard<std::mutex> lock(g_pairMutex);
+		g_pairs.clear();
+	}
+	obs_source_t *in[2] = {MakeInput(1), MakeInput(2)};
+	std::mutex m;
+	uint64_t startFrame = 0, cutFrame = 0, endFrame = 0;
+	obs_add_raw_audio_callback(0, nullptr, OnAudio, nullptr);
+	double during = 0.0, after = 1.0;
+	{
+		myobs::Switcher sw;
+		sw.SetEventCallback([&](const myobs::Switcher::Event &e) {
+			std::lock_guard<std::mutex> lock(m);
+			if (e.kind == K::StingerStart)
+				startFrame = e.frame;
+			if (e.kind == K::Cut && startFrame && !cutFrame)
+				cutFrame = e.frame;
+			if (e.kind == K::StingerEnd)
+				endFrame = e.frame;
+		});
+		sw.AddInput(in[0], "A");
+		sw.AddInput(in[1], "B");
+		sw.SetStinger(0, clip, kCutFrame * 1000 / 30 + 1, true);
+		std::this_thread::sleep_for(std::chrono::milliseconds(800));
+		video_scale_info conv = {};
+		conv.format = VIDEO_FORMAT_I420;
+		conv.width = kW;
+		conv.height = kH;
+		conv.range = VIDEO_RANGE_PARTIAL;
+		conv.colorspace = VIDEO_CS_709;
+		obs_add_raw_video_callback(&conv, OnFramePair, nullptr);
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		sw.SetPreview(1);
+		sw.Stinger(0);
+		sw.Cut(); /* a click during the stinger waits for its end */
+		std::this_thread::sleep_for(std::chrono::milliseconds(900));
+		during = LevelNow(0.4);
+		while (sw.Transitioning())
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+		after = LevelNow(0.4);
+		obs_remove_raw_video_callback(OnFramePair, nullptr);
+		Check(sw.Program() == 0, "stinger: the click during the stinger ran after it (A back on air)");
+		/* a slot without a clip does a CUT */
+		sw.SetPreview(1);
+		sw.Stinger(1);
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		Check(sw.Program() == 1, "stinger: an empty stinger slot cuts");
+	}
+	obs_remove_raw_audio_callback(0, OnAudio, nullptr);
+	for (obs_source_t *s : in)
+		obs_source_release(s);
+	os_unlink(path.c_str());
+
+	std::vector<std::pair<int, int>> pairs;
+	{
+		std::lock_guard<std::mutex> lock(g_pairMutex);
+		pairs = g_pairs;
+	}
+	int stingerFrames = 0, wrongSide = 0, outOfOrder = 0, unreadable = 0, last = -1;
+	std::vector<bool> shown(kFrames, false);
+	for (auto &[code, st] : pairs) {
+		if (st < 0 || (st >> 12) != 0xA)
+			continue;
+		const int f = st & 0xFFF;
+		stingerFrames++;
+		if (f < kFrames)
+			shown[f] = true;
+		if (f <= last)
+			outOfOrder++;
+		last = f;
+		if (code < 0) {
+			unreadable++;
+			continue;
+		}
+		const int id = code >> 12;
+		if ((f < kCutFrame && id != 1) || (f >= kCutFrame && id != 2))
+			wrongSide++;
+	}
+	int distinct = 0;
+	for (bool b : shown)
+		distinct += b;
+	std::printf("  stinger: engine frames start->cut %llu, start->end %llu; output frames with the stinger %d "
+		    "(distinct %d of %d), cut on the wrong side %d, out of order %d, input unreadable %d; sound during "
+		    "%.3f, after %.3f\n",
+		    (unsigned long long)(cutFrame - startFrame), (unsigned long long)(endFrame - startFrame), stingerFrames,
+		    distinct, kFrames, wrongSide, outOfOrder, unreadable, during, after);
+	Check(cutFrame - startFrame == kCutFrame, "stinger: the CUT runs on the cut point's frame (frame-exact)");
+	Check(endFrame - startFrame == kFrames, "stinger: it lasts exactly its frames");
+	Check(distinct >= kFrames - 2 && outOfOrder == 0, "stinger: its frames are drawn on top, in order");
+	Check(wrongSide == 0 && unreadable == 0,
+	      "stinger: under frame N < cut the old input, from the cut frame on the new one (frame codes)");
+	Check(during > 0.2 && during < 0.3, "stinger: its sound plays into Мастер-стрим");
+	Check(std::fabs(after) < 0.02, "stinger: its sound stops with it");
+}
+
+/* ---- trigger «что отправить гостю»: the call's return picture and sound ---- */
+
+void TestGuestFeed()
+{
+	using A = myobs::TriggerAction;
+	if (!obs_source_get_display_name(myobs::kCallSourceId)) {
+		Check(false, "guest feed: call input registered");
+		return;
+	}
+	obs_data_t *cs = obs_data_create();
+	obs_data_set_string(cs, "stream_id", "myobstestfeed");
+	obs_source_t *call = obs_source_create_private(myobs::kCallSourceId, "call", cs);
+	obs_data_release(cs);
+	obs_source_t *studio = MakeInput(1);
+	obs_source_t *cam = MakeInput(3);
+	{
+		myobs::Switcher sw;
+		sw.AddInput(studio, "Studio"); /* on air */
+		sw.AddInput(cam, "Camera");
+		sw.AddInput(call, "Guest");
+		myobs::Calls &calls = myobs::Calls::Get();
+		calls.Attach(call, &sw.Audio());
+		calls.SetReturn(call, {true});
+		const std::string sink = myobs::Calls::SinkId(call);
+		std::atomic<int> handled{0};
+		sw.SetGuestHandler([&](int index, const A &) {
+			if (index == 2)
+				handled++;
+		});
+		/* studio's triggers: on air -> the guest sees the preview and hears bus A only */
+		myobs::Trigger t{myobs::TriggerEvent::OnAir, {}};
+		A a;
+		a.kind = A::Kind::SendToGuest;
+		a.target = call;
+		a.guestVideo = myobs::ReturnVideo::Preview;
+		a.guestBus = 1;
+		t.actions.push_back(a);
+		A b = a; /* off air -> one input (the camera), no sound */
+		b.guestVideo = myobs::ReturnVideo::Input;
+		b.guestInput = cam;
+		b.guestBus = myobs::kGuestBusNone;
+		sw.SetTriggers(0, {t, myobs::Trigger{myobs::TriggerEvent::OffAir, {b}}});
+		sw.Audio().SetBusToSink(0, sink, true);
+		sw.FireInputTriggers(0, myobs::TriggerEvent::OnAir);
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		myobs::CallReturn r = calls.Return(call);
+		Check(handled == 1 && r.source == myobs::ReturnVideo::Preview && r.video,
+		      "guest feed: trigger sets the return picture (preview)");
+		Check(!sw.Audio().BusToSink(0, sink) && sw.Audio().BusToSink(1, sink) && calls.ReturnBuses(call) == 0x2,
+		      "guest feed: trigger sets the return sound (only bus A)");
+		sw.FireInputTriggers(0, myobs::TriggerEvent::OffAir);
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		r = calls.Return(call);
+		Check(r.source == myobs::ReturnVideo::Input && r.input == cam && calls.ReturnBuses(call) == 0,
+		      "guest feed: second trigger - one input, no sound");
+		Check(obs_source_active(cam), "guest feed: the input sent to the guest (not on air) is kept running");
+		/* what the return picture draws: the resolver gives the input; the program by default */
+		calls.SetFeedResolver(nullptr);
+		obs_source_t *p = calls.ResolveFeed(myobs::ReturnVideo::Program, nullptr);
+		Check(p != nullptr, "guest feed: the program picture is there for the return");
+		obs_source_release(p);
+		calls.SetReturn(call, {false});
+		Check(!obs_source_active(cam), "guest feed: picture off - the input is let go");
+		calls.Detach(call);
+	}
+	obs_source_release(cam);
+	obs_source_release(studio);
+	obs_source_release(call);
+}
+
+/* ---- browser input (obs-browser, CEF): a page with a colour, rendered ---- */
+
+void TestBrowser()
+{
+	if (!obs_source_get_display_name("browser_source")) {
+		Check(false, "browser input registered (obs-browser)");
+		return;
+	}
+	Check(true, "browser input registered (obs-browser)");
+	obs_data_t *s = obs_data_create();
+	obs_data_set_string(s, "url",
+			    "data:text/html,<html><body style='margin:0;background:rgb(255,0,0)'></body></html>");
+	obs_data_set_int(s, "width", kW);
+	obs_data_set_int(s, "height", kH);
+	obs_data_set_bool(s, "fps_custom", true);
+	obs_data_set_int(s, "fps", 30);
+	obs_data_set_bool(s, "reroute_audio", true);
+	obs_data_set_string(s, "css", "body { background-color: rgb(0, 0, 255) !important; }");
+	obs_source_t *b = obs_source_create_private("browser_source", "browser", s);
+	obs_data_release(s);
+	{
+		myobs::Switcher sw;
+		sw.AddInput(b, "Web");
+		/* the first page can take seconds (the browser process starts) */
+		uint32_t stride = 0;
+		std::vector<uint8_t> px;
+		bool blue = false;
+		for (int i = 0; i < 60 && !blue; i++) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(500));
+			px = ReadSource(b, kW, kH, stride);
+			if (px.empty())
+				continue;
+			const uint8_t *c = &px[(size_t)(kH / 2) * stride + (kW / 2) * 4];
+			blue = c[2] > 200 && c[0] < 60 && c[1] < 60;
+			if (i % 10 == 9)
+				std::printf("  browser: centre pixel %u %u %u %u after %d s\n", c[0], c[1], c[2], c[3], (i + 1) / 2);
+		}
+		Check(blue, "browser input renders the page with the custom CSS (blue)");
+		Check(myobs::SourceHasAudio(b), "browser input sound goes through the router (reroute_audio)");
+	}
+	obs_source_release(b);
+}
+
 void TestSwitcher()
 {
 	/* 1. Steady CUTs: one every 4-8 frames. */
@@ -2138,6 +2668,8 @@ int main()
 		TestPipeline();
 		TestPlugins();
 		TestSwitcher();
+		TestMerge();
+		TestStinger();
 		TestRemoveInput();
 		TestAudio();
 		TestRouting();
@@ -2153,6 +2685,8 @@ int main()
 		TestStreaming();
 		TestClipLoop();
 		TestClipChaos();
+		TestGuestFeed();
+		TestBrowser();
 	} else {
 		Check(false, "engine start");
 	}

@@ -602,7 +602,8 @@ static void myobs_return_start_proc(void *data, calldata_t *cd)
 	std::string error;
 	const bool ok = self->startReturnFeed(id ? id : "", static_cast<int>(calldata_int(cd, "mixer")),
 	                                      calldata_bool(cd, "video"),
-	                                      static_cast<audio_t *>(calldata_ptr(cd, "audio")), error);
+	                                      static_cast<audio_t *>(calldata_ptr(cd, "audio")),
+	                                      static_cast<video_t *>(calldata_ptr(cd, "video_out")), error);
 	calldata_set_bool(cd, "ok", ok);
 	calldata_set_string(cd, "error", error.c_str());
 }
@@ -629,7 +630,7 @@ static void *vdoninja_source_create(obs_data_t *settings, obs_source_t *source)
 		                 "out int video_frames, out int audio_frames, out int width, out int height, "
 		                 "out string event)",
 		                 myobs_call_status_proc, created);
-		proc_handler_add(ph, "void myobs_return_start(in string stream_id, in int mixer, in bool video, in ptr audio, out bool ok, "
+		proc_handler_add(ph, "void myobs_return_start(in string stream_id, in int mixer, in bool video, in ptr audio, in ptr video_out, out bool ok, "
 		                 "out string error)",
 		                 myobs_return_start_proc, created);
 		proc_handler_add(ph, "void myobs_return_stop()", myobs_return_stop_proc, created);
@@ -4045,7 +4046,7 @@ VDONinjaSource::CallStatus VDONinjaSource::callStatus() const
 	return status;
 }
 
-bool VDONinjaSource::startReturnFeed(const std::string &returnStreamId, int mixer, bool video, audio_t *audio,
+bool VDONinjaSource::startReturnFeed(const std::string &returnStreamId, int mixer, bool video, audio_t *audio, video_t *videoOut,
                                      std::string &error)
 {
 	stopReturnFeed();
@@ -4063,6 +4064,7 @@ bool VDONinjaSource::startReturnFeed(const std::string &returnStreamId, int mixe
 	rs.videoEncoder = encoders.front().id;
 	rs.audioTrack = mixer + 1;
 	rs.audio = audio;
+	rs.video = video ? videoOut : nullptr; /* MyOBS: what the guest sees (null = the program) */
 	rs.maxViewers = 2;
 	rs.customIceServers = settings_.customIceServersText;
 	rs.forceTurn = settings_.forceTurn;

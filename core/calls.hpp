@@ -14,6 +14,7 @@
 #include <obs.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -46,8 +47,17 @@ struct CallDuck {
 	uint32_t buses = 0;                 // ducked buses: bit per bus (everything on it except this call)
 };
 
+// What the guest sees in the return feed (when it carries a picture): the program, the program
+// without overlays, the preview, the multiview, one input, or nothing (black: the guest link stays
+// the same, the picture can come back).
+enum class ReturnVideo { Program = 0, Clean = 1, Preview = 2, Multiview = 3, Input = 4, None = 5 };
+constexpr int kGuestBusKeep = -1; // sound to the guest stays as it is
+constexpr int kGuestBusNone = -2; // no sound to the guest
+
 struct CallReturn {
-	bool video = false; // the return feed also carries the program picture
+	bool video = false; // the return feed carries a picture (the guest link asks for it)
+	ReturnVideo source = ReturnVideo::Program;
+	obs_source_t *input = nullptr; // ReturnVideo::Input: the input itself (not referenced; held weakly)
 };
 
 class AudioBus;
@@ -93,6 +103,17 @@ public:
 	static std::string GuestLink(obs_source_t *call, const CallReturn &r);
 	static std::string NewStreamId(); // "myobs" + 8 random characters
 
+	/* What the return picture draws: the program sets a resolver that gives a new reference to the
+	 * source for a kind (program, clean program, preview scene, multiview, the input's scene), or
+	 * nullptr (black). Called on the graphics thread. Without one: the program output / the input. */
+	using FeedResolver = std::function<obs_source_t *(ReturnVideo kind, obs_source_t *input)>;
+	void SetFeedResolver(FeedResolver resolver);
+	obs_source_t *ResolveFeed(ReturnVideo kind, obs_source_t *input);
+	static std::string ReturnVideoName(ReturnVideo v);
+	/* Trigger «что отправить гостю»: the picture of the return (if the call's return carries one)
+	 * and its sound: bus 0..5 only, kGuestBusNone, or kGuestBusKeep. False if not a known call. */
+	bool ApplyGuestFeed(obs_source_t *call, ReturnVideo video, obs_source_t *input, int bus);
+
 private:
 	Calls() = default;
 	struct Call;
@@ -101,11 +122,14 @@ private:
 	const Call *Find(obs_source_t *call) const;
 
 	bool StartReturn(Call &c, std::string *error);
+	void ApplyFeed(Call &c);
 	void StopReturn(Call &c);
 
 	mutable std::mutex mutex_;
 	std::vector<std::unique_ptr<Call>> calls_;
 	uint64_t lastTickNs_ = 0;
+	std::mutex resolverMutex_;
+	FeedResolver resolver_;
 };
 
 } // namespace myobs

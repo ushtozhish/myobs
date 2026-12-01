@@ -118,7 +118,7 @@ bool GuestReturnOutput::start(const GuestReturnSettings &settings)
 	obs_data_release(audioSettings);
 	bool videoConfigured = video != nullptr;
 	if (video) {
-		obs_encoder_set_video(video, obs_get_video());
+		obs_encoder_set_video(video, settings.video ? settings.video : obs_get_video());
 		videoConfigured = obs_encoder_set_frame_rate_divisor(video, settings.frameRateDivisor);
 		if (settings.maxHeight) {
 			obs_video_info info = {};

@@ -52,6 +52,63 @@ public:
 	}
 };
 
+/* The picture of a return feed: draws what the call's return shows now (program, clean program,
+ * preview, multiview, an input, nothing) through the program's resolver; rendered by the call's
+ * own view (obs_view) at the canvas size. */
+struct FeedLink {
+	std::mutex m;
+	ReturnVideo kind = ReturnVideo::Program;
+	obs_weak_source_t *input = nullptr;
+	~FeedLink() { obs_weak_source_release(input); }
+};
+
+uint32_t CanvasWidth(void *)
+{
+	obs_video_info ovi = {};
+	return obs_get_video_info(&ovi) ? ovi.base_width : 0;
+}
+
+uint32_t CanvasHeight(void *)
+{
+	obs_video_info ovi = {};
+	return obs_get_video_info(&ovi) ? ovi.base_height : 0;
+}
+
+void RegisterFeed()
+{
+	static bool done = false;
+	if (done)
+		return;
+	done = true;
+	obs_source_info info = {};
+	info.id = "myobs_return_feed";
+	info.type = OBS_SOURCE_TYPE_INPUT;
+	info.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_CAP_DISABLED;
+	info.get_name = [](void *) { return "MyOBS call return picture"; };
+	info.create = [](obs_data_t *settings, obs_source_t *) -> void * {
+		return reinterpret_cast<void *>((uintptr_t)obs_data_get_int(settings, "link"));
+	};
+	info.destroy = [](void *data) { delete static_cast<FeedLink *>(data); };
+	info.get_width = CanvasWidth;
+	info.get_height = CanvasHeight;
+	info.video_render = [](void *data, gs_effect_t *) {
+		auto *link = static_cast<FeedLink *>(data);
+		ReturnVideo kind;
+		obs_source_t *input = nullptr;
+		{
+			std::lock_guard<std::mutex> lock(link->m);
+			kind = link->kind;
+			input = link->input ? obs_weak_source_get_source(link->input) : nullptr;
+		}
+		if (obs_source_t *s = Calls::Get().ResolveFeed(kind, input)) {
+			obs_source_video_render(s);
+			obs_source_release(s);
+		}
+		obs_source_release(input);
+	};
+	obs_register_source(&info);
+}
+
 } // namespace
 
 struct Calls::Call {
@@ -66,6 +123,11 @@ struct Calls::Call {
 	CallDuck duck;                   // duck.inputs unused here: weak list below
 	std::vector<obs_weak_source_t *> duckInputs;
 	CallReturn ret;
+	obs_source_t *feed = nullptr;      // myobs_return_feed (the picture), created with the first video return
+	FeedLink *feedLink = nullptr;      // owned by feed
+	obs_view_t *view = nullptr;        // renders feed for the return encoder while it runs
+	video_t *video = nullptr;          // the view's output
+	obs_source_t *activeInput = nullptr; // ReturnVideo::Input: kept active (plays, runs) while chosen
 	float peakDb = -INFINITY;
 	uint64_t peakNs = 0;
 	uint64_t lastAboveNs = 0;
@@ -74,6 +136,16 @@ struct Calls::Call {
 
 	~Call()
 	{
+		if (view) {
+			obs_view_remove(view);
+			obs_view_set_source(view, 0, nullptr);
+			obs_view_destroy(view);
+		}
+		obs_source_release(feed);
+		if (activeInput) {
+			obs_source_dec_active(activeInput);
+			obs_source_release(activeInput);
+		}
 		for (obs_weak_source_t *w : duckInputs)
 			obs_weak_source_release(w);
 		if (audio)
@@ -379,6 +451,7 @@ void Calls::SetReturn(obs_source_t *call, const CallReturn &r)
 			return;
 		restart = c->returnRunning && c->ret.video != r.video;
 		c->ret = r;
+		ApplyFeed(*c);
 	}
 	if (restart) {
 		StopReturn(*c);
@@ -412,6 +485,92 @@ uint32_t Calls::ReturnBuses(obs_source_t *call) const
 	return mask;
 }
 
+/* mutex held: the feed shows what c.ret says; an input shown is kept active */
+void Calls::ApplyFeed(Call &c)
+{
+	obs_source_t *want = c.ret.video && c.ret.source == ReturnVideo::Input ? c.ret.input : nullptr;
+	if (want != c.activeInput) {
+		if (want) {
+			obs_source_get_ref(want);
+			obs_source_inc_active(want);
+		}
+		if (c.activeInput) {
+			obs_source_dec_active(c.activeInput);
+			obs_source_release(c.activeInput);
+		}
+		c.activeInput = want;
+	}
+	if (!c.feedLink)
+		return;
+	std::lock_guard<std::mutex> lock(c.feedLink->m);
+	c.feedLink->kind = c.ret.source;
+	obs_weak_source_release(c.feedLink->input);
+	c.feedLink->input = c.ret.input ? obs_source_get_weak_source(c.ret.input) : nullptr;
+}
+
+void Calls::SetFeedResolver(FeedResolver resolver)
+{
+	std::lock_guard<std::mutex> lock(resolverMutex_);
+	resolver_ = std::move(resolver);
+}
+
+obs_source_t *Calls::ResolveFeed(ReturnVideo kind, obs_source_t *input)
+{
+	{
+		std::lock_guard<std::mutex> lock(resolverMutex_);
+		if (resolver_)
+			return resolver_(kind, input);
+	}
+	if (kind == ReturnVideo::Program)
+		return obs_get_output_source(0);
+	return kind == ReturnVideo::Input && input ? obs_source_get_ref(input) : nullptr;
+}
+
+std::string Calls::ReturnVideoName(ReturnVideo v)
+{
+	switch (v) {
+	case ReturnVideo::Program:
+		return "program";
+	case ReturnVideo::Clean:
+		return "clean";
+	case ReturnVideo::Preview:
+		return "preview";
+	case ReturnVideo::Multiview:
+		return "multiview";
+	case ReturnVideo::Input:
+		return "input";
+	case ReturnVideo::None:
+		return "none";
+	}
+	return "program";
+}
+
+bool Calls::ApplyGuestFeed(obs_source_t *call, ReturnVideo video, obs_source_t *input, int bus)
+{
+	AudioBus *router = nullptr;
+	std::string sinkId;
+	CallReturn r;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		Call *c = Find(call);
+		if (!c)
+			return false;
+		router = c->bus;
+		sinkId = c->sinkId;
+		r = c->ret;
+	}
+	r.source = video;
+	r.input = video == ReturnVideo::Input ? input : nullptr;
+	SetReturn(call, r);
+	if (router && bus != kGuestBusKeep)
+		for (int b = 0; b < kMaxBuses; b++)
+			router->SetBusToSink(b, sinkId, b == bus);
+	blog(LOG_INFO, "[MyOBS call] %s: return to the guest: picture %s%s, sound %s", StreamId(call).c_str(),
+	     ReturnVideoName(video).c_str(), r.video ? "" : " (the guest link has no picture)",
+	     bus == kGuestBusKeep ? "as it was" : bus == kGuestBusNone ? "none" : ("bus " + std::to_string(bus)).c_str());
+	return true;
+}
+
 bool Calls::StartReturn(Call &c, std::string *error)
 {
 	if (!c.audio) {
@@ -432,12 +591,40 @@ bool Calls::StartReturn(Call &c, std::string *error)
 			return false;
 		}
 	}
+	video_t *videoOut = nullptr;
+	if (c.ret.video) { /* the picture through the call's own view: switchable without a restart */
+		if (!c.feed) {
+			RegisterFeed();
+			auto *link = new FeedLink();
+			obs_data_t *s = obs_data_create();
+			obs_data_set_int(s, "link", (long long)(uintptr_t)link);
+			c.feed = obs_source_create_private("myobs_return_feed", "MyOBS call return picture", s);
+			obs_data_release(s);
+			if (c.feed) {
+				std::lock_guard<std::mutex> lock(mutex_);
+				c.feedLink = link;
+				ApplyFeed(c);
+			} else {
+				delete link;
+			}
+		}
+		if (c.feed && !c.view) {
+			obs_video_info ovi = {};
+			if (obs_get_video_info(&ovi)) {
+				c.view = obs_view_create();
+				obs_view_set_source(c.view, 0, c.feed);
+				c.video = obs_view_add2(c.view, &ovi);
+			}
+		}
+		videoOut = c.video;
+	}
 	proc_handler_t *ph = obs_source_get_proc_handler(c.source);
 	calldata_t cd = {};
 	calldata_set_string(&cd, "stream_id", ReturnStreamId(c.source).c_str());
 	calldata_set_int(&cd, "mixer", 0);
 	calldata_set_bool(&cd, "video", c.ret.video);
 	calldata_set_ptr(&cd, "audio", c.audio);
+	calldata_set_ptr(&cd, "video_out", videoOut);
 	const bool ok = proc_handler_call(ph, "myobs_return_start", &cd) && calldata_bool(&cd, "ok");
 	const char *e = calldata_string(&cd, "error");
 	calldata_free(&cd);
@@ -462,12 +649,21 @@ void Calls::StopReturn(Call &c)
 	calldata_t cd = {};
 	proc_handler_call(obs_source_get_proc_handler(c.source), "myobs_return_stop", &cd);
 	calldata_free(&cd);
+	if (c.view) { /* the encoder is gone: the view stops rendering */
+		obs_view_remove(c.view);
+		obs_view_set_source(c.view, 0, nullptr);
+		obs_view_destroy(c.view);
+		c.view = nullptr;
+		c.video = nullptr;
+	}
 }
 
 void Calls::Update()
 {
 	for (obs_source_t *call : List()) {
-		const bool want = ReturnBuses(call) != 0;
+		CallReturn r = Return(call);
+		/* sound to the guest, or a picture of its own (the trigger «что отправить гостю») */
+		const bool want = ReturnBuses(call) != 0 || (r.video && r.source != ReturnVideo::None);
 		Call *c = nullptr;
 		bool running = false, wanted = false;
 		{

@@ -1,9 +1,11 @@
 #include "program.hpp"
+#include "stinger.hpp"
 
 #include <graphics/graphics.h>
 #include <graphics/vec4.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace myobs {
 namespace {
@@ -40,6 +42,26 @@ float4 PSFade(VertData v_in) : TARGET
 	return lerp(a, b, fade_val);
 }
 
+/* Merge: A pushes in (zoom up to 1.12) and drifts left, B settles from a zoom 1.12 drifting in from
+ * the right; the blend follows an eased curve, bright parts of B come through first and dark parts
+ * of A hold longest (vMix-like merge of the elements). t = 0 is exactly A, t = 1 exactly B. */
+float4 PSMerge(VertData v_in) : TARGET
+{
+	float t = saturate(fade_val);
+	float p = t * t * (3.0 - 2.0 * t);
+	float2 c = float2(0.5, 0.5);
+	float sa = 1.0 + 0.12 * p;
+	float sb = 1.12 - 0.12 * p;
+	float2 uva = (v_in.uv - c) / sa + c + float2(0.025 * p, 0.0);
+	float2 uvb = (v_in.uv - c) / sb + c - float2(0.025 * (1.0 - p), 0.0);
+	float4 a = tex_a.Sample(textureSampler, uva);
+	float4 b = tex_b.Sample(textureSampler, uvb);
+	float la = dot(a.rgb, float3(0.2126, 0.7152, 0.0722));
+	float lb = dot(b.rgb, float3(0.2126, 0.7152, 0.0722));
+	float w = saturate(p + (lb - la) * 0.6 * sin(3.14159265 * p));
+	return lerp(a, b, w);
+}
+
 float4 PSOpacity(VertData v_in) : TARGET
 {
 	return tex_a.Sample(textureSampler, v_in.uv) * fade_val;
@@ -51,6 +73,15 @@ technique Fade
 	{
 		vertex_shader = VSDefault(v_in);
 		pixel_shader  = PSFade(v_in);
+	}
+}
+
+technique Merge
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSMerge(v_in);
 	}
 }
 
@@ -160,6 +191,8 @@ ProgramMix::~ProgramMix()
 		gs_texrender_destroy(texB_);
 	if (texO_)
 		gs_texrender_destroy(texO_);
+	if (stingerTex_)
+		gs_texture_destroy(stingerTex_);
 	if (effect_)
 		gs_effect_destroy(effect_);
 	obs_leave_graphics();
@@ -209,8 +242,9 @@ void ProgramMix::Cut(obs_source_t *scene)
 	SetA(scene);
 }
 
-void ProgramMix::StartFade(obs_source_t *scene, uint32_t frames)
+void ProgramMix::StartFade(obs_source_t *scene, uint32_t frames, MixTransition kind)
 {
+	kind_ = kind;
 	if (!a_ || scene == a_ || frames == 0) {
 		Cut(scene);
 		return;
@@ -240,6 +274,60 @@ bool ProgramMix::Advance()
 	obs_source_release(old);
 	t_ = 0.0f;
 	return true;
+}
+
+/* ---- stinger ---- */
+
+void ProgramMix::SetStinger(std::shared_ptr<const StingerClip> clip, int index)
+{
+	stinger_ = std::move(clip);
+	stingerIndex_ = stinger_ ? std::clamp(index, 0, (int)stinger_->frames.size() - 1) : -1;
+}
+
+void ProgramMix::ClearStinger()
+{
+	stinger_.reset();
+	stingerIndex_ = -1;
+	texClip_ = nullptr; /* a later clip may get the same address: upload again */
+	texIndex_ = -1;
+}
+
+/* the stinger frame of this tick over the picture: one upload per new frame, premultiplied alpha,
+ * values as they are (no sRGB conversion: the frame's own colours), fitted to the canvas */
+void ProgramMix::RenderStinger(uint32_t w, uint32_t h)
+{
+	if (!stinger_ || stingerIndex_ < 0 || !EnsureGraphics())
+		return;
+	const StingerClip &c = *stinger_;
+	if (!stingerTex_ || texClip_ != &c || gs_texture_get_width(stingerTex_) != c.width ||
+	    gs_texture_get_height(stingerTex_) != c.height) {
+		if (stingerTex_)
+			gs_texture_destroy(stingerTex_);
+		stingerTex_ = gs_texture_create(c.width, c.height, GS_RGBA, 1, nullptr, GS_DYNAMIC);
+		texClip_ = &c;
+		texIndex_ = -1;
+	}
+	if (!stingerTex_)
+		return;
+	if (texIndex_ != stingerIndex_) {
+		gs_texture_set_image(stingerTex_, c.frames[(size_t)stingerIndex_].data(), c.width * 4, false);
+		texIndex_ = stingerIndex_;
+	}
+	const double scale = std::min((double)w / c.width, (double)h / c.height);
+	const float dw = (float)(c.width * scale), dh = (float)(c.height * scale);
+	const bool previous = gs_framebuffer_srgb_enabled();
+	gs_enable_framebuffer_srgb(false);
+	gs_effect_set_texture(gs_effect_get_param_by_name(effect_, "tex_a"), stingerTex_);
+	gs_effect_set_float(gs_effect_get_param_by_name(effect_, "fade_val"), 1.0f);
+	gs_blend_state_push();
+	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+	gs_matrix_push();
+	gs_matrix_translate3f(((float)w - dw) * 0.5f, ((float)h - dh) * 0.5f, 0.0f);
+	while (gs_effect_loop(effect_, "Opacity"))
+		gs_draw_sprite(stingerTex_, 0, (uint32_t)std::lround(dw), (uint32_t)std::lround(dh));
+	gs_matrix_pop();
+	gs_blend_state_pop();
+	gs_enable_framebuffer_srgb(previous);
 }
 
 /* ---- overlays ---- */
@@ -402,12 +490,14 @@ void ProgramMix::RenderOverlays(uint32_t w, uint32_t h)
 
 void ProgramMix::RenderBase()
 {
+	obs_video_info ovi = {};
 	if (!b_) {
 		if (a_)
 			obs_source_video_render(a_);
+		if (stinger_ && obs_get_video_info(&ovi))
+			RenderStinger(ovi.base_width, ovi.base_height);
 		return;
 	}
-	obs_video_info ovi = {};
 	if (!obs_get_video_info(&ovi))
 		return;
 	const uint32_t w = ovi.base_width, h = ovi.base_height;
@@ -431,7 +521,7 @@ void ProgramMix::RenderBase()
 	gs_effect_set_float(gs_effect_get_param_by_name(effect_, "fade_val"), t_);
 	gs_blend_state_push();
 	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
-	while (gs_effect_loop(effect_, "Fade"))
+	while (gs_effect_loop(effect_, kind_ == MixTransition::Merge ? "Merge" : "Fade"))
 		gs_draw_sprite(ta, 0, w, h);
 	gs_blend_state_pop();
 	gs_enable_framebuffer_srgb(previous);

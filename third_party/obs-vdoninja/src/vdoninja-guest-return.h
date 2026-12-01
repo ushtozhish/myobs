@@ -22,6 +22,7 @@ struct GuestReturnSettings {
 	int maxHeight = 0; // Zero keeps the OBS output size; otherwise only scale down.
 	int frameRateDivisor = 1;
 	audio_t *audio = nullptr; // MyOBS: own audio output (the call's return mix); null = OBS audio, audioTrack
+	video_t *video = nullptr; // MyOBS: own video output (what the guest sees); null = OBS main video (program)
 };
 
 struct GuestReturnEncoder {

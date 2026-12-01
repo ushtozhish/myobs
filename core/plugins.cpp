@@ -13,6 +13,9 @@ bool LoadOne(const std::string &dll, const std::string &data, const std::string 
 {
 	if (!os_file_exists(dll.c_str()))
 		return false;
+	/* the plugin folder also holds libraries of the plugins (the browser's CEF): never load those */
+	if (!os_is_obs_plugin(dll.c_str()))
+		return false;
 	blog(LOG_INFO, "loading plugin %s", name.c_str());
 	obs_module_t *m = nullptr;
 	const int r = obs_open_module(&m, dll.c_str(), os_file_exists(data.c_str()) ? data.c_str() : nullptr);
