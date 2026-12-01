@@ -56,6 +56,9 @@ jobs:
           $exe = Join-Path $PWD 'runtime/bin/64bit/myobs.exe'
           $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$out`"" -WorkingDirectory (Split-Path $exe) -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host 'demo timed out' }
+          # the same program in a 9:16 project (portrait 1080x1920): v*_9x16.png
+          $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$out`"", '--demo-vertical' -WorkingDirectory (Split-Path $exe) -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host 'vertical demo timed out' }
           Get-ChildItem $out -ErrorAction SilentlyContinue | Format-Table Name, Length
           $log = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
           if ($log) { Get-Content $log.FullName | Select-Object -Last 40 }

@@ -38,13 +38,67 @@ public:
 			gs_texrender_destroy(t);
 		entries_.clear();
 		trash_.clear();
+		tiles_.clear();
+		extra_.clear();
 		obs_leave_graphics();
 	}
 
-	/* UI thread: the scenes that need thumbnails. */
+	/* UI thread: the scenes that need thumbnails (the tiles shown). */
 	void SetScenes(const std::vector<obs_source_t *> &scenes)
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
+		tiles_ = scenes;
+		Apply();
+	}
+
+	/* UI thread: more scenes that need thumbnails while something else shows them (the multiview
+	 * shows every input, also those of other tabs). */
+	void SetExtra(const std::vector<obs_source_t *> &scenes)
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (scenes == extra_)
+			return;
+		extra_ = scenes;
+		Apply();
+	}
+
+	/* Graphics thread, inside a display draw with the canvas ortho set (base width x height). */
+	/* false: no thumbnail of this scene (yet) */
+	bool Draw(obs_source_t *scene, uint32_t baseW, uint32_t baseH)
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		auto it = std::find_if(entries_.begin(), entries_.end(), [scene](const Entry &e) { return e.key == scene; });
+		if (it == entries_.end() || !it->ready || !it->tr)
+			return false;
+		gs_texture_t *tex = gs_texrender_get_texture(it->tr);
+		if (!tex)
+			return false;
+		gs_effect_t *effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
+		gs_eparam_t *image = gs_effect_get_param_by_name(effect, "image");
+		const bool previous = gs_framebuffer_srgb_enabled();
+		gs_enable_framebuffer_srgb(true);
+		gs_effect_set_texture_srgb(image, tex);
+		while (gs_effect_loop(effect, "Draw"))
+			gs_draw_sprite(tex, 0, baseW, baseH);
+		gs_enable_framebuffer_srgb(previous);
+		return true;
+	}
+
+private:
+	struct Entry {
+		OBSWeakSource weak;
+		obs_source_t *key;
+		gs_texrender_t *tr;
+		bool ready;
+	};
+
+	/* under mutex_: entries = tiles + extra (each scene once), existing textures kept */
+	void Apply()
+	{
+		std::vector<obs_source_t *> scenes = tiles_;
+		for (obs_source_t *s : extra_)
+			if (std::find(scenes.begin(), scenes.end(), s) == scenes.end())
+				scenes.push_back(s);
 		std::vector<Entry> next;
 		for (obs_source_t *s : scenes) {
 			auto it = std::find_if(entries_.begin(), entries_.end(), [s](const Entry &e) { return e.key == s; });
@@ -60,34 +114,6 @@ public:
 				trash_.push_back(e.tr);
 		entries_ = std::move(next);
 	}
-
-	/* Graphics thread, inside a display draw with the canvas ortho set (base width x height). */
-	void Draw(obs_source_t *scene, uint32_t baseW, uint32_t baseH)
-	{
-		std::lock_guard<std::mutex> lock(mutex_);
-		auto it = std::find_if(entries_.begin(), entries_.end(), [scene](const Entry &e) { return e.key == scene; });
-		if (it == entries_.end() || !it->ready || !it->tr)
-			return;
-		gs_texture_t *tex = gs_texrender_get_texture(it->tr);
-		if (!tex)
-			return;
-		gs_effect_t *effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
-		gs_eparam_t *image = gs_effect_get_param_by_name(effect, "image");
-		const bool previous = gs_framebuffer_srgb_enabled();
-		gs_enable_framebuffer_srgb(true);
-		gs_effect_set_texture_srgb(image, tex);
-		while (gs_effect_loop(effect, "Draw"))
-			gs_draw_sprite(tex, 0, baseW, baseH);
-		gs_enable_framebuffer_srgb(previous);
-	}
-
-private:
-	struct Entry {
-		OBSWeakSource weak;
-		obs_source_t *key;
-		gs_texrender_t *tr;
-		bool ready;
-	};
 
 	static void Rendered(void *param) { static_cast<Thumbs *>(param)->Render(); }
 
@@ -131,6 +157,7 @@ private:
 
 	std::mutex mutex_;
 	std::vector<Entry> entries_;
+	std::vector<obs_source_t *> tiles_, extra_;
 	std::vector<gs_texrender_t *> trash_;
 	uint64_t frame_ = 0;
 };

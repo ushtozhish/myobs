@@ -20,6 +20,8 @@
 #include "appcommands.hpp"
 #include "control.hpp"
 #include "project_ui.hpp"
+#include "multiview_ui.hpp"
+#include "analytics.hpp"
 
 #include <QApplication>
 #include <QDateTime>
@@ -163,6 +165,7 @@ public:
 
 		switcher_ = std::make_unique<myobs::Switcher>();
 		Thumbs::Get().Start();
+		multiview_ = std::make_unique<mvui::Host>(switcher_.get()); /* before the inputs: screens may show it */
 		inputs_ = new InputsPanel(switcher_.get(), left);
 		leftLayout->addWidget(inputs_, 4);
 		proj::Store().SetBeforeSave([this]() { inputs_->SaveState(); });
@@ -171,6 +174,7 @@ public:
 
 		SetupMenuAndHotkeys(root);
 		SetupMixer();
+		SetupBottomRow(root);
 
 		auto *timer = new QTimer(this);
 		connect(timer, &QTimer::timeout, this, [this]() { Tick(); });
@@ -185,6 +189,7 @@ public:
 	~MainWindow() override
 	{
 		qApp->removeEventFilter(this);
+		analytics_.reset(); /* takes its frame counters off the inputs */
 		/* the project takes the final state, then nothing calls into the window any more */
 		proj::Store().Save();
 		proj::Store().SetBeforeSave(nullptr);
@@ -197,14 +202,19 @@ public:
 		delete mixer_; /* uses the inputs */
 		mixer_ = nullptr;
 		delete inputs_;
+		multiview_.reset(); /* its window and screens are gone; the switcher is still there */
 		Thumbs::Get().Stop();
 		switcher_.reset();
 	}
 
 public:
 	/* --demo-screenshots: a short switching scenario with screenshots, then quit. */
-	void RunDemo(const QString &dir)
+	void RunDemo(const QString &dir, bool vertical = false)
 	{
+		if (vertical) {
+			RunDemoVertical(dir);
+			return;
+		}
 		auto shot = [this, dir](const QString &name) {
 			QApplication::processEvents();
 			auto targets = inputs_->ThumbTargets();
@@ -346,7 +356,85 @@ public:
 			myobs::Commands().Run("overlay", {1, "hide"});
 			shot("13_overlay_out.png");
 		});
-		QTimer::singleShot(17000, this, []() { QApplication::quit(); });
+		/* the multiview: on a screen (full-screen output), in its own window; the «Аналитика» table */
+		QTimer::singleShot(17000, this, [this]() {
+			if (QDialog *w = inputs_->Streams()->Window())
+				w->close();
+			switcher_->SetPreview(3);
+		});
+		QTimer::singleShot(17600, this, [this, dir]() {
+			QScreen *primary = QGuiApplication::primaryScreen();
+			if (primary && inputs_->Screens()) {
+				inputs_->Screens()->Set(primary->name(), ScreenOutputs::Kind::Multiview, -1, false);
+				QApplication::processEvents();
+				if (ScreenWindow *w = inputs_->Screens()->WindowOf(primary->name()))
+					demo::Shot(w, {{w->Display(), mvui::Source()}}, false, nullptr).save(dir + "/14_screen_multiview.png");
+				inputs_->Screens()->Set(primary->name(), ScreenOutputs::Kind::Off, -1, false);
+			}
+			multiview_->ShowWindow(this);
+			blog(LOG_INFO, "demo screenshot 14_screen_multiview.png");
+		});
+		QTimer::singleShot(18600, this, [this, dir]() {
+			if (mvui::Window *w = multiview_->WindowWidget()) {
+				QApplication::processEvents();
+				demo::Shot(w, {{w->Display(), mvui::Source()}}, false, nullptr).save(dir + "/15_multiview_window.png");
+				w->close();
+			}
+			ShowAnalytics();
+		});
+		QTimer::singleShot(21200, this, [this, dir]() {
+			if (analytics_) {
+				analytics_->Update();
+				analytics_->grab().save(dir + "/16_analytics.png");
+				blog(LOG_INFO, "demo analytics text:\n%s", analytics_->Text().toUtf8().constData());
+			}
+		});
+		QTimer::singleShot(21600, this, []() { QApplication::quit(); });
+	}
+
+	/* --demo-screenshots <folder> --demo-vertical: the same program in a 9:16 project on a 1080x1920
+	 * monitor (portrait): tiles, mixer, multiview, analytics */
+	void RunDemoVertical(const QString &dir)
+	{
+		auto shot = [this, dir](const QString &name) {
+			QApplication::processEvents();
+			auto targets = inputs_->ThumbTargets();
+			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+			demo::Shot(this, targets, true, program_).save(dir + "/" + name);
+			blog(LOG_INFO, "demo screenshot %s", name.toUtf8().constData());
+		};
+		QTimer::singleShot(2000, this, [this]() { switcher_->SetPreview(1); });
+		QTimer::singleShot(3000, this, [shot]() { shot("v1_work_9x16.png"); });
+		QTimer::singleShot(3200, this, [this]() {
+			ShowMixer(true);
+			for (int i = 0; i < switcher_->InputCount(); i++)
+				if (switcher_->InputName(i) == "Микрофон гостя")
+					switcher_->Audio().SetPfl(switcher_->InputSource(i), true);
+		});
+		QTimer::singleShot(4500, this, [shot]() { shot("v2_mixer_9x16.png"); });
+		QTimer::singleShot(4700, this, [this]() {
+			ShowMixer(false);
+			multiview_->ShowWindow(this);
+			if (mvui::Window *w = multiview_->WindowWidget())
+				w->resize(620, 1080);
+		});
+		QTimer::singleShot(5800, this, [this, dir]() {
+			if (mvui::Window *w = multiview_->WindowWidget()) {
+				QApplication::processEvents();
+				demo::Shot(w, {{w->Display(), mvui::Source()}}, false, nullptr).save(dir + "/v3_multiview_9x16.png");
+				w->close();
+			}
+			ShowAnalytics();
+		});
+		QTimer::singleShot(8000, this, [this, dir]() {
+			if (analytics_) {
+				analytics_->resize(1040, 900);
+				analytics_->Update();
+				analytics_->grab().save(dir + "/v4_analytics_9x16.png");
+			}
+			blog(LOG_INFO, "demo screenshot vertical done");
+		});
+		QTimer::singleShot(8400, this, []() { QApplication::quit(); });
 	}
 
 protected:
@@ -376,6 +464,50 @@ protected:
 	}
 
 private:
+	/* bottom right: «Мультивью» (its own window) and «Аналитика» (the table of everything) */
+	void SetupBottomRow(QVBoxLayout *root)
+	{
+		auto *row = new QHBoxLayout();
+		row->setContentsMargins(0, 0, 0, 0);
+		row->addStretch(1);
+		auto *mv = new QPushButton("Мультивью", this);
+		mv->setObjectName("mixerToggle");
+		mv->setCheckable(true);
+		mv->setToolTip("Окно мультивью: Program, Preview и все входы с подписями и рамками эфира.\n"
+			       "Двойной клик — во весь экран. На отдельный монитор: «Экраны» → «Мультивью».");
+		connect(mv, &QPushButton::clicked, this, [this, mv](bool) { multiview_->ShowWindow(this, !mv->isChecked()); });
+		multiview_->onWindowShown = [mv](bool on) {
+			const QSignalBlocker block(mv);
+			mv->setChecked(on);
+		};
+		row->addWidget(mv);
+		auto *an = new QPushButton("Аналитика", this);
+		an->setToolTip("Таблица: нагрузка, рендер, запись и каждая платформа стрима, кадры каждого входа");
+		connect(an, &QPushButton::clicked, this, [this]() { ShowAnalytics(); });
+		row->addWidget(an);
+		root->addLayout(row);
+	}
+
+	void ShowAnalytics()
+	{
+		if (!analytics_) {
+			analytics::Feeds f;
+			f.sw = switcher_.get();
+			f.recorder = [this]() { return &inputs_->RecorderState(); };
+			f.streams = [this]() { return inputs_->Streams() ? inputs_->Streams()->StatusList() : std::vector<myobs::StreamStatus>(); };
+			f.sys = [this]() { return &sys_; };
+			f.inputType = [this](int i) { return InputsPanel::TypeName(inputs_->InputType(i)); };
+			f.gpuName = gpu_;
+			analytics_ = std::make_unique<analytics::Dialog>(this, f);
+			const QRect g = geometry();
+			analytics_->move(std::max(g.left(), g.right() - analytics_->width() - 20),
+					 std::max(g.top(), g.bottom() - analytics_->height() - 60));
+		}
+		analytics_->show();
+		analytics_->raise();
+		analytics_->activateWindow();
+	}
+
 	/* menu bar «Файл / Эфир / Справка» and the hot keys (settings.hpp) */
 	void SetupMenuAndHotkeys(QVBoxLayout *root)
 	{
@@ -577,6 +709,8 @@ private:
 
 	QString gpu_;
 	std::unique_ptr<myobs::Switcher> switcher_;
+	std::unique_ptr<mvui::Host> multiview_;
+	std::unique_ptr<analytics::Dialog> analytics_;
 	InputsPanel *inputs_ = nullptr;
 	QSplitter *splitter_ = nullptr;
 	mixerui::MixerPanel *mixer_ = nullptr;
@@ -604,13 +738,17 @@ int main(int argc, char *argv[])
 	QApplication app(argc, argv);
 	QApplication::setApplicationName("MyOBS");
 	QString demoDir;
-	for (int i = 1; i + 1 < argc; i++)
-		if (QString(argv[i]) == "--demo-screenshots")
+	bool demoVertical = false;
+	for (int i = 1; i < argc; i++) {
+		if (QString(argv[i]) == "--demo-screenshots" && i + 1 < argc)
 			demoDir = QString::fromLocal8Bit(argv[i + 1]);
+		if (QString(argv[i]) == "--demo-vertical")
+			demoVertical = true;
+	}
 	QApplication::setOrganizationName(demoDir.isEmpty() ? "MyOBS" : "MyOBS-demo");
 	OpenLog();
 	if (!demoDir.isEmpty())
-		demo::Prepare(QDir(demoDir).absolutePath());
+		demo::Prepare(QDir(demoDir).absolutePath(), demoVertical);
 
 	/* the project (project.hpp): from the command line (a .myobs opened in Explorer), else the last one */
 	QString projectFile, projectWarning;
@@ -676,8 +814,13 @@ int main(int argc, char *argv[])
 	{
 		auto window = std::make_unique<MainWindow>(gpu);
 		if (!demoDir.isEmpty()) {
-			window->resize(1600, 980);
-			window->RunDemo(QDir(demoDir).absolutePath());
+			if (demoVertical) { /* a portrait 1080x1920 monitor, larger than the CI screen: not mapped */
+				window->setAttribute(Qt::WA_DontShowOnScreen);
+				window->resize(1080, 1920);
+			} else {
+				window->resize(1600, 980);
+			}
+			window->RunDemo(QDir(demoDir).absolutePath(), demoVertical);
 		}
 		window->show();
 		if (!projectWarning.isEmpty() && demoDir.isEmpty())

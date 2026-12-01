@@ -577,6 +577,8 @@ public:
 	QPushButton *LiveButton() const { return live_; }
 	QPushButton *PanelButton() const { return panel_; }
 	bool AnyOn() const { return streamer_ && streamer_->AnyOn(); }
+	/* every platform switched on («Аналитика») */
+	std::vector<myobs::StreamStatus> StatusList() { return streamer_ ? streamer_->Status() : std::vector<myobs::StreamStatus>(); }
 	std::function<void()> onSettings; // «Настройки» → «Стрим»
 
 	/* all platforms marked «В эфир» */

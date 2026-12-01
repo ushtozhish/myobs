@@ -97,6 +97,18 @@ public:
 	static constexpr int kThumbW = 208, kThumbH = 117;
 	/* every card the same width, also when alone: border 2+2, margins 4+4, thumbnail, gap 4, meter 8 */
 	static constexpr int kTileW = kThumbW + 26;
+	/* vertical project (9:16): the picture 9:16, the sound column (fader, meter) on its right, the name
+	 * at the bottom; every card the same width: border 2+2, margins 4+4, thumbnail, gap 4, column */
+	static constexpr int kVThumbW = 117, kVThumbH = 208, kVSoundW = 46;
+	static constexpr int kVTileW = kVThumbW + kVSoundW + 16;
+	static bool Vertical()
+	{
+		obs_video_info ovi = {};
+		return obs_get_video_info(&ovi) && ovi.base_height > ovi.base_width;
+	}
+	static int TileW() { return Vertical() ? kVTileW : kTileW; }
+	/* room for the number and name lines */
+	int TextW() const { return vertical_ ? kVTileW - 12 : kThumbW; }
 
 	InputTile(int index, obs_source_t *scene, bool hasAudio, QWidget *parent)
 		: QFrame(parent),
@@ -105,8 +117,13 @@ public:
 	{
 		setObjectName("tile");
 		setCursor(Qt::PointingHandCursor);
-		setFixedWidth(kTileW);
+		vertical_ = Vertical();
+		setFixedWidth(vertical_ ? kVTileW : kTileW);
 		setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+		if (vertical_) {
+			BuildVertical(scene, hasAudio);
+			return;
+		}
 		auto *outer = new QHBoxLayout(this);
 		outer->setContentsMargins(4, 4, 4, 4);
 		outer->setSpacing(4);
@@ -117,45 +134,7 @@ public:
 		thumb_->SetSource(scene);
 		thumb_->installEventFilter(this);
 		left->addWidget(thumb_);
-		{ /* under the picture: overlays 1-4, own recording, triggers */
-			auto *tools = new QHBoxLayout();
-			tools->setSpacing(3);
-			for (int ch = 0; ch < 4; ch++) {
-				ov_[ch] = new QPushButton(QString::number(ch + 1), this);
-				ov_[ch]->setObjectName("tileOv");
-				ov_[ch]->setFixedSize(22, 20);
-				ov_[ch]->setToolTip(QString("Оверлей %1: показать этот вход поверх эфира; ещё раз — убрать.\n"
-							    "Переход и длительность — правой кнопкой на «%1 · …» в строке «Оверлеи».")
-							    .arg(ch + 1));
-				connect(ov_[ch], &QPushButton::clicked, this, [this, ch]() {
-					if (onOverlay)
-						onOverlay(index_, ch);
-				});
-				tools->addWidget(ov_[ch]);
-			}
-			tools->addStretch(1);
-			rec_ = new QPushButton(QString::fromUtf8("● REC"), this);
-			rec_->setObjectName("tileRec");
-			rec_->setFixedHeight(20);
-			rec_->setMinimumWidth(rec_->fontMetrics().horizontalAdvance("● 00:00:00") + 10);
-			rec_->setToolTip("Отдельная запись этого входа (картинка и его звук) в папку записей.\n"
-					 "Кодек и битрейт — как у записи эфира (Файл → Настройки → Запись).");
-			connect(rec_, &QPushButton::clicked, this, [this]() {
-				if (onRecord)
-					onRecord(index_);
-			});
-			tools->addWidget(rec_);
-			trig_ = new QPushButton(QString::fromUtf8("⚡"), this);
-			trig_->setObjectName("tileTrig");
-			trig_->setFixedSize(24, 20);
-			trig_->setToolTip("Триггеры входа (горит — триггеры есть). Клик — редактор триггеров.");
-			connect(trig_, &QPushButton::clicked, this, [this]() {
-				if (onTriggers)
-					onTriggers(index_);
-			});
-			tools->addWidget(trig_);
-			left->addLayout(tools);
-		}
+		left->addLayout(ToolsRow(false));
 		number_ = new QLabel(this);
 		number_->setObjectName("tileNumber");
 		left->addWidget(number_);
@@ -236,8 +215,8 @@ public:
 		name_->ensurePolished();
 		type_ = type;
 		number_->setText(number_->fontMetrics().elidedText(QString("%1  ·  %2").arg(index_ + 1).arg(type),
-								 Qt::ElideRight, kThumbW));
-		name_->setText(name_->fontMetrics().elidedText(name, Qt::ElideMiddle, kThumbW));
+								 Qt::ElideRight, TextW()));
+		name_->setText(name_->fontMetrics().elidedText(name, Qt::ElideMiddle, TextW()));
 		name_->setToolTip(name);
 		tabColor_ = tabColor;
 	}
@@ -246,7 +225,7 @@ public:
 	void SetStatus(const QString &status, const QColor &color, const QString &tip)
 	{
 		const QString text = QString("%1  ·  %2  ·  %3").arg(index_ + 1).arg(type_, status);
-		const QString shown = number_->fontMetrics().elidedText(text, Qt::ElideRight, kThumbW);
+		const QString shown = number_->fontMetrics().elidedText(text, Qt::ElideRight, TextW());
 		if (number_->text() != shown)
 			number_->setText(shown);
 		number_->setStyleSheet(QString("color: %1;").arg(color.name()));
@@ -283,6 +262,12 @@ public:
 			sp.setRetainSizeWhenHidden(true);
 			meter_->setSizePolicy(sp);
 			meter_->setVisible(on);
+		}
+		if (vertical_ && fader_) { /* the column keeps its width */
+			QSizePolicy sp = fader_->sizePolicy();
+			sp.setRetainSizeWhenHidden(true);
+			fader_->setSizePolicy(sp);
+			fader_->setVisible(on);
 		}
 	}
 
@@ -327,6 +312,131 @@ protected:
 	}
 
 private:
+	/* under the picture: overlays 1-4, own recording, triggers (9:16: recording on a line of its own) */
+	QLayout *ToolsRow(bool vertical)
+	{
+		auto *tools = new QHBoxLayout();
+		tools->setSpacing(3);
+		for (int ch = 0; ch < 4; ch++) {
+			ov_[ch] = new QPushButton(QString::number(ch + 1), this);
+			ov_[ch]->setObjectName("tileOv");
+			ov_[ch]->setFixedSize(22, 20);
+			ov_[ch]->setToolTip(QString("Оверлей %1: показать этот вход поверх эфира; ещё раз — убрать.\n"
+						    "Переход и длительность — правой кнопкой на «%1 · …» в строке «Оверлеи».")
+						    .arg(ch + 1));
+			connect(ov_[ch], &QPushButton::clicked, this, [this, ch]() {
+				if (onOverlay)
+					onOverlay(index_, ch);
+			});
+			tools->addWidget(ov_[ch]);
+		}
+		tools->addStretch(1);
+		QHBoxLayout *recRow = tools;
+		if (vertical) { /* 9:16 card: no room for all in one line */
+			recRow = new QHBoxLayout();
+			recRow->setSpacing(3);
+		}
+		rec_ = new QPushButton(QString::fromUtf8("● REC"), this);
+		rec_->setObjectName("tileRec");
+		rec_->setFixedHeight(20);
+		rec_->setMinimumWidth(rec_->fontMetrics().horizontalAdvance("● 00:00:00") + 10);
+		rec_->setToolTip("Отдельная запись этого входа (картинка и его звук) в папку записей.\n"
+				 "Кодек и битрейт — как у записи эфира (Файл → Настройки → Запись).");
+		connect(rec_, &QPushButton::clicked, this, [this]() {
+			if (onRecord)
+				onRecord(index_);
+		});
+		recRow->addWidget(rec_);
+		if (vertical)
+			recRow->addStretch(1);
+		trig_ = new QPushButton(QString::fromUtf8("⚡"), this);
+		trig_->setObjectName("tileTrig");
+		trig_->setFixedSize(24, 20);
+		trig_->setToolTip("Триггеры входа (горит — триггеры есть). Клик — редактор триггеров.");
+		connect(trig_, &QPushButton::clicked, this, [this]() {
+			if (onTriggers)
+				onTriggers(index_);
+		});
+		tools->addWidget(trig_);
+		if (!vertical)
+			return tools;
+		auto *both = new QVBoxLayout();
+		both->setSpacing(3);
+		both->addLayout(tools);
+		both->addLayout(recRow);
+		return both;
+	}
+
+	/* 9:16: [picture | fader + meter] / tools / bus buttons / number / name */
+	void BuildVertical(obs_source_t *scene, bool hasAudio)
+	{
+		auto *outer = new QVBoxLayout(this);
+		outer->setContentsMargins(4, 4, 4, 4);
+		outer->setSpacing(3);
+		auto *top = new QHBoxLayout();
+		top->setSpacing(4);
+		thumb_ = new SourceDisplay(SourceDisplay::Mode::Thumbnail, this);
+		thumb_->setFixedSize(kVThumbW, kVThumbH);
+		thumb_->SetSource(scene);
+		thumb_->installEventFilter(this);
+		top->addWidget(thumb_);
+		auto *column = new QWidget(this);
+		column->setFixedSize(kVSoundW, kVThumbH);
+		auto *cl = new QHBoxLayout(column);
+		cl->setContentsMargins(0, 0, 0, 0);
+		cl->setSpacing(4);
+		if (hasAudio) {
+			fader_ = new audioui::FaderWidget(Qt::Vertical, audioui::FaderWidget::Size::Compact, column);
+			cl->addWidget(fader_, 1);
+			meter_ = new audioui::StereoMeter(column, 8);
+			cl->addWidget(meter_);
+		}
+		top->addWidget(column);
+		outer->addLayout(top);
+		outer->addLayout(ToolsRow(true));
+		if (hasAudio) {
+			sound_ = new QWidget(this);
+			auto *row = new QHBoxLayout(sound_);
+			row->setContentsMargins(0, 0, 0, 0);
+			row->setSpacing(3);
+			static const char *busNames[3] = {"M", "A", "B"};
+			static const char *busTips[3] = {"Шина «Мастер-стрим»: стрим и запись эфира", "Шина A", "Шина B"};
+			for (int b = 0; b < 3; b++) {
+				cubes_[b] = new QPushButton(busNames[b], sound_);
+				cubes_[b]->setObjectName("cube");
+				cubes_[b]->setCheckable(true);
+				cubes_[b]->setFixedSize(20, 20);
+				cubes_[b]->setToolTip(busTips[b]);
+				row->addWidget(cubes_[b]);
+			}
+			afv_ = new QPushButton("AFV", sound_);
+			afv_->setObjectName("afv");
+			afv_->setCheckable(true);
+			afv_->setFixedSize(32, 20);
+			afv_->setToolTip("Звук следует за картинкой: звучит, только пока вход в эфире; на FADE — плавно");
+			row->addWidget(afv_);
+			row->addStretch(1);
+			mute_ = new QPushButton("MUTE", sound_);
+			mute_->setObjectName("tileMute");
+			mute_->setCheckable(true);
+			mute_->setFixedHeight(20);
+			mute_->setMinimumWidth(mute_->fontMetrics().horizontalAdvance("MUTE") + 10);
+			mute_->setToolTip("Выключить звук входа (то же, что MUTE в микшере)");
+			row->addWidget(mute_);
+			outer->addWidget(sound_);
+		}
+		number_ = new QLabel(this);
+		number_->setObjectName("tileNumber");
+		outer->addWidget(number_);
+		name_ = new QLabel(this);
+		name_->setObjectName("tileName");
+		outer->addWidget(name_);
+		setToolTip("Клик по названию — в Preview\nПравая кнопка — меню: свойства, триггеры, вкладка, удалить");
+		thumb_->setToolTip(Protected() ? "Двойной клик по картинке — сразу в эфир (CUT, «Защита эфира»)"
+					       : "Клик по картинке — сразу в эфир (CUT)");
+	}
+
+	bool vertical_ = false;
 	int index_;
 	obs_source_t *scene_;
 	SourceDisplay *thumb_ = nullptr;
@@ -722,6 +832,9 @@ public:
 	bool Recording() const { return recorder_.Active(); }
 	void ScreensOff() { screens_->AllOff(); }
 	ScreenOutputs *Screens() { return screens_.get(); }
+	/* «Аналитика»: the recorder and the type of an input («Камера», «Клип», ...) */
+	const myobs::Recorder &RecorderState() const { return recorder_; }
+	QString InputType(int i) const { return i >= 0 && i < (int)inputs_.size() ? inputs_[i].type : QString(); }
 	/* the project file takes the latest state (fader positions, ...) before it is saved */
 	void SaveState()
 	{
@@ -871,7 +984,7 @@ private:
 					    : "color_source_v3";
 	}
 
-	int Columns() const { return std::max(1, (width() - 4 + 6) / (InputTile::kTileW + 6)); }
+	int Columns() const { return std::max(1, (width() - 4 + 6) / (InputTile::TileW() + 6)); }
 
 	QString CurrentTab() const
 	{

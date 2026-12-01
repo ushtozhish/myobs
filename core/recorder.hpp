@@ -56,6 +56,7 @@ public:
 	std::string VideoEncoderId() const { return videoId_; }
 	obs_encoder_t *VideoEncoder() const { return video_; }
 	bool SharedVideo() const { return sharedVideo_; } // the encoder of a stream with the same settings
+	obs_output_t *Output() const { return output_; }  // frames written / dropped («Аналитика»)
 
 private:
 	void Release();

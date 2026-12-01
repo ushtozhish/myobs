@@ -13,6 +13,8 @@
  */
 
 #include <obs.h>
+#include <graphics/graphics.h>
+#include <graphics/vec4.h>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -45,6 +47,7 @@ extern "C" {
 #include "rtmpsink.hpp"
 #include "streamer.hpp"
 #include "screenfeeds.hpp"
+#include "multiview.hpp"
 #include "switcher.hpp"
 
 namespace {
@@ -1873,6 +1876,142 @@ void TestRemoveInput()
 		obs_source_release(s);
 }
 
+/* ---- multiview: Preview + Program + input tiles with tally borders, composed on the GPU ---- */
+
+/* renders a source into a w x h RGBA picture (graphics context of the test thread) */
+std::vector<uint8_t> ReadSource(obs_source_t *source, uint32_t w, uint32_t h, uint32_t &stride)
+{
+	std::vector<uint8_t> out;
+	stride = w * 4;
+	obs_enter_graphics();
+	gs_texrender_t *tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+	gs_stagesurf_t *stage = gs_stagesurface_create(w, h, GS_RGBA);
+	if (tr && stage && gs_texrender_begin(tr, w, h)) {
+		vec4 clear;
+		vec4_zero(&clear);
+		gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+		gs_ortho(0.0f, (float)w, 0.0f, (float)h, -100.0f, 100.0f);
+		obs_source_video_render(source);
+		gs_texrender_end(tr);
+		gs_stage_texture(stage, gs_texrender_get_texture(tr));
+		uint8_t *data = nullptr;
+		uint32_t linesize = 0;
+		if (gs_stagesurface_map(stage, &data, &linesize)) {
+			stride = linesize;
+			out.assign(data, data + (size_t)linesize * h);
+			gs_stagesurface_unmap(stage);
+		}
+	}
+	if (stage)
+		gs_stagesurface_destroy(stage);
+	if (tr)
+		gs_texrender_destroy(tr);
+	obs_leave_graphics();
+	return out;
+}
+
+void TestMultiview()
+{
+	using MV = myobs::Multiview;
+	/* layouts: 16:9 and 9:16, many inputs - everything inside the canvas, tiles of the project format */
+	auto layoutOk = [](uint32_t w, uint32_t h, int n) {
+		const MV::Layout l = MV::MakeLayout(w, h, n);
+		if ((int)l.tiles.size() != n)
+			return false;
+		for (size_t i = 0; i < l.tiles.size(); i++) {
+			const MV::Rect &r = l.tiles[i];
+			if (r.x < 0 || r.y < l.preview.h || r.x + r.w > (int)w || r.y + r.h > (int)h || r.w <= 0)
+				return false;
+			if (std::abs(r.w * (int)h - r.h * (int)w) > (int)std::max(w, h)) /* same aspect as the canvas */
+				return false;
+			for (size_t k = 0; k < i; k++) {
+				const MV::Rect &o = l.tiles[k];
+				if (r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h)
+					return false;
+			}
+		}
+		return l.preview.w == (int)w / 2 && l.program.x == (int)w / 2 && l.preview.h == (int)h / 2;
+	};
+	Check(layoutOk(1920, 1080, 8) && layoutOk(1920, 1080, 24) && layoutOk(1920, 1080, 1),
+	      "multiview: 16:9 layout - Preview and Program on top, tiles below, inside the canvas, no overlaps");
+	Check(layoutOk(1080, 1920, 8) && layoutOk(1080, 1920, 11) && layoutOk(1080, 1920, 30),
+	      "multiview: 9:16 layout - vertical tiles, inside the canvas, no overlaps");
+
+	obs_source_t *in[3] = {MakeInput(1), MakeInput(2), MakeInput(3)};
+	{
+		myobs::Switcher sw;
+		sw.AddInput(in[0], "Studio");
+		sw.AddInput(in[1], "Guest");
+		sw.AddInput(in[2], "Clip");
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		sw.SetPreview(1);
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		MV mv(&sw);
+		Check(mv.Source() != nullptr, "multiview: source created");
+		/* a name: a white bar */
+		mv.SetLabel(MV::kProgram, 80, 20, std::vector<uint8_t>(80 * 20 * 4, 255));
+		uint32_t cw = 0, ch = 0;
+		MV::CanvasSize(kW, kH, cw, ch);
+		const MV::Layout l = MV::MakeLayout(cw, ch, 3);
+		uint32_t stride = 0;
+		std::vector<uint8_t> px = ReadSource(mv.Source(), kW, kH, stride);
+		Check(!px.empty(), "multiview: picture read back");
+		if (px.empty()) {
+			obs_source_release(in[0]);
+			obs_source_release(in[1]);
+			obs_source_release(in[2]);
+			return;
+		}
+		auto at = [&](int x, int y, int c) { return (int)px[(size_t)y * stride + (size_t)x * 4 + c]; };
+		auto bright = [&](const MV::Rect &r) { /* average of the middle of a cell */
+			int sum = 0, cnt = 0;
+			for (int y = r.y + r.h / 3; y < r.y + 2 * r.h / 3; y += 2)
+				for (int x = r.x + r.w / 3; x < r.x + 2 * r.w / 3; x += 2) {
+					sum += at(x, y, 0) + at(x, y, 1) + at(x, y, 2);
+					cnt += 3;
+				}
+			return cnt ? sum / cnt : 0;
+		};
+		auto describe = [&](int x, int y) {
+			return " (" + std::to_string(at(x, y, 0)) + "," + std::to_string(at(x, y, 1)) + "," + std::to_string(at(x, y, 2)) + ")";
+		};
+		const int pgB = bright(l.program), pvB = bright(l.preview), t0 = bright(l.tiles[0]), t2 = bright(l.tiles[2]);
+		Check(pgB > 60, "multiview: Program shows the program picture (not black, " + std::to_string(pgB) + ")");
+		Check(pvB > 60, "multiview: Preview shows the preview input (not black, " + std::to_string(pvB) + ")");
+		Check(t0 > 60 && t2 > 60, "multiview: input tiles show their inputs (" + std::to_string(t0) + ", " + std::to_string(t2) + ")");
+		const int gap = std::max(1, (int)ch / 540);
+		auto border = [&](int i) { return std::make_pair(l.tiles[i].x + gap, l.tiles[i].y + l.tiles[i].h / 2); };
+		auto [x0, y0] = border(0);
+		auto [x1, y1] = border(1);
+		auto [x2, y2] = border(2);
+		Check(at(x0, y0, 0) > 170 && at(x0, y0, 1) < 90 && at(x0, y0, 2) < 90,
+		      "multiview: the input on air has a red border" + describe(x0, y0));
+		Check(at(x1, y1, 0) > 170 && at(x1, y1, 1) > 100 && at(x1, y1, 1) < 190 && at(x1, y1, 2) < 90,
+		      "multiview: the input in Preview has an orange border" + describe(x1, y1));
+		Check(at(x2, y2, 0) < 120, "multiview: other inputs have no tally border" + describe(x2, y2));
+		const int px0 = l.program.x + gap, py0 = l.program.y + l.program.h / 2;
+		Check(at(px0, py0, 0) > 170 && at(px0, py0, 1) < 90, "multiview: Program framed red" + describe(px0, py0));
+		bool label = false;
+		for (int y = l.program.y + l.program.h * 3 / 4; y < l.program.y + l.program.h && !label; y++)
+			for (int x = l.program.x + l.program.w / 3; x < l.program.x + 2 * l.program.w / 3; x++)
+				if (at(x, y, 0) > 240 && at(x, y, 1) > 240 && at(x, y, 2) > 240) {
+					label = true;
+					break;
+				}
+		Check(label, "multiview: the name is drawn at the bottom of its cell");
+		/* tally follows the switch */
+		sw.Cut(); /* Guest on air, Studio to Preview */
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		px = ReadSource(mv.Source(), kW, kH, stride);
+		Check(!px.empty() && at(x1, y1, 0) > 170 && at(x1, y1, 1) < 90 && at(x0, y0, 1) > 100,
+		      "multiview: after CUT the tally borders follow (new on-air red, old one orange)" + describe(x1, y1));
+		const MV::Stats st = mv.GetStats();
+		Check(st.composed >= 2 && st.width == cw, "multiview: composed " + std::to_string(st.composed) + " times");
+	}
+	for (obs_source_t *s : in)
+		obs_source_release(s);
+}
+
 void TestSwitcher()
 {
 	/* 1. Steady CUTs: one every 4-8 frames. */
@@ -1937,6 +2076,7 @@ int main()
 		TestScreens();
 		TestOverlays();
 		TestOverlaySound();
+		TestMultiview();
 		TestRecording();
 		TestInputRecording();
 		TestStreaming();

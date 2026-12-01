@@ -2,8 +2,8 @@
 //
 // A screen shows an input independently of the program: the input is made active while it is on a
 // screen (clips play, cameras run), exactly as if it were on air, and released when it leaves the
-// screen. One input on several screens is counted once per screen. Program / Preview feeds need no
-// activation (they show what is already active or shown).
+// screen. One input on several screens is counted once per screen. Program / Preview / Multiview feeds
+// need no activation (they show what is already active or shown; the multiview only draws).
 #pragma once
 
 #include <obs.h>
@@ -16,7 +16,7 @@ namespace myobs {
 
 class ScreenFeeds {
 public:
-	enum class Kind { Off, Program, Preview, Input, ProgramClean }; // ProgramClean: without overlays
+	enum class Kind { Off, Program, Preview, Input, ProgramClean, Multiview }; // ProgramClean: without overlays
 
 	~ScreenFeeds()
 	{

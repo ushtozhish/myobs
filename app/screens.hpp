@@ -1,4 +1,4 @@
-/* Screen outputs: any input, Program or Preview full screen on any monitor (LED wall, hall screens,
+/* Screen outputs: any input, Program, Preview or the multiview full screen on any monitor (LED wall, hall screens,
  * presenter monitor), independently of what is on air. An input on a screen runs (clips play) while
  * off air - see core/screenfeeds.hpp. The choice per monitor is saved; the trigger action
  * «Экран: показать» switches a screen to an input. */
@@ -7,6 +7,7 @@
 #include <obs.hpp>
 
 #include "display.hpp"
+#include "multiview_ui.hpp"
 #include "screenfeeds.hpp"
 #include "switcher.hpp"
 
@@ -75,7 +76,7 @@ public:
 	void Set(const QString &screenId, Kind kind, int index = -1, bool save = true)
 	{
 		QScreen *screen = Find(screenId);
-		if (kind == Kind::Input && !sw_->InputScene(index))
+		if ((kind == Kind::Input && !sw_->InputScene(index)) || (kind == Kind::Multiview && !mvui::Source()))
 			kind = Kind::Off;
 		feeds_.Show(screenId.toStdString(), kind, kind == Kind::Input ? sw_->InputScene(index) : nullptr);
 		chosen_[screenId] = {kind, index};
@@ -87,6 +88,8 @@ public:
 				w->Display()->SetSource(sw_->InputScene(index));
 			else if (kind == Kind::ProgramClean)
 				w->Display()->SetSource(sw_->CleanProgram()); /* the program without overlays */
+			else if (kind == Kind::Multiview)
+				w->Display()->SetSource(mvui::Source());
 			w->PlaceOn(screen);
 			windows_[screenId] = std::move(w);
 		}
@@ -106,7 +109,7 @@ public:
 	}
 
 	/* command «screen <n> <what>»: n = monitor number from 1 (as in the «Экраны» window);
-	 * what = off | program | preview | input number from 1 (or the input's index via inputIndex) */
+	 * what = off | program | preview | multiview | input number from 1 (or the input's index via inputIndex) */
 	bool SetByNumber(int n, const QString &what, int inputIndex = -1)
 	{
 		const auto screens = QGuiApplication::screens();
@@ -122,6 +125,8 @@ public:
 			Set(id, Kind::ProgramClean);
 		else if (w == "preview")
 			Set(id, Kind::Preview);
+		else if (w == "multiview" || w == "мультивью")
+			Set(id, Kind::Multiview);
 		else if (inputIndex >= 0 && sw_->InputScene(inputIndex))
 			Set(id, Kind::Input, inputIndex);
 		else
@@ -145,6 +150,13 @@ public:
 		for (auto &[id, c] : chosen)
 			if (c.first == Kind::Input && c.second >= index)
 				Set(id, c.second == index ? Kind::Off : Kind::Input, c.second == index ? -1 : c.second - 1);
+	}
+
+	/* the full-screen window of a monitor (demo screenshots) */
+	ScreenWindow *WindowOf(const QString &screenId) const
+	{
+		auto it = windows_.find(screenId);
+		return it == windows_.end() ? nullptr : it->second.get();
 	}
 
 	void Dialog(QWidget *parent)
@@ -172,6 +184,7 @@ public:
 			combo->addItem("Program (эфир)", "program");
 			combo->addItem("Program без наложений", "programclean");
 			combo->addItem("Preview", "preview");
+			combo->addItem("Мультивью (Program, Preview и все входы)", "multiview");
 			for (int k = 0; k < names.size(); k++)
 				combo->addItem(names[k], QString("input:%1").arg(k));
 			auto it = chosen_.find(sc->name());
@@ -207,6 +220,8 @@ private:
 			return "programclean";
 		case Kind::Preview:
 			return "preview";
+		case Kind::Multiview:
+			return "multiview";
 		case Kind::Input:
 			return QString("input:%1").arg(index);
 		default:
@@ -221,6 +236,8 @@ private:
 			return Kind::ProgramClean;
 		if (v == "preview")
 			return Kind::Preview;
+		if (v == "multiview")
+			return Kind::Multiview;
 		if (v.startsWith("input:")) {
 			index = v.mid(6).toInt();
 			return Kind::Input;

@@ -1,0 +1,490 @@
+/* «Аналитика»: one table with everything the operator (or support) needs when something stutters.
+ *
+ * Engine and computer: CPU, GPU and its encoder engine, memory, render time against the frame budget,
+ * frames the renderer and the encoder missed, the multiview. Outputs: the recording and every stream
+ * platform (state, frames, dropped, rate, encoder). Inputs: state on air / Preview, real frame rate of
+ * live inputs (cameras, NDI, calls, clips - counted by a pass-through probe while the window is open),
+ * picture size, clip decoder numbers, call state. Updated every second; «Копировать» puts the table
+ * as text on the clipboard for a support message. */
+#pragma once
+
+#include <obs.hpp>
+#include <util/platform.h>
+
+#include "calls.hpp"
+#include "multiview_ui.hpp"
+#include "recorder.hpp"
+#include "streamer.hpp"
+#include "switcher.hpp"
+#include "sysload.hpp"
+
+#include <QApplication>
+#include <QClipboard>
+#include <QDateTime>
+#include <QDialog>
+#include <QElapsedTimer>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QPushButton>
+#include <QScrollBar>
+#include <QCloseEvent>
+#include <QTableWidget>
+#include <QTimer>
+#include <QVBoxLayout>
+
+#include <atomic>
+#include <cmath>
+#include <functional>
+#include <map>
+#include <memory>
+#include <vector>
+
+namespace analytics {
+
+/* ---- frame counter: an async pass-through filter on live inputs ---- */
+
+struct ProbeData {
+	std::atomic<uint64_t> frames{0};
+	std::atomic<uint64_t> lastTs{0};
+	std::atomic<uint64_t> maxGapNs{0}; // longest pause between two frames since the last read
+};
+
+inline void RegisterProbe()
+{
+	static bool done = false;
+	if (done)
+		return;
+	done = true;
+	obs_source_info info = {};
+	info.id = "myobs_fps_probe";
+	info.type = OBS_SOURCE_TYPE_FILTER;
+	info.output_flags = OBS_SOURCE_ASYNC_VIDEO | OBS_SOURCE_CAP_DISABLED;
+	info.get_name = [](void *) { return "MyOBS frame counter"; };
+	info.create = [](obs_data_t *, obs_source_t *) -> void * { return new ProbeData(); };
+	info.destroy = [](void *data) { delete static_cast<ProbeData *>(data); };
+	info.filter_video = [](void *data, obs_source_frame *frame) -> obs_source_frame * {
+		auto *p = static_cast<ProbeData *>(data);
+		const uint64_t now = os_gettime_ns();
+		const uint64_t last = p->lastTs.exchange(now);
+		if (last && now - last > p->maxGapNs.load())
+			p->maxGapNs = now - last;
+		p->frames++;
+		return frame;
+	};
+	obs_register_source(&info);
+}
+
+class Probes {
+public:
+	~Probes() { Clear(); }
+
+	/* attaches a counter to every async (live) input that has none yet */
+	void Attach(myobs::Switcher *sw)
+	{
+		RegisterProbe();
+		for (int i = 0; i < sw->InputCount(); i++) {
+			obs_source_t *src = sw->InputSource(i);
+			if (!src || probes_.count(src) || !(obs_source_get_output_flags(src) & OBS_SOURCE_ASYNC_VIDEO))
+				continue;
+			Probe p;
+			p.parent = OBSGetWeakRef(src);
+			p.filter = obs_source_create_private("myobs_fps_probe", "MyOBS frame counter", nullptr);
+			if (!p.filter)
+				continue;
+			obs_source_filter_add(src, p.filter);
+			p.data = static_cast<ProbeData *>(obs_obj_get_data(p.filter));
+			p.timer.start();
+			probes_[src] = std::move(p);
+		}
+	}
+
+	/* frames per second since the last call (-1: no counter on this input); gapMs: longest pause */
+	double Fps(obs_source_t *src, double &gapMs)
+	{
+		gapMs = 0;
+		auto it = probes_.find(src);
+		if (it == probes_.end() || !it->second.data)
+			return -1.0;
+		Probe &p = it->second;
+		const uint64_t frames = p.data->frames.load();
+		const qint64 ms = p.timer.restart();
+		const double fps = ms > 0 ? (frames - p.seen) * 1000.0 / ms : 0.0;
+		p.seen = frames;
+		gapMs = p.data->maxGapNs.exchange(0) / 1e6;
+		return fps;
+	}
+
+	void Clear()
+	{
+		for (auto &[src, p] : probes_) {
+			OBSSource parent = OBSGetStrongRef(p.parent);
+			if (parent)
+				obs_source_filter_remove(parent, p.filter);
+		}
+		probes_.clear();
+	}
+
+private:
+	struct Probe {
+		OBSWeakSource parent;
+		OBSSource filter;
+		ProbeData *data = nullptr;
+		uint64_t seen = 0;
+		QElapsedTimer timer;
+	};
+	std::map<obs_source_t *, Probe> probes_;
+};
+
+/* ---- the window ---- */
+
+struct Feeds {
+	myobs::Switcher *sw = nullptr;
+	std::function<const myobs::Recorder *()> recorder;
+	std::function<std::vector<myobs::StreamStatus>()> streams;
+	std::function<const SysLoad *()> sys; // sampled by the main window twice a second
+	std::function<QString(int)> inputType; // «Камера», «Клип», ...
+	QString gpuName;
+};
+
+class Dialog : public QDialog {
+public:
+	Dialog(QWidget *parent, Feeds feeds) : QDialog(parent), f_(std::move(feeds))
+	{
+		setWindowTitle("Аналитика — MyOBS");
+		setStyleSheet("QDialog { background: #15171a; color: #d8dade; }"
+			      "QTableWidget { background: #1b1d21; color: #d8dade; gridline-color: #2c3036; border: 1px solid #2c3036; }"
+			      "QHeaderView::section { background: #22252a; color: #c9ccd1; border: 1px solid #2c3036; padding: 4px; }"
+			      "QPushButton { background: #22252a; color: #d8dade; border: 1px solid #33373e; padding: 5px 12px; }"
+			      "QPushButton:hover { background: #2a2e34; }"
+			      "QLabel { color: #8a8f97; }");
+		auto *root = new QVBoxLayout(this);
+		table_ = new QTableWidget(0, 5, this);
+		table_->setHorizontalHeaderLabels({"Что", "Состояние", "Кадры", "Пропущено", "Подробно"});
+		table_->verticalHeader()->hide();
+		table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+		table_->setSelectionMode(QAbstractItemView::NoSelection);
+		table_->setWordWrap(true);
+		table_->setTextElideMode(Qt::ElideNone);
+		table_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+		auto *h = table_->horizontalHeader();
+		h->setSectionResizeMode(0, QHeaderView::Interactive);
+		h->setSectionResizeMode(1, QHeaderView::Interactive);
+		h->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+		h->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+		h->setSectionResizeMode(4, QHeaderView::Stretch);
+		table_->setColumnWidth(0, 230);
+		table_->setColumnWidth(1, 170);
+		root->addWidget(table_, 1);
+		auto *row = new QHBoxLayout();
+		note_ = new QLabel(this);
+		note_->setWordWrap(true);
+		row->addWidget(note_, 1);
+		auto *copy = new QPushButton("Копировать", this);
+		copy->setToolTip("Вся таблица текстом — вставить в сообщение в поддержку");
+		connect(copy, &QPushButton::clicked, this, [this]() {
+			QApplication::clipboard()->setText(text_);
+			note_->setText("Скопировано в буфер обмена.");
+		});
+		row->addWidget(copy);
+		auto *close = new QPushButton("Закрыть", this);
+		connect(close, &QPushButton::clicked, this, &QDialog::close);
+		row->addWidget(close);
+		root->addLayout(row);
+		resize(1040, 640);
+		timer_ = new QTimer(this);
+		connect(timer_, &QTimer::timeout, this, [this]() { Update(); });
+		timer_->start(1000);
+		probes_.Attach(f_.sw);
+		Update();
+	}
+
+	~Dialog() override { probes_.Clear(); }
+
+	const QString &Text() const { return text_; }
+
+	void Update()
+	{
+		if (!isVisible())
+			return;
+		probes_.Attach(f_.sw); /* inputs added while open */
+		rows_.clear();
+		Engine();
+		Outputs();
+		Inputs();
+		Fill();
+	}
+
+protected:
+	void closeEvent(QCloseEvent *e) override
+	{
+		probes_.Clear();
+		QDialog::closeEvent(e);
+	}
+
+private:
+	struct Row {
+		bool section = false;
+		QString c[5];
+		QColor state; // colour of the state column (invalid = normal)
+	};
+
+	void Section(const QString &title)
+	{
+		Row r;
+		r.section = true;
+		r.c[0] = title;
+		rows_.push_back(r);
+	}
+	void Add(const QString &what, const QString &state, const QString &frames, const QString &missed, const QString &detail,
+		 const QColor &color = QColor())
+	{
+		Row r;
+		r.c[0] = what;
+		r.c[1] = state;
+		r.c[2] = frames;
+		r.c[3] = missed;
+		r.c[4] = detail;
+		r.state = color;
+		rows_.push_back(r);
+	}
+
+	static QString Pct(double v) { return v < 0 ? QString("—") : QString("%1%").arg(v, 0, 'f', 0); }
+	static QString Missed(long long missed, long long total)
+	{
+		if (total <= 0)
+			return missed > 0 ? QString::number(missed) : QString("0");
+		return QString("%1 (%2%)").arg(missed).arg(100.0 * missed / total, 0, 'f', 2);
+	}
+	static QColor Good() { return QColor("#3ec46d"); }
+	static QColor Warn() { return QColor("#e0b31e"); }
+	static QColor Bad() { return QColor("#ff6b5a"); }
+
+	/* per second from a growing counter */
+	double Rate(const QString &key, uint64_t value)
+	{
+		const qint64 now = QDateTime::currentMSecsSinceEpoch();
+		auto it = last_.find(key);
+		double rate = -1.0;
+		if (it != last_.end() && now > it->second.second && value >= it->second.first)
+			rate = (value - it->second.first) * 1000.0 / (now - it->second.second);
+		last_[key] = {value, now};
+		return rate;
+	}
+
+	void Engine()
+	{
+		Section("Движок и компьютер");
+		const SysLoad *sys = f_.sys ? f_.sys() : nullptr;
+		if (sys) {
+			Add("Процессор", Pct(sys->cpu), "", "", "MyOBS: " + Pct(sys->myobsCpu),
+			    sys->cpu > 90 ? Bad() : sys->cpu > 75 ? Warn() : QColor());
+			Add("Видеокарта: " + f_.gpuName, Pct(sys->gpu), "", "", "видеокодер (NVENC/AMF/QSV): " + Pct(sys->encoder),
+			    sys->gpu > 90 ? Bad() : sys->gpu > 75 ? Warn() : QColor());
+		}
+		const double gb = 1024.0 * 1024.0 * 1024.0;
+		const uint64_t mine = os_get_proc_resident_size(), total = os_get_sys_total_size(), free = os_get_sys_free_size();
+		Add("Память", QString("MyOBS %1 ГБ").arg(mine / gb, 0, 'f', 2), "", "",
+		    total ? QString("компьютер: занято %1 из %2 ГБ").arg((total - free) / gb, 0, 'f', 1).arg(total / gb, 0, 'f', 1)
+			  : QString(),
+		    total && free < total / 10 ? Bad() : QColor());
+
+		obs_video_info ovi = {};
+		obs_get_video_info(&ovi);
+		const double budget = ovi.fps_num ? 1000.0 * ovi.fps_den / ovi.fps_num : 0.0;
+		const double renderMs = obs_get_average_frame_time_ns() / 1e6;
+		const uint32_t frames = obs_get_total_frames(), lagged = obs_get_lagged_frames();
+		Add("Рендер эфира", QString("%1 / %2 мс").arg(renderMs, 0, 'f', 2).arg(budget, 0, 'f', 1), QString::number(frames),
+		    Missed(lagged, frames),
+		    QString("%1×%2, %3 к/с; время кадра на ГП против бюджета кадра; пропуск = кадр не успел")
+			    .arg(ovi.base_width)
+			    .arg(ovi.base_height)
+			    .arg(ovi.fps_den ? (double)ovi.fps_num / ovi.fps_den : 0.0, 0, 'f', 2),
+		    budget > 0 && renderMs > budget * 0.8 ? Bad() : budget > 0 && renderMs > budget * 0.5 ? Warn() : Good());
+		video_t *video = obs_get_video();
+		if (video) {
+			const uint32_t vt = video_output_get_total_frames(video), vs = video_output_get_skipped_frames(video);
+			Add("Кодирование (выдача кадров кодерам)", vs ? "есть пропуски" : "без пропусков", QString::number(vt), Missed(vs, vt),
+			    "кадры, которые кодер не успел забрать (перегрузка кодера)", vs ? Warn() : Good());
+		}
+		if (mvui::Host::Instance() && mvui::Host::Instance()->Engine()) {
+			myobs::Multiview *mv = mvui::Host::Instance()->Engine();
+			const myobs::Multiview::Stats st = mv->GetStats();
+			const double rate = Rate("multiview", st.composed);
+			const bool used = mv->InUse();
+			Add("Мультивью", used ? "показывается" : "не показывается", QString::number(st.composed), QString::number(st.skipped),
+			    used ? QString("%1×%2, %3 к/с, сборка %4 мс; низкий приоритет: эфир первым, пропуски отданы эфиру")
+					   .arg(st.width)
+					   .arg(st.height)
+					   .arg(std::max(0.0, rate), 0, 'f', 1)
+					   .arg(st.composeMs, 0, 'f', 2)
+				 : QString("не рисуется и не нагружает ГП"));
+		}
+	}
+
+	static QString EncoderName(const std::string &id)
+	{
+		const myobs::EncoderInfo *e = myobs::FindEncoder(id);
+		return e ? QString::fromUtf8(e->name) : QString::fromStdString(id);
+	}
+
+	void Outputs()
+	{
+		Section("Выходы");
+		const myobs::Recorder *rec = f_.recorder ? f_.recorder() : nullptr;
+		obs_output_t *out = rec ? rec->Output() : nullptr;
+		if (rec && rec->Active() && out) {
+			const int total = obs_output_get_total_frames(out), dropped = obs_output_get_frames_dropped(out);
+			const uint32_t enc = rec->VideoEncoder() ? obs_encoder_get_encoded_frames(rec->VideoEncoder()) : 0;
+			const double encFps = Rate("rec-enc", enc);
+			Add("Запись", "идёт", QString::number(total), Missed(dropped, total),
+			    QString("кодер %1%2, кодирует %3 к/с, записано %4 МБ")
+				    .arg(EncoderName(rec->VideoEncoderId()))
+				    .arg(rec->SharedVideo() ? " (общий со стримом)" : "")
+				    .arg(std::max(0.0, encFps), 0, 'f', 1)
+				    .arg(obs_output_get_total_bytes(out) / 1048576.0, 0, 'f', 1),
+			    dropped ? Warn() : Good());
+		} else {
+			const QString err = rec ? QString::fromStdString(rec->Error()) : QString();
+			Add("Запись", "выключена", "—", "—", err.isEmpty() ? QString() : "последняя ошибка: " + err);
+		}
+		const std::vector<myobs::StreamStatus> st = f_.streams ? f_.streams() : std::vector<myobs::StreamStatus>();
+		if (st.empty())
+			Add("Стрим", "выключен", "—", "—", "");
+		for (const myobs::StreamStatus &s : st) {
+			QString state = QString::fromUtf8(myobs::StreamStateText(s.state));
+			QColor color = s.state == myobs::StreamState::Live ? Good() : s.state == myobs::StreamState::Waiting ? Bad() : Warn();
+			if (s.state == myobs::StreamState::Waiting)
+				state += QString(" через %1 с").arg((int)std::ceil(s.retryInSec));
+			if (s.reconnects)
+				state += QString(" (попыток %1)").arg(s.reconnects);
+			QString detail;
+			if (s.state == myobs::StreamState::Live)
+				detail = QString("%1 кбит/с, перегрузка сети %2%, в эфире %3 мин; ")
+						 .arg((int)(s.kbps + 0.5))
+						 .arg((int)(s.congestion * 100 + 0.5))
+						 .arg(s.liveSec / 60.0, 0, 'f', 1);
+			detail += "кодер " + EncoderName(s.encoder) + (s.sharedVideo ? " (общий)" : "");
+			if (!s.error.empty() && s.state != myobs::StreamState::Live)
+				detail += "; ошибка: " + QString::fromStdString(s.error);
+			Add("Стрим: " + QString::fromStdString(s.name), state, s.total ? QString::number(s.total) : "—",
+			    s.total ? Missed(s.dropped, s.total) : "—", detail, color);
+		}
+	}
+
+	void Inputs()
+	{
+		Section("Входы");
+		myobs::Switcher *sw = f_.sw;
+		const int pg = sw->Program(), pv = sw->Preview();
+		for (int i = 0; i < sw->InputCount(); i++) {
+			obs_source_t *src = sw->InputSource(i);
+			const QString type = f_.inputType ? f_.inputType(i) : QString();
+			QString what = QString("%1 · %2").arg(i + 1).arg(QString::fromStdString(sw->InputName(i)));
+			QString state = i == pg ? "В ЭФИРЕ" : i == pv ? "PREVIEW" : "—";
+			QColor color = i == pg ? QColor("#ff5a4f") : i == pv ? QColor("#f28c1e") : QColor();
+			if (src && i != pg && obs_source_active(src))
+				state += i == pv ? ", работает" : "работает (экран)";
+			QStringList detail;
+			if (!type.isEmpty())
+				detail << type;
+			const uint32_t w = src ? obs_source_get_width(src) : 0, h = src ? obs_source_get_height(src) : 0;
+			if (w && h)
+				detail << QString("%1×%2").arg(w).arg(h);
+			double gapMs = 0;
+			const double fps = src ? probes_.Fps(src, gapMs) : -1.0;
+			QString frames = "—";
+			if (fps >= 0) {
+				frames = QString("%1 к/с").arg(fps, 0, 'f', 1);
+				if (gapMs > 0)
+					detail << QString("самая длинная пауза между кадрами %1 мс").arg(gapMs, 0, 'f', 0);
+			}
+			QString missed = "—";
+			if (src) {
+				calldata_t cd = {};
+				if (proc_handler_call(obs_source_get_proc_handler(src), "get_stats", &cd)) { /* clip decoder */
+					const char *text = calldata_string(&cd, "text");
+					if (text && *text) {
+						const QString t = QString::fromUtf8(text);
+						detail << "декодер: " + t;
+						const int at = t.indexOf("опоздало ");
+						if (at >= 0)
+							missed = t.mid(at + 9).section(',', 0, 0).trimmed();
+					}
+				}
+				calldata_free(&cd);
+				if (myobs::Calls::IsCall(src)) {
+					const myobs::CallStatus cs = myobs::Calls::Status(src);
+					if (cs.known) {
+						const QString call = !cs.running   ? "приёмник не запущен"
+								     : !cs.signaling ? "нет связи с сервером звонков"
+								     : cs.guest      ? "гость на связи"
+										     : "ждём гостя";
+						detail << "звонок: " + call;
+						if (cs.guest)
+							detail << QString("от гостя кадров %1, звука %2").arg(cs.videoFrames).arg(cs.audioFrames);
+						if (!cs.event.empty())
+							detail << "последний шаг: " + QString::fromStdString(cs.event);
+						if (!cs.signaling || !cs.running)
+							color = Bad();
+					}
+				}
+			}
+			Add(what, state, frames, missed, detail.join("; "), color);
+		}
+	}
+
+	void Fill()
+	{
+		const int scroll = table_->verticalScrollBar() ? table_->verticalScrollBar()->value() : 0;
+		table_->setUpdatesEnabled(false);
+		table_->clearSpans();
+		table_->setRowCount((int)rows_.size());
+		QString text = QString("MyOBS — аналитика, %1\n").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss"));
+		for (int r = 0; r < (int)rows_.size(); r++) {
+			const Row &row = rows_[r];
+			if (row.section) {
+				auto *item = new QTableWidgetItem(row.c[0]);
+				QFont f = item->font();
+				f.setBold(true);
+				item->setFont(f);
+				item->setForeground(QColor("#f28c1e"));
+				item->setBackground(QColor("#22252a"));
+				table_->setItem(r, 0, item);
+				for (int c = 1; c < 5; c++)
+					table_->setItem(r, c, new QTableWidgetItem());
+				table_->setSpan(r, 0, 1, 5);
+				text += "\n== " + row.c[0] + " ==\n";
+				continue;
+			}
+			for (int c = 0; c < 5; c++) {
+				auto *item = new QTableWidgetItem(row.c[c]);
+				item->setToolTip(row.c[c]);
+				if (c == 1 && row.state.isValid())
+					item->setForeground(row.state);
+				table_->setItem(r, c, item);
+			}
+			QStringList parts;
+			for (int c = 0; c < 5; c++)
+				if (!row.c[c].isEmpty())
+					parts << row.c[c];
+			text += parts.join(" | ") + "\n";
+		}
+		table_->resizeRowsToContents();
+		table_->setUpdatesEnabled(true);
+		if (table_->verticalScrollBar())
+			table_->verticalScrollBar()->setValue(scroll);
+		text_ = text;
+	}
+
+	Feeds f_;
+	QTableWidget *table_ = nullptr;
+	QLabel *note_ = nullptr;
+	QTimer *timer_ = nullptr;
+	Probes probes_;
+	std::vector<Row> rows_;
+	std::map<QString, std::pair<uint64_t, qint64>> last_;
+	QString text_;
+};
+
+} // namespace analytics

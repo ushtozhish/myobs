@@ -180,9 +180,11 @@ inline QJsonObject ToneInput(const QString &type, const QString &name, double le
 	return o;
 }
 
-/* Demo pictures and the demo input list (written into the demo settings before the window opens). */
-inline void Prepare(const QString &dir)
+/* Demo pictures and the demo input list (written into the demo settings before the window opens).
+ * vertical: a 9:16 project (1080x1920) with 9:16 pictures. */
+inline void Prepare(const QString &dir, bool vertical = false)
 {
+	const int W = vertical ? 1080 : 1920, H = vertical ? 1920 : 1080;
 	QDir().mkpath(dir);
 	struct Pic {
 		const char *name, *title, *tab;
@@ -197,23 +199,25 @@ inline void Prepare(const QString &dir)
 	};
 	QJsonArray inputs;
 	for (const Pic &p : pics) {
-		QImage img(1920, 1080, QImage::Format_RGB32);
+		QImage img(W, H, QImage::Format_RGB32);
 		QPainter g(&img);
-		QLinearGradient grad(0, 0, 1920, 1080);
+		QLinearGradient grad(0, 0, W, H);
 		grad.setColorAt(0, p.a);
 		grad.setColorAt(1, p.b);
 		g.fillRect(img.rect(), grad);
 		g.setPen(QPen(QColor(255, 255, 255, 40), 2));
-		for (int x = 0; x < 1920; x += 160)
-			g.drawLine(x, 0, x, 1080);
-		for (int y = 0; y < 1080; y += 160)
-			g.drawLine(0, y, 1920, y);
+		for (int x = 0; x < W; x += 160)
+			g.drawLine(x, 0, x, H);
+		for (int y = 0; y < H; y += 160)
+			g.drawLine(0, y, W, y);
 		QFont f("Segoe UI", 96, QFont::Bold);
 		g.setFont(f);
 		g.setPen(Qt::white);
-		g.drawText(img.rect(), Qt::AlignCenter, QString::fromUtf8(p.title));
+		g.drawText(img.rect().adjusted(40, 0, -40, 0), Qt::AlignCenter | Qt::TextWordWrap,
+			   QString::fromUtf8(p.title).replace(" · ", vertical ? "\n" : " · "));
 		g.end();
-		const QString file = dir + "/" + QString::fromUtf8(p.name) + ".png";
+		QDir().mkpath(dir + (vertical ? "/inputs-9x16" : "/inputs"));
+		const QString file = dir + (vertical ? "/inputs-9x16/" : "/inputs/") + QString::fromUtf8(p.name) + ".png";
 		img.save(file);
 		QJsonObject o;
 		o["type"] = "image";
@@ -232,7 +236,7 @@ inline void Prepare(const QString &dir)
 	color["volume"] = 1.0;
 	color["audioOnAir"] = true;
 	color["afv"] = true;
-	color["settings"] = QJsonObject{{"color", (qint64)0xFF000000LL}, {"width", 1920}, {"height", 1080}};
+	color["settings"] = QJsonObject{{"color", (qint64)0xFF000000LL}, {"width", W}, {"height", H}};
 	inputs.append(color);
 	/* inputs with sound for the mixer */
 	inputs.append(ToneInput("mic", "Микрофон ведущего", 0.22, 1, -0.3, false));
@@ -290,6 +294,10 @@ inline void Prepare(const QString &dir)
 	s.setValue("inputs/currentTab", "");
 	s.setValue("switcher/fadeMs", 2000);
 	s.setValue("video/fps", 30);
+	if (vertical) {
+		s.setValue("video/width", W);
+		s.setValue("video/height", H);
+	}
 	s.setValue("mixer/open", false);
 	s.setValue("mixer/pinned", true);
 }
