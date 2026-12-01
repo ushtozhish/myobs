@@ -178,6 +178,7 @@ public:
 			img.save(dir + "/" + name);
 			blog(LOG_INFO, "demo screenshot %s", name.toUtf8().constData());
 		};
+		QTimer::singleShot(300, this, [this]() { inputs_->Streams()->DemoStart(); }); /* streams: live, reconnecting, off */
 		QTimer::singleShot(2000, this, [this]() { switcher_->SetPreview(1); });
 		QTimer::singleShot(3000, this, [shot]() { shot("1_work.png"); });
 		QTimer::singleShot(3200, this, [this]() { switcher_->Fade(2000); });
@@ -197,13 +198,24 @@ public:
 			d.ShowTab(appsettings::SettingsDialog::TabRecord);
 			QApplication::processEvents();
 			d.grab().save(dir + "/5_settings_record.png");
+			d.ShowTab(appsettings::SettingsDialog::TabStream);
+			QApplication::processEvents();
+			d.grab().save(dir + "/5_settings_stream.png");
 			d.ShowTab(appsettings::SettingsDialog::TabHotkeys);
 			QApplication::processEvents();
 			d.grab().save(dir + "/6_settings_hotkeys.png");
 			blog(LOG_INFO, "demo screenshot settings");
 			d.close();
 		});
-		QTimer::singleShot(8000, this, []() { QApplication::quit(); });
+		QTimer::singleShot(8000, this, [this, dir]() {
+			inputs_->Streams()->ShowWindow();
+			QApplication::processEvents();
+			QTimer::singleShot(600, this, [this, dir]() {
+				inputs_->Streams()->Window()->grab().save(dir + "/7_streams.png");
+				blog(LOG_INFO, "demo screenshot streams");
+			});
+		});
+		QTimer::singleShot(9000, this, []() { QApplication::quit(); });
 	}
 
 private:
@@ -245,6 +257,7 @@ private:
 		menu_ = new appsettings::MainMenu(this, hooks_, [this](int tab) { OpenSettings(tab); });
 		root->setMenuBar(menu_->Bar());
 		inputs_->onRecordSettings = [this]() { OpenSettings(appsettings::SettingsDialog::TabRecord); };
+		inputs_->Streams()->onSettings = [this]() { OpenSettings(appsettings::SettingsDialog::TabStream); };
 	}
 
 	void OpenSettings(int tab)

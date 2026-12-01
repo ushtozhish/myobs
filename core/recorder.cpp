@@ -1,5 +1,7 @@
 #include "recorder.hpp"
 
+#include "encoders.hpp"
+
 #include <util/platform.h>
 
 #include <algorithm>
@@ -67,11 +69,6 @@ std::vector<std::pair<std::string, std::string>> EncoderPresets(const std::strin
 	return {};
 }
 
-static bool IsH264(const std::string &id)
-{
-	return id.find("h264") != std::string::npos || id == "obs_qsv11_v2" || id == "obs_x264";
-}
-
 bool Recorder::Start(const RecordSettings &s)
 {
 	Stop();
@@ -81,77 +78,26 @@ bool Recorder::Start(const RecordSettings &s)
 		return false;
 	}
 
-	/* video encoder: the chosen one if it is there, otherwise NVENC H.264 or x264 */
-	videoId_.clear();
-	if (!s.videoEncoder.empty()) {
-		if (FindEncoder(s.videoEncoder) && EncoderRegistered(s.videoEncoder.c_str()))
-			videoId_ = s.videoEncoder;
-		else
-			blog(LOG_WARNING, "[MyOBS] recording: encoder %s not available, choosing automatically",
-			     s.videoEncoder.c_str());
-	}
-	if (videoId_.empty())
-		videoId_ = s.preferNvenc && EncoderRegistered("obs_nvenc_h264_tex") ? "obs_nvenc_h264_tex" : "obs_x264";
-	const std::string family = FindEncoder(videoId_)->family;
-	std::string rc = s.rateControl;
-	if (rc != "CBR" && rc != "VBR" && rc != "CQP")
-		rc = "CBR";
-	std::string preset = s.preset;
-	{
-		const auto presets = EncoderPresets(family);
-		bool known = false;
-		for (const auto &p : presets)
-			known = known || p.first == preset;
-		if (!known)
-			preset = presets.front().first;
-	}
-	obs_data_t *vs = obs_data_create();
-	obs_data_set_int(vs, "bitrate", s.videoKbps);
-	obs_data_set_int(vs, "max_bitrate", s.videoKbps * 3 / 2);
-	if (IsH264(videoId_))
-		obs_data_set_string(vs, "profile", "high");
-	const std::string keyint = std::to_string(s.keyframeEvery);
-	if (family == "nvenc") {
-		obs_data_set_string(vs, "rate_control", rc.c_str());
-		obs_data_set_int(vs, "cqp", s.quality);
-		obs_data_set_int(vs, "bf", 0);
-		obs_data_set_string(vs, "preset", preset.c_str());
-		obs_data_set_string(vs, "opts", ("keyint=" + keyint).c_str());
-	} else if (family == "amf") {
-		obs_data_set_string(vs, "rate_control", rc.c_str());
-		obs_data_set_int(vs, "cqp", s.quality);
-		obs_data_set_int(vs, "bf", 0);
-		obs_data_set_string(vs, "preset", preset.c_str());
-		obs_data_set_string(vs, "ffmpeg_opts", ("keyint=" + keyint).c_str());
-	} else if (family == "qsv") {
-		/* QSV takes the key frame interval in whole seconds only */
-		obs_video_info ovi = {};
-		obs_get_video_info(&ovi);
-		const double fps = ovi.fps_den ? (double)ovi.fps_num / ovi.fps_den : 50.0;
-		obs_data_set_string(vs, "rate_control", rc.c_str());
-		obs_data_set_int(vs, "cqp", s.quality);
-		obs_data_set_int(vs, "qpi", s.quality);
-		obs_data_set_int(vs, "qpp", s.quality);
-		obs_data_set_int(vs, "qpb", s.quality);
-		obs_data_set_int(vs, "bframes", 0);
-		obs_data_set_string(vs, "target_usage", preset.c_str());
-		obs_data_set_int(vs, "keyint_sec", std::max<int64_t>(1, (int64_t)(s.keyframeEvery / fps + 0.5)));
-	} else {
-		obs_data_set_string(vs, "rate_control", rc == "CQP" ? "CRF" : rc.c_str());
-		obs_data_set_int(vs, "crf", s.quality);
-		obs_data_set_int(vs, "bf", 0);
-		obs_data_set_string(vs, "preset", preset.c_str());
-		obs_data_set_string(vs, "x264opts",
-				    ("keyint=" + keyint + " min-keyint=" + keyint + " bframes=0 scenecut=0").c_str());
-	}
-	video_ = obs_video_encoder_create(videoId_.c_str(), "MyOBS record video", vs, nullptr);
-	obs_data_release(vs);
+	/* video encoder: the chosen one if it is there, otherwise NVENC H.264 or x264; an encoder with the
+	 * same settings that a stream already uses is shared (encoders.hpp) */
+	VideoEncoderParams vp;
+	vp.encoder = s.videoEncoder;
+	vp.preferNvenc = s.preferNvenc;
+	vp.rateControl = s.rateControl;
+	vp.kbps = s.videoKbps;
+	vp.quality = s.quality;
+	vp.preset = s.preset;
+	vp.keyintFrames = s.keyframeEvery;
+	ResolvedVideo used;
+	video_ = AcquireVideoEncoder(vp, "MyOBS record video", &used, &sharedVideo_);
+	videoId_ = used.id;
+	const std::string &rc = used.rateControl;
+	const std::string &preset = used.preset;
 	if (!video_) {
 		error_ = "video encoder " + videoId_ + " not available";
 		Release();
 		return false;
 	}
-	obs_encoder_set_video(video_, obs_get_video());
 
 	/* file output */
 	obs_data_t *os = obs_data_create();
@@ -170,17 +116,13 @@ bool Recorder::Start(const RecordSettings &s)
 	for (size_t bus = 0; bus < 6; bus++) {
 		if (!(s.audioTracks & (1u << bus)))
 			continue;
-		obs_data_t *as = obs_data_create();
-		obs_data_set_int(as, "bitrate", s.audioKbps ? s.audioKbps : 320);
-		audio_[track] = obs_audio_encoder_create("ffmpeg_aac", ("MyOBS record audio " + std::to_string(bus)).c_str(),
-							 as, bus, nullptr);
-		obs_data_release(as);
+		audio_[track] = AcquireAudioEncoder(bus, s.audioKbps ? s.audioKbps : 320, false,
+						    ("MyOBS record audio " + std::to_string(bus)).c_str());
 		if (!audio_[track]) {
 			error_ = "audio encoder (ffmpeg_aac) not available";
 			Release();
 			return false;
 		}
-		obs_encoder_set_audio(audio_[track], obs_get_audio());
 		obs_output_set_audio_encoder(output_, audio_[track], track);
 		track++;
 	}
@@ -191,8 +133,9 @@ bool Recorder::Start(const RecordSettings &s)
 		Release();
 		return false;
 	}
-	blog(LOG_INFO, "[MyOBS] recording to %s (%s %s %s, %u kbit/s, key frame every %u frames, %zu audio tracks)",
-	     s.path.c_str(), videoId_.c_str(), rc.c_str(), preset.c_str(), s.videoKbps, s.keyframeEvery, track);
+	blog(LOG_INFO, "[MyOBS] recording to %s (%s %s %s, %u kbit/s, key frame every %u frames, %zu audio tracks%s)",
+	     s.path.c_str(), videoId_.c_str(), rc.c_str(), preset.c_str(), s.videoKbps, s.keyframeEvery, track,
+	     sharedVideo_ ? ", video encoder shared with the stream" : "");
 	return true;
 }
 

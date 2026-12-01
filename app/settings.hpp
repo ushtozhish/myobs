@@ -13,6 +13,7 @@
 
 #include "appconfig.hpp"
 #include "recorder.hpp"
+#include "streams.hpp"
 #ifdef _WIN32
 #include "gpu.hpp"
 #endif
@@ -287,6 +288,8 @@ public:
 		tabs_->setDocumentMode(true);
 		tabs_->addTab(Page(VideoPage(), this), "Проект / Видео");
 		tabs_->addTab(Page(RecordPage(), this), "Запись");
+		streamPage_ = new appstreams::StreamSettingsPage(this);
+		tabs_->addTab(Page(streamPage_, this), "Стрим");
 		tabs_->addTab(Page(AudioPage(), this), "Звук");
 		tabs_->addTab(Page(HotkeysPage(), this), "Горячие клавиши");
 		root->addWidget(tabs_, 1);
@@ -333,7 +336,7 @@ public:
 	}
 
 	void ShowTab(int index) { tabs_->setCurrentIndex(index); }
-	enum Tab { TabVideo = 0, TabRecord = 1, TabAudio = 2, TabHotkeys = 3 };
+	enum Tab { TabVideo = 0, TabRecord = 1, TabStream = 2, TabAudio = 3, TabHotkeys = 4 };
 
 private:
 	/* ---- Проект / Видео ---- */
@@ -744,6 +747,7 @@ private:
 			if (tracks_[b]->isChecked())
 				tracks |= 1u << b;
 		s.setValue("record/tracks", (int)(tracks ? tracks : 1u));
+		streamPage_->Save();
 
 		for (const appcfg::HotkeyDef &h : appcfg::Hotkeys())
 			appcfg::SetHotkey(h.id, keys_[h.id]->keySequence());
@@ -788,6 +792,7 @@ private:
 	std::string autoEncoder_;
 	QString savedPreset_;
 	QComboBox *rate48_ = nullptr;
+	appstreams::StreamSettingsPage *streamPage_ = nullptr;
 	std::map<QString, QKeySequenceEdit *> keys_;
 };
 

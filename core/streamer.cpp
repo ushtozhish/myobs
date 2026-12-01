@@ -1,0 +1,411 @@
+#include "streamer.hpp"
+
+#include <util/platform.h>
+#include <util/threading.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace myobs {
+
+using Clock = std::chrono::steady_clock;
+
+static int64_t NowMs()
+{
+	return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
+}
+
+static bool IsMpegTs(const std::string &server)
+{
+	return server.rfind("srt://", 0) == 0 || server.rfind("rist://", 0) == 0;
+}
+
+const char *StreamStateText(StreamState s)
+{
+	switch (s) {
+	case StreamState::Off:
+		return "выключено";
+	case StreamState::Connecting:
+		return "подключение…";
+	case StreamState::Live:
+		return "в эфире";
+	case StreamState::Waiting:
+		return "переподключение";
+	}
+	return "";
+}
+
+static std::string StopText(int code, const char *last)
+{
+	std::string t;
+	switch (code) {
+	case OBS_OUTPUT_BAD_PATH:
+		t = "неверный адрес сервера";
+		break;
+	case OBS_OUTPUT_CONNECT_FAILED:
+		t = "не удалось подключиться к серверу";
+		break;
+	case OBS_OUTPUT_INVALID_STREAM:
+		t = "сервер не принял ключ трансляции";
+		break;
+	case OBS_OUTPUT_DISCONNECTED:
+		t = "связь с сервером прервалась";
+		break;
+	case OBS_OUTPUT_UNSUPPORTED:
+		t = "кодек не поддерживается этим выходом";
+		break;
+	case OBS_OUTPUT_NO_SPACE:
+		t = "нет места";
+		break;
+	case OBS_OUTPUT_ENCODE_ERROR:
+		t = "ошибка кодера";
+		break;
+	case OBS_OUTPUT_SUCCESS:
+		t = "сервер закрыл соединение";
+		break;
+	default:
+		t = "ошибка выхода (" + std::to_string(code) + ")";
+	}
+	if (last && *last)
+		t += ": " + std::string(last);
+	return t;
+}
+
+struct Streamer::Platform {
+	Streamer *owner = nullptr;
+	StreamTarget target;
+	obs_output_t *output = nullptr;
+	obs_service_t *service = nullptr;
+	obs_encoder_t *video = nullptr, *audio = nullptr;
+	bool sharedVideo = false;
+	std::string encoderId;
+	/* written by the output's signals (any thread), read by the supervisor */
+	std::atomic<int> state{(int)StreamState::Off};
+	std::atomic<bool> started{false}, stopped{false};
+	std::atomic<int> stopCode{0};
+	std::atomic<int64_t> liveSinceMs{0};
+	/* under the streamer's mutex */
+	int reconnects = 0;
+	int64_t retryAtMs = 0;
+	std::string error;
+	uint64_t sampleBytes = 0;
+	int64_t sampleMs = 0;
+	double kbps = 0;
+};
+
+Streamer::Streamer()
+{
+	thread_ = std::thread([this]() { Supervise(); });
+}
+
+Streamer::~Streamer()
+{
+	StopAll();
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		quit_ = true;
+	}
+	wake_.notify_all();
+	if (thread_.joinable())
+		thread_.join();
+	for (auto &p : stopping_)
+		Release(*p);
+	stopping_.clear();
+}
+
+void Streamer::SetSettings(const StreamSettings &s)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	settings_ = s;
+}
+
+StreamSettings Streamer::Settings() const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return settings_;
+}
+
+void Streamer::SetRetryPolicy(int firstMs, double factor, int maxMs)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	retryFirstMs_ = std::max(50, firstMs);
+	retryFactor_ = std::max(1.0, factor);
+	retryMaxMs_ = std::max(retryFirstMs_, maxMs);
+}
+
+std::string Streamer::Error() const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return error_;
+}
+
+bool Streamer::Start(const StreamTarget &t)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	error_.clear();
+	if (t.server.empty()) {
+		error_ = "нет адреса сервера";
+		return false;
+	}
+	for (auto &p : platforms_)
+		if (p->target.id == t.id)
+			return true; /* already on */
+	auto p = std::make_unique<Platform>();
+	p->owner = this;
+	p->target = t;
+	const bool ts = IsMpegTs(t.server);
+
+	VideoEncoderParams vp = settings_.video;
+	vp.repeatHeaders = ts;
+	ResolvedVideo used;
+	p->video = AcquireVideoEncoder(vp, ("MyOBS stream video " + t.name).c_str(), &used, &p->sharedVideo);
+	p->encoderId = used.id;
+	if (!p->video) {
+		error_ = "видеокодер " + used.id + " недоступен";
+		Release(*p);
+		return false;
+	}
+	p->audio = AcquireAudioEncoder(t.audioBus, settings_.audioKbps, ts, ("MyOBS stream audio " + t.name).c_str());
+	if (!p->audio) {
+		error_ = "кодер звука AAC недоступен";
+		Release(*p);
+		return false;
+	}
+
+	obs_data_t *ss = obs_data_create();
+	obs_data_set_string(ss, "server", t.server.c_str());
+	obs_data_set_string(ss, "key", t.key.c_str());
+	obs_data_set_bool(ss, "use_auth", false);
+	p->service = obs_service_create("rtmp_custom", ("MyOBS service " + t.name).c_str(), ss, nullptr);
+	obs_data_release(ss);
+	if (!p->service) {
+		error_ = "сервис rtmp_custom недоступен (модуль rtmp-services)";
+		Release(*p);
+		return false;
+	}
+	const char *type = ts ? "ffmpeg_mpegts_muxer" : "rtmp_output";
+	p->output = obs_output_create(type, ("MyOBS stream " + t.name).c_str(), nullptr, nullptr);
+	if (!p->output) {
+		error_ = std::string("выход ") + type + " недоступен";
+		Release(*p);
+		return false;
+	}
+	obs_output_set_service(p->output, p->service);
+	obs_output_set_video_encoder(p->output, p->video);
+	obs_output_set_audio_encoder(p->output, p->audio, 0);
+	/* the engine's own reconnect is off: this platform reconnects by the supervisor below, with no limit */
+	obs_output_set_reconnect_settings(p->output, 0, 0);
+	signal_handler_t *sh = obs_output_get_signal_handler(p->output);
+	signal_handler_connect(sh, "start", OnStart, p.get());
+	signal_handler_connect(sh, "stop", OnStop, p.get());
+
+	blog(LOG_INFO, "[MyOBS] stream «%s»: %s via %s, video %s%s, audio bus %u", t.name.c_str(), t.server.c_str(),
+	     type, used.Key().c_str(), p->sharedVideo ? " (shared encoder)" : "", t.audioBus);
+	Connect(*p);
+	platforms_.push_back(std::move(p));
+	wake_.notify_all();
+	return true;
+}
+
+void Streamer::Connect(Platform &p)
+{
+	p.stopped = false;
+	p.started = false;
+	p.state = (int)StreamState::Connecting;
+	p.sampleBytes = 0;
+	p.sampleMs = NowMs();
+	p.kbps = 0;
+	if (!obs_output_start(p.output)) {
+		p.stopped = false;
+		const char *e = obs_output_get_last_error(p.output);
+		p.error = "не запустился выход" + std::string(e && *e ? std::string(": ") + e : "");
+		p.reconnects++;
+		const double delay =
+			std::min<double>(retryMaxMs_, retryFirstMs_ * std::pow(retryFactor_, std::max(0, p.reconnects - 1)));
+		p.retryAtMs = NowMs() + (int64_t)delay;
+		p.state = (int)StreamState::Waiting;
+		blog(LOG_WARNING, "[MyOBS] stream «%s»: %s, again in %.1f s", p.target.name.c_str(), p.error.c_str(),
+		     delay / 1000.0);
+	}
+}
+
+void Streamer::OnStart(void *data, calldata_t *)
+{
+	auto *p = static_cast<Platform *>(data);
+	p->liveSinceMs = NowMs();
+	p->state = (int)StreamState::Live;
+	p->started = true;
+	p->owner->wake_.notify_all();
+}
+
+void Streamer::OnStop(void *data, calldata_t *cd)
+{
+	auto *p = static_cast<Platform *>(data);
+	p->stopCode = (int)calldata_int(cd, "code");
+	p->stopped = true;
+	p->owner->wake_.notify_all();
+}
+
+void Streamer::Supervise()
+{
+	os_set_thread_name("myobs-streamer");
+	std::unique_lock<std::mutex> lock(mutex_);
+	while (!quit_) {
+		wake_.wait_for(lock, std::chrono::milliseconds(100));
+		if (quit_)
+			break;
+		/* platforms switched off: close outside the lock (a connection being set up may take a while) */
+		if (!stopping_.empty()) {
+			auto closing = std::move(stopping_);
+			stopping_.clear();
+			lock.unlock();
+			for (auto &p : closing)
+				Release(*p);
+			closing.clear();
+			lock.lock();
+			continue;
+		}
+		const int64_t now = NowMs();
+		for (auto &pp : platforms_) {
+			Platform &p = *pp;
+			if (p.started.exchange(false)) {
+				if (p.reconnects)
+					blog(LOG_INFO, "[MyOBS] stream «%s»: connected again after %d attempt(s)",
+					     p.target.name.c_str(), p.reconnects);
+				else
+					blog(LOG_INFO, "[MyOBS] stream «%s»: connected", p.target.name.c_str());
+				p.reconnects = 0;
+				p.error.clear();
+			}
+			if (p.stopped.exchange(false)) {
+				p.error = StopText(p.stopCode, obs_output_get_last_error(p.output));
+				p.reconnects++;
+				const double delay = std::min<double>(
+					retryMaxMs_, retryFirstMs_ * std::pow(retryFactor_, std::max(0, p.reconnects - 1)));
+				p.retryAtMs = now + (int64_t)delay;
+				p.state = (int)StreamState::Waiting;
+				blog(LOG_WARNING, "[MyOBS] stream «%s»: %s; attempt %d in %.1f s", p.target.name.c_str(),
+				     p.error.c_str(), p.reconnects, delay / 1000.0);
+			}
+			if (p.state == (int)StreamState::Waiting && now >= p.retryAtMs && !obs_output_active(p.output))
+				Connect(p);
+		}
+	}
+}
+
+void Streamer::Release(Platform &p)
+{
+	if (p.output) {
+		signal_handler_t *sh = obs_output_get_signal_handler(p.output);
+		signal_handler_disconnect(sh, "start", OnStart, &p);
+		signal_handler_disconnect(sh, "stop", OnStop, &p);
+		if (obs_output_active(p.output)) {
+			obs_output_stop(p.output);
+			for (int i = 0; i < 150 && obs_output_active(p.output); i++)
+				std::this_thread::sleep_for(std::chrono::milliseconds(20));
+			if (obs_output_active(p.output))
+				obs_output_force_stop(p.output);
+		}
+		obs_output_release(p.output);
+		p.output = nullptr;
+	}
+	if (p.service)
+		obs_service_release(p.service);
+	p.service = nullptr;
+	if (p.video)
+		obs_encoder_release(p.video);
+	p.video = nullptr;
+	if (p.audio)
+		obs_encoder_release(p.audio);
+	p.audio = nullptr;
+	p.state = (int)StreamState::Off;
+}
+
+void Streamer::Stop(const std::string &id)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	for (auto it = platforms_.begin(); it != platforms_.end(); ++it)
+		if ((*it)->target.id == id) {
+			blog(LOG_INFO, "[MyOBS] stream «%s»: switched off", (*it)->target.name.c_str());
+			stopping_.push_back(std::move(*it));
+			platforms_.erase(it);
+			break;
+		}
+	wake_.notify_all();
+}
+
+void Streamer::StopAll()
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	for (auto &p : platforms_) {
+		blog(LOG_INFO, "[MyOBS] stream «%s»: switched off", p->target.name.c_str());
+		stopping_.push_back(std::move(p));
+	}
+	platforms_.clear();
+	wake_.notify_all();
+}
+
+bool Streamer::AnyOn() const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return !platforms_.empty();
+}
+
+bool Streamer::IsOn(const std::string &id) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	for (const auto &p : platforms_)
+		if (p->target.id == id)
+			return true;
+	return false;
+}
+
+obs_encoder_t *Streamer::VideoEncoder(const std::string &id) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	for (const auto &p : platforms_)
+		if (p->target.id == id)
+			return p->video;
+	return nullptr;
+}
+
+std::vector<StreamStatus> Streamer::Status()
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	std::vector<StreamStatus> out;
+	const int64_t now = NowMs();
+	for (auto &pp : platforms_) {
+		Platform &p = *pp;
+		StreamStatus s;
+		s.id = p.target.id;
+		s.name = p.target.name;
+		s.state = (StreamState)p.state.load();
+		s.reconnects = p.reconnects;
+		s.error = p.error;
+		s.encoder = p.encoderId;
+		s.sharedVideo = p.sharedVideo;
+		if (s.state == StreamState::Waiting)
+			s.retryInSec = std::max<int64_t>(0, p.retryAtMs - now) / 1000.0;
+		if (s.state == StreamState::Live) {
+			s.bytes = obs_output_get_total_bytes(p.output);
+			s.dropped = obs_output_get_frames_dropped(p.output);
+			s.total = obs_output_get_total_frames(p.output);
+			s.congestion = obs_output_get_congestion(p.output);
+			s.liveSec = (now - p.liveSinceMs.load()) / 1000.0;
+			/* rate over the last second or more */
+			if (s.bytes < p.sampleBytes) {
+				p.sampleBytes = s.bytes;
+				p.sampleMs = now;
+			} else if (now - p.sampleMs >= 1000) {
+				p.kbps = (double)(s.bytes - p.sampleBytes) * 8.0 / (double)(now - p.sampleMs);
+				p.sampleBytes = s.bytes;
+				p.sampleMs = now;
+			}
+			s.kbps = p.kbps;
+		}
+		out.push_back(s);
+	}
+	return out;
+}
+
+} // namespace myobs

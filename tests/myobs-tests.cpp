@@ -38,6 +38,8 @@ extern "C" {
 #include <random>
 
 #include "recorder.hpp"
+#include "rtmpsink.hpp"
+#include "streamer.hpp"
 #include "screenfeeds.hpp"
 #include "switcher.hpp"
 
@@ -1297,6 +1299,116 @@ long long ClipShown(obs_source_t *clip)
 /* Loop and replay of a clip as the operator uses it: MP4 files (the usual ones), on air.
  * loop on: the clip time wraps and the picture keeps moving; loop off: it ends; «Повтор»
  * switched on for an ended clip starts it again; rewound off air and put on air: it plays. */
+/* Streaming: one encoder for the recording and the platforms; every platform reconnects on its own.
+ * A local RTMP server (FFmpeg listen mode) is the platform that works, a closed port the one that
+ * does not; the recording runs at the same time with the same encoder. */
+void TestStreaming()
+{
+	char *dir = os_get_executable_path_ptr("");
+	const std::string path = std::string(dir ? dir : "") + "stream-record-test.mkv";
+	bfree(dir);
+	os_unlink(path.c_str());
+	obs_source_t *src = MakeSoundInput(1, 0.1);
+	const bool sinkOk = myobs::RtmpSink::Available();
+	std::printf("  local RTMP server (FFmpeg listen): %s\n", sinkOk ? "available" : "not in this FFmpeg build");
+	myobs::RtmpSink sink;
+	if (sinkOk)
+		sink.Start(19350);
+	{
+		myobs::Switcher sw;
+		sw.AddInput(src, "Stream program");
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+		myobs::RecordSettings rs;
+		rs.path = path;
+		rs.videoKbps = 4000;
+		myobs::Recorder rec;
+		const bool recStarted = rec.Start(rs);
+		Check(recStarted, "streaming: the recording starts");
+
+		myobs::Streamer st;
+		st.SetRetryPolicy(300, 1.5, 1000);
+		myobs::StreamSettings ss;
+		ss.video.encoder = rs.videoEncoder;
+		ss.video.preferNvenc = rs.preferNvenc;
+		ss.video.rateControl = rs.rateControl;
+		ss.video.kbps = rs.videoKbps;
+		ss.video.quality = rs.quality;
+		ss.video.preset = rs.preset;
+		ss.video.keyintFrames = rs.keyframeEvery;
+		st.SetSettings(ss);
+		myobs::StreamTarget live{"local", "Local", "rtmp://127.0.0.1:19350/live", "test", 0};
+		myobs::StreamTarget dead{"dead", "Dead", "rtmp://127.0.0.1:1/live", "nokey", 0};
+		const bool liveOn = st.Start(live);
+		const bool deadOn = st.Start(dead);
+		Check(liveOn && deadOn, "streaming: two platforms switched on (" + st.Error() + ")");
+		Check(recStarted && st.VideoEncoder("local") == rec.VideoEncoder() && st.VideoEncoder("dead") == rec.VideoEncoder(),
+		      "streaming: one video encoder for the recording and both platforms (same settings)");
+
+		/* other settings: an encoder of its own */
+		{
+			myobs::Streamer other;
+			myobs::StreamSettings os2 = ss;
+			os2.video.keyintFrames = 60;
+			other.SetSettings(os2);
+			other.Start({"own", "Own", "rtmp://127.0.0.1:1/own", "k", 0});
+			Check(other.VideoEncoder("own") && other.VideoEncoder("own") != rec.VideoEncoder(),
+			      "streaming: other settings (key frame 2 s) get an encoder of their own");
+			other.StopAll();
+		}
+
+		int maxReconnects = 0;
+		bool liveSeen = false;
+		double kbps = 0;
+		for (int i = 0; i < 80; i++) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(100));
+			for (const myobs::StreamStatus &s : st.Status()) {
+				if (s.id == "dead")
+					maxReconnects = std::max(maxReconnects, s.reconnects);
+				if (s.id == "local" && s.state == myobs::StreamState::Live) {
+					liveSeen = true;
+					kbps = std::max(kbps, s.kbps);
+				}
+			}
+		}
+		for (const myobs::StreamStatus &s : st.Status())
+			std::printf("  %s: %s, attempts %d, %.0f kbit/s, dropped %d/%d, congestion %.2f %s\n", s.name.c_str(),
+				    myobs::StreamStateText(s.state), s.reconnects, s.kbps, s.dropped, s.total, s.congestion,
+				    s.error.c_str());
+		Check(maxReconnects >= 2, "streaming: the platform that cannot connect tries again and again (" +
+						  std::to_string(maxReconnects) + " attempts)");
+		Check(st.IsOn("dead"), "streaming: the failing platform stays switched on (keeps reconnecting)");
+		if (sinkOk) {
+			std::printf("  local server: %d connection(s), video %d (key %d), audio %d, %lld bytes\n",
+				    sink.connections.load(), sink.videoPackets.load(), sink.keyframes.load(),
+				    sink.audioPackets.load(), sink.bytes.load());
+			Check(liveSeen && kbps > 100, "streaming: the working platform is live and its bitrate is measured (" +
+							      std::to_string((int)kbps) + " kbit/s)");
+			Check(sink.connections == 1, "streaming: the working platform never reconnected while the other failed");
+			Check(sink.videoPackets >= 150 && sink.keyframes >= 10 && sink.audioPackets >= 100,
+			      "streaming: the server gets the picture (about 8 s) and the sound");
+			const int before = sink.videoPackets;
+			st.Stop("dead");
+			std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+			Check(!st.IsOn("dead") && st.IsOn("local") && sink.videoPackets > before + 20,
+			      "streaming: one platform switched off, the other goes on");
+		}
+		st.StopAll();
+		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		Check(rec.Active(), "streaming: the recording goes on after the streams stop");
+		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		rec.Stop();
+	}
+	sink.Stop();
+	const FileReport r = InspectRecording(path);
+	std::printf("  file: %d frames, %d key frames (bad gaps %d), codes %d (repeats %d, gaps %d, backwards %d) %s\n",
+		    r.videoFrames, r.keyframes, r.badKeyGap, r.codesRead, r.repeats, r.gaps, r.backwards, r.error.c_str());
+	Check(r.error.empty() && r.videoFrames >= 200 && r.badKeyGap == 0 && r.backwards == 0 &&
+		      r.repeats + r.gaps <= r.videoFrames / 20,
+	      "streaming: the recording with the shared encoder is whole (key frame every 10, no gaps)");
+	obs_source_release(src);
+}
+
 void TestClipLoop()
 {
 	if (!obs_source_get_display_name("myobs_clip"))
@@ -1507,6 +1619,7 @@ int main()
 		TestTriggers();
 		TestScreens();
 		TestRecording();
+		TestStreaming();
 		TestClipLoop();
 		TestClipChaos();
 	} else {

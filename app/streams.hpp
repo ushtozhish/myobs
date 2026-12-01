@@ -1,0 +1,913 @@
+/* Streaming in the program: platforms (YouTube, Telegram, Instagram, TikTok, Facebook, VK, Twitch,
+ * own server), their settings page («Настройки» → «Стрим»), the «● Эфир» button (all switched-on
+ * platforms start / stop) and the «Стрим» window with the state of every platform.
+ *
+ * Stream keys are kept on this computer only (QSettings «streamKeys/<id>»), never in the project
+ * file or the repository; in the window they are hidden until «Показать» is pressed. */
+#pragma once
+
+#include <obs.h>
+
+#include "appconfig.hpp"
+#include "encoders.hpp"
+#include "recorder.hpp"
+#include "rtmpsink.hpp"
+#include "streamer.hpp"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDateTime>
+#include <QDialog>
+#include <QFormLayout>
+#include <QFrame>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMessageBox>
+#include <QPointer>
+#include <QPushButton>
+#include <QSettings>
+#include <QSpinBox>
+#include <QTimer>
+#include <QUrl>
+#include <QUuid>
+#include <QVBoxLayout>
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <vector>
+
+namespace appstreams {
+
+/* ---- platforms ---- */
+
+struct Preset {
+	const char *id;
+	const char *name;
+	const char *server;      // filled in when the preset is chosen (empty: the platform gives it)
+	const char *placeholder; // what the address looks like
+	const char *hint;        // where to take the address and the key
+};
+
+inline const std::vector<Preset> &Presets()
+{
+	static const std::vector<Preset> list = {
+		{"youtube", "YouTube", "rtmps://a.rtmps.youtube.com:443/live2", "rtmps://a.rtmps.youtube.com:443/live2",
+		 "YouTube Studio → «Создать» → «Начать трансляцию» → «Ключ трансляции». Адрес RTMPS уже вписан."},
+		{"telegram", "Telegram", "", "rtmps://dc4-1.rtmp.t.me/s/",
+		 "Telegram: канал или группа → «Трансляция» → «Начать с помощью…» → «URL сервера» и «Ключ трансляции»."},
+		{"instagram", "Instagram", "", "rtmps://edgetee-upload-….fbcdn.net:443/rtmp/",
+		 "Instagram на компьютере: «Создать» → «Прямой эфир» → «URL трансляции» и «Ключ трансляции» "
+		 "(ключ действует для одного эфира)."},
+		{"tiktok", "TikTok", "", "rtmp://push-rtmp-….tiktokcdn.com/…",
+		 "TikTok LIVE Center / LIVE Studio: «Server URL» и «Stream Key» (ключ есть не у всех аккаунтов)."},
+		{"facebook", "Facebook", "rtmps://live-api-s.facebook.com:443/rtmp/", "rtmps://live-api-s.facebook.com:443/rtmp/",
+		 "Facebook: «Прямой эфир» (Live Producer) → «Программа для трансляции» → «Ключ трансляции»."},
+		{"vk", "VK Видео", "", "rtmp://… (из настроек трансляции VK)",
+		 "VK Видео → «Создать трансляцию» → «Программа для трансляции»: URL и ключ."},
+		{"twitch", "Twitch", "rtmp://live.twitch.tv/app", "rtmp://live.twitch.tv/app",
+		 "Twitch: «Панель автора» → «Настройки» → «Трансляция» → «Основной ключ трансляции»."},
+		{"custom", "Свой сервер", "", "rtmp://…, rtmps://… или srt://хост:порт",
+		 "RTMP / RTMPS: адрес и ключ. SRT: адрес srt://хост:порт (параметры можно дописать в адрес: "
+		 "?streamid=…&passphrase=…); поле «Ключ» для SRT — streamid."},
+	};
+	return list;
+}
+
+inline const Preset &FindPreset(const QString &id)
+{
+	for (const Preset &p : Presets())
+		if (id == p.id)
+			return p;
+	return Presets().back();
+}
+
+inline const char *const kBusNames[3] = {"Мастер-стрим", "Шина A", "Шина B"};
+
+struct PlatformCfg {
+	QString id;     // stable id: the key is stored under it
+	QString preset; // Presets() id
+	QString name;
+	QString server;
+	QString key;    // from «streamKeys/<id>», not from the platform list
+	bool enabled = true; // part of «● Эфир»
+	int bus = 0;
+};
+
+inline std::vector<PlatformCfg> LoadPlatforms()
+{
+	QSettings s;
+	std::vector<PlatformCfg> out;
+	const QJsonArray arr = QJsonDocument::fromJson(s.value("stream/platforms").toByteArray()).array();
+	for (const QJsonValue &v : arr) {
+		const QJsonObject o = v.toObject();
+		PlatformCfg p;
+		p.id = o["id"].toString();
+		if (p.id.isEmpty())
+			continue;
+		p.preset = o["preset"].toString("custom");
+		p.name = o["name"].toString(FindPreset(p.preset).name);
+		p.server = o["server"].toString();
+		p.enabled = o["enabled"].toBool(true);
+		p.bus = std::clamp(o["bus"].toInt(0), 0, 2);
+		p.key = s.value("streamKeys/" + p.id).toString();
+		out.push_back(p);
+	}
+	return out;
+}
+
+inline void SavePlatforms(const std::vector<PlatformCfg> &list)
+{
+	QSettings s;
+	QJsonArray arr;
+	QStringList ids;
+	for (const PlatformCfg &p : list) {
+		QJsonObject o;
+		o["id"] = p.id;
+		o["preset"] = p.preset;
+		o["name"] = p.name;
+		o["server"] = p.server;
+		o["enabled"] = p.enabled;
+		o["bus"] = p.bus;
+		arr.append(o);
+		s.setValue("streamKeys/" + p.id, p.key);
+		ids << p.id;
+	}
+	s.setValue("stream/platforms", QJsonDocument(arr).toJson(QJsonDocument::Compact));
+	/* keys of removed platforms go away too */
+	s.beginGroup("streamKeys");
+	for (const QString &k : s.childKeys())
+		if (!ids.contains(k))
+			s.remove(k);
+	s.endGroup();
+}
+
+inline QString NewPlatformId()
+{
+	return QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
+}
+
+inline myobs::StreamTarget Target(const PlatformCfg &p)
+{
+	myobs::StreamTarget t;
+	t.id = p.id.toStdString();
+	t.name = (p.name.isEmpty() ? QString(FindPreset(p.preset).name) : p.name).toStdString();
+	t.server = p.server.trimmed().toStdString();
+	t.key = p.key.trimmed().toStdString();
+	t.audioBus = (uint32_t)p.bus;
+	return t;
+}
+
+/* ---- encoder settings of the stream ---- */
+
+inline double ProjectFps()
+{
+	obs_video_info ovi = {};
+	if (obs_get_video_info(&ovi) && ovi.fps_den)
+		return (double)ovi.fps_num / ovi.fps_den;
+	return appcfg::LoadVideo().Fps();
+}
+
+inline myobs::StreamSettings LoadStreamSettings()
+{
+	QSettings s;
+	myobs::StreamSettings ss;
+	if (s.value("stream/useRecordEncoder", false).toBool()) {
+		/* exactly the recording's video settings: one encoder for both */
+		const myobs::RecordSettings rs = appcfg::LoadRecord();
+		ss.video.encoder = rs.videoEncoder;
+		ss.video.preferNvenc = rs.preferNvenc;
+		ss.video.rateControl = rs.rateControl;
+		ss.video.kbps = rs.videoKbps;
+		ss.video.quality = rs.quality;
+		ss.video.preset = rs.preset;
+		ss.video.keyintFrames = rs.keyframeEvery;
+	} else {
+		ss.video.encoder = s.value("stream/encoder", "").toString().toStdString();
+		ss.video.rateControl = s.value("stream/rateControl", "CBR").toString().toStdString();
+		ss.video.kbps = std::max(300u, s.value("stream/videoKbps", 6000).toUInt());
+		ss.video.quality = s.value("stream/quality", 23).toUInt();
+		ss.video.preset = s.value("stream/preset", "").toString().toStdString();
+		const double sec = std::max(1, s.value("stream/keyintSec", 2).toInt());
+		ss.video.keyintFrames = (uint32_t)std::max(1.0, sec * ProjectFps() + 0.5);
+	}
+	ss.audioKbps = s.value("stream/audioKbps", 160).toUInt();
+	return ss;
+}
+
+/* ---- «Настройки» → «Стрим» ---- */
+
+class StreamSettingsPage : public QWidget {
+public:
+	explicit StreamSettingsPage(QWidget *parent) : QWidget(parent)
+	{
+		QSettings s;
+		auto *v = new QVBoxLayout(this);
+
+		auto *encTitle = new QLabel("<b>Кодер эфира</b>", this);
+		v->addWidget(encTitle);
+		auto *f = new QFormLayout();
+		f->setRowWrapPolicy(QFormLayout::WrapLongRows);
+		f->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+		v->addLayout(f);
+
+		useRecord_ = new QCheckBox("Тот же кодер, что у записи (один кодер на запись и все платформы)", this);
+		useRecord_->setChecked(s.value("stream/useRecordEncoder", false).toBool());
+		f->addRow(useRecord_);
+
+		encoder_ = new QComboBox(this);
+		Narrow(encoder_);
+		std::map<std::string, bool> registered;
+		const char *type = nullptr;
+		for (size_t i = 0; obs_enum_encoder_types(i, &type); i++)
+			if (type && obs_get_encoder_type(type) == OBS_ENCODER_VIDEO &&
+			    !(obs_get_encoder_caps(type) & (OBS_ENCODER_CAP_DEPRECATED | OBS_ENCODER_CAP_INTERNAL)))
+				registered[type] = true;
+		autoEncoder_ = registered.count("obs_nvenc_h264_tex") ? "obs_nvenc_h264_tex" : "obs_x264";
+		encoder_->addItem(registered.count("obs_nvenc_h264_tex") ? "Автоматически (NVIDIA NVENC H.264)"
+									  : "Автоматически (x264 H.264)",
+				  "");
+		size_t count = 0;
+		const myobs::EncoderInfo *known = myobs::KnownEncoders(count);
+		for (size_t i = 0; i < count; i++)
+			if (registered.count(known[i].id))
+				encoder_->addItem(QString::fromUtf8(known[i].name), QString::fromUtf8(known[i].id));
+		encoder_->setCurrentIndex(std::max(0, encoder_->findData(s.value("stream/encoder", "").toString())));
+		f->addRow("Видеокодер", encoder_);
+
+		rate_ = new QComboBox(this);
+		Narrow(rate_);
+		rate_->addItem("CBR — постоянный битрейт (для эфира)", "CBR");
+		rate_->addItem("VBR — переменный битрейт", "VBR");
+		rate_->setCurrentIndex(std::max(0, rate_->findData(s.value("stream/rateControl", "CBR").toString())));
+		f->addRow("Управление битрейтом", rate_);
+
+		kbps_ = new QSpinBox(this);
+		kbps_->setRange(300, 60000);
+		kbps_->setSingleStep(500);
+		kbps_->setSuffix(" кбит/с");
+		kbps_->setValue(s.value("stream/videoKbps", 6000).toInt());
+		f->addRow("Битрейт видео", kbps_);
+
+		keyint_ = new QSpinBox(this);
+		keyint_->setRange(1, 10);
+		keyint_->setSuffix(" с");
+		keyint_->setValue(s.value("stream/keyintSec", 2).toInt());
+		f->addRow("Ключевой кадр каждые", keyint_);
+
+		preset_ = new QComboBox(this);
+		Narrow(preset_);
+		savedPreset_ = s.value("stream/preset", "").toString();
+		f->addRow("Пресет кодера", preset_);
+
+		audioKbps_ = new QComboBox(this);
+		for (int k : {96, 128, 160, 192, 256, 320})
+			audioKbps_->addItem(QString("%1 кбит/с").arg(k), k);
+		audioKbps_->setCurrentIndex(std::max(0, audioKbps_->findData(s.value("stream/audioKbps", 160).toInt())));
+		f->addRow("Звук AAC", audioKbps_);
+
+		shareNote_ = NoteLabel("", this);
+		f->addRow(shareNote_);
+		f->addRow(NoteLabel("Для YouTube, Twitch, Facebook: CBR, ключевой кадр 2 с. Если настройки совпадают с "
+				    "записью, кодер один на запись и эфир (меньше нагрузка). Настройки действуют со "
+				    "следующего включения платформы.",
+				    this));
+
+		connect(useRecord_, &QCheckBox::toggled, this, [this]() { UpdateFields(); });
+		connect(encoder_, &QComboBox::currentIndexChanged, this, [this]() { UpdateFields(); });
+		connect(rate_, &QComboBox::currentIndexChanged, this, [this]() { UpdateFields(); });
+		connect(kbps_, &QSpinBox::valueChanged, this, [this]() { UpdateFields(); });
+		connect(keyint_, &QSpinBox::valueChanged, this, [this]() { UpdateFields(); });
+		connect(preset_, &QComboBox::currentIndexChanged, this, [this]() { UpdateFields(); });
+
+		auto *line = new QFrame(this);
+		line->setFrameShape(QFrame::HLine);
+		line->setStyleSheet("color: #33373e;");
+		v->addWidget(line);
+		v->addWidget(new QLabel("<b>Платформы</b>", this));
+		v->addWidget(NoteLabel("Отмеченные «В эфир» запускаются кнопкой «● Эфир»; каждую можно включить и "
+				       "отдельно в окне «Стрим». Ключи хранятся только на этом компьютере.",
+				       this));
+		cardsHost_ = new QWidget(this);
+		cards_ = new QVBoxLayout(cardsHost_);
+		cards_->setContentsMargins(0, 0, 0, 0);
+		cards_->setSpacing(8);
+		v->addWidget(cardsHost_);
+
+		auto *addRow = new QHBoxLayout();
+		auto *add = new QPushButton("+ Добавить платформу", this);
+		add->setAutoDefault(false);
+		auto *menu = new QMenu(add);
+		for (const Preset &p : Presets()) {
+			const QString id = p.id;
+			menu->addAction(QString::fromUtf8(p.name), this, [this, id]() {
+				PlatformCfg c;
+				c.id = NewPlatformId();
+				c.preset = id;
+				c.name = FindPreset(id).name;
+				c.server = FindPreset(id).server;
+				AddCard(c);
+			});
+		}
+		add->setMenu(menu);
+		addRow->addWidget(add);
+		addRow->addStretch(1);
+		v->addLayout(addRow);
+		v->addStretch(1);
+
+		for (const PlatformCfg &p : LoadPlatforms())
+			AddCard(p);
+		UpdateFields();
+	}
+
+	void Save()
+	{
+		QSettings s;
+		s.setValue("stream/useRecordEncoder", useRecord_->isChecked());
+		s.setValue("stream/encoder", encoder_->currentData().toString());
+		s.setValue("stream/rateControl", rate_->currentData().toString());
+		s.setValue("stream/videoKbps", kbps_->value());
+		s.setValue("stream/keyintSec", keyint_->value());
+		s.setValue("stream/preset", preset_->currentData().toString());
+		s.setValue("stream/audioKbps", audioKbps_->currentData().toInt());
+		std::vector<PlatformCfg> list;
+		for (const Card &c : cardList_) {
+			if (!c.frame)
+				continue;
+			PlatformCfg p;
+			p.id = c.id;
+			p.preset = c.preset->currentData().toString();
+			p.name = c.name->text().trimmed();
+			p.server = c.server->text().trimmed();
+			p.key = c.key->text().trimmed();
+			p.enabled = c.enabled->isChecked();
+			p.bus = c.bus->currentIndex();
+			list.push_back(p);
+		}
+		SavePlatforms(list);
+	}
+
+private:
+	struct Card {
+		QString id;
+		QPointer<QFrame> frame;
+		QCheckBox *enabled = nullptr;
+		QComboBox *preset = nullptr, *bus = nullptr;
+		QLineEdit *name = nullptr, *server = nullptr, *key = nullptr;
+		QLabel *hint = nullptr;
+		QString lastPreset;
+	};
+
+	static QLabel *NoteLabel(const QString &text, QWidget *parent)
+	{
+		auto *l = new QLabel(text, parent);
+		l->setWordWrap(true);
+		l->setObjectName("settingsNote");
+		return l;
+	}
+
+	static void Narrow(QComboBox *c)
+	{
+		c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+		c->setMinimumContentsLength(12);
+		c->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	}
+
+	std::string Family() const
+	{
+		std::string id = encoder_->currentData().toString().toStdString();
+		if (id.empty())
+			id = autoEncoder_;
+		const myobs::EncoderInfo *e = myobs::FindEncoder(id);
+		return e ? e->family : "x264";
+	}
+
+	void UpdateFields()
+	{
+		if (updating_)
+			return;
+		updating_ = true;
+		const QString keep = preset_->count() ? preset_->currentData().toString() : savedPreset_;
+		{
+			const QSignalBlocker block(preset_);
+			preset_->clear();
+			for (const auto &[value, title] : myobs::EncoderPresets(Family()))
+				preset_->addItem(QString::fromStdString(title), QString::fromStdString(value));
+			preset_->setCurrentIndex(std::max(0, preset_->findData(keep)));
+		}
+		const bool own = !useRecord_->isChecked();
+		for (QWidget *w : std::initializer_list<QWidget *>{encoder_, rate_, kbps_, keyint_, preset_})
+			w->setEnabled(own);
+		/* will the stream share the recording's encoder? */
+		const myobs::RecordSettings rs = appcfg::LoadRecord();
+		myobs::VideoEncoderParams rec;
+		rec.encoder = rs.videoEncoder;
+		rec.preferNvenc = rs.preferNvenc;
+		rec.rateControl = rs.rateControl;
+		rec.kbps = rs.videoKbps;
+		rec.quality = rs.quality;
+		rec.preset = rs.preset;
+		rec.keyintFrames = rs.keyframeEvery;
+		myobs::VideoEncoderParams st = rec;
+		if (own) {
+			st.encoder = encoder_->currentData().toString().toStdString();
+			st.rateControl = rate_->currentData().toString().toStdString();
+			st.kbps = (uint32_t)kbps_->value();
+			st.preset = preset_->currentData().toString().toStdString();
+			st.keyintFrames = (uint32_t)std::max(1.0, keyint_->value() * ProjectFps() + 0.5);
+			st.quality = 23;
+		}
+		shareNote_->setText(myobs::SameVideoEncoder(rec, st)
+					    ? "Кодер общий с записью: картинка кодируется один раз для записи и всех платформ."
+					    : "Свой кодер эфира (настройки отличаются от записи). Все платформы используют "
+					      "один кодер эфира.");
+		updating_ = false;
+	}
+
+	void AddCard(const PlatformCfg &p)
+	{
+		Card c;
+		c.id = p.id;
+		auto *frame = new QFrame(cardsHost_);
+		frame->setObjectName("streamCard");
+		frame->setStyleSheet("QFrame#streamCard { border: 1px solid #33373e; border-radius: 4px; background: #202328; }");
+		c.frame = frame;
+		auto *g = new QGridLayout(frame);
+		g->setColumnStretch(1, 1);
+
+		c.enabled = new QCheckBox("В эфир", frame);
+		c.enabled->setChecked(p.enabled);
+		c.enabled->setToolTip("Запускать кнопкой «● Эфир»");
+		c.preset = new QComboBox(frame);
+		for (const Preset &pr : Presets())
+			c.preset->addItem(QString::fromUtf8(pr.name), QString::fromUtf8(pr.id));
+		c.preset->setCurrentIndex(std::max(0, c.preset->findData(p.preset)));
+		c.lastPreset = p.preset;
+		c.name = new QLineEdit(p.name, frame);
+		c.name->setPlaceholderText("Название");
+		auto *remove = new QPushButton("Удалить", frame);
+		remove->setAutoDefault(false);
+		auto *top = new QHBoxLayout();
+		top->addWidget(c.enabled);
+		top->addWidget(c.preset);
+		top->addWidget(c.name, 1);
+		top->addWidget(remove);
+		g->addLayout(top, 0, 0, 1, 3);
+
+		g->addWidget(new QLabel("Сервер", frame), 1, 0);
+		c.server = new QLineEdit(p.server, frame);
+		g->addWidget(c.server, 1, 1, 1, 2);
+
+		g->addWidget(new QLabel("Ключ", frame), 2, 0);
+		c.key = new QLineEdit(p.key, frame);
+		c.key->setEchoMode(QLineEdit::Password);
+		c.key->setPlaceholderText("ключ трансляции");
+		g->addWidget(c.key, 2, 1);
+		auto *show = new QPushButton("Показать", frame);
+		show->setCheckable(true);
+		show->setAutoDefault(false);
+		QLineEdit *key = c.key;
+		connect(show, &QPushButton::toggled, frame, [key, show](bool on) {
+			key->setEchoMode(on ? QLineEdit::Normal : QLineEdit::Password);
+			show->setText(on ? "Скрыть" : "Показать");
+		});
+		g->addWidget(show, 2, 2);
+
+		g->addWidget(new QLabel("Звук", frame), 3, 0);
+		c.bus = new QComboBox(frame);
+		for (const char *b : kBusNames)
+			c.bus->addItem(QString::fromUtf8(b));
+		c.bus->setCurrentIndex(p.bus);
+		auto *busRow = new QHBoxLayout();
+		busRow->addWidget(c.bus);
+		busRow->addStretch(1);
+		g->addLayout(busRow, 3, 1, 1, 2);
+
+		c.hint = NoteLabel("", frame);
+		g->addWidget(c.hint, 4, 0, 1, 3);
+
+		const size_t index = cardList_.size();
+		cardList_.push_back(c);
+		ApplyPreset(index, false);
+		connect(c.preset, &QComboBox::currentIndexChanged, this, [this, index]() { ApplyPreset(index, true); });
+		connect(remove, &QPushButton::clicked, this, [this, index]() {
+			if (cardList_[index].frame)
+				cardList_[index].frame->deleteLater();
+			cardList_[index].frame = nullptr;
+		});
+		cards_->addWidget(frame);
+	}
+
+	/* a new platform kind: its address and name, unless the operator typed his own */
+	void ApplyPreset(size_t index, bool changed)
+	{
+		Card &c = cardList_[index];
+		const QString id = c.preset->currentData().toString();
+		const Preset &now = FindPreset(id);
+		if (changed) {
+			const Preset &before = FindPreset(c.lastPreset);
+			if (c.server->text().trimmed().isEmpty() || c.server->text().trimmed() == before.server)
+				c.server->setText(QString::fromUtf8(now.server));
+			if (c.name->text().trimmed().isEmpty() || c.name->text().trimmed() == QString::fromUtf8(before.name))
+				c.name->setText(QString::fromUtf8(now.name));
+			c.lastPreset = id;
+		}
+		c.server->setPlaceholderText(QString::fromUtf8(now.placeholder));
+		c.hint->setText(QString::fromUtf8(now.hint));
+	}
+
+	QCheckBox *useRecord_ = nullptr;
+	QComboBox *encoder_ = nullptr, *rate_ = nullptr, *preset_ = nullptr, *audioKbps_ = nullptr;
+	QSpinBox *kbps_ = nullptr, *keyint_ = nullptr;
+	QLabel *shareNote_ = nullptr;
+	QWidget *cardsHost_ = nullptr;
+	QVBoxLayout *cards_ = nullptr;
+	std::vector<Card> cardList_;
+	std::string autoEncoder_;
+	QString savedPreset_;
+	bool updating_ = false;
+};
+
+/* ---- the streams themselves: «● Эфир», «Стрим» window ---- */
+
+inline QString Hms(double sec)
+{
+	const qint64 s = (qint64)sec;
+	return QString("%1:%2:%3").arg(s / 3600, 2, 10, QChar('0')).arg(s / 60 % 60, 2, 10, QChar('0')).arg(s % 60, 2, 10, QChar('0'));
+}
+
+class StreamControl : public QObject {
+public:
+	explicit StreamControl(QWidget *parent) : QObject(parent), parent_(parent)
+	{
+		live_ = new QPushButton("● Эфир", parent);
+		live_->setObjectName("live");
+		live_->setCheckable(true);
+		live_->setToolTip("Эфир: запустить / остановить все платформы, отмеченные «В эфир».\n"
+				  "Правая кнопка — окно «Стрим» (состояние каждой платформы).");
+		live_->setContextMenuPolicy(Qt::CustomContextMenu);
+		connect(live_, &QPushButton::clicked, this, [this](bool on) {
+			if (on)
+				StartAll();
+			else
+				StopAll();
+		});
+		connect(live_, &QPushButton::customContextMenuRequested, this, [this]() { ShowWindow(); });
+		panel_ = new QPushButton("Стрим", parent);
+		panel_->setToolTip("Платформы эфира: состояние, битрейт, потери, переподключения; старт и стоп каждой");
+		connect(panel_, &QPushButton::clicked, this, [this]() { ShowWindow(); });
+		timer_ = new QTimer(this);
+		connect(timer_, &QTimer::timeout, this, [this]() { Refresh(); });
+		timer_->start(250);
+		Refresh();
+	}
+
+	~StreamControl() override
+	{
+		timer_->stop();
+		streamer_.reset();
+	}
+
+	QPushButton *LiveButton() const { return live_; }
+	QPushButton *PanelButton() const { return panel_; }
+	bool AnyOn() const { return streamer_ && streamer_->AnyOn(); }
+	std::function<void()> onSettings; // «Настройки» → «Стрим»
+
+	/* all platforms marked «В эфир» */
+	void StartAll()
+	{
+		const std::vector<PlatformCfg> list = LoadPlatforms();
+		QStringList errors;
+		int started = 0;
+		streamer_->SetSettings(LoadStreamSettings());
+		for (const PlatformCfg &p : list) {
+			if (!p.enabled)
+				continue;
+			if (Start(p, errors))
+				started++;
+		}
+		if (!started && errors.isEmpty()) {
+			QMessageBox::information(parent_, "Эфир",
+						 "Нет платформ для эфира. Добавьте платформу (YouTube, Telegram, …) и отметьте "
+						 "«В эфир»: Файл → Настройки → Стрим.");
+			if (onSettings)
+				onSettings();
+		}
+		if (!errors.isEmpty())
+			QMessageBox::warning(parent_, "Эфир", "Не запустились:\n" + errors.join("\n"));
+		Refresh();
+	}
+
+	void StopAll()
+	{
+		streamer_->StopAll();
+		Refresh();
+	}
+
+	void ToggleAll()
+	{
+		if (AnyOn())
+			StopAll();
+		else
+			StartAll();
+	}
+
+	void StartOne(const QString &id)
+	{
+		QStringList errors;
+		streamer_->SetSettings(LoadStreamSettings());
+		for (const PlatformCfg &p : LoadPlatforms())
+			if (p.id == id)
+				Start(p, errors);
+		if (!errors.isEmpty())
+			QMessageBox::warning(parent_, "Эфир", errors.join("\n"));
+		Refresh();
+	}
+
+	void StopOne(const QString &id)
+	{
+		streamer_->Stop(id.toStdString());
+		Refresh();
+	}
+
+	void ShowWindow()
+	{
+		if (!window_) {
+			window_ = new QDialog(parent_, Qt::Tool);
+			window_->setAttribute(Qt::WA_DeleteOnClose);
+			window_->setWindowTitle("Стрим — платформы эфира");
+			window_->setObjectName("streamsWindow");
+			window_->setStyleSheet(
+				"QDialog#streamsWindow { background: #1b1d21; color: #d8dade; }"
+				"QDialog#streamsWindow QLabel { color: #d8dade; }"
+				"QDialog#streamsWindow QLabel#dim { color: #8a8f97; }"
+				"QDialog#streamsWindow QPushButton { background: #22252a; color: #d8dade; border: 1px solid #33373e; "
+				"padding: 5px 12px; }"
+				"QDialog#streamsWindow QPushButton:hover { background: #2a2e34; }");
+			BuildWindow();
+			window_->resize(760, 260);
+		}
+		window_->show();
+		window_->raise();
+		window_->activateWindow();
+	}
+
+	QDialog *Window() const { return window_; }
+
+	/* demo screenshots: platforms that show every state, a local server for the working one */
+	void DemoStart()
+	{
+		demoSink_ = std::make_unique<myobs::RtmpSink>();
+		if (myobs::RtmpSink::Available())
+			demoSink_->Start(19360);
+		std::vector<PlatformCfg> list;
+		PlatformCfg a;
+		a.id = "demo-studio";
+		a.preset = "custom";
+		a.name = "Студийный сервер";
+		a.server = "rtmp://127.0.0.1:19360/live";
+		a.key = "demo";
+		list.push_back(a);
+		PlatformCfg b;
+		b.id = "demo-telegram";
+		b.preset = "telegram";
+		b.name = "Telegram";
+		b.server = "rtmps://127.0.0.1:1/s/";
+		b.key = "1234567890:demo-key";
+		list.push_back(b);
+		PlatformCfg c;
+		c.id = "demo-youtube";
+		c.preset = "youtube";
+		c.name = "YouTube";
+		c.server = FindPreset("youtube").server;
+		c.key = "abcd-efgh-ijkl-mnop";
+		c.enabled = false;
+		list.push_back(c);
+		SavePlatforms(list);
+		QSettings().setValue("stream/keyintSec", 2);
+		StartAll();
+	}
+
+private:
+	bool Start(const PlatformCfg &p, QStringList &errors)
+	{
+		const QString name = p.name.isEmpty() ? QString(FindPreset(p.preset).name) : p.name;
+		if (p.server.trimmed().isEmpty()) {
+			errors << name + ": не указан адрес сервера";
+			return false;
+		}
+		if (p.key.trimmed().isEmpty() && !p.server.startsWith("srt://") && !p.server.startsWith("rist://")) {
+			errors << name + ": не указан ключ трансляции";
+			return false;
+		}
+		if (!streamer_->Start(Target(p))) {
+			errors << name + ": " + QString::fromStdString(streamer_->Error());
+			return false;
+		}
+		return true;
+	}
+
+	struct Row {
+		QString id;
+		QLabel *name = nullptr, *state = nullptr, *rate = nullptr, *dropped = nullptr, *congestion = nullptr;
+		QPushButton *button = nullptr;
+	};
+
+	void BuildWindow()
+	{
+		auto *v = new QVBoxLayout(window_);
+		auto *top = new QHBoxLayout();
+		auto *startAll = new QPushButton("▶ Начать все", window_);
+		auto *stopAll = new QPushButton("■ Остановить все", window_);
+		auto *settings = new QPushButton("Настройки…", window_);
+		for (QPushButton *b : {startAll, stopAll, settings})
+			b->setAutoDefault(false);
+		startAll->setToolTip("Запустить все платформы, отмеченные «В эфир»");
+		connect(startAll, &QPushButton::clicked, this, [this]() { StartAll(); });
+		connect(stopAll, &QPushButton::clicked, this, [this]() { StopAll(); });
+		connect(settings, &QPushButton::clicked, this, [this]() {
+			if (onSettings)
+				onSettings();
+			RebuildRows();
+		});
+		top->addWidget(startAll);
+		top->addWidget(stopAll);
+		top->addWidget(settings);
+		top->addStretch(1);
+		v->addLayout(top);
+		summary_ = new QLabel(window_);
+		summary_->setObjectName("dim");
+		summary_->setWordWrap(true);
+		v->addWidget(summary_);
+		rowsHost_ = new QWidget(window_);
+		v->addWidget(rowsHost_);
+		v->addStretch(1);
+		RebuildRows();
+	}
+
+	void RebuildRows()
+	{
+		if (!window_)
+			return;
+		delete rowsHost_->layout();
+		for (QWidget *w : rowsHost_->findChildren<QWidget *>(Qt::FindDirectChildrenOnly))
+			delete w;
+		rows_.clear();
+		auto *g = new QGridLayout(rowsHost_);
+		g->setContentsMargins(0, 4, 0, 0);
+		g->setHorizontalSpacing(14);
+		g->setColumnStretch(1, 1);
+		const char *heads[] = {"Платформа", "Состояние", "Битрейт", "Потери кадров", "Перегрузка", ""};
+		for (int i = 0; i < 6; i++) {
+			auto *h = new QLabel(QString::fromUtf8(heads[i]), rowsHost_);
+			h->setObjectName("dim");
+			g->addWidget(h, 0, i);
+		}
+		const std::vector<PlatformCfg> list = LoadPlatforms();
+		int r = 1;
+		for (const PlatformCfg &p : list) {
+			Row row;
+			row.id = p.id;
+			const QString host = QUrl(p.server).host();
+			row.name = new QLabel(QString("<b>%1</b><br><span style='color:#8a8f97'>%2%3</span>")
+						      .arg((p.name.isEmpty() ? QString(FindPreset(p.preset).name) : p.name).toHtmlEscaped(),
+							   host.isEmpty() ? QString("адрес не задан") : host.toHtmlEscaped(),
+							   p.enabled ? QString() : QString(" · не в «Эфир»")),
+					      rowsHost_);
+			row.name->setWordWrap(true);
+			row.state = new QLabel(rowsHost_);
+			row.state->setWordWrap(true);
+			row.state->setMinimumWidth(220);
+			row.rate = new QLabel(rowsHost_);
+			row.dropped = new QLabel(rowsHost_);
+			row.congestion = new QLabel(rowsHost_);
+			row.button = new QPushButton("Старт", rowsHost_);
+			row.button->setAutoDefault(false);
+			const QString id = p.id;
+			connect(row.button, &QPushButton::clicked, this, [this, id]() {
+				if (streamer_->IsOn(id.toStdString()))
+					StopOne(id);
+				else
+					StartOne(id);
+			});
+			g->addWidget(row.name, r, 0);
+			g->addWidget(row.state, r, 1);
+			g->addWidget(row.rate, r, 2);
+			g->addWidget(row.dropped, r, 3);
+			g->addWidget(row.congestion, r, 4);
+			g->addWidget(row.button, r, 5);
+			rows_.push_back(row);
+			r++;
+		}
+		if (list.empty()) {
+			auto *none = new QLabel("Платформ нет. «Настройки…» → «+ Добавить платформу».", rowsHost_);
+			none->setWordWrap(true);
+			g->addWidget(none, 1, 0, 1, 6);
+		}
+		Refresh();
+	}
+
+	void Refresh()
+	{
+		if (!streamer_)
+			return;
+		const std::vector<myobs::StreamStatus> st = streamer_->Status();
+		int live = 0, trouble = 0;
+		double longest = 0;
+		for (const myobs::StreamStatus &s : st) {
+			if (s.state == myobs::StreamState::Live) {
+				live++;
+				longest = std::max(longest, s.liveSec);
+			} else {
+				trouble++;
+			}
+		}
+		const bool on = !st.empty();
+		{
+			const QSignalBlocker block(live_);
+			live_->setChecked(on);
+		}
+		const char *color = !on ? "" : trouble == 0 ? "#e0312b" : live ? "#e07b1e" : "#b8860b";
+		live_->setStyleSheet(on ? QString("QPushButton#live { background: %1; border-color: %1; color: #fff; font-weight: bold; }")
+						  .arg(color)
+					: QString());
+		live_->setText(!on ? "● Эфир"
+				   : trouble == 0 ? "● ЭФИР " + Hms(longest)
+						  : QString("● ЭФИР %1/%2").arg(live).arg((int)st.size()));
+		if (!window_)
+			return;
+		if (rows_.empty() && !st.empty())
+			RebuildRows();
+		QString enc;
+		for (const myobs::StreamStatus &s : st) {
+			enc = QString::fromStdString(s.encoder) + (s.sharedVideo ? " (кодер общий)" : "");
+			break;
+		}
+		summary_->setText(on ? QString("Платформ в эфире: %1 из %2. Видеокодер: %3.").arg(live).arg((int)st.size()).arg(enc)
+				     : "Эфир выключен.");
+		for (Row &row : rows_) {
+			const myobs::StreamStatus *s = nullptr;
+			for (const myobs::StreamStatus &x : st)
+				if (QString::fromStdString(x.id) == row.id)
+					s = &x;
+			if (!s) {
+				row.state->setText("<span style='color:#8a8f97'>выключено</span>");
+				row.rate->setText("—");
+				row.dropped->setText("—");
+				row.congestion->setText("—");
+				row.button->setText("Старт");
+				continue;
+			}
+			row.button->setText("Стоп");
+			QString text;
+			switch (s->state) {
+			case myobs::StreamState::Live:
+				text = "<span style='color:#3ec46d'><b>● в эфире</b></span> " + Hms(s->liveSec);
+				break;
+			case myobs::StreamState::Connecting:
+				text = s->reconnects ? QString("<span style='color:#e0b31e'>подключение… (попытка %1)</span>").arg(s->reconnects + 1)
+						     : QString("<span style='color:#e0b31e'>подключение…</span>");
+				break;
+			case myobs::StreamState::Waiting:
+				text = QString("<span style='color:#e07b1e'><b>переподключение %1</b> через %2 с</span>")
+					       .arg(s->reconnects)
+					       .arg((int)std::ceil(s->retryInSec));
+				break;
+			default:
+				text = "выключено";
+			}
+			if (!s->error.empty() && s->state != myobs::StreamState::Live)
+				text += "<br><span style='color:#8a8f97'>" + QString::fromStdString(s->error).toHtmlEscaped() + "</span>";
+			row.state->setText(text);
+			const bool isLive = s->state == myobs::StreamState::Live;
+			row.rate->setText(isLive ? QString("%1 кбит/с").arg((int)(s->kbps + 0.5)) : "—");
+			row.dropped->setText(isLive ? QString("%1 (%2%)")
+							      .arg(s->dropped)
+							      .arg(s->total ? 100.0 * s->dropped / s->total : 0.0, 0, 'f', 1)
+						    : "—");
+			const int cong = (int)(s->congestion * 100 + 0.5);
+			row.congestion->setText(isLive ? QString("<span style='color:%1'>%2%</span>")
+								 .arg(cong < 20 ? "#3ec46d" : cong < 60 ? "#e0b31e" : "#e0312b")
+								 .arg(cong)
+						       : "—");
+		}
+	}
+
+	QWidget *parent_ = nullptr;
+	std::unique_ptr<myobs::Streamer> streamer_ = std::make_unique<myobs::Streamer>();
+	std::unique_ptr<myobs::RtmpSink> demoSink_;
+	QPushButton *live_ = nullptr, *panel_ = nullptr;
+	QTimer *timer_ = nullptr;
+	QPointer<QDialog> window_;
+	QLabel *summary_ = nullptr;
+	QWidget *rowsHost_ = nullptr;
+	std::vector<Row> rows_;
+};
+
+} // namespace appstreams

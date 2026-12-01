@@ -54,6 +54,8 @@ public:
 	bool Active() const { return output_ && obs_output_active(output_); }
 	std::string Error() const { return error_; }
 	std::string VideoEncoderId() const { return videoId_; }
+	obs_encoder_t *VideoEncoder() const { return video_; }
+	bool SharedVideo() const { return sharedVideo_; } // the encoder of a stream with the same settings
 
 private:
 	void Release();
@@ -62,6 +64,7 @@ private:
 	obs_encoder_t *audio_[6] = {};
 	std::string error_;
 	std::string videoId_;
+	bool sharedVideo_ = false;
 };
 
 } // namespace myobs

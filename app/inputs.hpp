@@ -18,6 +18,7 @@
 #include "switcher.hpp"
 #include "thumbs.hpp"
 #include "recorder.hpp"
+#include "streams.hpp"
 #include "appconfig.hpp"
 #include "screens.hpp"
 
@@ -495,6 +496,9 @@ public:
 		connect(recordBtn_, &QPushButton::toggled, this, [this](bool on) { ToggleRecord(on); });
 		connect(recordBtn_, &QPushButton::customContextMenuRequested, this, [this]() { RecordMenu(); });
 		bar->addWidget(recordBtn_);
+		streams_ = new appstreams::StreamControl(this); /* «● Эфир» and «Стрим» (streams.hpp) */
+		bar->addWidget(streams_->LiveButton());
+		bar->addWidget(streams_->PanelButton());
 		status_ = new QLabel(this);
 		status_->setObjectName("switchStatus");
 		/* room for its longest text up front: the row does not jump when a transition starts */
@@ -586,6 +590,7 @@ public:
 	bool Recording() const { return recorder_.Active(); }
 	void ScreensOff() { screens_->AllOff(); }
 	std::function<void()> onRecordSettings;
+	appstreams::StreamControl *Streams() const { return streams_; }
 
 	/* Demo / screenshots: tile thumbnail widgets with their scenes; select a tab by name. */
 	std::vector<std::pair<QWidget *, obs_source_t *>> ThumbTargets() const
@@ -1533,6 +1538,7 @@ private:
 	std::unique_ptr<ScreenOutputs> screens_;
 	myobs::Recorder recorder_;
 	QPushButton *recordBtn_ = nullptr;
+	appstreams::StreamControl *streams_ = nullptr;
 	qint64 recordStart_ = 0;
 	bool restoringTabs_ = false;
 };
