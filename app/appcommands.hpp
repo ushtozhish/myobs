@@ -207,6 +207,31 @@ inline void RegisterCommands(const Context &c)
 			inputs->ToggleRecording();
 		return true;
 	});
+	/* streaming (streams.hpp): all platforms, or one by its id */
+	bus.Register("stream/start", [inputs](const CommandArgs &a) {
+		if (!inputs->Streams())
+			return false;
+		if (a.empty())
+			inputs->Streams()->StartAll();
+		else
+			inputs->Streams()->StartOne(QString::fromStdString(a[0].text));
+		return true;
+	});
+	bus.Register("stream/stop", [inputs](const CommandArgs &a) {
+		if (!inputs->Streams())
+			return false;
+		if (a.empty())
+			inputs->Streams()->StopAll();
+		else
+			inputs->Streams()->StopOne(QString::fromStdString(a[0].text));
+		return true;
+	});
+	bus.Register("stream/toggle", [inputs](const CommandArgs &) {
+		if (!inputs->Streams())
+			return false;
+		inputs->Streams()->ToggleAll();
+		return true;
+	});
 	bus.Register("screens/off", [inputs](const CommandArgs &) {
 		inputs->ScreensOff();
 		return true;
