@@ -31,6 +31,7 @@
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QStyle>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <cstring>
@@ -710,7 +711,8 @@ protected:
 		QFrame::resizeEvent(e);
 		/* buses take about a third of a tall panel, never less than a usable fader */
 		busArea_->setFixedHeight(std::clamp(height() * 34 / 100, 230, 320));
-		Layout(false);
+		/* after the layout has given the channel area its new size */
+		QTimer::singleShot(0, this, [this]() { Layout(false); });
 	}
 
 private:

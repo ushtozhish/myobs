@@ -307,12 +307,13 @@ public:
 			shot("9_mixer_many.png");
 			mixer_->grab().save(dir + "/10_mixer_many_panel.png");
 		});
-		/* the «Стрим» window: per-platform state (live, reconnecting, off) */
 		/* unpinned: the mixer over the right side of the window */
-		QTimer::singleShot(11650, this, [this]() { mixer_->SetPinned(false); });
-		QTimer::singleShot(11850, this, [this, dir]() {
+		QTimer::singleShot(11650, this, [this, dir]() {
+			/* in one go: later timers (re-pin) must not run inside the shot's event processing */
+			mixer_->SetPinned(false);
+			for (int k = 0; k < 3; k++)
+				QApplication::processEvents();
 			/* the engine pictures go into the monitors first, the floating panel lies over them */
-			QApplication::processEvents();
 			auto targets = inputs_->ThumbTargets();
 			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
 			QImage img = demo::Shot(this, targets, true, program_);
@@ -320,8 +321,10 @@ public:
 			g.drawPixmap(mixer_->mapToGlobal(QPoint(0, 0)) - mapToGlobal(QPoint(0, 0)), mixer_->grab());
 			g.end();
 			img.save(dir + "/9b_mixer_unpinned.png");
+			blog(LOG_INFO, "demo screenshot 9b_mixer_unpinned.png (pinned: %d)", (int)mixer_->Pinned());
+			mixer_->SetPinned(true);
 		});
-		QTimer::singleShot(11950, this, [this]() { mixer_->SetPinned(true); });
+		/* the «Стрим» window: per-platform state (live, reconnecting, off) */
 		QTimer::singleShot(12000, this, [this]() { inputs_->Streams()->ShowWindow(); });
 		QTimer::singleShot(12500, this, [this, dir]() {
 			if (QDialog *w = inputs_->Streams()->Window())
