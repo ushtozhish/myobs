@@ -219,12 +219,12 @@ public:
 			d.grab().save(dir + "/6_settings_hotkeys.png");
 			d.ShowControl();
 			QApplication::processEvents();
-			d.grab().save(dir + "/7_settings_control.png");
+			d.grab().save(dir + "/6b_settings_control.png");
 			{
 				projui::NewProjectDialog np(this);
 				np.show();
 				QApplication::processEvents();
-				np.grab().save(dir + "/8_new_project.png");
+				np.grab().save(dir + "/6c_new_project.png");
 			}
 			/* the project file holds the demo inputs */
 			proj::Store().Save();
