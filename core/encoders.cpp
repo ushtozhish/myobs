@@ -47,7 +47,9 @@ void Keep(const std::string &key, obs_encoder_t *e)
 
 std::string ResolvedVideo::Key() const
 {
-	return "v|" + id + "|" + rateControl + "|" + std::to_string(kbps) + "|" + std::to_string(quality) + "|" + preset +
+	return "v|" + id + "|" + rateControl + "|" + std::to_string(kbps) + "|" +
+	       /* the quality value matters for CQP only */
+	       (rateControl == "CQP" ? std::to_string(quality) : std::string("-")) + "|" + preset +
 	       "|" + std::to_string(keyintFrames) + "|" + (repeatHeaders ? "ts" : "flv");
 }
 

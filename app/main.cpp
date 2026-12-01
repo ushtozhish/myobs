@@ -257,15 +257,6 @@ public:
 			blog(LOG_INFO, "demo screenshot settings");
 			d.close();
 		});
-		QTimer::singleShot(8000, this, [this, dir]() {
-			inputs_->Streams()->ShowWindow();
-			QApplication::processEvents();
-			QTimer::singleShot(600, this, [this, dir]() {
-				inputs_->Streams()->Window()->grab().save(dir + "/7_streams.png");
-				blog(LOG_INFO, "demo screenshot streams");
-			});
-		});
-		QTimer::singleShot(9000, this, []() { QApplication::quit(); });
 		/* the mixer: sound inputs talking, PFL on the guest, the call ducked by automation (moving),
 		 * bus A at -6 dB */
 		QTimer::singleShot(8000, this, [this]() {
@@ -299,7 +290,14 @@ public:
 			shot("9_mixer_many.png");
 			mixer_->grab().save(dir + "/10_mixer_many_panel.png");
 		});
-		QTimer::singleShot(12000, this, []() { QApplication::quit(); });
+		/* the «Стрим» window: per-platform state (live, reconnecting, off) */
+		QTimer::singleShot(12000, this, [this]() { inputs_->Streams()->ShowWindow(); });
+		QTimer::singleShot(12500, this, [this, dir]() {
+			if (QDialog *w = inputs_->Streams()->Window())
+				w->grab().save(dir + "/7_streams.png");
+			blog(LOG_INFO, "demo screenshot 7_streams.png");
+		});
+		QTimer::singleShot(12800, this, []() { QApplication::quit(); });
 	}
 
 protected:
