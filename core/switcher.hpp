@@ -26,10 +26,12 @@ namespace myobs {
 class Switcher {
 public:
 	struct Event {
-		enum class Kind { Cut, FadeStart, FadeEnd, Preview } kind;
+		enum class Kind { Cut, FadeStart, FadeEnd, Preview, OverlayIn, OverlayOut, OverlayGone } kind;
 		int program;
 		int preview;
-		uint64_t frame; // engine frame counter when executed
+		uint64_t frame;   // engine frame counter when executed
+		int channel = -1; // overlays: channel 0..3
+		int input = -1;   // overlays: the input shown in it
 	};
 
 	Switcher();
@@ -65,6 +67,24 @@ public:
 	// Called on the engine thread for ShowScreen actions (screen id, input index).
 	void SetScreenHandler(std::function<void(const std::string &, int)> handler);
 
+	// Overlays: kOverlayChannels channels over the program (program.hpp), like vMix. Requests are
+	// executed in the engine tick like CUT (also while a program fade runs), all of a tick in order.
+	// Toggle with an input: that input on in the channel -> hide; otherwise put it in and show.
+	// Toggle without one (-1): show / hide the channel's content. Sound: AFV inputs sound while shown.
+	void SetOverlayTransition(int ch, OverlayTransition tr, uint32_t ms);
+	OverlayTransition OverlayTransitionOf(int ch) const;
+	uint32_t OverlayMs(int ch) const;
+	void OverlayShow(int ch, int index = -1);
+	void OverlayHide(int ch);
+	void OverlayToggle(int ch, int index = -1);
+	void OverlaySetInput(int ch, int index); // content; shown at once if the channel is on
+	int OverlayInput(int ch) const;          // content of the channel, -1 = none
+	bool OverlayOnAir(int ch) const;         // shown or coming in (as of the last frame)
+	bool OverlayDrawn(int ch) const;         // anything of it on the picture (also going out)
+	bool InOverlay(int index) const;         // the input is on air in some overlay channel
+	// The program without overlays (screens, multiview): a private source, valid while the switcher lives.
+	obs_source_t *CleanProgram() const { return mix_->CleanSource(); }
+
 	// Requests (any thread).
 	void SetPreview(int index);
 	void Cut();
@@ -85,6 +105,21 @@ private:
 		int index;
 		uint32_t ms;
 	};
+	struct OverlayRequest {
+		enum class Kind { Show, Hide, Toggle, SetInput } kind;
+		int ch;
+		obs_source_t *input; // nullptr = the channel's content
+	};
+	struct OverlayState {
+		obs_source_t *content = nullptr; // the input (its scene comes from scenes_); not referenced
+		OverlayTransition tr = OverlayTransition::Fade;
+		uint32_t ms = 500;
+		bool on = false; // shown or coming in
+	};
+	void RunOverlay(const OverlayRequest &r);
+	void OverlayGo(int ch, bool in);
+	uint32_t Frames(uint32_t ms) const;
+	void EmitOverlay(Event::Kind kind, int ch);
 	static void TickCallback(void *data, float seconds);
 	void Tick();
 	void Emit(Event::Kind kind);
@@ -107,6 +142,10 @@ private:
 	std::vector<std::string> names_;
 	mutable std::mutex mutex_;
 	std::deque<Request> queue_;
+	std::deque<OverlayRequest> overlayQueue_;
+	OverlayState overlays_[kOverlayChannels];
+	std::atomic<bool> overlayOn_[kOverlayChannels] = {};
+	std::atomic<bool> overlayDrawn_[kOverlayChannels] = {};
 	std::function<void(const Event &)> onEvent_;
 	std::atomic<int> program_{-1};
 	std::atomic<int> preview_{-1};

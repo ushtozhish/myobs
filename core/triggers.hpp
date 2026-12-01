@@ -8,6 +8,8 @@
 //                The user's fader is never touched: «как было» returns exactly to it.
 //   GoOnAir    - put an input on air (CUT, or FADE of transitionMs).
 //   ShowScreen - show an input on a screen output (handled by the program, see Switcher).
+//   Overlay    - put an input (this one or any other) into overlay channel 1..4 and show it, or hide
+//                the channel (its own transition, see Switcher::SetOverlayTransition).
 #pragma once
 
 #include <obs.h>
@@ -20,7 +22,7 @@ namespace myobs {
 enum class TriggerEvent { OnAir, OffAir };
 
 struct TriggerAction {
-	enum class Kind { Volume, GoOnAir, ShowScreen } kind = Kind::Volume;
+	enum class Kind { Volume, GoOnAir, ShowScreen, Overlay } kind = Kind::Volume;
 	obs_source_t *target = nullptr; // input acted on; nullptr = the trigger's own input
 	enum class Level { Off, Db, Restore } level = Level::Off;
 	double db = 0.0;
@@ -29,6 +31,8 @@ struct TriggerAction {
 	double delaySec = 0.0;
 	uint32_t transitionMs = 0; // GoOnAir: 0 = CUT
 	std::string screen;        // ShowScreen
+	int overlayChannel = 0;    // Overlay: channel 0..3
+	bool overlayShow = true;   // Overlay: show the target in the channel / hide the channel
 };
 
 struct Trigger {

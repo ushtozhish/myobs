@@ -21,6 +21,7 @@ struct VideoEncoderParams {
 	std::string preset;        // empty = the encoder's working default
 	uint32_t keyintFrames = 100;
 	bool repeatHeaders = false; // MPEG-TS (SRT/RIST): SPS/PPS with every key frame
+	video_t *video = nullptr;   // picture to encode; nullptr = the program (per-input recordings: their own)
 };
 
 /* The settings as they will really be used (encoder chosen, preset and rate control checked). */

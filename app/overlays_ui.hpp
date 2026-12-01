@@ -1,0 +1,205 @@
+/* Overlay bar of the main window (like vMix): 4 overlay channels over the program.
+ *
+ * Each channel is a button «1 · Титр»: click = show / hide its content (its own transition),
+ * lit red while on air. Right button: which input is in it, transition CUT / FADE / SLIDE and its
+ * length. An input goes into a channel by the buttons 1–4 under its tile picture (inputs.hpp).
+ * Everything runs through the command «overlay» (core/commands.hpp), like hot keys, OSC and triggers.
+ * Channel settings and contents are kept in the project («overlays/...»); nothing comes on air by
+ * itself when a project opens. */
+#pragma once
+
+#include "commands.hpp"
+#include "project.hpp"
+#include "switcher.hpp"
+
+#include <QAction>
+#include <QActionGroup>
+#include <QCursor>
+#include <QHBoxLayout>
+#include <QInputDialog>
+#include <QLabel>
+#include <QMenu>
+#include <QPushButton>
+#include <QStyle>
+#include <QWidget>
+
+#include <functional>
+
+namespace overlaysui {
+
+/* style sheet of the overlay bar and the tile row (added to the window's style) */
+inline const char *kStyle = R"(
+QLabel#ovTitle { color: #8a8f97; font-size: 11px; }
+QPushButton#ovChannel { background: #1b1d21; color: #c9ccd1; border: 1px solid #3a3f47; padding: 4px 8px; font-size: 11px; }
+QPushButton#ovChannel[onair="true"] { background: #e0312b; border-color: #ff5a4f; color: #fff; font-weight: bold; }
+QPushButton#ovChannel[going="true"] { background: #5a1714; border-color: #e0312b; color: #fff; }
+QPushButton#tileOv, QPushButton#tileRec, QPushButton#tileTrig { padding: 0 3px; font-size: 10px; font-weight: bold;
+  color: #8a8f97; background: #1b1d21; border: 1px solid #3a3f47; }
+QPushButton#tileOv[onair="true"] { background: #e0312b; border-color: #ff5a4f; color: #fff; }
+QPushButton#tileOv[content="true"] { border-color: #e0312b; color: #e4e6ea; }
+QPushButton#tileRec[rec="true"] { background: #e0312b; border-color: #ff5a4f; color: #fff; }
+QPushButton#tileTrig[has="true"] { background: #4a3a0c; border-color: #f2c21e; color: #ffd84a; }
+)";
+
+inline const char *TransitionName(myobs::OverlayTransition t)
+{
+	return t == myobs::OverlayTransition::Cut ? "CUT" : t == myobs::OverlayTransition::Slide ? "SLIDE" : "FADE";
+}
+
+/* a property that drives the style; re-polished only when it changes */
+inline void SetFlag(QWidget *w, const char *name, bool on)
+{
+	if (w->property(name).toBool() == on && w->property(name).isValid())
+		return;
+	w->setProperty(name, on);
+	w->style()->unpolish(w);
+	w->style()->polish(w);
+}
+
+/* channel settings: transition and length from the project; contents by input position */
+inline void LoadSettings(myobs::Switcher *sw)
+{
+	for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
+		const QString key = QString("overlays/ch%1/").arg(ch + 1);
+		const int tr = proj::Store().value(key + "transition", (int)myobs::OverlayTransition::Fade).toInt();
+		const int ms = proj::Store().value(key + "ms", 500).toInt();
+		sw->SetOverlayTransition(ch, (myobs::OverlayTransition)std::clamp(tr, 0, 2), (uint32_t)std::max(1, ms));
+		const int input = proj::Store().value(key + "input", -1).toInt();
+		if (input >= 0 && input < sw->InputCount())
+			sw->OverlaySetInput(ch, input);
+	}
+}
+
+inline void SaveSettings(myobs::Switcher *sw, int ch, int inputOverride = -2)
+{
+	const QString key = QString("overlays/ch%1/").arg(ch + 1);
+	proj::Store().setValue(key + "transition", (int)sw->OverlayTransitionOf(ch));
+	proj::Store().setValue(key + "ms", (int)sw->OverlayMs(ch));
+	proj::Store().setValue(key + "input", inputOverride != -2 ? inputOverride : sw->OverlayInput(ch));
+}
+
+class OverlayBar : public QWidget {
+public:
+	explicit OverlayBar(myobs::Switcher *sw, QWidget *parent) : QWidget(parent), sw_(sw)
+	{
+		auto *row = new QHBoxLayout(this);
+		row->setContentsMargins(0, 0, 0, 0);
+		row->setSpacing(4);
+		auto *title = new QLabel("Оверлеи", this);
+		title->setObjectName("ovTitle");
+		row->addWidget(title);
+		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
+			auto *b = new QPushButton(this);
+			b->setObjectName("ovChannel");
+			b->setContextMenuPolicy(Qt::CustomContextMenu);
+			connect(b, &QPushButton::clicked, this,
+				[ch]() { myobs::Commands().Run("overlay", {ch + 1, "toggle"}); });
+			connect(b, &QPushButton::customContextMenuRequested, this, [this, ch]() { Menu(ch); });
+			row->addWidget(b);
+			buttons_[ch] = b;
+		}
+		Refresh();
+	}
+
+	/* window timer: names and lights */
+	void Refresh()
+	{
+		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
+			QPushButton *b = buttons_[ch];
+			const int input = sw_->OverlayInput(ch);
+			const QString full = input >= 0 ? QString::fromStdString(sw_->InputName(input)) : QString("пусто");
+			/* long names: shortened in the middle, whole in the tooltip; the button grows with the text */
+			const QString shown = QString("%1 · %2").arg(ch + 1).arg(b->fontMetrics().elidedText(full, Qt::ElideMiddle, 150));
+			if (b->text() != shown)
+				b->setText(shown);
+			const QString tip = QString("Оверлей %1: %2\nПереход: %3 %4 мс\nКлик — показать / убрать. "
+						    "Правая кнопка — что показывать, переход.\n"
+						    "Вход в канал — кнопками 1–4 под картинкой плитки.")
+						    .arg(ch + 1)
+						    .arg(full)
+						    .arg(TransitionName(sw_->OverlayTransitionOf(ch)))
+						    .arg(sw_->OverlayMs(ch));
+			if (b->toolTip() != tip)
+				b->setToolTip(tip);
+			const bool on = sw_->OverlayOnAir(ch);
+			SetFlag(b, "onair", on);
+			SetFlag(b, "going", !on && sw_->OverlayDrawn(ch));
+		}
+	}
+
+private:
+	void Menu(int ch)
+	{
+		QMenu menu(this);
+		menu.addSection(QString("Оверлей %1").arg(ch + 1));
+		QAction *show = menu.addAction(sw_->OverlayOnAir(ch) ? "Убрать" : "Показать");
+		show->setEnabled(sw_->OverlayInput(ch) >= 0);
+		QMenu *content = menu.addMenu("Что показывать");
+		auto *cg = new QActionGroup(content);
+		const int current = sw_->OverlayInput(ch);
+		std::vector<std::pair<QAction *, int>> inputs;
+		for (int i = 0; i < sw_->InputCount(); i++) {
+			QAction *a = content->addAction(QString("%1 · %2").arg(i + 1).arg(QString::fromStdString(sw_->InputName(i))));
+			a->setCheckable(true);
+			a->setChecked(i == current);
+			cg->addAction(a);
+			inputs.push_back({a, i});
+		}
+		QMenu *trMenu = menu.addMenu("Переход");
+		auto *tg = new QActionGroup(trMenu);
+		std::vector<std::pair<QAction *, myobs::OverlayTransition>> trs;
+		for (auto t : {myobs::OverlayTransition::Cut, myobs::OverlayTransition::Fade, myobs::OverlayTransition::Slide}) {
+			QAction *a = trMenu->addAction(t == myobs::OverlayTransition::Cut	   ? "CUT — сразу"
+						       : t == myobs::OverlayTransition::Fade ? "FADE — растворение"
+											     : "SLIDE — выезд слева");
+			a->setCheckable(true);
+			a->setChecked(sw_->OverlayTransitionOf(ch) == t);
+			tg->addAction(a);
+			trs.push_back({a, t});
+		}
+		QMenu *msMenu = menu.addMenu(QString("Длительность: %1 мс").arg(sw_->OverlayMs(ch)));
+		std::vector<std::pair<QAction *, int>> lengths;
+		for (int ms : {250, 500, 750, 1000, 1500, 2000}) {
+			QAction *a = msMenu->addAction(QString("%1 мс").arg(ms));
+			a->setCheckable(true);
+			a->setChecked((int)sw_->OverlayMs(ch) == ms);
+			lengths.push_back({a, ms});
+		}
+		QAction *other = msMenu->addAction("Другая…");
+		QAction *chosen = menu.exec(QCursor::pos());
+		if (!chosen)
+			return;
+		if (chosen == show) {
+			myobs::Commands().Run("overlay", {ch + 1, "toggle"});
+			return;
+		}
+		for (auto &[a, i] : inputs)
+			if (a == chosen) {
+				myobs::Commands().Run("overlay", {ch + 1, "input", i + 1});
+				return;
+			}
+		myobs::OverlayTransition tr = sw_->OverlayTransitionOf(ch);
+		int ms = (int)sw_->OverlayMs(ch);
+		for (auto &[a, t] : trs)
+			if (a == chosen)
+				tr = t;
+		for (auto &[a, v] : lengths)
+			if (a == chosen)
+				ms = v;
+		if (chosen == other) {
+			bool ok = false;
+			const int v = QInputDialog::getInt(this, "Оверлей", "Длительность перехода, мс:", ms, 1, 60000, 50, &ok);
+			if (!ok)
+				return;
+			ms = v;
+		}
+		sw_->SetOverlayTransition(ch, tr, (uint32_t)ms);
+		SaveSettings(sw_, ch);
+		Refresh();
+	}
+
+	myobs::Switcher *sw_;
+	QPushButton *buttons_[myobs::kOverlayChannels] = {};
+};
+
+} // namespace overlaysui

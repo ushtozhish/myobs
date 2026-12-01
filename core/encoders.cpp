@@ -83,7 +83,8 @@ obs_encoder_t *AcquireVideoEncoder(const VideoEncoderParams &p, const char *name
 	const ResolvedVideo r = ResolveVideo(p);
 	if (used)
 		*used = r;
-	const std::string key = r.Key();
+	/* another picture (an input of its own) never shares the program's encoder */
+	const std::string key = r.Key() + (p.video ? "|video" + std::to_string((uintptr_t)p.video) : std::string());
 	std::lock_guard<std::mutex> lock(g_mutex);
 	if (obs_encoder_t *e = Find(key)) {
 		if (shared)
@@ -141,7 +142,7 @@ obs_encoder_t *AcquireVideoEncoder(const VideoEncoderParams &p, const char *name
 	obs_data_release(vs);
 	if (!e)
 		return nullptr;
-	obs_encoder_set_video(e, obs_get_video());
+	obs_encoder_set_video(e, p.video ? p.video : obs_get_video());
 	Keep(key, e);
 	return e;
 }

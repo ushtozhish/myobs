@@ -85,6 +85,8 @@ public:
 										: SourceDisplay::Mode::Source);
 			if (kind == Kind::Input)
 				w->Display()->SetSource(sw_->InputScene(index));
+			else if (kind == Kind::ProgramClean)
+				w->Display()->SetSource(sw_->CleanProgram()); /* the program without overlays */
 			w->PlaceOn(screen);
 			windows_[screenId] = std::move(w);
 		}
@@ -116,6 +118,8 @@ public:
 			Set(id, Kind::Off);
 		else if (w == "program" || w == "эфир")
 			Set(id, Kind::Program);
+		else if (w == "clean" || w == "programclean" || w == "чистый")
+			Set(id, Kind::ProgramClean);
 		else if (w == "preview")
 			Set(id, Kind::Preview);
 		else if (inputIndex >= 0 && sw_->InputScene(inputIndex))
@@ -166,6 +170,7 @@ public:
 			auto *combo = new QComboBox(&d);
 			combo->addItem("Выкл", "off");
 			combo->addItem("Program (эфир)", "program");
+			combo->addItem("Program без наложений", "programclean");
 			combo->addItem("Preview", "preview");
 			for (int k = 0; k < names.size(); k++)
 				combo->addItem(names[k], QString("input:%1").arg(k));
@@ -198,6 +203,8 @@ private:
 		switch (kind) {
 		case Kind::Program:
 			return "program";
+		case Kind::ProgramClean:
+			return "programclean";
 		case Kind::Preview:
 			return "preview";
 		case Kind::Input:
@@ -210,6 +217,8 @@ private:
 	{
 		if (v == "program")
 			return Kind::Program;
+		if (v == "programclean")
+			return Kind::ProgramClean;
 		if (v == "preview")
 			return Kind::Preview;
 		if (v.startsWith("input:")) {

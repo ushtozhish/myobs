@@ -126,7 +126,7 @@ public:
 	{
 		setObjectName("MyOBS");
 		setAttribute(Qt::WA_StyledBackground);
-		setStyleSheet(kStyle);
+		setStyleSheet(QString(kStyle) + overlaysui::kStyle);
 		setWindowTitle("MyOBS");
 		resize(1440, 900);
 
@@ -297,7 +297,56 @@ public:
 				w->grab().save(dir + "/7_streams.png");
 			blog(LOG_INFO, "demo screenshot 7_streams.png");
 		});
-		QTimer::singleShot(12800, this, []() { QApplication::quit(); });
+		/* overlays: a lower third in channel 1 (FADE) and a logo in channel 2 (CUT) over the program, the
+		 * logo also recorded on its own (● REC), triggers on the «Заставка» (⚡) */
+		QTimer::singleShot(13000, this, [this]() {
+			ShowMixer(false);
+			inputs_->SelectTab("Графика");
+			auto find = [this](const char *name) {
+				for (int i = 0; i < switcher_->InputCount(); i++)
+					if (switcher_->InputName(i) == name)
+						return i;
+				return -1;
+			};
+			const int third = find("Плашка · титр"), logo = find("Логотип"), splash = find("Заставка");
+			if (splash >= 0) {
+				myobs::TriggerAction a;
+				a.kind = myobs::TriggerAction::Kind::Overlay;
+				a.target = third >= 0 ? switcher_->InputSource(third) : nullptr;
+				a.overlayChannel = 0;
+				a.delaySec = 1.0;
+				switcher_->SetTriggers(splash, {{myobs::TriggerEvent::OnAir, {a}}});
+			}
+			myobs::Commands().Run("overlay", {2, "transition", "cut"});
+			if (third >= 0)
+				myobs::Commands().Run("overlay", {1, "toggle", third + 1});
+			if (logo >= 0) {
+				myobs::Commands().Run("overlay", {2, "toggle", logo + 1});
+				myobs::Commands().Run("record/input", {logo + 1, 1});
+			}
+		});
+		QTimer::singleShot(15000, this, [shot]() { shot("11_overlays.png"); });
+		QTimer::singleShot(15200, this, [this, dir]() {
+			/* the trigger editor with an overlay action (a modal dialog: grabbed from a timer) */
+			QTimer::singleShot(600, this, [dir]() {
+				if (QWidget *w = QApplication::activeModalWidget()) {
+					w->grab().save(dir + "/12_triggers_overlay.png");
+					blog(LOG_INFO, "demo screenshot 12_triggers_overlay.png");
+					w->close();
+				}
+			});
+			for (int i = 0; i < switcher_->InputCount(); i++)
+				if (switcher_->InputName(i) == "Заставка")
+					inputs_->OpenTriggers(i);
+		});
+		QTimer::singleShot(16500, this, [this, shot]() {
+			for (int i = 0; i < switcher_->InputCount(); i++)
+				if (switcher_->InputName(i) == "Логотип")
+					inputs_->SetInputRecording(i, false);
+			myobs::Commands().Run("overlay", {1, "hide"});
+			shot("13_overlay_out.png");
+		});
+		QTimer::singleShot(17000, this, []() { QApplication::quit(); });
 	}
 
 protected:

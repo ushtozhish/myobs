@@ -16,7 +16,7 @@ namespace myobs {
 
 class ScreenFeeds {
 public:
-	enum class Kind { Off, Program, Preview, Input };
+	enum class Kind { Off, Program, Preview, Input, ProgramClean }; // ProgramClean: without overlays
 
 	~ScreenFeeds()
 	{

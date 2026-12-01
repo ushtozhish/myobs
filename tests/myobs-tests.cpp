@@ -18,11 +18,14 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 }
+#include <graphics/graphics.h>
+#include <graphics/vec4.h>
 #include <util/base.h>
 #include <util/platform.h>
 
 #include "plugins.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -37,6 +40,7 @@ extern "C" {
 #include <vector>
 #include <random>
 
+#include "inputrecorder.hpp"
 #include "recorder.hpp"
 #include "rtmpsink.hpp"
 #include "streamer.hpp"
@@ -775,10 +779,12 @@ struct FileReport {
 	int videoFrames = 0, keyframes = 0, badKeyGap = 0, bFrames = 0, audioStreams = 0;
 	int codesRead = 0, repeats = 0, gaps = 0, backwards = 0;
 	double videoSec = 0, audioSec = 0;
+	double audioLevel = 0; /* mean absolute sample of the first sound track */
 	std::string error;
 };
 
-FileReport InspectRecording(const std::string &path)
+/* id: the input whose frame codes are expected (bits 12-15) */
+FileReport InspectRecording(const std::string &path, int id = 1)
 {
 	FileReport r;
 	AVFormatContext *fmt = nullptr;
@@ -805,6 +811,16 @@ FileReport InspectRecording(const std::string &path)
 	AVCodecContext *dec = avcodec_alloc_context3(codec);
 	avcodec_parameters_to_context(dec, fmt->streams[vIdx]->codecpar);
 	avcodec_open2(dec, codec, nullptr);
+	AVCodecContext *adec = nullptr;
+	if (!aIdx.empty()) {
+		const AVCodec *ac = avcodec_find_decoder(fmt->streams[aIdx[0]]->codecpar->codec_id);
+		adec = ac ? avcodec_alloc_context3(ac) : nullptr;
+		if (adec && (avcodec_parameters_to_context(adec, fmt->streams[aIdx[0]]->codecpar) < 0 ||
+			     avcodec_open2(adec, ac, nullptr) < 0))
+			avcodec_free_context(&adec);
+	}
+	double audioSum = 0.0;
+	uint64_t audioSamples = 0;
 	AVPacket *pkt = av_packet_alloc();
 	AVFrame *frame = av_frame_alloc();
 	int sinceKey = -1, lastCode = -1;
@@ -824,7 +840,7 @@ FileReport InspectRecording(const std::string &path)
 			if (v > 60 && v < 190)
 				clean = false;
 		}
-		if (!clean || (code >> 12) != 1)
+		if (!clean || (code >> 12) != id)
 			return;
 		r.codesRead++;
 		if (lastCode >= 0) {
@@ -860,6 +876,14 @@ FileReport InspectRecording(const std::string &path)
 			if (aFirst == INT64_MIN)
 				aFirst = pkt->pts;
 			aLast = std::max(aLast, pkt->pts + pkt->duration);
+			if (adec && avcodec_send_packet(adec, pkt) >= 0)
+				while (avcodec_receive_frame(adec, frame) >= 0) {
+					if (frame->format == AV_SAMPLE_FMT_FLTP && frame->data[0])
+						for (int i = 0; i < frame->nb_samples; i++)
+							audioSum += std::fabs(((const float *)frame->data[0])[i]);
+					audioSamples += (uint64_t)frame->nb_samples;
+					av_frame_unref(frame);
+				}
 		}
 		av_packet_unref(pkt);
 	}
@@ -870,9 +894,12 @@ FileReport InspectRecording(const std::string &path)
 		r.videoSec = (vLast - vFirst) * av_q2d(fmt->streams[vIdx]->time_base);
 	if (aFirst != INT64_MIN)
 		r.audioSec = (aLast - aFirst) * av_q2d(fmt->streams[aIdx[0]]->time_base);
+	r.audioLevel = audioSamples ? audioSum / (double)audioSamples : 0.0;
 	av_frame_free(&frame);
 	av_packet_free(&pkt);
 	avcodec_free_context(&dec);
+	if (adec)
+		avcodec_free_context(&adec);
 	avformat_close_input(&fmt);
 	return r;
 }
@@ -920,6 +947,294 @@ void TestRecording()
 	Check(std::fabs(r.audioSec - r.videoSec) < 0.15, "recording: sound and picture of equal length (in sync)");
 	Check(r.codesRead >= r.videoFrames - 2 && r.backwards == 0, "recording: every frame is the program frame, in order");
 	Check(r.repeats + r.gaps <= r.videoFrames / 20, "recording: no dropped or doubled frames (within 5% on CI)");
+	for (obs_source_t *s : in)
+		obs_source_release(s);
+}
+
+/* ---- recording of one input on its own (● REC on a tile) ---- */
+
+void TestInputRecording()
+{
+	char *dir = os_get_executable_path_ptr("");
+	const std::string path = std::string(dir ? dir : "") + "input-record-test.mkv";
+	bfree(dir);
+	os_unlink(path.c_str());
+	obs_source_t *in[2] = {MakeSoundInput(1, 0.1), MakeSoundInput(2, 0.2)};
+	{
+		myobs::Switcher sw;
+		sw.AddInput(in[0], "On air");
+		sw.AddInput(in[1], "Recorded off air"); /* AFV: silent in the program while off air */
+		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		myobs::InputRecorder rec(sw.Audio());
+		myobs::RecordSettings rs;
+		rs.path = path;
+		const bool started = rec.Start(sw.InputScene(1), sw.InputSource(1), rs);
+		std::printf("  input recorder: %s, encoder %s %s\n", started ? "started" : "FAILED",
+			    rec.VideoEncoderId().c_str(), rec.Error().c_str());
+		Check(started, "input recording: starts");
+		if (started) {
+			std::this_thread::sleep_for(std::chrono::seconds(4));
+			Check(rec.Active(), "input recording: running");
+			rec.Stop();
+		}
+		Check(sw.Program() == 0, "input recording: the program is not changed");
+	}
+	const FileReport r = InspectRecording(path, 2);
+	std::printf("  input file: %d frames, %d key frames (bad gaps %d), audio tracks %d, video %.2f s, audio %.2f s, "
+		    "sound level %.3f, codes %d (repeats %d, gaps %d, backwards %d) %s\n",
+		    r.videoFrames, r.keyframes, r.badKeyGap, r.audioStreams, r.videoSec, r.audioSec, r.audioLevel, r.codesRead,
+		    r.repeats, r.gaps, r.backwards, r.error.c_str());
+	Check(r.error.empty() && r.videoFrames >= 90, "input recording: the file has the input's video (about 4 s)");
+	Check(r.codesRead >= r.videoFrames - 2 && r.backwards == 0,
+	      "input recording: every frame is the input's own picture (not the program), in order");
+	Check(r.repeats + r.gaps <= r.videoFrames / 20, "input recording: no dropped or doubled frames (within 5% on CI)");
+	Check(r.keyframes >= 8 && r.badKeyGap == 0, "input recording: a key frame every 10 frames");
+	Check(r.audioStreams == 1, "input recording: one sound track (the input's own sound)");
+	Check(std::fabs(r.audioSec - r.videoSec) < 0.25, "input recording: sound and picture of equal length");
+	Check(r.audioLevel > 0.1 && r.audioLevel < 0.3,
+	      "input recording: the input's sound is there while it is off air (level about 0.2)");
+	for (obs_source_t *s : in)
+		obs_source_release(s);
+}
+
+/* ---- overlays: 4 channels over the program, frame-exact like CUT ---- */
+
+struct OverlayLog {
+	std::mutex m;
+	std::vector<std::pair<myobs::Switcher::Event::Kind, uint32_t>> events; /* kind, overlay pattern counter then */
+};
+
+/* reads the frame code (bits) of an RGBA picture's code strip; -1 if a block is not clean */
+int CodeOf(const uint8_t *rgba, uint32_t linesize)
+{
+	const int y = kH / 18;
+	int code = 0;
+	for (int b = 0; b < 16; b++) {
+		const int x = (2 * b + 1) * (int)kW / 32;
+		const uint8_t v = rgba[(size_t)y * linesize + (size_t)x * 4];
+		if (v > 60 && v < 190)
+			return -1;
+		if (v > 126)
+			code |= 1 << b;
+	}
+	return code;
+}
+
+/* renders a source like a screen does and reads its code */
+int RenderedCode(obs_source_t *source)
+{
+	int code = -2;
+	obs_enter_graphics();
+	gs_texrender_t *tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+	gs_stagesurf_t *stage = gs_stagesurface_create(kW, kH, GS_RGBA);
+	if (tr && stage && gs_texrender_begin(tr, kW, kH)) {
+		vec4 clear;
+		vec4_zero(&clear);
+		gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+		gs_ortho(0.0f, (float)kW, 0.0f, (float)kH, -100.0f, 100.0f);
+		obs_source_video_render(source);
+		gs_texrender_end(tr);
+		gs_stage_texture(stage, gs_texrender_get_texture(tr));
+		uint8_t *data = nullptr;
+		uint32_t linesize = 0;
+		if (gs_stagesurface_map(stage, &data, &linesize)) {
+			code = CodeOf(data, linesize);
+			gs_stagesurface_unmap(stage);
+		}
+	}
+	if (stage)
+		gs_stagesurface_destroy(stage);
+	if (tr)
+		gs_texrender_destroy(tr);
+	obs_leave_graphics();
+	return code;
+}
+
+void TestOverlays()
+{
+	using K = myobs::Switcher::Event::Kind;
+	{
+		std::lock_guard<std::mutex> lock(g_mutex);
+		g_codes.clear();
+	}
+	g_unreadable = 0;
+	obs_source_t *in[2] = {MakeInput(1), MakeInput(4)};
+	auto *pattern = static_cast<Pattern *>(obs_obj_get_data(in[1]));
+	OverlayLog log;
+	{
+		myobs::Switcher sw;
+		sw.SetEventCallback([&](const myobs::Switcher::Event &e) {
+			if (e.kind != K::OverlayIn && e.kind != K::OverlayOut && e.kind != K::OverlayGone)
+				return;
+			std::lock_guard<std::mutex> lock(log.m);
+			log.events.push_back({e.kind, pattern ? pattern->counter : 0});
+		});
+		sw.AddInput(in[0], "Program");
+		sw.AddInput(in[1], "Overlay");
+		sw.SetOverlayTransition(0, myobs::OverlayTransition::Cut, 0);
+		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		Check(!obs_source_active(in[1]), "overlays: an input not shown is not active");
+
+		video_scale_info conv = {};
+		conv.format = VIDEO_FORMAT_I420;
+		conv.width = kW;
+		conv.height = kH;
+		conv.range = VIDEO_RANGE_PARTIAL;
+		conv.colorspace = VIDEO_CS_709;
+		obs_add_raw_video_callback(&conv, OnFrame, nullptr);
+		std::this_thread::sleep_for(std::chrono::milliseconds(400));
+		/* 1. CUT in (by the tile button: toggle with the input), CUT out */
+		sw.OverlayToggle(0, 1);
+		std::this_thread::sleep_for(std::chrono::milliseconds(600));
+		Check(sw.OverlayOnAir(0) && sw.OverlayInput(0) == 1, "overlays: channel 1 shows the input");
+		Check(obs_source_active(in[1]), "overlays: the input shown in an overlay is active (clips play)");
+		Check(sw.InOverlay(1) && !sw.RemoveInput(1), "overlays: an input shown in an overlay cannot be removed");
+		const int clean = RenderedCode(sw.CleanProgram());
+		std::printf("  clean program code %d (id %d)\n", clean, clean >> 12);
+		Check(clean >= 0 && (clean >> 12) == 1, "overlays: «Program без наложений» shows the program without the overlay");
+		sw.OverlayToggle(0, 1); /* the same button again: hide */
+		std::this_thread::sleep_for(std::chrono::milliseconds(600));
+		Check(!sw.OverlayOnAir(0) && sw.OverlayInput(0) == 1, "overlays: the same button hides it, the content stays");
+		obs_remove_raw_video_callback(OnFrame, nullptr);
+		std::vector<int> codes;
+		{
+			std::lock_guard<std::mutex> lock(g_mutex);
+			codes = g_codes;
+		}
+		uint32_t inCounter = 0;
+		{
+			std::lock_guard<std::mutex> lock(log.m);
+			for (auto &[k, c] : log.events)
+				if (k == K::OverlayIn) {
+					inCounter = c;
+					break;
+				}
+		}
+		std::vector<int> seen;
+		int firstOverlay = -1;
+		for (int c : codes) {
+			const int id = c >> 12;
+			if (id == 4 && firstOverlay < 0)
+				firstOverlay = c & 0xFFF;
+			if (seen.empty() || seen.back() != id)
+				seen.push_back(id);
+		}
+		std::string seq;
+		for (int id : seen)
+			seq += std::to_string(id) + " ";
+		std::printf("  overlay CUT: frames %zu, unreadable %d, sequence %s, asked at overlay frame %u, first shown %d\n",
+			    codes.size(), g_unreadable.load(), seq.c_str(), inCounter, firstOverlay);
+		Check(seen == std::vector<int>({1, 4, 1}), "overlays: CUT in and out - program, overlay, program (nothing else)");
+		Check(g_unreadable.load() == 0, "overlays: CUT gives clean frames");
+		/* the overlay's frame code at the tick it was asked: shown on that frame (its source delivers the
+		 * frame it made in the previous tick) */
+		Check(firstOverlay >= 0 && std::abs(firstOverlay - (int)inCounter) <= 1,
+		      "overlays: shown on the frame tick it was asked (frame code within 1)");
+
+		/* 2. FADE 300 ms (9 frames): blends only during the fade, then the overlay clean */
+		{
+			std::lock_guard<std::mutex> lock(g_mutex);
+			g_codes.clear();
+		}
+		g_unreadable = 0;
+		sw.SetOverlayTransition(0, myobs::OverlayTransition::Fade, 300);
+		obs_add_raw_video_callback(&conv, OnFrame, nullptr);
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		sw.OverlayShow(0);
+		std::this_thread::sleep_for(std::chrono::milliseconds(800));
+		const int blendIn = g_unreadable.load();
+		Check(sw.OverlayOnAir(0) && sw.OverlayDrawn(0), "overlays: FADE in done");
+		sw.OverlayHide(0);
+		std::this_thread::sleep_for(std::chrono::milliseconds(800));
+		obs_remove_raw_video_callback(OnFrame, nullptr);
+		const int blendOut = g_unreadable.load() - blendIn;
+		{
+			std::lock_guard<std::mutex> lock(g_mutex);
+			codes = g_codes;
+		}
+		seen.clear();
+		for (int c : codes)
+			if (seen.empty() || seen.back() != (c >> 12))
+				seen.push_back(c >> 12);
+		seq.clear();
+		for (int id : seen)
+			seq += std::to_string(id) + " ";
+		std::printf("  overlay FADE 300 ms: blended frames in %d, out %d, clean sequence %s\n", blendIn, blendOut,
+			    seq.c_str());
+		Check(blendIn >= 2 && blendIn <= 10 && blendOut >= 2 && blendOut <= 10,
+		      "overlays: FADE blends only for its length (9 frames) in and out");
+		Check(!seen.empty() && seen.front() == 1 && seen.back() == 1 &&
+			      std::find(seen.begin(), seen.end(), 4) != seen.end(),
+		      "overlays: FADE reaches the overlay and goes back to the program");
+		Check(!sw.OverlayDrawn(0) && !obs_source_active(in[1]), "overlays: gone after the fade out, input released");
+
+		/* 3. SLIDE and a program CUT under a shown overlay: the overlay stays on top */
+		sw.SetOverlayTransition(2, myobs::OverlayTransition::Slide, 200);
+		sw.OverlayShow(2, 1);
+		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		Check(sw.OverlayOnAir(2) && sw.OverlayDrawn(2), "overlays: SLIDE in channel 3");
+		sw.OverlayHide(2);
+		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		Check(!sw.OverlayDrawn(2), "overlays: SLIDE out");
+		int gone = 0;
+		{
+			std::lock_guard<std::mutex> lock(log.m);
+			for (auto &[k, c] : log.events)
+				gone += k == K::OverlayGone;
+		}
+		Check(gone >= 3, "overlays: every channel that went out reported it");
+		Check(sw.RemoveInput(1), "overlays: an input no longer shown can be removed");
+		Check(sw.OverlayInput(0) == -1, "overlays: a removed input leaves its channel empty");
+	}
+	for (obs_source_t *s : in)
+		obs_source_release(s);
+}
+
+/* overlay sound follows the overlay (AFV); triggers «Оверлей» */
+void TestOverlaySound()
+{
+	using A = myobs::TriggerAction;
+	obs_source_t *in[3] = {MakeSoundInput(1, 0.1), MakeSoundInput(2, 0.2), MakeSoundInput(3, 0.4)};
+	obs_add_raw_audio_callback(0, nullptr, OnAudio, nullptr);
+	{
+		myobs::Switcher sw;
+		for (int i = 0; i < 3; i++)
+			sw.AddInput(in[i], "OV" + std::to_string(i + 1));
+		auto expect = [](double got, double lo, double hi, const char *what) {
+			std::printf("  %-58s %.3f (expected %.2f..%.2f)\n", what, got, lo, hi);
+			Check(got >= lo && got <= hi, std::string("overlay sound: ") + what);
+		};
+		std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+		expect(LevelNow(), 0.09, 0.11, "program only");
+		sw.SetOverlayTransition(0, myobs::OverlayTransition::Fade, 500);
+		sw.OverlayShow(0, 1);
+		std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+		expect(LevelNow(), 0.29, 0.31, "overlay shown: its sound comes in with it (AFV)");
+		sw.OverlayHide(0);
+		std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+		expect(LevelNow(), 0.09, 0.11, "overlay hidden: its sound goes out with it");
+
+		/* trigger: input 3 on air -> input 2 into overlay 2; off air -> overlay 2 hidden */
+		A show;
+		show.kind = A::Kind::Overlay;
+		show.target = sw.InputSource(1);
+		show.overlayChannel = 1;
+		A hide = show;
+		hide.overlayShow = false;
+		sw.SetTriggers(2, {{myobs::TriggerEvent::OnAir, {show}}, {myobs::TriggerEvent::OffAir, {hide}}});
+		sw.SetOverlayTransition(1, myobs::OverlayTransition::Cut, 0);
+		sw.SetPreview(2);
+		sw.Cut();
+		std::this_thread::sleep_for(std::chrono::milliseconds(400));
+		Check(sw.OverlayOnAir(1) && sw.OverlayInput(1) == 1, "triggers: «Оверлей» shows the input in channel 2 on air");
+		std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+		expect(LevelNow(), 0.59, 0.61, "input 3 on air with input 2 in the overlay");
+		sw.SetPreview(0);
+		sw.Cut();
+		std::this_thread::sleep_for(std::chrono::milliseconds(400));
+		Check(!sw.OverlayOnAir(1), "triggers: off air the overlay is hidden");
+	}
+	obs_remove_raw_audio_callback(0, OnAudio, nullptr);
 	for (obs_source_t *s : in)
 		obs_source_release(s);
 }
@@ -1620,7 +1935,10 @@ int main()
 		TestMixer();
 		TestTriggers();
 		TestScreens();
+		TestOverlays();
+		TestOverlaySound();
 		TestRecording();
+		TestInputRecording();
 		TestStreaming();
 		TestClipLoop();
 		TestClipChaos();

@@ -6,6 +6,7 @@
 
 #include <obs.hpp>
 
+#include "program.hpp"
 #include "triggers.hpp"
 
 #include <QCheckBox>
@@ -22,6 +23,7 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <functional>
 #include <vector>
 
@@ -56,6 +58,8 @@ inline QJsonArray ToJson(const std::vector<myobs::Trigger> &triggers, const std:
 			o["delay"] = a.delaySec;
 			o["transitionMs"] = (int)a.transitionMs;
 			o["screen"] = QString::fromStdString(a.screen);
+			o["overlayChannel"] = a.overlayChannel;
+			o["overlayShow"] = a.overlayShow;
 			actions.append(o);
 		}
 		arr.append(QJsonObject{{"event", (int)t.event}, {"actions", actions}});
@@ -85,6 +89,8 @@ inline std::vector<myobs::Trigger> FromJson(const QJsonArray &arr, const std::ve
 			a.delaySec = o["delay"].toDouble(0.0);
 			a.transitionMs = (uint32_t)o["transitionMs"].toInt(0);
 			a.screen = o["screen"].toString().toStdString();
+			a.overlayChannel = std::clamp(o["overlayChannel"].toInt(0), 0, myobs::kOverlayChannels - 1);
+			a.overlayShow = o["overlayShow"].toBool(true);
 			trig.actions.push_back(a);
 		}
 		out.push_back(trig);
@@ -139,6 +145,7 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 				kind->addItem("Звук: громкость", (int)A::Kind::Volume);
 				kind->addItem("Перейти в эфир", (int)A::Kind::GoOnAir);
 				kind->addItem("Экран: показать", (int)A::Kind::ShowScreen);
+				kind->addItem("Оверлей", (int)A::Kind::Overlay);
 				kind->setCurrentIndex(kind->findData((int)a->kind));
 				auto *target = new QComboBox(host);
 				target->addItem("этот вход", -1);
@@ -196,6 +203,23 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 					tr->setValue((int)a->transitionMs);
 					grid->addWidget(tr, row, 2, 1, 2);
 					QObject::connect(tr, &QSpinBox::valueChanged, &d, [a](int v) { a->transitionMs = (uint32_t)v; });
+				} else if (a->kind == A::Kind::Overlay) {
+					auto *channel = new QComboBox(host);
+					for (int ch = 0; ch < myobs::kOverlayChannels; ch++)
+						channel->addItem(QString("канал %1").arg(ch + 1), ch);
+					channel->setCurrentIndex(std::clamp(a->overlayChannel, 0, myobs::kOverlayChannels - 1));
+					auto *op = new QComboBox(host);
+					op->addItem("показать цель", true);
+					op->addItem("убрать", false);
+					op->setCurrentIndex(a->overlayShow ? 0 : 1);
+					op->setToolTip("«показать цель» ставит вход из «Цель» в канал и показывает его; "
+						       "«убрать» убирает канал (цель не важна). Переход — настройка канала.");
+					grid->addWidget(channel, row, 2);
+					grid->addWidget(op, row, 3);
+					QObject::connect(channel, &QComboBox::currentIndexChanged, &d,
+							 [a, channel]() { a->overlayChannel = channel->currentData().toInt(); });
+					QObject::connect(op, &QComboBox::currentIndexChanged, &d,
+							 [a, op]() { a->overlayShow = op->currentData().toBool(); });
 				} else {
 					auto *screen = new QComboBox(host);
 					for (auto &[id, name] : screens)

@@ -2,7 +2,11 @@
  *
  * Tiles: live thumbnail, number, type, name; stereo meter and fader (the same fader as the mixer
  * panel, kept in sync through the source's volume) for inputs with sound; «🔊 Звук на плитках» hides them.
- * Click = Preview, double click = on air by CUT, right button = properties, rename, tab, remove.
+ * Click on the picture = straight on air (CUT; with «Защита эфира» only a double click), click on the
+ * name = Preview, right button = menu (properties, rename, triggers, tab, remove).
+ * Row under the picture: overlay buttons 1–4 (put this input into overlay channel N and show it;
+ * again = hide), ● REC (record this input on its own, core/inputrecorder.hpp), ⚡ (lit when the
+ * input has triggers; opens the trigger editor). Overlay bar (overlays_ui.hpp) next to CUT / FADE.
  * Tabs: «Все» plus own colour-coded tabs; an input belongs to one tab or none.
  * CUT / FADE with the fade length; + Клип / + Картинка / + Цвет.
  * Sound per input: fader, routing «кубики» M / A / B (buses Мастер-стрим, A, B) and AFV (only while
@@ -37,6 +41,8 @@
 #include <QFrame>
 #include "triggers_ui.hpp"
 #include "commands.hpp"
+#include "inputrecorder.hpp"
+#include "overlays_ui.hpp"
 
 #include <QGuiApplication>
 #include <QScreen>
@@ -111,6 +117,45 @@ public:
 		thumb_->SetSource(scene);
 		thumb_->installEventFilter(this);
 		left->addWidget(thumb_);
+		{ /* under the picture: overlays 1-4, own recording, triggers */
+			auto *tools = new QHBoxLayout();
+			tools->setSpacing(3);
+			for (int ch = 0; ch < 4; ch++) {
+				ov_[ch] = new QPushButton(QString::number(ch + 1), this);
+				ov_[ch]->setObjectName("tileOv");
+				ov_[ch]->setFixedSize(22, 20);
+				ov_[ch]->setToolTip(QString("Оверлей %1: показать этот вход поверх эфира; ещё раз — убрать.\n"
+							    "Переход и длительность — правой кнопкой на «%1 · …» в строке «Оверлеи».")
+							    .arg(ch + 1));
+				connect(ov_[ch], &QPushButton::clicked, this, [this, ch]() {
+					if (onOverlay)
+						onOverlay(index_, ch);
+				});
+				tools->addWidget(ov_[ch]);
+			}
+			tools->addStretch(1);
+			rec_ = new QPushButton(QString::fromUtf8("● REC"), this);
+			rec_->setObjectName("tileRec");
+			rec_->setFixedHeight(20);
+			rec_->setMinimumWidth(rec_->fontMetrics().horizontalAdvance("● 00:00:00") + 10);
+			rec_->setToolTip("Отдельная запись этого входа (картинка и его звук) в папку записей.\n"
+					 "Кодек и битрейт — как у записи эфира (Файл → Настройки → Запись).");
+			connect(rec_, &QPushButton::clicked, this, [this]() {
+				if (onRecord)
+					onRecord(index_);
+			});
+			tools->addWidget(rec_);
+			trig_ = new QPushButton(QString::fromUtf8("⚡"), this);
+			trig_->setObjectName("tileTrig");
+			trig_->setFixedSize(24, 20);
+			trig_->setToolTip("Триггеры входа (горит — триггеры есть). Клик — редактор триггеров.");
+			connect(trig_, &QPushButton::clicked, this, [this]() {
+				if (onTriggers)
+					onTriggers(index_);
+			});
+			tools->addWidget(trig_);
+			left->addLayout(tools);
+		}
 		number_ = new QLabel(this);
 		number_->setObjectName("tileNumber");
 		left->addWidget(number_);
@@ -161,8 +206,28 @@ public:
 		} else {
 			outer->addSpacing(8); /* every card the same width */
 		}
-		setToolTip("Клик — в Preview\nДвойной клик — сразу в эфир (CUT)\nПравая кнопка — свойства, вкладка, удалить");
+		setToolTip("Клик по названию — в Preview\nПравая кнопка — меню: свойства, триггеры, вкладка, удалить");
+		thumb_->setToolTip(Protected() ? "Двойной клик по картинке — сразу в эфир (CUT, «Защита эфира»)"
+					       : "Клик по картинке — сразу в эфир (CUT)");
 	}
+
+	/* «Защита эфира» (tile menu): on air only by a double click on the picture; kept on this computer */
+	static bool Protected() { return QSettings().value("tiles/protectAir", false).toBool(); }
+
+	/* overlay buttons: content = this input is in channel ch; onAir = shown there now */
+	void SetOverlay(int ch, bool content, bool onAir)
+	{
+		overlaysui::SetFlag(ov_[ch], "content", content && !onAir);
+		overlaysui::SetFlag(ov_[ch], "onair", content && onAir);
+	}
+	void SetRecording(bool on, const QString &time)
+	{
+		overlaysui::SetFlag(rec_, "rec", on);
+		const QString text = on ? QString::fromUtf8("● ") + time : QString::fromUtf8("● REC");
+		if (rec_->text() != text)
+			rec_->setText(text);
+	}
+	void SetHasTriggers(bool has) { overlaysui::SetFlag(trig_, "has", has); }
 
 	void SetText(const QString &type, const QString &name, const QColor &tabColor)
 	{
@@ -221,7 +286,8 @@ public:
 		}
 	}
 
-	std::function<void(int)> onClick, onDoubleClick, onMenu;
+	std::function<void(int)> onClick, onPicture, onMenu, onRecord, onTriggers;
+	std::function<void(int, int)> onOverlay;
 
 protected:
 	void paintEvent(QPaintEvent *e) override
@@ -232,30 +298,32 @@ protected:
 			g.fillRect(QRect(2, height() - 5, width() - 4, 3), tabColor_);
 		}
 	}
+	/* the picture: straight on air (or by a double click with «Защита эфира»); right button = menu */
 	bool eventFilter(QObject *obj, QEvent *e) override
 	{
 		if (obj == thumb_) {
-			if (e->type() == QEvent::MouseButtonPress)
-				mousePressEvent(static_cast<QMouseEvent *>(e));
-			else if (e->type() == QEvent::MouseButtonDblClick)
-				mouseDoubleClickEvent(static_cast<QMouseEvent *>(e));
-			else
+			if (e->type() != QEvent::MouseButtonPress && e->type() != QEvent::MouseButtonDblClick)
 				return false;
+			auto *me = static_cast<QMouseEvent *>(e);
+			if (me->button() == Qt::RightButton) {
+				if (e->type() == QEvent::MouseButtonPress && onMenu)
+					onMenu(index_);
+			} else if (me->button() == Qt::LeftButton && onPicture) {
+				const bool dbl = e->type() == QEvent::MouseButtonDblClick;
+				if (dbl == Protected())
+					onPicture(index_);
+			}
 			return true;
 		}
 		return QFrame::eventFilter(obj, e);
 	}
+	/* the rest of the card (name bar): Preview */
 	void mousePressEvent(QMouseEvent *e) override
 	{
 		if (e->button() == Qt::LeftButton && onClick)
 			onClick(index_);
 		else if (e->button() == Qt::RightButton && onMenu)
 			onMenu(index_);
-	}
-	void mouseDoubleClickEvent(QMouseEvent *e) override
-	{
-		if (e->button() == Qt::LeftButton && onDoubleClick)
-			onDoubleClick(index_);
 	}
 
 private:
@@ -269,6 +337,9 @@ private:
 	QPushButton *cubes_[3] = {nullptr, nullptr, nullptr};
 	QPushButton *afv_ = nullptr;
 	QPushButton *mute_ = nullptr;
+	QPushButton *ov_[4] = {};
+	QPushButton *rec_ = nullptr;
+	QPushButton *trig_ = nullptr;
 	audioui::StereoMeter *meter_ = nullptr;
 	QColor tabColor_;
 	QString type_;
@@ -398,6 +469,9 @@ public:
 		bar->addWidget(fade);
 		bar->addWidget(fadeMs_);
 		bar->addSpacing(18);
+		overlayBar_ = new overlaysui::OverlayBar(sw_, this);
+		bar->addWidget(overlayBar_);
+		bar->addSpacing(18);
 		auto *addClip = new QPushButton("+ Клип", this);
 		auto *addImage = new QPushButton("+ Картинка", this);
 		auto *addColor = new QPushButton("+ Цвет", this);
@@ -508,6 +582,7 @@ public:
 			return n;
 		});
 		screens_->Restore();
+		overlaysui::LoadSettings(sw_); /* channel transitions and contents (nothing comes on air) */
 		/* trigger «Экран: показать» comes from the engine thread */
 		sw_->SetScreenHandler([this](const std::string &screen, int index) {
 			const QString id = QString::fromStdString(screen);
@@ -520,6 +595,7 @@ public:
 	~InputsPanel() override
 	{
 		sw_->SetScreenHandler(nullptr);
+		inputRec_.clear(); /* per-input recordings: files closed */
 		recorder_.Stop();
 		screens_.reset();
 		for (InputTile *t : tiles_)
@@ -536,11 +612,27 @@ public:
 		for (Input &in : inputs_)
 			if (in.audio)
 				in.audio->Poll(); /* once per tick: the tiles and the mixer show the same peaks */
+		overlayBar_->Refresh();
+		int ovInput[myobs::kOverlayChannels];
+		bool ovOn[myobs::kOverlayChannels];
+		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
+			ovInput[ch] = sw_->OverlayInput(ch);
+			ovOn[ch] = sw_->OverlayOnAir(ch);
+		}
+		const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
 		for (size_t t = 0; t < tiles_.size(); t++) {
 			const int i = tileInput_[t];
 			InputTile *tile = tiles_[t];
 			tile->SetState(i == program, i == preview);
 			const Input &in = inputs_[i];
+			for (int ch = 0; ch < myobs::kOverlayChannels; ch++)
+				tile->SetOverlay(ch, ovInput[ch] == i, ovOn[ch]);
+			{
+				auto it = inputRec_.find(in.source.Get());
+				const bool rec = it != inputRec_.end() && it->second.rec->Active();
+				tile->SetRecording(rec, rec ? Clock((nowMs - it->second.start) / 1000) : QString());
+			}
+			tile->SetHasTriggers(!sw_->Triggers(i).empty());
 			if (!tile->Meter() || !in.audio)
 				continue;
 			const float gain = sw_->Audio().MixGain(in.source);
@@ -564,15 +656,65 @@ public:
 				tile->Afv()->setChecked(in.afv);
 			}
 		}
-		if (recorder_.Active()) {
-			const qint64 sec = (QDateTime::currentMSecsSinceEpoch() - recordStart_) / 1000;
-			recordBtn_->setText(QString("● %1:%2:%3")
-						    .arg(sec / 3600, 2, 10, QChar('0'))
-						    .arg(sec / 60 % 60, 2, 10, QChar('0'))
-						    .arg(sec % 60, 2, 10, QChar('0')));
-		}
+		if (recorder_.Active())
+			recordBtn_->setText(QString::fromUtf8("● ") + Clock((nowMs - recordStart_) / 1000));
 		const size_t pending = sw_->PendingRequests();
 		status_->setText(sw_->Transitioning() ? "переход…" : pending ? QString("в очереди: %1").arg(pending) : "");
+	}
+
+	static QString Clock(qint64 sec)
+	{
+		return QString("%1:%2:%3")
+			.arg(sec / 3600, 2, 10, QChar('0'))
+			.arg(sec / 60 % 60, 2, 10, QChar('0'))
+			.arg(sec % 60, 2, 10, QChar('0'));
+	}
+
+	/* per-input recording (● REC on a tile, command «record/input») */
+	bool InputRecording(int i) const
+	{
+		if (i < 0 || i >= (int)inputs_.size())
+			return false;
+		auto it = inputRec_.find(inputs_[i].source.Get());
+		return it != inputRec_.end() && it->second.rec->Active();
+	}
+	bool SetInputRecording(int i, bool on)
+	{
+		if (i < 0 || i >= (int)inputs_.size())
+			return false;
+		obs_source_t *src = inputs_[i].source;
+		if (!on) {
+			inputRec_.erase(src); /* stops and closes the file */
+			Refresh();
+			return true;
+		}
+		if (InputRecording(i))
+			return true;
+		myobs::RecordSettings rs = appcfg::LoadRecord(); /* codec, bitrate, container as the program recording */
+		const QFileInfo fi(QString::fromStdString(rs.path));
+		QString name = inputs_[i].name;
+		for (const QChar c : QString("<>:\"/\\|?*"))
+			name.replace(c, '_');
+		const QString base = fi.absolutePath() + "/" + fi.completeBaseName() + "_" + name;
+		QString path = base + "." + fi.suffix();
+		for (int n = 2; QFileInfo::exists(path); n++)
+			path = base + QString("_%1.").arg(n) + fi.suffix();
+		rs.path = QDir::toNativeSeparators(path).toStdString();
+		auto rec = std::make_unique<myobs::InputRecorder>(sw_->Audio());
+		if (!rec->Start(sw_->InputScene(i), src, rs)) {
+			QMessageBox::warning(this, "MyOBS", QString("Запись входа «%1» не началась: %2")
+								    .arg(inputs_[i].name, QString::fromStdString(rec->Error())));
+			return false;
+		}
+		inputRec_[src] = {std::move(rec), QDateTime::currentMSecsSinceEpoch()};
+		Refresh();
+		return true;
+	}
+
+	void OpenTriggers(int index)
+	{
+		if (index >= 0 && index < (int)inputs_.size())
+			EditTriggers(index);
 	}
 
 	/* menu and hot keys (settings.hpp) */
@@ -942,7 +1084,15 @@ private:
 			auto *t = new InputTile(i, scene, in.audio != nullptr, host_);
 			t->SetText(TypeTitle(in.type), in.name, TabColor(in.tab));
 			t->onClick = [](int idx) { myobs::Commands().Run("preview", {idx + 1}); };
-			t->onDoubleClick = [](int idx) { myobs::Commands().Run("program", {idx + 1}); };
+			t->onPicture = [](int idx) { myobs::Commands().Run("program", {idx + 1}); };
+			t->onOverlay = [](int idx, int ch) { myobs::Commands().Run("overlay", {ch + 1, "toggle", idx + 1}); };
+			t->onRecord = [this](int idx) {
+				QMetaObject::invokeMethod(this, [this, idx]() { SetInputRecording(idx, !InputRecording(idx)); },
+							  Qt::QueuedConnection);
+			};
+			t->onTriggers = [this](int idx) {
+				QMetaObject::invokeMethod(this, [this, idx]() { EditTriggers(idx); }, Qt::QueuedConnection);
+			};
 			t->onMenu = [this](int idx) {
 				/* the menu may rebuild the tiles: run it after this event is done */
 				QMetaObject::invokeMethod(this, [this, idx]() { Menu(idx); }, Qt::QueuedConnection);
@@ -984,6 +1134,15 @@ private:
 		QAction *props = menu.addAction("Свойства…");
 		QAction *rename = menu.addAction("Переименовать…");
 		QAction *trig = menu.addAction("Триггеры…");
+		QAction *isoRec = menu.addAction(InputRecording(index) ? "Остановить отдельную запись входа"
+								       : "Записывать этот вход отдельно (● REC)");
+		QMenu *ovMenu = menu.addMenu("В оверлей");
+		QAction *ovActs[myobs::kOverlayChannels];
+		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
+			const bool on = sw_->OverlayInput(ch) == index && sw_->OverlayOnAir(ch);
+			ovActs[ch] = ovMenu->addAction(on ? QString("Убрать из оверлея %1").arg(ch + 1)
+							  : QString("Показать в оверлее %1").arg(ch + 1));
+		}
 		QMenu *tabMenu = menu.addMenu("Вкладка");
 		auto *group = new QActionGroup(tabMenu);
 		QAction *none = tabMenu->addAction("Без вкладки");
@@ -1008,11 +1167,25 @@ private:
 			callReturn = menu.addAction("Возврат гостю (звук и картинка)…");
 		}
 		menu.addSeparator();
+		QAction *protect = menu.addAction("Защита эфира: в эфир только двойным кликом по картинке");
+		protect->setCheckable(true);
+		protect->setChecked(InputTile::Protected());
+		menu.addSeparator();
 		QAction *remove = menu.addAction("Удалить");
 		QAction *chosen = menu.exec(QCursor::pos());
 		if (!chosen)
 			return;
-		if (chosen == props) {
+		for (int ch = 0; ch < myobs::kOverlayChannels; ch++)
+			if (chosen == ovActs[ch]) {
+				myobs::Commands().Run("overlay", {ch + 1, "toggle", index + 1});
+				return;
+			}
+		if (chosen == protect) {
+			QSettings().setValue("tiles/protectAir", protect->isChecked());
+			RebuildTiles(); /* tooltips */
+		} else if (chosen == isoRec) {
+			SetInputRecording(index, !InputRecording(index));
+		} else if (chosen == props) {
 			Properties(index);
 		} else if (callLink && chosen == callLink) {
 			CopyCallLink(index);
@@ -1150,13 +1323,17 @@ private:
 	void Remove(int index)
 	{
 		if (!sw_->RemoveInput(index)) {
-			QMessageBox::information(this, "MyOBS", "Вход сейчас в эфире или в переходе — его нельзя удалить.");
+			QMessageBox::information(this, "MyOBS",
+						 "Вход сейчас в эфире, в переходе или в оверлее — его нельзя удалить.");
 			return;
 		}
+		inputRec_.erase(inputs_[index].source.Get()); /* its own recording ends */
 		ClearTiles(); /* tiles use the input's audio and display: drop them first */
 		myobs::Calls::Get().Detach(inputs_[index].source); /* a call: its return feed and sink go too */
 		inputs_.erase(inputs_.begin() + index);
 		screens_->InputRemoved(index);
+		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) /* overlay contents by position */
+			overlaysui::SaveSettings(sw_, ch);
 		RebuildTiles();
 		SaveInputs();
 	}
@@ -1629,6 +1806,12 @@ private:
 	std::map<QString, std::shared_ptr<myobs::DeviceSink>> sinks_;
 	std::unique_ptr<ScreenOutputs> screens_;
 	myobs::Recorder recorder_;
+	struct InputRec {
+		std::unique_ptr<myobs::InputRecorder> rec;
+		qint64 start = 0;
+	};
+	std::map<obs_source_t *, InputRec> inputRec_; /* per-input recordings by input */
+	overlaysui::OverlayBar *overlayBar_ = nullptr;
 	QPushButton *recordBtn_ = nullptr;
 	appstreams::StreamControl *streams_ = nullptr;
 	QPushButton *mixerBtn_ = nullptr;

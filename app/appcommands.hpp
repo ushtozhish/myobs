@@ -10,6 +10,7 @@
 
 #include "commands.hpp"
 #include "inputs.hpp"
+#include "overlays_ui.hpp"
 
 #include <QObject>
 #include <QString>
@@ -181,6 +182,8 @@ inline void RegisterCommands(const Context &c)
 		const int i = FindInput(sw, a, 0);
 		if (i < 0)
 			return false;
+		if (i == sw->Program() && !sw->Transitioning() && !sw->PendingRequests())
+			return true; /* already on air (a second click on its picture): preview stays as it is */
 		sw->SetPreview(i);
 		sw->Cut();
 		return true;
@@ -231,6 +234,51 @@ inline void RegisterCommands(const Context &c)
 			return false;
 		inputs->Streams()->ToggleAll();
 		return true;
+	});
+	/* overlays: overlay <channel 1-4> show|hide|toggle [input] | input <input> | transition cut|fade|slide [ms] */
+	bus.Register("overlay", [sw](const CommandArgs &a) {
+		const int ch = myobs::ArgInt(a, 0, 0) - 1;
+		if (ch < 0 || ch >= myobs::kOverlayChannels)
+			return false;
+		const QString op = QString::fromStdString(myobs::ArgText(a, 1, "toggle")).trimmed().toLower();
+		const bool hasInput = a.size() > 2;
+		const int i = hasInput ? FindInput(sw, a, 2) : -1;
+		if (hasInput && i < 0 && op != "transition")
+			return false;
+		if (op == "show" || op == "on" || op == "показать") {
+			if (i < 0 && sw->OverlayInput(ch) < 0)
+				return false;
+			sw->OverlayShow(ch, i);
+		} else if (op == "hide" || op == "off" || op == "убрать") {
+			sw->OverlayHide(ch);
+		} else if (op == "toggle") {
+			if (i < 0 && sw->OverlayInput(ch) < 0)
+				return false;
+			sw->OverlayToggle(ch, i);
+		} else if (op == "input") {
+			if (i < 0)
+				return false;
+			sw->OverlaySetInput(ch, i);
+		} else if (op == "transition") {
+			const QString t = QString::fromStdString(myobs::ArgText(a, 2, "fade")).trimmed().toLower();
+			const myobs::OverlayTransition tr = t == "cut"     ? myobs::OverlayTransition::Cut
+							    : t == "slide" ? myobs::OverlayTransition::Slide
+									   : myobs::OverlayTransition::Fade;
+			sw->SetOverlayTransition(ch, tr, (uint32_t)std::clamp(myobs::ArgInt(a, 3, (int)sw->OverlayMs(ch)), 1, 60000));
+			overlaysui::SaveSettings(sw, ch);
+			return true;
+		} else {
+			return false;
+		}
+		if (i >= 0)
+			overlaysui::SaveSettings(sw, ch, i);
+		return true;
+	});
+	bus.Register("record/input", [sw, inputs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		if (i < 0)
+			return false;
+		return inputs->SetInputRecording(i, Flag(a, 1, inputs->InputRecording(i)));
 	});
 	bus.Register("screens/off", [inputs](const CommandArgs &) {
 		inputs->ScreensOff();

@@ -240,6 +240,46 @@ inline void Prepare(const QString &dir)
 	inputs.append(ToneInput("call", "Звонок · Алматы", 0.2, 3, 0.0, false));
 	inputs.append(ToneInput("clip", "Музыка · подложка", 0.3, 4, 0.1, false, 0.35));
 	inputs.append(ToneInput("camera", "Камера 4 · звук зала", 0.15, 5, -0.1, true));
+	/* overlays: a lower third and a logo with transparency (tab «Графика») */
+	{
+		QImage third(1920, 1080, QImage::Format_ARGB32);
+		third.fill(Qt::transparent);
+		QPainter g(&third);
+		g.setRenderHint(QPainter::Antialiasing);
+		g.fillRect(QRect(120, 820, 1100, 150), QColor(20, 24, 32, 225));
+		g.fillRect(QRect(120, 820, 14, 150), QColor("#e0312b"));
+		g.setPen(Qt::white);
+		g.setFont(QFont("Segoe UI", 44, QFont::Bold));
+		g.drawText(QRect(170, 828, 1040, 80), Qt::AlignVCenter | Qt::AlignLeft, QString::fromUtf8("Анна Иванова"));
+		g.setPen(QColor("#c9ccd1"));
+		g.setFont(QFont("Segoe UI", 28));
+		g.drawText(QRect(170, 900, 1040, 60), Qt::AlignVCenter | Qt::AlignLeft, QString::fromUtf8("гость студии · Алматы"));
+		g.end();
+		QImage logo(1920, 1080, QImage::Format_ARGB32);
+		logo.fill(Qt::transparent);
+		QPainter l(&logo);
+		l.setRenderHint(QPainter::Antialiasing);
+		l.setBrush(QColor(224, 49, 43, 230));
+		l.setPen(Qt::NoPen);
+		l.drawRoundedRect(QRect(1600, 60, 240, 110), 18, 18);
+		l.setPen(Qt::white);
+		l.setFont(QFont("Segoe UI", 40, QFont::Bold));
+		l.drawText(QRect(1600, 60, 240, 110), Qt::AlignCenter, "LIVE");
+		l.end();
+		const std::pair<const char *, QImage *> ov[] = {{"Плашка · титр", &third}, {"Логотип", &logo}};
+		for (const auto &[name, img] : ov) {
+			const QString file = dir + "/" + QString::fromUtf8(name).replace(QString::fromUtf8(" · "), "_") + ".png";
+			img->save(file);
+			QJsonObject o;
+			o["type"] = "image";
+			o["name"] = QString::fromUtf8(name);
+			o["tab"] = QString::fromUtf8("Графика");
+			o["volume"] = 1.0;
+			o["afv"] = true;
+			o["settings"] = QJsonObject{{"file", file}};
+			inputs.append(o);
+		}
+	}
 	QSettings s;
 	s.clear();
 	s.setValue("inputs/list", QJsonDocument(inputs).toJson(QJsonDocument::Compact));

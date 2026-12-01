@@ -237,7 +237,9 @@ const AudioBus::Input *AudioBus::Find(obs_source_t *s) const
 
 void AudioBus::Retarget(Input &in, uint32_t rampMs, size_t sampleRate)
 {
-	const bool picture = in.source == program_ || in.source == incoming_;
+	bool picture = in.source == program_ || in.source == incoming_;
+	for (obs_source_t *o : overlays_)
+		picture = picture || (o && in.source == o);
 	const float target = (!in.afv || picture) ? 1.0f : 0.0f;
 	if (target == in.target && in.step != 0.0f)
 		return;
@@ -521,6 +523,23 @@ void AudioBus::SetPicture(obs_source_t *program, obs_source_t *incoming, uint32_
 		Retarget(in, rampMs, 48000);
 }
 
+void AudioBus::SetOverlayPicture(int ch, obs_source_t *input, uint32_t rampMs)
+{
+	if (ch < 0 || ch >= 4)
+		return;
+	std::lock_guard<std::mutex> lock(mutex_);
+	overlays_[ch] = input;
+	for (Input &in : inputs_)
+		Retarget(in, rampMs, 48000);
+}
+
+void AudioBus::SetInputTap(obs_source_t *input, std::shared_ptr<AudioSink> tap)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (Input *in = Find(input))
+		in->tap = std::move(tap);
+}
+
 void AudioBus::Enum(obs_source_enum_proc_t cb, void *param)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -672,7 +691,12 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		size_t offset = 0;
 		const bool pending = obs_source_audio_pending(audioSrc);
 		const bool audible = !((startGain == 0.0f && g == 0.0f) || (startAuto == 0.0f && a == 0.0f));
-		if (haveSound && !pending && audible && (in.routes || !in.sinks.empty())) {
+		const bool routed = audible && (in.routes || !in.sinks.empty());
+		static thread_local std::vector<float> tapBuf[2];
+		if (in.tap)
+			for (auto &c : tapBuf)
+				c.assign(N, 0.0f);
+		if (haveSound && !pending && (routed || in.tap)) {
 			const bool self = in.sound != nullptr; /* always at the start of the tick */
 			const uint64_t t = self ? timestamp : obs_source_get_audio_timestamp(in.source);
 			if (t && t >= timestamp) {
@@ -680,6 +704,13 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 				if (offset < N) {
 					/* the input's own sound (fader applied) is in mix 0, which is always prepared */
 					obs_source_get_audio_mix(audioSrc, &mix);
+					if (in.tap) /* per-input recording: after the fader, before AFV and automation */
+						for (size_t c = 0; c < 2; c++)
+							if (const float *src = mix.output[0].data[c < ch ? c : 0])
+								for (size_t i = 0; i + offset < N; i++)
+									tapBuf[c][offset + i] = src[i] * (self ? vol : 1.0f);
+				}
+				if (offset < N && routed) {
 					for (size_t c = 0; c < ch; c++) {
 						const float *src = mix.output[0].data[c];
 						if (!src)
@@ -710,6 +741,8 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 				}
 			}
 		}
+		if (in.tap)
+			in.tap->Push(tapBuf[0].data(), tapBuf[1].data(), N);
 		if (debugging)
 			dbg.push_back({obs_source_get_name(in.source), offset, startGain * startAuto, g * a, cur[0][0],
 				       cur[0][N - 1], pending, present});

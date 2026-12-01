@@ -114,6 +114,13 @@ public:
 	// Picture on air changed: `program` (and `incoming` during a fade) get AFV sound; gains move
 	// over rampMs.
 	void SetPicture(obs_source_t *program, obs_source_t *incoming, uint32_t rampMs);
+	// Overlay channel `ch` (0..3) shows `input` (nullptr = nothing): its AFV sound follows the overlay
+	// like the program picture, over rampMs.
+	void SetOverlayPicture(int ch, obs_source_t *input, uint32_t rampMs);
+
+	// Tap of one input (per-input recording): every tick its own sound after its fader and mute,
+	// before AFV, automation and buses (silence while it has none). nullptr removes it.
+	void SetInputTap(obs_source_t *input, std::shared_ptr<AudioSink> tap);
 
 	// Tests: log every input's part of the tick when the Мастер-стрим mix jumps by more than this (0 = off).
 	static void SetDebugStep(float threshold);
@@ -157,6 +164,7 @@ private:
 		bool beforePresent = false;
 		bool pfl = false;
 		std::shared_ptr<PflFifo> pflFifo; // queued inputs with PFL on: fed by a capture callback
+		std::shared_ptr<AudioSink> tap;    // per-input recording
 	};
 	struct BusState {
 		float level = 1.0f;
@@ -186,6 +194,7 @@ private:
 	std::string pflSink_;
 	obs_source_t *program_ = nullptr;
 	obs_source_t *incoming_ = nullptr;
+	obs_source_t *overlays_[4] = {}; // inputs shown in the overlay channels (AFV follows them too)
 	obs_source_t *clock_ = nullptr; // silent queued source: its timestamp is the start of the tick
 	uint64_t clockNext_ = 0;
 	uint64_t lastTs_ = 0; // timestamp of the last tick output (a tick with no input sound still goes out)

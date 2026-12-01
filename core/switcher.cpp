@@ -63,6 +63,9 @@ bool Switcher::RemoveInput(int index)
 	std::lock_guard<std::mutex> lock(mutex_);
 	if (index < 0 || index >= (int)scenes_.size() || index == program_ || index == fadeTarget_)
 		return false;
+	for (int ch = 0; ch < kOverlayChannels; ch++) /* on air in an overlay: like on air */
+		if (overlays_[ch].content == sources_[index] && (overlays_[ch].on || overlayDrawn_[ch]))
+			return false;
 	obs_scene_t *scene = scenes_[index];
 	bus_->Remove(sources_[index]);
 	scenes_.erase(scenes_.begin() + index);
@@ -79,6 +82,12 @@ bool Switcher::RemoveInput(int index)
 	scheduled_.erase(std::remove_if(scheduled_.begin(), scheduled_.end(),
 					[gone](const Scheduled &x) { return x.self == gone || x.action.target == gone; }),
 			 scheduled_.end());
+	for (OverlayState &o : overlays_)
+		if (o.content == gone)
+			o.content = nullptr;
+	overlayQueue_.erase(std::remove_if(overlayQueue_.begin(), overlayQueue_.end(),
+					   [gone](const OverlayRequest &r) { return r.input == gone; }),
+			    overlayQueue_.end());
 	auto shift = [index](int i) { return i > index ? i - 1 : i; };
 	program_ = shift(program_);
 	preview_ = preview_ == index ? program_.load() : shift(preview_);
@@ -230,6 +239,11 @@ void Switcher::RunAction(const TriggerAction &a, obs_source_t *self)
 		if (onScreen_)
 			onScreen_(a.screen, index);
 		break;
+	case TriggerAction::Kind::Overlay:
+		if (a.overlayChannel >= 0 && a.overlayChannel < kOverlayChannels)
+			overlayQueue_.push_back({a.overlayShow ? OverlayRequest::Kind::Show : OverlayRequest::Kind::Hide,
+						 a.overlayChannel, a.overlayShow ? target : nullptr});
+		break;
 	}
 }
 
@@ -237,6 +251,165 @@ obs_source_t *Switcher::InputScene(int index) const
 {
 	std::lock_guard<std::mutex> lock(mutex_);
 	return index >= 0 && index < (int)scenes_.size() ? obs_scene_get_source(scenes_[index]) : nullptr;
+}
+
+/* ---- overlays ---- */
+
+void Switcher::SetOverlayTransition(int ch, OverlayTransition tr, uint32_t ms)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (ch < 0 || ch >= kOverlayChannels)
+		return;
+	overlays_[ch].tr = tr;
+	overlays_[ch].ms = std::clamp<uint32_t>(ms, 1, 60000);
+}
+
+OverlayTransition Switcher::OverlayTransitionOf(int ch) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return ch >= 0 && ch < kOverlayChannels ? overlays_[ch].tr : OverlayTransition::Cut;
+}
+
+uint32_t Switcher::OverlayMs(int ch) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return ch >= 0 && ch < kOverlayChannels ? overlays_[ch].ms : 0;
+}
+
+void Switcher::OverlayShow(int ch, int index)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (ch < 0 || ch >= kOverlayChannels || (index >= 0 && index >= (int)sources_.size()))
+		return;
+	overlayQueue_.push_back({OverlayRequest::Kind::Show, ch, index >= 0 ? sources_[index] : nullptr});
+}
+
+void Switcher::OverlayHide(int ch)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (ch >= 0 && ch < kOverlayChannels)
+		overlayQueue_.push_back({OverlayRequest::Kind::Hide, ch, nullptr});
+}
+
+void Switcher::OverlayToggle(int ch, int index)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (ch < 0 || ch >= kOverlayChannels || (index >= 0 && index >= (int)sources_.size()))
+		return;
+	overlayQueue_.push_back({OverlayRequest::Kind::Toggle, ch, index >= 0 ? sources_[index] : nullptr});
+}
+
+void Switcher::OverlaySetInput(int ch, int index)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (ch < 0 || ch >= kOverlayChannels || index < 0 || index >= (int)sources_.size())
+		return;
+	overlayQueue_.push_back({OverlayRequest::Kind::SetInput, ch, sources_[index]});
+}
+
+int Switcher::OverlayInput(int ch) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return ch >= 0 && ch < kOverlayChannels && overlays_[ch].content ? IndexOf(overlays_[ch].content) : -1;
+}
+
+bool Switcher::OverlayOnAir(int ch) const
+{
+	return ch >= 0 && ch < kOverlayChannels && overlayOn_[ch].load();
+}
+
+bool Switcher::OverlayDrawn(int ch) const
+{
+	return ch >= 0 && ch < kOverlayChannels && overlayDrawn_[ch].load();
+}
+
+bool Switcher::InOverlay(int index) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (index < 0 || index >= (int)sources_.size())
+		return false;
+	for (int ch = 0; ch < kOverlayChannels; ch++)
+		if (overlays_[ch].content == sources_[index] && overlayOn_[ch])
+			return true;
+	return false;
+}
+
+uint32_t Switcher::Frames(uint32_t ms) const
+{
+	obs_video_info ovi = {};
+	if (!obs_get_video_info(&ovi) || !ovi.fps_den)
+		return 1;
+	return std::max<uint32_t>(1, (uint32_t)((uint64_t)ms * ovi.fps_num / (1000ull * ovi.fps_den)));
+}
+
+void Switcher::EmitOverlay(Event::Kind kind, int ch)
+{
+	if (onEvent_)
+		onEvent_({kind, program_.load(), preview_.load(), frame_, ch, IndexOf(overlays_[ch].content)});
+}
+
+/* engine thread, mutex held: the channel's content in (in = true) or out */
+void Switcher::OverlayGo(int ch, bool in)
+{
+	OverlayState &st = overlays_[ch];
+	const uint32_t ramp = st.tr == OverlayTransition::Cut ? 10 : std::max<uint32_t>(10, st.ms);
+	const uint32_t frames = st.tr == OverlayTransition::Cut ? 1 : Frames(st.ms);
+	if (in) {
+		const int index = IndexOf(st.content);
+		if (index < 0)
+			return;
+		obs_source_t *scene = obs_scene_get_source(scenes_[index]);
+		if (st.on && mix_->OverlayScene(ch) == scene)
+			return; /* already on with this content */
+		mix_->OverlayIn(ch, scene, st.tr, frames);
+		st.on = true;
+		bus_->SetOverlayPicture(ch, st.content, ramp);
+		EmitOverlay(Event::Kind::OverlayIn, ch);
+	} else {
+		if (!st.on && !mix_->OverlayDrawn(ch))
+			return;
+		mix_->OverlayOut(ch, st.tr, frames);
+		st.on = false;
+		bus_->SetOverlayPicture(ch, nullptr, ramp);
+		EmitOverlay(Event::Kind::OverlayOut, ch);
+		if (!mix_->OverlayDrawn(ch))
+			EmitOverlay(Event::Kind::OverlayGone, ch);
+	}
+}
+
+/* engine thread, mutex held */
+void Switcher::RunOverlay(const OverlayRequest &r)
+{
+	if (r.ch < 0 || r.ch >= kOverlayChannels)
+		return;
+	OverlayState &st = overlays_[r.ch];
+	if (r.input && IndexOf(r.input) < 0)
+		return; /* the input is gone */
+	switch (r.kind) {
+	case OverlayRequest::Kind::SetInput:
+		st.content = r.input;
+		if (st.on)
+			OverlayGo(r.ch, true);
+		break;
+	case OverlayRequest::Kind::Show:
+		if (r.input)
+			st.content = r.input;
+		OverlayGo(r.ch, true);
+		break;
+	case OverlayRequest::Kind::Hide:
+		OverlayGo(r.ch, false);
+		break;
+	case OverlayRequest::Kind::Toggle:
+		if (r.input && !(st.on && st.content == r.input)) {
+			st.content = r.input;
+			OverlayGo(r.ch, true);
+		} else {
+			OverlayGo(r.ch, !st.on);
+		}
+		break;
+	}
+	overlayOn_[r.ch] = st.on;
+	overlayDrawn_[r.ch] = mix_->OverlayDrawn(r.ch);
 }
 
 void Switcher::SetPreview(int index)
@@ -298,6 +471,19 @@ void Switcher::Tick()
 		for (const Scheduled &x : due)
 			RunAction(x.action, x.self);
 	}
+
+	/* overlays: independent of the program transition; every request of this tick, in order */
+	if (const uint32_t gone = mix_->AdvanceOverlays())
+		for (int ch = 0; ch < kOverlayChannels; ch++)
+			if (gone & (1u << ch))
+				EmitOverlay(Event::Kind::OverlayGone, ch);
+	while (!overlayQueue_.empty()) {
+		const OverlayRequest r = overlayQueue_.front();
+		overlayQueue_.pop_front();
+		RunOverlay(r);
+	}
+	for (int ch = 0; ch < kOverlayChannels; ch++)
+		overlayDrawn_[ch] = mix_->OverlayDrawn(ch);
 
 	if (transitioning_) {
 		if (!mix_->Advance())
