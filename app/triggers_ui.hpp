@@ -241,7 +241,8 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 				grid->addWidget(delay, row, 6);
 				QObject::connect(delay, &QDoubleSpinBox::valueChanged, &d, [a](double v) { a->delaySec = v; });
 				auto *del = new QPushButton("×", host);
-				del->setFixedWidth(26);
+				del->setStyleSheet("padding: 2px 8px;"); /* the window's button padding would hide the × */
+				del->setToolTip("Удалить действие");
 				grid->addWidget(del, row, 7);
 				QObject::connect(del, &QPushButton::clicked, &d, [&, ev, k]() {
 					lists[ev].erase(lists[ev].begin() + (long)k);

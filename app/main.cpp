@@ -349,13 +349,13 @@ public:
 				if (switcher_->InputName(i) == "Заставка")
 					inputs_->OpenTriggers(i);
 		});
-		QTimer::singleShot(16500, this, [this, shot]() {
+		QTimer::singleShot(16000, this, [this]() {
 			for (int i = 0; i < switcher_->InputCount(); i++)
 				if (switcher_->InputName(i) == "Логотип")
 					inputs_->SetInputRecording(i, false);
-			myobs::Commands().Run("overlay", {1, "hide"});
-			shot("13_overlay_out.png");
+			myobs::Commands().Run("overlay", {1, "hide"}); /* the lower third goes out (FADE), the logo stays */
 		});
+		QTimer::singleShot(16900, this, [shot]() { shot("13_overlay_out.png"); });
 		/* the multiview: on a screen (full-screen output), in its own window; the «Аналитика» table */
 		QTimer::singleShot(17000, this, [this]() {
 			if (QDialog *w = inputs_->Streams()->Window())

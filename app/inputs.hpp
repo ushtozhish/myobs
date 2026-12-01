@@ -349,8 +349,14 @@ private:
 		recRow->addWidget(rec_);
 		if (vertical)
 			recRow->addStretch(1);
-		trig_ = new QPushButton(QString::fromUtf8("⚡"), this);
+		/* the symbol in its text form (not the colour emoji): dim when off, lit when on */
+		trig_ = new QPushButton(QString::fromUtf8("\u26A1\uFE0E"), this);
 		trig_->setObjectName("tileTrig");
+		{
+			QFont f = trig_->font();
+			f.setFamilies({"Segoe UI Symbol", f.family()});
+			trig_->setFont(f);
+		}
 		trig_->setFixedSize(24, 20);
 		trig_->setToolTip("Триггеры входа (горит — триггеры есть). Клик — редактор триггеров.");
 		connect(trig_, &QPushButton::clicked, this, [this]() {
