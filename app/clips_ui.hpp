@@ -220,8 +220,8 @@ protected:
 			return;
 		const double x = e->position().x();
 		if (drag_ == Drag::None) {
-			const bool near = std::fabs(x - X(info_.InFrame())) <= kGrab || std::fabs(x - X(info_.OutFrame() + 1)) <= kGrab;
-			setCursor(near ? Qt::SizeHorCursor : Qt::PointingHandCursor);
+			const bool onBracket = std::fabs(x - X(info_.InFrame())) <= kGrab || std::fabs(x - X(info_.OutFrame() + 1)) <= kGrab;
+			setCursor(onBracket ? Qt::SizeHorCursor : Qt::PointingHandCursor);
 			return;
 		}
 		if (!source_)
