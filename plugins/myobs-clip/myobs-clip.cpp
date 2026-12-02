@@ -167,6 +167,7 @@ public:
 		left_.clear();
 		right_.clear();
 		start_ = 0;
+		soundEnd_ = -1;
 		has_ = false;
 	}
 
@@ -184,7 +185,8 @@ public:
 	bool Read(int64_t pos, int n, float *l, float *r, uint8_t *have = nullptr)
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
-		const int64_t end = start_ + (int64_t)left_.size();
+		/* past the end of the file's sound there is nothing (not silence): the gap fades */
+		const int64_t end = std::min(start_ + (int64_t)left_.size(), soundEnd_ >= 0 ? soundEnd_ : INT64_MAX);
 		bool complete = true;
 		for (int i = 0; i < n; i++) {
 			const int64_t p = pos + i;
@@ -308,6 +310,10 @@ private:
 			Join(tl, tr, ts, pos, pl, pr);
 		}
 		seqEnd_ = tl.empty() ? -1 : ts + (int64_t)tl.size();
+		if (eofDec_ && !tl.empty() && seqEnd_ < to) {
+			std::lock_guard<std::mutex> lock(mutex_);
+			soundEnd_ = seqEnd_; /* the file's sound ends here */
+		}
 		l.assign((size_t)std::max<int64_t>(0, to - from), 0.0f);
 		r.assign(l.size(), 0.0f);
 		for (size_t i = 0; i < l.size(); i++) {
@@ -410,6 +416,8 @@ private:
 				if (!DecodeFrame(pos, pl, pr)) {
 					std::lock_guard<std::mutex> lock(mutex_);
 					eof_ = true;
+					if (start_ + (int64_t)left_.size() == from && seqEnd_ == from)
+						soundEnd_ = from; /* the file's sound ends here */
 					continue;
 				}
 				std::lock_guard<std::mutex> lock(mutex_);
@@ -471,6 +479,7 @@ private:
 	std::vector<float> left_, right_;
 	int64_t start_ = 0; /* sample number of left_[0] */
 	bool eof_ = false;  /* forward: the file has no more sound after the buffer */
+	int64_t soundEnd_ = -1; /* the sample where the file's sound ends (-1: not known yet) */
 
 	/* decoder thread only */
 	AVFormatContext *fmt_ = nullptr;
@@ -754,7 +763,26 @@ public:
 			}
 			if (c.Clamp(head_))
 				jumped_ = true;
-			if (playing_) {
+			if (jumped_)
+				holdTicks_ = 1;
+			/* After a jump (seek, restart, cue) the clock waits until the new frame is decoded
+			 * (at most 20 frames): the clip starts on that frame, never skips into the middle. */
+			bool hold = false;
+			if (playing_ && holdTicks_ > 0) {
+				const int64_t want = c.FrameOf(head_);
+				bool ready;
+				{
+					std::lock_guard<std::mutex> lock(cache_);
+					ready = frames_.count(want) != 0;
+				}
+				if (!ready && holdTicks_ < 20) {
+					holdTicks_++;
+					hold = true;
+				} else {
+					holdTicks_ = 0;
+				}
+			}
+			if (playing_ && !hold) {
 				const int r = c.Step(head_, seconds);
 				if (r == 1)
 					jumped_ = true;
@@ -764,7 +792,7 @@ public:
 				}
 			}
 			idx = c.FrameOf(head_);
-			playing = playing_;
+			playing = playing_ && !hold; /* holding: no sound either, it starts with the picture */
 			head = head_;
 			jumped = jumped_;
 			jumped_ = false;
@@ -1659,6 +1687,7 @@ private:
 	Head head_;
 	bool needStart_ = true; /* the head goes to the start once the file is open */
 	bool jumped_ = false;   /* the head jumped (seek, loop, restart): the sound fades over */
+	int holdTicks_ = 0;     /* >0: the clock waits for the frame after a jump */
 	bool playing_ = false;
 	bool userPaused_ = false;
 	bool ended_ = false;

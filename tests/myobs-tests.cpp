@@ -2302,6 +2302,12 @@ void TestClipModes()
 			s += std::to_string(f[i]) + " ";
 		std::printf("  [clip modes] %s (%zu frames): %s\n", what, f.size(), s.c_str());
 	};
+	/* frames before the restart took effect (the previous mode) are left out: from the first start frame on */
+	auto settle = [](std::vector<int> &f, int start) {
+		auto it = std::find(f.begin(), f.end(), start);
+		if (it != f.end())
+			f.erase(f.begin(), it);
+	};
 	auto mode = [](obs_source_t *c, const char *name) {
 		int m = 0;
 		bool loop = false;
@@ -2358,6 +2364,13 @@ void TestClipModes()
 		obs_source_media_restart(clip);
 		f = capture(2500);
 		show("in 20, out 40, loop", f);
+		int firstNew = -1; /* the first frame after the ended clip's last one (50) */
+		for (int x : f)
+			if (x != 50) {
+				firstNew = x;
+				break;
+			}
+		settle(f, 20);
 		int wraps = 0, bad = 0, outside = 0;
 		for (size_t i = 1; i < f.size(); i++) {
 			const int d = f[i] - f[i - 1];
@@ -2368,6 +2381,8 @@ void TestClipModes()
 			else if (d < 0 || d > 2)
 				bad++;
 		}
+		Check(firstNew == 20, "clip loop in in/out: started again, the clip starts on the in point (first new frame " +
+						 std::to_string(firstNew) + ")");
 		Check(wraps >= 2 && outside == 0 && bad <= (int)f.size() / 20,
 		      "clip loop in in/out: wraps from the out point to the in point, never outside (wraps " + std::to_string(wraps) +
 			      ", outside " + std::to_string(outside) + ", out of order " + std::to_string(bad) + ")");
@@ -2378,6 +2393,7 @@ void TestClipModes()
 		obs_source_media_restart(clip);
 		f = capture(3500);
 		show("in 10, out 30, ping-pong", f);
+		settle(f, 10);
 		int turnsHi = 0, turnsLo = 0, stall = 0, wrong = 0;
 		outside = 0;
 		int dirNow = 0, run = 1;
@@ -2424,6 +2440,7 @@ void TestClipModes()
 		}();
 		f = capture(4500);
 		show("reverse loop", f);
+		settle(f, last);
 		int down = 0, up = 0, rwraps = 0;
 		for (size_t i = 1; i < f.size(); i++) {
 			const int d = f[i] - f[i - 1];
