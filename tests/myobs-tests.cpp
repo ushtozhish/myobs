@@ -2338,7 +2338,8 @@ void TestClipModes()
 		(void)a;
 		wait(1000);
 		myobs::clip::Info info = myobs::clip::Get(clip);
-		Check(info.ok && info.count == (long long)fileCodes.size(),
+		/* the container may promise a frame more than it has (corrected once the end is decoded) */
+		Check(info.ok && info.count >= (long long)fileCodes.size() && info.count <= (long long)fileCodes.size() + 1,
 		      "clip modes: the clip reports its frames (" + std::to_string(info.count) + "), key frame every " +
 			      std::to_string(info.gop));
 		auto toAir = [&](int input) {
