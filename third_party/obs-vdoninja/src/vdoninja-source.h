@@ -21,6 +21,8 @@
 #include "vdoninja-common.h"
 #include "vdoninja-data-channel.h"
 #include "vdoninja-peer-manager.h"
+#include "vdoninja-receive-control.h"
+#include "vdoninja-receive-feedback.h"
 #include "vdoninja-receive-queue.h"
 #include "vdoninja-reliability.h"
 #include "vdoninja-rtp-utils.h"
@@ -160,6 +162,17 @@ public:
 		uint32_t width = 0;
 		uint32_t height = 0;
 		std::string event; // last step, human readable
+		// network quality of the guest (receive side)
+		CallNetworkSnapshot net;
+		double fps = 0.0;              // decoded frames per second (last seconds)
+		int64_t noVideoMs = 0;         // since the last decoded frame (0: none yet)
+		uint64_t stalls = 0;           // pauses of the picture longer than 1 s
+		int64_t longestStallMs = 0;
+		bool hwDecode = false;         // hardware video decoding (D3D11VA)
+		std::string decoder;           // "VP9 D3D11VA", "VP9 software", ...
+		uint64_t audioConcealedMs = 0; // silence put in for lost / late sound
+		uint64_t audioLate = 0;        // sound packets that came after their place
+		int quality = 1;               // preset: 0 low, 1 medium, 2 high, 3 max
 	};
 	CallStatus callStatus() const;
 	// MyOBS: return feed to the guest (sound: `audio` mix 0 if given, else OBS mix `mixer`; optionally
@@ -286,7 +299,6 @@ private:
 	void processAudioRtpPacket(const uint8_t *packetData, size_t packetSize);
 	void processVideoData(const uint8_t *data, size_t size, uint32_t rtpTimestamp, uint64_t mediaEpoch);
 	void processAlphaVideoData(const uint8_t *data, size_t size, uint32_t rtpTimestamp, uint64_t mediaEpoch);
-	void processAudioData(const uint8_t *data, size_t size, uint32_t rtpTimestamp);
 	bool initializeVideoDecoder();
 	bool initializeAlphaDecoder();
 	bool initializeAudioDecoder(int sampleRate, int channels);
@@ -320,6 +332,11 @@ private:
 #endif
 	void outputDecodedAudioFrame(const AVFrame *frame, uint64_t timestampNs);
 	uint64_t mapAudioTimestamp(uint32_t rtpTimestamp);
+	// MyOBS: audio playout (continuous timestamps, concealment); call with audioDecodeMutex_ held
+	void runAudioPlayoutLocked(int64_t nowNs);
+	void outputAudioSilenceLocked(uint32_t samples, uint64_t timestampNs);
+	void decodeOpusLocked(const uint8_t *data, size_t size, uint64_t timestampNs, bool fadeIn);
+	void applyCallQuality(int quality, const char *reason);
 	void ensureNativeReceiverSource();
 	void releaseNativeReceiverSource();
 	void updateNativeReceiverSource();
@@ -451,7 +468,7 @@ private:
 	std::mutex alphaPairingMutex_;
 	std::mutex videoOutputMutex_;
 	std::mutex videoCommitStateMutex_;
-	std::mutex audioDecodeMutex_;
+	mutable std::mutex audioDecodeMutex_;
 	MediaEpochGate mediaEpochGate_;
 	std::atomic<uint64_t> outputMediaEpoch_{0};
 	NativeVideoCodec nativeVideoCodec_ = NativeVideoCodec::H264;
@@ -512,6 +529,20 @@ private:
 	std::atomic<int64_t> lastKeyframeRequestTime_{0};
 	std::atomic<bool> videoOutputActive_{false};
 	std::atomic<bool> loggedVideoStallClear_{false};
+	// MyOBS: receive-side network control (NACK / RTCP / REMB per track) and what it measured
+	std::shared_ptr<CallNetworkMonitor> networkMonitor_ = std::make_shared<CallNetworkMonitor>();
+	std::weak_ptr<ReceiveFeedbackHandler> videoFeedback_;
+	std::atomic<int> callQuality_{kCallQualityDefault};
+	AudioPlayout audioPlayout_;            // guarded by audioDecodeMutex_
+	std::vector<AudioPlayout::Action> audioActions_;
+	int audioOutputChannels_ = 2;          // last output layout (silence uses it)
+	bool audioFadeIn_ = false;
+	std::atomic<int64_t> longestVideoStallMs_{0};
+	std::atomic<uint64_t> videoStalls_{0};
+	std::atomic<bool> videoHwActive_{false};
+	std::atomic<uint64_t> fpsFrames_{0};
+	std::atomic<int64_t> fpsSinceMs_{0};
+	std::atomic<double> fps_{0.0};
 #if defined(VDONINJA_NATIVE_MEDIA_INTEGRATION_TEST)
 	VDONinjaPeerManager *nativeMediaTestPeerManager_ = nullptr;
 	NativeMediaTestStageHook nativeMediaTestStageHook_;

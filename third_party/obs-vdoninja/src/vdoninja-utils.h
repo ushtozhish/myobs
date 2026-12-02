@@ -81,8 +81,9 @@ struct MultiOpusConfig {
 };
 std::optional<MultiOpusConfig> parseSixChannelMultiOpus(int rate, int channels, const std::string &parameters);
 std::vector<uint8_t> multiOpusHeader(const MultiOpusConfig &config);
+// MyOBS: maxBitrateKbps > 0 = call quality preset (cap and "balanced" degradation)
 std::string buildViewerRequestMessage(uint32_t width, uint32_t height, bool guest,
-                                      const std::string &viewerInfoJson = "");
+                                      const std::string &viewerInfoJson = "", int maxBitrateKbps = 0);
 std::vector<std::string> buildIncomingSignalingPasswordCandidates(const std::string &messageStreamId,
                                                                   const std::string &defaultPassword,
                                                                   const StreamInfo &publishedStream,

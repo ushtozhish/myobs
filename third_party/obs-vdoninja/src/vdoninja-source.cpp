@@ -9,10 +9,10 @@
 
 #include <cstdarg>
 
-#include <rtc/rtcpreceivingsession.hpp>
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstring>
 #include <limits>
 #include <set>
@@ -147,6 +147,7 @@ obs_data_t *createNativeReceiverSourceSettings(const SourceSettings &sourceSetti
 	obs_data_set_bool(settings, "enable_data_channel", sourceSettings.enableDataChannel);
 	obs_data_set_bool(settings, "auto_reconnect", sourceSettings.autoReconnect);
 	obs_data_set_bool(settings, "force_turn", sourceSettings.forceTurn);
+	obs_data_set_int(settings, "myobs_call_quality", sourceSettings.callQuality);
 	obs_data_set_int(settings, "width", width);
 	obs_data_set_int(settings, "height", height);
 	return settings;
@@ -251,9 +252,9 @@ bool configureVideoHardwareDecoder(AVCodecContext *decoderContext, const AVCodec
                                    std::string &deviceName, bool isVP9)
 {
 #if defined(_WIN32)
-	if (isVP9) {
-		return false;
-	}
+	// MyOBS: VP9 too (phones send VP9; FFmpeg's vp9 decoder has a D3D11VA hwaccel on every GPU of the
+	// last decade). A failure falls back to software decoding (see the transfer/open error paths).
+	UNUSED_PARAMETER(isVP9);
 
 	constexpr AVHWDeviceType preferredDeviceTypes[] = {AV_HWDEVICE_TYPE_D3D11VA, AV_HWDEVICE_TYPE_DXVA2};
 
@@ -450,81 +451,6 @@ bool vdoninja_source_native_mode_modified(obs_properties_t *props, obs_property_
 	return true;
 }
 
-class InspectingReceivingSession : public rtc::RtcpReceivingSession
-{
-public:
-	using InspectCallback = std::function<void(const rtc::message_ptr &)>;
-
-	explicit InspectingReceivingSession(InspectCallback callback) : callback_(std::move(callback)) {}
-
-	void incoming(rtc::message_vector &messages, const rtc::message_callback &send) override
-	{
-		if (callback_) {
-			for (const auto &message : messages) {
-				callback_(message);
-			}
-		}
-		rtc::RtcpReceivingSession::incoming(messages, send);
-	}
-
-private:
-	InspectCallback callback_;
-};
-
-class RtxRepairMediaHandler : public rtc::MediaHandler
-{
-public:
-	void media(const rtc::Description::Media &description) override
-	{
-		rtxPayloadTypes_.clear();
-		for (const int payloadType : description.payloadTypes()) {
-			const auto *rtpMap = description.rtpMap(payloadType);
-			if (!rtpMap) {
-				continue;
-			}
-			if (toLowerCopy(rtpMap->format) == "rtx") {
-				for (const auto &fmtp : rtpMap->fmtps) {
-					if (fmtp.rfind("apt=", 0) != 0) {
-						continue;
-					}
-					try {
-						const int originalPayloadType = std::stoi(fmtp.substr(4));
-						rtxPayloadTypes_[static_cast<uint8_t>(payloadType)] = static_cast<uint8_t>(originalPayloadType);
-					} catch (const std::exception &) {
-					}
-				}
-			}
-		}
-	}
-
-	void incoming(rtc::message_vector &messages, const rtc::message_callback &send) override
-	{
-		for (auto &message : messages) {
-			if (!message || message->type != rtc::Message::Binary || message->size() < sizeof(rtc::RtpHeader)) {
-				continue;
-			}
-
-			auto *rtpHeader = reinterpret_cast<rtc::RtpHeader *>(message->data());
-			const auto rtxIt = rtxPayloadTypes_.find(rtpHeader->payloadType());
-			if (rtxIt == rtxPayloadTypes_.end()) {
-				continue;
-			}
-
-			const auto normalizedSize =
-			    normalizeRtxPacket(reinterpret_cast<uint8_t *>(message->data()), message->size(), rtxIt->second);
-			if (!normalizedSize) {
-				message.reset();
-				continue;
-			}
-			message->resize(*normalizedSize);
-		}
-		messages.erase(std::remove(messages.begin(), messages.end(), nullptr), messages.end());
-		rtc::MediaHandler::incoming(messages, send);
-	}
-
-private:
-	std::unordered_map<uint8_t, uint8_t> rtxPayloadTypes_;
-};
 
 } // namespace
 
@@ -593,6 +519,29 @@ static void myobs_call_status_proc(void *data, calldata_t *cd)
 	calldata_set_int(cd, "width", status.width);
 	calldata_set_int(cd, "height", status.height);
 	calldata_set_string(cd, "event", status.event.c_str());
+	// network quality of the guest
+	calldata_set_bool(cd, "net_active", status.net.active);
+	calldata_set_int(cd, "video_kbps", status.net.videoKbps);
+	calldata_set_int(cd, "audio_kbps", status.net.audioKbps);
+	calldata_set_int(cd, "target_kbps", status.net.targetKbps);
+	calldata_set_float(cd, "loss", status.net.lossPercent);
+	calldata_set_float(cd, "residual_loss", status.net.residualLossPercent);
+	calldata_set_int(cd, "rtt_ms", status.net.rttMs);
+	calldata_set_int(cd, "jitter_ms", status.net.jitterMs);
+	calldata_set_int(cd, "nacks", static_cast<long long>(status.net.nacks));
+	calldata_set_int(cd, "recovered", static_cast<long long>(status.net.recovered));
+	calldata_set_int(cd, "lost", static_cast<long long>(status.net.lost));
+	calldata_set_int(cd, "keyframes", static_cast<long long>(status.net.keyframeRequests));
+	calldata_set_bool(cd, "overuse", status.net.overuse);
+	calldata_set_float(cd, "fps", status.fps);
+	calldata_set_int(cd, "no_video_ms", status.noVideoMs);
+	calldata_set_int(cd, "stalls", static_cast<long long>(status.stalls));
+	calldata_set_int(cd, "longest_stall_ms", status.longestStallMs);
+	calldata_set_bool(cd, "hw_decode", status.hwDecode);
+	calldata_set_string(cd, "decoder", status.decoder.c_str());
+	calldata_set_int(cd, "audio_concealed_ms", static_cast<long long>(status.audioConcealedMs));
+	calldata_set_int(cd, "audio_late", static_cast<long long>(status.audioLate));
+	calldata_set_int(cd, "quality", status.quality);
 }
 
 static void myobs_return_start_proc(void *data, calldata_t *cd)
@@ -628,7 +577,12 @@ static void *vdoninja_source_create(obs_data_t *settings, obs_source_t *source)
 		proc_handler_add(ph,
 		                 "void myobs_call_status(out bool running, out bool signaling, out bool guest, "
 		                 "out int video_frames, out int audio_frames, out int width, out int height, "
-		                 "out string event)",
+		                 "out string event, out bool net_active, out int video_kbps, out int audio_kbps, "
+		                 "out int target_kbps, out float loss, out float residual_loss, out int rtt_ms, "
+		                 "out int jitter_ms, out int nacks, out int recovered, out int lost, out int keyframes, "
+		                 "out bool overuse, out float fps, out int no_video_ms, out int stalls, "
+		                 "out int longest_stall_ms, out bool hw_decode, out string decoder, "
+		                 "out int audio_concealed_ms, out int audio_late, out int quality)",
 		                 myobs_call_status_proc, created);
 		proc_handler_add(ph, "void myobs_return_start(in string stream_id, in int mixer, in bool video, in ptr audio, in ptr video_out, out bool ok, "
 		                 "out string error)",
@@ -1269,6 +1223,11 @@ void VDONinjaSource::loadSettings(obs_data_t *settings)
 	settings_.enableDataChannel = obs_data_get_bool(settings, "enable_data_channel");
 	settings_.autoReconnect = obs_data_get_bool(settings, "auto_reconnect");
 	settings_.forceTurn = obs_data_get_bool(settings, "force_turn");
+	settings_.callQuality = obs_data_has_user_value(settings, "myobs_call_quality")
+	                            ? std::clamp(static_cast<int>(obs_data_get_int(settings, "myobs_call_quality")), 0,
+	                                         kCallQualityCount - 1)
+	                            : kCallQualityDefault;
+	callQuality_.store(settings_.callQuality, std::memory_order_relaxed);
 
 	const int64_t rawWidth = obs_data_get_int(settings, "width");
 	const int64_t rawHeight = obs_data_get_int(settings, "height");
@@ -1306,6 +1265,7 @@ void VDONinjaSource::update(obs_data_t *settings)
 		logWarning("VDO.Ninja Source native receiver mode is experimental (VP9/H.264 video + Opus audio)");
 
 		const bool connectionSettingsChanged = !sourceSettingsEqualForChild(previousSettings, settings_);
+		const bool qualityChanged = previousSettings.callQuality != settings_.callQuality;
 		const auto dimensions = outputDimensions();
 		const bool dimensionsChanged =
 		    previousDimensions.width != dimensions.width || previousDimensions.height != dimensions.height;
@@ -1324,15 +1284,10 @@ void VDONinjaSource::update(obs_data_t *settings)
 			connect();
 			return;
 		}
-		if (dimensionsChanged) {
-			logInfo("Updated native receiver dimensions to %ux%u without reconnecting", dimensions.width,
-			        dimensions.height);
-			if (peerManager_) {
-				peerManager_->sendDataToAll(buildViewerRequestMessage(dimensions.width, dimensions.height,
-				                                                      !settings_.roomId.empty(),
-				                                                      buildNativeViewerInfoJson(source_)));
-			}
-			requestNativeTargetBitrate("source-dimension-update");
+		if (dimensionsChanged || qualityChanged) {
+			logInfo("Updated native receiver dimensions to %ux%u / quality %s without reconnecting",
+			        dimensions.width, dimensions.height, callQualityPreset(settings_.callQuality).key);
+			applyCallQuality(settings_.callQuality, qualityChanged ? "quality-update" : "source-dimension-update");
 		}
 	} else {
 		loadSettings(settings);
@@ -1644,9 +1599,9 @@ void VDONinjaSource::sendViewerPreferencesToPeer(const std::string &uuid, const 
 		return;
 	}
 
-	const auto dimensions = outputDimensions();
-	const std::string preferences = buildViewerRequestMessage(
-	    dimensions.width, dimensions.height, !settings_.roomId.empty(), buildNativeViewerInfoJson(source_));
+	const auto &preset = callQualityPreset(callQuality_.load(std::memory_order_relaxed));
+	const std::string preferences = buildViewerRequestMessage(preset.boxSide, preset.boxSide, !settings_.roomId.empty(),
+	                                                          buildNativeViewerInfoJson(source_), preset.maxKbps);
 	manager->sendDataToPeer(uuid, preferences);
 	logInfo("Sent viewer preferences to %s (%s): %s", uuid.c_str(), reason ? reason : "unknown", preferences.c_str());
 }
@@ -1658,9 +1613,9 @@ void VDONinjaSource::sendViewerPreferencesToPeer(const PeerEventIdentity &identi
 		return;
 	}
 
-	const auto dimensions = outputDimensions();
-	const std::string preferences = buildViewerRequestMessage(
-	    dimensions.width, dimensions.height, !settings_.roomId.empty(), buildNativeViewerInfoJson(source_));
+	const auto &preset = callQualityPreset(callQuality_.load(std::memory_order_relaxed));
+	const std::string preferences = buildViewerRequestMessage(preset.boxSide, preset.boxSide, !settings_.roomId.empty(),
+	                                                          buildNativeViewerInfoJson(source_), preset.maxKbps);
 	manager->sendDataToPeer(identity, preferences);
 	logInfo("Sent viewer preferences to %s generation %llu (%s): %s", identity.uuid.c_str(),
 	        static_cast<unsigned long long>(identity.generation), reason ? reason : "unknown", preferences.c_str());
@@ -1692,12 +1647,26 @@ void VDONinjaSource::requestNativeTargetBitrate(const char *reason)
 		currentVideoTrack = videoTrack_;
 	}
 
-	const auto dimensions = outputDimensions();
-	const unsigned int targetBitrateBps =
-	    static_cast<unsigned int>(chooseViewerTargetBitrateKbps(dimensions.width, dimensions.height)) * 1000U;
-	if (safeRequestBitrate(currentVideoTrack, targetBitrateBps, reason)) {
-		logInfo("Requested native video REMB target of %u bps (%s)", targetBitrateBps, reason ? reason : "unknown");
+	// MyOBS: the preset's maximum is the cap; the receiver's estimate (REMB) moves below it with the network
+	const auto &preset = callQualityPreset(callQuality_.load(std::memory_order_relaxed));
+	const unsigned int capBps = preset.maxKbps * 1000U;
+	if (safeRequestBitrate(currentVideoTrack, capBps, reason)) {
+		logInfo("Native video bitrate cap %u kbit/s, start %u kbit/s, quality %s (%s)", preset.maxKbps,
+		        preset.startKbps, preset.key, reason ? reason : "unknown");
 	}
+}
+
+void VDONinjaSource::applyCallQuality(int quality, const char *reason)
+{
+	callQuality_.store(std::clamp(quality, 0, kCallQualityCount - 1), std::memory_order_relaxed);
+	if (const auto handler = videoFeedback_.lock())
+		handler->setQuality(callQuality_.load(std::memory_order_relaxed));
+	const auto &preset = callQualityPreset(callQuality_.load(std::memory_order_relaxed));
+	if (peerManager_) {
+		peerManager_->sendDataToAll(buildViewerRequestMessage(preset.boxSide, preset.boxSide, !settings_.roomId.empty(),
+		                                                      buildNativeViewerInfoJson(source_), preset.maxKbps));
+	}
+	requestNativeTargetBitrate(reason);
 }
 
 bool VDONinjaSource::acceptPeerEventIdentityLocked(const PeerEventIdentity &identity, bool terminalEvent,
@@ -2755,6 +2724,11 @@ void VDONinjaSource::onVideoTrack(const PeerEventIdentity &identity, std::shared
 		videoRedPayloadTypes_ = redPayloadTypes;
 		nativeVideoCodec_ = negotiatedCodec;
 		resetMediaPipelineStateLocked();
+		networkMonitor_->reset();
+		videoStalls_.store(0, std::memory_order_relaxed);
+		longestVideoStallMs_.store(0, std::memory_order_relaxed);
+		fpsSinceMs_.store(0, std::memory_order_relaxed);
+		fps_.store(0.0, std::memory_order_relaxed);
 		alphaTrackActive_.store(alphaVideoTrack_ != nullptr, std::memory_order_release);
 		preferSoftwareVp9DecodeForAlpha_.store(alphaVideoTrack_ != nullptr, std::memory_order_release);
 		if (replacedExistingTrack) {
@@ -2769,10 +2743,11 @@ void VDONinjaSource::onVideoTrack(const PeerEventIdentity &identity, std::shared
 	}
 	clearTrackCallbacks(replacedTrack);
 	completeMediaPipelineTransition(replacedExistingTrack ? "video-track-replaced" : "video-track-attached", true);
-	auto rtxFilter = std::make_shared<RtxRepairMediaHandler>();
 	const auto callbackState = callbackState_;
-	auto receivingSession =
-	    std::make_shared<InspectingReceivingSession>([callbackState](const rtc::message_ptr &message) {
+	// MyOBS: one handler does RTX repair, NACK, receiver reports, PLI and REMB for the guest's video
+	auto receivingSession = std::make_shared<ReceiveFeedbackHandler>(
+	    true, networkMonitor_, callQuality_.load(std::memory_order_relaxed),
+	    [callbackState](const rtc::message_ptr &message) {
 		    runNoexceptCallback("native_video_receiving_session", [&]() {
 			    AsyncCallbackGuard<VDONinjaSource> guard(callbackState.get());
 			    if (!guard) {
@@ -2807,8 +2782,8 @@ void VDONinjaSource::onVideoTrack(const PeerEventIdentity &identity, std::shared
 			            static_cast<unsigned>(rtpHeader->marker()), rtpHeader->timestamp());
 		    });
 	    });
-	track->setMediaHandler(rtxFilter);
-	track->chainMediaHandler(receivingSession);
+	track->setMediaHandler(receivingSession);
+	videoFeedback_ = receivingSession;
 	track->onMessage([callbackState, weakTrack = std::weak_ptr<rtc::Track>(track)](rtc::message_variant message) {
 		runNoexceptCallback("native_video_track_onMessage", [&]() {
 			AsyncCallbackGuard<VDONinjaSource> guard(callbackState.get());
@@ -3125,8 +3100,13 @@ void VDONinjaSource::onAudioTrack(const PeerEventIdentity &identity, std::shared
 		audioSampleRate_ = normalizedSampleRate;
 		audioChannels_ = normalizedChannels;
 		audioMultiOpus_ = multistream;
+		audioPlayout_.reset();
+		audioFadeIn_ = false;
 	}
 	clearTrackCallbacks(replacedTrack);
+	// MyOBS: receiver reports (loss, jitter) for the guest's sound too
+	track->setMediaHandler(
+	    std::make_shared<ReceiveFeedbackHandler>(false, networkMonitor_, callQuality_.load(std::memory_order_relaxed)));
 	const auto callbackState = callbackState_;
 	track->onMessage([callbackState, weakTrack = std::weak_ptr<rtc::Track>(track)](rtc::message_variant message) {
 		runNoexceptCallback("native_audio_track_onMessage", [&]() {
@@ -3274,7 +3254,8 @@ void VDONinjaSource::requestReceiveKeyframes()
 {
 	const int64_t now = currentTimeMs();
 	const int64_t last = lastKeyframeRequestTime_.load();
-	if (last != 0 && now >= last && now - last < 1000)
+	// MyOBS: the feedback handler limits PLI to one per round trip; 300 ms here only stops bursts
+	if (last != 0 && now >= last && now - last < 300)
 		return;
 	std::shared_ptr<rtc::Track> primary, alpha;
 	{
@@ -3321,33 +3302,25 @@ void VDONinjaSource::videoReceiveLoop()
 	uint64_t epoch = 0;
 	std::optional<uint16_t> sequences[2];
 	uint64_t lastWarningNs = 0;
-	for (;;) {
-		std::optional<VideoReceiveQueue::Packet> packet;
-		{
-			std::unique_lock<std::mutex> lock(videoReceiveMutex_);
-			videoReceiveCondition_.wait(lock,
-			                            [this] { return videoReceiveStopping_ || videoReceiveQueue_.size() != 0; });
-			if (videoReceiveStopping_)
-				return;
-			packet = videoReceiveQueue_.pop(os_gettime_ns());
-		}
-		if (!packet || !nativeRunning_.load() || !mediaEpochGate_.isCurrent(packet->epoch))
-			continue;
+	// MyOBS: the guest's video packets are put back in order and a hole is waited for while its
+	// NACK repair travels (about two round trips) before it counts as lost (= freeze until a keyframe)
+	RtpReorderBuffer<VideoReceiveQueue::Packet> reorder;
+	std::vector<VideoReceiveQueue::Packet> incoming;
+
+	const auto deliver = [&](VideoReceiveQueue::Packet &&item) {
+		VideoReceiveQueue::Packet packet = std::move(item);
+		if (!nativeRunning_.load() || !mediaEpochGate_.isCurrent(packet.epoch))
+			return;
 		runNoexceptCallback("native_video_receive_worker", [&] {
-			if (epoch != packet->epoch) {
-				epoch = packet->epoch;
-				sequences[0].reset();
-				sequences[1].reset();
-			}
-			const auto *header = reinterpret_cast<const rtc::RtpHeader *>(packet->data.data());
+			const auto *header = reinterpret_cast<const rtc::RtpHeader *>(packet.data.data());
 			const uint16_t sequence = header->seqNumber();
-			auto &previous = sequences[packet->alpha ? 1 : 0];
-			if (!packet->discontinuity && previous && static_cast<int16_t>(sequence - *previous) <= 0)
+			auto &previous = sequences[packet.alpha ? 1 : 0];
+			if (!packet.discontinuity && previous && static_cast<int16_t>(sequence - *previous) <= 0)
 				return; // late retransmission or duplicate; never decode it twice
 			const bool gap = previous && static_cast<uint16_t>(sequence - *previous) != 1;
-			if (packet->discontinuity || gap) {
+			if (packet.discontinuity || gap) {
 				recoverVideoReceive(epoch);
-				if (packet->discontinuity) {
+				if (packet.discontinuity) {
 					sequences[0].reset();
 					sequences[1].reset();
 					const uint64_t now = os_gettime_ns();
@@ -3358,11 +3331,53 @@ void VDONinjaSource::videoReceiveLoop()
 				}
 			}
 			previous = sequence;
-			if (packet->alpha)
-				processAlphaRtpPacket(packet->data.data(), packet->data.size(), epoch);
+			if (packet.alpha)
+				processAlphaRtpPacket(packet.data.data(), packet.data.size(), epoch);
 			else
-				processVideoRtpPacket(packet->data.data(), packet->data.size(), epoch);
+				processVideoRtpPacket(packet.data.data(), packet.data.size(), epoch);
 		});
+	};
+
+	for (;;) {
+		const int64_t waitUs = reorderWaitUs(networkMonitor_->rttMs.load(std::memory_order_relaxed),
+		                                     networkMonitor_->jitterMs.load(std::memory_order_relaxed));
+		incoming.clear();
+		{
+			std::unique_lock<std::mutex> lock(videoReceiveMutex_);
+			const auto ready = [this] { return videoReceiveStopping_ || videoReceiveQueue_.size() != 0; };
+			if (const auto deadline = reorder.deadlineUs(waitUs)) {
+				const int64_t nowUs = static_cast<int64_t>(os_gettime_ns() / 1000);
+				videoReceiveCondition_.wait_for(lock, std::chrono::microseconds(std::max<int64_t>(0, *deadline - nowUs)),
+				                                ready);
+			} else {
+				videoReceiveCondition_.wait(lock, ready);
+			}
+			if (videoReceiveStopping_)
+				return;
+			while (auto packet = videoReceiveQueue_.pop(os_gettime_ns()))
+				incoming.push_back(std::move(*packet));
+		}
+		for (auto &packet : incoming) {
+			if (!nativeRunning_.load() || !mediaEpochGate_.isCurrent(packet.epoch))
+				continue;
+			if (epoch != packet.epoch) {
+				epoch = packet.epoch;
+				sequences[0].reset();
+				sequences[1].reset();
+				reorder.reset();
+			}
+			if (packet.alpha) {
+				deliver(std::move(packet));
+				continue;
+			}
+			if (packet.discontinuity)
+				reorder.reset(); // a discarded backlog: start over from this packet
+			const uint16_t sequence = reinterpret_cast<const rtc::RtpHeader *>(packet.data.data())->seqNumber();
+			const int64_t arrivalUs = static_cast<int64_t>(packet.arrivalNs / 1000);
+			reorder.push(sequence, arrivalUs, std::move(packet));
+		}
+		reorder.drain(static_cast<int64_t>(os_gettime_ns() / 1000), waitUs,
+		              [&](VideoReceiveQueue::Packet &&packet) { deliver(std::move(packet)); });
 	}
 }
 
@@ -3439,6 +3454,8 @@ void VDONinjaSource::processVideoData(const uint8_t *data, size_t size, uint32_t
 				if (videoHwDecodeConfigured_ && videoHwPixelFormat_ != AV_PIX_FMT_NONE && !videoHwStatusLogged_) {
 					if (videoFrame_->format == videoHwPixelFormat_) {
 						logInfo("Native receiver is using hardware video decode via %s", videoHwDeviceName_.c_str());
+						logCall("guest video: %s decoded by the GPU (%s)", codecName, videoHwDeviceName_.c_str());
+						videoHwActive_.store(true, std::memory_order_relaxed);
 					} else {
 						logWarning("Native receiver opened %s hardware decode but decoder is returning software frames",
 						           videoHwDeviceName_.c_str());
@@ -3454,6 +3471,8 @@ void VDONinjaSource::processVideoData(const uint8_t *data, size_t size, uint32_t
 						           "decode for this session",
 						           codecName, videoHwDeviceName_.c_str(), ffmpegErrorString(transferResult).c_str());
 						videoHwDecodeDisabled_ = true;
+						videoHwActive_.store(false, std::memory_order_relaxed);
+						logCall("guest video: GPU decoding failed, decoding on the CPU");
 						resetVideoDecoder();
 						if (safeRequestKeyframe(currentVideoTrack, "hw-transfer-failure")) {
 							lastKeyframeRequestTime_.store(currentTimeMs(), std::memory_order_relaxed);
@@ -3837,21 +3856,71 @@ void VDONinjaSource::processAudioRtpPacket(const uint8_t *packetData, size_t pac
 	}
 
 	const auto *rtpHeader = reinterpret_cast<const rtc::RtpHeader *>(packetData);
-	processAudioData(packetData + payloadView->offset, payloadView->size, rtpHeader->timestamp());
+	if (!loggedFirstAudioPacket_.exchange(true)) {
+		logInfo("Native receiver got first depacketized audio payload (%zu bytes, rtp ts=%u)", payloadView->size,
+		        rtpHeader->timestamp());
+	}
+	// MyOBS: through the playout timeline (order, concealment, continuous timestamps), not straight
+	// to the decoder with a timestamp from its arrival
+	const int64_t now = static_cast<int64_t>(os_gettime_ns());
+	std::lock_guard<std::mutex> lock(audioDecodeMutex_);
+	audioPlayout_.push(rtpHeader->seqNumber(), rtpHeader->timestamp(), packetData + payloadView->offset,
+	                   payloadView->size, now);
+	runAudioPlayoutLocked(now);
+	lastAudioTime_.store(currentTimeMs(), std::memory_order_relaxed);
 }
 
-void VDONinjaSource::processAudioData(const uint8_t *data, size_t size, uint32_t rtpTimestamp)
+void VDONinjaSource::runAudioPlayoutLocked(int64_t nowNs)
 {
-	if (!nativeRunning_.load() || !data || size == 0) {
+	audioActions_.clear();
+	audioPlayout_.pull(nowNs, audioActions_);
+	for (auto &action : audioActions_) {
+		if (action.kind == AudioPlayout::Action::Kind::Silence) {
+			outputAudioSilenceLocked(action.samples, action.timestampNs);
+			audioFadeIn_ = true;
+		} else {
+			decodeOpusLocked(action.payload.data(), action.payload.size(), action.timestampNs,
+			                 action.afterGap || audioFadeIn_);
+			audioFadeIn_ = false;
+		}
+	}
+	audioActions_.clear();
+}
+
+void VDONinjaSource::outputAudioSilenceLocked(uint32_t samples, uint64_t timestampNs)
+{
+	if (!source_ || samples == 0 || remoteAudioMuted_.load(std::memory_order_relaxed)) {
 		return;
 	}
-
-	if (!loggedFirstAudioPacket_.exchange(true)) {
-		logInfo("Native receiver got first depacketized audio payload (%zu bytes, rtp ts=%u)", size, rtpTimestamp);
+#if defined(VDONINJA_NATIVE_MEDIA_INTEGRATION_TEST)
+	if (nativeMediaTestAudioOutputHook_) {
+		return;
 	}
+#endif
+	const int channels = std::clamp(audioOutputChannels_, 1, 8);
+	const uint32_t rate = 48000;
+	// in pieces of at most 100 ms, each on its own place of the timeline
+	static const std::vector<float> zeros(4800, 0.0f);
+	uint32_t done = 0;
+	while (done < samples) {
+		const uint32_t n = std::min<uint32_t>(samples - done, static_cast<uint32_t>(zeros.size()));
+		obs_source_audio audio = {};
+		audio.frames = n;
+		audio.speakers = speakerLayoutForChannels(channels);
+		audio.format = AUDIO_FORMAT_FLOAT_PLANAR;
+		audio.samples_per_sec = rate;
+		audio.timestamp = timestampNs + static_cast<uint64_t>(done) * 1000000000ULL / rate;
+		for (int i = 0; i < channels && i < MAX_AV_PLANES; ++i) {
+			audio.data[i] = reinterpret_cast<const uint8_t *>(zeros.data());
+		}
+		obs_source_output_audio(source_, &audio);
+		done += n;
+	}
+}
 
-	std::lock_guard<std::mutex> lock(audioDecodeMutex_);
-	if (!initializeAudioDecoder(audioSampleRate_, audioChannels_)) {
+void VDONinjaSource::decodeOpusLocked(const uint8_t *data, size_t size, uint64_t timestampNs, bool fadeIn)
+{
+	if (!data || size == 0 || !initializeAudioDecoder(audioSampleRate_, audioChannels_)) {
 		return;
 	}
 
@@ -3871,6 +3940,7 @@ void VDONinjaSource::processAudioData(const uint8_t *data, size_t size, uint32_t
 		return;
 	}
 
+	uint64_t timestamp = timestampNs;
 	while (true) {
 		const int receiveResult = avcodec_receive_frame(audioDecoder_, audioFrame_);
 		if (receiveResult == AVERROR(EAGAIN) || receiveResult == AVERROR_EOF) {
@@ -3880,12 +3950,22 @@ void VDONinjaSource::processAudioData(const uint8_t *data, size_t size, uint32_t
 			logWarning("Failed to decode Opus frame: %s", ffmpegErrorString(receiveResult).c_str());
 			break;
 		}
-
-		outputDecodedAudioFrame(audioFrame_, mapAudioTimestamp(rtpTimestamp));
+		if (fadeIn && audioFrame_->format == AV_SAMPLE_FMT_FLTP) {
+			// after concealment: a 2 ms ramp instead of a click
+			const int ramp = std::min(audioFrame_->nb_samples, 96);
+			for (int ch = 0; ch < audioFrame_->ch_layout.nb_channels && ch < AV_NUM_DATA_POINTERS; ++ch) {
+				auto *plane = reinterpret_cast<float *>(audioFrame_->extended_data[ch]);
+				for (int i = 0; plane && i < ramp; ++i)
+					plane[i] *= static_cast<float>(i) / ramp;
+			}
+			fadeIn = false;
+		}
+		outputDecodedAudioFrame(audioFrame_, timestamp);
+		if (audioFrame_->sample_rate > 0)
+			timestamp += static_cast<uint64_t>(audioFrame_->nb_samples) * 1000000000ULL /
+			             static_cast<uint64_t>(audioFrame_->sample_rate);
 		av_frame_unref(audioFrame_);
 	}
-
-	lastAudioTime_.store(currentTimeMs(), std::memory_order_relaxed);
 }
 
 void VDONinjaSource::videoTick(float seconds)
@@ -3930,10 +4010,19 @@ void VDONinjaSource::videoTick(float seconds)
 			// commit can win; the age is deliberately re-evaluated here.
 #endif
 			if (!loggedVideoStallClear_.exchange(true, std::memory_order_relaxed)) {
-				logWarning("No native video packets for %lld ms; clearing stale frame",
+				// (no decoded picture: packets may still arrive, waiting for a keyframe)
+				logWarning("No decoded guest video for %lld ms; clearing stale frame",
 				           static_cast<long long>(now - lastVideoTime));
 			}
 			clearNativeVideoOutputLocked("stale-video-timeout");
+		}
+	}
+
+	{
+		// MyOBS: the audio timeline runs on during a network stall (silence instead of a late source)
+		std::unique_lock<std::mutex> audioLock(audioDecodeMutex_, std::try_to_lock);
+		if (audioLock.owns_lock() && audioPlayout_.started()) {
+			runAudioPlayoutLocked(static_cast<int64_t>(os_gettime_ns()));
 		}
 	}
 
@@ -4041,6 +4130,27 @@ VDONinjaSource::CallStatus VDONinjaSource::callStatus() const
 	status.audioFrames = callAudioFrames_.load(std::memory_order_relaxed);
 	status.width = static_cast<uint32_t>(lastDecodedVideoWidth_);
 	status.height = static_cast<uint32_t>(lastDecodedVideoHeight_);
+	status.quality = callQuality_.load(std::memory_order_relaxed);
+	if (status.guest) {
+		status.net = networkMonitor_->snapshot();
+		const int64_t last = lastVideoTime_.load(std::memory_order_relaxed);
+		status.noVideoMs = last ? std::max<int64_t>(0, currentTimeMs() - last) : 0;
+		status.fps = status.noVideoMs > 2000 ? 0.0 : fps_.load(std::memory_order_relaxed);
+	}
+	status.stalls = videoStalls_.load(std::memory_order_relaxed);
+	status.longestStallMs = longestVideoStallMs_.load(std::memory_order_relaxed);
+	status.hwDecode = videoHwActive_.load(std::memory_order_relaxed);
+	{
+		const char *codec = nativeVideoCodecName(nativeVideoCodec_);
+		status.decoder = std::string(codec ? codec : "") + (status.hwDecode ? " GPU" : " CPU");
+	}
+	{
+		std::unique_lock<std::mutex> audioLock(audioDecodeMutex_, std::try_to_lock);
+		if (audioLock.owns_lock()) {
+			status.audioConcealedMs = audioPlayout_.counters().concealedSamples / 48;
+			status.audioLate = audioPlayout_.counters().latePackets;
+		}
+	}
 	std::lock_guard<std::mutex> lock(callEventMutex_);
 	status.event = callEvent_;
 	return status;
@@ -4178,6 +4288,8 @@ bool VDONinjaSource::initializeVideoDecoder()
 		        videoHwDeviceName_.c_str());
 	} else {
 		logInfo("Initialized native %s decoder in software mode", codecName);
+		logCall("guest video: %s decoded on the CPU", codecName);
+		videoHwActive_.store(false, std::memory_order_relaxed);
 	}
 
 	return true;
@@ -4977,7 +5089,30 @@ void VDONinjaSource::outputDecodedVideoFrameLocked(const AVFrame *frame, uint32_
 	obsFrame.data[0] = output.data();
 	obsFrame.linesize[0] = static_cast<uint32_t>(outputStride);
 	videoOutputActive_.store(true, std::memory_order_relaxed);
-	lastVideoTime_.store(currentTimeMs(), std::memory_order_relaxed);
+	{
+		// MyOBS: pauses of the guest's picture and the frame rate, for the operator
+		const int64_t nowMs = currentTimeMs();
+		const int64_t previous = lastVideoTime_.exchange(nowMs, std::memory_order_relaxed);
+		if (previous != 0 && nowMs - previous > 1000) {
+			videoStalls_.fetch_add(1, std::memory_order_relaxed);
+			int64_t longest = longestVideoStallMs_.load(std::memory_order_relaxed);
+			while (nowMs - previous > longest &&
+			       !longestVideoStallMs_.compare_exchange_weak(longest, nowMs - previous, std::memory_order_relaxed)) {
+			}
+			logCall("the guest's picture stood still for %lld ms", static_cast<long long>(nowMs - previous));
+		}
+		const int64_t since = fpsSinceMs_.load(std::memory_order_relaxed);
+		const uint64_t frames = fpsFrames_.fetch_add(1, std::memory_order_relaxed) + 1;
+		if (since == 0) {
+			fpsSinceMs_.store(nowMs, std::memory_order_relaxed);
+			fpsFrames_.store(0, std::memory_order_relaxed);
+		} else if (nowMs - since >= 2000) {
+			fps_.store(static_cast<double>(frames) * 1000.0 / static_cast<double>(nowMs - since),
+			           std::memory_order_relaxed);
+			fpsSinceMs_.store(nowMs, std::memory_order_relaxed);
+			fpsFrames_.store(0, std::memory_order_relaxed);
+		}
+	}
 	loggedVideoStallClear_.store(false, std::memory_order_relaxed);
 #if defined(VDONINJA_NATIVE_MEDIA_INTEGRATION_TEST)
 	if (nativeMediaTestOutputHook_) {
@@ -5023,6 +5158,7 @@ void VDONinjaSource::outputDecodedAudioFrame(const AVFrame *frame, uint64_t time
 	const int inputChannels =
 	    frame->ch_layout.nb_channels > 0 ? static_cast<int>(frame->ch_layout.nb_channels) : audioChannels_;
 	const int outputChannels = audioMultiOpus_ && inputChannels == 6 ? 6 : (inputChannels <= 1 ? 1 : 2);
+	audioOutputChannels_ = outputChannels;
 	AVChannelLayout outputLayout;
 	av_channel_layout_default(&outputLayout, outputChannels);
 
@@ -5231,7 +5367,8 @@ void VDONinjaSource::updateNativeReceiverSource()
 
 	const auto dimensions = outputDimensions();
 	if (configApplied && configuredWidth == dimensions.width && configuredHeight == dimensions.height &&
-	    sourceSettingsEqualForChild(configuredSettings, settings_)) {
+	    sourceSettingsEqualForChild(configuredSettings, settings_) &&
+	    configuredSettings.callQuality == settings_.callQuality) {
 		syncChildLifecycleState(child);
 		obs_source_release(child);
 		return;

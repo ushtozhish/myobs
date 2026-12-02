@@ -458,6 +458,30 @@ private:
 						detail << TR("Analytics", "call: ") + call;
 						if (cs.guest)
 							detail << TR("Analytics", "from the guest: %1 video frames, %2 audio frames").arg(cs.videoFrames).arg(cs.audioFrames);
+						if (cs.guest && cs.netActive) {
+							/* network quality of the guest: what arrives, loss before / after repair, delay */
+							detail << TR("Analytics", "guest network: video %1 kbit/s (asked %2), loss %3 % (after repair %4 %), RTT %5 ms, jitter %6 ms, %7 fps, %8")
+									  .arg(cs.videoKbps)
+									  .arg(cs.targetKbps)
+									  .arg(cs.lossPercent, 0, 'f', 1)
+									  .arg(cs.residualLossPercent, 0, 'f', 2)
+									  .arg(cs.rttMs)
+									  .arg(cs.jitterMs)
+									  .arg(cs.fps, 0, 'f', 0)
+									  .arg(QString::fromStdString(cs.decoder));
+							detail << TR("Analytics", "repairs: %1 asked again, %2 repaired, %3 lost, %4 keyframe requests, picture pauses %5 (longest %6 ms), sound concealed %7 ms")
+									  .arg(cs.nacks)
+									  .arg(cs.recovered)
+									  .arg(cs.lost)
+									  .arg(cs.keyframes)
+									  .arg(cs.stalls)
+									  .arg(cs.longestStallMs)
+									  .arg(cs.audioConcealedMs);
+							if (cs.Weak()) {
+								detail << TR("Analytics", "weak connection of the guest");
+								color = Bad();
+							}
+						}
 						if (!cs.event.empty())
 							detail << TR("Analytics", "last step: ") + QString::fromStdString(cs.event);
 						if (!cs.signaling || !cs.running)

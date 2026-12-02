@@ -685,8 +685,13 @@ std::vector<uint8_t> multiOpusHeader(const MultiOpusConfig &config)
 	return header;
 }
 
-std::string buildViewerRequestMessage(uint32_t width, uint32_t height, bool guest, const std::string &viewerInfoJson)
+std::string buildViewerRequestMessage(uint32_t width, uint32_t height, bool guest, const std::string &viewerInfoJson,
+                                      int maxBitrateKbps)
 {
+	// MyOBS: with a call quality preset the guest may lower resolution as well as quality when his
+	// network cannot carry the picture ("balanced"), within maxBitrateKbps; the old fixed request
+	// ("maintain-resolution", 8 Mbit/s for 1080p) made a phone on a mobile network freeze instead.
+	const int bitrateKbps = maxBitrateKbps > 0 ? maxBitrateKbps : chooseViewerTargetBitrateKbps(width, height);
 	JsonBuilder request;
 	request.add("downloads", false)
 	    .add("allowmidi", false)
@@ -701,9 +706,9 @@ std::string buildViewerRequestMessage(uint32_t width, uint32_t height, bool gues
 	    .add("allowscreenvideo", false)
 	    .add("allowchunked", false)
 	    .add("allowresources", false)
-	    .add("degrade", "maintain-resolution")
-	    .add("bitrate", chooseViewerTargetBitrateKbps(width, height))
-	    .add("targetBitrate", chooseViewerTargetBitrateKbps(width, height));
+	    .add("degrade", maxBitrateKbps > 0 ? "balanced" : "maintain-resolution")
+	    .add("bitrate", bitrateKbps)
+	    .add("targetBitrate", bitrateKbps);
 
 	if (guest) {
 		request.add("guest", true);

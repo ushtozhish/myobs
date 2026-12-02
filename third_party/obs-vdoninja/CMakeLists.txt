@@ -170,6 +170,10 @@ target_sources(
     src/vdoninja-publish-settings.cpp
     src/vdoninja-publish-settings.h
     src/vdoninja-reliability.cpp
+    src/vdoninja-receive-control.cpp
+    src/vdoninja-receive-control.h
+    src/vdoninja-receive-feedback.cpp
+    src/vdoninja-receive-feedback.h
     src/vdoninja-reliability.h
     src/vdoninja-rtcp-feedback.cpp
     src/vdoninja-rtcp-feedback.h

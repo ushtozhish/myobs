@@ -56,6 +56,53 @@ inline QString Link(obs_source_t *call)
 	return QString::fromStdString(myobs::Calls::GuestLink(call, myobs::Calls::Get().Return(call)));
 }
 
+/* quality presets as the operator sees them */
+inline QString QualityText(int q)
+{
+	switch (q) {
+	case 0:
+		return TR("Calls", "Low (up to 640 px, 0.9 Mbit/s)");
+	case 2:
+		return TR("Calls", "High (up to 1920 px, 6 Mbit/s)");
+	case 3:
+		return TR("Calls", "Maximum (up to 1920 px, 12 Mbit/s)");
+	default:
+		return TR("Calls", "Medium (up to 1280 px, 2.5 Mbit/s)");
+	}
+}
+
+/* signal bars of the guest's connection: ▮▮▮▯ */
+inline QString Bars(int bars)
+{
+	QString s;
+	for (int i = 0; i < 4; i++)
+		s += i < bars ? QChar(0x25AE) : QChar(0x25AF);
+	return s;
+}
+
+inline QString Mbit(int kbps)
+{
+	return kbps >= 1000 ? TR("Calls", "%1 Mbit/s").arg(kbps / 1000.0, 0, 'f', 1) : TR("Calls", "%1 kbit/s").arg(kbps);
+}
+
+/* one line with the network numbers of the guest (link box, Analytics) */
+inline QString NetworkLine(const myobs::CallStatus &st)
+{
+	QStringList parts;
+	parts << TR("Calls", "video %1 (asked %2)").arg(Mbit(st.videoKbps), Mbit(st.targetKbps));
+	parts << TR("Calls", "loss %1 % (after repair %2 %)")
+			 .arg(st.lossPercent, 0, 'f', 1)
+			 .arg(st.residualLossPercent, 0, 'f', 2);
+	parts << TR("Calls", "RTT %1 ms").arg(st.rttMs);
+	parts << TR("Calls", "jitter %1 ms").arg(st.jitterMs);
+	if (st.width > 0)
+		parts << QString("%1×%2 %3 fps").arg(st.width).arg(st.height).arg(st.fps, 0, 'f', 0);
+	if (!st.decoder.empty())
+		parts << (st.hwDecode ? TR("Calls", "%1 decoded by the GPU") : TR("Calls", "%1 decoded by the CPU"))
+				 .arg(QString::fromStdString(st.decoder).section(' ', 0, 0));
+	return parts.join(" · ");
+}
+
 /* what the tile and the link box say about the call */
 inline QString StatusText(obs_source_t *call, QString *tip = nullptr, QColor *color = nullptr)
 {
@@ -76,6 +123,17 @@ inline QString StatusText(obs_source_t *call, QString *tip = nullptr, QColor *co
 	} else if (st.videoFrames == 0 && st.audioFrames == 0) {
 		text = TR("Calls", "guest is connecting");
 		c = QColor("#e0a32b");
+	} else if (st.Weak()) {
+		/* loss above 5 % or no picture for more than a second */
+		text = Bars(st.Bars()) + " " + TR("Calls", "weak connection of the guest");
+		if (st.netActive)
+			text += " · " + Mbit(st.videoKbps) + " · " + TR("Calls", "loss %1 %").arg(st.lossPercent, 0, 'f', 1);
+		c = QColor("#e0312b");
+	} else if (st.netActive) {
+		const int bars = st.Bars();
+		text = Bars(bars) + " " + Mbit(st.videoKbps) + " · " + TR("Calls", "loss %1 %").arg(st.lossPercent, 0, 'f', 1) +
+		       " · " + TR("Calls", "RTT %1 ms").arg(st.rttMs);
+		c = bars >= 3 ? QColor("#2bb24c") : QColor("#e0a32b");
 	} else {
 		text = TR("Calls", "guest connected");
 		c = QColor("#2bb24c");
@@ -95,6 +153,18 @@ inline QString StatusText(obs_source_t *call, QString *tip = nullptr, QColor *co
 			       .arg(st.height)
 			       .arg(st.audioFrames)
 			       .arg(ret ? TR("Calls", "running") : err.empty() ? TR("Calls", "off") : QString::fromStdString(err));
+	if (tip && st.guest && st.netActive)
+		*tip += "\n" + TR("Calls", "Network of the guest: %1").arg(NetworkLine(st)) + "\n" +
+			TR("Calls", "Repairs: %1 packets asked again, %2 repaired, %3 lost; keyframe requests %4; picture pauses over 1 s: %5 (longest %6 ms); sound concealed %7 ms")
+				.arg(st.nacks)
+				.arg(st.recovered)
+				.arg(st.lost)
+				.arg(st.keyframes)
+				.arg(st.stalls)
+				.arg(st.longestStallMs)
+				.arg(st.audioConcealedMs) +
+			"\n" + TR("Calls", "Quality asked from the guest: %1").arg(QualityText(st.quality)) +
+			(st.overuse ? "\n" + TR("Calls", "The guest's network is overloaded: he is asked to send less.") : QString());
 	if (color)
 		*color = c;
 	return text;
@@ -184,15 +254,31 @@ inline QWidget *LinkBox(QWidget *parent, obs_source_t *call, std::function<void(
 	auto *copy = new QPushButton(TR("Calls", "Copy"), box);
 	row->addWidget(copy);
 	v->addLayout(row);
+	/* quality the guest is asked for; the receiver adapts below it to his network */
+	auto *qrow = new QHBoxLayout();
+	auto *qlabel = new QLabel(TR("Calls", "Guest quality"), box);
+	qrow->addWidget(qlabel);
+	auto *quality = new QComboBox(box);
+	for (int q = 0; q < myobs::kCallQualityCount; q++)
+		quality->addItem(QualityText(q), q);
+	quality->setCurrentIndex(myobs::Calls::Quality(call));
+	quality->setToolTip(TR("Calls", "The largest picture and bit rate the guest is asked to send. The program measures the guest's network (loss, delay) and asks him for less when it cannot carry it, so the picture does not freeze. «Medium» suits a phone on a mobile network; «High» and «Maximum» need a good Wi-Fi or a cable."));
+	qrow->addWidget(quality, 1);
+	v->addLayout(qrow);
+	QObject::connect(quality, &QComboBox::currentIndexChanged, box,
+			 [call, quality](int) { myobs::Calls::SetQuality(call, quality->currentData().toInt()); });
 	auto *state = new QLabel(box);
 	state->setWordWrap(true);
 	v->addWidget(state);
+	auto *net = new QLabel(box);
+	net->setWordWrap(true);
+	v->addWidget(net);
 	QObject::connect(copy, &QPushButton::clicked, box, [link, copy]() {
 		QGuiApplication::clipboard()->setText(link->text());
 		copy->setText(TR("Calls", "Copied"));
 		QTimer::singleShot(1500, copy, [copy]() { copy->setText(TR("Calls", "Copy")); });
 	});
-	auto update = [link, state, call]() {
+	auto update = [link, state, net, call]() {
 		const QString l = Link(call);
 		link->setText(l.isEmpty() ? TR("Calls", "Enter the Stream ID below") : l);
 		QString tip;
@@ -200,6 +286,10 @@ inline QWidget *LinkBox(QWidget *parent, obs_source_t *call, std::function<void(
 		const QString text = StatusText(call, &tip, &c);
 		state->setText(TR("Calls", "State: <span style='color:%1'><b>%2</b></span>").arg(c.name(), text.toHtmlEscaped()));
 		state->setToolTip(tip);
+		const myobs::CallStatus st = myobs::Calls::Status(call);
+		net->setVisible(st.guest && st.netActive);
+		if (st.guest && st.netActive)
+			net->setText(TR("Calls", "Network: %1").arg(NetworkLine(st)));
 	};
 	auto *timer = new QTimer(box);
 	QObject::connect(timer, &QTimer::timeout, box, update);

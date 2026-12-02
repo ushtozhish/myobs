@@ -728,9 +728,79 @@ CallStatus Calls::Status(obs_source_t *call)
 		st.height = (int)calldata_int(&cd, "height");
 		const char *e = calldata_string(&cd, "event");
 		st.event = e ? e : "";
+		st.netActive = calldata_bool(&cd, "net_active");
+		st.videoKbps = (int)calldata_int(&cd, "video_kbps");
+		st.audioKbps = (int)calldata_int(&cd, "audio_kbps");
+		st.targetKbps = (int)calldata_int(&cd, "target_kbps");
+		st.lossPercent = calldata_float(&cd, "loss");
+		st.residualLossPercent = calldata_float(&cd, "residual_loss");
+		st.rttMs = (int)calldata_int(&cd, "rtt_ms");
+		st.jitterMs = (int)calldata_int(&cd, "jitter_ms");
+		st.nacks = calldata_int(&cd, "nacks");
+		st.recovered = calldata_int(&cd, "recovered");
+		st.lost = calldata_int(&cd, "lost");
+		st.keyframes = calldata_int(&cd, "keyframes");
+		st.overuse = calldata_bool(&cd, "overuse");
+		st.fps = calldata_float(&cd, "fps");
+		st.noVideoMs = calldata_int(&cd, "no_video_ms");
+		st.stalls = calldata_int(&cd, "stalls");
+		st.longestStallMs = calldata_int(&cd, "longest_stall_ms");
+		st.hwDecode = calldata_bool(&cd, "hw_decode");
+		const char *dec = calldata_string(&cd, "decoder");
+		st.decoder = dec ? dec : "";
+		st.audioConcealedMs = calldata_int(&cd, "audio_concealed_ms");
+		st.audioLate = calldata_int(&cd, "audio_late");
+		st.quality = (int)calldata_int(&cd, "quality");
 	}
 	calldata_free(&cd);
 	return st;
+}
+
+int Calls::Quality(obs_source_t *call)
+{
+	if (!call)
+		return (int)CallQuality::Medium;
+	obs_data_t *s = obs_source_get_settings(call);
+	const int q = obs_data_has_user_value(s, "myobs_call_quality") ? (int)obs_data_get_int(s, "myobs_call_quality")
+									: (int)CallQuality::Medium;
+	obs_data_release(s);
+	return std::clamp(q, 0, kCallQualityCount - 1);
+}
+
+void Calls::SetQuality(obs_source_t *call, int quality)
+{
+	if (!call)
+		return;
+	quality = std::clamp(quality, 0, kCallQualityCount - 1);
+	obs_data_t *s = obs_data_create();
+	obs_data_set_int(s, "myobs_call_quality", quality);
+	obs_source_update(call, s);
+	obs_data_release(s);
+	blog(LOG_INFO, "[MyOBS call] %s: guest quality %s", StreamId(call).c_str(), QualityName(quality));
+}
+
+const char *Calls::QualityName(int quality)
+{
+	static const char *names[kCallQualityCount] = {"Low", "Medium", "High", "Maximum"};
+	return names[std::clamp(quality, 0, kCallQualityCount - 1)];
+}
+
+int Calls::QualityFromText(const std::string &text)
+{
+	std::string t;
+	for (unsigned char ch : text)
+		t += (char)std::tolower(ch);
+	/* numbers, English names, Russian names (either case of the first letter) */
+	const auto starts = [&t](const char *a, const char *b) { return t.rfind(a, 0) == 0 || t.rfind(b, 0) == 0; };
+	if (t == "0" || t == "low" || starts("низ", "Низ"))
+		return 0;
+	if (t == "1" || t == "medium" || starts("сред", "Сред"))
+		return 1;
+	if (t == "2" || t == "high" || starts("выс", "Выс"))
+		return 2;
+	if (t == "3" || t == "max" || t == "maximum" || starts("макс", "Макс"))
+		return 3;
+	return -1;
 }
 
 std::string Calls::StreamId(obs_source_t *call)

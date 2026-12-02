@@ -25,6 +25,8 @@
 #include "plugins.hpp"
 #include "switcher.hpp"
 
+#include "call-net-units.hpp"
+
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -51,14 +53,93 @@ void Check(bool ok, const std::string &what)
 		g_failures++;
 }
 
+/* while a check watches a call: libobs' complaints about its sound (timestamp jumps, extra buffering) */
+std::atomic<bool> g_countAudioLog{false};
+std::atomic<int> g_audioTsJumps{0};
+std::atomic<int> g_audioBufferingAdds{0};
+
+bool AboutACall(const char *line)
+{
+	return std::strstr(line, "Call") || std::strstr(line, "VDO.Ninja") || std::strstr(line, "Guest");
+}
+
 void LogHandler(int level, const char *format, va_list args, void *)
 {
-	if (level > LOG_INFO)
-		return;
 	char buf[4096];
 	std::vsnprintf(buf, sizeof(buf), format, args);
+	if (g_countAudioLog && AboutACall(buf)) {
+		if (std::strstr(buf, "TS_SMOOTHING_THRESHOLD")) {
+			g_audioTsJumps++;
+			std::printf("  obs (counted): %s\n", buf);
+		} else if (std::strstr(buf, "audio buffering")) {
+			g_audioBufferingAdds++;
+		}
+	}
+	if (level > LOG_INFO)
+		return;
 	std::printf("  obs: %s\n", buf);
 	std::fflush(stdout);
+}
+
+void SetImpairment(const char *value)
+{
+#ifdef _WIN32
+	_putenv_s("MYOBS_CALL_TEST_IMPAIR", value ? value : "");
+#else
+	if (value)
+		setenv("MYOBS_CALL_TEST_IMPAIR", value, 1);
+	else
+		unsetenv("MYOBS_CALL_TEST_IMPAIR");
+#endif
+}
+
+/* Watches a call for `seconds`: the longest time without a new decoded picture (polled every 50 ms)
+ * and libobs' audio complaints about it. */
+struct FlowWatch {
+	long long maxGapMs = 0;
+	long long frames = 0;
+	int tsJumps = 0;
+	int bufferingAdds = 0;
+	myobs::CallStatus last;
+};
+
+FlowWatch WatchFlow(obs_source_t *call, int seconds)
+{
+	FlowWatch w;
+	g_audioTsJumps = 0;
+	g_audioBufferingAdds = 0;
+	g_countAudioLog = true;
+	const auto t0 = std::chrono::steady_clock::now();
+	auto lastChange = t0;
+	long long lastFrames = myobs::Calls::Status(call).videoFrames;
+	const long long firstFrames = lastFrames;
+	for (;;) {
+		const auto now = std::chrono::steady_clock::now();
+		if (now - t0 >= std::chrono::seconds(seconds))
+			break;
+		w.last = myobs::Calls::Status(call);
+		if (w.last.videoFrames != lastFrames) {
+			lastFrames = w.last.videoFrames;
+			lastChange = now;
+		}
+		w.maxGapMs = std::max<long long>(
+			w.maxGapMs, std::chrono::duration_cast<std::chrono::milliseconds>(now - lastChange).count());
+		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+	}
+	g_countAudioLog = false;
+	w.frames = lastFrames - firstFrames;
+	w.tsJumps = g_audioTsJumps;
+	w.bufferingAdds = g_audioBufferingAdds;
+	const myobs::CallStatus &s = w.last;
+	std::printf("  watched %d s: %lld new pictures, longest pause %lld ms, sound timestamp jumps %d, libobs buffering "
+		    "added %d times\n  network: video %d kbit/s (asked %d), loss %.1f %% (after repair %.2f %%), RTT %d ms, "
+		    "jitter %d ms, NACK %lld, repaired %lld, lost %lld, keyframe requests %lld, %.0f fps, %s, sound "
+		    "concealed %lld ms, late %lld\n",
+		    seconds, w.frames, w.maxGapMs, w.tsJumps, w.bufferingAdds, s.videoKbps, s.targetKbps, s.lossPercent,
+		    s.residualLossPercent, s.rttMs, s.jitterMs, s.nacks, s.recovered, s.lost, s.keyframes, s.fps,
+		    s.decoder.c_str(), s.audioConcealedMs, s.audioLate);
+	std::fflush(stdout);
+	return w;
 }
 
 constexpr uint32_t kW = 640, kH = 360;
@@ -444,6 +525,89 @@ void TestEndToEnd()
 	obs_source_release(program);
 }
 
+/* ---- 4b: the same through a bad network (4 % of the RTP packets lost, up to 30 ms jitter) ----
+ * The impairment sits in front of the receiver of call B (MYOBS_CALL_TEST_IMPAIR, read when its tracks
+ * come). Asserted: NACK repairs the losses, the picture never stands still for a second and the
+ * sound reaches libobs on one continuous timeline (no TS_SMOOTHING_THRESHOLD jumps). */
+
+void CheckImpairedFlow(const FlowWatch &w, const std::string &who)
+{
+	const myobs::CallStatus &s = w.last;
+	Check(w.maxGapMs < 1000, who + ": no picture pause over 1 s with 4 % loss and 30 ms jitter (longest " +
+					 std::to_string(w.maxGapMs) + " ms)");
+	Check(w.frames >= 15 * 20, who + ": pictures keep coming (" + std::to_string(w.frames) + " in 20 s)");
+	Check(w.tsJumps == 0, who + ": sound timestamps continuous for libobs (" + std::to_string(w.tsJumps) + " jumps)");
+	Check(s.netActive && s.lossPercent > 1.0, who + ": the loss is measured (" + std::to_string(s.lossPercent) + " %)");
+	Check(s.nacks > 0 && s.recovered > 0, who + ": lost packets are asked again (NACK) and repaired (" +
+						     std::to_string(s.recovered) + " repaired)");
+	Check(s.residualLossPercent < 1.0, who + ": almost nothing stays lost after repair (" +
+						   std::to_string(s.residualLossPercent) + " %)");
+	Check(s.targetKbps > 0, who + ": the guest is told a bit rate (REMB " + std::to_string(s.targetKbps) + " kbit/s)");
+}
+
+void TestImpairedEndToEnd()
+{
+	std::mt19937 rng(std::random_device{}());
+	const std::string id = "myobsimp" + std::to_string(rng() % 100000000);
+	obs_source_t *program = MakeTone("program", 0.25f, true, true);
+	obs_source_t *callA = MakeCall("Call A impaired", id);
+	SetImpairment("loss=4,jitter=30");
+	obs_source_t *callB = MakeCall("Call B impaired", id + "_r");
+	if (!callA || !callB) {
+		Check(false, "impaired: two call inputs created");
+		SetImpairment(nullptr);
+		return;
+	}
+	{
+		myobs::Switcher sw;
+		sw.AddInput(program, "Program");
+		Wait(500);
+		myobs::Calls &calls = myobs::Calls::Get();
+		calls.Attach(callA, &sw.Audio());
+		calls.Attach(callB, &sw.Audio());
+		obs_source_inc_showing(callA);
+		obs_source_inc_showing(callB);
+		calls.SetReturn(callA, {true});
+		sw.Audio().SetBusToSink(0, myobs::Calls::SinkId(callA), true);
+		calls.Update();
+		bool signaling = false;
+		myobs::CallStatus st;
+		const auto t0 = std::chrono::steady_clock::now();
+		auto elapsed = [&]() {
+			return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - t0).count();
+		};
+		while (elapsed() < 90) {
+			calls.Update();
+			st = myobs::Calls::Status(callB);
+			signaling = signaling || st.signaling;
+			if (st.videoFrames >= 60 && st.audioFrames >= 100)
+				break;
+			if (!signaling && elapsed() >= 25)
+				break;
+			Wait(500);
+		}
+		if (!signaling) {
+			std::printf("[SKIP] impaired end to end: the signaling server is not reachable from here\n");
+		} else if (st.videoFrames < 60) {
+			Check(false, "impaired end to end: media flows through the bad network (" +
+					     std::to_string(st.videoFrames) + " pictures)");
+		} else {
+			Wait(2000); /* settle: the first keyframe, the estimate */
+			CheckImpairedFlow(WatchFlow(callB, 20), "impaired end to end");
+		}
+		sw.Audio().SetBusToSink(0, myobs::Calls::SinkId(callA), false);
+		calls.Update();
+		obs_source_dec_showing(callA);
+		obs_source_dec_showing(callB);
+		calls.Detach(callA);
+		calls.Detach(callB);
+	}
+	SetImpairment(nullptr);
+	obs_source_release(callA);
+	obs_source_release(callB);
+	obs_source_release(program);
+}
+
 /* ---- 5: a real browser as the guest ---- */
 
 std::string FindChrome()
@@ -487,7 +651,7 @@ std::vector<std::string> ChromeLogLines(const std::filesystem::path &log)
 
 /* one try: a new call input, a fresh Chrome profile; true = picture and sound arrived.
  * pageUnreachable: Chrome could not load the guest page (network, not MyOBS). */
-bool GuestAttempt(int attempt, int seconds, myobs::CallStatus &st, bool &pageUnreachable)
+bool GuestAttempt(int attempt, int seconds, myobs::CallStatus &st, bool &pageUnreachable, FlowWatch *watch = nullptr)
 {
 	std::mt19937 rng(std::random_device{}());
 	const std::string id = "myobsguest" + std::to_string(rng() % 100000000);
@@ -525,6 +689,10 @@ bool GuestAttempt(int attempt, int seconds, myobs::CallStatus &st, bool &pageUnr
 			Wait(500);
 		}
 		ok = st.guest && st.videoFrames >= 60 && st.audioFrames >= 100;
+		if (ok && watch) {
+			Wait(2000);
+			*watch = WatchFlow(call, 20);
+		}
 		std::printf("  try %d after %lld s: signaling %d, guest %d, video frames %lld (%dx%d), audio frames %lld, "
 			    "sound peak %.3f, last step \"%s\"\n",
 			    attempt, secs, st.signaling, st.guest, st.videoFrames, st.width, st.height, st.audioFrames,
@@ -594,19 +762,55 @@ void TestBrowserGuest()
 #endif
 }
 
+/* the browser guest through a bad network: Chrome repairs with RTX (payload 109 apt=108 for VP9),
+ * slows down on our REMB; asserted as for the end to end call */
+void TestBrowserGuestImpaired()
+{
+#ifdef _WIN32
+	if (FindChrome().empty()) {
+		std::printf("[SKIP] browser guest, bad network: Chrome is not installed here\n");
+		return;
+	}
+	SetImpairment("loss=4,jitter=30");
+	myobs::CallStatus st;
+	bool unreachable = false;
+	FlowWatch watch;
+	bool ok = GuestAttempt(1, 60, st, unreachable, &watch);
+	if (!ok) {
+		std::printf("[RETRY] browser guest, bad network: no guest on the first try; one more try\n");
+		ok = GuestAttempt(2, 75, st, unreachable, &watch);
+	}
+	SetImpairment(nullptr);
+	if (ok)
+		CheckImpairedFlow(watch, "browser guest, bad network");
+	else if (!st.signaling)
+		std::printf("[SKIP] browser guest, bad network: the signaling server is not reachable from here\n");
+	else if (unreachable)
+		std::printf("[SKIP] browser guest, bad network: the guest page did not load (network)\n");
+	else
+		Check(false, "browser guest, bad network: the guest connected and his picture arrived (2 tries)");
+#else
+	std::printf("[SKIP] browser guest, bad network: Windows only\n");
+#endif
+}
+
 } // namespace
 
 int main()
 {
 	base_set_log_handler(LogHandler, nullptr);
 	std::printf("MyOBS calls test\n");
+	/* receive-side network control of a call, without the engine */
+	callnet::RunAll([](bool ok, const std::string &what) { Check(ok, what); });
 	if (StartEngine()) {
 		RegisterTone();
 		myobs::LoadPlugins({"obs-x264", "obs-ffmpeg"});
 		TestLink();
 		TestDucking();
 		TestEndToEnd();
+		TestImpairedEndToEnd();
 		TestBrowserGuest();
+		TestBrowserGuestImpaired();
 	} else {
 		Check(false, "engine start");
 	}

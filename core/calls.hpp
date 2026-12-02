@@ -34,7 +34,48 @@ struct CallStatus {
 	int width = 0;
 	int height = 0;
 	std::string event; // last step, as in the log
+
+	/* network quality of the guest (what the receiver measures; the plugin's NACK/RTCP/REMB side) */
+	bool netActive = false;
+	int videoKbps = 0, audioKbps = 0;
+	int targetKbps = 0;          // what the guest is asked to send (REMB)
+	double lossPercent = 0.0;    // network loss before repair
+	double residualLossPercent = 0.0; // left after NACK repair
+	int rttMs = 0, jitterMs = 0;
+	long long nacks = 0, recovered = 0, lost = 0, keyframes = 0;
+	bool overuse = false;        // the path queues up: the guest is being slowed down
+	double fps = 0.0;
+	long long noVideoMs = 0;     // since the last decoded picture
+	long long stalls = 0;        // picture pauses longer than 1 s
+	long long longestStallMs = 0;
+	bool hwDecode = false;
+	std::string decoder;         // "VP9 GPU" / "VP9 CPU"
+	long long audioConcealedMs = 0, audioLate = 0;
+	int quality = 1;             // CallQuality
+
+	/* «слабая связь у гостя»: loss above 5 % or no picture for more than a second */
+	bool Weak() const { return guest && ((netActive && lossPercent > 5.0) || (videoFrames > 0 && noVideoMs > 1000)); }
+	/* 0..4 bars for the tile */
+	int Bars() const
+	{
+		if (!guest || !netActive)
+			return 0;
+		if (Weak())
+			return 1;
+		if (lossPercent < 1.0 && rttMs < 150 && jitterMs < 30)
+			return 4;
+		if (lossPercent < 2.0 && rttMs < 300)
+			return 3;
+		return 2;
+	}
 };
+
+/* what the operator asks from the guest (resolution box, start and maximum bit rate):
+ * 0 «Низкое» 640 px / 0.9 Mbit/s, 1 «Среднее» 1280 px / 2.5 Mbit/s (default),
+ * 2 «Высокое» 1920 px / 6 Mbit/s, 3 «Максимальное» 1920 px / 12 Mbit/s.
+ * The receiver adapts below the maximum to what the guest's network carries. */
+enum class CallQuality { Low = 0, Medium = 1, High = 2, Max = 3 };
+constexpr int kCallQualityCount = 4;
 
 struct CallDuck {
 	bool enabled = false;
@@ -97,6 +138,11 @@ public:
 	double ReturnPeak(obs_source_t *call) const; // last peak sent to the guest (linear)
 
 	static CallStatus Status(obs_source_t *call);
+	/* quality preset of a call (setting myobs_call_quality); applied at once, also during a call */
+	static int Quality(obs_source_t *call);
+	static void SetQuality(obs_source_t *call, int quality);
+	static const char *QualityName(int quality); // English: "Low", "Medium", "High", "Maximum"
+	static int QualityFromText(const std::string &text); // 0..3, names (en/ru) or numbers; -1 unknown
 	static std::string StreamId(obs_source_t *call);
 	static std::string ReturnStreamId(obs_source_t *call); // stream the guest views: "<id>_r"
 	/* link for the guest: https://vdo.ninja/?push=<id>&webcam[&password..]&view=<id>_r[&novideo] */

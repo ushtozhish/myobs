@@ -271,6 +271,7 @@ struct SourceSettings {
 	bool autoReconnect = true;
 	std::vector<IceServer> customIceServers;
 	bool forceTurn = false;
+	int callQuality = 1; // MyOBS: guest quality preset (myobs_call_quality: 0 low .. 3 max)
 };
 
 template <typename Owner> struct AsyncCallbackState {
