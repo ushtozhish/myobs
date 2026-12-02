@@ -406,8 +406,8 @@ public:
 			mixer_->grab().save(dir + "/8_mixer_panel.png");
 			/* tiles of inputs with sound: «Автомикс» and «Звук» (on: green; one off) */
 			std::vector<InputTile *> sound;
-			for (InputTile *t : inputs_->findChildren<InputTile *>())
-				if (t->AudioOn() && sound.size() < 4)
+			for (QFrame *f : inputs_->findChildren<QFrame *>()) /* InputTile has no Q_OBJECT: dynamic_cast */
+				if (auto *t = dynamic_cast<InputTile *>(f); t && t->AudioOn() && sound.size() < 4)
 					sound.push_back(t);
 			if (!sound.empty()) {
 				sound.back()->AudioOn()->click(); /* one input silent: the button goes dark */
