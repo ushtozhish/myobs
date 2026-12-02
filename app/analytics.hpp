@@ -307,7 +307,7 @@ private:
 									 .arg(QString::fromStdString(ui.lastStep))
 									 .arg(ui.lastStepMs, 0, 'f', 0));
 			const bool recent = ui.stalls && ui.sinceMs - ui.lastAtMs < 10000;
-			Add(TR("Analytics", "Interface response"), ui.stalls ? TR("Analytics", "%n pause(s)", "", (int)ui.stalls) : TR("Analytics", "no pauses"), "",
+			Add(TR("Analytics", "Interface response"), ui.stalls ? TR("Analytics", "pauses: %1").arg(ui.stalls) : TR("Analytics", "no pauses"), "",
 			    QString::number(ui.stalls), detail, recent ? (ui.lastMs > 200 ? Bad() : Warn()) : Good());
 		}
 		const double gb = 1024.0 * 1024.0 * 1024.0;

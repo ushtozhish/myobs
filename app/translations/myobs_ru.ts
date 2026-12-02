@@ -245,6 +245,30 @@
         <translation>MyOBS — аналитика, %1
 </translation>
     </message>
+    <message>
+        <source> (slowest step: %1, %2 ms)</source>
+        <translation> (самый долгий шаг: %1, %2 мс)</translation>
+    </message>
+    <message>
+        <source>pauses: %1</source>
+        <translation>пауз: %1</translation>
+    </message>
+    <message>
+        <source>; latest %1 ms, %2 s ago</source>
+        <translation>; последняя %1 мс, %2 с назад</translation>
+    </message>
+    <message>
+        <source>Interface response</source>
+        <translation>Отклик интерфейса</translation>
+    </message>
+    <message>
+        <source>no pauses</source>
+        <translation>без пауз</translation>
+    </message>
+    <message>
+        <source>pauses over %1 ms of the thread that runs buttons and hot keys; longest %2 ms</source>
+        <translation>паузы дольше %1 мс в потоке, который обслуживает кнопки и горячие клавиши; самая долгая %2 мс</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -628,6 +652,10 @@ Return feed to the guest: %7</source>
     <message>
         <source>tab Cameras</source>
         <translation>tab Камеры</translation>
+    </message>
+    <message>
+        <source>Multiview</source>
+        <translation>Мультивью</translation>
     </message>
 </context>
 <context>
@@ -1076,6 +1104,186 @@ Return feed to the guest: %7</source>
     <message>
         <source>Stinger 2 — Preview to air under stinger 2</source>
         <translation>Stinger 2 — Preview в эфир стингером 2</translation>
+    </message>
+    <message>
+        <source> (optional)</source>
+        <translation> (необязательно)</translation>
+    </message>
+    <message>
+        <source> dB</source>
+        <translation> дБ</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <translation> с</translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation>%1 дБ</translation>
+    </message>
+    <message>
+        <source>%1 ms</source>
+        <translation>%1 мс</translation>
+    </message>
+    <message>
+        <source>Add hot key</source>
+        <translation>Добавить горячую клавишу</translation>
+    </message>
+    <message>
+        <source>Add…</source>
+        <translation>Добавить…</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Все</translation>
+    </message>
+    <message>
+        <source>Any function of the program can have a key: «Add», choose the category and the function, its parameters, press the key. The keys work while the main window (or the multiview) is active and the cursor is not in a text field. Keys of the numeric keypad are separate keys («Num+1»).</source>
+        <translation>Любой функции программы можно назначить клавишу: «Добавить», выберите категорию и функцию, её параметры, нажмите клавишу. Клавиши работают, пока активно главное окно (или мультивью) и курсор не в текстовом поле. Клавиши цифрового блока — отдельные клавиши («Num+1»).</translation>
+    </message>
+    <message>
+        <source>Bus %1</source>
+        <translation>Шина %1</translation>
+    </message>
+    <message>
+        <source>Click and press a key</source>
+        <translation>Нажмите сюда и затем клавишу</translation>
+    </message>
+    <message>
+        <source>Edit hot key</source>
+        <translation>Изменить горячую клавишу</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Изменить…</translation>
+    </message>
+    <message>
+        <source>Export hot keys</source>
+        <translation>Экспорт горячих клавиш</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Экспорт…</translation>
+    </message>
+    <message>
+        <source>Function</source>
+        <translation>Функция</translation>
+    </message>
+    <message>
+        <source>Hot keys (*.json)</source>
+        <translation>Горячие клавиши (*.json)</translation>
+    </message>
+    <message>
+        <source>Hot keys</source>
+        <translation>Горячие клавиши</translation>
+    </message>
+    <message>
+        <source>Import hot keys</source>
+        <translation>Импорт горячих клавиш</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Импорт…</translation>
+    </message>
+    <message>
+        <source>Input %1</source>
+        <translation>Вход %1</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Клавиша</translation>
+    </message>
+    <message>
+        <source>Key:</source>
+        <translation>Клавиша:</translation>
+    </message>
+    <message>
+        <source>M — Master</source>
+        <translation>M — Мастер</translation>
+    </message>
+    <message>
+        <source>No key</source>
+        <translation>Без клавиши</translation>
+    </message>
+    <message>
+        <source>No parameters.</source>
+        <translation>Без параметров.</translation>
+    </message>
+    <message>
+        <source>Off: the value set in the program (next to the button, in the window) is used</source>
+        <translation>Выключено: берётся значение, заданное в программе (рядом с кнопкой, в окне)</translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation>Параметры</translation>
+    </message>
+    <message>
+        <source>Press a key…</source>
+        <translation>Нажмите клавишу…</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Restore the default keys</source>
+        <translation>Клавиши по умолчанию</translation>
+    </message>
+    <message>
+        <source>Search a function…</source>
+        <translation>Поиск функции…</translation>
+    </message>
+    <message>
+        <source>The file could not be written.</source>
+        <translation>Не удалось записать файл.</translation>
+    </message>
+    <message>
+        <source>This is not a MyOBS hot keys file.</source>
+        <translation>Это не файл горячих клавиш MyOBS.</translation>
+    </message>
+    <message>
+        <source>all calls</source>
+        <translation>все звонки</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>выкл</translation>
+    </message>
+    <message>
+        <source>on</source>
+        <translation>вкл</translation>
+    </message>
+    <message>
+        <source>over %1 s</source>
+        <translation>за %1 с</translation>
+    </message>
+    <message>
+        <source>set</source>
+        <translation>задать</translation>
+    </message>
+    <message>
+        <source>stream and recording</source>
+        <translation>стрим и запись</translation>
+    </message>
+    <message>
+        <source>toggle (on ↔ off)</source>
+        <translation>переключить (вкл ↔ выкл)</translation>
+    </message>
+    <message>
+        <source>toggle</source>
+        <translation>переключить</translation>
+    </message>
+    <message>
+        <source>«%1» is already the key of «%2» — it will be given to this function (one function per key).</source>
+        <translation>«%1» уже назначена на «%2» — клавиша перейдёт к этой функции (одна функция на клавишу).</translation>
+    </message>
+    <message>
+        <source>— (Preview / as set)</source>
+        <translation>— (Preview / как задано)</translation>
     </message>
 </context>
 <context>
@@ -1875,6 +2083,18 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
         <source>Transition duration, ms:</source>
         <translation>Длительность перехода, мс:</translation>
     </message>
+    <message>
+        <source>No inputs yet — add one with «+ Clip», «+ Image»…</source>
+        <translation>Входов пока нет — добавьте кнопками «+ Клип», «+ Картинка»…</translation>
+    </message>
+    <message>
+        <source>Overlay %1 is empty — show:</source>
+        <translation>Оверлей %1 пуст — показать:</translation>
+    </message>
+    <message>
+        <source>Transition and duration…</source>
+        <translation>Переход и длительность…</translation>
+    </message>
 </context>
 <context>
     <name>Plugins</name>
@@ -2149,6 +2369,22 @@ MyOBS перезапустится с новым проектом.</translation>
     <message>
         <source>  (offline)</source>
         <translation>  (нет в сети)</translation>
+    </message>
+    <message>
+        <source>Fill — fills the frame, the edges are cropped</source>
+        <translation>Заполнить — на весь кадр, края обрезаются</translation>
+    </message>
+    <message>
+        <source>Fit — the whole picture, bands where the format differs</source>
+        <translation>Вписать — картинка целиком, полосы, если формат другой</translation>
+    </message>
+    <message>
+        <source>Picture in the frame</source>
+        <translation>Картинка в кадре</translation>
+    </message>
+    <message>
+        <source>Stretch — fills the frame out of proportion</source>
+        <translation>Растянуть — на весь кадр без сохранения пропорций</translation>
     </message>
 </context>
 <context>

@@ -245,6 +245,30 @@
         <translation>MyOBS — аналитика, %1
 </translation>
     </message>
+    <message>
+        <source> (slowest step: %1, %2 ms)</source>
+        <translation> (ең ұзақ қадам: %1, %2 мс)</translation>
+    </message>
+    <message>
+        <source>pauses: %1</source>
+        <translation>кідіріс: %1</translation>
+    </message>
+    <message>
+        <source>; latest %1 ms, %2 s ago</source>
+        <translation>; соңғысы %1 мс, %2 с бұрын</translation>
+    </message>
+    <message>
+        <source>Interface response</source>
+        <translation>Интерфейс жауабы</translation>
+    </message>
+    <message>
+        <source>no pauses</source>
+        <translation>кідіріссіз</translation>
+    </message>
+    <message>
+        <source>pauses over %1 ms of the thread that runs buttons and hot keys; longest %2 ms</source>
+        <translation>түймелер мен жылдам пернелерге қызмет ететін ағындағы %1 мс-тан ұзақ кідірістер; ең ұзағы %2 мс</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -628,6 +652,10 @@ Return feed to the guest: %7</source>
     <message>
         <source>tab Cameras</source>
         <translation>tab Камералар</translation>
+    </message>
+    <message>
+        <source>Multiview</source>
+        <translation>Мультивью</translation>
     </message>
 </context>
 <context>
@@ -1076,6 +1104,186 @@ Return feed to the guest: %7</source>
     <message>
         <source>Stinger 2 — Preview to air under stinger 2</source>
         <translation>Stinger 2 — Preview эфирге 2-стингермен</translation>
+    </message>
+    <message>
+        <source> (optional)</source>
+        <translation> (міндетті емес)</translation>
+    </message>
+    <message>
+        <source> dB</source>
+        <translation> дБ</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <translation> с</translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation>%1 дБ</translation>
+    </message>
+    <message>
+        <source>%1 ms</source>
+        <translation>%1 мс</translation>
+    </message>
+    <message>
+        <source>Add hot key</source>
+        <translation>Жылдам перне қосу</translation>
+    </message>
+    <message>
+        <source>Add…</source>
+        <translation>Қосу…</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Барлығы</translation>
+    </message>
+    <message>
+        <source>Any function of the program can have a key: «Add», choose the category and the function, its parameters, press the key. The keys work while the main window (or the multiview) is active and the cursor is not in a text field. Keys of the numeric keypad are separate keys («Num+1»).</source>
+        <translation>Бағдарламаның кез келген функциясына перне тағайындауға болады: «Қосу», санат пен функцияны, оның параметрлерін таңдап, пернені басыңыз. Пернелер басты терезе (немесе мультивью) белсенді және курсор мәтін өрісінде емес кезде жұмыс істейді. Сандық блок пернелері — бөлек пернелер («Num+1»).</translation>
+    </message>
+    <message>
+        <source>Bus %1</source>
+        <translation>Шина %1</translation>
+    </message>
+    <message>
+        <source>Click and press a key</source>
+        <translation>Мұнда басып, пернені басыңыз</translation>
+    </message>
+    <message>
+        <source>Edit hot key</source>
+        <translation>Жылдам пернені өзгерту</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Өзгерту…</translation>
+    </message>
+    <message>
+        <source>Export hot keys</source>
+        <translation>Жылдам пернелерді экспорттау</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Экспорт…</translation>
+    </message>
+    <message>
+        <source>Function</source>
+        <translation>Функция</translation>
+    </message>
+    <message>
+        <source>Hot keys (*.json)</source>
+        <translation>Жылдам пернелер (*.json)</translation>
+    </message>
+    <message>
+        <source>Hot keys</source>
+        <translation>Жылдам пернелер</translation>
+    </message>
+    <message>
+        <source>Import hot keys</source>
+        <translation>Жылдам пернелерді импорттау</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Импорт…</translation>
+    </message>
+    <message>
+        <source>Input %1</source>
+        <translation>Кіріс %1</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Перне</translation>
+    </message>
+    <message>
+        <source>Key:</source>
+        <translation>Перне:</translation>
+    </message>
+    <message>
+        <source>M — Master</source>
+        <translation>M — Мастер</translation>
+    </message>
+    <message>
+        <source>No key</source>
+        <translation>Пернесіз</translation>
+    </message>
+    <message>
+        <source>No parameters.</source>
+        <translation>Параметрлері жоқ.</translation>
+    </message>
+    <message>
+        <source>Off: the value set in the program (next to the button, in the window) is used</source>
+        <translation>Өшірулі: бағдарламада берілген мән алынады (түйменің жанында, терезеде)</translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation>Параметрлер</translation>
+    </message>
+    <message>
+        <source>Press a key…</source>
+        <translation>Пернені басыңыз…</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <source>Restore the default keys</source>
+        <translation>Әдепкі пернелер</translation>
+    </message>
+    <message>
+        <source>Search a function…</source>
+        <translation>Функцияны іздеу…</translation>
+    </message>
+    <message>
+        <source>The file could not be written.</source>
+        <translation>Файлды жазу мүмкін болмады.</translation>
+    </message>
+    <message>
+        <source>This is not a MyOBS hot keys file.</source>
+        <translation>Бұл MyOBS жылдам пернелер файлы емес.</translation>
+    </message>
+    <message>
+        <source>all calls</source>
+        <translation>барлық қоңыраулар</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>өшіру</translation>
+    </message>
+    <message>
+        <source>on</source>
+        <translation>қосу</translation>
+    </message>
+    <message>
+        <source>over %1 s</source>
+        <translation>%1 с ішінде</translation>
+    </message>
+    <message>
+        <source>set</source>
+        <translation>беру</translation>
+    </message>
+    <message>
+        <source>stream and recording</source>
+        <translation>стрим және жазба</translation>
+    </message>
+    <message>
+        <source>toggle (on ↔ off)</source>
+        <translation>ауыстыру (қосу ↔ өшіру)</translation>
+    </message>
+    <message>
+        <source>toggle</source>
+        <translation>ауыстыру</translation>
+    </message>
+    <message>
+        <source>«%1» is already the key of «%2» — it will be given to this function (one function per key).</source>
+        <translation>«%1» «%2» функциясына тағайындалған — перне осы функцияға беріледі (бір пернеге бір функция).</translation>
+    </message>
+    <message>
+        <source>— (Preview / as set)</source>
+        <translation>— (Preview / берілгендей)</translation>
     </message>
 </context>
 <context>
@@ -1875,6 +2083,18 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
         <source>Transition duration, ms:</source>
         <translation>Ауысу ұзақтығы, мс:</translation>
     </message>
+    <message>
+        <source>No inputs yet — add one with «+ Clip», «+ Image»…</source>
+        <translation>Әзірге кірістер жоқ — «+ Клип», «+ Сурет»… түймелерімен қосыңыз</translation>
+    </message>
+    <message>
+        <source>Overlay %1 is empty — show:</source>
+        <translation>%1-оверлей бос — көрсету:</translation>
+    </message>
+    <message>
+        <source>Transition and duration…</source>
+        <translation>Ауысу және ұзақтығы…</translation>
+    </message>
 </context>
 <context>
     <name>Plugins</name>
@@ -2149,6 +2369,22 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
     <message>
         <source>  (offline)</source>
         <translation>  (желіде жоқ)</translation>
+    </message>
+    <message>
+        <source>Fill — fills the frame, the edges are cropped</source>
+        <translation>Толтыру — бүкіл кадрға, шеттері кесіледі</translation>
+    </message>
+    <message>
+        <source>Fit — the whole picture, bands where the format differs</source>
+        <translation>Сыйғызу — сурет толық, пішімі басқа болса жолақтар</translation>
+    </message>
+    <message>
+        <source>Picture in the frame</source>
+        <translation>Кадрдағы сурет</translation>
+    </message>
+    <message>
+        <source>Stretch — fills the frame out of proportion</source>
+        <translation>Созу — пропорциясыз бүкіл кадрға</translation>
     </message>
 </context>
 <context>
