@@ -59,6 +59,8 @@ extern "C" {
 #include "colorgrade.hpp"
 #include "layers.hpp"
 #include "titles.hpp"
+#include "commands.hpp"
+#include "midi.hpp"
 
 namespace {
 
@@ -3609,6 +3611,7 @@ void TestPlugins()
 
 
 #include "video-tests.hpp" /* layers and colour correction */
+#include "midi-tests.hpp" /* MIDI control: CC -> fader, note -> CUT, T-bar */
 
 } // namespace
 
@@ -3649,6 +3652,7 @@ int main()
 		TestLayers();
 		TestTitles();
 		TestTimers();
+		midie::Run();
 	} else {
 		Check(false, "engine start");
 	}

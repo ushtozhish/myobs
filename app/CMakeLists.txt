@@ -5,6 +5,9 @@ target_link_libraries(myobs PRIVATE myobs-core OBS::libobs Qt6::Widgets Qt6::Net
 if(MSVC)
   target_compile_options(myobs PRIVATE /bigobj)
 endif()
+if(WIN32)
+  target_link_libraries(myobs PRIVATE winmm) # MIDI ports (midi_win.hpp)
+endif()
 install(TARGETS myobs RUNTIME DESTINATION ${MYOBS_BIN_DIR})
 
 # the program's icon: window and taskbar (Qt resources :/icons/), the exe and .myobs files (myobs.rc:

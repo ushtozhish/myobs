@@ -110,6 +110,9 @@ public:
 	bool RunLine(const std::string &line);
 
 	void SetListener(Listener listener);
+	// more listeners (MIDI Learn: «the next thing the operator does»); returns an id for RemoveObserver
+	int AddObserver(Listener listener);
+	void RemoveObserver(int id);
 
 	// "name arg arg" -> name and args (false if empty)
 	static bool Parse(const std::string &line, std::string &name, CommandArgs &args);
@@ -121,6 +124,8 @@ private:
 	mutable std::mutex mutex_;
 	std::map<std::string, Handler> handlers_;
 	Listener listener_;
+	std::map<int, Listener> observers_;
+	int nextObserver_ = 1;
 };
 
 // the program's bus

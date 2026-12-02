@@ -103,6 +103,10 @@ const std::vector<CommandDef> &CommandCatalog()
 		 "transitions", "FADE", {N(kMs, T::Ms, true, 1, 60000, 500)}},
 		{"merge", "[ms]", "MERGE: Preview to air with the Merge transition (no number: the length set next to the button)",
 		 "merge 1000", "transitions", "MERGE", {N(kMs, T::Ms, true, 1, 60000, 1000)}},
+		{"tbar", QT_TRANSLATE_NOOP("Commands", "<0–100>"),
+		 QT_TRANSLATE_NOOP("Commands", "T-bar: manual transition by a fader (0 — Program, 100 — Preview on air; at the end the transition is done, the bar goes back the other way next time)"),
+		 "tbar 50", "transitions", QT_TRANSLATE_NOOP("Commands", "T-bar position"),
+		 {N(QT_TRANSLATE_NOOP("Commands", "position, %"), T::Number, false, 0, 100, 0)}},
 		{"stinger", "<1|2> [input]", "Stinger 1 / 2: Preview (or the input) to air under the stinger video", "stinger 1",
 		 "transitions", QT_TRANSLATE_NOOP("Commands", "Stinger"), {C(QT_TRANSLATE_NOOP("Commands", "stinger"), {"1", "2"}), P(kInput, T::Input, true)}},
 		{"program", QT_TRANSLATE_NOOP("Commands", "<input> [default|cut|fade|merge|stinger1|stinger2] [ms]"),
@@ -249,6 +253,10 @@ const std::vector<CommandDef> &CommandCatalog()
 		 "color 1 preset Warm", "color", QT_TRANSLATE_NOOP("Commands", "Colour correction"),
 		 {P(kInput, T::Input), C(QT_TRANSLATE_NOOP("Commands", "action"), {"preset", "bypass", "reset"}),
 		  P(QT_TRANSLATE_NOOP("Commands", "preset name, or on / off / toggle for bypass"), T::Text, true)}},
+		{"midi/learn", "", QT_TRANSLATE_NOOP("Commands", "MIDI Learn: click a button or move a fader in MyOBS, then press or move the control on the MIDI controller"),
+		 "midi/learn", "general", QT_TRANSLATE_NOOP("Commands", "MIDI Learn"), {}},
+		{"midi/monitor", "", QT_TRANSLATE_NOOP("Commands", "MIDI monitor: a window with every incoming MIDI message (for setting up a controller)"),
+		 "midi/monitor", "general", QT_TRANSLATE_NOOP("Commands", "MIDI monitor"), {}},
 		{"tab", QT_TRANSLATE_NOOP("Commands", "<tab>"), QT_TRANSLATE_NOOP("Commands", "Open an inputs tab (name or number, 0 — «All»)"), QT_TRANSLATE_NOOP("Commands", "tab Cameras"),
 		 "general", QT_TRANSLATE_NOOP("Commands", "Inputs tab"), {P(QT_TRANSLATE_NOOP("Commands", "tab"), T::Text)}},
 	};
@@ -306,6 +314,7 @@ void CommandBus::Clear()
 	std::lock_guard<std::mutex> lock(mutex_);
 	handlers_.clear();
 	listener_ = nullptr;
+	observers_.clear();
 }
 
 bool CommandBus::Has(const std::string &name) const
@@ -320,20 +329,39 @@ void CommandBus::SetListener(Listener listener)
 	listener_ = std::move(listener);
 }
 
+int CommandBus::AddObserver(Listener listener)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	const int id = nextObserver_++;
+	observers_[id] = std::move(listener);
+	return id;
+}
+
+void CommandBus::RemoveObserver(int id)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	observers_.erase(id);
+}
+
 bool CommandBus::Run(const std::string &name, const CommandArgs &args)
 {
 	Handler h;
 	Listener l;
+	std::vector<Listener> more;
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
 		auto it = handlers_.find(name);
 		if (it != handlers_.end())
 			h = it->second;
 		l = listener_;
+		for (auto &[id, o] : observers_)
+			more.push_back(o);
 	}
 	const bool ok = h ? h(args) : false;
 	if (l)
 		l(name, args, ok);
+	for (const Listener &o : more)
+		o(name, args, ok);
 	return ok;
 }
 

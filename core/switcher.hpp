@@ -155,6 +155,16 @@ public:
 	void Fade(uint32_t ms = 500);
 	void Merge(uint32_t ms = 1000);
 	void Stinger(int slot); // slot 0..kStingerSlots-1; a slot without a clip does a CUT
+	// T-bar: a manual FADE by a fader (like vMix). pos 0..1 = where the bar is (any thread). Moving the bar
+	// away from the end it rests at starts a FADE of Preview at that level; at the other end the transition
+	// is done (Preview on air, the former program to Preview) and the bar rests there - the next transition
+	// goes back the other way; back at its rest end the transition is cancelled. Requests during it wait
+	// (Preview) or finish it (CUT at once, FADE / MERGE over their length, a stinger as a CUT). Automix
+	// sound follows the picture at the middle of the bar. While an automatic transition runs the bar waits.
+	void SetTBar(float pos);
+	float TBar() const { return tbarPos_.load(); }       // where the bar is (0..1)
+	float TBarRest() const { return tbarRest_.load(); }  // the end it rests at (0 or 1)
+	bool ManualTransition() const { return manual_.load(); }
 
 	// Stinger slots (any thread): the decoded clip (nullptr = none), cut point in ms from its start,
 	// whether its sound plays (into Мастер-стрим).
@@ -231,6 +241,11 @@ private:
 	void StingerCut();
 	void StingerTick();
 	std::atomic<float> fadeLevel_{0.0f};
+	std::atomic<float> tbarPos_{0.0f}, tbarWant_{-1.0f}, tbarRest_{0.0f};
+	std::atomic<bool> manual_{false};
+	bool manualSoundIn_ = false;
+	void TBarMove(float pos);
+	void ManualFinish(bool byBar);
 	std::atomic<float> stProgress_{-1.0f};
 	std::map<obs_source_t *, bool> mediaEnded_; // inputs with «video ended» triggers: ended last tick
 	void CheckMediaEnded();

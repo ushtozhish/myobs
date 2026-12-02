@@ -289,41 +289,19 @@ private:
 	QKeySequence key_;
 };
 
-/* ---- the «add / edit» dialog: key, category, function, parameters ---- */
+/* ---- the function picker: category, function, parameters (hot keys and MIDI bindings) ----
+ *
+ * Categories on the left, the functions of the catalogue on the right (with search), the parameter
+ * fields built from the command's typed parameters below. Line() is the command line. With
+ * SetValueMode(true) (a fader / knob of a MIDI controller) every numeric parameter can take the
+ * control's value instead of a fixed one: ValueParam() says which. */
 
-class BindingDialog : public QDialog {
+class FunctionPicker : public QWidget {
 public:
-	BindingDialog(QWidget *parent, const std::vector<Binding> &all, const Binding *editing)
-		: QDialog(parent), all_(all)
+	explicit FunctionPicker(QWidget *parent) : QWidget(parent)
 	{
-		setWindowTitle(editing ? TR("Hotkeys", "Edit hot key") : TR("Hotkeys", "Add hot key"));
-		setObjectName("settingsDialog");
-		if (parent)
-			setStyleSheet(parent->window()->styleSheet());
-		if (editing)
-			original_ = editing->key;
 		auto *root = new QVBoxLayout(this);
-
-		auto *keyRow = new QHBoxLayout();
-		auto *keyLabel = new QLabel(TR("Hotkeys", "Key:"), this);
-		keyLabel->setStyleSheet("font-weight: bold;");
-		keyRow->addWidget(keyLabel);
-		capture_ = new KeyCapture(this);
-		capture_->setObjectName("keyCapture");
-		capture_->onChanged = [this]() { UpdateState(); };
-		keyRow->addWidget(capture_);
-		auto *clear = new QPushButton(TR("Hotkeys", "No key"), this);
-		clear->setAutoDefault(false);
-		connect(clear, &QPushButton::clicked, this, [this]() { capture_->SetKey({}); });
-		keyRow->addWidget(clear);
-		keyRow->addStretch(1);
-		root->addLayout(keyRow);
-		conflict_ = new QLabel(this);
-		conflict_->setObjectName("settingsWarn");
-		conflict_->setWordWrap(true);
-		root->addWidget(conflict_);
-
-		/* categories on the left, functions on the right */
+		root->setContentsMargins(0, 0, 0, 0);
 		auto *split = new QSplitter(Qt::Horizontal, this);
 		categories_ = new QListWidget(split);
 		categories_->setObjectName("hkCategories");
@@ -364,53 +342,38 @@ public:
 		params_->setRowWrapPolicy(QFormLayout::WrapLongRows);
 		root->addWidget(paramsHost_);
 
-		auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-		ok_ = bb->button(QDialogButtonBox::Ok);
-		ok_->setText(TR("Settings", "OK"));
-		bb->button(QDialogButtonBox::Cancel)->setText(TR("Settings", "Cancel"));
-		for (QAbstractButton *b : bb->buttons())
-			if (auto *pb = qobject_cast<QPushButton *>(b))
-				pb->setAutoDefault(false);
-		connect(bb, &QDialogButtonBox::accepted, this, &QDialog::accept);
-		connect(bb, &QDialogButtonBox::rejected, this, &QDialog::reject);
-		root->addWidget(bb);
-
 		connect(categories_, &QListWidget::currentRowChanged, this, [this]() { FillFunctions(); });
 		connect(search_, &QLineEdit::textChanged, this, [this]() { FillFunctions(); });
 		connect(functions_, &QListWidget::currentItemChanged, this, [this]() { BuildParams({}); });
-
 		categories_->setCurrentRow(0);
-		if (editing) {
-			capture_->SetKey(editing->key);
-			std::string name;
-			myobs::CommandArgs args;
-			myobs::CommandBus::Parse(editing->line.toStdString(), name, args);
-			Select(QString::fromStdString(name));
-			std::vector<std::string> values;
-			for (const myobs::CommandArg &a : args)
-				values.push_back(a.text);
-			BuildParams(values);
-		} else if (functions_->count()) {
+		if (functions_->count() && !functions_->currentItem())
 			functions_->setCurrentRow(0);
-		}
-		UpdateState();
-		resize(820, 620);
 	}
 
-	Binding Result() const { return {capture_->Key(), Line()}; }
-	/* the key it takes away from another binding (empty: none) */
-	bool Replaces(const QKeySequence &k) const { return !k.isEmpty() && k == capture_->Key() && k != original_; }
+	std::function<void()> onChanged;
 
-	/* tests and demo: choose a function and a key without the mouse */
-	void Choose(const QString &command, const QKeySequence &key, const std::vector<std::string> &values = {})
+	/* the function and its parameter values ("program", {"3"}); valueParam: the control's parameter */
+	void Choose(const QString &command, const std::vector<std::string> &values = {}, int valueParam = -1)
 	{
 		Select(command);
-		if (Current() != command) { /* not in the category shown: all */
+		if (Current() != command) { /* not in the category shown (or hidden by the search): all */
+			search_->clear();
 			categories_->setCurrentRow(0);
 			Select(command);
 		}
+		valueParam_ = valueParam;
 		BuildParams(values);
-		capture_->SetKey(key);
+	}
+	/* from a command line ("volume 3 -6") */
+	void ChooseLine(const QString &line, int valueParam = -1)
+	{
+		std::string name;
+		myobs::CommandArgs args;
+		myobs::CommandBus::Parse(line.toStdString(), name, args);
+		std::vector<std::string> values;
+		for (const myobs::CommandArg &a : args)
+			values.push_back(a.text);
+		Choose(QString::fromStdString(name), values, valueParam);
 	}
 	void ShowCategory(const QString &id)
 	{
@@ -418,18 +381,67 @@ public:
 			if (categories_->item(i)->data(Qt::UserRole).toString() == id)
 				categories_->setCurrentRow(i);
 	}
-	void StartCapture() { capture_->setChecked(true); }
 
-private:
-	struct Field {
-		const myobs::CommandParam *param = nullptr;
-		std::function<std::string()> value;
-	};
+	/* MIDI faders / knobs: numeric parameters may take the control's value */
+	void SetValueMode(bool on)
+	{
+		if (valueMode_ == on)
+			return;
+		valueMode_ = on;
+		BuildParams(Values());
+	}
+	int ValueParam() const
+	{
+		for (size_t i = 0; i < fields_.size(); i++)
+			if (fields_[i].fromControl && fields_[i].fromControl->isChecked())
+				return (int)i;
+		return -1;
+	}
 
 	QString Current() const
 	{
 		QListWidgetItem *it = functions_->currentItem();
 		return it ? it->data(Qt::UserRole).toString() : QString();
+	}
+
+	QString Line() const
+	{
+		const QString name = Current();
+		if (name.isEmpty())
+			return {};
+		std::vector<std::string> values = Values();
+		/* an optional value left out before a given one: the parameter's suggested value */
+		for (size_t i = 0; i < values.size(); i++) {
+			bool later = false;
+			for (size_t j = i + 1; j < values.size(); j++)
+				later = later || !values[j].empty();
+			if (values[i].empty() && (later || (int)i == ValueParam()) && fields_[i].param)
+				values[i] = fields_[i].param->type == myobs::CommandParamType::OnOff ? "toggle"
+					    : !fields_[i].param->choices.empty() ? fields_[i].param->choices[0]
+										 : QString::number(fields_[i].param->def, 'g', 6).toStdString();
+		}
+		return QString::fromStdString(myobs::FormatCommandLine(name.toStdString(), values));
+	}
+
+private:
+	struct Field {
+		const myobs::CommandParam *param = nullptr;
+		std::function<std::string()> value;
+		QCheckBox *fromControl = nullptr; /* MIDI: the parameter takes the control's value */
+	};
+
+	std::vector<std::string> Values() const
+	{
+		std::vector<std::string> values;
+		for (const Field &f : fields_)
+			values.push_back(f.value ? f.value() : std::string());
+		return values;
+	}
+
+	void Changed()
+	{
+		if (onChanged)
+			onChanged();
 	}
 
 	void Select(const QString &command)
@@ -474,20 +486,33 @@ private:
 		const myobs::CommandDef *d = myobs::FindCommandDef(Current().toStdString());
 		description_->setText(d ? TR("Commands", d->title.c_str()) : QString());
 		if (!d) {
-			UpdateState();
+			Changed();
 			return;
 		}
+		int want = valueParam_;
+		if (valueMode_ && want < 0) /* a fader: the first numeric parameter by default */
+			for (size_t i = 0; i < d->params.size() && want < 0; i++)
+				if (Numeric(d->params[i]))
+					want = (int)i;
 		for (size_t i = 0; i < d->params.size(); i++) {
 			const myobs::CommandParam &p = d->params[i];
 			const std::string given = i < values.size() ? values[i] : std::string();
-			fields_.push_back(MakeField(p, given));
+			fields_.push_back(MakeField(p, given, (int)i == want));
 		}
+		valueParam_ = -1;
 		if (d->params.empty())
 			params_->addRow(new QLabel(TR("Hotkeys", "No parameters."), paramsHost_));
-		UpdateState();
+		Changed();
 	}
 
-	Field MakeField(const myobs::CommandParam &p, const std::string &given)
+	static bool Numeric(const myobs::CommandParam &p)
+	{
+		using T = myobs::CommandParamType;
+		return p.type == T::Ms || p.type == T::Seconds || p.type == T::Db || p.type == T::Number || p.type == T::Channel ||
+		       p.type == T::Screen;
+	}
+
+	Field MakeField(const myobs::CommandParam &p, const std::string &given, bool fromControl)
 	{
 		using T = myobs::CommandParamType;
 		Field f;
@@ -505,7 +530,7 @@ private:
 			const int count = std::max<int>(9, (int)names.size());
 			for (int n = 1; n <= count; n++)
 				c->addItem(n <= names.size() ? QString("%1 · %2").arg(n).arg(names[n - 1]) : TR("Hotkeys", "Input %1").arg(n), QString::number(n));
-			const int at = g.isEmpty() ? (p.optional ? 0 : 0) : c->findData(g);
+			const int at = g.isEmpty() ? 0 : c->findData(g);
 			if (at >= 0)
 				c->setCurrentIndex(at);
 			else
@@ -602,7 +627,31 @@ private:
 				connect(use, &QCheckBox::toggled, s, &QWidget::setEnabled);
 			}
 			h->addWidget(s, 1);
-			f.value = [s, use, whole]() {
+			if (valueMode_) {
+				/* MIDI: this parameter follows the fader / knob (one of them) */
+				auto *ctl = new QCheckBox(TR("Midi", "from the control"), row);
+				ctl->setObjectName("fromControl");
+				ctl->setToolTip(TR("Midi", "The fader or knob of the controller sets this value"));
+				ctl->setChecked(fromControl);
+				s->setEnabled(!fromControl && (!use || use->isChecked()));
+				if (use)
+					use->setEnabled(!fromControl);
+				connect(ctl, &QCheckBox::toggled, this, [this, ctl, s, use](bool on) {
+					if (on)
+						for (Field &o : fields_)
+							if (o.fromControl && o.fromControl != ctl)
+								o.fromControl->setChecked(false);
+					s->setEnabled(!on && (!use || use->isChecked()));
+					if (use)
+						use->setEnabled(!on);
+					Changed();
+				});
+				h->addWidget(ctl);
+				f.fromControl = ctl;
+			}
+			f.value = [s, use, whole, cb = f.fromControl]() {
+				if (cb && cb->isChecked())
+					return std::string(); /* filled when the control moves */
 				if (use && !use->isChecked())
 					return std::string();
 				return whole ? std::to_string((long long)std::llround(s->value())) : QString::number(s->value(), 'g', 6).toStdString();
@@ -614,28 +663,91 @@ private:
 		return f;
 	}
 
-	QString Line() const
+	QListWidget *categories_ = nullptr, *functions_ = nullptr;
+	QLineEdit *search_ = nullptr;
+	QLabel *description_ = nullptr;
+	QWidget *paramsHost_ = nullptr;
+	QFormLayout *params_ = nullptr;
+	std::vector<Field> fields_;
+	bool valueMode_ = false;
+	int valueParam_ = -1;
+};
+
+/* ---- the «add / edit» dialog: key, category, function, parameters ---- */
+
+class BindingDialog : public QDialog {
+public:
+	BindingDialog(QWidget *parent, const std::vector<Binding> &all, const Binding *editing)
+		: QDialog(parent), all_(all)
 	{
-		const QString name = Current();
-		if (name.isEmpty())
-			return {};
-		std::vector<std::string> values;
-		for (const Field &f : fields_)
-			values.push_back(f.value ? f.value() : std::string());
-		/* an optional value left out before a given one: the parameter's suggested value */
-		for (size_t i = 0; i < values.size(); i++) {
-			bool later = false;
-			for (size_t j = i + 1; j < values.size(); j++)
-				later = later || !values[j].empty();
-			if (values[i].empty() && later && fields_[i].param)
-				values[i] = fields_[i].param->type == myobs::CommandParamType::OnOff ? "toggle"
-					    : QString::number(fields_[i].param->def, 'g', 6).toStdString();
+		setWindowTitle(editing ? TR("Hotkeys", "Edit hot key") : TR("Hotkeys", "Add hot key"));
+		setObjectName("settingsDialog");
+		if (parent)
+			setStyleSheet(parent->window()->styleSheet());
+		if (editing)
+			original_ = editing->key;
+		auto *root = new QVBoxLayout(this);
+
+		auto *keyRow = new QHBoxLayout();
+		auto *keyLabel = new QLabel(TR("Hotkeys", "Key:"), this);
+		keyLabel->setStyleSheet("font-weight: bold;");
+		keyRow->addWidget(keyLabel);
+		capture_ = new KeyCapture(this);
+		capture_->setObjectName("keyCapture");
+		capture_->onChanged = [this]() { UpdateState(); };
+		keyRow->addWidget(capture_);
+		auto *clear = new QPushButton(TR("Hotkeys", "No key"), this);
+		clear->setAutoDefault(false);
+		connect(clear, &QPushButton::clicked, this, [this]() { capture_->SetKey({}); });
+		keyRow->addWidget(clear);
+		keyRow->addStretch(1);
+		root->addLayout(keyRow);
+		conflict_ = new QLabel(this);
+		conflict_->setObjectName("settingsWarn");
+		conflict_->setWordWrap(true);
+		root->addWidget(conflict_);
+
+		picker_ = new FunctionPicker(this);
+		picker_->onChanged = [this]() { UpdateState(); };
+		root->addWidget(picker_, 1);
+
+		auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+		ok_ = bb->button(QDialogButtonBox::Ok);
+		ok_->setText(TR("Settings", "OK"));
+		bb->button(QDialogButtonBox::Cancel)->setText(TR("Settings", "Cancel"));
+		for (QAbstractButton *b : bb->buttons())
+			if (auto *pb = qobject_cast<QPushButton *>(b))
+				pb->setAutoDefault(false);
+		connect(bb, &QDialogButtonBox::accepted, this, &QDialog::accept);
+		connect(bb, &QDialogButtonBox::rejected, this, &QDialog::reject);
+		root->addWidget(bb);
+
+		if (editing) {
+			capture_->SetKey(editing->key);
+			picker_->ChooseLine(editing->line);
 		}
-		return QString::fromStdString(myobs::FormatCommandLine(name.toStdString(), values));
+		UpdateState();
+		resize(820, 620);
 	}
 
+	Binding Result() const { return {capture_->Key(), picker_->Line()}; }
+	/* the key it takes away from another binding (empty: none) */
+	bool Replaces(const QKeySequence &k) const { return !k.isEmpty() && k == capture_->Key() && k != original_; }
+
+	/* tests and demo: choose a function and a key without the mouse */
+	void Choose(const QString &command, const QKeySequence &key, const std::vector<std::string> &values = {})
+	{
+		picker_->Choose(command, values);
+		capture_->SetKey(key);
+	}
+	void ShowCategory(const QString &id) { picker_->ShowCategory(id); }
+	void StartCapture() { capture_->setChecked(true); }
+
+private:
 	void UpdateState()
 	{
+		if (!capture_ || !picker_ || !ok_)
+			return;
 		const QKeySequence k = capture_->Key();
 		QString clash;
 		if (!k.isEmpty() && k != original_)
@@ -644,38 +756,52 @@ private:
 					clash = Describe(b.line);
 		conflict_->setText(clash.isEmpty() ? QString() : TR("Hotkeys", "«%1» is already the key of «%2» — it will be given to this function (one function per key).").arg(KeyText(k), clash));
 		conflict_->setVisible(!clash.isEmpty());
-		ok_->setEnabled(!k.isEmpty() && !Current().isEmpty());
+		ok_->setEnabled(!k.isEmpty() && !picker_->Current().isEmpty());
 	}
 
 	std::vector<Binding> all_;
 	QKeySequence original_;
 	KeyCapture *capture_ = nullptr;
-	QLabel *conflict_ = nullptr, *description_ = nullptr;
-	QListWidget *categories_ = nullptr, *functions_ = nullptr;
-	QLineEdit *search_ = nullptr;
-	QWidget *paramsHost_ = nullptr;
-	QFormLayout *params_ = nullptr;
+	QLabel *conflict_ = nullptr;
+	FunctionPicker *picker_ = nullptr;
 	QPushButton *ok_ = nullptr;
-	std::vector<Field> fields_;
 };
 
-/* ---- Settings → Hotkeys: the table ---- */
+/* ---- Settings → Hotkeys: the table ----
+ *
+ * Keys and MIDI controls in one table (column «Key / MIDI»): the MIDI rows come from Settings → MIDI
+ * (midi_ui.hpp), which lends them through the hooks below; editing a MIDI row opens its MIDI dialog. */
+
+struct ExternalRow {
+	QString source;  /* «MIDI» */
+	QString control; /* «X-TOUCH MINI · ch 11 · CC 1» */
+	QString line;    /* the command line */
+	QString extra;   /* appended to the parameters («fader», «toggle») */
+};
 
 class HotkeysPage : public QWidget {
 public:
+	/* MIDI bindings (Settings → MIDI): rows, edit / remove / add by their index */
+	std::function<std::vector<ExternalRow>()> externalRows;
+	std::function<void(int)> onExternalEdit, onExternalRemove;
+	std::function<void()> onExternalAdd;
+	void RefreshExternal() { Fill(); }
+
 	explicit HotkeysPage(QWidget *parent) : QWidget(parent), list_(Load())
 	{
 		auto *v = new QVBoxLayout(this);
-		auto *note = new QLabel(TR("Hotkeys", "Any function of the program can have a key: «Add», choose the category and the function, its parameters, press the key. The keys work while the main window (or the multiview) is active and the cursor is not in a text field. Keys of the numeric keypad are separate keys («Num+1»)."), this);
+		auto *note = new QLabel(TR("Hotkeys", "Any function of the program can have a key: «Add», choose the category and the function, its parameters, press the key. The keys work while the main window (or the multiview) is active and the cursor is not in a text field. Keys of the numeric keypad are separate keys («Num+1»).") + "\n" +
+					    TR("Hotkeys", "The controls of MIDI controllers are in the same table («MIDI»): «Add MIDI…», or Settings → MIDI (devices, MIDI Learn, presets)."), this);
 		note->setWordWrap(true);
 		note->setObjectName("settingsNote");
 		v->addWidget(note);
-		table_ = new QTableWidget(0, 3, this);
+		table_ = new QTableWidget(0, 4, this);
 		table_->setObjectName("hkTable");
-		table_->setHorizontalHeaderLabels({TR("Hotkeys", "Key"), TR("Hotkeys", "Function"), TR("Hotkeys", "Parameters")});
+		table_->setHorizontalHeaderLabels({TR("Hotkeys", "Key / MIDI"), TR("Hotkeys", "Key"), TR("Hotkeys", "Function"), TR("Hotkeys", "Parameters")});
 		table_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-		table_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+		table_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
 		table_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+		table_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
 		table_->verticalHeader()->hide();
 		table_->setSelectionBehavior(QAbstractItemView::SelectRows);
 		table_->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -695,12 +821,18 @@ public:
 			return b;
 		};
 		connect(button(TR("Hotkeys", "Add…"), row1), &QPushButton::clicked, this, [this]() { Add(); });
+		connect(button(TR("Hotkeys", "Add MIDI…"), row1), &QPushButton::clicked, this, [this]() {
+			if (onExternalAdd)
+				onExternalAdd();
+		});
 		connect(button(TR("Hotkeys", "Edit…"), row1), &QPushButton::clicked, this, [this]() { Edit(table_->currentRow()); });
 		connect(button(TR("Hotkeys", "Remove"), row1), &QPushButton::clicked, this, [this]() {
 			const int r = table_->currentRow();
 			if (r >= 0 && r < (int)list_.size()) {
 				list_.erase(list_.begin() + r);
 				Fill();
+			} else if (r >= (int)list_.size() && onExternalRemove) {
+				onExternalRemove(r - (int)list_.size());
 			}
 		});
 		row1->addStretch(1);
@@ -752,18 +884,27 @@ private:
 		std::stable_sort(list_.begin(), list_.end(), [](const Binding &a, const Binding &b) {
 			return a.key.toString(QKeySequence::PortableText) < b.key.toString(QKeySequence::PortableText);
 		});
-		table_->setRowCount((int)list_.size());
-		for (int r = 0; r < (int)list_.size(); r++) {
+		const std::vector<ExternalRow> ext = externalRows ? externalRows() : std::vector<ExternalRow>();
+		table_->setRowCount((int)(list_.size() + ext.size()));
+		auto put = [this](int r, const QString &source, const QString &key, const QString &line, const QString &extra) {
 			QString fn, params;
-			Describe(list_[r].line, &fn, &params);
-			auto *k = new QTableWidgetItem(KeyText(list_[r].key));
-			k->setToolTip(list_[r].line);
+			Describe(line, &fn, &params);
+			if (!extra.isEmpty())
+				params = params.isEmpty() ? extra : params + "  ·  " + extra;
+			auto *src = new QTableWidgetItem(source);
+			auto *k = new QTableWidgetItem(key);
+			k->setToolTip(key + "\n" + line);
 			auto *f = new QTableWidgetItem(fn);
-			f->setToolTip(list_[r].line);
-			table_->setItem(r, 0, k);
-			table_->setItem(r, 1, f);
-			table_->setItem(r, 2, new QTableWidgetItem(params));
-		}
+			f->setToolTip(line);
+			table_->setItem(r, 0, src);
+			table_->setItem(r, 1, k);
+			table_->setItem(r, 2, f);
+			table_->setItem(r, 3, new QTableWidgetItem(params));
+		};
+		for (int r = 0; r < (int)list_.size(); r++)
+			put(r, TR("Hotkeys", "Key"), KeyText(list_[r].key), list_[r].line, QString());
+		for (size_t i = 0; i < ext.size(); i++)
+			put((int)(list_.size() + i), ext[i].source, ext[i].control, ext[i].line, ext[i].extra);
 		table_->resizeRowsToContents();
 	}
 
@@ -788,6 +929,10 @@ private:
 
 	void Edit(int row)
 	{
+		if (row >= (int)list_.size() && onExternalEdit) {
+			onExternalEdit(row - (int)list_.size());
+			return;
+		}
 		if (row < 0 || row >= (int)list_.size())
 			return;
 		const Binding old = list_[row];

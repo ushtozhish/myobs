@@ -5975,4 +5975,465 @@ On air the clip continues from where it stands</source>
         <translation>Ұзақтығы, мс (0 — әдепкідей):</translation>
     </message>
 </context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>&lt;0–100&gt;</source>
+        <translation>&lt;0–100&gt;</translation>
+    </message>
+    <message>
+        <source>T-bar: manual transition by a fader (0 — Program, 100 — Preview on air; at the end the transition is done, the bar goes back the other way next time)</source>
+        <translation>T-bar: фейдермен қолмен ауысу (0 — Бағдарлама, 100 — Превью эфирде; соңында ауысу аяқталады, келесі жолы тұтқа кері жүреді)</translation>
+    </message>
+    <message>
+        <source>T-bar position</source>
+        <translation>T-bar орны</translation>
+    </message>
+    <message>
+        <source>position, %</source>
+        <translation>орны, %</translation>
+    </message>
+    <message>
+        <source>MIDI Learn: click a button or move a fader in MyOBS, then press or move the control on the MIDI controller</source>
+        <translation>MIDI Learn: MyOBS-та батырманы басыңыз немесе фейдерді жылжытыңыз, содан кейін MIDI-контроллердегі реттегішті басыңыз не жылжытыңыз</translation>
+    </message>
+    <message>
+        <source>MIDI Learn</source>
+        <translation>MIDI Learn (үйрету)</translation>
+    </message>
+    <message>
+        <source>MIDI monitor: a window with every incoming MIDI message (for setting up a controller)</source>
+        <translation>MIDI-монитор: барлық кіріс MIDI-хабарламалары бар терезе (контроллерді баптау үшін)</translation>
+    </message>
+    <message>
+        <source>MIDI monitor</source>
+        <translation>MIDI-монитор</translation>
+    </message>
+</context>
+<context>
+    <name>Hotkeys</name>
+    <message>
+        <source>The controls of MIDI controllers are in the same table («MIDI»): «Add MIDI…», or Settings → MIDI (devices, MIDI Learn, presets).</source>
+        <translation>MIDI-контроллерлердің реттегіштері осы кестеде («MIDI»): «MIDI қосу…» немесе Баптаулар → MIDI (құрылғылар, MIDI Learn, пресеттер).</translation>
+    </message>
+    <message>
+        <source>Key / MIDI</source>
+        <translation>Перне / MIDI</translation>
+    </message>
+    <message>
+        <source>Add MIDI…</source>
+        <translation>MIDI қосу…</translation>
+    </message>
+</context>
+<context>
+    <name>Settings</name>
+    <message>
+        <source>MIDI controllers…</source>
+        <translation>MIDI-контроллерлер…</translation>
+    </message>
+</context>
+<context>
+    <name>Transitions</name>
+    <message>
+        <source>T-bar: drag it to the other end — Preview comes on air (a FADE by hand, you set the speed); back to where it was — cancelled. A MIDI fader can be the T-bar (Settings → MIDI).</source>
+        <translation>T-bar: екінші шетіне дейін тартыңыз — Превью эфирге шығады (қолмен FADE, жылдамдықты өзіңіз бересіз); орнына қайтарсаңыз — бас тарту. T-bar MIDI-контроллер фейдері бола алады (Баптаулар → MIDI).</translation>
+    </message>
+</context>
+<context>
+    <name>Midi</name>
+    <message>
+        <source>from the control</source>
+        <translation>реттегіштен</translation>
+    </message>
+    <message>
+        <source>The fader or knob of the controller sets this value</source>
+        <translation>Бұл мәнді контроллердің фейдері не тұтқасы береді</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>Нота</translation>
+    </message>
+    <message>
+        <source>Pitch bend (14 bit)</source>
+        <translation>Pitch bend (14 бит)</translation>
+    </message>
+    <message>
+        <source>Program change</source>
+        <translation>Program change</translation>
+    </message>
+    <message>
+        <source>Note %1 (%2)</source>
+        <translation>Нота %1 (%2)</translation>
+    </message>
+    <message>
+        <source>Pitch bend</source>
+        <translation>Pitch bend</translation>
+    </message>
+    <message>
+        <source>Program %1</source>
+        <translation>Program %1</translation>
+    </message>
+    <message>
+        <source>any</source>
+        <translation>кез келген</translation>
+    </message>
+    <message>
+        <source>on, velocity %1</source>
+        <translation>басылды, күші %1</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>өшік</translation>
+    </message>
+    <message>
+        <source>ch %1</source>
+        <translation>арна %1</translation>
+    </message>
+    <message>
+        <source>Trigger (on press)</source>
+        <translation>Іске қосу (басқанда)</translation>
+    </message>
+    <message>
+        <source>Toggle (on / off)</source>
+        <translation>Ауыстырғыш (қосу / өшіру)</translation>
+    </message>
+    <message>
+        <source>Momentary (on while held)</source>
+        <translation>Басулы тұрғанда (ұстап тұрғанда қосулы)</translation>
+    </message>
+    <message>
+        <source>Absolute</source>
+        <translation>Абсолютті</translation>
+    </message>
+    <message>
+        <source>Soft takeover (no jumps)</source>
+        <translation>Жұмсақ іліп алу (секірусіз)</translation>
+    </message>
+    <message>
+        <source>Relative encoder: two&apos;s complement</source>
+        <translation>Салыстырмалы энкодер: қосымша код</translation>
+    </message>
+    <message>
+        <source>Relative encoder: binary offset</source>
+        <translation>Салыстырмалы энкодер: 64 ығысу</translation>
+    </message>
+    <message>
+        <source>Relative encoder: sign-magnitude</source>
+        <translation>Салыстырмалы энкодер: таңба мен шама</translation>
+    </message>
+    <message>
+        <source>Standard mode (not MC), layer A on channel 11. Knobs: faders of inputs 1–8 (the LED rings show the level), knob push: sound on / off, upper buttons: Preview 1–8, lower buttons: Program 1–8 (LEDs: tally), fader: T-bar. Layer B: knobs — gain of inputs 1–8, fader — Master.</source>
+        <translation>Standard режимі (MC емес), A қабаты 11-арнада. Тұтқалар: 1–8 кірістің фейдерлері (жарық сақиналары деңгейді көрсетеді), тұтқаны басу: дыбыс қосу / өшіру, жоғарғы батырмалар: Превью 1–8, төменгі батырмалар: Бағдарлама 1–8 (шамдар: tally), фейдер: T-bar. B қабаты: тұтқалар — 1–8 кірістің күшейтуі, фейдер — Мастер.</translation>
+    </message>
+    <message>
+        <source>CC mode, channel 1. Faders: inputs 1–8 (soft takeover), knobs: gain, S: Preview, M: sound on / off, R: Program, ▶ FADE, ■ CUT, ● recording, cycle: MERGE. For the LEDs set «LED Mode: External» in KORG KONTROL Editor.</source>
+        <translation>CC режимі, 1-арна. Фейдерлер: 1–8 кірістер (жұмсақ іліп алу), тұтқалар: күшейту, S: Превью, M: дыбыс қосу / өшіру, R: Бағдарлама, ▶ FADE, ■ CUT, ● жазба, cycle: MERGE. Шамдар жануы үшін KORG KONTROL Editor-да «LED Mode: External» қойыңыз.</translation>
+    </message>
+    <message>
+        <source>Channel 1. Faders: inputs 1–8, master fader: Master, upper knobs: gain, middle knobs: balance, MUTE: sound on / off, REC ARM: Program (LED = on air), SHIFT+MUTE (solo): Preview, BANK ◀ / ▶: CUT / FADE, SOLO: solo off.</source>
+        <translation>1-арна. Фейдерлер: 1–8 кірістер, мастер-фейдер: Мастер, жоғарғы тұтқалар: күшейту, ортаңғы тұтқалар: баланс, MUTE: дыбыс қосу / өшіру, REC ARM: Бағдарлама (шам = эфирде), SHIFT+MUTE (solo): Превью, BANK ◀ / ▶: CUT / FADE, SOLO: солоны алу.</translation>
+    </message>
+    <message>
+        <source>Faders 1–8: inputs 1–8, fader 9: Master. Pads, bottom row: Program 1–8 (red on air, green in Preview), second row: Preview 1–8 (green), third row: sound on / off (yellow), fourth row: overlays 1–4, solo 1–4. Track buttons: automix 1–8, scene buttons: CUT, FADE, MERGE, Stinger 1, Stinger 2, recording, stream, all screens off.</source>
+        <translation>1–8 фейдерлер: 1–8 кірістер, 9-фейдер: Мастер. Пэдтер, төменгі қатар: Бағдарлама 1–8 (қызыл — эфирде, жасыл — Превьюде), екінші қатар: Превью 1–8 (жасыл), үшінші қатар: дыбыс қосу / өшіру (сары), төртінші қатар: оверлейлер 1–4, соло 1–4. Трек батырмалары: автомикс 1–8, сахна батырмалары: CUT, FADE, MERGE, Стингер 1, Стингер 2, жазба, стрим, барлық экрандарды өшіру.</translation>
+    </message>
+    <message>
+        <source>A fader in MyOBS needs a fader or a knob on the controller: move one.</source>
+        <translation>MyOBS фейдеріне контроллердің фейдері не тұтқасы керек: соны жылжытыңыз.</translation>
+    </message>
+    <message>
+        <source>Learned: %1 · %2 → %3</source>
+        <translation>Есте сақталды: %1 · %2 → %3</translation>
+    </message>
+    <message>
+        <source>any device</source>
+        <translation>кез келген құрылғы</translation>
+    </message>
+    <message>
+        <source>%1 ← the control</source>
+        <translation>%1 ← реттегіш</translation>
+    </message>
+    <message>
+        <source>Edit MIDI control</source>
+        <translation>MIDI-реттегішті өзгерту</translation>
+    </message>
+    <message>
+        <source>Add MIDI control</source>
+        <translation>MIDI-реттегіш қосу</translation>
+    </message>
+    <message>
+        <source>Control on the controller</source>
+        <translation>Контроллердегі реттегіш</translation>
+    </message>
+    <message>
+        <source>Learn: move the control</source>
+        <translation>Learn: реттегішті жылжытыңыз</translation>
+    </message>
+    <message>
+        <source>Press, then press the button or move the fader / knob on the controller</source>
+        <translation>Басыңыз, содан кейін контроллердегі батырманы басыңыз не фейдерді / тұтқаны жылжытыңыз</translation>
+    </message>
+    <message>
+        <source>Device:</source>
+        <translation>Құрылғы:</translation>
+    </message>
+    <message>
+        <source>Channel:</source>
+        <translation>Арна:</translation>
+    </message>
+    <message>
+        <source>No.:</source>
+        <translation>№:</translation>
+    </message>
+    <message>
+        <source>How it acts</source>
+        <translation>Қалай әрекет етеді</translation>
+    </message>
+    <message>
+        <source>Mode:</source>
+        <translation>Режим:</translation>
+    </message>
+    <message>
+        <source>console fader travel (0 dB at 3/4)</source>
+        <translation>пульт фейдерінің жүрісі (0 дБ 3/4-те)</translation>
+    </message>
+    <message>
+        <source>from</source>
+        <translation>бастап</translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation>дейін</translation>
+    </message>
+    <message>
+        <source>Value range:</source>
+        <translation>Мәндер ауқымы:</translation>
+    </message>
+    <message>
+        <source>Relative encoders: steps of 1/127 per tick (clip jog: frames per tick)</source>
+        <translation>Салыстырмалы энкодерлер: бір шыртқа 1/127 қадам (клипті айналдыру: бір шыртқа кадрлар)</translation>
+    </message>
+    <message>
+        <source>Encoder speed:</source>
+        <translation>Энкодер жылдамдығы:</translation>
+    </message>
+    <message>
+        <source>Send the state back to the controller (LEDs: tally, on / off; motor faders, LED rings)</source>
+        <translation>Күйді контроллерге кері жіберу (шамдар: tally, қосу / өшіру; моторлы фейдерлер, жарық сақиналары)</translation>
+    </message>
+    <message>
+        <source>on:</source>
+        <translation>қосулы:</translation>
+    </message>
+    <message>
+        <source>off:</source>
+        <translation>өшік:</translation>
+    </message>
+    <message>
+        <source>in Preview:</source>
+        <translation>Превьюде:</translation>
+    </message>
+    <message>
+        <source>LED values:</source>
+        <translation>Шам мәндері:</translation>
+    </message>
+    <message>
+        <source>as the control</source>
+        <translation>реттегіштікіндей</translation>
+    </message>
+    <message>
+        <source>channel</source>
+        <translation>арна</translation>
+    </message>
+    <message>
+        <source>note / CC</source>
+        <translation>нота / CC</translation>
+    </message>
+    <message>
+        <source>Feedback to:</source>
+        <translation>Кері байланыс:</translation>
+    </message>
+    <message>
+        <source>Move the control now…</source>
+        <translation>Реттегішті жылжытыңыз…</translation>
+    </message>
+    <message>
+        <source>MIDI monitor — MyOBS</source>
+        <translation>MIDI-монитор — MyOBS</translation>
+    </message>
+    <message>
+        <source>Every message from the MIDI controllers (clock and active sensing are not shown) and the functions it ran. Use it to set up a controller.</source>
+        <translation>MIDI-контроллерлерден келген барлық хабарламалар (clock пен active sensing көрсетілмейді) және олар іске қосқан функциялар. Контроллерді баптау үшін.</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Үзіліс</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Тазалау</translation>
+    </message>
+    <message>
+        <source>MIDI Learn</source>
+        <translation>MIDI Learn (үйрету)</translation>
+    </message>
+    <message>
+        <source>1. Click a button or move a fader in MyOBS (a tile, CUT, a mixer fader, the T-bar…) — or choose a function.
+2. Press the button or move the fader / knob on the MIDI controller.
+The order does not matter. Then the next one; «Done» when finished.</source>
+        <translation>1. MyOBS-та батырманы басыңыз немесе фейдерді жылжытыңыз (плитка, CUT, микшер фейдері, T-bar…) — не функцияны таңдаңыз.
+2. MIDI-контроллердегі батырманы басыңыз не фейдерді / тұтқаны жылжытыңыз.
+Реті маңызды емес. Содан кейін келесісі; соңында — «Дайын».</translation>
+    </message>
+    <message>
+        <source>Choose a function…</source>
+        <translation>Функцияны таңдау…</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Дайын</translation>
+    </message>
+    <message>
+        <source>✔ Function: %1</source>
+        <translation>✔ Функция: %1</translation>
+    </message>
+    <message>
+        <source> (fader)</source>
+        <translation> (фейдер)</translation>
+    </message>
+    <message>
+        <source>… Function: waiting for a click or a fader in MyOBS</source>
+        <translation>… Функция: MyOBS-тағы басуды не фейдерді күтеміз</translation>
+    </message>
+    <message>
+        <source>✔ Control: %1 · %2</source>
+        <translation>✔ Реттегіш: %1 · %2</translation>
+    </message>
+    <message>
+        <source>… Control: waiting for the MIDI controller</source>
+        <translation>… Реттегіш: MIDI-контроллерді күтеміз</translation>
+    </message>
+    <message>
+        <source>Choose a function</source>
+        <translation>Функцияны таңдау</translation>
+    </message>
+    <message>
+        <source>for a fader or a knob (a value comes from the control)</source>
+        <translation>фейдер не тұтқа үшін (мән реттегіштен келеді)</translation>
+    </message>
+    <message>
+        <source>Any MIDI controller can run the show: buttons — any function (switching, sound on / off, overlays, recording…), faders and knobs — input and bus faders, headphones, the T-bar, gain, balance, clip jog. Controllers plugged in while the program runs work at once. LEDs and motor faders show the state.</source>
+        <translation>Кез келген MIDI-контроллер эфирді жүргізе алады: батырмалар — кез келген функция (ауыстыру, дыбыс қосу / өшіру, оверлейлер, жазба…), фейдерлер мен тұтқалар — кірістер мен шиналар фейдерлері, құлаққап, T-bar, күшейту, баланс, клипті айналдыру. Жұмыс кезінде қосылған контроллер бірден істейді. Шамдар мен моторлы фейдерлер күйді көрсетеді.</translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation>Құрылғылар</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>Құрылғы</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <source>Feedback (LEDs, motors)</source>
+        <translation>Кері байланыс (шамдар, моторлар)</translation>
+    </message>
+    <message>
+        <source>No MIDI devices. Plug a controller in — it appears here by itself.</source>
+        <translation>MIDI-құрылғылар жоқ. Контроллерді қосыңыз — ол мұнда өзі пайда болады.</translation>
+    </message>
+    <message>
+        <source>Control</source>
+        <translation>Реттегіш</translation>
+    </message>
+    <message>
+        <source>Feedback</source>
+        <translation>Кері байл.</translation>
+    </message>
+    <message>
+        <source>MIDI Learn…</source>
+        <translation>MIDI Learn…</translation>
+    </message>
+    <message>
+        <source>Click a button or move a fader in MyOBS, then the control on the controller</source>
+        <translation>MyOBS-та батырманы басыңыз не фейдерді жылжытыңыз, содан кейін контроллердегі реттегішті</translation>
+    </message>
+    <message>
+        <source>Monitor…</source>
+        <translation>Монитор…</translation>
+    </message>
+    <message>
+        <source>Preset for a controller…</source>
+        <translation>Контроллерге арналған пресет…</translation>
+    </message>
+    <message>
+        <source>Export the MIDI mapping</source>
+        <translation>MIDI-орналасуды экспорттау</translation>
+    </message>
+    <message>
+        <source>MIDI mapping (*.json)</source>
+        <translation>MIDI-орналасу (*.json)</translation>
+    </message>
+    <message>
+        <source>Import a MIDI mapping</source>
+        <translation>MIDI-орналасуды импорттау</translation>
+    </message>
+    <message>
+        <source>This is not a MyOBS MIDI mapping file.</source>
+        <translation>Бұл MyOBS MIDI-орналасу файлы емес.</translation>
+    </message>
+    <message>
+        <source>Remove all</source>
+        <translation>Барлығын жою</translation>
+    </message>
+    <message>
+        <source>Remove every MIDI binding?</source>
+        <translation>Барлық MIDI-байланыстарды жою керек пе?</translation>
+    </message>
+    <message>
+        <source>Keep the mapping in the project too (a project with its own mapping uses it; otherwise the mapping of this computer)</source>
+        <translation>Орналасуды жобада да сақтау (өз орналасуы бар жоба соны қолданады; әйтпесе — осы компьютердің орналасуы)</translation>
+    </message>
+    <message>
+        <source>yes</source>
+        <translation>иә</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>жоқ</translation>
+    </message>
+    <message>
+        <source>Off: MyOBS does not use this device</source>
+        <translation>Өшік: MyOBS бұл құрылғыны қолданбайды</translation>
+    </message>
+    <message>
+        <source>connected</source>
+        <translation>қосылған</translation>
+    </message>
+    <message>
+        <source>busy (another program?)</source>
+        <translation>бос емес (басқа бағдарлама?)</translation>
+    </message>
+    <message>
+        <source>— (no MIDI out)</source>
+        <translation>— (MIDI-шығыс жоқ)</translation>
+    </message>
+    <message>
+        <source>%1
+
+Device: %2.
+Add these bindings (a control already bound gets the preset&apos;s function)?</source>
+        <translation>%1
+
+Құрылғы: %2.
+Осы байланыстарды қосу керек пе (бұрын тағайындалған реттегіш пресет функциясын алады)?</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Қосу</translation>
+    </message>
+</context>
 </TS>

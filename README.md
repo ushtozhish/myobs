@@ -100,6 +100,10 @@ Each input is in one tab or in none.
 - **MERGE** — a dissolve with motion: the outgoing picture zooms and moves away, the new one comes out
   of the zoom, the bright parts of the new picture show first (like Merge in vMix). The duration is in
   the field next to the button. Runs frame by frame, like FADE.
+- **T-bar** (the slider after the stinger buttons) — a FADE by hand, like the vMix T-bar: drag it to
+  the other end and Preview comes on air at your speed; back to where it was — the transition is
+  cancelled. At the end the bar stays there, the next transition goes back the other way. A MIDI fader
+  can be the T-bar (see «MIDI controllers»); command `tbar <0–100>`.
 - **Stinger 1 / Stinger 2** — a transition with a video with transparency over the change of picture. The
   change (CUT under the stinger) happens exactly at the «cut point» — in milliseconds from the start of the
   video, frame-accurate. Settings: right click on the stinger button or **⚙** next to it: file, cut point,
@@ -313,6 +317,40 @@ Default keys:
 | 1 … 9 | Input 1…9 to Preview |
 | Ctrl+1 … Ctrl+9 | Input 1…9 to air (its own or the default transition) |
 | Ctrl+S | Save the project |
+
+## MIDI controllers
+
+Any MIDI controller can run the show: **File → MIDI controllers…** (Settings → MIDI).
+
+- **Devices**: every MIDI input of Windows with an activity LED (green while it sends). A controller
+  plugged in while the program runs works at once; pulled out and plugged in again — it is opened
+  again. Several controllers at once. A device can be switched off with its check box. «busy» —
+  another program holds it (without Windows MIDI Services only one program can open a port).
+- **Bindings**: control (device or «any device», CC / Note / Pitch bend 14-bit / Program change,
+  channel, number) → any function of the command catalogue with its parameters (the same list as
+  hotkeys). Buttons: **trigger** (on press), **toggle** (on / off — the program's state is used),
+  **momentary** (on while held). Faders and knobs put their value into a parameter of the function:
+  input fader (`volume`), bus fader (`bus`), headphones (`headphones/volume`), **T-bar** (`tbar`),
+  gain (`gain`, −24…+24 dB), balance (`balance`), clip jog (`clip/step`). Fader modes: **absolute**,
+  **soft takeover** (the control acts only after it passes the program's value — no jumps),
+  **relative encoders** (two's complement / binary offset / sign-magnitude). Volume faders go along
+  the console travel (0 dB at 3/4).
+- **MIDI Learn**: «MIDI Learn…», then click a button or move a fader in MyOBS (a tile, CUT, a mixer
+  fader, the T-bar…) and press / move the control on the controller (any order). Or in the binding
+  dialog: «Learn: move the control».
+- **Feedback** (per binding): LEDs show tally (Program / Preview of the bound input, with their own
+  values or colours), the on / off state (Звук, Автомикс, solo, overlay on air, recording, stream);
+  motor faders and LED rings follow the value — also when the mouse, a trigger or another control
+  moved it.
+- **Presets**: Behringer X-Touch Mini (standard mode), Korg nanoKONTROL2 (for its LEDs set «LED Mode:
+  External» in KORG KONTROL Editor), Akai MIDImix, Akai APC mini mk2 — faders → inputs 1–8, buttons →
+  sound on / off, Preview / Program, CUT / FADE; everything editable.
+- **Export / import** as JSON. The mapping is kept on this computer; «Keep the mapping in the project
+  too» puts it into the project as well (a project with its own mapping uses it).
+- **Monitor** (`midi/monitor`): every incoming message and what it ran — for setting up. MIDI clock
+  and active sensing are ignored.
+- The MIDI bindings are also rows of the hotkeys table (column «Key / MIDI»).
+- Commands: `midi/learn`, `midi/monitor`, `tbar <0–100>` (also over OSC).
 
 ## Network control (OSC)
 

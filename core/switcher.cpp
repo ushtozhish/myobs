@@ -771,6 +771,77 @@ void Switcher::Merge(uint32_t ms)
 	queue_.push_back({Request::Kind::Merge, -1, ms});
 }
 
+void Switcher::SetTBar(float pos)
+{
+	tbarWant_ = pos < 0.0f ? 0.0f : pos > 1.0f ? 1.0f : pos;
+}
+
+/* engine thread, mutex held: the manual transition is done (B on air) */
+void Switcher::ManualFinish(bool byBar)
+{
+	const int target = fadeTarget_;
+	manual_ = false;
+	if (byBar) {
+		mix_->FinishFade();
+		transitioning_ = false;
+		fadeLevel_ = 0.0f;
+		const int old = program_;
+		program_ = target;
+		preview_ = old;
+		fadeTarget_ = -1;
+		tbarRest_ = tbarPos_.load() >= 0.5f ? 1.0f : 0.0f;
+	}
+	if (target >= 0 && target < (int)sources_.size() && !manualSoundIn_)
+		bus_->SetPicture(sources_[target], nullptr, cutRampMs_.load());
+	manualSoundIn_ = false;
+	FireTriggers(byBar ? preview_.load() : program_.load(), target);
+	if (byBar)
+		Emit(Event::Kind::FadeEnd);
+}
+
+/* engine thread, mutex held */
+void Switcher::TBarMove(float pos)
+{
+	tbarPos_ = pos;
+	const float level = std::fabs(pos - tbarRest_.load());
+	if (!manual_) {
+		if (transitioning_ || stActive_ || level < 0.01f)
+			return; /* an automatic transition runs, or the bar is at rest */
+		const int target = preview_;
+		if (target < 0 || target >= (int)scenes_.size() || program_ < 0 || target == program_)
+			return;
+		mix_->StartManual(obs_scene_get_source(scenes_[target]), MixTransition::Fade);
+		manual_ = true;
+		transitioning_ = true;
+		fadeTarget_ = target;
+		manualSoundIn_ = false;
+		Emit(Event::Kind::FadeStart);
+	}
+	if (level >= 0.99f) {
+		ManualFinish(true);
+		return;
+	}
+	if (level <= 0.005f) { /* back at rest: nothing changes */
+		mix_->CancelFade();
+		manual_ = false;
+		transitioning_ = false;
+		fadeLevel_ = 0.0f;
+		if (manualSoundIn_ && program_ >= 0 && program_ < (int)sources_.size())
+			bus_->SetPicture(sources_[program_], nullptr, 200);
+		manualSoundIn_ = false;
+		fadeTarget_ = -1;
+		Emit(Event::Kind::FadeEnd);
+		return;
+	}
+	mix_->SetLevel(level);
+	fadeLevel_ = level;
+	const bool in = level >= 0.5f;
+	if (in != manualSoundIn_ && fadeTarget_ >= 0 && program_ >= 0) {
+		manualSoundIn_ = in;
+		bus_->SetPicture(sources_[in ? fadeTarget_ : program_.load()], nullptr, 200);
+	}
+}
+
 void Switcher::Stinger(int slot)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -917,6 +988,28 @@ void Switcher::Tick()
 	if (stActive_) {
 		StingerTick();
 		return; /* the stinger takes its frames; requests wait (also the frame it ends on) */
+	}
+	{
+		const float want = tbarWant_.exchange(-1.0f);
+		if (want >= 0.0f)
+			TBarMove(want);
+	}
+	if (manual_) {
+		/* a switching request finishes the manual transition; Preview waits for it */
+		if (queue_.empty() || queue_.front().kind == Request::Kind::Preview)
+			return;
+		const Request r = queue_.front();
+		queue_.pop_front();
+		uint32_t frames = 1;
+		if (r.kind == Request::Kind::Fade || r.kind == Request::Kind::Merge) {
+			obs_video_info ovi = {};
+			if (obs_get_video_info(&ovi) && ovi.fps_den)
+				frames = std::max<uint32_t>(1, (uint32_t)((uint64_t)r.ms * ovi.fps_num * (1.0f - fadeLevel_.load()) /
+									    (1000ull * ovi.fps_den)));
+		}
+		mix_->SetRemaining(frames);
+		ManualFinish(false); /* the automatic end below takes it over */
+		return;
 	}
 	if (transitioning_) {
 		const bool done = mix_->Advance();

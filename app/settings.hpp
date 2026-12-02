@@ -17,6 +17,7 @@
 
 #include "appconfig.hpp"
 #include "hotkeys.hpp"
+#include "midi_ui.hpp"
 #include "control.hpp"
 #include "recorder.hpp"
 #include "streams.hpp"
@@ -294,6 +295,7 @@ public:
 		tabs_->addTab(Page(streamPage_, this), TR("Settings", "Stream"));
 		tabs_->addTab(Page(AudioPage(), this), TR("Settings", "Sound"));
 		tabs_->addTab(Page(HotkeysPage(), this), TR("Settings", "Hotkeys"));
+		tabs_->addTab(Page(MidiPage(), this), "MIDI");
 		control_ = new control::ControlPage(this);
 		controlTab_ = tabs_->addTab(Page(control_, this), TR("Settings", "Control"));
 		interfaceTab_ = tabs_->addTab(Page(InterfacePage(), this), TR("Settings", "Interface"));
@@ -344,7 +346,8 @@ public:
 	hotkeys::HotkeysPage *Hotkeys() const { return hotkeysPage_; }
 	void ShowControl() { tabs_->setCurrentIndex(controlTab_); } /* «Управление»: commands, OSC */
 	void ShowInterface() { tabs_->setCurrentIndex(interfaceTab_); } /* language */
-	enum Tab { TabVideo = 0, TabRecord = 1, TabStream = 2, TabAudio = 3, TabHotkeys = 4 };
+	enum Tab { TabVideo = 0, TabRecord = 1, TabStream = 2, TabAudio = 3, TabHotkeys = 4, TabMidi = 5 };
+	midiui::MidiPage *Midi() const { return midiPage_; }
 
 private:
 	/* ---- Проект / Видео ---- */
@@ -701,6 +704,26 @@ private:
 		return hotkeysPage_;
 	}
 
+	/* ---- MIDI: devices, bindings, Learn (midi_ui.hpp); its bindings are also rows of the hot keys table ---- */
+	QWidget *MidiPage()
+	{
+		midiPage_ = new midiui::MidiPage(this);
+		midiPage_->onLearn = [this]() { /* Learn works over the program: the settings close */
+			Save();
+			accept();
+			QTimer::singleShot(0, []() { myobs::Commands().Run("midi/learn"); });
+		};
+		if (hotkeysPage_) {
+			midiPage_->onChanged = [this]() { hotkeysPage_->RefreshExternal(); };
+			hotkeysPage_->externalRows = [this]() { return midiPage_->Rows(); };
+			hotkeysPage_->onExternalEdit = [this](int i) { midiPage_->Edit(i); };
+			hotkeysPage_->onExternalRemove = [this](int i) { midiPage_->Remove(i); };
+			hotkeysPage_->onExternalAdd = [this]() { midiPage_->Add(); };
+			hotkeysPage_->RefreshExternal();
+		}
+		return midiPage_;
+	}
+
 	/* ---- saving ---- */
 
 	bool NeedsRestart() const
@@ -777,6 +800,8 @@ private:
 
 		if (hotkeysPage_) /* one function per key: the page never holds two of one key */
 			hotkeysPage_->Store();
+		if (midiPage_)
+			midiPage_->Save();
 		control_->Save();
 		if (hooks_.hotkeysChanged)
 			hooks_.hotkeysChanged();
@@ -826,6 +851,7 @@ private:
 	QComboBox *language_ = nullptr;
 	int interfaceTab_ = -1;
 	hotkeys::HotkeysPage *hotkeysPage_ = nullptr;
+	midiui::MidiPage *midiPage_ = nullptr;
 	control::ControlPage *control_ = nullptr;
 	int controlTab_ = 0;
 };
@@ -900,6 +926,8 @@ public:
 		connect(recordSettings, &QAction::triggered, this, [this]() { openSettings_(SettingsDialog::TabRecord); });
 		QAction *keys = file->addAction(TR("Settings", "Hotkeys…"));
 		connect(keys, &QAction::triggered, this, [this]() { openSettings_(SettingsDialog::TabHotkeys); });
+		QAction *midi = file->addAction(TR("Settings", "MIDI controllers…"));
+		connect(midi, &QAction::triggered, this, [this]() { openSettings_(SettingsDialog::TabMidi); });
 		file->addSeparator();
 		QAction *quit = file->addAction(TR("Settings", "Exit"));
 		connect(quit, &QAction::triggered, this, [this]() {

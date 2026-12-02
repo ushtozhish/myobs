@@ -2,7 +2,9 @@
  * the OSC parser and a real UDP OSC server driving the command bus.
  * Exit code 0 = all passed. */
 
+#include "audiobus.hpp"
 #include "commands.hpp"
+#include "midi.hpp"
 #include "osc.hpp"
 #include "projectdata.hpp"
 #include "switcher.hpp"
@@ -12,7 +14,10 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <mutex>
+#include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -319,6 +324,8 @@ void TestOscServer()
 	Check(second.Start(port, nullptr), "osc server: the port is free again after Stop");
 }
 
+#include "midi-unit.hpp" /* MIDI control: parser, mapping, soft takeover, feedback, hot plug */
+
 } // namespace
 
 int main()
@@ -327,6 +334,7 @@ int main()
 	TestCommands();
 	TestOscParser();
 	TestOscServer();
+	midit::Run();
 	std::printf(g_failed ? "control tests: %d FAILED\n" : "control tests: all passed\n", g_failed);
 	return g_failed ? 1 : 0;
 }

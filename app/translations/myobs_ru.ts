@@ -5975,4 +5975,465 @@ On air the clip continues from where it stands</source>
         <translation>Длительность, мс (0 — как по умолчанию):</translation>
     </message>
 </context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>&lt;0–100&gt;</source>
+        <translation>&lt;0–100&gt;</translation>
+    </message>
+    <message>
+        <source>T-bar: manual transition by a fader (0 — Program, 100 — Preview on air; at the end the transition is done, the bar goes back the other way next time)</source>
+        <translation>T-bar: переход вручную фейдером (0 — Программа, 100 — Превью в эфире; в конце переход завершён, в следующий раз рычаг идёт обратно)</translation>
+    </message>
+    <message>
+        <source>T-bar position</source>
+        <translation>Положение T-bar</translation>
+    </message>
+    <message>
+        <source>position, %</source>
+        <translation>положение, %</translation>
+    </message>
+    <message>
+        <source>MIDI Learn: click a button or move a fader in MyOBS, then press or move the control on the MIDI controller</source>
+        <translation>MIDI Learn: нажмите кнопку или двиньте фейдер в MyOBS, затем нажмите или двиньте регулятор на MIDI-контроллере</translation>
+    </message>
+    <message>
+        <source>MIDI Learn</source>
+        <translation>MIDI Learn (обучение)</translation>
+    </message>
+    <message>
+        <source>MIDI monitor: a window with every incoming MIDI message (for setting up a controller)</source>
+        <translation>MIDI-монитор: окно со всеми входящими MIDI-сообщениями (для настройки контроллера)</translation>
+    </message>
+    <message>
+        <source>MIDI monitor</source>
+        <translation>MIDI-монитор</translation>
+    </message>
+</context>
+<context>
+    <name>Hotkeys</name>
+    <message>
+        <source>The controls of MIDI controllers are in the same table («MIDI»): «Add MIDI…», or Settings → MIDI (devices, MIDI Learn, presets).</source>
+        <translation>Регуляторы MIDI-контроллеров — в этой же таблице («MIDI»): «Добавить MIDI…» или Настройки → MIDI (устройства, MIDI Learn, пресеты).</translation>
+    </message>
+    <message>
+        <source>Key / MIDI</source>
+        <translation>Клавиша / MIDI</translation>
+    </message>
+    <message>
+        <source>Add MIDI…</source>
+        <translation>Добавить MIDI…</translation>
+    </message>
+</context>
+<context>
+    <name>Settings</name>
+    <message>
+        <source>MIDI controllers…</source>
+        <translation>MIDI-контроллеры…</translation>
+    </message>
+</context>
+<context>
+    <name>Transitions</name>
+    <message>
+        <source>T-bar: drag it to the other end — Preview comes on air (a FADE by hand, you set the speed); back to where it was — cancelled. A MIDI fader can be the T-bar (Settings → MIDI).</source>
+        <translation>T-bar: протяните до другого края — Превью выходит в эфир (FADE вручную, скорость задаёте вы); обратно на место — отмена. T-bar может быть фейдером MIDI-контроллера (Настройки → MIDI).</translation>
+    </message>
+</context>
+<context>
+    <name>Midi</name>
+    <message>
+        <source>from the control</source>
+        <translation>от регулятора</translation>
+    </message>
+    <message>
+        <source>The fader or knob of the controller sets this value</source>
+        <translation>Это значение задаёт фейдер или ручка контроллера</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>Нота</translation>
+    </message>
+    <message>
+        <source>Pitch bend (14 bit)</source>
+        <translation>Pitch bend (14 бит)</translation>
+    </message>
+    <message>
+        <source>Program change</source>
+        <translation>Program change</translation>
+    </message>
+    <message>
+        <source>Note %1 (%2)</source>
+        <translation>Нота %1 (%2)</translation>
+    </message>
+    <message>
+        <source>Pitch bend</source>
+        <translation>Pitch bend</translation>
+    </message>
+    <message>
+        <source>Program %1</source>
+        <translation>Program %1</translation>
+    </message>
+    <message>
+        <source>any</source>
+        <translation>любой</translation>
+    </message>
+    <message>
+        <source>on, velocity %1</source>
+        <translation>нажата, сила %1</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>выкл</translation>
+    </message>
+    <message>
+        <source>ch %1</source>
+        <translation>кан %1</translation>
+    </message>
+    <message>
+        <source>Trigger (on press)</source>
+        <translation>Запуск (по нажатию)</translation>
+    </message>
+    <message>
+        <source>Toggle (on / off)</source>
+        <translation>Переключатель (вкл / выкл)</translation>
+    </message>
+    <message>
+        <source>Momentary (on while held)</source>
+        <translation>Пока нажата (вкл, пока держите)</translation>
+    </message>
+    <message>
+        <source>Absolute</source>
+        <translation>Абсолютный</translation>
+    </message>
+    <message>
+        <source>Soft takeover (no jumps)</source>
+        <translation>Мягкий подхват (без скачков)</translation>
+    </message>
+    <message>
+        <source>Relative encoder: two&apos;s complement</source>
+        <translation>Относительный энкодер: дополнительный код</translation>
+    </message>
+    <message>
+        <source>Relative encoder: binary offset</source>
+        <translation>Относительный энкодер: смещение 64</translation>
+    </message>
+    <message>
+        <source>Relative encoder: sign-magnitude</source>
+        <translation>Относительный энкодер: знак и величина</translation>
+    </message>
+    <message>
+        <source>Standard mode (not MC), layer A on channel 11. Knobs: faders of inputs 1–8 (the LED rings show the level), knob push: sound on / off, upper buttons: Preview 1–8, lower buttons: Program 1–8 (LEDs: tally), fader: T-bar. Layer B: knobs — gain of inputs 1–8, fader — Master.</source>
+        <translation>Режим Standard (не MC), слой A на канале 11. Ручки: фейдеры входов 1–8 (кольца светодиодов показывают уровень), нажатие ручки: звук вкл / выкл, верхние кнопки: Превью 1–8, нижние кнопки: Программа 1–8 (светодиоды: tally), фейдер: T-bar. Слой B: ручки — усиление входов 1–8, фейдер — Мастер.</translation>
+    </message>
+    <message>
+        <source>CC mode, channel 1. Faders: inputs 1–8 (soft takeover), knobs: gain, S: Preview, M: sound on / off, R: Program, ▶ FADE, ■ CUT, ● recording, cycle: MERGE. For the LEDs set «LED Mode: External» in KORG KONTROL Editor.</source>
+        <translation>Режим CC, канал 1. Фейдеры: входы 1–8 (мягкий подхват), ручки: усиление, S: Превью, M: звук вкл / выкл, R: Программа, ▶ FADE, ■ CUT, ● запись, cycle: MERGE. Чтобы горели светодиоды, поставьте «LED Mode: External» в KORG KONTROL Editor.</translation>
+    </message>
+    <message>
+        <source>Channel 1. Faders: inputs 1–8, master fader: Master, upper knobs: gain, middle knobs: balance, MUTE: sound on / off, REC ARM: Program (LED = on air), SHIFT+MUTE (solo): Preview, BANK ◀ / ▶: CUT / FADE, SOLO: solo off.</source>
+        <translation>Канал 1. Фейдеры: входы 1–8, мастер-фейдер: Мастер, верхние ручки: усиление, средние ручки: баланс, MUTE: звук вкл / выкл, REC ARM: Программа (светодиод = в эфире), SHIFT+MUTE (solo): Превью, BANK ◀ / ▶: CUT / FADE, SOLO: снять соло.</translation>
+    </message>
+    <message>
+        <source>Faders 1–8: inputs 1–8, fader 9: Master. Pads, bottom row: Program 1–8 (red on air, green in Preview), second row: Preview 1–8 (green), third row: sound on / off (yellow), fourth row: overlays 1–4, solo 1–4. Track buttons: automix 1–8, scene buttons: CUT, FADE, MERGE, Stinger 1, Stinger 2, recording, stream, all screens off.</source>
+        <translation>Фейдеры 1–8: входы 1–8, фейдер 9: Мастер. Пэды, нижний ряд: Программа 1–8 (красный — в эфире, зелёный — в Превью), второй ряд: Превью 1–8 (зелёный), третий ряд: звук вкл / выкл (жёлтый), четвёртый ряд: оверлеи 1–4, соло 1–4. Кнопки треков: автомикс 1–8, кнопки сцен: CUT, FADE, MERGE, Стингер 1, Стингер 2, запись, стрим, все экраны выкл.</translation>
+    </message>
+    <message>
+        <source>A fader in MyOBS needs a fader or a knob on the controller: move one.</source>
+        <translation>Фейдеру MyOBS нужен фейдер или ручка контроллера: двиньте её.</translation>
+    </message>
+    <message>
+        <source>Learned: %1 · %2 → %3</source>
+        <translation>Запомнено: %1 · %2 → %3</translation>
+    </message>
+    <message>
+        <source>any device</source>
+        <translation>любое устройство</translation>
+    </message>
+    <message>
+        <source>%1 ← the control</source>
+        <translation>%1 ← регулятор</translation>
+    </message>
+    <message>
+        <source>Edit MIDI control</source>
+        <translation>Изменить MIDI-регулятор</translation>
+    </message>
+    <message>
+        <source>Add MIDI control</source>
+        <translation>Добавить MIDI-регулятор</translation>
+    </message>
+    <message>
+        <source>Control on the controller</source>
+        <translation>Регулятор на контроллере</translation>
+    </message>
+    <message>
+        <source>Learn: move the control</source>
+        <translation>Learn: двиньте регулятор</translation>
+    </message>
+    <message>
+        <source>Press, then press the button or move the fader / knob on the controller</source>
+        <translation>Нажмите, затем нажмите кнопку или двиньте фейдер / ручку на контроллере</translation>
+    </message>
+    <message>
+        <source>Device:</source>
+        <translation>Устройство:</translation>
+    </message>
+    <message>
+        <source>Channel:</source>
+        <translation>Канал:</translation>
+    </message>
+    <message>
+        <source>No.:</source>
+        <translation>№:</translation>
+    </message>
+    <message>
+        <source>How it acts</source>
+        <translation>Как действует</translation>
+    </message>
+    <message>
+        <source>Mode:</source>
+        <translation>Режим:</translation>
+    </message>
+    <message>
+        <source>console fader travel (0 dB at 3/4)</source>
+        <translation>ход пультового фейдера (0 дБ на 3/4)</translation>
+    </message>
+    <message>
+        <source>from</source>
+        <translation>от</translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation>до</translation>
+    </message>
+    <message>
+        <source>Value range:</source>
+        <translation>Диапазон значений:</translation>
+    </message>
+    <message>
+        <source>Relative encoders: steps of 1/127 per tick (clip jog: frames per tick)</source>
+        <translation>Относительные энкодеры: шагов по 1/127 за щелчок (прокрутка клипа: кадров за щелчок)</translation>
+    </message>
+    <message>
+        <source>Encoder speed:</source>
+        <translation>Скорость энкодера:</translation>
+    </message>
+    <message>
+        <source>Send the state back to the controller (LEDs: tally, on / off; motor faders, LED rings)</source>
+        <translation>Отправлять состояние обратно на контроллер (светодиоды: tally, вкл / выкл; моторные фейдеры, кольца светодиодов)</translation>
+    </message>
+    <message>
+        <source>on:</source>
+        <translation>вкл:</translation>
+    </message>
+    <message>
+        <source>off:</source>
+        <translation>выкл:</translation>
+    </message>
+    <message>
+        <source>in Preview:</source>
+        <translation>в Превью:</translation>
+    </message>
+    <message>
+        <source>LED values:</source>
+        <translation>Значения светодиодов:</translation>
+    </message>
+    <message>
+        <source>as the control</source>
+        <translation>как у регулятора</translation>
+    </message>
+    <message>
+        <source>channel</source>
+        <translation>канал</translation>
+    </message>
+    <message>
+        <source>note / CC</source>
+        <translation>нота / CC</translation>
+    </message>
+    <message>
+        <source>Feedback to:</source>
+        <translation>Обратная связь на:</translation>
+    </message>
+    <message>
+        <source>Move the control now…</source>
+        <translation>Двиньте регулятор…</translation>
+    </message>
+    <message>
+        <source>MIDI monitor — MyOBS</source>
+        <translation>MIDI-монитор — MyOBS</translation>
+    </message>
+    <message>
+        <source>Every message from the MIDI controllers (clock and active sensing are not shown) and the functions it ran. Use it to set up a controller.</source>
+        <translation>Все сообщения от MIDI-контроллеров (clock и active sensing не показываются) и функции, которые они запустили. Для настройки контроллера.</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>MIDI Learn</source>
+        <translation>MIDI Learn (обучение)</translation>
+    </message>
+    <message>
+        <source>1. Click a button or move a fader in MyOBS (a tile, CUT, a mixer fader, the T-bar…) — or choose a function.
+2. Press the button or move the fader / knob on the MIDI controller.
+The order does not matter. Then the next one; «Done» when finished.</source>
+        <translation>1. Нажмите кнопку или двиньте фейдер в MyOBS (плитка, CUT, фейдер микшера, T-bar…) — или выберите функцию.
+2. Нажмите кнопку или двиньте фейдер / ручку на MIDI-контроллере.
+Порядок не важен. Потом следующий; в конце — «Готово».</translation>
+    </message>
+    <message>
+        <source>Choose a function…</source>
+        <translation>Выбрать функцию…</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Готово</translation>
+    </message>
+    <message>
+        <source>✔ Function: %1</source>
+        <translation>✔ Функция: %1</translation>
+    </message>
+    <message>
+        <source> (fader)</source>
+        <translation> (фейдер)</translation>
+    </message>
+    <message>
+        <source>… Function: waiting for a click or a fader in MyOBS</source>
+        <translation>… Функция: ждём нажатия или фейдера в MyOBS</translation>
+    </message>
+    <message>
+        <source>✔ Control: %1 · %2</source>
+        <translation>✔ Регулятор: %1 · %2</translation>
+    </message>
+    <message>
+        <source>… Control: waiting for the MIDI controller</source>
+        <translation>… Регулятор: ждём MIDI-контроллер</translation>
+    </message>
+    <message>
+        <source>Choose a function</source>
+        <translation>Выбор функции</translation>
+    </message>
+    <message>
+        <source>for a fader or a knob (a value comes from the control)</source>
+        <translation>для фейдера или ручки (значение приходит от регулятора)</translation>
+    </message>
+    <message>
+        <source>Any MIDI controller can run the show: buttons — any function (switching, sound on / off, overlays, recording…), faders and knobs — input and bus faders, headphones, the T-bar, gain, balance, clip jog. Controllers plugged in while the program runs work at once. LEDs and motor faders show the state.</source>
+        <translation>Любой MIDI-контроллер может вести эфир: кнопки — любая функция (переключение, звук вкл / выкл, оверлеи, запись…), фейдеры и ручки — фейдеры входов и шин, наушники, T-bar, усиление, баланс, прокрутка клипа. Контроллер, подключённый во время работы, работает сразу. Светодиоды и моторные фейдеры показывают состояние.</translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation>Устройства</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>Устройство</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Состояние</translation>
+    </message>
+    <message>
+        <source>Feedback (LEDs, motors)</source>
+        <translation>Обратная связь (светодиоды, моторы)</translation>
+    </message>
+    <message>
+        <source>No MIDI devices. Plug a controller in — it appears here by itself.</source>
+        <translation>MIDI-устройств нет. Подключите контроллер — он появится здесь сам.</translation>
+    </message>
+    <message>
+        <source>Control</source>
+        <translation>Регулятор</translation>
+    </message>
+    <message>
+        <source>Feedback</source>
+        <translation>Обр. связь</translation>
+    </message>
+    <message>
+        <source>MIDI Learn…</source>
+        <translation>MIDI Learn…</translation>
+    </message>
+    <message>
+        <source>Click a button or move a fader in MyOBS, then the control on the controller</source>
+        <translation>Нажмите кнопку или двиньте фейдер в MyOBS, затем регулятор на контроллере</translation>
+    </message>
+    <message>
+        <source>Monitor…</source>
+        <translation>Монитор…</translation>
+    </message>
+    <message>
+        <source>Preset for a controller…</source>
+        <translation>Пресет для контроллера…</translation>
+    </message>
+    <message>
+        <source>Export the MIDI mapping</source>
+        <translation>Экспорт MIDI-раскладки</translation>
+    </message>
+    <message>
+        <source>MIDI mapping (*.json)</source>
+        <translation>MIDI-раскладка (*.json)</translation>
+    </message>
+    <message>
+        <source>Import a MIDI mapping</source>
+        <translation>Импорт MIDI-раскладки</translation>
+    </message>
+    <message>
+        <source>This is not a MyOBS MIDI mapping file.</source>
+        <translation>Это не файл MIDI-раскладки MyOBS.</translation>
+    </message>
+    <message>
+        <source>Remove all</source>
+        <translation>Удалить все</translation>
+    </message>
+    <message>
+        <source>Remove every MIDI binding?</source>
+        <translation>Удалить все MIDI-привязки?</translation>
+    </message>
+    <message>
+        <source>Keep the mapping in the project too (a project with its own mapping uses it; otherwise the mapping of this computer)</source>
+        <translation>Хранить раскладку и в проекте (проект со своей раскладкой использует её; иначе — раскладка этого компьютера)</translation>
+    </message>
+    <message>
+        <source>yes</source>
+        <translation>да</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>нет</translation>
+    </message>
+    <message>
+        <source>Off: MyOBS does not use this device</source>
+        <translation>Выкл: MyOBS не использует это устройство</translation>
+    </message>
+    <message>
+        <source>connected</source>
+        <translation>подключено</translation>
+    </message>
+    <message>
+        <source>busy (another program?)</source>
+        <translation>занято (другой программой?)</translation>
+    </message>
+    <message>
+        <source>— (no MIDI out)</source>
+        <translation>— (нет MIDI-выхода)</translation>
+    </message>
+    <message>
+        <source>%1
+
+Device: %2.
+Add these bindings (a control already bound gets the preset&apos;s function)?</source>
+        <translation>%1
+
+Устройство: %2.
+Добавить эти привязки (уже назначенный регулятор получит функцию пресета)?</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Добавить</translation>
+    </message>
+</context>
 </TS>

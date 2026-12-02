@@ -245,6 +245,7 @@ public:
 		proj::Store().SetBeforeSave(nullptr);
 		proj::Store().SetOnSaved(nullptr);
 		control::Osc::Get().Shutdown();
+		midiapp::Controller::Get().Stop(); /* the controllers' ports */
 		control::Ramps::Get().Clear();
 		myobs::Commands().Clear();
 		preview_->DestroyDisplay();
@@ -318,6 +319,53 @@ public:
 				blog(LOG_INFO, "demo screenshot 6c_hotkey_take.png (%s)", line.toUtf8().constData());
 				blog(line == "program 1 fade 800" ? LOG_INFO : LOG_WARNING, "demo check %s: hot key dialog builds «program 1 fade 800» (%s)",
 				     line == "program 1 fade 800" ? "OK" : "FAIL", line.toUtf8().constData());
+			}
+			if (midiui::MidiPage *mp = d.Midi()) { /* MIDI: two controllers, the X-Touch Mini preset, the dialog, the shared table */
+				auto &midi = midiapp::Controller::Get();
+				midi.UseDemoPorts();
+				mp->DemoPreset(0, "X-TOUCH MINI");
+				std::vector<midiapp::Binding> shown = midiapp::MakePreset(midiapp::Presets()[0], "X-TOUCH MINI");
+				midi.Engine().SetBindings(shown); /* the monitor shows what they would do; nothing runs while learning */
+				midi.Engine().learning = true;
+				for (int k = 0; k < 6; k++)
+					midi.Feed("X-TOUCH MINI", {myobs::midi::Type::CC, 10, 1 + k % 3, 60 + 7 * k});
+				midi.Feed("X-TOUCH MINI", {myobs::midi::Type::NoteOn, 10, 17, 127});
+				midi.Feed("APC mini mk2", {myobs::midi::Type::NoteOn, 0, 112, 127});
+				midi.Feed("APC mini mk2", {myobs::midi::Type::CC, 0, 48, 100});
+				d.ShowTab(appsettings::SettingsDialog::TabMidi);
+				QApplication::processEvents();
+				midi.Feed("X-TOUCH MINI", {myobs::midi::Type::CC, 10, 2, 77}); /* its LED lit */
+				QApplication::processEvents();
+				d.grab().save(dir + "/6e_settings_midi.png");
+				if (midiui::BindingDialog *bd = mp->DemoDialog()) {
+					bd->show();
+					QApplication::processEvents();
+					bd->grab().save(dir + "/6f_midi_binding.png");
+					bd->close();
+				}
+				d.ShowTab(appsettings::SettingsDialog::TabHotkeys);
+				QApplication::processEvents();
+				d.grab().save(dir + "/6g_hotkeys_with_midi.png");
+				{
+					midiui::Monitor mon(this);
+					mon.setAttribute(Qt::WA_DeleteOnClose, false);
+					mon.setStyleSheet(appsettings::kDialogStyle);
+					mon.show();
+					QApplication::processEvents();
+					mon.grab().save(dir + "/6h_midi_monitor.png");
+				}
+				{
+					midiui::LearnPanel learn(this);
+					learn.setAttribute(Qt::WA_DeleteOnClose, false);
+					learn.setStyleSheet(appsettings::kDialogStyle);
+					midi.LearnTarget("program 3", -1); /* as if tile 3 was clicked */
+					learn.show();
+					QApplication::processEvents();
+					learn.grab().save(dir + "/6i_midi_learn.png");
+				}
+				midi.Engine().learning = false;
+				midi.Reload(); /* the stored bindings again */
+				blog(LOG_INFO, "demo screenshot midi: %d devices, %d bindings in the page", (int)midi.Devices().size(), (int)mp->Rows().size());
 			}
 			d.ShowControl();
 			QApplication::processEvents();
@@ -1254,6 +1302,11 @@ private:
 				names << QString::fromStdString(switcher_->InputName(i));
 			return names;
 		};
+		/* MIDI controllers (midi_app.hpp): T-bar, Learn and monitor commands, the ports, the feedback */
+		midiapp::RegisterCommands(switcher_.get());
+		midiui::Install(this, appsettings::kDialogStyle);
+		midiapp::Controller::Get().Start(switcher_.get(), [this]() { return inputs_->Recording(); },
+						 [this]() { return inputs_->Streams() && inputs_->Streams()->AnyOn(); });
 		hooks_.cut = []() { myobs::Commands().Run("cut"); };
 		hooks_.fade = []() { myobs::Commands().Run("fade"); };
 		hooks_.toggleRecord = []() { myobs::Commands().Run("record/toggle"); };

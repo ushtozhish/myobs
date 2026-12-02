@@ -105,6 +105,14 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
   Project: input JSON `grade`. Presets: QSettings `color/presets` (all projects).
 - Live pictures in Qt widgets without a native display: app/sourcegrab.hpp (CPU readback, ~15 fps).
 
+## MIDI control (core/midi.hpp, app/midi_app.hpp, app/midi_ui.hpp, app/midi_win.hpp)
+- A MIDI binding = a control (device, CC / Note / Pitch bend / Program change, channel, number) -> a command line of
+  the catalogue; a fader puts its value into parameter `valueParam` of it. New commands with a numeric parameter can
+  be driven by faders without MIDI code; give a feedback state in `Controller::State` (midi_app.hpp) when the command
+  has an on/off or a value the controller should show.
+- `CommandBus::AddObserver` (MIDI Learn listens to the next command run by a click). Switcher T-bar: `SetTBar(0..1)`,
+  command `tbar <0–100>`. Tests: tests/midi-unit.hpp (control-test, no device), tests/midi-tests.hpp (engine).
+
 ## Engineering rules
 - Repo /home/claude/myobs, remote GitHub ushtozhish/myobs, branch main. Several agents work in parallel:
   `git pull --rebase origin main` before every commit and push; keep to your area; resolve conflicts keeping both sides.

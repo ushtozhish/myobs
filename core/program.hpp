@@ -38,6 +38,13 @@ public:
 	void StartFade(obs_source_t *scene, uint32_t frames, MixTransition kind = MixTransition::Fade);
 	bool Advance(); // once per frame; true when a running fade has just finished (B is now A)
 	bool Fading() const { return b_ != nullptr; }
+	// Manual transition (T-bar): B comes in and stays at the level set (0..1) until FinishFade (B becomes
+	// A) or CancelFade (B goes away, A stays). SetRemaining: a manual one finishes by itself over N frames.
+	void StartManual(obs_source_t *scene, MixTransition kind = MixTransition::Fade);
+	void SetLevel(float t);
+	void FinishFade();
+	void CancelFade();
+	void SetRemaining(uint32_t frames);
 	float FadeLevel() const { return b_ ? t_ : 0.0f; } // 0..1 of the running fade / merge (tests)
 
 	// Stinger (engine video thread): its frame `index` is drawn over the program picture (under the

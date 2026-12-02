@@ -276,6 +276,59 @@ bool ProgramMix::Advance()
 	return true;
 }
 
+void ProgramMix::StartManual(obs_source_t *scene, MixTransition kind)
+{
+	kind_ = kind;
+	if (!a_ || scene == a_)
+		return;
+	if (b_) {
+		Deactivate(b_);
+		obs_source_release(b_);
+	}
+	b_ = obs_source_get_ref(scene);
+	Activate(b_);
+	t_ = 0.0f;
+	step_ = 0.0f;
+}
+
+void ProgramMix::SetLevel(float t)
+{
+	if (b_)
+		t_ = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+}
+
+void ProgramMix::FinishFade()
+{
+	if (!b_)
+		return;
+	obs_source_t *old = a_;
+	a_ = b_;
+	b_ = nullptr;
+	if (old) {
+		Deactivate(old);
+		obs_source_release(old);
+	}
+	t_ = 0.0f;
+	step_ = 0.0f;
+}
+
+void ProgramMix::CancelFade()
+{
+	if (!b_)
+		return;
+	Deactivate(b_);
+	obs_source_release(b_);
+	b_ = nullptr;
+	t_ = 0.0f;
+	step_ = 0.0f;
+}
+
+void ProgramMix::SetRemaining(uint32_t frames)
+{
+	if (b_)
+		step_ = frames ? (1.0f - t_) / (float)frames : 1.0f;
+}
+
 /* ---- stinger ---- */
 
 void ProgramMix::SetStinger(std::shared_ptr<const StingerClip> clip, int index)
