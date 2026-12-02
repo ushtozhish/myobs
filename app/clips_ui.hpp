@@ -416,12 +416,15 @@ public:
 		SetLeftStyle(false);
 		time_->setText("00:00:00 / 00:00:00");
 		left_->setText(QString::fromUtf8("−00:00:00"));
-		timeW_ = timeBox_->sizeHint().width();
-		rowW_ = row->sizeHint().width();
 	}
 
 	/* the width the bar needs with everything on one line */
-	int WideWidth() const { return rowW_ + 8; }
+	int WideWidth() const
+	{
+		/* measured now: the texts change (mode name, times) */
+		const int row = row_->sizeHint().width(), times = timeBox_->sizeHint().width();
+		return (compact_ ? row + times + row_->spacing() : row) + 8;
+	}
 	/* narrow: the times go to a line of their own (nothing is ever cut off) */
 	void SetCompact(bool on)
 	{
@@ -438,7 +441,10 @@ public:
 		stack_->setMinimumHeight(0);
 		updateGeometry();
 	}
-	int NeededWidth() const { return compact_ ? std::max(rowW_ - timeW_, timeW_) + 8 : WideWidth(); }
+	int NeededWidth() const
+	{
+		return compact_ ? std::max(row_->sizeHint().width(), timeBox_->sizeHint().width()) + 8 : WideWidth();
+	}
 
 	/* the input in this monitor (any type; the bar shows itself for clips) */
 	void SetSource(obs_source_t *s)
@@ -532,7 +538,6 @@ private:
 	QHBoxLayout *row_ = nullptr;
 	QVBoxLayout *page_ = nullptr;
 	bool compact_ = false;
-	int timeW_ = 0, rowW_ = 0;
 };
 
 /* the two bars, each under its monitor: as wide as the picture (at least as wide as its buttons need),
