@@ -278,6 +278,7 @@ struct ReturnState {
 	obs_source_t *feed = nullptr;
 	obs_view_t *view = nullptr;
 	video_t *video = nullptr;
+	obs_output_t *output = nullptr; /* a raw output on the view: libobs makes raw frames of a mix only for outputs */
 	int width = 0, height = 0;
 	std::atomic<uint32_t> code{0};
 	obs_source_t *activeInput = nullptr; /* ReturnVideo::Input: kept active while shown */
@@ -294,10 +295,31 @@ void OnReturnFrame(void *, video_data *frame)
 	block->WriteVideo(myobs_zoom::kI420, (uint32_t)g_ret.width, (uint32_t)g_ret.height, planes, ls, frame->timestamp, ++g_ret.code);
 }
 
+void RegisterReturnOutput()
+{
+	static bool done = false;
+	if (done)
+		return;
+	done = true;
+	obs_output_info info = {};
+	info.id = "myobs_zoom_return_output";
+	info.flags = OBS_OUTPUT_VIDEO;
+	info.get_name = [](void *) { return "MyOBS Zoom return"; };
+	info.create = [](obs_data_t *, obs_output_t *output) -> void * { return output; };
+	info.destroy = [](void *) {};
+	info.start = [](void *data) { return obs_output_begin_data_capture(static_cast<obs_output_t *>(data), 0); };
+	info.stop = [](void *data, uint64_t) { obs_output_end_data_capture(static_cast<obs_output_t *>(data)); };
+	info.raw_video = [](void *, struct video_data *frame) { OnReturnFrame(nullptr, frame); };
+	obs_register_output(&info);
+}
+
 void StopView()
 {
-	if (g_ret.video)
-		video_output_disconnect(g_ret.video, OnReturnFrame, nullptr);
+	if (g_ret.output) {
+		obs_output_stop(g_ret.output);
+		obs_output_release(g_ret.output);
+		g_ret.output = nullptr;
+	}
 	if (g_ret.view) {
 		obs_view_remove(g_ret.view);
 		obs_view_set_source(g_ret.view, 0, nullptr);
@@ -336,7 +358,18 @@ bool StartView(int width, int height)
 	}
 	g_ret.width = (int)ovi.output_width;
 	g_ret.height = (int)ovi.output_height;
-	video_output_connect(g_ret.video, nullptr, OnReturnFrame, nullptr);
+	RegisterReturnOutput();
+	g_ret.output = obs_output_create("myobs_zoom_return_output", "MyOBS Zoom return", nullptr, nullptr);
+	if (!g_ret.output) {
+		StopView();
+		return false;
+	}
+	obs_output_set_media(g_ret.output, g_ret.video, nullptr);
+	if (!obs_output_start(g_ret.output)) {
+		blog(LOG_WARNING, "zoom: the return output did not start: %s", obs_output_get_last_error(g_ret.output));
+		StopView();
+		return false;
+	}
 	return true;
 }
 
