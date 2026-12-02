@@ -76,6 +76,8 @@ jobs:
           Get-ChildItem $out -Recurse -Filter *.png -ErrorAction SilentlyContinue | Format-Table FullName, Length
           $log = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
           if ($log) { Get-Content $log.FullName | Select-Object -Last 40 }
+          # every demo step of every run (screenshots, checks), for the CI log
+          Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -Filter *.txt -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "--- $($_.Name)"; Select-String -Path $_.FullName -Pattern 'demo |error:' | ForEach-Object { $_.Line } }
 
       - name: Demo checks (project file holds the show without stream keys, every command connected)
         if: ${{ !cancelled() && hashFiles('runtime/bin/64bit/myobs.exe') != '' }}
