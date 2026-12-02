@@ -631,26 +631,50 @@ void Tick(Title &t, float seconds)
 	}
 }
 
-/* everything of the title (at full visibility) into t.comp; graphics thread, mutex held */
+/* everything of the title (at full visibility) into t.comp; graphics thread, mutex held.
+ * With a shadow the texts go first into t.layer: its shape in the shadow colour, then the texts. */
 void Compose(Title &t)
 {
 	gs_effect_t *fx = Effect();
 	if (!fx)
 		return;
 	const uint32_t cw = t.cw, ch = t.ch;
+	const Style &st = t.st;
+	const float scale = (float)std::min(cw, ch) / 1080.0f;
+	vec4 clear;
+	vec4_zero(&clear);
+	auto drawText = [&]() {
+		for (int i = 0; i < 2; i++) {
+			if (!t.lineOn[i])
+				continue;
+			gs_matrix_push();
+			gs_matrix_translate3f(t.textX[i], t.textY[i], 0.0f);
+			obs_source_video_render(t.text[i]);
+			gs_matrix_pop();
+		}
+	};
+	const bool shadow = st.shadow && st.shadowDist > 0 && t.layer;
+	if (shadow) {
+		gs_texrender_reset(t.layer);
+		if (gs_texrender_begin(t.layer, cw, ch)) {
+			gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+			gs_ortho(0.0f, (float)cw, 0.0f, (float)ch, -100.0f, 100.0f);
+			gs_blend_state_push();
+			gs_blend_function_separate(GS_BLEND_SRCALPHA, GS_BLEND_INVSRCALPHA, GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+			drawText();
+			gs_blend_state_pop();
+			gs_texrender_end(t.layer);
+		}
+	}
 	gs_texrender_reset(t.comp);
 	if (!gs_texrender_begin(t.comp, cw, ch))
 		return;
-	vec4 clear;
-	vec4_zero(&clear);
 	gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
 	gs_ortho(0.0f, (float)cw, 0.0f, (float)ch, -100.0f, 100.0f);
 	const bool srgb = gs_framebuffer_srgb_enabled();
 	gs_enable_framebuffer_srgb(false);
 	gs_blend_state_push();
 	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
-	const Style &st = t.st;
-	const float scale = (float)std::min(cw, ch) / 1080.0f;
 	auto box = [&](float x, float y, float w, float h, uint32_t c1, uint32_t c2, int gradient, float radius) {
 		if (w <= 0 || h <= 0)
 			return;
@@ -677,60 +701,29 @@ void Compose(Title &t)
 		if (st.accent && t.accentW > 0)
 			box(t.boxX, t.boxY, t.accentW, t.boxH, st.accentColor, st.accentColor, 0, std::min(r, t.accentW / 2));
 	}
-	auto drawText = [&]() {
-		for (int i = 0; i < 2; i++) {
-			if (!t.lineOn[i])
-				continue;
-			gs_matrix_push();
-			gs_matrix_translate3f(t.textX[i], t.textY[i], 0.0f);
-			obs_source_video_render(t.text[i]);
-			gs_matrix_pop();
-		}
-	};
-	if (st.shadow && st.shadowDist > 0 && t.layer) {
-		gs_blend_state_pop();
-		gs_enable_framebuffer_srgb(srgb);
-		gs_texrender_end(t.comp);
-		/* the texts alone, then their shape as the shadow and the texts over it */
-		gs_texrender_reset(t.layer);
-		if (gs_texrender_begin(t.layer, cw, ch)) {
-			gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
-			gs_ortho(0.0f, (float)cw, 0.0f, (float)ch, -100.0f, 100.0f);
-			gs_blend_state_push();
-			gs_blend_function_separate(GS_BLEND_SRCALPHA, GS_BLEND_INVSRCALPHA, GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
-			drawText();
-			gs_blend_state_pop();
-			gs_texrender_end(t.layer);
-		}
-		/* continue on the composition (no reset: the box stays) */
-		if (!gs_texrender_begin(t.comp, cw, ch))
-			return;
-		gs_ortho(0.0f, (float)cw, 0.0f, (float)ch, -100.0f, 100.0f);
-		gs_enable_framebuffer_srgb(false);
-		gs_blend_state_push();
-		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
-		gs_texture_t *tex = gs_texrender_get_texture(t.layer);
-		if (tex) {
-			vec4 c;
-			Premul(st.shadowColor, 1.0f, c);
-			gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "color_a"), &c);
-			gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), tex);
-			const float d = std::max(1.0f, st.shadowDist * scale);
-			gs_matrix_push();
-			gs_matrix_translate3f(d, d, 0.0f);
-			while (gs_effect_loop(fx, "Tint"))
-				gs_draw_sprite(tex, 0, cw, ch);
-			gs_matrix_pop();
-			gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), tex);
-			gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image2"), tex);
-			gs_effect_set_float(gs_effect_get_param_by_name(fx, "mix_val"), 1.0f);
-			gs_effect_set_float(gs_effect_get_param_by_name(fx, "opacity"), 1.0f);
-			gs_effect_set_float(gs_effect_get_param_by_name(fx, "wipe"), 10.0f);
-			gs_effect_set_float(gs_effect_get_param_by_name(fx, "wipe_soft"), 0.001f);
-			while (gs_effect_loop(fx, "Final"))
-				gs_draw_sprite(tex, 0, cw, ch);
-		}
+	gs_texture_t *layer = shadow ? gs_texrender_get_texture(t.layer) : nullptr;
+	if (layer) {
+		vec4 c;
+		Premul(st.shadowColor, 1.0f, c);
+		gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "color_a"), &c);
+		gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), layer);
+		const float d = std::max(1.0f, st.shadowDist * scale);
+		gs_matrix_push();
+		gs_matrix_translate3f(d, d, 0.0f);
+		while (gs_effect_loop(fx, "Tint"))
+			gs_draw_sprite(layer, 0, cw, ch);
+		gs_matrix_pop();
+		gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), layer);
+		gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image2"), layer);
+		gs_effect_set_float(gs_effect_get_param_by_name(fx, "mix_val"), 1.0f);
+		gs_effect_set_float(gs_effect_get_param_by_name(fx, "opacity"), 1.0f);
+		gs_effect_set_float(gs_effect_get_param_by_name(fx, "wipe"), 10.0f);
+		gs_effect_set_float(gs_effect_get_param_by_name(fx, "wipe_soft"), 0.001f);
+		while (gs_effect_loop(fx, "Final"))
+			gs_draw_sprite(layer, 0, cw, ch);
 	} else {
+		/* the text modules draw straight colour with alpha: premultiplied into the composition */
+		gs_enable_framebuffer_srgb(srgb);
 		gs_blend_function_separate(GS_BLEND_SRCALPHA, GS_BLEND_INVSRCALPHA, GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
 		drawText();
 	}
