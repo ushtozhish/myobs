@@ -677,7 +677,7 @@ public:
 		root->addWidget(busArea_);
 
 		/* filters */
-		auto *filters = new QHBoxLayout();
+		auto *filters = new QGridLayout(); /* two rows of three: the names are never cut (any DPI, any language) */
 		filters->setSpacing(3);
 		const QString names[] = {TR("Mixer", "All"), TR("Mixer", "To buses"), TR("Mixer", "Cameras"), TR("Mixer", "Mics"), TR("Mixer", "Calls"), TR("Mixer", "Media")};
 		const QString tips[] = {TR("Mixer", "All inputs with sound"), TR("Mixer", "Only those whose sound goes to the buses now"),
@@ -693,9 +693,10 @@ public:
 			b->setToolTip(tips[f]);
 			b->setFocusPolicy(Qt::NoFocus);
 			group->addButton(b, f);
-			filters->addWidget(b);
+			b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+			b->setMinimumWidth(b->fontMetrics().horizontalAdvance(names[f]) + 18);
+			filters->addWidget(b, f / 3, f % 3);
 		}
-		filters->addStretch(1);
 		connect(group, &QButtonGroup::idClicked, this, [this](int f) {
 			filter_ = f;
 			QSettings().setValue("mixer/filter", f);

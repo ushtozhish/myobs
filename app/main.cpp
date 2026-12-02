@@ -418,9 +418,14 @@ public:
 			inputs_->SelectTab("0");
 			QApplication::processEvents();
 			std::vector<InputTile *> sound;
-			for (QFrame *f : inputs_->findChildren<QFrame *>()) /* InputTile has no Q_OBJECT: dynamic_cast */
-				if (auto *t = dynamic_cast<InputTile *>(f); t && t->AudioOn() && sound.size() < 4)
-					sound.push_back(t);
+			int tiles = 0;
+			for (QWidget *f : inputs_->findChildren<QWidget *>()) /* InputTile has no Q_OBJECT: dynamic_cast */
+				if (auto *t = dynamic_cast<InputTile *>(f)) {
+					tiles++;
+					if (t->AudioOn() && sound.size() < 4)
+						sound.push_back(t);
+				}
+			blog(LOG_INFO, "demo sound tiles: %d tiles, %d with sound", tiles, (int)sound.size());
 			if (!sound.empty()) {
 				sound.back()->AudioOn()->click(); /* one input silent: the button goes dark */
 				QApplication::processEvents();
