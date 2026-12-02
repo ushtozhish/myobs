@@ -2551,6 +2551,14 @@ Master stream</source>
         <source>One click on the picture — straight to air</source>
         <translation>Один клик по картинке — сразу в эфир</translation>
     </message>
+    <message>
+        <source>+ Input ▾</source>
+        <translation>+ Вход ▾</translation>
+    </message>
+    <message>
+        <source>Add an input: clip, image, colour, camera, DeckLink, NDI, call, browser, title, timer, microphone</source>
+        <translation>Добавить вход: клип, картинка, цвет, камера, DeckLink, NDI, звонок, браузер, титр, таймер, микрофон</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>

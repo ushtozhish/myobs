@@ -2551,6 +2551,14 @@ Master stream</source>
         <source>One click on the picture — straight to air</source>
         <translation>Суретті бір шерту — бірден эфирге</translation>
     </message>
+    <message>
+        <source>+ Input ▾</source>
+        <translation>+ Кіріс ▾</translation>
+    </message>
+    <message>
+        <source>Add an input: clip, image, colour, camera, DeckLink, NDI, call, browser, title, timer, microphone</source>
+        <translation>Кіріс қосу: клип, сурет, түс, камера, DeckLink, NDI, қоңырау, браузер, титр, таймер, микрофон</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>

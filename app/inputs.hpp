@@ -724,6 +724,22 @@ public:
 		connect(addClip, &QPushButton::clicked, this, [this]() { AddClipDialog(); });
 		connect(addImage, &QPushButton::clicked, this, [this]() { AddImageDialog(); });
 		connect(addColor, &QPushButton::clicked, this, [this]() { AddColorDialog(); });
+		/* a narrow window: the «+ …» buttons fold into one «+ Input ▾» (fewer rows of buttons, the
+		 * monitors and tiles keep their room); wide: every button in sight */
+		addMenu_ = new QPushButton(TR("Inputs", "+ Input ▾"), this);
+		addMenu_->setToolTip(TR("Inputs", "Add an input: clip, image, colour, camera, DeckLink, NDI, call, browser, title, timer, microphone"));
+		addMenu_->hide();
+		connect(addMenu_, &QPushButton::clicked, this, [this]() {
+			QMenu menu(this);
+			for (QPushButton *b : addButtons_)
+				if (b->property("available").toBool()) {
+					QAction *a = menu.addAction(b->text());
+					a->setToolTip(b->toolTip());
+					connect(a, &QAction::triggered, b, &QPushButton::click);
+				}
+			menu.exec(addMenu_->mapToGlobal(QPoint(0, addMenu_->height())));
+		});
+		bar->addWidget(addMenu_);
 		bar->addWidget(addClip);
 		bar->addWidget(addImage);
 		bar->addWidget(addColor);
@@ -747,6 +763,9 @@ public:
 		addMic->setToolTip(TR("Inputs", "Microphone or sound card line input (sound only)"));
 		connect(addMic, &QPushButton::clicked, this, [this]() { AddDevice("mic", TR("Inputs", "Microphone")); });
 		bar->addWidget(addMic);
+		addButtons_ = {addClip, addImage, addColor, addCamera, addDeckLink, addNdi, addCall, addZoom, addBrowser, addTitle, addTimer, addMic};
+		for (QPushButton *b : addButtons_)
+			b->setProperty("available", b != addZoom || zoomui::BridgeAvailable());
 		bar->addSpacing(18);
 		mixerBtn_ = new QPushButton(TR("Inputs", "Mixer"), this);
 		mixerBtn_->setObjectName("mixerToggle");
@@ -1264,8 +1283,23 @@ protected:
 	void resizeEvent(QResizeEvent *e) override
 	{
 		QWidget::resizeEvent(e);
+		FoldAddButtons();
 		if (Columns() != columns_)
 			RebuildTiles();
+	}
+
+	/* «+ Input ▾» instead of the twelve «+ …» buttons when the panel is narrow */
+	void FoldAddButtons()
+	{
+		if (!addMenu_)
+			return;
+		const bool fold = width() < 1150;
+		if (addMenu_->isVisibleTo(this) == fold && folded_ == (int)fold)
+			return;
+		folded_ = fold;
+		addMenu_->setVisible(fold);
+		for (QPushButton *b : addButtons_)
+			b->setVisible(!fold && b->property("available").toBool());
 	}
 
 private:
@@ -2640,6 +2674,9 @@ private:
 	colorui::ColorPanel *colorWin_ = nullptr;
 	takeui::DefaultBar *takeBar_ = nullptr;
 	QScrollArea *scroll_ = nullptr; /* the tiles area */
+	QPushButton *addMenu_ = nullptr;      /* «+ Input ▾» (narrow panel) */
+	std::vector<QPushButton *> addButtons_; /* «+ Clip» … «+ Microphone» */
+	int folded_ = -1;
 	overlaysui::OverlayBar *overlayBar_ = nullptr;
 	QPushButton *recordBtn_ = nullptr;
 	appstreams::StreamControl *streams_ = nullptr;

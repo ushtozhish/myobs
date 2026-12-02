@@ -298,8 +298,12 @@ private:
 		r.insert(r.end(), pr.begin() + (std::ptrdiff_t)skip, pr.end());
 	}
 
-	/* decodes [from, to) (from a seek) into l/r starting exactly at `from` (zeros where missing) */
-	void DecodeRange(int64_t from, int64_t to, std::vector<float> &l, std::vector<float> &r)
+	/* decodes [from, to) (from a seek) into l/r starting exactly at `from` (zeros where missing).
+	 * whole: keep every decoded sample past `to` too - the buffer then ends exactly where the decoder
+	 * stands, so the next sequential piece (Append) joins without a hole. (Cut at `to`, the next piece
+	 * came up to a frame later: glued on as a «wobble» it shifted the sound, just over 20 ms it left a
+	 * frame of silence in the buffer - a hard click inside the sound.) */
+	void DecodeRange(int64_t from, int64_t to, std::vector<float> &l, std::vector<float> &r, bool whole = false)
 	{
 		std::vector<float> tl, tr, pl, pr;
 		int64_t ts = 0, pos = 0;
@@ -330,6 +334,8 @@ private:
 			std::lock_guard<std::mutex> lock(mutex_);
 			soundEnd_ = seqEnd_; /* the file's sound ends here */
 		}
+		if (whole && !tl.empty() && ts <= from && seqEnd_ > to)
+			to = seqEnd_;
 		l.assign((size_t)std::max<int64_t>(0, to - from), 0.0f);
 		r.assign(l.size(), 0.0f);
 		for (size_t i = 0; i < l.size(); i++) {
@@ -446,7 +452,7 @@ private:
 			}
 
 			std::vector<float> cl, cr;
-			DecodeRange(from, to, cl, cr);
+			DecodeRange(from, to, cl, cr, job == Job::Jump);
 			std::lock_guard<std::mutex> lock(mutex_);
 			if (job == Job::Jump) {
 				if (start_ != from || !left_.empty())
