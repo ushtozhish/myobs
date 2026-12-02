@@ -13,7 +13,10 @@
 #include "screenfeeds.hpp"
 #include "switcher.hpp"
 
+#include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
+#include <QCursor>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QGridLayout>
@@ -31,30 +34,105 @@
 #include <map>
 #include <memory>
 
+/* A full-screen output window: never takes the focus (the keyboard stays with the main window, hot keys
+ * keep working), optionally over all windows and without the mouse cursor (settings per screen). */
 class ScreenWindow : public QWidget {
 public:
-	ScreenWindow(SourceDisplay::Mode mode) : QWidget(nullptr, Qt::FramelessWindowHint | Qt::Tool)
+	ScreenWindow(SourceDisplay::Mode mode)
+		: QWidget(nullptr, Qt::FramelessWindowHint | Qt::Tool | Qt::WindowDoesNotAcceptFocus)
 	{
 		setAttribute(Qt::WA_ShowWithoutActivating);
+		setFocusPolicy(Qt::NoFocus);
 		setStyleSheet("background: black;");
 		auto *l = new QVBoxLayout(this);
 		l->setContentsMargins(0, 0, 0, 0);
 		display_ = new SourceDisplay(mode, this);
 		display_->SetBackground(0xFF000000); /* a screen of another format: black around the picture */
+		display_->setFocusPolicy(Qt::NoFocus);
 		l->addWidget(display_);
 	}
+
+	/* full screen on that monitor, in its own pixels whatever its scaling (and the main window's) */
 	void PlaceOn(QScreen *screen)
 	{
-		setGeometry(screen->geometry());
-		winId();
+		screen_ = screen;
+		create(); /* the native window first, put on the target screen before it gets a size */
 		if (windowHandle())
 			windowHandle()->setScreen(screen);
+		setGeometry(screen->geometry());
 		showFullScreen();
+		ApplyNative();
+		QTimer::singleShot(200, this, [this]() { ApplyNative(); }); /* after Qt's own DPI adjustment */
 	}
+
+	void SetOnTop(bool on)
+	{
+		onTop_ = on;
+		ApplyNative();
+	}
+	void SetHideCursor(bool on)
+	{
+		hideCursor_ = on;
+		const QCursor c = on ? QCursor(Qt::BlankCursor) : QCursor(Qt::ArrowCursor);
+		setCursor(c);
+		display_->setCursor(c);
+	}
+	bool OnTop() const { return onTop_; }
 	SourceDisplay *Display() const { return display_; }
+
+	/* the native window: exactly the monitor's rectangle, no activation, topmost or not */
+	void ApplyNative()
+	{
+#ifdef _WIN32
+		if (!testAttribute(Qt::WA_WState_Created))
+			return;
+		HWND h = (HWND)winId();
+		LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+		const LONG_PTR want = ex | WS_EX_NOACTIVATE;
+		if (want != ex)
+			SetWindowLongPtrW(h, GWL_EXSTYLE, want);
+		RECT r = {};
+		bool haveMonitor = false;
+		if (screen_) { /* the monitor by its device name (\\.\DISPLAY2) */
+			struct Find {
+				std::wstring name;
+				RECT rect;
+				bool found;
+			} f = {screen_->name().toStdWString(), {}, false};
+			EnumDisplayMonitors(
+				nullptr, nullptr,
+				[](HMONITOR m, HDC, LPRECT, LPARAM p) -> BOOL {
+					auto *f = reinterpret_cast<Find *>(p);
+					MONITORINFOEXW mi = {};
+					mi.cbSize = sizeof(mi);
+					if (GetMonitorInfoW(m, &mi) && f->name == mi.szDevice) {
+						f->rect = mi.rcMonitor;
+						f->found = true;
+						return FALSE;
+					}
+					return TRUE;
+				},
+				(LPARAM)&f);
+			r = f.rect;
+			haveMonitor = f.found;
+		}
+		RECT have = {};
+		GetWindowRect(h, &have);
+		const bool place = haveMonitor && (have.left != r.left || have.top != r.top || have.right != r.right || have.bottom != r.bottom);
+		if (place)
+			blog(LOG_INFO, "[MyOBS Screens] %s: window %ld,%ld %ldx%ld put on the monitor %ld,%ld %ldx%ld",
+			     screen_->name().toUtf8().constData(), have.left, have.top, have.right - have.left, have.bottom - have.top, r.left,
+			     r.top, r.right - r.left, r.bottom - r.top);
+		SetWindowPos(h, onTop_ ? HWND_TOPMOST : HWND_NOTOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top,
+			     SWP_NOACTIVATE | SWP_NOOWNERZORDER | (place ? 0 : (SWP_NOMOVE | SWP_NOSIZE)));
+#endif
+	}
 
 private:
 	SourceDisplay *display_;
+	QScreen *screen_ = nullptr;
+	bool onTop_ = false;
+	bool hideCursor_ = true;
 };
 
 class ScreenOutputs {
@@ -93,6 +171,8 @@ public:
 				w->Display()->SetSource(sw_->CleanProgram()); /* the program without overlays */
 			else if (kind == Kind::Multiview)
 				w->Display()->SetSource(mvui::Source());
+			w->SetOnTop(OnTop(screenId));
+			w->SetHideCursor(HideCursor(screenId));
 			w->PlaceOn(screen);
 			windows_[screenId] = std::move(w);
 		}
@@ -134,6 +214,53 @@ public:
 			Set(id, Kind::Input, inputIndex);
 		else
 			return false;
+		return true;
+	}
+
+	/* «Поверх всех окон»: by default on for a monitor other than the main window's (saved per screen) */
+	static bool OnTop(const QString &screenId)
+	{
+		const QVariant v = proj::Store().value("screens/" + screenId + "/ontop");
+		if (v.isValid())
+			return v.toBool();
+		QScreen *primary = QGuiApplication::primaryScreen();
+		for (QWidget *w : QApplication::topLevelWidgets())
+			if (w->objectName() == "MyOBS" && w->screen()) {
+				primary = w->screen();
+				break;
+			}
+		return !primary || primary->name() != screenId;
+	}
+	static bool HideCursor(const QString &screenId)
+	{
+		return proj::Store().value("screens/" + screenId + "/hidecursor", true).toBool();
+	}
+	void SetOnTop(const QString &screenId, bool on)
+	{
+		proj::Store().setValue("screens/" + screenId + "/ontop", on);
+		if (ScreenWindow *w = WindowOf(screenId))
+			w->SetOnTop(on);
+	}
+	void SetHideCursor(const QString &screenId, bool on)
+	{
+		proj::Store().setValue("screens/" + screenId + "/hidecursor", on);
+		if (ScreenWindow *w = WindowOf(screenId))
+			w->SetHideCursor(on);
+	}
+	/* commands screen/ontop, screen/cursor: n = monitor number from 1; state on | off | toggle (empty) */
+	bool SetOptionByNumber(int n, const QString &state, bool ontop)
+	{
+		const auto screens = QGuiApplication::screens();
+		if (n < 1 || n > screens.size())
+			return false;
+		const QString id = screens[n - 1]->name();
+		const bool cur = ontop ? OnTop(id) : !HideCursor(id);
+		const QString s = state.trimmed().toLower();
+		const bool on = s == "on" || s == "1" ? true : s == "off" || s == "0" ? false : !cur;
+		if (ontop)
+			SetOnTop(id, on);
+		else
+			SetHideCursor(id, !on); /* screen/cursor on = the cursor is shown */
 		return true;
 	}
 
@@ -200,7 +327,18 @@ public:
 				Set(id, kind, index);
 			});
 			grid->addWidget(combo, i, 1);
+			auto *top = new QCheckBox(TR("Screens", "Always on top"), &d);
+			top->setToolTip(TR("Screens", "The output stays over all other windows (on by default for a monitor other than the MyOBS window's)"));
+			top->setChecked(OnTop(id));
+			QObject::connect(top, &QCheckBox::toggled, &d, [this, id](bool on) { SetOnTop(id, on); });
+			grid->addWidget(top, i, 2);
+			auto *cursor = new QCheckBox(TR("Screens", "Hide the cursor"), &d);
+			cursor->setToolTip(TR("Screens", "No mouse pointer over the picture of this screen"));
+			cursor->setChecked(HideCursor(id));
+			QObject::connect(cursor, &QCheckBox::toggled, &d, [this, id](bool on) { SetHideCursor(id, on); });
+			grid->addWidget(cursor, i, 3);
 		}
+		grid->setColumnStretch(1, 1);
 		auto *hint = new QLabel(TR("Screens", "An input on a screen runs independently of the program: the clip plays, the camera runs. The trigger «Screen: show» switches the screen by itself."),
 					&d);
 		hint->setWordWrap(true);
@@ -208,7 +346,7 @@ public:
 		auto *bb = new QDialogButtonBox(QDialogButtonBox::Close, &d);
 		QObject::connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
 		root->addWidget(bb);
-		d.resize(620, 120 + 40 * (int)screens.size());
+		d.resize(860, 120 + 40 * (int)screens.size());
 		d.exec();
 	}
 

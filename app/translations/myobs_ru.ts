@@ -1311,6 +1311,26 @@ Return feed to the guest: %7</source>
         <source>Default transition</source>
         <translation>Переход по умолчанию</translation>
     </message>
+    <message>
+        <source>&lt;screen&gt; [on|off|toggle]</source>
+        <translation>&lt;экран&gt; [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>A screen output always on top of all windows: on / off</source>
+        <translation>Экранный выход поверх всех окон: вкл / выкл</translation>
+    </message>
+    <message>
+        <source>Screen always on top</source>
+        <translation>Экран поверх всех окон</translation>
+    </message>
+    <message>
+        <source>Mouse cursor over a screen output: shown (on) / hidden (off)</source>
+        <translation>Курсор мыши над экранным выходом: виден (on) / скрыт (off)</translation>
+    </message>
+    <message>
+        <source>Screen cursor</source>
+        <translation>Курсор на экране</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -3250,6 +3270,22 @@ MyOBS перезапустится с новым проектом.</translation>
     <message>
         <source>An input on a screen runs independently of the program: the clip plays, the camera runs. The trigger «Screen: show» switches the screen by itself.</source>
         <translation>Вход на экране работает независимо от эфира: клип играет, камера идёт. Триггер «Экран: показать» переключает экран сам.</translation>
+    </message>
+    <message>
+        <source>Always on top</source>
+        <translation>Поверх всех окон</translation>
+    </message>
+    <message>
+        <source>The output stays over all other windows (on by default for a monitor other than the MyOBS window's)</source>
+        <translation>Выход остаётся поверх всех окон (по умолчанию включено для монитора, где нет окна MyOBS)</translation>
+    </message>
+    <message>
+        <source>Hide the cursor</source>
+        <translation>Скрыть курсор</translation>
+    </message>
+    <message>
+        <source>No mouse pointer over the picture of this screen</source>
+        <translation>Указатель мыши не виден поверх картинки этого экрана</translation>
     </message>
 </context>
 <context>

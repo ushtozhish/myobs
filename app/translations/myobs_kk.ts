@@ -1311,6 +1311,26 @@ Return feed to the guest: %7</source>
         <source>Default transition</source>
         <translation>Әдепкі ауысу</translation>
     </message>
+    <message>
+        <source>&lt;screen&gt; [on|off|toggle]</source>
+        <translation>&lt;экран&gt; [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>A screen output always on top of all windows: on / off</source>
+        <translation>Экран шығысы барлық терезелердің үстінде: қосу / өшіру</translation>
+    </message>
+    <message>
+        <source>Screen always on top</source>
+        <translation>Экран барлық терезелердің үстінде</translation>
+    </message>
+    <message>
+        <source>Mouse cursor over a screen output: shown (on) / hidden (off)</source>
+        <translation>Экран шығысының үстіндегі тінтуір курсоры: көрінеді (on) / жасырын (off)</translation>
+    </message>
+    <message>
+        <source>Screen cursor</source>
+        <translation>Экрандағы курсор</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -3250,6 +3270,22 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
     <message>
         <source>An input on a screen runs independently of the program: the clip plays, the camera runs. The trigger «Screen: show» switches the screen by itself.</source>
         <translation>Экрандағы кіріс эфирге тәуелсіз жұмыс істейді: клип ойнайды, камера жүреді. «Экран: көрсету» триггері экранды өзі ауыстырады.</translation>
+    </message>
+    <message>
+        <source>Always on top</source>
+        <translation>Барлық терезелердің үстінде</translation>
+    </message>
+    <message>
+        <source>The output stays over all other windows (on by default for a monitor other than the MyOBS window's)</source>
+        <translation>Шығыс барлық терезелердің үстінде тұрады (MyOBS терезесі жоқ монитор үшін әдепкіде қосулы)</translation>
+    </message>
+    <message>
+        <source>Hide the cursor</source>
+        <translation>Курсорды жасыру</translation>
+    </message>
+    <message>
+        <source>No mouse pointer over the picture of this screen</source>
+        <translation>Осы экран суретінің үстінде тінтуір меңзері көрінбейді</translation>
     </message>
 </context>
 <context>

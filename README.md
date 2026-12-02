@@ -250,6 +250,8 @@ that shows the input — Program, tiles, layers, recordings.
 
 - **«Screens»**: full-screen output to any monitor or LED: Program, Program without overlays,
   Preview, multiview or any input. **Esc** turns all screens off. Screens are also controlled by triggers.
+  Per screen: **Always on top** (on by default for a monitor other than the MyOBS window's) and **Hide the
+  cursor**; a screen never takes the keyboard from the main window (hot keys keep working).
 - **«Multiview»** (bottom right): Program, Preview and all inputs with labels and tally borders in a
   separate window; double click — full screen, Esc — back. On a separate monitor: «Screens» → «Multiview».
 - **«Analytics»**: load, render, recording, every stream platform, frames of every input. The «Copy»

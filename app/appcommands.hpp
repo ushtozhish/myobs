@@ -368,6 +368,13 @@ inline void RegisterCommands(const Context &c)
 		const QString what = QString::fromStdString(myobs::ArgText(a, 1));
 		return inputs->Screens() && inputs->Screens()->SetByNumber(n, what, FindInput(sw, a, 1));
 	});
+	/* screen/ontop <n> [on|off|toggle], screen/cursor <n> [on|off|toggle] (on = the cursor is shown) */
+	bus.Register("screen/ontop", [inputs](const CommandArgs &a) {
+		return inputs->Screens() && inputs->Screens()->SetOptionByNumber(myobs::ArgInt(a, 0, -1), QString::fromStdString(myobs::ArgText(a, 1)), true);
+	});
+	bus.Register("screen/cursor", [inputs](const CommandArgs &a) {
+		return inputs->Screens() && inputs->Screens()->SetOptionByNumber(myobs::ArgInt(a, 0, -1), QString::fromStdString(myobs::ArgText(a, 1)), false);
+	});
 	bus.Register("volume", [sw](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		const double db = myobs::ArgNumber(a, 1, std::nan(""));
