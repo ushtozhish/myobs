@@ -36,8 +36,11 @@
 
 namespace myobs {
 
-enum class TriggerEvent { OnAir, OffAir, VideoEnded, TimerZero, TimerLeft };
-constexpr int kTriggerEvents = 5;
+// Zoom inputs (zoombridge.hpp, app/zoom_ui.hpp; vMix OnZoomActiveSpeaker...): the input's participant
+// became the active speaker (ZoomSpeaker), raised a hand (ZoomHand), joined (ZoomJoined) or left the
+// meeting (ZoomLeft).
+enum class TriggerEvent { OnAir, OffAir, VideoEnded, TimerZero, TimerLeft, ZoomSpeaker, ZoomHand, ZoomJoined, ZoomLeft };
+constexpr int kTriggerEvents = 9;
 
 struct TriggerAction {
 	enum class Kind { Volume, GoOnAir, ShowScreen, Overlay, Record, SendToGuest, Route, Layer } kind = Kind::Volume;

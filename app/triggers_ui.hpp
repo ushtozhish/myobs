@@ -132,7 +132,7 @@ inline std::vector<myobs::Trigger> FromJson(const QJsonArray &arr, const std::ve
  * and «N seconds left», several of the latter with their own N). */
 inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::Trigger> &triggers,
 		 const std::vector<InputRef> &inputs, const std::vector<std::pair<QString, QString>> &screens,
-		 bool media = false, bool timer = false)
+		 bool media = false, bool timer = false, bool zoom = false)
 {
 	using A = myobs::TriggerAction;
 	using E = myobs::TriggerEvent;
@@ -181,13 +181,20 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 		int row = 0;
 		const QString titles[myobs::kTriggerEvents] = {TR("Triggers", "When it goes on air"), TR("Triggers", "When it goes off air"),
 								   TR("Triggers", "When the video has ended"), TR("Triggers", "When the timer reaches zero"),
-								   TR("Triggers", "When the timer has N seconds left")};
+								   TR("Triggers", "When the timer has N seconds left"),
+								   TR("Zoom", "When the participant becomes the active speaker"),
+								   TR("Zoom", "When the participant raises a hand"),
+								   TR("Zoom", "When the participant joins the meeting"),
+								   TR("Zoom", "When the participant leaves the meeting")};
 		for (size_t g = 0; g < groups.size(); g++) {
 			const E ev = groups[g].event;
 			if (ev == E::VideoEnded && !media && groups[g].actions.empty())
 				continue; /* only clips end */
 			if ((ev == E::TimerZero || ev == E::TimerLeft) && !timer && groups[g].actions.empty())
 				continue; /* only titles with a timer count */
+			if ((ev == E::ZoomSpeaker || ev == E::ZoomHand || ev == E::ZoomJoined || ev == E::ZoomLeft) && !zoom &&
+			    groups[g].actions.empty())
+				continue; /* only Zoom inputs have participants */
 			if (ev == E::TimerLeft) { /* «Когда осталось [10] с» */
 				auto *head = new QWidget(host);
 				auto *hl = new QHBoxLayout(head);

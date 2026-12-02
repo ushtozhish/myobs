@@ -179,6 +179,23 @@ Every input: right click → «Triggers…» or **⚡** on the tile.
   picture must be on in «Return feed to the guest» (a link with video).
 - Internet is needed. Signalling goes through the VDO.Ninja server, picture and sound go directly between the computers.
 
+## Zoom (like vMix)
+
+Each **+ Zoom** input is one participant of a Zoom meeting: his clean picture (up to 1080p, as Zoom
+gives it) and his own sound, or the meeting mix. Right click → **Zoom participant** (by name, the first
+free one, the active speaker), **Zoom sound**, **Largest picture**. The tile shows 🎤 (talking) and ✋
+(hand raised); triggers: «becomes the active speaker», «raises a hand», «joins», «leaves». The Zoom
+window: the app's Client ID / Secret (kept on this computer only, encrypted), sign-in to Zoom, join by
+invite link or host, the return feed (program / clean / preview / multiview / an input + a bus with
+mix-minus), participants, chat → title. Commands of the category «Zoom»: `zoom/join`, `zoom/leave`,
+`zoom/participant`, `zoom/audio`, `zoom/return`, `zoom/return/audio`, `zoom/chat`, `zoom/window`.
+
+The Zoom SDK is proprietary, so Zoom runs in a separate helper program (MyOBS Zoom Bridge, MIT,
+`bridges/zoom`) built with the SDK you download yourself; without it a **test meeting** (synthetic
+participants) works. Limits: one meeting at a time; free Zoom accounts give 360p; the host must allow
+recording or live streaming; since March 2026 meetings of other accounts need a Zoom sign-in (ZAK) or an
+On-Behalf token. Step by step (Russian): [docs/ZOOM_SETUP.md](docs/ZOOM_SETUP.md).
+
 ## Overlays
 
 4 channels over the program, as in vMix. The **«Overlays»** row next to CUT / FADE: «1 · Title» — a

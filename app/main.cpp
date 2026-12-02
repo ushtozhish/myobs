@@ -576,9 +576,11 @@ public:
 				return;
 			*finished = true;
 			/* the layers and colour windows last, then the checks */
-			DemoLayersColor(dir, [this]() {
-				DemoChecks();
-				QApplication::quit();
+			DemoLayersColor(dir, [this, dir]() {
+				DemoZoom(dir, [this]() {
+					DemoChecks();
+					QApplication::quit();
+				});
 			});
 		};
 		QTimer::singleShot(105000, this, finish); /* whatever happens: checks and quit in time */
@@ -1074,6 +1076,103 @@ public:
 		});
 	}
 
+	/* Zoom with the test meeting (the mock bridge, no Zoom needed): three participants as inputs (by
+	 * name, by name, first free), the return feed, a trigger on «active speaker», chat into a title, the
+	 * Zoom window; screenshots 27_zoom_inputs.png, 28_zoom_window.png and checks */
+	void DemoZoom(const QString &dir, std::function<void()> done)
+	{
+		namespace z = myobs::zoom;
+		auto check = [](bool ok, const QString &what) {
+			blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: %s", ok ? "OK" : "FAIL", what.toUtf8().constData());
+		};
+		inputs_->SetDemo(true);
+		z::Client::Get().Stop();
+		z::Client::Get().Configure(QDir::toNativeSeparators(zoomui::MockBridge()).toStdString(), true);
+		z::Client::Get().Start();
+		proj::Store().setValue("zoom/meeting", "85012345678");
+		proj::Store().setValue("zoom/name", "MyOBS Studio");
+		proj::Store().setValue("zoom/returnVideo", (int)myobs::ReturnVideo::Program);
+		WaitFor([]() { return z::Client::Get().GetStatus().link == z::Link::Connected; }, [this, dir, done, check]() {
+			check(z::Client::Get().GetStatus().backend == "mock", "zoom: the test meeting's bridge connected");
+			z::Client::Get().Send(myobs_zoom::Msg("mock").Set("action", "manual"));
+			check(myobs::Commands().Run("zoom/join"), "zoom: command «zoom/join» joins the meeting of the project");
+			WaitFor([]() { return z::Client::Get().GetStatus().meeting == z::Meeting::InMeeting && z::Client::Get().Participants().size() >= 3; },
+				[this, dir, done, check]() {
+				const int first = switcher_->InputCount();
+				inputs_->AddZoom(QString::fromUtf8("Анна Смирнова"));
+				inputs_->AddZoom(QString::fromUtf8("Борис Ким"));
+				inputs_->AddZoom();
+				const int count = switcher_->InputCount() - first;
+				check(count == 3, "zoom: three Zoom inputs added");
+				myobs::Commands().Run("zoom/return/audio", {"A"});
+				zoomui::ApplyReturn(switcher_.get());
+				inputs_->SelectTab("0");
+				switcher_->SetPreview(first);
+				z::Client::Get().Send(myobs_zoom::Msg("mock").Set("action", "speak").Set("user", 16778240));
+				z::Client::Get().Send(myobs_zoom::Msg("mock").Set("action", "hand").Set("user", 16779264).Set("raised", true));
+				z::Client::Get().Send(myobs_zoom::Msg("mock").Set("action", "chat").Set("user", 16778240)
+							      .Set("text", "Вопрос в эфир: когда второй сезон?"));
+				WaitFor([this, first]() {
+					for (int i = first; i < first + 3 && i < switcher_->InputCount(); i++)
+						if (myobs::ZoomStatus(switcher_->InputSource(i)).frames < 15)
+							return false;
+					return true;
+				}, [this, dir, done, check, first]() {
+					QTimer::singleShot(700, this, [this, dir, done, check, first]() {
+						QApplication::processEvents();
+						RefreshSwitch();
+						auto targets = inputs_->ThumbTargets();
+						const size_t thumbs = targets.size();
+						targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+						demo::Shot(this, targets, true, program_, thumbs).save(dir + "/27_zoom_inputs.png");
+						blog(LOG_INFO, "demo screenshot 27_zoom_inputs.png");
+						const char *names[3] = {"Анна Смирнова", "Борис Ким", "Вика Ли"};
+						bool shown = true;
+						for (int k = 0; k < 3; k++) {
+							const myobs::ZoomInputStatus st = myobs::ZoomStatus(switcher_->InputSource(first + k));
+							shown = shown && st.participant == names[k] && st.frames > 0;
+						}
+						check(shown, "zoom: each input shows its participant (by name, by name, the first free)");
+						check(myobs::ZoomStatus(switcher_->InputSource(first + 1)).hand, "zoom: the raised hand shows on the input");
+						const z::Status st = z::Client::Get().GetStatus();
+						check(myobs::ZoomReturnVideoRunning() && st.returnFrames > 0 && myobs::ZoomReturnAudioWanted(),
+						      QString("zoom: the return feed runs (program picture %1 frames, sound from bus A)").arg(st.returnFrames));
+						check(!(switcher_->Audio().Routes(switcher_->InputSource(first)) & 0x2u), "zoom: mix-minus — the Zoom inputs left bus A");
+						int title = -1;
+						for (int i = 0; i < switcher_->InputCount(); i++)
+							if (myobs::IsTitle(switcher_->InputSource(i)))
+								title = i;
+						check(title >= 0 && myobs::Commands().Run("zoom/chat", {title + 1}), "zoom: the chat message goes into a title");
+						/* a trigger: when Вика becomes the active speaker, her input goes to air */
+						myobs::TriggerAction air;
+						air.kind = myobs::TriggerAction::Kind::GoOnAir;
+						air.airTransition = myobs::TriggerAction::AirTransition::Cut;
+						switcher_->SetTriggers(first + 2, {myobs::Trigger{myobs::TriggerEvent::ZoomSpeaker, {air}}});
+						z::Client::Get().Send(myobs_zoom::Msg("mock").Set("action", "speak").Set("user", 16780288));
+						WaitFor([this, first]() { return switcher_->Program() == first + 2; }, [this, dir, done, check, first]() {
+							check(switcher_->Program() == first + 2, "zoom: trigger «becomes the active speaker» put the input to air");
+							inputs_->SaveState();
+							const QJsonArray list = QJsonDocument::fromJson(proj::Store().value("inputs/list").toByteArray()).array();
+							bool saved = first + 2 < list.size() && list[first + 2].toObject()["type"].toString() == "zoom" &&
+								     list[first + 2].toObject()["settings"].toObject()["participant"].toString() == QString::fromUtf8("Вика Ли");
+							check(saved, "project: a Zoom input keeps its participant (the first free one, pinned by name)");
+							zoomui::OpenWindow(this);
+							QTimer::singleShot(1500, this, [dir, done]() {
+								if (zoomui::Window()) {
+									zoomui::Window()->Refresh();
+									zoomui::Window()->grab().save(dir + "/28_zoom_window.png");
+									blog(LOG_INFO, "demo screenshot 28_zoom_window.png");
+									zoomui::Window()->close();
+								}
+								done();
+							});
+						}, 6000);
+					});
+				}, 20000);
+			}, 15000);
+		}, 15000);
+	}
+
 	void DemoChecks()
 	{
 		auto check = [](bool ok, const QString &what) {
@@ -1466,6 +1565,8 @@ private:
 		/* a window of its own: floating (unpinned) it stays above the monitors, which are native windows */
 		mixer_->setAttribute(Qt::WA_NativeWindow);
 		mixer_->callName = [](const QString &id) { /* «call:<stream id>» -> the call input's name */
+			if (id == myobs::kZoomSinkId)
+				return QString("Zoom");
 			obs_source_t *call = myobs::Calls::Get().CallForSink(id.toStdString());
 			return call ? TR("Main", "Call: %1").arg(obs_source_get_name(call)) : id;
 		};
@@ -1797,6 +1898,7 @@ int main(int argc, char *argv[])
 	}
 	myobs::LoadPlugins();
 	myobs::RegisterTitleSource(); /* «Титр» / «Таймер» inputs (after the text modules) */
+	myobs::RegisterZoomSource();  /* «Zoom» inputs (the bridge program: bridges/zoom) */
 	obs_log_loaded_modules();
 	if (!demoDir.isEmpty())
 		demo::RegisterSources();
@@ -1857,6 +1959,7 @@ int main(int argc, char *argv[])
 	} /* displays go before the engine */
 	instance.reset();
 
+	myobs::ZoomShutdown(); /* the return view and the Zoom bridge (it leaves the meeting) */
 	obs_shutdown();
 	if (g_log)
 		std::fclose(g_log);

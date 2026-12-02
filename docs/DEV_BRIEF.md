@@ -127,6 +127,16 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
   Hot keys do not fire while it is active (HotkeyManager allows only the main window). Commands `browser/interact`,
   `browser/refresh`. `browserui::PreviewControlFilter`: Ctrl + mouse on PREVIEW -> the page (QSettings browser/previewInteract).
   obs-browser exposes no history (back / forward) and no DevTools. Tests: tests/browser-tests.hpp.
+## Zoom (core/zoomclient.*, core/zoombridge.*, app/zoom_ui.hpp, bridges/zoom)
+- The Zoom SDK never links into MyOBS: the helper `bridges/zoom` (MIT, own LICENSE) - `myobs-zoom-bridge-mock.exe`
+  always, `zoom/myobs-zoom-bridge.exe` + SDK DLLs only with `-DMYOBS_ZOOM_SDK_DIR` (CI: secrets ZOOM_SDK_REPO /
+  ZOOM_SDK_TOKEN, docs/ZOOM_SETUP.md). Protocol: `bridges/zoom/include/myobs_zoom_ipc.h` (JSON lines over a named
+  pipe, shared-memory rings "in<N>" / "ret" with seqlocks; POSIX fallback for development on Linux).
+- `zoom::Client` (no engine): starts / restarts the bridge, slots (participant by name, "" first free -> pinned,
+  `kSpeaker`), events. Source `myobs_zoom_source` (settings participant / audio / resolution); return feed: view of
+  `Calls::ResolveFeed` + AudioBus sink `call:zoom`; `ZoomUpdate()` ~2 Hz from InputsPanel::RefreshCalls.
+- Trigger events ZoomSpeaker / ZoomHand / ZoomJoined / ZoomLeft; commands category «zoom». Project keys `zoom/...`;
+  Client ID / Secret, sign-in and passwords only in QSettings (DPAPI). Tests: tests/zoom-test.cpp (mock bridge).
 
 ## Engineering rules
 - Repo /home/claude/myobs, remote GitHub ushtozhish/myobs, branch main. Several agents work in parallel:

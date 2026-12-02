@@ -17,3 +17,11 @@ add_executable(myobs-call-test call-test.cpp ${CMAKE_SOURCE_DIR}/third_party/obs
 target_include_directories(myobs-call-test PRIVATE ${CMAKE_SOURCE_DIR}/third_party/obs-vdoninja/src)
 target_link_libraries(myobs-call-test PRIVATE myobs-core OBS::libobs)
 install(TARGETS myobs-call-test RUNTIME DESTINATION ${MYOBS_BIN_DIR})
+
+# Zoom: the bridge protocol with the mock bridge, the «Zoom» input on the engine, the return feed
+add_executable(myobs-zoom-test zoom-test.cpp)
+target_compile_definitions(myobs-zoom-test PRIVATE MYOBS_ZOOM_TEST_ENGINE)
+target_include_directories(myobs-zoom-test PRIVATE ${CMAKE_SOURCE_DIR}/bridges/zoom/src)
+target_link_libraries(myobs-zoom-test PRIVATE myobs-core OBS::libobs)
+add_dependencies(myobs-zoom-test myobs-zoom-bridge-mock)
+install(TARGETS myobs-zoom-test RUNTIME DESTINATION ${MYOBS_BIN_DIR})

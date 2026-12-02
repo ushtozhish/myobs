@@ -1,7 +1,7 @@
 # MyOBS core: switcher and other engine-side logic shared by the program and the automatic tests.
-add_library(myobs-core STATIC switcher.cpp switcher.hpp plugins.cpp plugins.hpp audiobus.cpp audiobus.hpp program.cpp program.hpp stinger.cpp stinger.hpp devices.cpp devices.hpp drift.hpp screenfeeds.hpp triggers.hpp recorder.cpp recorder.hpp calls.cpp calls.hpp projectdata.cpp projectdata.hpp commands.cpp commands.hpp osc.cpp osc.hpp encoders.cpp encoders.hpp streamer.cpp streamer.hpp inputrecorder.cpp inputrecorder.hpp multiview.cpp multiview.hpp colorgrade.cpp colorgrade.hpp layers.cpp layers.hpp titles.cpp titles.hpp midi.cpp midi.hpp)
-target_include_directories(myobs-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+add_library(myobs-core STATIC switcher.cpp switcher.hpp plugins.cpp plugins.hpp audiobus.cpp audiobus.hpp program.cpp program.hpp stinger.cpp stinger.hpp devices.cpp devices.hpp drift.hpp screenfeeds.hpp triggers.hpp recorder.cpp recorder.hpp calls.cpp calls.hpp projectdata.cpp projectdata.hpp commands.cpp commands.hpp osc.cpp osc.hpp encoders.cpp encoders.hpp streamer.cpp streamer.hpp inputrecorder.cpp inputrecorder.hpp multiview.cpp multiview.hpp colorgrade.cpp colorgrade.hpp layers.cpp layers.hpp titles.cpp titles.hpp midi.cpp midi.hpp zoomclient.cpp zoomclient.hpp zoombridge.cpp zoombridge.hpp)
+target_include_directories(myobs-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/bridges/zoom/include)
 target_link_libraries(myobs-core PUBLIC OBS::libobs PRIVATE FFmpeg::avformat FFmpeg::avcodec FFmpeg::avutil FFmpeg::swscale FFmpeg::swresample)
 if(WIN32)
-  target_link_libraries(myobs-core PUBLIC ole32 ws2_32)
+  target_link_libraries(myobs-core PUBLIC ole32 ws2_32 advapi32)
 endif()

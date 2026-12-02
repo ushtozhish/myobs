@@ -24,6 +24,7 @@
 #include "display.hpp"
 #include "props.hpp"
 #include "calls_ui.hpp"
+#include "zoom_ui.hpp"
 #include "switcher.hpp"
 #include "thumbs.hpp"
 #include "recorder.hpp"
@@ -701,6 +702,10 @@ public:
 		auto *addCall = new QPushButton(TR("Inputs", "+ Call"), this);
 		addCall->setToolTip(TR("Inputs", "Direct call (VDO.Ninja): the guest joins with a link from a browser or phone"));
 		connect(addCall, &QPushButton::clicked, this, [this]() { AddDevice("call", TR("Inputs", "Call")); });
+		auto *addZoom = new QPushButton(TR("Zoom", "+ Zoom"), this);
+		addZoom->setToolTip(TR("Zoom", "A participant of a Zoom meeting: his clean picture (up to 1080p) and his own sound; "
+					       "the meeting, the return feed and the chat in the Zoom window"));
+		connect(addZoom, &QPushButton::clicked, this, [this]() { AddZoom(); });
 		auto *addBrowser = new QPushButton(TR("Inputs", "+ Browser"), this);
 		addBrowser->setToolTip(TR("Inputs", "A web page as an input (web graphics, overlays, widgets): URL, size, "
 						     "frame rate, own CSS; its sound goes through the mixer"));
@@ -715,6 +720,7 @@ public:
 		bar->addWidget(addDeckLink);
 		bar->addWidget(addNdi);
 		bar->addWidget(addCall);
+		bar->addWidget(addZoom);
 		bar->addWidget(addBrowser);
 		auto *addTitle = new QPushButton(TR("Inputs", "+ Title"), this);
 		addTitle->setToolTip(TR("Inputs", "A title with transparency: lower third, name plate, caption, «LIVE» bug, clock — "
@@ -819,6 +825,18 @@ public:
 		/* stingers of the project: decoded in the background, the buttons show «loading…» */
 		transui::StingerLoader::Get().SetSwitcher(sw_);
 		transui::StingerLoader::Get().LoadAll();
+		/* Zoom: triggers of the participants' events, mix-minus of the return bus, inputs from the window */
+		zoomui::Hooks zh;
+		zh.sw = sw_;
+		zh.mixMinus = [this](int bus) {
+			for (int i = 0; i < (int)inputs_.size(); i++)
+				if (inputs_[i].type == "zoom")
+					SetRoute(i, bus, false); /* the meeting does not hear itself */
+			RebuildTiles();
+		};
+		zh.addInput = [this](const QString &participant) { AddZoom(participant); };
+		zoomui::Init(zh);
+		zoomui::ApplyReturn(sw_);
 		/* what a call's return picture draws (graphics thread): a new reference or nothing */
 		myobs::Calls::Get().SetFeedResolver([sw = sw_](myobs::ReturnVideo kind, obs_source_t *input) -> obs_source_t * {
 			switch (kind) {
@@ -1257,6 +1275,7 @@ private:
 		       : type == "decklink" ? "DeckLink"
 		       : type == "ndi"      ? "NDI"
 		       : type == "call"     ? TR("Inputs", "Call")
+		       : type == "zoom"     ? QString("Zoom")
 		       : type == "mic"      ? TR("Inputs", "Microphone")
 		       : type == "browser"  ? TR("Inputs", "Browser")
 		       : type == "title"    ? TR("Inputs", "Title")
@@ -1272,6 +1291,7 @@ private:
 		       : type == "decklink" ? "decklink-input"
 		       : type == "ndi"      ? "myobs_ndi"
 		       : type == "call"     ? "vdoninja_source"
+		       : type == "zoom"     ? myobs::kZoomSourceId
 		       : type == "mic"      ? "wasapi_input_capture"
 		       : type == "browser"  ? "browser_source"
 		       : type == "title" || type == "timer" ? myobs::kTitleSourceId
@@ -1313,6 +1333,10 @@ private:
 			sw_->Audio().SetInputToSink(sw_->InputSource(index), d.toStdString(), true);
 		}
 		sw_->SetAudioAutomix(index, automix);
+		if (type == "zoom" && myobs::IsZoom(src)) { /* the bridge runs; the router has the «Zoom» return sink */
+			myobs::ZoomAttachAudio(&sw_->Audio());
+			zoomui::EnsureStarted();
+		}
 		if (type == "call" && myobs::Calls::IsCall(src)) { /* guest meter (ducking), return sink in the router */
 			myobs::Calls::Get().Attach(src, &sw_->Audio());
 			callsui::Apply(src, CallInputList());
@@ -1465,6 +1489,28 @@ private:
 			SaveInputs();
 		}
 	}
+
+	/* ---- Zoom: an input shows one participant (zoom_ui.hpp); the meeting is set in the Zoom window ---- */
+
+public:
+	void AddZoom(const QString &participant = {})
+	{
+		int n = 1;
+		for (const Input &in : inputs_)
+			if (in.type == "zoom")
+				n++;
+		OBSDataAutoRelease s = obs_data_create();
+		obs_data_set_string(s, "participant", participant.toUtf8().constData());
+		const QString name = participant.isEmpty() ? QString("Zoom %1").arg(n) : QString("Zoom: %1").arg(participant);
+		if (!Add("zoom", name, s, CurrentTab(), 1.0, 0x1, true))
+			return;
+		if (myobs::zoom::Client::Get().GetStatus().meeting != myobs::zoom::Meeting::InMeeting && !demo_)
+			zoomui::OpenWindow(this);
+	}
+	void SetDemo(bool on) { demo_ = on; }
+
+private:
+	bool demo_ = false;
 
 	/* ---- calls (VDO.Ninja): the guest opens a link in the browser, the call input receives it ---- */
 
@@ -1719,6 +1765,9 @@ private:
 				timerMinus = menu.addAction(TR("Inputs", "−10 seconds"));
 			}
 		}
+		zoomui::InputMenu zoomMenu;
+		if (myobs::IsZoom(inputs_[index].source))
+			zoomMenu.Build(&menu, inputs_[index].source);
 		QAction *browserRefresh = nullptr, *browserInteract = nullptr;
 		if (inputs_[index].type == "browser") {
 			menu.addSection(TR("Inputs", "Browser"));
@@ -1741,6 +1790,10 @@ private:
 				myobs::Commands().Run("overlay", {ch + 1, "toggle", index + 1});
 				return;
 			}
+		if (zoomMenu.Handle(chosen, this)) {
+			ScheduleSave(); /* kept in the input's settings */
+			return;
+		}
 		if (take.Handle(chosen, this)) {
 			ScheduleSave(); /* kept in the input's settings */
 			return;
@@ -1811,8 +1864,16 @@ private:
 			return;
 		callsRefreshedAt_ = now;
 		myobs::Calls::Get().Update();
+		myobs::ZoomUpdate(); /* the return feed follows the meeting */
 		for (size_t t = 0; t < tiles_.size(); t++) {
 			const Input &in = inputs_[tileInput_[t]];
+			if (in.type == "zoom" && myobs::IsZoom(in.source)) {
+				QString tip;
+				QColor color;
+				const QString text = zoomui::StatusText(in.source, &tip, &color);
+				tiles_[t]->SetStatus(text, color, tip);
+				continue;
+			}
 			if (in.type != "call" || !myobs::Calls::IsCall(in.source))
 				continue;
 			QString tip;
@@ -1846,6 +1907,10 @@ private:
 	void Properties(int index)
 	{
 		Input &in = inputs_[index];
+		if (in.type == "zoom") {
+			zoomui::OpenWindow(this);
+			return;
+		}
 		OBSDataAutoRelease s = obs_source_get_settings(in.source);
 		if (in.type == "color") {
 			const long long abgr = obs_data_get_int(s, "color");
@@ -2138,7 +2203,7 @@ private:
 	{
 		std::vector<myobs::Trigger> t = sw_->Triggers(index);
 		if (!triggersui::Edit(this, inputs_[index].name, t, InputRefs(), ScreenList(), inputs_[index].type == "clip",
-				      myobs::TitleHasTimer(inputs_[index].source)))
+				      myobs::TitleHasTimer(inputs_[index].source), myobs::IsZoom(inputs_[index].source)))
 			return;
 		sw_->SetTriggers(index, t);
 		SaveInputs();

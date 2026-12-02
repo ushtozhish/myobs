@@ -634,8 +634,14 @@ inline void RegisterCommands(const Context &c)
 	bus.Register("trigger", [sw](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		const QString ev = QString::fromStdString(myobs::ArgText(a, 1, "onair")).toLower();
-		if (i < 0 || (ev != "onair" && ev != "offair" && ev != "on" && ev != "off" && ev != "ended" && ev != "zero"))
+		if (i < 0 || (ev != "onair" && ev != "offair" && ev != "on" && ev != "off" && ev != "ended" && ev != "zero" && ev != "speaker" &&
+			      ev != "hand" && ev != "joined" && ev != "left"))
 			return false;
+		if (ev == "speaker" || ev == "hand" || ev == "joined" || ev == "left") /* Zoom inputs */
+			return sw->FireInputTriggers(i, ev == "speaker" ? myobs::TriggerEvent::ZoomSpeaker
+							: ev == "hand"  ? myobs::TriggerEvent::ZoomHand
+							: ev == "joined" ? myobs::TriggerEvent::ZoomJoined
+									 : myobs::TriggerEvent::ZoomLeft);
 		if (ev == "zero")
 			return sw->FireInputTriggers(i, myobs::TriggerEvent::TimerZero);
 		return sw->FireInputTriggers(i, ev == "ended"	       ? myobs::TriggerEvent::VideoEnded
@@ -651,6 +657,7 @@ inline void RegisterCommands(const Context &c)
 															  : name);
 	});
 	clipsui::RegisterCommands(sw); /* category «Клипы»: play, pause, seek, in / out, mode */
+	zoomui::RegisterCommands(sw); /* category «Zoom»: join / leave, participant, sound, return feed, chat */
 	bus.SetListener([](const std::string &name, const CommandArgs &a, bool ok) {
 		std::string line = name;
 		for (const myobs::CommandArg &x : a)

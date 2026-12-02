@@ -56,11 +56,42 @@ if (-not (Test-Path (Join-Path $qtTools 'PySide6/lrelease.exe'))) {
     Remove-Item $wheel
 }
 $env:MYOBS_LRELEASE_DIR = Join-Path $qtTools 'PySide6'
+# Zoom Meeting SDK (Zoom's proprietary licence): never in this repository. The real Zoom bridge is built only when
+# the repository has the secrets ZOOM_SDK_REPO (a PRIVATE repository whose latest release holds the SDK zip as
+# downloaded from the Zoom Marketplace) and ZOOM_SDK_TOKEN (a token that can read it) - docs/ZOOM_SETUP.md.
+# Without them only the mock bridge is built (tests, demo).
+$zoomArg = @()
+if ($env:ZOOM_SDK_REPO -and $env:ZOOM_SDK_TOKEN) {
+    $zoomDir = Join-Path $root 'engine-build/zoom-sdk'
+    if (Test-Path $zoomDir) { Remove-Item $zoomDir -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $zoomDir | Out-Null
+    $savedToken = $env:GH_TOKEN
+    $env:GH_TOKEN = $env:ZOOM_SDK_TOKEN
+    gh release download --repo $env:ZOOM_SDK_REPO --pattern '*.zip' --dir $zoomDir
+    $env:GH_TOKEN = $savedToken
+    $zip = Get-ChildItem $zoomDir -Filter *.zip | Select-Object -First 1
+    if ($LASTEXITCODE -or -not $zip) {
+        Write-Warning 'Zoom SDK: could not download it from ZOOM_SDK_REPO - only the mock bridge is built'
+    } else {
+        Expand-Archive $zip.FullName -DestinationPath $zoomDir -Force
+        $h = Get-ChildItem $zoomDir -Recurse -Filter zoom_sdk.h | Where-Object { $_.Directory.Name -eq 'h' -and $_.Directory.Parent.Name -eq 'x64' } | Select-Object -First 1
+        if (-not $h) { $h = Get-ChildItem $zoomDir -Recurse -Filter zoom_sdk.h | Where-Object { $_.Directory.Name -eq 'h' } | Select-Object -First 1 }
+        if ($h) {
+            $sdkRoot = $h.Directory.Parent.FullName.Replace('\', '/')
+            $zoomArg = @("-DMYOBS_ZOOM_SDK_DIR=$sdkRoot")
+            Write-Host "Zoom SDK found: $sdkRoot"
+        } else {
+            Write-Warning 'Zoom SDK: no x64/h/zoom_sdk.h in the zip - only the mock bridge is built'
+        }
+    }
+} else {
+    Write-Host 'Zoom SDK: no ZOOM_SDK_REPO / ZOOM_SDK_TOKEN secrets - only the mock bridge is built'
+}
 $ldcArg = $ldc.Replace('\', '/')
 $mbedArg = $mbed.Replace('\', '/')
 
 
-cmake -S $root -B (Join-Path $root 'build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_PREFIX_PATH=$prefixArg" "-DMYOBS_NDI_SDK_DIR=$ndiInclude" "-DMYOBS_LIBDATACHANNEL_DIR=$ldcArg" "-DMYOBS_MBEDTLS_DIR=$mbedArg"
+cmake -S $root -B (Join-Path $root 'build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_PREFIX_PATH=$prefixArg" "-DMYOBS_NDI_SDK_DIR=$ndiInclude" "-DMYOBS_LIBDATACHANNEL_DIR=$ldcArg" "-DMYOBS_MBEDTLS_DIR=$mbedArg" @zoomArg
 if ($LASTEXITCODE) { throw 'configure failed' }
 cmake --build (Join-Path $root 'build') --config RelWithDebInfo --parallel
 if ($LASTEXITCODE) { throw 'build failed' }

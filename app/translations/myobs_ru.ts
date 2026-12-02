@@ -6164,6 +6164,449 @@ On air the clip continues from where it stands</source>
         <source>on, velocity %1</source>
         <translation>нажата, сила %1</translation>
     </message>
+</context>
+<context>
+    <name>Zoom</name>
+    <message>
+        <source>not in a meeting</source>
+        <translation>не в конференции</translation>
+    </message>
+    <message>
+        <source>authorising the app…</source>
+        <translation>проверка приложения…</translation>
+    </message>
+    <message>
+        <source>connecting…</source>
+        <translation>подключение…</translation>
+    </message>
+    <message>
+        <source>waiting for the host</source>
+        <translation>ждём организатора</translation>
+    </message>
+    <message>
+        <source>in the waiting room</source>
+        <translation>в зале ожидания</translation>
+    </message>
+    <message>
+        <source>in the meeting</source>
+        <translation>в конференции</translation>
+    </message>
+    <message>
+        <source>the meeting has ended</source>
+        <translation>конференция закончилась</translation>
+    </message>
+    <message>
+        <source>could not join</source>
+        <translation>не удалось подключиться</translation>
+    </message>
+    <message>
+        <source>Zoom is off</source>
+        <translation>Zoom выключен</translation>
+    </message>
+    <message>
+        <source>starting the Zoom bridge…</source>
+        <translation>запуск моста Zoom…</translation>
+    </message>
+    <message>
+        <source>test meeting (no Zoom)</source>
+        <translation>тестовая конференция (без Zoom)</translation>
+    </message>
+    <message>
+        <source>Zoom bridge, SDK %1</source>
+        <translation>мост Zoom, SDK %1</translation>
+    </message>
+    <message>
+        <source>no link with Zoom</source>
+        <translation>нет связи с Zoom</translation>
+    </message>
+    <message>
+        <source>pictures and sound allowed</source>
+        <translation>картинка и звук разрешены</translation>
+    </message>
+    <message>
+        <source>waiting for the host to allow recording / streaming</source>
+        <translation>ждём, когда организатор разрешит запись / трансляцию</translation>
+    </message>
+    <message>
+        <source>the host does not allow taking pictures and sound: %1</source>
+        <translation>организатор не разрешает брать картинку и звук: %1</translation>
+    </message>
+    <message>
+        <source>active speaker</source>
+        <translation>активный говорящий</translation>
+    </message>
+    <message>
+        <source>first free participant</source>
+        <translation>первый свободный участник</translation>
+    </message>
+    <message>
+        <source>waiting for «%1»</source>
+        <translation>ждёт «%1»</translation>
+    </message>
+    <message>
+        <source>The participant is not in the meeting (yet). Right click → Zoom participant.</source>
+        <translation>Участника (пока) нет в конференции. Правый клик → Участник Zoom.</translation>
+    </message>
+    <message>
+        <source>speaker: %1</source>
+        <translation>говорит: %1</translation>
+    </message>
+    <message>
+        <source> · no video</source>
+        <translation> · без видео</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · sound: %3 · up to %4p%5</source>
+        <translation>%1 · %2 · звук: %3 · до %4p%5</translation>
+    </message>
+    <message>
+        <source>no picture yet</source>
+        <translation>картинки пока нет</translation>
+    </message>
+    <message>
+        <source>meeting mix</source>
+        <translation>общий микс конференции</translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>нет</translation>
+    </message>
+    <message>
+        <source>own (isolated)</source>
+        <translation>свой (отдельный)</translation>
+    </message>
+    <message>
+        <source>Enter the Client ID and Client Secret of your Zoom app first.</source>
+        <translation>Сначала введите Client ID и Client Secret вашего приложения Zoom.</translation>
+    </message>
+    <message>
+        <source>Port %1 on this computer is busy: close the program that uses it and try again.</source>
+        <translation>Порт %1 на этом компьютере занят: закройте программу, которая его использует, и попробуйте снова.</translation>
+    </message>
+    <message>
+        <source>Zoom gave no %1 token</source>
+        <translation>Zoom не выдал токен %1</translation>
+    </message>
+    <message>
+        <source>MyOBS: you can close this page and go back to MyOBS.</source>
+        <translation>MyOBS: эту страницу можно закрыть и вернуться в MyOBS.</translation>
+    </message>
+    <message>
+        <source>Zoom did not sign in: %1</source>
+        <translation>Вход в Zoom не выполнен: %1</translation>
+    </message>
+    <message>
+        <source>no code</source>
+        <translation>нет кода</translation>
+    </message>
+    <message>
+        <source>Zoom refused the sign-in: %1</source>
+        <translation>Zoom отказал во входе: %1</translation>
+    </message>
+    <message>
+        <source>Not signed in to Zoom.</source>
+        <translation>Вход в Zoom не выполнен.</translation>
+    </message>
+    <message>
+        <source>To host a meeting sign in to Zoom first.</source>
+        <translation>Чтобы вести свою конференцию, сначала войдите в Zoom.</translation>
+    </message>
+    <message>
+        <source>Master</source>
+        <translation>Мастер</translation>
+    </message>
+    <message>
+        <source>Bus %1</source>
+        <translation>Шина %1</translation>
+    </message>
+    <message>
+        <source>Zoom participant</source>
+        <translation>Участник Zoom</translation>
+    </message>
+    <message>
+        <source>First free participant</source>
+        <translation>Первый свободный участник</translation>
+    </message>
+    <message>
+        <source>Active speaker</source>
+        <translation>Активный говорящий</translation>
+    </message>
+    <message>
+        <source>  (no video)</source>
+        <translation>  (без видео)</translation>
+    </message>
+    <message>
+        <source>%1 (not in the meeting)</source>
+        <translation>%1 (нет в конференции)</translation>
+    </message>
+    <message>
+        <source>nobody in the meeting yet</source>
+        <translation>в конференции пока никого</translation>
+    </message>
+    <message>
+        <source>Zoom sound</source>
+        <translation>Звук Zoom</translation>
+    </message>
+    <message>
+        <source>Own sound (isolated)</source>
+        <translation>Свой звук (отдельный)</translation>
+    </message>
+    <message>
+        <source>Meeting mix (everyone)</source>
+        <translation>Общий микс конференции (все)</translation>
+    </message>
+    <message>
+        <source>No sound</source>
+        <translation>Без звука</translation>
+    </message>
+    <message>
+        <source>Largest picture</source>
+        <translation>Максимальная картинка</translation>
+    </message>
+    <message>
+        <source>Leave the meeting</source>
+        <translation>Выйти из конференции</translation>
+    </message>
+    <message>
+        <source>Connect to the meeting</source>
+        <translation>Подключиться к конференции</translation>
+    </message>
+    <message>
+        <source>Zoom window…</source>
+        <translation>Окно Zoom…</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Zoom</translation>
+    </message>
+    <message>
+        <source>Zoom app (Meeting SDK) — on this computer only</source>
+        <translation>Приложение Zoom (Meeting SDK) — хранится только на этом компьютере</translation>
+    </message>
+    <message>
+        <source>Client ID</source>
+        <translation>Client ID</translation>
+    </message>
+    <message>
+        <source>Client Secret</source>
+        <translation>Client Secret</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>How to get them (step by step)</source>
+        <translation>Как их получить (по шагам)</translation>
+    </message>
+    <message>
+        <source>Test meeting without Zoom (synthetic participants)</source>
+        <translation>Тестовая конференция без Zoom (искусственные участники)</translation>
+    </message>
+    <message>
+        <source>Try MyOBS&apos;s Zoom inputs without a real meeting</source>
+        <translation>Попробовать входы Zoom в MyOBS без настоящей конференции</translation>
+    </message>
+    <message>
+        <source>The Zoom bridge is not installed in this build (it needs the Zoom SDK, see the guide): only the test meeting works.</source>
+        <translation>Мост Zoom в этой сборке не установлен (нужен Zoom SDK, см. инструкцию): работает только тестовая конференция.</translation>
+    </message>
+    <message>
+        <source>Sign in to Zoom (to host, and for meetings of other accounts)</source>
+        <translation>Вход в Zoom (чтобы вести конференцию и для конференций других аккаунтов)</translation>
+    </message>
+    <message>
+        <source>Sign in through the browser</source>
+        <translation>Войти через браузер</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Выйти</translation>
+    </message>
+    <message>
+        <source>optional: a ZAK pasted by hand</source>
+        <translation>необязательно: ZAK, вставленный вручную</translation>
+    </message>
+    <message>
+        <source>optional: an On-Behalf token pasted by hand</source>
+        <translation>необязательно: On-Behalf токен, вставленный вручную</translation>
+    </message>
+    <message>
+        <source>Meeting</source>
+        <translation>Конференция</translation>
+    </message>
+    <message>
+        <source>Join a meeting</source>
+        <translation>Подключиться к конференции</translation>
+    </message>
+    <message>
+        <source>Host my meeting (signed in)</source>
+        <translation>Вести свою конференцию (нужен вход)</translation>
+    </message>
+    <message>
+        <source>invite link or meeting ID</source>
+        <translation>ссылка-приглашение или ID конференции</translation>
+    </message>
+    <message>
+        <source>Paste the invite</source>
+        <translation>Вставить приглашение</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Пароль</translation>
+    </message>
+    <message>
+        <source>Display name</source>
+        <translation>Имя в конференции</translation>
+    </message>
+    <message>
+        <source>Join as my signed-in Zoom user (ZAK)</source>
+        <translation>Подключаться как мой пользователь Zoom (ZAK)</translation>
+    </message>
+    <message>
+        <source>On behalf of me (On-Behalf token: I am in this meeting with my own Zoom app)</source>
+        <translation>От моего имени (On-Behalf токен: я сам в этой конференции в своём приложении Zoom)</translation>
+    </message>
+    <message>
+        <source>Recording permission (the host allows local recording)</source>
+        <translation>Через разрешение на запись (организатор разрешает локальную запись)</translation>
+    </message>
+    <message>
+        <source>Live stream permission (the host allows live streaming)</source>
+        <translation>Через разрешение на трансляцию (организатор разрешает трансляцию)</translation>
+    </message>
+    <message>
+        <source>How MyOBS asks the host for the participants&apos; clean pictures and sound. Nothing is recorded or streamed by Zoom.</source>
+        <translation>Как MyOBS просит у организатора чистую картинку и звук участников. Zoom при этом ничего не записывает и не транслирует.</translation>
+    </message>
+    <message>
+        <source>Pictures and sound by</source>
+        <translation>Картинка и звук через</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Подключиться</translation>
+    </message>
+    <message>
+        <source>Leave</source>
+        <translation>Отключиться</translation>
+    </message>
+    <message>
+        <source>No Zoom invite in the clipboard.</source>
+        <translation>В буфере обмена нет приглашения Zoom.</translation>
+    </message>
+    <message>
+        <source>Return feed into the meeting (one per meeting)</source>
+        <translation>Обратная подача в конференцию (одна на конференцию)</translation>
+    </message>
+    <message>
+        <source>Program</source>
+        <translation>Программа</translation>
+    </message>
+    <message>
+        <source>Program without overlays</source>
+        <translation>Программа без оверлеев</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Превью</translation>
+    </message>
+    <message>
+        <source>Multiview</source>
+        <translation>Мультивью</translation>
+    </message>
+    <message>
+        <source>Input: %1</source>
+        <translation>Вход: %1</translation>
+    </message>
+    <message>
+        <source>No picture</source>
+        <translation>Без картинки</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>Картинка</translation>
+    </message>
+    <message>
+        <source>Sound (a bus)</source>
+        <translation>Звук (шина)</translation>
+    </message>
+    <message>
+        <source>Mix-minus: the chosen bus loses every Zoom input, so the participants do not hear themselves. The bus is also listed as «Zoom» among the calls in the mixer&apos;s destinations.</source>
+        <translation>Микс-минус: из выбранной шины убираются все входы Zoom, чтобы участники не слышали сами себя. В назначениях шин микшера она тоже видна как «Zoom» среди звонков.</translation>
+    </message>
+    <message>
+        <source>Participants</source>
+        <translation>Участники</translation>
+    </message>
+    <message>
+        <source>Participant</source>
+        <translation>Участник</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Сейчас</translation>
+    </message>
+    <message>
+        <source>Shown in</source>
+        <translation>Показан во входе</translation>
+    </message>
+    <message>
+        <source>New Zoom input for the chosen participant</source>
+        <translation>Новый вход Zoom для выбранного участника</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Чат</translation>
+    </message>
+    <message>
+        <source>Chosen message → title</source>
+        <translation>Выбранное сообщение → в титр</translation>
+    </message>
+    <message>
+        <source>The message becomes the title&apos;s text, its author the second line (the title changes smoothly on air)</source>
+        <translation>Сообщение становится текстом титра, автор — второй строкой (в эфире титр меняется плавно)</translation>
+    </message>
+    <message>
+        <source>Title input</source>
+        <translation>Вход-титр</translation>
+    </message>
+    <message>
+        <source>a message to everyone in the meeting</source>
+        <translation>сообщение всем в конференции</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Отправить</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Signed in: %1</source>
+        <translation>Вход выполнен: %1</translation>
+    </message>
+    <message>
+        <source>Waiting for the browser… (sign in there and allow MyOBS)</source>
+        <translation>Ждём браузер… (войдите там и разрешите доступ MyOBS)</translation>
+    </message>
+    <message>
+        <source>Not signed in. Without it MyOBS joins meetings of your app&apos;s account only (2026 Zoom rules); other meetings need the sign-in (ZAK) or an On-Behalf token.</source>
+        <translation>Вход не выполнен. Без него MyOBS подключается только к конференциям аккаунта вашего приложения (правила Zoom 2026 года); для других конференций нужен вход (ZAK) или On-Behalf токен.</translation>
+    </message>
+    <message>
+        <source>Sent while in the meeting.</source>
+        <translation>Подаётся, пока вы в конференции.</translation>
+    </message>
+    <message>
+        <source>Sending: picture %1, sound %2 · %3 pictures, %4 sound pieces reached the bridge</source>
+        <translation>Подача: картинка %1, звук %2 · до моста дошло кадров: %3, кусков звука: %4</translation>
+    </message>
+    <message>
+        <source>on</source>
+        <translation>вкл</translation>
+    </message>
     <message>
         <source>off</source>
         <translation>выкл</translation>
@@ -6517,6 +6960,171 @@ Add these bindings (a control already bound gets the preset&apos;s function)?</s
     <message>
         <source>Add</source>
         <translation>Добавить</translation>
+        <source>talking</source>
+        <translation>говорит</translation>
+    </message>
+    <message>
+        <source>no video</source>
+        <translation>без видео</translation>
+    </message>
+    <message>
+        <source>muted</source>
+        <translation>микрофон выключен</translation>
+    </message>
+    <message>
+        <source>host</source>
+        <translation>организатор</translation>
+    </message>
+    <message>
+        <source> (MyOBS)</source>
+        <translation> (MyOBS)</translation>
+    </message>
+    <message>
+        <source>no title inputs (+ Title)</source>
+        <translation>нет входов-титров (+ Титр)</translation>
+    </message>
+    <message>
+        <source>+ Zoom</source>
+        <translation>+ Zoom</translation>
+    </message>
+    <message>
+        <source>A participant of a Zoom meeting: his clean picture (up to 1080p) and his own sound; the meeting, the return feed and the chat in the Zoom window</source>
+        <translation>Участник конференции Zoom: его чистая картинка (до 1080p) и его собственный звук; конференция, обратная подача и чат — в окне Zoom</translation>
+    </message>
+    <message>
+        <source>When the participant becomes the active speaker</source>
+        <translation>Когда участник становится активным говорящим</translation>
+    </message>
+    <message>
+        <source>When the participant raises a hand</source>
+        <translation>Когда участник поднимает руку</translation>
+    </message>
+    <message>
+        <source>When the participant joins the meeting</source>
+        <translation>Когда участник входит в конференцию</translation>
+    </message>
+    <message>
+        <source>When the participant leaves the meeting</source>
+        <translation>Когда участник выходит из конференции</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>Zoom</source>
+        <translation>Zoom</translation>
+    </message>
+    <message>
+        <source>[link or meeting ID] [password]</source>
+        <translation>[ссылка или ID конференции] [пароль]</translation>
+    </message>
+    <message>
+        <source>Zoom: join the meeting (without a link: the meeting set in the Zoom window, or host it)</source>
+        <translation>Zoom: подключиться к конференции (без ссылки — к заданной в окне Zoom, или вести свою)</translation>
+    </message>
+    <message>
+        <source>Zoom: join</source>
+        <translation>Zoom: подключиться</translation>
+    </message>
+    <message>
+        <source>link or meeting ID</source>
+        <translation>ссылка или ID конференции</translation>
+    </message>
+    <message>
+        <source>password</source>
+        <translation>пароль</translation>
+    </message>
+    <message>
+        <source>Zoom: leave the meeting</source>
+        <translation>Zoom: выйти из конференции</translation>
+    </message>
+    <message>
+        <source>Zoom: leave</source>
+        <translation>Zoom: выйти</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;name|first|speaker&gt;</source>
+        <translation>&lt;вход&gt; &lt;имя|first|speaker&gt;</translation>
+    </message>
+    <message>
+        <source>Zoom input: the participant it shows — by name, the first free one, or the active speaker</source>
+        <translation>Вход Zoom: какого участника показывать — по имени, первого свободного или активного говорящего</translation>
+    </message>
+    <message>
+        <source>Zoom: participant</source>
+        <translation>Zoom: участник</translation>
+    </message>
+    <message>
+        <source>participant (name, first, speaker)</source>
+        <translation>участник (имя, first, speaker)</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; isolated|mixed|none</source>
+        <translation>&lt;вход&gt; isolated|mixed|none</translation>
+    </message>
+    <message>
+        <source>Zoom input sound: the participant&apos;s own (isolated), the whole meeting (mixed) or none</source>
+        <translation>Звук входа Zoom: собственный звук участника (isolated), вся конференция (mixed) или без звука</translation>
+    </message>
+    <message>
+        <source>Zoom: sound</source>
+        <translation>Zoom: звук</translation>
+    </message>
+    <message>
+        <source>sound</source>
+        <translation>звук</translation>
+    </message>
+    <message>
+        <source>program|clean|preview|multiview|none|input &lt;input&gt;</source>
+        <translation>program|clean|preview|multiview|none|input &lt;вход&gt;</translation>
+    </message>
+    <message>
+        <source>Zoom return picture: what the meeting sees from MyOBS</source>
+        <translation>Обратная картинка в Zoom: что конференция видит от MyOBS</translation>
+    </message>
+    <message>
+        <source>Zoom: return picture</source>
+        <translation>Zoom: обратная картинка</translation>
+    </message>
+    <message>
+        <source>picture</source>
+        <translation>картинка</translation>
+    </message>
+    <message>
+        <source>&lt;bus|none&gt;</source>
+        <translation>&lt;шина|none&gt;</translation>
+    </message>
+    <message>
+        <source>Zoom return sound: the bus the meeting hears (mix-minus: the Zoom inputs leave that bus)</source>
+        <translation>Обратный звук в Zoom: какую шину слышит конференция (микс-минус: входы Zoom убираются из этой шины)</translation>
+    </message>
+    <message>
+        <source>Zoom: return sound</source>
+        <translation>Zoom: обратный звук</translation>
+    </message>
+    <message>
+        <source>&lt;title input&gt; [message number]</source>
+        <translation>&lt;вход-титр&gt; [номер сообщения]</translation>
+    </message>
+    <message>
+        <source>Zoom chat to a title: the last chat message (or message N) becomes the title&apos;s text, its author the second line</source>
+        <translation>Чат Zoom в титр: последнее сообщение чата (или сообщение N) становится текстом титра, автор — второй строкой</translation>
+    </message>
+    <message>
+        <source>Zoom: chat to title</source>
+        <translation>Zoom: чат в титр</translation>
+    </message>
+    <message>
+        <source>message number</source>
+        <translation>номер сообщения</translation>
+    </message>
+    <message>
+        <source>Open the Zoom window (meeting, participants, return feed, chat)</source>
+        <translation>Открыть окно Zoom (конференция, участники, обратная подача, чат)</translation>
+    </message>
+    <message>
+        <source>Zoom window</source>
+        <translation>Окно Zoom</translation>
     </message>
 </context>
 </TS>
