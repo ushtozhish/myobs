@@ -154,6 +154,37 @@ inline bool OwnWindowAt(QWidget *top, POINT p, bool &child)
 	return at == mine || child;
 }
 
+/* what Windows has at a screen point: the window, its class, rectangle and the Qt widget it belongs to */
+inline QString DescribeWindowAt(POINT p)
+{
+	HWND at = WindowFromPoint(p);
+	if (!at)
+		return "no window";
+	wchar_t cls[128] = {};
+	GetClassNameW(at, cls, 127);
+	RECT r = {};
+	GetWindowRect(at, &r);
+	QString who = "not Qt";
+	if (QWidget *w = QWidget::find((WId)at)) {
+		who = QString("%1 «%2» %3x%4 at %5,%6 (Qt)")
+			      .arg(w->metaObject()->className(), w->objectName())
+			      .arg(w->width())
+			      .arg(w->height())
+			      .arg(w->mapToGlobal(QPoint(0, 0)).x())
+			      .arg(w->mapToGlobal(QPoint(0, 0)).y());
+	}
+	return QString("window %1 [%2] %3,%4-%5,%6, %7, point %8,%9")
+		.arg((quintptr)at, 0, 16)
+		.arg(QString::fromWCharArray(cls))
+		.arg(r.left)
+		.arg(r.top)
+		.arg(r.right)
+		.arg(r.bottom)
+		.arg(who)
+		.arg(p.x)
+		.arg(p.y);
+}
+
 inline void OsClick(POINT p)
 {
 	SetCursorPos(p.x, p.y);
@@ -182,6 +213,20 @@ inline void CornerClicks(QWidget *top, const std::vector<std::pair<QString, QAbs
 	osPossible = GetForegroundWindow() == (HWND)top->winId() && top->isVisible() &&
 		     !top->testAttribute(Qt::WA_DontShowOnScreen);
 #endif
+	/* which widget a mouse press of Windows reached (a miss says where it went) */
+	struct PressSpy : QObject {
+		QString last;
+		bool eventFilter(QObject *o, QEvent *e) override
+		{
+			if (e->type() == QEvent::MouseButtonPress && o->isWidgetType()) {
+				auto *w = static_cast<QWidget *>(o);
+				last = QString("%1 «%2»").arg(w->metaObject()->className(), w->objectName());
+			}
+			return false;
+		}
+	} spy;
+	qApp->installEventFilter(&spy);
+	int described = 0;
 	for (const auto &[name, b] : buttons) {
 		if (!b || !b->isVisible() || !b->isEnabled())
 			continue;
@@ -211,10 +256,19 @@ inline void CornerClicks(QWidget *top, const std::vector<std::pair<QString, QAbs
 				} else {
 					const int before2 = presses;
 					osTotal++;
+					const QString where = DescribeWindowAt(p);
+					spy.last.clear();
 					OsClick(p);
 					if (presses == before2) {
 						osMissed++;
 						missedNames << QString("%1 (mouse, %2,%3%4)").arg(name).arg(c.x()).arg(c.y()).arg(child ? ", under a native window" : "");
+						if (described++ < 12) {
+							const QPoint g = b->mapToGlobal(QPoint(0, 0));
+							blog(LOG_WARNING, "demo corner click missed %s at %d,%d: %s; the press went to %s; button at %d,%d %dx%d (Qt, logical), window under the button's centre: %s",
+							     name.toUtf8().constData(), c.x(), c.y(), where.toUtf8().constData(),
+							     spy.last.isEmpty() ? "nothing in Qt" : spy.last.toUtf8().constData(), g.x(), g.y(), b->width(), b->height(),
+							     DescribeWindowAt(ScreenPoint(top, b->mapTo(top, b->rect().center()))).toUtf8().constData());
+						}
 					}
 				}
 			}
@@ -223,6 +277,7 @@ inline void CornerClicks(QWidget *top, const std::vector<std::pair<QString, QAbs
 		if (guard)
 			QObject::disconnect(conn);
 	}
+	qApp->removeEventFilter(&spy);
 	blog(LOG_INFO, "demo corner clicks: Qt %d of %d reached the button, mouse %d of %d (%d points not reachable on this screen, mouse %s)",
 	     qtTotal - qtMissed, qtTotal, osTotal - osMissed, osTotal, osBlocked, osPossible ? "used" : "not possible here");
 	if (!missedNames.isEmpty())

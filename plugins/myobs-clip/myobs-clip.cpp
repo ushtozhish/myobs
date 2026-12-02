@@ -901,10 +901,18 @@ public:
 		/* the sound runs kLead ahead of the picture (in play order): that much waits in the ring
 		 * and the router */
 		Head ah = head;
-		c.Step(ah, (double)kLead / R);
+		/* the sound reaches the end of the range before the picture (no loop): it plays to the very
+		 * end and stops there. (Step leaves an ended head on the START of the last frame - read as the
+		 * sound's place, that was a jump back by a frame, faded out again every tick: the clicks
+		 * at the end of a clip played once.) */
+		const bool ends = c.Step(ah, (double)kLead / R) == 2;
+		if (ends)
+			ah.pos = ah.dir > 0 ? c.Hi() : c.Lo();
 		const int64_t target = (int64_t)std::floor(ah.pos * R);
 		const int adir = ah.dir;
 		audio_.SetWant(target, adir);
+		if (jumped || !ends)
+			soundEnded_ = false;
 		if (!playing) {
 			/* libobs takes a source's sound only in whole ticks of 1024 samples and drops a
 			 * shorter rest: the tail is one tick of fade-out plus one tick of silence, so what
@@ -914,13 +922,33 @@ public:
 				Finish(-2);
 			}
 			wasPlaying_ = false;
+			soundEnded_ = false;
 			audioPos_ = target;
 			audioDir_ = adir;
 			fadeIn_ = true;
 			return;
 		}
+		if (soundEnded_) /* the sound has played to the end already: silence until the head moves */
+			return;
 		/* the way from the last sample to the new one: straight, or through a ping-pong turn */
 		const int64_t maxN = (int64_t)sampleRate_ / 5;
+		if (ends && !jumped && adir == audioDir_) {
+			const int64_t n = (target - audioPos_) * adir;
+			if (n >= 0 && n <= maxN && (n > 0 || wasPlaying_)) {
+				/* up to the end, faded out over its last 21 ms (a few samples past the end when
+				 * the end came with the previous tick already) */
+				Gather(audioPos_, target);
+				if (wasPlaying_ && (int64_t)left_.size() < 1024)
+					Gather(target, target + adir * (1024 - (int64_t)left_.size()));
+				Finish(fadeIn_ ? 3 : -3);
+				fadeIn_ = true;
+				wasPlaying_ = false;
+				soundEnded_ = true;
+				audioPos_ = target;
+				audioDir_ = adir;
+				return;
+			}
+		}
 		bool ok;
 		int64_t turn = 0;
 		if (adir == audioDir_) {
@@ -940,7 +968,10 @@ public:
 				Gather(audioPos_, audioPos_ + audioDir_ * frame);
 				Finish(-1); /* the old place fades out, no gap */
 			}
-			wasPlaying_ = true;
+			/* faded out: nothing plays until the new place fades in (a second jump right after -
+			 * mode, in / out, restart in a row - must not fade the new place out from full level:
+			 * that was a hard start of the sound) */
+			wasPlaying_ = false;
 			audioPos_ = target;
 			audioDir_ = adir;
 			fadeIn_ = true;
@@ -983,10 +1014,22 @@ public:
 	{
 		const int64_t n = (int64_t)left_.size();
 		if (n > 0) {
-			if (std::find(have_.begin(), have_.end(), (uint8_t)0) != have_.end())
+			/* also when the chunk before ended in a gap: this one starts from silence and fades in
+			 * (a whole chunk of sound after a gap started at full level - the click at a ping-pong
+			 * turn and after a CUT while the decoder was late) */
+			if (!haveLast_ || std::find(have_.begin(), have_.end(), (uint8_t)0) != have_.end())
 				SmoothGaps((size_t)n);
 			else
 				haveLast_ = true;
+			if (fade == 3 || fade == -3) { /* the end: out over the last 1024 samples (3: in at the start too) */
+				const int64_t len = std::min<int64_t>(n, 1024);
+				for (int64_t i = 0; i < len; i++) {
+					const float g = 1.0f - (float)(i + 1) / (float)len;
+					left_[(size_t)(n - len + i)] *= g;
+					right_[(size_t)(n - len + i)] *= g;
+				}
+				fade = fade > 0 ? 1 : 0;
+			}
 			if (fade > 0) {
 				const int64_t len = std::min<int64_t>(n, sampleRate_ / 200);
 				for (int64_t i = 0; i < len; i++) {
@@ -1716,6 +1759,7 @@ private:
 	std::vector<float> left_, right_;
 	std::vector<uint8_t> have_;
 	bool haveLast_ = false; /* the last sample emitted was real sound */
+	bool soundEnded_ = false; /* the sound played to the end of the range (once): nothing until the head moves */
 	static constexpr int64_t kPrime = 2048;           /* samples waiting before the sound starts */
 	static constexpr int64_t kLead = kPrime + 1024;   /* ring + the router's one tick of look-ahead */
 	obs_source_t *sound_ = nullptr; /* the companion that gives the sound to the engine */

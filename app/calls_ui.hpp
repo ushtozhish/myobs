@@ -429,7 +429,7 @@ inline bool ReturnDialog(QWidget *parent, obs_source_t *call, myobs::AudioBus &a
 	dlg.setWindowTitle(TR("Calls", "Return feed to the guest — %1").arg(obs_source_get_name(call)));
 	dlg.setMinimumWidth(460);
 	auto *root = new QVBoxLayout(&dlg);
-	auto *intro = new QLabel(TR("Calls", "The guest hears the chosen bus (mix-minus: the bus without the guest — the call input is taken off it automatically) and, if needed, sees the program picture. A bus can also be sent to a call from the mixer (bus destination → a call / all calls)."),
+	auto *intro = new QLabel(TR("Calls", "The guest hears the chosen bus without himself (mix-minus, also through buses mixed into Master with «M»); the stream keeps the guest. If needed he sees the program picture. A bus can also be sent to a call from the mixer (bus destination → a call / all calls)."),
 				 &dlg);
 	intro->setWordWrap(true);
 	root->addWidget(intro);
@@ -443,7 +443,9 @@ inline bool ReturnDialog(QWidget *parent, obs_source_t *call, myobs::AudioBus &a
 		if (audio.BusToSink(b, sink) && current < 0)
 			current = b;
 	for (int b = 0; b < audioui::BusCount(); b++) {
-		auto *r = new QRadioButton(b == 0 ? TR("Calls", "Master (the whole program)") : TR("Calls", "Bus ") + audioui::BusLetter(b), busBox);
+		auto *r = new QRadioButton(b == 0 ? TR("Calls", "Master minus the guest (the whole program without the guest himself)")
+						  : TR("Calls", "Bus %1 minus the guest").arg(audioui::BusLetter(b)),
+					   busBox);
 		r->setChecked(b == current);
 		bl->addWidget(r);
 		radios.push_back(r);

@@ -68,6 +68,88 @@ void RegisterBus()
 	clock.create = [](obs_data_t *, obs_source_t *) -> void * { return reinterpret_cast<void *>(1); };
 	clock.destroy = [](void *) {};
 	obs_register_source(&clock);
+
+	/* The effects host of a self-rendering input (EffectsHost): a private queued-audio source nobody
+	 * mixes; the router pushes the input's tick through it and takes the filtered tick back. */
+	obs_source_info fx = {};
+	fx.id = "myobs_effects_host";
+	fx.type = OBS_SOURCE_TYPE_INPUT;
+	fx.output_flags = OBS_SOURCE_AUDIO | OBS_SOURCE_CAP_DISABLED;
+	fx.get_name = [](void *) { return "MyOBS sound effects"; };
+	fx.create = [](obs_data_t *, obs_source_t *) -> void * { return reinterpret_cast<void *>(1); };
+	fx.destroy = [](void *) {};
+	obs_register_source(&fx);
+}
+
+/* ---- effects of self-rendering inputs ---- */
+
+struct FxEntry {
+	obs_source_t *fx = nullptr; // referenced
+	float out[2][AUDIO_OUTPUT_FRAMES] = {};
+	size_t frames = 0; // what the filters gave back in the last push
+};
+std::mutex g_fxMutex;
+std::map<obs_source_t *, std::unique_ptr<FxEntry>> g_fx; // input -> its effects host
+
+/* the filtered tick, synchronously from obs_source_output_audio (the router's audio thread) */
+void FxCapture(void *param, obs_source_t *, const struct audio_data *data, bool)
+{
+	auto *e = static_cast<FxEntry *>(param);
+	const size_t n = std::min<size_t>(data->frames, AUDIO_OUTPUT_FRAMES);
+	for (size_t c = 0; c < 2; c++) {
+		const float *src = reinterpret_cast<const float *>(data->data[c] ? data->data[c] : data->data[0]);
+		if (src)
+			std::memcpy(e->out[c], src, n * sizeof(float));
+	}
+	e->frames = n;
+}
+
+void FxInputDestroyed(void *, calldata_t *cd)
+{
+	obs_source_t *s = static_cast<obs_source_t *>(calldata_ptr(cd, "source"));
+	std::unique_ptr<FxEntry> e;
+	{
+		std::lock_guard<std::mutex> lock(g_fxMutex);
+		auto it = g_fx.find(s);
+		if (it == g_fx.end())
+			return;
+		e = std::move(it->second);
+		g_fx.erase(it);
+	}
+	obs_source_remove_audio_capture_callback(e->fx, FxCapture, e.get());
+	obs_source_release(e->fx);
+}
+
+FxEntry *FxEntryOf(obs_source_t *input)
+{
+	std::lock_guard<std::mutex> lock(g_fxMutex);
+	auto it = g_fx.find(input);
+	if (it != g_fx.end())
+		return it->second.get();
+	RegisterCoreSources();
+	auto e = std::make_unique<FxEntry>();
+	std::string name = std::string(obs_source_get_name(input) ? obs_source_get_name(input) : "") + " (effects)";
+	e->fx = obs_source_create_private("myobs_effects_host", name.c_str(), nullptr);
+	if (!e->fx)
+		return nullptr;
+	obs_source_add_audio_capture_callback(e->fx, FxCapture, e.get());
+	signal_handler_connect(obs_source_get_signal_handler(input), "destroy", FxInputDestroyed, nullptr);
+	FxEntry *raw = e.get();
+	g_fx[input] = std::move(e);
+	return raw;
+}
+
+bool AnyFilterOn(obs_source_t *fx)
+{
+	bool on = false;
+	obs_source_enum_filters(
+		fx,
+		[](obs_source_t *, obs_source_t *f, void *p) {
+			if (obs_source_enabled(f))
+				*static_cast<bool *>(p) = true;
+		},
+		&on);
+	return on;
 }
 
 std::mutex g_peakMutex;
@@ -97,6 +179,83 @@ obs_source_t *SoundSourceOf(obs_source_t *s)
 }
 
 } // namespace
+
+obs_source_t *EffectsHost(obs_source_t *input)
+{
+	if (!input)
+		return nullptr;
+	obs_source_t *sound = SoundSourceOf(input);
+	if (!sound)
+		return input;
+	obs_source_release(sound);
+	FxEntry *e = FxEntryOf(input);
+	return e ? e->fx : input;
+}
+
+/* A self-rendering input's tick before trim and fader: through its effects (the filters on its effects
+ * host), then its delay (the input's sync offset; a change fades the old delay out and the new one in). */
+void AudioBus::SelfProcess(Input &in, float buf[2][AUDIO_OUTPUT_FRAMES], size_t sampleRate, uint64_t ts)
+{
+	constexpr size_t N = AUDIO_OUTPUT_FRAMES;
+	auto *fx = static_cast<FxEntry *>(in.fx);
+	if (fx && obs_source_filter_count(fx->fx) > 0 && AnyFilterOn(fx->fx)) {
+		obs_source_audio a = {};
+		a.data[0] = reinterpret_cast<const uint8_t *>(buf[0]);
+		a.data[1] = reinterpret_cast<const uint8_t *>(buf[1]);
+		a.frames = (uint32_t)N;
+		a.speakers = SPEAKERS_STEREO;
+		a.format = AUDIO_FORMAT_FLOAT_PLANAR;
+		a.samples_per_sec = (uint32_t)sampleRate;
+		a.timestamp = ts;
+		fx->frames = 0;
+		obs_source_output_audio(fx->fx, &a);
+		if (fx->frames == N)
+			for (size_t c = 0; c < 2; c++)
+				std::memcpy(buf[c], fx->out[c], sizeof(float) * N);
+	}
+
+	const int64_t off = obs_source_get_sync_offset(in.source);
+	const size_t want = off > 0 ? (size_t)std::min<uint64_t>(util_mul_div64((uint64_t)off, sampleRate, 1000000000ULL),
+								 (uint64_t)sampleRate * 2)
+				    : 0;
+	if (want == 0 && in.delayWant == 0 && in.delayFadeAt < 0)
+		return;
+	if (want != in.delayWant) {
+		/* the last tick of the old delay goes out faded; the new delay starts from silence */
+		if (in.delayWant > 0)
+			for (size_t c = 0; c < 2; c++) {
+				in.delayLine[c].insert(in.delayLine[c].end(), buf[c], buf[c] + N);
+				std::copy(in.delayLine[c].begin(), in.delayLine[c].begin() + N, buf[c]);
+			}
+		for (size_t i = 0; i < N; i++)
+			for (size_t c = 0; c < 2; c++)
+				buf[c][i] *= 1.0f - (float)(i + 1) / (float)N;
+		for (auto &l : in.delayLine)
+			l.assign(want, 0.0f);
+		in.delayWant = want;
+		in.delayFadeAt = (int64_t)want;
+		return;
+	}
+	if (want > 0)
+		for (size_t c = 0; c < 2; c++) {
+			auto &l = in.delayLine[c];
+			l.insert(l.end(), buf[c], buf[c] + N);
+			std::copy(l.begin(), l.begin() + N, buf[c]);
+			l.erase(l.begin(), l.begin() + N);
+		}
+	if (in.delayFadeAt >= 0) {
+		constexpr int64_t kFade = 128;
+		for (size_t i = 0; i < N; i++) {
+			const int64_t k = (int64_t)i - in.delayFadeAt;
+			const float g = k < 0 ? 0.0f : k < kFade ? (float)(k + 1) / (float)kFade : 1.0f;
+			buf[0][i] *= g;
+			buf[1][i] *= g;
+		}
+		in.delayFadeAt -= (int64_t)N;
+		if (in.delayFadeAt + kFade <= 0)
+			in.delayFadeAt = -1;
+	}
+}
 
 float AudioBus::TakeInputPeak(obs_source_t *input)
 {
@@ -325,6 +484,8 @@ void AudioBus::Add(obs_source_t *input, uint32_t routes, bool afv)
 		return;
 	inputs_.push_back({obs_source_get_ref(input), routes, afv, {}, 0.0f, 0.0f, 1.0f});
 	inputs_.back().sound = SoundSourceOf(input);
+	if (inputs_.back().sound)
+		inputs_.back().fx = FxEntryOf(input);
 	if (!inputs_.back().sound) /* the pre-fader meter of a queued input */
 		obs_source_add_audio_capture_callback(input, PreCapture, nullptr);
 	Retarget(inputs_.back(), 10, 48000);
@@ -349,6 +510,8 @@ void AudioBus::Remove(obs_source_t *input)
 				savedVolume_.erase(it->source);
 			}
 			StopPfl(*it);
+			for (auto &[id, sk] : sinks_)
+				sk.minus.erase(std::remove(sk.minus.begin(), sk.minus.end(), it->source), sk.minus.end());
 			obs_source_release(it->sound);
 			obs_source_release(it->source);
 			inputs_.erase(it);
@@ -428,6 +591,19 @@ void AudioBus::SetBusToSink(int bus, const std::string &id, bool on)
 	std::lock_guard<std::mutex> lock(mutex_);
 	Sink &s = sinks_[id];
 	s.buses = on ? (s.buses | (1u << bus)) : (s.buses & ~(1u << bus));
+}
+
+void AudioBus::SetSinkMinus(const std::string &id, std::vector<obs_source_t *> inputs)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	sinks_[id].minus = std::move(inputs);
+}
+
+std::vector<obs_source_t *> AudioBus::SinkMinus(const std::string &id) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	auto it = sinks_.find(id);
+	return it != sinks_.end() ? it->second.minus : std::vector<obs_source_t *>();
 }
 
 bool AudioBus::BusToSink(int bus, const std::string &id) const
@@ -914,6 +1090,18 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 	static thread_local Tick buses[kMaxBuses];
 	static thread_local std::map<std::string, Tick> sinkMix;
 	static thread_local Tick pfl;
+	/* mix-minus: the part of each bus that comes from an input some sink must not hear */
+	static thread_local std::map<obs_source_t *, std::array<Tick, kMaxBuses>> minusBuses;
+	for (auto it = minusBuses.begin(); it != minusBuses.end();) {
+		bool used = false;
+		for (auto &[id, sk] : sinks_)
+			used = used || std::find(sk.minus.begin(), sk.minus.end(), it->first) != sk.minus.end();
+		it = used ? std::next(it) : minusBuses.erase(it);
+	}
+	for (auto &[id, sk] : sinks_)
+		for (obs_source_t *m : sk.minus)
+			for (Tick &t : minusBuses[m])
+				t.Clear();
 	for (Tick &b : buses)
 		b.Clear();
 	for (auto &[id, s] : sinks_)
@@ -970,26 +1158,41 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		if (in.pfl)
 			anyPfl = true;
 		const bool afl = in.pfl && soloMode_ == SoloMode::Afl;
-		if (in.sound && haveSound && !obs_source_audio_pending(in.sound)) { /* a clip: its pre-fader meter */
+		/* a self-rendering input (a clip): its tick once, through its effects and delay; everything
+		 * below (meters, solo, tap, buses) takes it from here */
+		static thread_local float selfBuf[2][N];
+		bool selfHas = false;
+		if (in.sound && haveSound && !obs_source_audio_pending(in.sound)) {
 			obs_source_get_audio_mix(in.sound, &mix);
-			float pk[2] = {0.0f, 0.0f};
-			for (size_t c = 0; c < 2; c++)
+			for (size_t c = 0; c < 2; c++) {
 				if (const float *src = mix.output[0].data[c < ch ? c : 0])
-					for (size_t i = 0; i < N; i++)
-						pk[c] = std::max(pk[c], std::fabs(src[i]));
+					std::memcpy(selfBuf[c], src, sizeof(float) * N);
+				else
+					std::memset(selfBuf[c], 0, sizeof(float) * N);
+			}
+			SelfProcess(in, selfBuf, sampleRate, timestamp);
+			in.delayDrain = (int64_t)in.delayWant;
+			selfHas = true;
+		} else if (in.sound && haveSound && in.delayDrain > 0) {
+			/* the clip stopped giving sound: what its delay still holds plays out */
+			std::memset(selfBuf, 0, sizeof(selfBuf));
+			SelfProcess(in, selfBuf, sampleRate, timestamp);
+			in.delayDrain -= (int64_t)N;
+			selfHas = true;
+		}
+		if (selfHas) {
+			float pk[2] = {0.0f, 0.0f}; /* its pre-fader meter */
+			for (size_t c = 0; c < 2; c++)
+				for (size_t i = 0; i < N; i++)
+					pk[c] = std::max(pk[c], std::fabs(selfBuf[c][i]));
 			AddPrePeak(in.source, pk[0], pk[1]);
 		}
 		if (in.pfl && !afl) {
 			if (in.sound) {
-				if (haveSound && !obs_source_audio_pending(in.sound)) {
-					obs_source_get_audio_mix(in.sound, &mix);
-					for (size_t c = 0; c < 2; c++) {
-						const float *src = mix.output[0].data[c < ch ? c : 0];
-						if (src)
-							for (size_t i = 0; i < N; i++)
-								pfl.ch[c][i] += src[i] * trimG[i];
-					}
-				}
+				if (selfHas)
+					for (size_t c = 0; c < 2; c++)
+						for (size_t i = 0; i < N; i++)
+							pfl.ch[c][i] += selfBuf[c][i] * trimG[i];
 			} else if (in.pflFifo) {
 				static thread_local Tick fifoTick;
 				fifoTick.Clear();
@@ -1005,7 +1208,7 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 			c.assign(N, 0.0f);
 		bool present = false;
 		size_t offset = 0;
-		const bool pending = obs_source_audio_pending(audioSrc);
+		const bool pending = in.sound ? !selfHas : obs_source_audio_pending(audioSrc);
 		const bool audible = !(startGain == 0.0f && g == 0.0f);
 		const bool routed = audible && (in.routes || !in.sinks.empty());
 		static thread_local std::vector<float> tapBuf[2];
@@ -1017,23 +1220,28 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 			const uint64_t t = self ? timestamp : obs_source_get_audio_timestamp(in.source);
 			if (t && t >= timestamp) {
 				offset = (size_t)util_mul_div64(t - timestamp, sampleRate, 1000000000ULL);
+				/* the input's own sound (fader applied) is in mix 0, which is always prepared; a
+				 * self-rendering one: its processed tick */
+				auto source = [&](size_t c) -> const float * {
+					return self ? (selfHas ? selfBuf[c < 2 ? c : 1] : nullptr) : mix.output[0].data[c];
+				};
 				if (offset < N) {
-					/* the input's own sound (fader applied) is in mix 0, which is always prepared */
-					obs_source_get_audio_mix(audioSrc, &mix);
+					if (!self)
+						obs_source_get_audio_mix(audioSrc, &mix);
 					if (in.tap) /* per-input recording: after the fader, before AFV and automation */
 						for (size_t c = 0; c < 2; c++)
-							if (const float *src = mix.output[0].data[c < ch ? c : 0])
+							if (const float *src = source(c < ch ? c : 0))
 								for (size_t i = 0; i + offset < N; i++)
 									tapBuf[c][offset + i] = src[i] * (self ? vol : 1.0f) * trimG[i];
 					if (afl) /* solo AFL: after trim, fader and «Звук», before automix */
 						for (size_t c = 0; c < 2; c++)
-							if (const float *src = mix.output[0].data[c < ch ? c : 0])
+							if (const float *src = source(c < ch ? c : 0))
 								for (size_t i = 0; i + offset < N; i++)
 									pfl.ch[c][offset + i] += src[i] * (self ? vol : 1.0f) * trimG[i];
 				}
 				if (offset < N && routed) {
 					for (size_t c = 0; c < ch; c++) {
-						const float *src = mix.output[0].data[c];
+						const float *src = source(c);
 						if (!src)
 							continue;
 						for (size_t i = 0; i + offset < N; i++)
@@ -1051,7 +1259,7 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 					if (self) {
 						float peak[2] = {0.0f, 0.0f};
 						for (size_t c = 0; c < ch; c++)
-							if (const float *src = mix.output[0].data[c])
+							if (const float *src = source(c))
 								for (size_t i = 0; i < N; i++)
 									peak[c] = std::max(peak[c], std::fabs(src[i]));
 						if (ch == 1)
@@ -1113,6 +1321,7 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 				}
 			}
 		};
+		auto minusIt = minusBuses.find(in.source);
 		for (int b = 0; b < kMaxBuses; b++) {
 			if (!(in.routes & (1u << b)))
 				continue;
@@ -1122,6 +1331,10 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 			b1 *= in.send[b];
 			float *d[2] = {buses[b].ch[0], buses[b].ch[1]};
 			add(d, 2, b0, b1);
+			if (minusIt != minusBuses.end()) { /* the same part, kept apart for the mix-minus */
+				float *dm[2] = {minusIt->second[b].ch[0], minusIt->second[b].ch[1]};
+				add(dm, 2, b0, b1);
+			}
 		}
 		for (const std::string &id : in.sinks) {
 			auto it = sinkMix.find(id);
@@ -1154,6 +1367,20 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 				bs.peak[c] = std::max(bs.peak[c], std::fabs(t.ch[c][i]));
 		if (bs.allCalls)
 			allCalls |= 1u << b;
+		/* the mix-minus parts get the same bus level and go the same way into Мастер */
+		for (auto &[src, mb] : minusBuses) {
+			Tick &m = mb[b];
+			if (g0 != 1.0f || target != 1.0f)
+				for (size_t i = 0; i < N; i++) {
+					const float g = g0 + (target - g0) * (float)(i + 1) / (float)N;
+					m.ch[0][i] *= g;
+					m.ch[1][i] *= g;
+				}
+			if (b > 0 && bs.toMaster)
+				for (size_t c = 0; c < 2; c++)
+					for (size_t i = 0; i < N; i++)
+						mb[0].ch[c][i] += m.ch[c][i];
+		}
 		if (b > 0 && bs.toMaster)
 			for (size_t c = 0; c < 2; c++)
 				for (size_t i = 0; i < N; i++)
@@ -1180,10 +1407,19 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		if (id.rfind(kCallSinkPrefix, 0) == 0)
 			mask |= allCalls;
 		for (int b = 0; b < kMaxBuses; b++)
-			if (mask & (1u << b))
+			if (mask & (1u << b)) {
 				for (size_t c = 0; c < 2; c++)
 					for (size_t i = 0; i < N; i++)
 						t.ch[c][i] += buses[b].ch[c][i];
+				for (obs_source_t *m : s.minus) { /* mix-minus: without those inputs */
+					auto it = minusBuses.find(m);
+					if (it == minusBuses.end())
+						continue;
+					for (size_t c = 0; c < 2; c++)
+						for (size_t i = 0; i < N; i++)
+							t.ch[c][i] -= it->second[b].ch[c][i];
+				}
+			}
 		if (id != pflSink_) {
 			if (s.sink)
 				s.sink->Push(t.ch[0], t.ch[1], N);

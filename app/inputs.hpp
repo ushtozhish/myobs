@@ -706,6 +706,7 @@ public:
 		addZoom->setToolTip(TR("Zoom", "A participant of a Zoom meeting: his clean picture (up to 1080p) and his own sound; "
 					       "the meeting, the return feed and the chat in the Zoom window"));
 		connect(addZoom, &QPushButton::clicked, this, [this]() { AddZoom(); });
+		addZoom->setVisible(zoomui::BridgeAvailable()); /* a build with the Zoom bridge only (docs/ZOOM_SETUP.md) */
 		auto *addBrowser = new QPushButton(TR("Inputs", "+ Browser"), this);
 		addBrowser->setToolTip(TR("Inputs", "A web page as an input (web graphics, overlays, widgets): URL, size, "
 						     "frame rate, own CSS; its sound goes through the mixer"));
@@ -829,9 +830,16 @@ public:
 		zoomui::Hooks zh;
 		zh.sw = sw_;
 		zh.mixMinus = [this](int bus) {
+			/* the meeting does not hear itself: its inputs leave the bus it gets; Мастер (the program)
+			 * keeps them - the return is Мастер minus the Zoom inputs, computed by the router */
+			std::vector<obs_source_t *> zoom;
 			for (int i = 0; i < (int)inputs_.size(); i++)
-				if (inputs_[i].type == "zoom")
-					SetRoute(i, bus, false); /* the meeting does not hear itself */
+				if (inputs_[i].type == "zoom") {
+					zoom.push_back(inputs_[i].source);
+					if (bus > 0)
+						SetRoute(i, bus, false);
+				}
+			sw_->Audio().SetSinkMinus(myobs::kZoomSinkId, zoom);
 			RebuildTiles();
 		};
 		zh.addInput = [this](const QString &participant) { AddZoom(participant); };
@@ -1540,7 +1548,10 @@ private:
 	void CallReturn(int index)
 	{
 		if (callsui::ReturnDialog(this, inputs_[index].source, sw_->Audio(), [this, index](int bus) {
-			    SetRoute(index, bus, false); /* mix-minus: the guest does not hear himself */
+			    /* mix-minus: the guest does not hear himself - off the bus he gets; Мастер keeps him
+			     * (the stream), his return is Мастер minus him (the router's mix-minus of his call) */
+			    if (bus > 0)
+				    SetRoute(index, bus, false);
 		    }))
 			SaveInputs();
 	}
@@ -1565,7 +1576,7 @@ private:
 			const std::string sink = myobs::Calls::SinkId(call);
 			for (int b = 0; b < myobs::kMaxBuses; b++)
 				callsui::SaveBusToCall(b, QString::fromStdString(sink), sw_->Audio().BusToSink(b, sink));
-			if (a.guestBus >= 0)
+			if (a.guestBus > 0) /* Мастер keeps the guest: his return is Мастер minus him */
 				SetRoute(callIndex, a.guestBus, false);
 		}
 		myobs::Calls::Get().Update();

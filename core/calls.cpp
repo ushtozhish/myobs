@@ -240,8 +240,10 @@ void Calls::Attach(obs_source_t *call, AudioBus *bus)
 		c->sinkId = SinkId(call);
 	}
 	obs_source_add_audio_capture_callback(call, OnAudio, c);
-	if (bus)
+	if (bus) {
 		bus->AddSink(c->sinkId, c->sink);
+		bus->SetSinkMinus(c->sinkId, {call}); /* mix-minus: the guest never hears himself, whatever bus he gets */
+	}
 	blog(LOG_INFO, "[MyOBS call] %s: call input «%s» ready, guest link: %s", StreamId(call).c_str(),
 	     obs_source_get_name(call), GuestLink(call, {}).c_str());
 }

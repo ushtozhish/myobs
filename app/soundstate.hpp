@@ -122,7 +122,9 @@ inline QString FilterName(const Effect &e)
 /* the input's filter of this effect (a new reference) or null */
 inline obs_source_t *EffectFilter(obs_source_t *src, const Effect &e)
 {
-	return obs_source_get_filter_by_name(src, FilterName(e).toUtf8().constData());
+	/* a clip's effects sit on its effects host (the router passes the clip's own sound through it) */
+	obs_source_t *host = myobs::EffectsHost(src);
+	return host ? obs_source_get_filter_by_name(host, FilterName(e).toUtf8().constData()) : nullptr;
 }
 inline bool EffectOn(obs_source_t *src, const Effect &e)
 {
@@ -141,7 +143,7 @@ inline bool SetEffect(obs_source_t *src, const Effect &e, bool on, obs_data_t *s
 		f = obs_source_create_private(e.filter, FilterName(e).toUtf8().constData(), settings);
 		if (!f)
 			return false;
-		obs_source_filter_add(src, f);
+		obs_source_filter_add(myobs::EffectsHost(src), f);
 	} else if (settings) {
 		obs_source_update(f, settings);
 	}

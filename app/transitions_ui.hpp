@@ -308,7 +308,7 @@ inline void SetFlag(QWidget *w, const char *name, bool on)
 	w->style()->polish(w);
 }
 
-/* MERGE [ms] · Stinger 1 · Stinger 2 · ⚙ · T-bar (a manual FADE by hand or by a MIDI fader: command «tbar») */
+/* MERGE [ms] · Stinger 1 · Stinger 2 · ⚙ */
 class TransitionBar : public QWidget {
 public:
 	explicit TransitionBar(myobs::Switcher *sw, QWidget *parent) : QWidget(parent), sw_(sw)
@@ -347,32 +347,8 @@ public:
 		gear->setToolTip(TR("Transitions", "Stinger settings: files, cut points, sound"));
 		connect(gear, &QPushButton::clicked, this, [this]() { StingerDialog(this); });
 		row->addWidget(gear);
-		/* T-bar: drag it from its end to the other one = a FADE by hand; back = cancelled */
-		auto *tlabel = new QLabel("T-bar", this);
-		tlabel->setObjectName("tbarLabel");
-		row->addWidget(tlabel);
-		tbar_ = new QSlider(Qt::Horizontal, this);
-		tbar_->setObjectName("tbar");
-		tbar_->setRange(0, 1000);
-		tbar_->setPageStep(100);
-		tbar_->setMinimumWidth(110);
-		tbar_->setToolTip(TR("Transitions", "T-bar: drag it to the other end — Preview comes on air (a FADE by hand, you set the speed); back to where it was — cancelled. A MIDI fader can be the T-bar (Settings → MIDI)."));
-		connect(tbar_, &QSlider::valueChanged, this, [this](int v) {
-			if (!syncing_)
-				myobs::Commands().Run("tbar", {v / 10.0});
-		});
-		row->addWidget(tbar_);
-		connect(&tbarSync_, &QTimer::timeout, this, [this]() {
-			if (tbar_->isSliderDown())
-				return;
-			const int v = (int)std::lround(sw_->TBar() * 1000.0f);
-			if (v != tbar_->value()) {
-				syncing_ = true;
-				tbar_->setValue(v);
-				syncing_ = false;
-			}
-		});
-		tbarSync_.start(40);
+		/* no T-bar in the window (the operator does not use one): a manual FADE comes from a MIDI fader or
+		 * the command «tbar» (hot keys, OSC) only */
 		StingerLoader::Get().onChanged = [self = QPointer<TransitionBar>(this)]() {
 			if (self)
 				self->Refresh();
@@ -433,9 +409,6 @@ private:
 
 	myobs::Switcher *sw_;
 	QSpinBox *mergeMs_ = nullptr;
-	QSlider *tbar_ = nullptr;
-	QTimer tbarSync_;
-	bool syncing_ = false;
 	std::array<QPushButton *, myobs::kStingerSlots> stingers_ = {};
 };
 

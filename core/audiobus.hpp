@@ -30,6 +30,7 @@
 
 #include <obs.h>
 
+#include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -59,6 +60,13 @@ inline bool SourceHasAudio(obs_source_t *s)
 {
 	return s && (obs_source_get_output_flags(s) & OBS_SOURCE_AUDIO) != 0;
 }
+
+/* Where the sound effects of an input (gate, compressor, EQ, limiter - obs-filters audio filters) live:
+ * the input itself, or - for an input that renders its sound itself (a clip, a stinger) - a private
+ * source of its own the router passes that sound through every tick (libobs runs audio filters only
+ * on queued sound). Borrowed: valid while the input lives. The input's sync offset («Задержка») is
+ * applied by the router to such sound too. */
+obs_source_t *EffectsHost(obs_source_t *input);
 
 /* Console fader taper, shared by the fader widgets and the fader automation: position 0..1 along the
  * fader <-> dB; 0 dB sits at 3/4 of the travel; at or below kFaderMinDb = −∞. Automation moves the
@@ -111,6 +119,12 @@ public:
 	bool InputToSink(obs_source_t *input, const std::string &id) const;
 	void SetBusToSink(int bus, const std::string &id, bool on);
 	bool BusToSink(int bus, const std::string &id) const;
+	// Mix-minus of a sink (a call's return feed): these inputs are taken out of everything the sink gets
+	// - of each bus sent to it, also where they come through a bus mixed into Мастер («M») - while they
+	// stay in the buses themselves (the stream still has the guest). A call's sink gets its call input
+	// (Calls::Attach). Inputs are not referenced; a removed input leaves every list.
+	void SetSinkMinus(const std::string &id, std::vector<obs_source_t *> inputs);
+	std::vector<obs_source_t *> SinkMinus(const std::string &id) const;
 
 	// Fader automation (triggers, «volume … за N с»): moves the input's REAL fader - the source's
 	// volume, which the tile and mixer faders show - in dB over rampMs, a step per engine audio tick
@@ -248,7 +262,14 @@ private:
 		float sendNow[kMaxBuses] = {1, 1, 1, 1, 1, 1, 1, 1};
 		std::shared_ptr<PflFifo> pflFifo; // queued inputs with PFL on: fed by a capture callback
 		std::shared_ptr<AudioSink> tap;    // per-input recording
+		/* self-rendering sound: its effects (EffectsHost) and its delay line (the sync offset) */
+		void *fx = nullptr; // FxEntry (audiobus.cpp), lives as long as the input
+		std::deque<float> delayLine[2];
+		size_t delayWant = 0;   // samples
+		int64_t delayDrain = 0; // samples of sound still in the delay line after the clip stopped giving sound
+		int64_t delayFadeAt = -1; // output samples until the sound comes back after a delay change (fades in), -1 none
 	};
+	static void SelfProcess(Input &in, float buf[2][AUDIO_OUTPUT_FRAMES], size_t sampleRate, uint64_t ts);
 	struct BusState {
 		float level = 1.0f;
 		float gain = 1.0f; // applied now (ramps to mute ? 0 : level)
@@ -262,6 +283,7 @@ private:
 	struct Sink {
 		std::shared_ptr<AudioSink> sink;
 		uint32_t buses = 0; // buses sent to this device
+		std::vector<obs_source_t *> minus; // mix-minus: these inputs never reach this sink
 	};
 	void Retarget(Input &in, uint32_t rampMs, size_t sampleRate);
 	static void PflCapture(void *param, obs_source_t *, const struct audio_data *data, bool muted);

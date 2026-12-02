@@ -3376,8 +3376,11 @@ void VDONinjaSource::videoReceiveLoop()
 			const int64_t arrivalUs = static_cast<int64_t>(packet.arrivalNs / 1000);
 			reorder.push(sequence, arrivalUs, std::move(packet));
 		}
-		reorder.drain(static_cast<int64_t>(os_gettime_ns() / 1000), waitUs,
-		              [&](VideoReceiveQueue::Packet &&packet) { deliver(std::move(packet)); });
+		const size_t skipped = reorder.drain(static_cast<int64_t>(os_gettime_ns() / 1000), waitUs,
+		                                     [&](VideoReceiveQueue::Packet &&packet) { deliver(std::move(packet)); });
+		if (skipped) /* MyOBS: a hole not repaired in time - the picture stands until a keyframe */
+			logCall("video: %zu packet(s) not repaired within %lld ms - waiting for a keyframe", skipped,
+			        static_cast<long long>(waitUs / 1000));
 	}
 }
 

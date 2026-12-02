@@ -184,17 +184,17 @@ void Switcher::QueueTakeLocked(int index, TakeSpec r)
 	queue_.push_back({Request::Kind::Preview, index, 0});
 	switch (r.kind) {
 	case TakeKind::Fade:
-		queue_.push_back({Request::Kind::Fade, -1, r.ms});
+		PushOnAirLocked({Request::Kind::Fade, -1, r.ms});
 		break;
 	case TakeKind::Merge:
-		queue_.push_back({Request::Kind::Merge, -1, r.ms});
+		PushOnAirLocked({Request::Kind::Merge, -1, r.ms});
 		break;
 	case TakeKind::Stinger1:
 	case TakeKind::Stinger2:
-		queue_.push_back({Request::Kind::Stinger, r.kind == TakeKind::Stinger1 ? 0 : 1, 0});
+		PushOnAirLocked({Request::Kind::Stinger, r.kind == TakeKind::Stinger1 ? 0 : 1, 0});
 		break;
 	default:
-		queue_.push_back({Request::Kind::Cut, -1, 0});
+		PushOnAirLocked({Request::Kind::Cut, -1, 0});
 		break;
 	}
 }
@@ -226,7 +226,7 @@ int Switcher::AddInput(obs_source_t *source, const std::string &name)
 	const int index = (int)scenes_.size() - 1;
 	if (index == 0) {
 		queue_.push_back({Request::Kind::Preview, 0, 0});
-		queue_.push_back({Request::Kind::Cut, 0, 0}); // first input goes to program
+		PushOnAirLocked({Request::Kind::Cut, 0, 0}); // first input goes to program
 	}
 	return index;
 }
@@ -508,20 +508,20 @@ void Switcher::RunAction(const TriggerAction &a, obs_source_t *self)
 		queue_.push_back({Request::Kind::Preview, index, 0});
 		switch (a.airTransition) {
 		case T::Auto:
-			queue_.push_back({a.transitionMs ? Request::Kind::Fade : Request::Kind::Cut, -1, a.transitionMs});
+			PushOnAirLocked({a.transitionMs ? Request::Kind::Fade : Request::Kind::Cut, -1, a.transitionMs});
 			break;
 		case T::Cut:
-			queue_.push_back({Request::Kind::Cut, -1, 0});
+			PushOnAirLocked({Request::Kind::Cut, -1, 0});
 			break;
 		case T::Fade:
-			queue_.push_back({Request::Kind::Fade, -1, a.transitionMs ? a.transitionMs : 500});
+			PushOnAirLocked({Request::Kind::Fade, -1, a.transitionMs ? a.transitionMs : 500});
 			break;
 		case T::Merge:
-			queue_.push_back({Request::Kind::Merge, -1, a.transitionMs ? a.transitionMs : 1000});
+			PushOnAirLocked({Request::Kind::Merge, -1, a.transitionMs ? a.transitionMs : 1000});
 			break;
 		case T::Stinger1:
 		case T::Stinger2:
-			queue_.push_back({Request::Kind::Stinger, a.airTransition == T::Stinger1 ? 0 : 1, 0});
+			PushOnAirLocked({Request::Kind::Stinger, a.airTransition == T::Stinger1 ? 0 : 1, 0});
 			break;
 		case T::Default:
 			break;
@@ -747,6 +747,15 @@ void Switcher::RunOverlay(const OverlayRequest &r)
 	overlayDrawn_[r.ch] = mix_->OverlayDrawn(r.ch);
 }
 
+void Switcher::PushOnAirLocked(Request r)
+{
+	if (transitioning_ || stActive_ || manual_)
+		queue_.erase(std::remove_if(queue_.begin(), queue_.end(),
+					    [](const Request &q) { return q.kind != Request::Kind::Preview; }),
+			     queue_.end());
+	queue_.push_back(r);
+}
+
 void Switcher::SetPreview(int index)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -756,19 +765,19 @@ void Switcher::SetPreview(int index)
 void Switcher::Cut()
 {
 	std::lock_guard<std::mutex> lock(mutex_);
-	queue_.push_back({Request::Kind::Cut, -1, 0});
+	PushOnAirLocked({Request::Kind::Cut, -1, 0});
 }
 
 void Switcher::Fade(uint32_t ms)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
-	queue_.push_back({Request::Kind::Fade, -1, ms});
+	PushOnAirLocked({Request::Kind::Fade, -1, ms});
 }
 
 void Switcher::Merge(uint32_t ms)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
-	queue_.push_back({Request::Kind::Merge, -1, ms});
+	PushOnAirLocked({Request::Kind::Merge, -1, ms});
 }
 
 void Switcher::SetTBar(float pos)
@@ -845,7 +854,7 @@ void Switcher::TBarMove(float pos)
 void Switcher::Stinger(int slot)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
-	queue_.push_back({Request::Kind::Stinger, std::clamp(slot, 0, kStingerSlots - 1), 0});
+	PushOnAirLocked({Request::Kind::Stinger, std::clamp(slot, 0, kStingerSlots - 1), 0});
 }
 
 void Switcher::SetStinger(int slot, std::shared_ptr<const StingerClip> clip, uint32_t cutMs, bool audio)

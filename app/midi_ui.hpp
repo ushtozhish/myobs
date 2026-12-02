@@ -479,7 +479,7 @@ public:
 		setAttribute(Qt::WA_DeleteOnClose);
 		setModal(false);
 		auto *v = new QVBoxLayout(this);
-		auto *how = new QLabel(TR("Midi", "1. Click a button or move a fader in MyOBS (a tile, CUT, a mixer fader, the T-bar…) — or choose a function.\n2. Press the button or move the fader / knob on the MIDI controller.\nThe order does not matter. Then the next one; «Done» when finished."), this);
+		auto *how = new QLabel(TR("Midi", "1. Click a button or move a fader in MyOBS (a tile, CUT, a mixer fader…) — or choose a function.\n2. Press the button or move the fader / knob on the MIDI controller.\nThe order does not matter. Then the next one; «Done» when finished."), this);
 		how->setWordWrap(true);
 		v->addWidget(how);
 		target_ = new QLabel(this);

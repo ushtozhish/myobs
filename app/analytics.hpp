@@ -15,6 +15,7 @@
 
 #include "calls.hpp"
 #include "multiview_ui.hpp"
+#include "perfmon.hpp"
 #include "recorder.hpp"
 #include "streamer.hpp"
 #include "switcher.hpp"
@@ -154,6 +155,7 @@ struct Feeds {
 	std::function<const myobs::Recorder *()> recorder;
 	std::function<std::vector<myobs::StreamStatus>()> streams;
 	std::function<const SysLoad *()> sys; // sampled by the main window twice a second
+	std::function<const perfmon::Monitor *()> perf; // warnings and the cost of every input (same rate)
 	std::function<QString(int)> inputType; // «Камера», «Клип», ...
 	std::function<bool(int)> liveInput;    // has a frame rate of its own (camera, DeckLink, NDI, call, clip)
 	QString gpuName;
@@ -222,6 +224,7 @@ public:
 			return;
 		probes_.Attach(f_.sw); /* inputs added while open */
 		rows_.clear();
+		Warnings();
 		Engine();
 		Outputs();
 		Inputs();
@@ -283,6 +286,30 @@ private:
 			rate = (value - it->second.first) * 1000.0 / (now - it->second.second);
 		last_[key] = {value, now};
 		return rate;
+	}
+
+	/* what is at risk now and what to do; then what each input costs the renderer */
+	void Warnings()
+	{
+		const perfmon::Monitor *p = f_.perf ? f_.perf() : nullptr;
+		if (!p)
+			return;
+		if (!p->Warnings().empty()) {
+			Section(TR("Analytics", "Warnings"));
+			for (auto it = p->Warnings().rbegin(); it != p->Warnings().rend(); ++it)
+				Add(it->what, TR("Analytics", "warning"), "", "", it->advice, Bad());
+		}
+		if (!p->Costs().empty()) {
+			Section(TR("Analytics", "Render cost of the inputs (CPU time per frame, all their pictures)"));
+			int n = 0;
+			for (const perfmon::Cost &c : p->Costs()) {
+				if (n++ >= 8)
+					break;
+				Add(c.name, TR("Analytics", "%1 ms").arg(c.ms, 0, 'f', 2), "", "",
+				    TR("Analytics", "program, Preview, tile, multiview, layers and colour of this input together"),
+				    c.ms > 5.0 ? Bad() : c.ms > 2.0 ? Warn() : QColor());
+			}
+		}
 	}
 
 	void Engine()

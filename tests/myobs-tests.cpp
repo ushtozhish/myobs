@@ -404,7 +404,12 @@ void RunSwitchScenario(const char *title, bool fades, const std::function<void(m
 	Check(empty == 0, t + "no empty frames");
 	Check(fades || g_unreadable.load() == 0, t + "CUT gives clean frames (no blends)");
 	Check(missing <= (int)lagged, t + "every switch reaches the output (missing only on dropped frames)");
-	Check(executed == expectedRequests, t + "every click executed exactly once (none lost)");
+	if (expectedRequests >= 0)
+		Check(executed == expectedRequests, t + "every click executed exactly once (none lost)");
+	else /* clicks during transitions: the last one wins, the ones it replaced never run */
+		Check(executed >= 1 && executed <= -expectedRequests,
+		      t + "clicks during a transition: the last one wins (executed " + std::to_string(executed) + " of " +
+			      std::to_string(-expectedRequests) + " clicks)");
 }
 
 /* ---- sound on air: «в эфир», AFV, no sound leaking from the picture chain ---- */
@@ -676,6 +681,56 @@ void TestMixer()
 	for (int m = 0; m < 3; m++)
 		obs_remove_raw_audio_callback((size_t)m, OnMix, &g_mix[m]);
 	for (obs_source_t *s : in)
+		obs_source_release(s);
+}
+
+/* ---- mix-minus of a call: «Мастер минус гость» - the guest's return is the program without him, also
+ * when he comes into Мастер through a bus with «M»; the stream keeps him ---- */
+void TestMixMinus()
+{
+	obs_source_t *host = MakeSoundInput(1, 0.1), *guest = MakeSoundInput(2, 0.2), *music = MakeSoundInput(3, 0.05);
+	obs_add_raw_audio_callback(0, nullptr, OnMix, &g_mix[0]);
+	auto ret = std::make_shared<MemorySink>();
+	{
+		myobs::Switcher sw;
+		sw.AddInput(host, "host");
+		sw.AddInput(guest, "guest");
+		sw.AddInput(music, "music");
+		for (int i = 0; i < 3; i++)
+			sw.SetAudioAfv(i, false);
+		myobs::AudioBus &a = sw.Audio();
+		const std::string id = std::string(myobs::kCallSinkPrefix) + "mm";
+		a.AddSink(id, ret);
+		a.SetBusToSink(0, id, true);
+		a.SetSinkMinus(id, {guest});
+		auto settle = []() { std::this_thread::sleep_for(std::chrono::milliseconds(1500)); };
+		auto expect = [](double got, double want, const char *what) {
+			std::printf("  %-62s %.3f (expected %.3f)\n", what, got, want);
+			Check(std::fabs(got - want) < 0.02, std::string("mix-minus: ") + what);
+		};
+		settle();
+		expect(g_mix[0].Recent(), 0.35, "the stream (Мастер): host + guest + music");
+		expect(ret->meter.Recent(), 0.15, "the guest's return: Мастер minus the guest");
+		/* the guest only through bus A with «M» (A at half level) */
+		sw.SetAudioRoute(1, 0, false);
+		sw.SetAudioRoute(1, 1, true);
+		a.SetBusToMaster(1, true);
+		a.SetBusLevel(1, 0.5f);
+		settle();
+		expect(g_mix[0].Recent(), 0.25, "guest through bus A (level 0.5, «M»): stream 0.1 + 0.1 + 0.05");
+		expect(ret->meter.Recent(), 0.15, "... his return still without him");
+		/* music also in bus A: the return keeps the music that comes through A */
+		sw.SetAudioRoute(2, 0, false);
+		sw.SetAudioRoute(2, 1, true);
+		settle();
+		expect(ret->meter.Recent(), 0.125, "music through bus A too: the return has host + music x 0.5");
+		a.SetSinkMinus(id, {});
+		settle();
+		expect(ret->meter.Recent(), 0.225, "mix-minus off: the return is the whole Мастер");
+		Check(a.SinkMinus(id).empty(), "mix-minus: the list reads back");
+	}
+	obs_remove_raw_audio_callback(0, OnMix, &g_mix[0]);
+	for (obs_source_t *s : {host, guest, music})
 		obs_source_release(s);
 }
 
@@ -2509,6 +2564,88 @@ void TestClipModes()
 	obs_source_release(clip);
 }
 
+/* ---- a clip's own sound goes through its effects and its delay (like every other input) ---- */
+void TestClipEffects()
+{
+	if (!obs_source_get_display_name("myobs_clip"))
+		return;
+	myobs::LoadPlugins({"obs-filters"});
+	if (!obs_source_get_display_name("gain_filter")) {
+		Check(false, "clip effects: obs-filters loaded (gain filter)");
+		return;
+	}
+	char *dir = os_get_executable_path_ptr("");
+	const std::string path = std::string(dir ? dir : "") + "fx-clip.mkv";
+	bfree(dir);
+	if (!MakeClip(path, 9, 0.2, 3)) {
+		Check(false, "clip effects: test clip recorded");
+		return;
+	}
+	auto wait = [](int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); };
+	obs_data_t *s = obs_data_create();
+	obs_data_set_string(s, "file", path.c_str());
+	obs_data_set_int(s, "offair", 1); /* off air it waits at the start: every CUT starts the same */
+	obs_data_set_bool(s, "loop", true);
+	obs_source_t *clip = obs_source_create_private("myobs_clip", "Effects clip", s);
+	obs_data_release(s);
+	obs_source_t *other = MakeSoundInput(6, 0.0);
+	obs_add_raw_audio_callback(0, nullptr, OnAudio, nullptr);
+	{
+		myobs::Switcher sw;
+		const int a = sw.AddInput(other, "other");
+		const int b = sw.AddInput(clip, "clip");
+		wait(800);
+		sw.SetPreview(b);
+		sw.Cut();
+		const double plain = SettledLevel();
+		std::printf("  clip effects: level %.3f without effects\n", plain);
+		Check(std::fabs(plain - 0.2) < 0.03, "clip effects: the clip sounds on air");
+		obs_source_t *host = myobs::EffectsHost(clip);
+		Check(host && host != clip, "clip effects: a clip has its own effects host");
+		obs_data_t *fs = obs_data_create();
+		obs_data_set_double(fs, "db", -6.0206);
+		obs_source_t *gain = obs_source_create_private("gain_filter", "test gain", fs);
+		obs_data_release(fs);
+		if (host && gain)
+			obs_source_filter_add(host, gain);
+		const double fx = SettledLevel();
+		std::printf("  clip effects: level %.3f with a -6 dB gain effect\n", fx);
+		Check(std::fabs(fx - 0.1) < 0.02, "clip effects: an effect on the clip changes its sound (-6 dB gain: half the level)");
+		obs_source_set_enabled(gain, false);
+		const double off = SettledLevel();
+		Check(std::fabs(off - 0.2) < 0.03, "clip effects: the effect switched off - the clip sounds as before");
+		if (host && gain)
+			obs_source_filter_remove(host, gain);
+		obs_source_release(gain);
+
+		/* delay: how long after a CUT the sound comes, without and with 300 ms */
+		auto onset = [&]() -> double {
+			sw.SetPreview(a);
+			sw.Cut();
+			wait(900);
+			const uint64_t t0 = os_gettime_ns();
+			sw.SetPreview(b);
+			sw.Cut();
+			wait(1500);
+			std::lock_guard<std::mutex> lock(g_audioMutex);
+			for (auto &[t, v] : g_audioBlocks)
+				if (t >= t0 && v > 0.1)
+					return (double)(t - t0) / 1e6;
+			return -1.0;
+		};
+		const double d0 = onset();
+		obs_source_set_sync_offset(clip, 300 * 1000000LL);
+		wait(200);
+		const double d1 = onset();
+		std::printf("  clip effects: sound %.0f ms after the CUT, with a 300 ms delay %.0f ms\n", d0, d1);
+		Check(d0 >= 0 && d1 >= 0 && d1 - d0 > 230 && d1 - d0 < 370, "clip effects: the delay («Задержка») delays the clip's sound");
+		obs_source_set_sync_offset(clip, 0);
+	}
+	obs_remove_raw_audio_callback(0, OnAudio, nullptr);
+	obs_source_release(other);
+	obs_source_release(clip);
+}
+
 void TestRemoveInput()
 {
 	obs_source_t *in[3] = {MakeInput(1), MakeInput(2), MakeInput(3)};
@@ -2803,7 +2940,7 @@ void TestMerge()
 				sw.Cut();
 			std::this_thread::sleep_for(std::chrono::milliseconds(150 + rng() % 300));
 		}
-	}, 15, true);
+	}, -15, true);
 }
 
 /* ---- stinger: a video with alpha over the switch, CUT at its cut point ---- */
@@ -3261,7 +3398,7 @@ void TestSwitcher()
 			std::this_thread::sleep_for(std::chrono::milliseconds(rng() % 40));
 		}
 	}, 81);
-	/* 3. Fades with clicks during the fade: they wait for the fade end. */
+	/* 3. Fades with clicks during the fade: they wait for the fade end, the last one wins. */
 	RunSwitchScenario("fade + clicks", true, [](myobs::Switcher &sw, std::mt19937 &rng) {
 		for (int i = 0; i < 12; i++) {
 			sw.SetPreview((int)(rng() % 3));
@@ -3271,7 +3408,48 @@ void TestSwitcher()
 				sw.Cut(); /* during the fade */
 			std::this_thread::sleep_for(std::chrono::milliseconds(150 + rng() % 300));
 		}
-	}, 17);
+	}, -17);
+
+	/* 4. «the last click wins»: during a long FADE three takes are clicked - only the last one runs,
+	 * right after the fade, with its own transition */
+	{
+		obs_source_t *in[3] = {MakeInput(1), MakeInput(2), MakeInput(3)};
+		myobs::Switcher sw;
+		std::vector<std::pair<int, int>> runs; /* (kind: 0 cut, 1 fade start), program after */
+		std::mutex m;
+		sw.SetEventCallback([&](const myobs::Switcher::Event &e) {
+			using K = myobs::Switcher::Event::Kind;
+			std::lock_guard<std::mutex> lock(m);
+			if (e.kind == K::Cut)
+				runs.push_back({0, e.program});
+			else if (e.kind == K::FadeStart)
+				runs.push_back({1, e.preview});
+		});
+		for (int i = 0; i < 3; i++)
+			sw.AddInput(in[i], "Input " + std::to_string(i + 1));
+		std::this_thread::sleep_for(std::chrono::milliseconds(400));
+		{
+			std::lock_guard<std::mutex> lock(m);
+			runs.clear();
+		}
+		sw.SetPreview(1);
+		sw.Fade(1000);
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		sw.Take(2, {myobs::Switcher::TakeKind::Cut, 0});
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		sw.Take(0, {myobs::Switcher::TakeKind::Cut, 0});
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		sw.Take(2, {myobs::Switcher::TakeKind::Fade, 300});
+		for (int i = 0; i < 200 && (sw.PendingRequests() || sw.Transitioning()); i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(20));
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		std::lock_guard<std::mutex> lock(m);
+		std::printf("  last click wins: %zu on-air changes, program %d\n", runs.size(), sw.Program());
+		Check(runs.size() == 2 && runs[1].first == 1 && sw.Program() == 2,
+		      "switcher: clicks during a transition - the last one wins (only it runs after the fade, with its FADE)");
+		for (obs_source_t *s : in)
+			obs_source_release(s);
+	}
 }
 
 /* ---- titles and timers (titles.hpp): the «Титр» input renders with alpha; its timer counts on the
@@ -3347,25 +3525,38 @@ void TestTitles()
 		obs_data_set_int(s, "anim_in", 0);
 		obs_data_set_int(s, "anim_out", 0);
 	});
-	std::this_thread::sleep_for(std::chrono::milliseconds(400)); /* ticks: texts and layout */
-	std::vector<uint8_t> img = RenderRGBA(title);
-	Check(!img.empty(), "titles: the title renders");
 	const int left = (int)(kW * 0.05), bottom = (int)(kH * 0.95);
+	/* the text sources are made on the title's first ticks (graphics thread): a loaded CI machine can
+	 * take a while for those; the picture is read again until the text is there (at most 3 s) */
+	std::vector<uint8_t> img;
+	int boxPx = 0, textPx = 0, maxX = 0, waited = 0;
+	for (int attempt = 0; attempt < 10; attempt++) {
+		std::this_thread::sleep_for(std::chrono::milliseconds(attempt ? 300 : 400)); /* ticks: texts and layout */
+		waited += attempt ? 300 : 400;
+		img = RenderRGBA(title);
+		if (img.empty())
+			continue;
+		boxPx = textPx = maxX = 0;
+		for (int y = (int)(kH * 0.6); y < bottom; y++)
+			for (int x = left; x < (int)kW; x++) {
+				const uint8_t *p = Px(img, x, y);
+				if (p[3] >= 200 && p[3] <= 235 && p[0] < 60 && p[1] < 60)
+					boxPx++, maxX = std::max(maxX, x);
+				if (p[3] > 240 && p[0] > 200 && p[1] > 200 && p[2] > 200)
+					textPx++;
+			}
+		if (module.empty() || textPx > 60)
+			break;
+	}
+	Check(!img.empty(), "titles: the title renders");
+	if (img.empty())
+		return;
 	const uint8_t *corner = Px(img, kW - 10, 10);
 	Check(corner[3] == 0, "titles: outside the plate the picture is transparent (alpha 0)");
 	const uint8_t *accent = Px(img, left + 1, bottom - 3);
 	std::printf("  accent pixel RGBA %d %d %d %d\n", accent[0], accent[1], accent[2], accent[3]);
 	Check(accent[3] > 240 && accent[0] > 180 && accent[1] < 90, "titles: the accent bar is solid red");
-	int boxPx = 0, textPx = 0, maxX = 0;
-	for (int y = (int)(kH * 0.6); y < bottom; y++)
-		for (int x = left; x < (int)kW; x++) {
-			const uint8_t *p = Px(img, x, y);
-			if (p[3] >= 200 && p[3] <= 235 && p[0] < 60 && p[1] < 60)
-				boxPx++, maxX = std::max(maxX, x);
-			if (p[3] > 240 && p[0] > 200 && p[1] > 200 && p[2] > 200)
-				textPx++;
-		}
-	std::printf("  box pixels %d (to x %d), text pixels %d\n", boxPx, maxX, textPx);
+	std::printf("  box pixels %d (to x %d), text pixels %d, after %d ms\n", boxPx, maxX, textPx, waited);
 	Check(boxPx > 500, "titles: the box is translucent (alpha ~0.88) and dark");
 	Check(module.empty() || textPx > 60, "titles: the title text is drawn (white, opaque)");
 	Check(maxX > left + 60 && maxX < (int)kW - 10, "titles: the box is as wide as its text (not the whole width)");
@@ -3593,11 +3784,14 @@ void TestTimers()
 #endif
 		char hms[16];
 		std::snprintf(hms, sizeof(hms), "%02d:%02d:%02d", lt.tm_hour, lt.tm_min, lt.tm_sec);
-		std::atomic<double> wallAt{0}, wallPrev{0};
+		/* the time on the frame clock: both clocks read at the same moment */
+		const double targetNs = (double)os_gettime_ns() + (target - WallNow()) * 1e9;
+		std::atomic<uint64_t> frameAt{0}, framePrev{0};
 		sw.SetRecordHandler([&](A::RecordOp op, int) {
-			if (op == A::RecordOp::ProgramStop && wallAt == 0) {
-				wallAt = g_probe.curWall.load();
-				wallPrev = g_probe.prevWall.load();
+			if (op == A::RecordOp::ProgramStop && frameAt == 0) {
+				frameAt = obs_get_video_frame_time(); /* the trigger runs on the tick that fired it */
+				/* the tick before (the probe runs after the switcher in a tick, unless it ran first) */
+				framePrev = g_probe.curFrame.load() == frameAt.load() ? g_probe.prevFrame.load() : g_probe.curFrame.load();
 			}
 		});
 		myobs::Trigger wall{myobs::TriggerEvent::TimerZero, {}};
@@ -3613,10 +3807,13 @@ void TestTimers()
 		obs_source_update(timer, s);
 		obs_data_release(s);
 		std::this_thread::sleep_for(std::chrono::milliseconds(4000));
-		std::printf("  to %s: fired at %+.4f s from the time (previous tick %+.4f s)\n", hms, wallAt.load() - target,
-			    wallPrev.load() - target);
-		Check(wallAt != 0 && std::fabs(wallAt.load() - target) <= interval + 0.015,
-		      "timers: «to a time of day» fires within one frame of that time");
+		const double late = frameAt ? ((double)frameAt.load() - targetNs) / 1e9 : -99.0;
+		const double before = framePrev ? ((double)framePrev.load() - targetNs) / 1e9 : -99.0;
+		std::printf("  to %s: fired on the frame %+.4f s from the time (the tick before %+.4f s)\n", hms, late, before);
+		/* the first frame at or after the time: not before it, and the tick before was before it (2 ms
+		 * for reading the two clocks) */
+		Check(frameAt != 0 && late >= -0.002 && before < 0.002,
+		      "timers: «to a time of day» fires on the first frame at that time");
 		obs_remove_tick_callback(ProbeTick, nullptr);
 	}
 	for (obs_source_t *s : {a, b, music, timer})
@@ -3662,6 +3859,7 @@ int main()
 		TestAudio();
 		TestRouting();
 		TestMixer();
+		TestMixMinus();
 		TestTriggers();
 		TestHeadphones();
 		TestAutomixFades();
@@ -3676,6 +3874,7 @@ int main()
 		TestStreaming();
 		TestClipLoop();
 		TestClipModes();
+		TestClipEffects();
 		TestClipChaos();
 		TestGuestFeed();
 		TestBrowser();

@@ -13,8 +13,9 @@ Zoom Meeting SDK — закрытая программа Zoom. Её нельзя
 папка `bridges/zoom`). MyOBS запускает её сам и обменивается с ней картинкой и звуком через память
 компьютера. Собрать мост можно только с SDK, который вы скачаете сами (шаги ниже).
 
-Пока SDK нет, в окне Zoom работает **тестовая конференция** (искусственные участники с цветными
-картинками и тонами) — на ней можно попробовать всё, кроме настоящего Zoom.
+Без SDK Zoom в MyOBS нет: публичная сборка не содержит ни моста, ни DLL Zoom (кнопки «+ Zoom» в ней
+нет). В закрытой сборке с мостом в окне Zoom можно включить **тестовую конференцию** (искусственные
+участники с цветными картинками и тонами) — на ней можно попробовать всё, кроме настоящего Zoom.
 
 ## Шаг 1. Аккаунт разработчика Zoom
 
@@ -54,14 +55,21 @@ Zoom Meeting SDK — закрытая программа Zoom. Её нельзя
    выберите **Private** → **Create repository**.
 2. В этом репозитории справа **Releases → Create a new release** → Tag: `sdk` →
    перетащите в окно скачанный `zoom-sdk-windows-….zip` → **Publish release**.
-3. Токен для чтения: аватар → **Settings → Developer settings → Personal access tokens →
+3. Токен: аватар → **Settings → Developer settings → Personal access tokens →
    Fine-grained tokens → Generate new token**. Repository access: **Only select repositories** →
-   `myobs-zoom-sdk`. Permissions → **Contents: Read-only**. Срок — например, 1 год. Скопируйте токен.
+   `myobs-zoom-sdk`. Permissions → **Contents: Read and write** (чтение — чтобы скачать SDK, запись —
+   чтобы положить туда вашу закрытую сборку с Zoom). Срок — например, 1 год. Скопируйте токен.
 4. Репозиторий **myobs** → **Settings → Secrets and variables → Actions → New repository secret**:
    - `ZOOM_SDK_REPO` = `ваш-логин/myobs-zoom-sdk`
    - `ZOOM_SDK_TOKEN` = скопированный токен.
-5. Следующая сборка сама скачает SDK, соберёт `myobs-zoom-bridge.exe` и положит его вместе с
-   DLL Zoom в `bin/64bit/zoom/` установщика. Без секретов собирается только тестовый мост.
+5. Следующая сборка сама скачает SDK, соберёт `myobs-zoom-bridge.exe` и положит программу вместе
+   с мостом и DLL Zoom в **закрытый** репозиторий `myobs-zoom-sdk`: релиз **myobs-zoom-build**,
+   файл **MyOBS-with-Zoom.zip** (распаковать, запустить `bin/64bit/myobs.exe`). Эта сборка — только
+   для вас, её нельзя выкладывать и пересылать (лицензия Zoom).
+
+**Публичная сборка (релиз test-build, установщик MyOBS-Setup.zip) никогда не содержит ни Zoom SDK,
+ни моста** — ни настоящего, ни тестового: в ней нет кнопки «+ Zoom». Тестовый мост
+(`myobs-zoom-bridge-mock.exe`) собирается только для автотестов и демо-скриншотов на сборочной машине.
 
 Собрать у себя: `cmake ... -DMYOBS_ZOOM_SDK_DIR=C:/путь/к/zoom-sdk-windows-<версия>`.
 

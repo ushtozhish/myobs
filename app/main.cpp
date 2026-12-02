@@ -15,6 +15,7 @@
 #include "switcher.hpp"
 #include "inputs.hpp"
 #include "mixer.hpp"
+#include "perfmon.hpp"
 #include "demo.hpp"
 #include "settings.hpp"
 #include "appcommands.hpp"
@@ -102,6 +103,7 @@ QWidget#MyOBS { background: #15171a; color: #d8dade; font-size: 12px; }
 QLabel#monitorTitle { color: #c9ccd1; font-size: 12px; padding: 1px 0; }
 QLabel#load { color: #8a8f97; font-family: Consolas, monospace; font-size: 11px; }
 QLabel#loadBad { color: #ff6b5a; font-family: Consolas, monospace; font-size: 11px; }
+QLabel#perfWarn { background: #5a1714; color: #fff; border: 1px solid #e0312b; padding: 3px 8px; font-size: 12px; font-weight: bold; }
 QPushButton { background: #22252a; color: #d8dade; border: 1px solid #33373e; padding: 5px 12px; }
 QPushButton:hover { background: #2a2e34; }
 QPushButton:pressed { background: #33373e; }
@@ -159,6 +161,16 @@ public:
 		load_->setObjectName("load");
 		load_->setWordWrap(true);
 		root->addWidget(load_);
+		/* a warning when the show is at risk (render, drops, encoder, GPU, CPU, interface): what and
+		 * what to do in its tooltip; hidden while all is well */
+		perfWarn_ = new QLabel(this);
+		perfWarn_->setObjectName("perfWarn");
+		perfWarn_->setWordWrap(true);
+		perfWarn_->setTextInteractionFlags(Qt::NoTextInteraction);
+		perfWarn_->setCursor(Qt::PointingHandCursor);
+		perfWarn_->hide();
+		perfWarn_->installEventFilter(this);
+		root->addWidget(perfWarn_);
 
 		/* left: monitors and inputs; right: the mixer panel (docked when pinned) */
 		splitter_ = new QSplitter(Qt::Horizontal, this);
@@ -1426,6 +1438,10 @@ protected:
 				QTimer::singleShot(0, this, [this]() { setFocus(Qt::OtherFocusReason); });
 			}
 		}
+		if (e->type() == QEvent::MouseButtonPress && obj == perfWarn_) {
+			ShowAnalytics();
+			return true;
+		}
 		if (e->type() == QEvent::MouseButtonPress && mixer_ && mixer_->isVisible() && !mixer_->Pinned() &&
 		    !QApplication::activePopupWidget()) {
 			auto *w = qobject_cast<QWidget *>(obj);
@@ -1483,6 +1499,7 @@ private:
 			f.recorder = [this]() { return &inputs_->RecorderState(); };
 			f.streams = [this]() { return inputs_->Streams() ? inputs_->Streams()->StatusList() : std::vector<myobs::StreamStatus>(); };
 			f.sys = [this]() { return &sys_; };
+			f.perf = [this]() { return &perf_; };
 			f.inputType = [this](int i) { return InputsPanel::TypeName(inputs_->InputType(i)); };
 			f.liveInput = [this](int i) {
 				static const QStringList live = {"camera", "decklink", "ndi", "call", "clip"};
@@ -1699,6 +1716,16 @@ private:
 		load_->style()->unpolish(load_);
 		load_->style()->polish(load_);
 		sys_.Sample();
+		perf_.Sample(sys_, switcher_.get());
+		{
+			const QString line = perf_.Line();
+			if (perfWarn_->text() != line)
+				perfWarn_->setText(line);
+			const QString tip = perf_.Advice() + "\n\n" + TR("Perf", "Click: «Analytics» with every number.");
+			if (perfWarn_->toolTip() != tip)
+				perfWarn_->setToolTip(tip);
+			perfWarn_->setVisible(!line.isEmpty());
+		}
 		auto pct = [](double v) { return v < 0 ? QString("—") : QString("%1%").arg(v, 0, 'f', 0); };
 		const bool hot = sys_.cpu > 90.0 || sys_.gpu > 90.0;
 		if (hot && !bad) {
@@ -1739,6 +1766,8 @@ private:
 	QLabel *programTitle_ = nullptr;
 	QLabel *load_ = nullptr;
 	SysLoad sys_;
+	perfmon::Monitor perf_;
+	QLabel *perfWarn_ = nullptr;
 	std::vector<AspectHolder *> holders_;
 	uint32_t lastLagged_ = 0;
 	uint32_t lastSkipped_ = 0;

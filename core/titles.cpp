@@ -276,8 +276,19 @@ double NowEpoch()
 	return duration_cast<microseconds>(system_clock::now().time_since_epoch()).count() / 1e6;
 }
 
-/* remaining seconds (count up: counted); mutex held */
-double Remaining(const Title &t)
+/* the wall-clock time (epoch seconds) of an engine frame: the frame clock (os_gettime_ns) and the
+ * system clock read at the same moment give their offset */
+double FrameEpoch(uint64_t frameNs)
+{
+	const uint64_t os = os_gettime_ns();
+	const double wall = NowEpoch();
+	return wall - ((double)os - (double)frameNs) / 1e9;
+}
+
+/* remaining seconds (count up: counted); mutex held. «To a time of day» counts to the wall-clock time
+ * `atEpoch` (default: now; the engine tick gives its frame's time - the trigger fires on the first
+ * frame at or after the time, not on whichever tick reads the clock after it) */
+double Remaining(const Title &t, double atEpoch = 0.0)
 {
 	const Timer &tm = t.timer;
 	switch (tm.mode) {
@@ -287,7 +298,7 @@ double Remaining(const Title &t)
 		const double sec = ParseTimerTime(t.st.timerTarget);
 		if (sec < 0)
 			return 0.0;
-		const double now = NowEpoch();
+		const double now = atEpoch > 0.0 ? atEpoch : NowEpoch();
 		return TargetEpoch(sec, t.st.timerTz, now) - now + tm.offset;
 	}
 	case TimerMode::CountUp:
@@ -842,7 +853,7 @@ void Advance(Title &t, uint64_t frameNs, double &prev, double &now)
 			tm.lastNs = frameNs;
 		}
 	}
-	double rem = tm.mode == TimerMode::ToTime ? (tm.running ? Remaining(t) : tm.shown) : Remaining(t);
+	double rem = tm.mode == TimerMode::ToTime ? (tm.running ? Remaining(t, FrameEpoch(frameNs)) : tm.shown) : Remaining(t);
 	/* a countdown that ends without overtime stops at zero */
 	if (tm.mode == TimerMode::Countdown && rem <= 0.0 && (TimerEnd)t.st.timerEnd != TimerEnd::Overtime && tm.running) {
 		tm.running = false;

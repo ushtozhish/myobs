@@ -332,6 +332,26 @@
         <source>weak connection of the guest</source>
         <translation>слабая связь у гостя</translation>
     </message>
+    <message>
+        <source>Warnings</source>
+        <translation>Предупреждения</translation>
+    </message>
+    <message>
+        <source>warning</source>
+        <translation>внимание</translation>
+    </message>
+    <message>
+        <source>Render cost of the inputs (CPU time per frame, all their pictures)</source>
+        <translation>Стоимость рендера входов (время процессора на кадр, все их картинки)</translation>
+    </message>
+    <message>
+        <source>%1 ms</source>
+        <translation>%1 мс</translation>
+    </message>
+    <message>
+        <source>program, Preview, tile, multiview, layers and colour of this input together</source>
+        <translation>программа, превью, плитка, мультивью, слои и цвет этого входа вместе</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -624,6 +644,18 @@ Return feed to the guest: %7</source>
     <message>
         <source>Network: %1</source>
         <translation>Сеть: %1</translation>
+    </message>
+    <message>
+        <source>Master minus the guest (the whole program without the guest himself)</source>
+        <translation>Мастер минус гость (вся программа без самого гостя)</translation>
+    </message>
+    <message>
+        <source>Bus %1 minus the guest</source>
+        <translation>Шина %1 минус гость</translation>
+    </message>
+    <message>
+        <source>The guest hears the chosen bus without himself (mix-minus, also through buses mixed into Master with «M»); the stream keeps the guest. If needed he sees the program picture. A bus can also be sent to a call from the mixer (bus destination → a call / all calls).</source>
+        <translation>Гость слышит выбранную шину без себя (микс-минус, в том числе через шины, подмешанные в Мастер кнопкой «M»); в трансляции гость остаётся. При необходимости он видит картинку программы. Шину можно отправить в звонок и из микшера (назначение шины → звонок / все звонки).</translation>
     </message>
 </context>
 <context>
@@ -6164,6 +6196,14 @@ On air the clip continues from where it stands</source>
         <source>on, velocity %1</source>
         <translation>нажата, сила %1</translation>
     </message>
+    <message>
+        <source>1. Click a button or move a fader in MyOBS (a tile, CUT, a mixer fader…) — or choose a function.
+2. Press the button or move the fader / knob on the MIDI controller.
+The order does not matter. Then the next one; «Done» when finished.</source>
+        <translation>1. Нажмите кнопку или двиньте фейдер в MyOBS (плитка, CUT, фейдер микшера…) — или выберите функцию.
+2. Нажмите кнопку или двиньте фейдер / ручку на MIDI-контроллере.
+Порядок не важен. Потом следующий; в конце — «Готово».</translation>
+    </message>
 </context>
 <context>
     <name>Zoom</name>
@@ -6804,10 +6844,10 @@ On air the clip continues from where it stands</source>
         <translation>MIDI Learn (обучение)</translation>
     </message>
     <message>
-        <source>1. Click a button or move a fader in MyOBS (a tile, CUT, a mixer fader, the T-bar…) — or choose a function.
+        <source>1. Click a button or move a fader in MyOBS (a tile, CUT, a mixer fader…) — or choose a function.
 2. Press the button or move the fader / knob on the MIDI controller.
 The order does not matter. Then the next one; «Done» when finished.</source>
-        <translation>1. Нажмите кнопку или двиньте фейдер в MyOBS (плитка, CUT, фейдер микшера, T-bar…) — или выберите функцию.
+        <translation>1. Нажмите кнопку или двиньте фейдер в MyOBS (плитка, CUT, фейдер микшера…) — или выберите функцию.
 2. Нажмите кнопку или двиньте фейдер / ручку на MIDI-контроллере.
 Порядок не важен. Потом следующий; в конце — «Готово».</translation>
     </message>
@@ -7125,6 +7165,73 @@ Add these bindings (a control already bound gets the preset&apos;s function)?</s
     <message>
         <source>Zoom window</source>
         <translation>Окно Zoom</translation>
+    </message>
+</context>
+<context>
+    <name>Perf</name>
+    <message>
+        <source>Render %1 of %2 ms per frame (%3 %)</source>
+        <translation>Рендер %1 из %2 мс на кадр (%3 %)</translation>
+    </message>
+    <message>
+        <source>Costs most: %1. </source>
+        <translation>Дороже всего: %1. </translation>
+    </message>
+    <message>
+        <source>Close the Colour panel (its scopes) and the Layers window, close the multiview window and screens you do not need, use fewer layers and colour corrections on inputs.</source>
+        <translation>Закройте панель «Цвет» (её скопы) и окно «Слои», закройте окно мультивью и ненужные экраны, уменьшите число слоёв и цветокоррекций на входах.</translation>
+    </message>
+    <message>
+        <source>The renderer dropped %1 frame(s): the picture stutters</source>
+        <translation>Рендер пропустил кадров: %1 — картинка дёргается</translation>
+    </message>
+    <message>
+        <source>The GPU is too busy: close other programs that use it (games, browsers with video), the Colour panel and the multiview window.</source>
+        <translation>Видеокарта перегружена: закройте другие программы, которые её используют (игры, браузеры с видео), панель «Цвет» и окно мультивью.</translation>
+    </message>
+    <message>
+        <source>The encoder skipped %1 frame(s): the recording / stream misses frames</source>
+        <translation>Кодер пропустил кадров: %1 — в записи / трансляции не хватает кадров</translation>
+    </message>
+    <message>
+        <source>Settings → Recording / Stream: choose the hardware encoder (NVENC), a faster preset or a lower bit rate; do not record every input separately at once.</source>
+        <translation>Настройки → Запись / Трансляция: выберите аппаратный кодер (NVENC), более быстрый пресет или меньший битрейт; не записывайте все входы по отдельности одновременно.</translation>
+    </message>
+    <message>
+        <source>GPU %1 %</source>
+        <translation>ГП %1 %</translation>
+    </message>
+    <message>
+        <source>Close other programs that use the GPU, the Colour panel (scopes) and the multiview window; fewer screens with their own picture.</source>
+        <translation>Закройте другие программы, использующие видеокарту, панель «Цвет» (скопы) и окно мультивью; меньше экранов со своей картинкой.</translation>
+    </message>
+    <message>
+        <source>CPU %1 % (MyOBS %2 %)</source>
+        <translation>ЦП %1 % (MyOBS %2 %)</translation>
+    </message>
+    <message>
+        <source>Use the hardware encoder (NVENC) instead of x264, close other programs; clips and calls decoded on the CPU cost the most.</source>
+        <translation>Используйте аппаратный кодер (NVENC) вместо x264, закройте другие программы; больше всего стоят клипы и звонки, которые декодируются на процессоре.</translation>
+    </message>
+    <message>
+        <source>The interface stood still for %1 ms</source>
+        <translation>Интерфейс замирал на %1 мс</translation>
+    </message>
+    <message>
+        <source>Buttons and hot keys answered late. Close windows you do not need.</source>
+        <translation>Кнопки и горячие клавиши срабатывали с опозданием. Закройте ненужные окна.</translation>
+    </message>
+    <message>
+        <source>Buttons and hot keys answered late; slowest step: %1 (%2 ms).</source>
+        <translation>Кнопки и горячие клавиши срабатывали с опозданием; самый долгий шаг: %1 (%2 мс).</translation>
+    </message>
+    <message>
+        <source>%1 %2 ms</source>
+        <translation>%1 %2 мс</translation>
+    </message>
+    <message>
+        <source>Click: «Analytics» with every number.</source>
+        <translation>Щелчок — «Аналитика» со всеми цифрами.</translation>
     </message>
 </context>
 </TS>

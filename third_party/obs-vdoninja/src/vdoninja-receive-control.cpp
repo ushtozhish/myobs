@@ -744,8 +744,11 @@ void CallNetworkMonitor::reset()
 
 int64_t reorderWaitUs(uint32_t rttMs, uint32_t jitterMs)
 {
-	const int64_t us = (static_cast<int64_t>(rttMs) * 5 / 2 + static_cast<int64_t>(jitterMs) * 2 + 30) * 1000;
-	return std::clamp<int64_t>(us, 60000, 400000);
+	/* long enough for a SECOND repair: a retransmission is lost as often as any packet (4 % on a bad
+	 * phone link); giving up after one try dropped the frame, the decoder then waited for a keyframe -
+	 * at a low guest bit rate a 720p keyframe takes over a second (the 1.5 s freezes under test) */
+	const int64_t us = (static_cast<int64_t>(rttMs) * 5 / 2 + static_cast<int64_t>(jitterMs) * 3 + 100) * 1000;
+	return std::clamp<int64_t>(us, 100000, 500000);
 }
 
 /* ---- impairment for tests ---- */

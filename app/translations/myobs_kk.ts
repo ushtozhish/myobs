@@ -332,6 +332,26 @@
         <source>weak connection of the guest</source>
         <translation>қонақтың байланысы әлсіз</translation>
     </message>
+    <message>
+        <source>Warnings</source>
+        <translation>Ескертулер</translation>
+    </message>
+    <message>
+        <source>warning</source>
+        <translation>назар аударыңыз</translation>
+    </message>
+    <message>
+        <source>Render cost of the inputs (CPU time per frame, all their pictures)</source>
+        <translation>Кірістердің рендер құны (кадрға процессор уақыты, барлық суреттері)</translation>
+    </message>
+    <message>
+        <source>%1 ms</source>
+        <translation>%1 мс</translation>
+    </message>
+    <message>
+        <source>program, Preview, tile, multiview, layers and colour of this input together</source>
+        <translation>осы кірістің бағдарламасы, превьюі, плиткасы, мультивьюі, қабаттары мен түсі бірге</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -624,6 +644,18 @@ Return feed to the guest: %7</source>
     <message>
         <source>Network: %1</source>
         <translation>Желі: %1</translation>
+    </message>
+    <message>
+        <source>Master minus the guest (the whole program without the guest himself)</source>
+        <translation>Мастер минус қонақ (қонақтың өзінсіз бүкіл бағдарлама)</translation>
+    </message>
+    <message>
+        <source>Bus %1 minus the guest</source>
+        <translation>%1 шинасы минус қонақ</translation>
+    </message>
+    <message>
+        <source>The guest hears the chosen bus without himself (mix-minus, also through buses mixed into Master with «M»); the stream keeps the guest. If needed he sees the program picture. A bus can also be sent to a call from the mixer (bus destination → a call / all calls).</source>
+        <translation>Қонақ таңдалған шинаны өзінсіз естиді (микс-минус, Мастерге «M» батырмасымен қосылған шиналар арқылы да); трансляцияда қонақ қалады. Қажет болса, ол бағдарлама суретін көреді. Шинаны қоңырауға микшерден де жіберуге болады (шина бағыты → қоңырау / барлық қоңыраулар).</translation>
     </message>
 </context>
 <context>
@@ -6361,10 +6393,10 @@ On air the clip continues from where it stands</source>
         <translation>MIDI Learn (үйрету)</translation>
     </message>
     <message>
-        <source>1. Click a button or move a fader in MyOBS (a tile, CUT, a mixer fader, the T-bar…) — or choose a function.
+        <source>1. Click a button or move a fader in MyOBS (a tile, CUT, a mixer fader…) — or choose a function.
 2. Press the button or move the fader / knob on the MIDI controller.
 The order does not matter. Then the next one; «Done» when finished.</source>
-        <translation>1. MyOBS-та батырманы басыңыз немесе фейдерді жылжытыңыз (плитка, CUT, микшер фейдері, T-bar…) — не функцияны таңдаңыз.
+        <translation>1. MyOBS-та батырманы басыңыз немесе фейдерді жылжытыңыз (плитка, CUT, микшер фейдері…) — не функцияны таңдаңыз.
 2. MIDI-контроллердегі батырманы басыңыз не фейдерді / тұтқаны жылжытыңыз.
 Реті маңызды емес. Содан кейін келесісі; соңында — «Дайын».</translation>
     </message>
@@ -7131,6 +7163,73 @@ Add these bindings (a control already bound gets the preset&apos;s function)?</s
     <message>
         <source>Zoom window</source>
         <translation>Zoom терезесі</translation>
+    </message>
+</context>
+<context>
+    <name>Perf</name>
+    <message>
+        <source>Render %1 of %2 ms per frame (%3 %)</source>
+        <translation>Рендер кадрға %2 мс-тың %1 мс (%3 %)</translation>
+    </message>
+    <message>
+        <source>Costs most: %1. </source>
+        <translation>Ең қымбаты: %1. </translation>
+    </message>
+    <message>
+        <source>Close the Colour panel (its scopes) and the Layers window, close the multiview window and screens you do not need, use fewer layers and colour corrections on inputs.</source>
+        <translation>«Түс» панелін (оның скоптарын) және «Қабаттар» терезесін жабыңыз, мультивью терезесін және керек емес экрандарды жабыңыз, кірістердегі қабаттар мен түс түзетулерін азайтыңыз.</translation>
+    </message>
+    <message>
+        <source>The renderer dropped %1 frame(s): the picture stutters</source>
+        <translation>Рендер %1 кадрды өткізіп алды — сурет секіреді</translation>
+    </message>
+    <message>
+        <source>The GPU is too busy: close other programs that use it (games, browsers with video), the Colour panel and the multiview window.</source>
+        <translation>Бейнекарта шамадан тыс жүктелген: оны пайдаланатын басқа бағдарламаларды (ойындар, бейнесі бар браузерлер), «Түс» панелін және мультивью терезесін жабыңыз.</translation>
+    </message>
+    <message>
+        <source>The encoder skipped %1 frame(s): the recording / stream misses frames</source>
+        <translation>Кодер %1 кадрды өткізіп алды — жазбада / трансляцияда кадрлар жетіспейді</translation>
+    </message>
+    <message>
+        <source>Settings → Recording / Stream: choose the hardware encoder (NVENC), a faster preset or a lower bit rate; do not record every input separately at once.</source>
+        <translation>Баптаулар → Жазба / Трансляция: аппараттық кодерді (NVENC), жылдамырақ пресетті немесе кішірек битрейтті таңдаңыз; барлық кірісті бір мезгілде бөлек жазбаңыз.</translation>
+    </message>
+    <message>
+        <source>GPU %1 %</source>
+        <translation>ГП %1 %</translation>
+    </message>
+    <message>
+        <source>Close other programs that use the GPU, the Colour panel (scopes) and the multiview window; fewer screens with their own picture.</source>
+        <translation>Бейнекартаны пайдаланатын басқа бағдарламаларды, «Түс» панелін (скоптар) және мультивью терезесін жабыңыз; өз суреті бар экрандарды азайтыңыз.</translation>
+    </message>
+    <message>
+        <source>CPU %1 % (MyOBS %2 %)</source>
+        <translation>ОП %1 % (MyOBS %2 %)</translation>
+    </message>
+    <message>
+        <source>Use the hardware encoder (NVENC) instead of x264, close other programs; clips and calls decoded on the CPU cost the most.</source>
+        <translation>x264 орнына аппараттық кодерді (NVENC) пайдаланыңыз, басқа бағдарламаларды жабыңыз; процессорда декодталатын клиптер мен қоңыраулар ең қымбат.</translation>
+    </message>
+    <message>
+        <source>The interface stood still for %1 ms</source>
+        <translation>Интерфейс %1 мс тоқтап қалды</translation>
+    </message>
+    <message>
+        <source>Buttons and hot keys answered late. Close windows you do not need.</source>
+        <translation>Батырмалар мен жылдам пернелер кешігіп іске қосылды. Керек емес терезелерді жабыңыз.</translation>
+    </message>
+    <message>
+        <source>Buttons and hot keys answered late; slowest step: %1 (%2 ms).</source>
+        <translation>Батырмалар мен жылдам пернелер кешігіп іске қосылды; ең ұзақ қадам: %1 (%2 мс).</translation>
+    </message>
+    <message>
+        <source>%1 %2 ms</source>
+        <translation>%1 %2 мс</translation>
+    </message>
+    <message>
+        <source>Click: «Analytics» with every number.</source>
+        <translation>Шерту — барлық сандары бар «Аналитика».</translation>
     </message>
 </context>
 </TS>

@@ -102,6 +102,31 @@ jobs:
           if (-not ($lines | Where-Object { $_ -match 'demo check OK' })) { throw 'the demo did not run its checks' }
           if ($lines | Where-Object { $_ -match 'demo check FAIL' }) { throw 'demo checks failed' }
 
+      - name: Private Zoom build (only with the Zoom SDK secrets; into the private SDK repository, never public)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && hashFiles('runtime/bin/64bit/zoom/myobs-zoom-bridge.exe') != '' }}
+        continue-on-error: true
+        shell: pwsh
+        env:
+          ZOOM_SDK_REPO: ${{ secrets.ZOOM_SDK_REPO }}
+          GH_TOKEN: ${{ secrets.ZOOM_SDK_TOKEN }}
+        run: |
+          # the program with the real Zoom bridge and the SDK's DLLs (Zoom's licence: not for the public
+          # release) goes to a release of the PRIVATE repository that holds the SDK (docs/ZOOM_SETUP.md)
+          Compress-Archive -Path runtime/* -DestinationPath MyOBS-with-Zoom.zip -Force
+          gh release view myobs-zoom-build --repo $env:ZOOM_SDK_REPO 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) { gh release create myobs-zoom-build --repo $env:ZOOM_SDK_REPO --title "MyOBS with Zoom (private)" --notes "Private build with the Zoom bridge. Do not share." }
+          gh release upload myobs-zoom-build MyOBS-with-Zoom.zip --repo $env:ZOOM_SDK_REPO --clobber
+          Remove-Item MyOBS-with-Zoom.zip -Force
+
+      - name: Zoom bridge and SDK out of every public package
+        if: always()
+        shell: pwsh
+        run: |
+          # the Zoom SDK (Zoom's licence) and the test bridge are never in the public test build or artifacts
+          Remove-Item runtime/bin/64bit/zoom -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item runtime/bin/64bit/myobs-zoom-bridge-mock.exe -Force -ErrorAction SilentlyContinue
+          if (Test-Path runtime/bin/64bit/zoom) { throw 'the Zoom folder is still in the package' }
+
       - name: Publish screenshots to the screenshots branch
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         continue-on-error: true
@@ -152,7 +177,7 @@ jobs:
           Орнату: MyOBS-Setup.zip — ашып, MyOBS-Setup.exe іске қосыңыз («Бастау» мәзірінде белгіше, жою — «Қолданбалар» арқылы). Орнатусыз: MyOBS-test-build.zip — ашып, bin/64bit/myobs.exe іске қосыңыз.
           Интерфейс: ағылшын, орыс, қазақ тілдері (Баптаулар → Интерфейс).
           "@
-          gh release create test-build @files --prerelease --target ${{ github.sha }} --title "MyOBS 0.9 (beta) — test build / тестовая сборка / тестілік құрастыру" --notes $notes
+          gh release create test-build @files --prerelease --target ${{ github.sha }} --title "MyOBS 0.10 (beta) — test build / тестовая сборка / тестілік құрастыру" --notes $notes
 
       - name: Upload MyOBS
         if: always()

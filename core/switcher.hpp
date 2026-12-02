@@ -202,6 +202,9 @@ private:
 		uint32_t ms = 500;
 		bool on = false; // shown or coming in
 	};
+	// an on-air request (CUT, FADE, Merge, stinger): while a transition runs, the last click wins - it
+	// replaces the on-air request still waiting (mutex held)
+	void PushOnAirLocked(Request r);
 	void RunOverlay(const OverlayRequest &r);
 	void OverlayGo(int ch, bool in);
 	uint32_t Frames(uint32_t ms) const;

@@ -138,6 +138,8 @@ inline QString ClientSecret() { return Secret("zoom/clientSecret"); }
 inline QString RealBridge() { return QCoreApplication::applicationDirPath() + "/zoom/myobs-zoom-bridge.exe"; }
 inline QString MockBridge() { return QCoreApplication::applicationDirPath() + "/myobs-zoom-bridge-mock.exe"; }
 inline bool RealInstalled() { return QFileInfo::exists(RealBridge()); }
+/* any bridge at all: the public build has none (the Zoom SDK's licence), «+ Zoom» is not offered there */
+inline bool BridgeAvailable() { return RealInstalled() || QFileInfo::exists(MockBridge()); }
 /* the test meeting (mock bridge): when the real bridge is not installed, or chosen */
 inline bool UseMock() { return !RealInstalled() || QSettings().value("zoom/mock", false).toBool(); }
 
