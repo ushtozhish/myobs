@@ -1045,6 +1045,27 @@ public:
 					right_[(size_t)i] *= g;
 				}
 			}
+			/* a hard edge in the clip's own sound (diagnostics: where a click comes from) */
+			{
+				float prev = lastPushed_, worst = 0.0f;
+				int64_t at = -1;
+				for (int64_t i = 0; i < n; i++) {
+					const float d = std::fabs(left_[(size_t)i] - prev);
+					if (d > worst) {
+						worst = d;
+						at = i;
+					}
+					prev = left_[(size_t)i];
+				}
+				if (worst > 0.05f && stepLogs_ < 20) {
+					stepLogs_++;
+					blog(LOG_WARNING,
+					     "[MyOBS Clip] sound step %.4f at sample %lld of a chunk of %lld (fade %d, gaps %d, last before %.4f, dir %d, pos %lld)",
+					     worst, (long long)at, (long long)n, fade, (int)std::count(have_.begin(), have_.end(), (uint8_t)0),
+					     lastPushed_, audioDir_, (long long)audioPos_);
+				}
+				lastPushed_ = left_[(size_t)(n - 1)];
+			}
 			/* into the ring; the engine's audio thread takes it out tick by tick (AudioRender) */
 			std::lock_guard<std::mutex> lock(ringMutex_);
 			ring_[0].insert(ring_[0].end(), left_.begin(), left_.end());
@@ -1130,8 +1151,10 @@ public:
 			}
 			ringCut_ = false;
 			if (!primed_) {
-				if (avail < (size_t)kPrime)
+				if (avail < (size_t)kPrime) {
+					rendered_ = false;
 					return false;
+				}
 				primed_ = true;
 				fadeIn = ringFadeIn_;
 				ringFadeIn_ = false;
@@ -1160,6 +1183,25 @@ public:
 				l[i] *= g;
 				r[i] *= g;
 			}
+		{ /* diagnostics: a hard edge between ticks or inside one (the ring's own work) */
+			float prev = rendered_ ? lastOut_ : 0.0f, worst = 0.0f;
+			size_t at = 0;
+			for (size_t i = 0; i < N; i++) {
+				const float d = std::fabs(l[i] - prev);
+				if (d > worst) {
+					worst = d;
+					at = i;
+				}
+				prev = l[i];
+			}
+			if (worst > 0.05f && renderLogs_ < 20) {
+				renderLogs_++;
+				blog(LOG_WARNING, "[MyOBS Clip] rendered sound step %.4f at sample %zu (got %zu, fade in %d, after a pause %d)",
+				     worst, at, got, (int)fadeIn, (int)!rendered_);
+			}
+			lastOut_ = l[N - 1];
+			rendered_ = true;
+		}
 		for (size_t m = 0; m < MAX_AUDIO_MIXES; m++) {
 			if (!(mixers & (1u << m)))
 				continue;
@@ -1760,6 +1802,12 @@ private:
 	std::vector<uint8_t> have_;
 	bool haveLast_ = false; /* the last sample emitted was real sound */
 	bool soundEnded_ = false; /* the sound played to the end of the range (once): nothing until the head moves */
+	/* diagnostics of hard edges in the sound (log lines «sound step») */
+	float lastPushed_ = 0.0f;
+	int stepLogs_ = 0;
+	float lastOut_ = 0.0f; /* audio thread */
+	bool rendered_ = false;
+	int renderLogs_ = 0;
 	static constexpr int64_t kPrime = 2048;           /* samples waiting before the sound starts */
 	static constexpr int64_t kLead = kPrime + 1024;   /* ring + the router's one tick of look-ahead */
 	obs_source_t *sound_ = nullptr; /* the companion that gives the sound to the engine */

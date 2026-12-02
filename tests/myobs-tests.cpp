@@ -2411,6 +2411,7 @@ void TestClipModes()
 		myobs::clip::SeekFrame(clip, 20);
 		wait(300);
 		g_stepArmed = true; /* sound steps counted from here on */
+		myobs::AudioBus::SetDebugStep(0.05f); /* the router logs every input's part of a step (where a click comes from) */
 		const uint64_t armedAt = os_gettime_ns();
 		std::vector<int> f = capture(1800, [&]() {
 			toAir(b);
@@ -2556,6 +2557,7 @@ void TestClipModes()
 	obs_remove_raw_audio_callback(0, OnAudioSteps, nullptr);
 	obs_remove_raw_video_callback(OnFrame, nullptr);
 	g_stepArmed = false;
+	myobs::AudioBus::SetDebugStep(0.0f);
 	char what[128];
 	std::snprintf(what, sizeof(what), "clip modes: no clicks in ping-pong, reverse, loops and seeks (largest step %.4f, limit 0.05)",
 		      g_maxStep.load());

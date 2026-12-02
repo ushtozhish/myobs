@@ -158,13 +158,13 @@ protected:
 		const QRectF b = Bar();
 		g.setPen(Qt::NoPen);
 		g.setBrush(QColor("#15171a"));
-		g.drawRoundedRect(b, 4, 4);
+		g.drawRect(b);
 		const double restX = b.left() + b.width() * (rest_ - min_) / (max_ - min_);
 		const double valX = b.left() + b.width() * (std::clamp((double)w_.master, min_, max_) - min_) / (max_ - min_);
 		g.setBrush(QColor("#a8561a"));
-		g.drawRoundedRect(QRectF(QPointF(std::min(restX, valX), b.top() + 3), QPointF(std::max(restX, valX), b.bottom() - 3)), 2, 2);
+		g.drawRect(QRectF(QPointF(std::min(restX, valX), b.top() + 3), QPointF(std::max(restX, valX), b.bottom() - 3)));
 		g.setBrush(QColor("#e4e6ea"));
-		g.drawRoundedRect(QRectF(valX - 4, b.top() - 3, 8, b.height() + 6), 2, 2);
+		g.drawRect(QRectF(valX - 4, b.top() - 3, 8, b.height() + 6));
 		/* numbers: R G B of the wheel and the master */
 		float rgb[3];
 		myobs::WheelRgb(w_.x, w_.y, rgb);

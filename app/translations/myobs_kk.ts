@@ -1050,7 +1050,7 @@ Return feed to the guest: %7</source>
     </message>
     <message>
         <source>Solo a bus: listen to it alone in the headphones (after its fader)</source>
-        <translation type="unfinished"></translation>
+        <translation>Шина солосы: оны құлаққаптан жалғыз тыңдау (өз фейдерінен кейін)</translation>
     </message>
     <message>
         <source>Bus solo</source>
@@ -1445,6 +1445,10 @@ Return feed to the guest: %7</source>
     <message>
         <source>ended</source>
         <translation>бейне аяқталды</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Түс</translation>
     </message>
 </context>
 <context>
@@ -6198,7 +6202,7 @@ On air the clip continues from where it stands</source>
     </message>
     <message>
         <source>off</source>
-        <translation>өшік</translation>
+        <translation>жіберілді</translation>
     </message>
     <message>
         <source>ch %1</source>
@@ -6549,6 +6553,10 @@ Add these bindings (a control already bound gets the preset&apos;s function)?</s
     <message>
         <source>Add</source>
         <translation>Қосу</translation>
+    </message>
+    <message>
+        <source>Any MIDI controller can run the show: buttons — any function (switching, sound on / off, overlays, recording…), faders and knobs — input and bus faders, headphones, gain, balance, clip jog. Controllers plugged in while the program runs work at once. LEDs and motor faders show the state.</source>
+        <translation>Кез келген MIDI-контроллер эфирді жүргізе алады: батырмалар — кез келген функция (ауыстыру, дыбыс қосу / өшіру, оверлейлер, жазба…), фейдерлер мен тұтқалар — кірістер мен шиналардың фейдерлері, құлаққап, күшейту, баланс, клипті айналдыру. Жұмыс кезінде қосылған контроллерлер бірден жұмыс істейді. Жарық диодтары мен моторлы фейдерлер күйді көрсетеді.</translation>
     </message>
 </context>
 <context>

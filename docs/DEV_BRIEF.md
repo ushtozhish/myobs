@@ -15,7 +15,8 @@ be covered by an automated test where possible, and look right on the CI demo sc
 Switching
 - Inputs as tiles: click on the picture = straight to air (CUT); click on the name bar = to Preview.
   Right click = menu. Under the picture: overlay buttons 1–4, ● REC (record this input), ⚡ (has triggers).
-- CUT / FADE / (Merge) exactly on a frame tick; clicks during a transition queue (last wins).
+- CUT / FADE / (Merge) exactly on a frame tick; clicks during a transition queue (last wins: Switcher::PushOnAirLocked
+  replaces a waiting on-air request while a transition runs). No T-bar slider in the window (MIDI fader / command `tbar`).
 - Tiles of a fixed size, never stretched; texts never cut off (wrap/elide + tooltip, buttons grow).
 - Input tabs. Project format chosen per project: 16:9 or 9:16 (vertical tiles 9:16 with sound column on the right).
 Inputs: clip (own myobs-clip), image, colour, camera (dshow), DeckLink, NDI (own myobs-ndi), call (VDO.Ninja), browser.
@@ -36,6 +37,11 @@ Sound (like vMix 28 Audio Mixer)
   out until its cut point, in after it). Triggers and «volume» move the REAL fader («как было» = before the trigger).
 - Sound code: core/audiobus.* (router, solo, headphones, fader automation), app/soundstate.hpp (headphones settings,
   per-input extras save/load), app/audiodialog.hpp, app/mixer.hpp.
+- Self-rendering sound (clip, stinger: proc get_sound_source) bypasses libobs' audio filters and sync offset, so the
+  router applies them itself: `myobs::EffectsHost(input)` is where an input's effect filters live (the input, or a
+  private «myobs_effects_host» source the router pushes the tick through); delay = the input's sync offset.
+- Mix-minus: `AudioBus::SetSinkMinus(sink, inputs)` - a sink (a call's return) never gets those inputs, also through
+  buses mixed into Master («M»); Calls::Attach sets it for every call. «Master minus the guest» keeps him in Master.
 - Tile shows level + fader in sync with the mixer; «🔊 Звук на плитках» shows/hides it.
 - New input goes to Master only (bus M), the operator enables others himself.
 - Each audio output device appears in routing automatically; synchronous sound on all devices (drift buffer).
@@ -57,7 +63,8 @@ Calls (VDO.Ninja, third_party/obs-vdoninja)
 - Bad networks (phones): the receiver does NACK (RTX repair), real RTCP receiver reports, PLI once per RTT,
   REMB from its own estimate (loss + delay trend) under the guest quality preset (myobs_call_quality:
   Низкое/Среднее/Высокое/Максимальное, default Среднее = 1280 px box, start 1.2, max 2.5 Mbit/s, "balanced"),
-  a video reorder buffer (waits ~2 RTT for a repair) and an audio playout timeline (continuous timestamps,
+  a video reorder buffer (waits 2.5 RTT + 3 jitter + 100 ms: time for a SECOND repair; a hole given up = a freeze
+  until a keyframe, logged «packet(s) not repaired within») and an audio playout timeline (continuous timestamps,
   silence for loss/stalls). Code: vdoninja-receive-control.* (pure, unit-tested), vdoninja-receive-feedback.*.
   Tile/link box/Analytics show bars, bit rate, loss, RTT, jitter, «слабая связь у гостя» (loss > 5 % or
   no picture > 1 s). Test: MYOBS_CALL_TEST_IMPAIR="loss=4,jitter=30" (call-test.cpp).
@@ -81,6 +88,9 @@ Project: Файл → Новый / Открыть / Сохранить / Сох�
 screens, overlays, outputs). Autosave and restore of the last project on start.
 
 Monitoring: load line on top (CPU, GPU, encoder, render time, dropped frames); «Аналитика» popup table.
+Performance warnings (app/perfmon.hpp): render > 70 % of the frame, render drops, encoder skips, GPU / CPU > 90 %,
+UI stalls -> a red line under the load line (tooltip: advice; click: Analytics); Analytics: «Warnings» and the render
+cost of every input (libobs source profiler: CPU time of all its render passes per frame).
 
 Delivery: Windows installer .exe (Inno Setup or NSIS, built in CI), shipped inside a .zip; start menu shortcut,
 uninstaller, VC++ runtime included. Published to the GitHub release «test-build» (only the newest commit publishes).
@@ -129,8 +139,10 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
   obs-browser exposes no history (back / forward) and no DevTools. Tests: tests/browser-tests.hpp.
 ## Zoom (core/zoomclient.*, core/zoombridge.*, app/zoom_ui.hpp, bridges/zoom)
 - The Zoom SDK never links into MyOBS: the helper `bridges/zoom` (MIT, own LICENSE) - `myobs-zoom-bridge-mock.exe`
-  always, `zoom/myobs-zoom-bridge.exe` + SDK DLLs only with `-DMYOBS_ZOOM_SDK_DIR` (CI: secrets ZOOM_SDK_REPO /
-  ZOOM_SDK_TOKEN, docs/ZOOM_SETUP.md). Protocol: `bridges/zoom/include/myobs_zoom_ipc.h` (JSON lines over a named
+  always built (tests, demo), `zoom/myobs-zoom-bridge.exe` + SDK DLLs only with `-DMYOBS_ZOOM_SDK_DIR` (CI: secrets
+  ZOOM_SDK_REPO / ZOOM_SDK_TOKEN, docs/ZOOM_SETUP.md). NEITHER bridge nor the SDK is ever in a public package
+  (installer Excludes; the workflow removes them before the test build / artifacts); with the secrets CI puts
+  MyOBS-with-Zoom.zip into a release of the private SDK repository. «+ Zoom» shows only when a bridge is installed. Protocol: `bridges/zoom/include/myobs_zoom_ipc.h` (JSON lines over a named
   pipe, shared-memory rings "in<N>" / "ret" with seqlocks; POSIX fallback for development on Linux).
 - `zoom::Client` (no engine): starts / restarts the bridge, slots (participant by name, "" first free -> pinned,
   `kSpeaker`), events. Source `myobs_zoom_source` (settings participant / audio / resolution); return feed: view of

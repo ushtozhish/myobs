@@ -26,6 +26,7 @@
 #include <QClipboard>
 #include <QDateTime>
 #include <QDialog>
+#include <QFontMetrics>
 #include <QElapsedTimer>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -557,6 +558,20 @@ private:
 			text += parts.join(" | ") + "\n";
 		}
 		table_->resizeRowsToContents();
+		/* Qt's own estimate wraps a little differently than it draws (the last line came out «…»):
+		 * every row as tall as its longest text wrapped a bit narrower than its column */
+		const QFontMetrics fm(table_->font());
+		for (int r = 0; r < (int)rows_.size(); r++) {
+			if (rows_[r].section)
+				continue;
+			int h = table_->rowHeight(r);
+			for (int c = 0; c < 5; c++) {
+				const int w = std::max(20, table_->columnWidth(c) - 14);
+				h = std::max(h, fm.boundingRect(QRect(0, 0, w, 100000), Qt::TextWordWrap, rows_[r].c[c]).height() + 10);
+			}
+			if (h != table_->rowHeight(r))
+				table_->setRowHeight(r, h);
+		}
 		table_->setUpdatesEnabled(true);
 		if (table_->verticalScrollBar())
 			table_->verticalScrollBar()->setValue(scroll);

@@ -432,7 +432,7 @@ private:
 		c.id = p.id;
 		auto *frame = new QFrame(cardsHost_);
 		frame->setObjectName("streamCard");
-		frame->setStyleSheet("QFrame#streamCard { border: 1px solid #33373e; border-radius: 4px; background: #202328; }");
+		frame->setStyleSheet("QFrame#streamCard { border: 1px solid #33373e; background: #202328; }");
 		c.frame = frame;
 		auto *g = new QGridLayout(frame);
 		g->setColumnStretch(1, 1);

@@ -79,6 +79,7 @@ QPushButton#busSolo:checked { background: #f28c1e; border-color: #ffb35c; color:
 QPushButton#busM:checked { background: #c0392b; border-color: #e0312b; color: #fff; }
 QLabel#hpLamp { background: #1d2024; color: #c9ccd1; border: 1px solid #3a3f47; padding: 1px 6px; font-size: 11px; }
 QLabel#hpLamp[solo="true"] { background: #4a2c0c; color: #ffb35c; border-color: #f28c1e; font-weight: bold; }
+QLabel#hpLamp[warn="true"] { background: #5a1714; color: #fff; border-color: #e0312b; font-weight: bold; }
 QPushButton#pfl:checked { background: #f28c1e; border-color: #ffb35c; color: #1b1d21; }
 QPushButton#bus:checked { background: #3a8ee6; border-color: #6fb0f5; color: #fff; }
 QPushButton#bus[bus="0"]:checked { background: #c0392b; border-color: #e0312b; }
@@ -172,7 +173,8 @@ public:
 					this);
 		type->setObjectName("chType");
 		type->ensurePolished();
-		type->setText(type->fontMetrics().elidedText(type->text(), Qt::ElideRight, width() - 8));
+		/* room left of ⚙ (about 24 px with the spacing): elided there, whole in the tooltip */
+		type->setText(type->fontMetrics().elidedText(type->text(), Qt::ElideRight, width() - 8 - 26));
 		auto *name = new QLabel(this);
 		name->setObjectName("chName");
 		name->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
@@ -421,17 +423,18 @@ public:
 		});
 		solo_ = SmallToggle("S", "busSolo", TR("Mixer", "Solo: listen to this bus alone in the headphones (after its fader); the broadcast does not change."), this);
 		connect(solo_, &QPushButton::toggled, this, [this](bool on) { sw_->Audio().SetBusSolo(bus_, on); });
+		/* «Звук» on a row of its own, S and M below it: every button wide enough to hit at once */
+		v->addWidget(mute_);
 		auto *row = new QHBoxLayout();
 		row->setSpacing(2);
-		row->addWidget(mute_, 1);
-		row->addWidget(solo_);
+		row->addWidget(solo_, 1);
 		if (bus > 0) {
 			master_ = SmallToggle("M", "busM", TR("Mixer", "«M»: mix this bus into Master too (so the stream and the headphones hear it)."), this);
 			connect(master_, &QPushButton::toggled, this, [this](bool on) {
 				sw_->Audio().SetBusToMaster(bus_, on);
 				BusSettings::SetBit("mixer/busToMaster", bus_, on, false);
 			});
-			row->addWidget(master_);
+			row->addWidget(master_, 1);
 		}
 		v->addLayout(row);
 		dest_ = new WrapButton(this);
@@ -647,11 +650,6 @@ public:
 		hp->addWidget(hpFader_);
 		root->addLayout(hp);
 
-		hint_ = new QLabel(this);
-		hint_->setObjectName("mixerHint");
-		hint_->setWordWrap(true);
-		hint_->hide();
-		root->addWidget(hint_);
 
 		/* buses */
 		busArea_ = new QFrame(this);
@@ -925,20 +923,23 @@ private:
 			text = TR("Mixer", "Headphones: %1")
 				       .arg(src < 0 ? TR("Mixer", "nothing") : src == 0 ? TR("Mixer", "Master") : TR("Mixer", "bus %1").arg(audioui::BusLetter(src)));
 		}
-		const QString tip = TR("Mixer", "What the headphones hear now. Device: %1").arg(pflName_.isEmpty() ? TR("Mixer", "none chosen") : pflName_);
+		/* solo without a headphones device: the label itself turns red (no line that appears and
+		 * pushes the buses down - every button must stay where the operator's hand is) */
+		const bool noDevice = solo && sound::HeadphonesDevice().isEmpty();
+		QString tip = TR("Mixer", "What the headphones hear now. Device: %1").arg(pflName_.isEmpty() ? TR("Mixer", "none chosen") : pflName_);
+		if (noDevice) {
+			text = QString::fromUtf8("⚠ ") + text;
+			tip += "\n" + TR("Mixer", "Solo is on, but no headphones device is chosen: 🎧 → Device, or File → Settings → Sound.");
+		}
 		if (text + tip != hpShown_) {
 			hpShown_ = text + tip;
 			pflLamp_->setText(pflLamp_->fontMetrics().elidedText(text, Qt::ElideRight, std::max(80, pflLamp_->width() - 12)));
 			pflLamp_->setToolTip(text + "\n" + tip);
-			if (pflLamp_->property("solo").toBool() != solo) {
+			if (pflLamp_->property("solo").toBool() != solo || pflLamp_->property("warn").toBool() != noDevice) {
 				pflLamp_->setProperty("solo", solo);
+				pflLamp_->setProperty("warn", noDevice);
 				Repolish(pflLamp_);
 			}
-		}
-		const bool noDevice = solo && sound::HeadphonesDevice().isEmpty();
-		if (noDevice != hint_->isVisible()) {
-			hint_->setText(TR("Mixer", "Solo is on, but no headphones device is chosen: 🎧 → Device, or File → Settings → Sound."));
-			hint_->setVisible(noDevice);
 		}
 	}
 
@@ -1032,7 +1033,7 @@ public:
 private:
 	InputsPanel *ip_;
 	myobs::Switcher *sw_;
-	QLabel *pflLamp_ = nullptr, *hint_ = nullptr, *empty_ = nullptr;
+	QLabel *pflLamp_ = nullptr, *empty_ = nullptr;
 	audioui::FaderWidget *hpFader_ = nullptr;
 	QString hpShown_;
 	QPushButton *pin_ = nullptr;

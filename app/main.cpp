@@ -161,16 +161,15 @@ public:
 		load_->setObjectName("load");
 		load_->setWordWrap(true);
 		root->addWidget(load_);
-		/* a warning when the show is at risk (render, drops, encoder, GPU, CPU, interface): what and
-		 * what to do in its tooltip; hidden while all is well */
+		/* a warning when the show is at risk (render, drops, encoder, GPU, CPU, interface): it lies OVER
+		 * the load line (not in the layout: nothing in the window moves when it comes or goes); what to do
+		 * in its tooltip, a click opens «Analytics» */
 		perfWarn_ = new QLabel(this);
 		perfWarn_->setObjectName("perfWarn");
-		perfWarn_->setWordWrap(true);
 		perfWarn_->setTextInteractionFlags(Qt::NoTextInteraction);
 		perfWarn_->setCursor(Qt::PointingHandCursor);
 		perfWarn_->hide();
 		perfWarn_->installEventFilter(this);
-		root->addWidget(perfWarn_);
 
 		/* left: monitors and inputs; right: the mixer panel (docked when pinned) */
 		splitter_ = new QSplitter(Qt::Horizontal, this);
@@ -1136,6 +1135,9 @@ public:
 					return true;
 				}, [this, dir, done, check, first]() {
 					QTimer::singleShot(700, this, [this, dir, done, check, first]() {
+						inputs_->ScrollToInput(first); /* the Zoom tiles in sight (they come last) */
+						QApplication::processEvents();
+						inputs_->SyncDisplays(true);
 						QApplication::processEvents();
 						RefreshSwitch();
 						auto targets = inputs_->ThumbTargets();
@@ -1719,11 +1721,19 @@ private:
 		perf_.Sample(sys_, switcher_.get());
 		{
 			const QString line = perf_.Line();
-			if (perfWarn_->text() != line)
-				perfWarn_->setText(line);
-			const QString tip = perf_.Advice() + "\n\n" + TR("Perf", "Click: «Analytics» with every number.");
-			if (perfWarn_->toolTip() != tip)
-				perfWarn_->setToolTip(tip);
+			if (!line.isEmpty()) {
+				const QRect r = load_->geometry();
+				const int h = std::max(r.height(), perfWarn_->fontMetrics().lineSpacing() + 10);
+				if (perfWarn_->geometry() != QRect(r.x(), r.y(), r.width(), h))
+					perfWarn_->setGeometry(r.x(), r.y(), r.width(), h);
+				const QString shown = perfWarn_->fontMetrics().elidedText(line, Qt::ElideRight, std::max(60, r.width() - 24));
+				if (perfWarn_->text() != shown)
+					perfWarn_->setText(shown);
+				const QString tip = perf_.Advice() + "\n\n" + TR("Perf", "Click: «Analytics» with every number.");
+				if (perfWarn_->toolTip() != tip)
+					perfWarn_->setToolTip(tip);
+				perfWarn_->raise();
+			}
 			perfWarn_->setVisible(!line.isEmpty());
 		}
 		auto pct = [](double v) { return v < 0 ? QString("—") : QString("%1%").arg(v, 0, 'f', 0); };

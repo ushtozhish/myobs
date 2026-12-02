@@ -45,6 +45,7 @@
 #include <QUrl>
 #include <QRandomGenerator>
 #include <QClipboard>
+#include <QPointer>
 #include <QTimer>
 #include <QFrame>
 #include "triggers_ui.hpp"
@@ -589,7 +590,16 @@ public:
 	void setGeometry(const QRect &r) override
 	{
 		QLayout::setGeometry(r);
-		Arrange(r, true);
+		const int h = Arrange(r, true);
+		/* the rows it needs at this width are its minimum height: a parent layout never squeezes the
+		 * lower rows under the next widget (at 150 % a whole row of buttons was hidden under the tabs) */
+		if (QWidget *p = parentWidget(); p && p->minimumHeight() != h) {
+			QPointer<QWidget> guard(p);
+			QTimer::singleShot(0, p, [guard, h]() {
+				if (guard && guard->minimumHeight() != h)
+					guard->setMinimumHeight(h);
+			});
+		}
 	}
 	QSize sizeHint() const override { return minimumSize(); }
 	QSize minimumSize() const override
@@ -811,6 +821,7 @@ public:
 		/* a window of its own: the tile pictures (native displays) are clipped to the tiles area by
 		 * Windows itself, a tile scrolled half out never draws over the buttons below */
 		scroll->viewport()->setAttribute(Qt::WA_NativeWindow);
+		scroll_ = scroll;
 		host_ = new QWidget(scroll);
 		host_->setObjectName("tilesHost");
 		grid_ = new QGridLayout(host_);
@@ -1501,6 +1512,16 @@ private:
 	/* ---- Zoom: an input shows one participant (zoom_ui.hpp); the meeting is set in the Zoom window ---- */
 
 public:
+	/* the tiles area scrolls so that the tile of this input is in sight (the tile of the current tab) */
+	void ScrollToInput(int index)
+	{
+		for (size_t t = 0; t < tiles_.size() && t < tileInput_.size(); t++)
+			if (tileInput_[t] == index && scroll_) {
+				scroll_->ensureWidgetVisible(tiles_[t], 0, 0);
+				return;
+			}
+	}
+
 	void AddZoom(const QString &participant = {})
 	{
 		int n = 1;
@@ -2618,6 +2639,7 @@ private:
 	layersui::LayersWindow *layersWin_ = nullptr;
 	colorui::ColorPanel *colorWin_ = nullptr;
 	takeui::DefaultBar *takeBar_ = nullptr;
+	QScrollArea *scroll_ = nullptr; /* the tiles area */
 	overlaysui::OverlayBar *overlayBar_ = nullptr;
 	QPushButton *recordBtn_ = nullptr;
 	appstreams::StreamControl *streams_ = nullptr;

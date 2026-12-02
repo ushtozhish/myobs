@@ -304,7 +304,7 @@ protected:
 		}
 		g.setPen(Qt::NoPen);
 		g.setBrush(QColor("#0b0c0e"));
-		g.drawRoundedRect(groove, 2, 2);
+		g.drawRect(groove);
 		/* fill up to the fader */
 		auto fill = [&](int to, const QColor &c) {
 			QRect r = groove;
@@ -363,15 +363,11 @@ protected:
 		} else {
 			handle = QRect(hp - HandleLen() / 2, 1, HandleLen(), height() - 2);
 		}
-		QLinearGradient grad(handle.topLeft(), vert ? handle.bottomLeft() : handle.topRight());
+		/* flat and crisp (no gradient, no rounding): light when grabbed or under the mouse */
 		const bool hot = drag_ || hover_;
-		grad.setColorAt(0.0, hot ? QColor("#f1f2f4") : QColor("#d6d9de"));
-		grad.setColorAt(0.45, hot ? QColor("#c7cbd1") : QColor("#a9aeb6"));
-		grad.setColorAt(0.55, hot ? QColor("#9aa0a8") : QColor("#7f858e"));
-		grad.setColorAt(1.0, hot ? QColor("#c7cbd1") : QColor("#a9aeb6"));
 		g.setPen(QPen(QColor("#0b0c0e"), 1));
-		g.setBrush(grad);
-		g.drawRoundedRect(QRectF(handle).adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
+		g.setBrush(hot ? QColor("#dfe2e6") : QColor("#b4b9c0"));
+		g.drawRect(QRectF(handle).adjusted(0.5, 0.5, -0.5, -0.5));
 		/* centre line: the exact value */
 		g.setPen(QPen(drag_ ? QColor("#f28c1e") : QColor("#1b1d21"), 2));
 		if (vert)

@@ -17,8 +17,32 @@
 #include <util/platform.h>
 #if __has_include(<util/source-profiler.h>)
 #include <util/source-profiler.h>
-#define MYOBS_SOURCE_PROFILER 1
+#else
+/* libobs exports its source profiler (util/source-profiler.c, OBS 30.1+) but does not install the
+ * header: the same declarations as libobs 33 */
+extern "C" {
+typedef struct profiler_result {
+	uint64_t tick_avg;
+	uint64_t tick_max;
+	uint64_t render_avg;
+	uint64_t render_max;
+	uint64_t render_gpu_avg;
+	uint64_t render_gpu_max;
+	uint64_t render_sum;
+	uint64_t render_gpu_sum;
+	double async_input;
+	double async_rendered;
+	uint64_t async_input_best;
+	uint64_t async_input_worst;
+	uint64_t async_rendered_best;
+	uint64_t async_rendered_worst;
+} profiler_result_t;
+EXPORT void source_profiler_enable(bool enable);
+EXPORT void source_profiler_gpu_enable(bool enable);
+EXPORT bool source_profiler_fill_result(obs_source_t *source, profiler_result_t *result);
+}
 #endif
+#define MYOBS_SOURCE_PROFILER 1
 
 #include <QString>
 #include <QStringList>

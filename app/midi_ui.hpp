@@ -564,7 +564,7 @@ public:
 	explicit MidiPage(QWidget *parent) : QWidget(parent), list_(Controller::Get().Bindings())
 	{
 		auto *v = new QVBoxLayout(this);
-		auto *note = new QLabel(TR("Midi", "Any MIDI controller can run the show: buttons — any function (switching, sound on / off, overlays, recording…), faders and knobs — input and bus faders, headphones, the T-bar, gain, balance, clip jog. Controllers plugged in while the program runs work at once. LEDs and motor faders show the state."), this);
+		auto *note = new QLabel(TR("Midi", "Any MIDI controller can run the show: buttons — any function (switching, sound on / off, overlays, recording…), faders and knobs — input and bus faders, headphones, gain, balance, clip jog. Controllers plugged in while the program runs work at once. LEDs and motor faders show the state."), this);
 		note->setWordWrap(true);
 		note->setObjectName("settingsNote");
 		v->addWidget(note);

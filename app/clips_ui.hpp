@@ -167,7 +167,7 @@ protected:
 		const QRectF all = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
 		p.setPen(Qt::NoPen);
 		p.setBrush(QColor("#15171b"));
-		p.drawRoundedRect(all, 4, 4);
+		p.drawRect(all);
 		if (!info_.ok || info_.count <= 0)
 			return;
 		const QRectF bar(kPad, 9, width() - 2 * kPad, height() - 15);
@@ -329,7 +329,9 @@ public:
 		outer->setContentsMargins(0, 0, 0, 0);
 		stack_ = new QStackedWidget(this);
 		outer->addWidget(stack_);
-		empty_ = new QLabel(preview ? TR("Clips", "Seek bar: put a clip into Preview") : TR("Clips", "No clip on air"), stack_);
+		/* no caption in the main window while there is no clip (only a tooltip) */
+		empty_ = new QLabel(stack_);
+		empty_->setToolTip(preview ? TR("Clips", "Seek bar: put a clip into Preview") : TR("Clips", "No clip on air"));
 		empty_->setAlignment(Qt::AlignCenter);
 		empty_->setWordWrap(true);
 		empty_->setStyleSheet("color:#6b7280;");

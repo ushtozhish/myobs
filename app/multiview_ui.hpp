@@ -112,7 +112,7 @@ public:
 		g.setRenderHint(QPainter::Antialiasing);
 		g.setRenderHint(QPainter::TextAntialiasing);
 		QPainterPath plate;
-		plate.addRoundedRect(QRectF(0, 0, w, h), 6, 6);
+		plate.addRect(QRectF(0, 0, w, h));
 		g.fillPath(plate, QColor(0, 0, 0, 185));
 		int x = 14;
 		if (mark) {

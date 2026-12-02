@@ -6,9 +6,27 @@
 
 **A live production program for Windows: vMix-style switching, broadcast-hardware reliability.**
 
-> Version **0.9.0 (beta)**. Everything described below works end to end and is checked by automatic
+> Version **0.10.0 (beta)**. Everything described below works end to end and is checked by automatic
 > tests on every build. The program is being tested on real broadcast hardware now.
 > Download: [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
+
+### What's new in 0.10
+
+- **Sound like vMix 28**: Master + buses A–G with «Audio», solo «S» and «M» (into Master), headphones with
+  AFL / PFL solo, two-layer meters, «Automix» instead of AFV; a clip's sound now goes through its effects
+  (gate, compressor, EQ, limiter) and its delay like every other input.
+- **Clips**: seek bar under the monitors, in / out points, once / loop / ping-pong / reverse, precise
+  seek — and no click when a clip ends by itself or is restarted.
+- **Calls**: return feed «Master minus the guest» (also through buses mixed into Master with «M»; the
+  stream keeps the guest); a picture freeze on a bad phone network is repaired instead of waiting for a keyframe.
+- **Layers and colour correction**, **titles and timers** («to a time of day» fires on the exact frame),
+  **MIDI controllers**, the browser's «Interact» window, Zoom (separate private build, see below).
+- **Switching**: clicks during a transition — the last one wins; default transition per input; no T-bar
+  slider in the window (a MIDI fader or the command `tbar` does a manual transition).
+- **Performance warnings**: when the render takes over 70 % of the frame, frames are dropped, the encoder
+  is late, the GPU / CPU is over 90 % or the interface stalls — a red line under the load line says what
+  and what to do (which inputs cost the most); «Analytics» lists it all.
+- Interface: 150 % scaling, whole-area buttons, strict flat style, hot keys by categories, the icon.
 
 ## What MyOBS is
 
@@ -100,10 +118,9 @@ Each input is in one tab or in none.
 - **MERGE** — a dissolve with motion: the outgoing picture zooms and moves away, the new one comes out
   of the zoom, the bright parts of the new picture show first (like Merge in vMix). The duration is in
   the field next to the button. Runs frame by frame, like FADE.
-- **T-bar** (the slider after the stinger buttons) — a FADE by hand, like the vMix T-bar: drag it to
-  the other end and Preview comes on air at your speed; back to where it was — the transition is
-  cancelled. At the end the bar stays there, the next transition goes back the other way. A MIDI fader
-  can be the T-bar (see «MIDI controllers»); command `tbar <0–100>`.
+- **Manual transition (T-bar)** — there is no slider in the window: a MIDI fader (see «MIDI
+  controllers») or the command `tbar <0–100>` (hot keys, OSC) moves it — a FADE at your speed; back to
+  where it was — the transition is cancelled.
 - **Stinger 1 / Stinger 2** — a transition with a video with transparency over the change of picture. The
   change (CUT under the stinger) happens exactly at the «cut point» — in milliseconds from the start of the
   video, frame-accurate. Settings: right click on the stinger button or **⚙** next to it: file, cut point,
@@ -173,7 +190,8 @@ Every input: right click → «Triggers…» or **⚡** on the tile.
 - **Room ducking** (right click → «Room ducking while the guest talks…»): while the guest talks,
   the chosen inputs and buses go down by the set number of dB; threshold, attack, hold, release.
 - **Return feed to the guest** (right click → «Return feed to the guest (sound and picture)…»): the
-  guest hears the program without themselves (mix-minus) from the chosen bus and, if wanted, sees a picture:
+  guest hears the program without themselves (mix-minus: «Master minus the guest», or a bus minus the guest;
+  also through buses mixed into Master with «M»; the stream keeps the guest) from the chosen bus and, if wanted, sees a picture:
   program, program without overlays, Preview, multiview, any input or nothing. During the show triggers
   switch it («send to the guest»), the guest link stays the same. For the guest to see a picture, the
   picture must be on in «Return feed to the guest» (a link with video).
@@ -191,8 +209,9 @@ mix-minus), participants, chat → title. Commands of the category «Zoom»: `zo
 `zoom/participant`, `zoom/audio`, `zoom/return`, `zoom/return/audio`, `zoom/chat`, `zoom/window`.
 
 The Zoom SDK is proprietary, so Zoom runs in a separate helper program (MyOBS Zoom Bridge, MIT,
-`bridges/zoom`) built with the SDK you download yourself; without it a **test meeting** (synthetic
-participants) works. Limits: one meeting at a time; free Zoom accounts give 360p; the host must allow
+`bridges/zoom`) built with the SDK you download yourself. **The public build (test-build, installer)
+has no Zoom** (no «+ Zoom» button); with your SDK the CI makes a private build into your private
+repository. Limits: one meeting at a time; free Zoom accounts give 360p; the host must allow
 recording or live streaming; since March 2026 meetings of other accounts need a Zoom sign-in (ZAK) or an
 On-Behalf token. Step by step (Russian): [docs/ZOOM_SETUP.md](docs/ZOOM_SETUP.md).
 
@@ -353,7 +372,7 @@ Any MIDI controller can run the show: **File → MIDI controllers…** (Settings
   **relative encoders** (two's complement / binary offset / sign-magnitude). Volume faders go along
   the console travel (0 dB at 3/4).
 - **MIDI Learn**: «MIDI Learn…», then click a button or move a fader in MyOBS (a tile, CUT, a mixer
-  fader, the T-bar…) and press / move the control on the controller (any order). Or in the binding
+  fader…) and press / move the control on the controller (any order). Or in the binding
   dialog: «Learn: move the control».
 - **Feedback** (per binding): LEDs show tally (Program / Preview of the bound input, with their own
   values or colours), the on / off state (Звук, Автомикс, solo, overlay on air, recording, stream);
@@ -434,7 +453,7 @@ With any problem, attach the log of that start.
 
 ## Known limits of the beta
 
-- No compositions, colour correction and keying, merged platform chat or the MyOBS Encoder program yet.
+- No keying (chroma key), merged platform chat or the MyOBS Encoder program yet.
 - A stinger is kept in memory whole (up to 10 s; a 2 s 1080p50 video takes about 0.8 GB of RAM).
 - The «Browser» input adds the browser engine to the installation (about 250 MB). The first page
   opens in 1–3 seconds (the browser process starts).
