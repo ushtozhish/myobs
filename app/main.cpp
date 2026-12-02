@@ -194,6 +194,14 @@ public:
 		multiview_ = std::make_unique<mvui::Host>(switcher_.get()); /* before the inputs: screens may show it */
 		inputs_ = new InputsPanel(switcher_.get(), left);
 		leftLayout->addWidget(inputs_, 4);
+		/* «Управлять страницей прямо на мониторе PREVIEW»: Ctrl + mouse there goes to the page of a browser
+		 * input in Preview (an option of the browser's «Взаимодействие» window) */
+		new browserui::PreviewControlFilter(preview_, [this](obs_source_t **scene) -> obs_source_t * {
+			const int pv = switcher_ ? switcher_->Preview() : -1;
+			obs_source_t *b = inputs_ ? inputs_->BrowserSource(pv) : nullptr;
+			*scene = b ? switcher_->InputScene(pv) : nullptr;
+			return b;
+		});
 		{ /* 9:16 project: the tall monitors take less, the tiles more */
 			obs_video_info ovi = {};
 			if (obs_get_video_info(&ovi) && ovi.base_height > ovi.base_width) {
@@ -754,13 +762,82 @@ public:
 			clipsDemo();
 		};
 		auto afterBrowser = [this, triggers]() { QTimer::singleShot(0, this, triggers); };
-		auto browser = [this, shot, idle, grabModal, afterBrowser]() {
-			const char *html =
-				"data:text/html;charset=utf-8,<html><body style='margin:0;background:linear-gradient(120deg,%23123a5c,%230b1724);"
-				"font-family:Segoe UI,Arial;overflow:hidden'><div style='position:absolute;left:6%25;bottom:12%25;"
-				"padding:28px 48px;background:rgba(224,49,43,.92);color:white;border-radius:10px;font-size:64px;"
-				"font-weight:700'>MyOBS · Browser</div><div style='position:absolute;left:6%25;top:10%25;color:%2378c8ff;"
-				"font-size:44px'>HTML / CSS graphics as an input</div></body></html>";
+		/* «Взаимодействие»: the window over the page, then a click on the page's cookie banner's button and
+		 * «Привет» typed into its login field - through the window itself (its mapping, its keys) */
+		auto interactDemo = [this, dir, afterBrowser](int i) {
+			browserui::InteractWindow *w = browserui::Open(switcher_->InputSource(i), TR("Demo", "Web · graphics"), this);
+			if (!w) {
+				afterBrowser();
+				return;
+			}
+			QPointer<browserui::InteractWindow> win(w);
+			auto grabWin = [this, dir, win](const QString &name) {
+				if (!win)
+					return;
+				QApplication::processEvents();
+				demo::Shot(win, {{win->View(), win->Source().Get()}}, false, nullptr).save(dir + "/" + name);
+				blog(LOG_INFO, "demo screenshot %s", name.toUtf8().constData());
+			};
+			QTimer::singleShot(1500, Qt::PreciseTimer, this, [this, win, grabWin, afterBrowser]() {
+				grabWin("19c_browser_interact.png");
+				if (!win) {
+					afterBrowser();
+					return;
+				}
+				browserui::InteractView *v = win->View();
+				OBSSource src = win->Source();
+				const QPointF at = v->FromSource(obs_source_get_width(src) * 0.80, obs_source_get_height(src) * 0.75);
+				const QPointF global = v->mapToGlobal(at);
+				QMouseEvent move(QEvent::MouseMove, at, global, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+				QApplication::sendEvent(v, &move);
+				QMouseEvent press(QEvent::MouseButtonPress, at, global, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+				QApplication::sendEvent(v, &press);
+				QMouseEvent release(QEvent::MouseButtonRelease, at, global, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+				QApplication::sendEvent(v, &release);
+				blog(LOG_INFO, "demo browser interact: click at %.0f,%.0f (window) on the page's «Accept»", at.x(), at.y());
+				QTimer::singleShot(700, Qt::PreciseTimer, this, [this, win, grabWin, afterBrowser]() {
+					if (win) { /* «Привет» on a Russian layout: the keys G H B D T N with their Cyrillic text */
+						struct K {
+							quint32 vk, scan;
+							const char *text;
+						};
+						const K keys[] = {{0x47, 0x22, "П"}, {0x48, 0x23, "р"}, {0x42, 0x30, "и"},
+								  {0x44, 0x20, "в"}, {0x54, 0x14, "е"}, {0x4E, 0x31, "т"}};
+						for (const K &k : keys) {
+							const QString t = QString::fromUtf8(k.text);
+							const Qt::KeyboardModifiers m = t.at(0).isUpper() ? Qt::ShiftModifier : Qt::NoModifier;
+							QKeyEvent down(QEvent::KeyPress, Qt::Key_unknown, m, k.scan, k.vk, 0, t);
+							QApplication::sendEvent(win->View(), &down);
+							QKeyEvent up(QEvent::KeyRelease, Qt::Key_unknown, m, k.scan, k.vk, 0, t);
+							QApplication::sendEvent(win->View(), &up);
+						}
+					}
+					QTimer::singleShot(1200, Qt::PreciseTimer, this, [win, grabWin, afterBrowser]() {
+						grabWin("19d_browser_interact_clicked.png");
+						if (win)
+							win->close();
+						afterBrowser();
+					});
+				});
+			});
+		};
+		auto browser = [this, shot, idle, grabModal, interactDemo, afterBrowser]() {
+			/* graphics, a login field and a cookie banner (for «Взаимодействие»): its «Accept» hides it and
+			 * puts the cursor into the login field */
+			const QByteArray page =
+				"<html><body style='margin:0;background:linear-gradient(120deg,#123a5c,#0b1724);"
+				"font-family:Segoe UI,Arial;overflow:hidden'><div style='position:absolute;left:6%;bottom:12%;"
+				"padding:1.5vw 2.5vw;background:rgba(224,49,43,.92);color:white;border-radius:10px;font-size:3.3vw;"
+				"font-weight:700'>MyOBS · Browser</div><div style='position:absolute;left:6%;top:10%;color:#78c8ff;"
+				"font-size:2.3vw'>HTML / CSS graphics as an input</div>"
+				"<div style='position:absolute;left:62%;top:28%;width:32%;color:#cfe6ff;font-size:1.6vw'>Login<br>"
+				"<input id=name style='margin-top:.5vw;font-size:1.8vw;width:100%;padding:.4vw'></div>"
+				"<div id=cookies style='position:absolute;left:62%;top:58%;width:32%;height:26%;background:#f4f4f4;"
+				"color:#222;border-radius:10px;font-size:1.5vw'><div style='padding:1.2vw'>This site uses cookies.</div>"
+				"<button style='position:absolute;left:25%;top:50%;width:50%;height:38%;font-size:1.7vw;background:#2a7de1;"
+				"color:white;border:0;border-radius:8px' onclick=\"document.getElementById('cookies').style.display='none';"
+				"document.getElementById('name').focus()\">Accept</button></div></body></html>";
+			const QByteArray url = "data:text/html;charset=utf-8," + page.toPercentEncoding();
 			if (!obs_source_get_display_name("browser_source")) { /* no modal error box in the demo */
 				blog(LOG_WARNING, "demo browser input: NOT AVAILABLE (obs-browser not loaded)");
 				afterBrowser();
@@ -769,7 +846,7 @@ public:
 			obs_video_info ovi = {};
 			obs_get_video_info(&ovi);
 			OBSDataAutoRelease s = obs_data_create();
-			obs_data_set_string(s, "url", html);
+			obs_data_set_string(s, "url", url.constData());
 			obs_data_set_int(s, "width", ovi.base_width);
 			obs_data_set_int(s, "height", ovi.base_height);
 			obs_data_set_bool(s, "fps_custom", true);
@@ -782,12 +859,12 @@ public:
 			myobs::Commands().Run("program", {i + 1});
 			/* the page loads (the browser process starts), then the shot and its properties */
 			WaitFor([this, i]() { return switcher_->Program() == i && !switcher_->Transitioning(); },
-				[this, shot, grabModal, afterBrowser, i]() {
-					QTimer::singleShot(3000, Qt::PreciseTimer, this, [this, shot, grabModal, afterBrowser, i]() {
+				[this, shot, grabModal, interactDemo, i]() {
+					QTimer::singleShot(3000, Qt::PreciseTimer, this, [this, shot, grabModal, interactDemo, i]() {
 						shot("19_browser.png");
 						grabModal("19b_browser_properties.png", 800);
 						inputs_->OpenProperties(i);
-						afterBrowser();
+						interactDemo(i);
 					});
 				},
 				30000);

@@ -74,7 +74,7 @@ Buttons above the tiles: **+ Clip, + Image, + Colour, + Camera, + DeckLink, + ND
 | NDI | An NDI source on the network |
 | Microphone | A microphone or a sound card line input, sound only |
 | Call | A guest with a link from a browser or phone (VDO.Ninja), see «Calls» |
-| Browser | A web page as an input: web graphics, titles and widgets in HTML/CSS. Properties: address (URL) or a local file, width and height (the project size by default), frame rate, own CSS. The page's sound goes to the mixer like any input. Right click → «Refresh the page» (no cache) or the command `browser/refresh`. Inside — the OBS browser engine (obs-browser, Chromium Embedded Framework) |
+| Browser | A web page as an input: web graphics, titles and widgets in HTML/CSS. Properties: address (URL) or a local file, width and height (the project size by default), frame rate, own CSS. The page's sound goes to the mixer like any input. Right click → «Refresh the page» (no cache) or the command `browser/refresh`. **Interact** (right click → «Interact with the page…», Alt + double click on the picture, a button in the properties, command `browser/interact`): a window with the live page at its own size (fitted to the screen, correct at 150 % Windows scaling) — mouse, double click, wheel and keyboard (Cyrillic, IME) go to the page: log in, press play, close a cookie banner; «⟳ Refresh»; MyOBS hot keys do not fire while it is active. Option «Control the page right on the PREVIEW monitor»: Ctrl + mouse on PREVIEW goes to the page of a browser input in Preview. obs-browser has no Back / Forward or DevTools for its pages. Inside — the OBS browser engine (obs-browser, Chromium Embedded Framework) |
 
 **Input tile:**
 - **click** anywhere on the tile — to Preview, at once;
@@ -372,6 +372,7 @@ name in quotes. Buttons, hotkeys, triggers and OSC call the same commands.
 | `program/merge` | `<input> [ms]` | Input to air with a MERGE transition |
 | `stinger` | `<1\|2> [input]` | Preview (or the input) to air with stinger 1 or 2 |
 | `browser/refresh` | `<input>` | Browser: load the page again |
+| `browser/interact` | `<input>` | Browser: open the «Interact» window of its page |
 | `record/start`, `record/stop`, `record/toggle` | | Program recording |
 | `record/input` | `<input> [1\|0]` | Separate recording of an input |
 | `stream/start`, `stream/stop` | `[platform]` | Stream: all platforms or one |

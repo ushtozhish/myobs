@@ -4,6 +4,7 @@
 #pragma once
 
 #include "thumbs.hpp"
+#include "interact.hpp"
 #include <obs.hpp>
 
 #include <QLabel>
@@ -30,7 +31,8 @@
 
 class SourceDisplay : public QWidget {
 public:
-	enum class Mode { Program, Source, Thumbnail };
+	/* Native: one source at its own size (not the canvas), letterboxed - the browser's «Взаимодействие» */
+	enum class Mode { Program, Source, Thumbnail, Native };
 
 	explicit SourceDisplay(Mode mode, QWidget *parent = nullptr) : QWidget(parent), mode_(mode)
 	{
@@ -311,6 +313,25 @@ private:
 		obs_video_info ovi = {};
 		if (!obs_get_video_info(&ovi) || ovi.base_width == 0 || ovi.base_height == 0 || cx == 0 || cy == 0)
 			return;
+		if (self->mode_ == Mode::Native) {
+			OBSSource source;
+			{
+				std::lock_guard<std::mutex> lock(self->mutex_);
+				source = OBSGetStrongRef(self->weak_);
+			}
+			const uint32_t sw = source ? obs_source_get_width(source) : 0, sh = source ? obs_source_get_height(source) : 0;
+			const myobs::interact::Box b = myobs::interact::Letterbox(cx, cy, sw, sh);
+			if (!b.Valid())
+				return;
+			gs_viewport_push();
+			gs_projection_push();
+			gs_ortho(0.0f, (float)sw, 0.0f, (float)sh, -100.0f, 100.0f);
+			gs_set_viewport(b.x, b.y, b.w, b.h);
+			obs_source_video_render(source);
+			gs_projection_pop();
+			gs_viewport_pop();
+			return;
+		}
 
 		const double sx = (double)cx / ovi.base_width;
 		const double sy = (double)cy / ovi.base_height;

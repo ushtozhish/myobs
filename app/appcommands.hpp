@@ -238,6 +238,9 @@ inline void RegisterCommands(const Context &c)
 	bus.Register("browser/refresh", [sw, inputs](const CommandArgs &a) {
 		return inputs->RefreshBrowserInput(FindInput(sw, a, 0));
 	});
+	bus.Register("browser/interact", [sw, inputs](const CommandArgs &a) {
+		return inputs->InteractBrowserInput(FindInput(sw, a, 0));
+	});
 	bus.Register("preview", [sw](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		if (i < 0)

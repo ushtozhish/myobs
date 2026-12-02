@@ -126,6 +126,8 @@ const std::vector<CommandDef> &CommandCatalog()
 		 "inputs", QT_TRANSLATE_NOOP("Commands", "Input to Preview"), {P(kInput, T::Input)}},
 		{"browser/refresh", "<input>", "Browser input: load its page again (without the cache)", "browser/refresh 5",
 		 "inputs", QT_TRANSLATE_NOOP("Commands", "Browser: reload"), {P(kInput, T::Input)}},
+		{"browser/interact", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Browser input: open the window to work with its page (mouse, keyboard)"),
+		 "browser/interact 5", "inputs", QT_TRANSLATE_NOOP("Commands", "Browser: interact"), {P(kInput, T::Input)}},
 		{"record/start", "", QT_TRANSLATE_NOOP("Commands", "Recording: start"), "record/start", "output", QT_TRANSLATE_NOOP("Commands", "Recording: start"), {}},
 		{"record/stop", "", QT_TRANSLATE_NOOP("Commands", "Recording: stop"), "record/stop", "output", QT_TRANSLATE_NOOP("Commands", "Recording: stop"), {}},
 		{"record/toggle", "", QT_TRANSLATE_NOOP("Commands", "Recording: start / stop"), "record/toggle", "output", QT_TRANSLATE_NOOP("Commands", "Recording: start / stop"), {}},

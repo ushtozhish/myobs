@@ -2,6 +2,57 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ru_RU" sourcelanguage="en">
 <context>
+    <name>Browser</name>
+    <message>
+        <source>Interact — %1</source>
+        <translation>Взаимодействие — %1</translation>
+    </message>
+    <message>
+        <source>⟳ Refresh</source>
+        <translation>⟳ Обновить</translation>
+    </message>
+    <message>
+        <source>Load the page again, without the cache (command browser/refresh)</source>
+        <translation>Загрузить страницу заново, без кэша (команда browser/refresh)</translation>
+    </message>
+    <message>
+        <source>Control the page right on the PREVIEW monitor (Ctrl + mouse)</source>
+        <translation>Управлять страницей прямо на мониторе PREVIEW (Ctrl + мышь)</translation>
+    </message>
+    <message>
+        <source>When a browser input is in Preview: Ctrl + click, drag and wheel on the PREVIEW monitor go to its page. Without Ctrl the monitor works as always.</source>
+        <translation>Когда браузерный вход в Preview: Ctrl + клик, перетаскивание и колесо на мониторе PREVIEW идут на его страницу. Без Ctrl монитор работает как обычно.</translation>
+    </message>
+    <message>
+        <source>Mouse, wheel and keyboard go to the page (log in, press play, close a banner). MyOBS hot keys do not work while this window is active.</source>
+        <translation>Мышь, колесо и клавиатура идут на страницу (войти в аккаунт, нажать play, закрыть баннер). Горячие клавиши MyOBS не работают, пока это окно активно.</translation>
+    </message>
+    <message>
+        <source>The input is gone.</source>
+        <translation>Вход удалён.</translation>
+    </message>
+    <message>
+        <source>Page %1 × %2 px · shown at %3 % · Windows scaling %4 %</source>
+        <translation>Страница %1 × %2 пикс. · показана в %3 % · масштаб Windows %4 %</translation>
+    </message>
+    <message>
+        <source> · pointer %1, %2</source>
+        <translation> · курсор %1, %2</translation>
+    </message>
+    <message>
+        <source>🖱 Interact with the page…</source>
+        <translation>🖱 Взаимодействие со страницей…</translation>
+    </message>
+    <message>
+        <source>Click, scroll and type on the page: log in, press play, close a cookie banner</source>
+        <translation>Кликать, прокручивать и печатать на странице: войти в аккаунт, нажать play, закрыть баннер cookie</translation>
+    </message>
+    <message>
+        <source>Interact with the page… (Alt + double click)</source>
+        <translation>Взаимодействие со страницей… (Alt + двойной клик)</translation>
+    </message>
+</context>
+<context>
     <name>Analytics</name>
     <message>
         <source>Analytics — MyOBS</source>
@@ -820,6 +871,14 @@ Return feed to the guest: %7</source>
     <message>
         <source>Browser: reload</source>
         <translation>Браузер: перезагрузить</translation>
+    </message>
+    <message>
+        <source>Browser input: open the window to work with its page (mouse, keyboard)</source>
+        <translation>Браузерный вход: открыть окно работы с его страницей (мышь, клавиатура)</translation>
+    </message>
+    <message>
+        <source>Browser: interact</source>
+        <translation>Браузер: взаимодействие</translation>
     </message>
     <message>
         <source>Stream: start</source>

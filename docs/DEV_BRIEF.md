@@ -120,6 +120,14 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
 - `CommandBus::AddObserver` (MIDI Learn listens to the next command run by a click). Switcher T-bar: `SetTBar(0..1)`,
   command `tbar <0–100>`. Tests: tests/midi-unit.hpp (control-test, no device), tests/midi-tests.hpp (engine).
 
+## Browser input «Взаимодействие» (app/browser_ui.hpp, core/interact.hpp)
+- `browserui::Open(source, name, parent)` — the window: a native display in `SourceDisplay::Mode::Native` (the source at
+  its own size, letterboxed); mouse / wheel / keys / IME / focus go to the page via obs_source_send_*; points map with
+  `myobs::interact::ToSource` (the same `Letterbox` the display draws with; DPI = swap chain px / widget points).
+  Hot keys do not fire while it is active (HotkeyManager allows only the main window). Commands `browser/interact`,
+  `browser/refresh`. `browserui::PreviewControlFilter`: Ctrl + mouse on PREVIEW -> the page (QSettings browser/previewInteract).
+  obs-browser exposes no history (back / forward) and no DevTools. Tests: tests/browser-tests.hpp.
+
 ## Engineering rules
 - Repo /home/claude/myobs, remote GitHub ushtozhish/myobs, branch main. Several agents work in parallel:
   `git pull --rebase origin main` before every commit and push; keep to your area; resolve conflicts keeping both sides.

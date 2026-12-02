@@ -54,6 +54,7 @@
 #include "take_ui.hpp"
 #include "multiview_ui.hpp"
 #include "titles_ui.hpp"
+#include "browser_ui.hpp"
 
 #include <QGuiApplication>
 #include <QScreen>
@@ -335,6 +336,8 @@ public:
 	}
 
 	std::function<void(int)> onClick, onPicture, onMenu, onRecord, onTriggers;
+	/* browser inputs: Alt + double click on the picture = «Взаимодействие» (nullptr for other inputs) */
+	std::function<void(int)> onInteract;
 	std::function<void(int, int)> onOverlay;
 
 protected:
@@ -359,7 +362,10 @@ protected:
 			} else if (me->button() == Qt::LeftButton) {
 				/* the first click acts at once (Preview); the second of a double click takes it to air */
 				const bool dbl = e->type() == QEvent::MouseButtonDblClick;
-				if (ClickToAir()) {
+				if (onInteract && (me->modifiers() & Qt::AltModifier)) {
+					if (dbl) /* Alt: neither Preview nor air, the page's «Взаимодействие» */
+						onInteract(index_);
+				} else if (ClickToAir()) {
 					if (!dbl && onPicture)
 						onPicture(index_);
 				} else if (!dbl) {
@@ -1071,6 +1077,22 @@ public:
 			SaveInputs();
 	}
 
+	/* command «browser/interact»: the window to work with the page; false if the input is not a browser */
+	bool InteractBrowserInput(int index)
+	{
+		if (index < 0 || index >= (int)inputs_.size() || inputs_[index].type != "browser")
+			return false;
+		return browserui::Open(inputs_[index].source, inputs_[index].name, window()) != nullptr;
+	}
+
+	/* the browser source of an input (nullptr: not a browser) - the PREVIEW monitor's Ctrl + mouse */
+	obs_source_t *BrowserSource(int index) const
+	{
+		if (index < 0 || index >= (int)inputs_.size() || inputs_[index].type != "browser")
+			return nullptr;
+		return inputs_[index].source;
+	}
+
 	/* command «browser/refresh»: false if the input is not a browser */
 	bool RefreshBrowserInput(int index)
 	{
@@ -1429,6 +1451,8 @@ private:
 		d.onFit = [this, index]() { sw_->ApplyFit(index); };
 		if (type == "call")
 			AddCallHeader(d, inputs_[index].source);
+		if (type == "browser")
+			AddBrowserHeader(d, index);
 		if (d.exec() == QDialog::Accepted) {
 			RefreshAudio(index);
 			RebuildTiles();
@@ -1503,13 +1527,27 @@ private:
 	}
 
 	/* browser input: load the page again, without the cache (its own button «refreshnocache») */
-	void RefreshBrowser(int index)
+	void RefreshBrowser(int index) { browserui::Refresh(inputs_[index].source); }
+
+	/* browser properties: «Взаимодействие…» on top (log in on the page, close a banner) */
+	void AddBrowserHeader(PropertiesDialog &d, int index)
 	{
+		auto *box = new QWidget(&d);
+		auto *row = new QHBoxLayout(box);
+		row->setContentsMargins(0, 0, 0, 4);
+		auto *b = new QPushButton(TR("Browser", "🖱 Interact with the page…"), box);
+		b->setObjectName("browserInteractButton");
+		b->setToolTip(TR("Browser", "Click, scroll and type on the page: log in, press play, close a cookie banner"));
+		auto *r = new QPushButton(TR("Browser", "⟳ Refresh"), box);
+		r->setToolTip(TR("Browser", "Load the page again, without the cache (command browser/refresh)"));
+		row->addWidget(b);
+		row->addWidget(r);
+		row->addStretch(1);
 		obs_source_t *src = inputs_[index].source;
-		obs_properties_t *props = obs_source_properties(src);
-		if (obs_property_t *p = props ? obs_properties_get(props, "refreshnocache") : nullptr)
-			obs_property_button_clicked(p, src);
-		obs_properties_destroy(props);
+		const QString name = inputs_[index].name;
+		connect(b, &QPushButton::clicked, &d, [src, name, &d]() { browserui::Open(src, name, &d); });
+		connect(r, &QPushButton::clicked, &d, [src]() { browserui::Refresh(src); });
+		d.AddHeader(box, nullptr);
 	}
 
 	void CopyCallLink(int index)
@@ -1573,6 +1611,10 @@ private:
 			t->onTriggers = [this](int idx) {
 				QMetaObject::invokeMethod(this, [this, idx]() { EditTriggers(idx); }, Qt::QueuedConnection);
 			};
+			if (in.type == "browser")
+				t->onInteract = [this](int idx) {
+					QMetaObject::invokeMethod(this, [this, idx]() { InteractBrowserInput(idx); }, Qt::QueuedConnection);
+				};
 			t->onMenu = [this](int idx) {
 				/* the menu may rebuild the tiles: run it after this event is done */
 				QMetaObject::invokeMethod(this, [this, idx]() { Menu(idx); }, Qt::QueuedConnection);
@@ -1677,9 +1719,10 @@ private:
 				timerMinus = menu.addAction(TR("Inputs", "−10 seconds"));
 			}
 		}
-		QAction *browserRefresh = nullptr;
+		QAction *browserRefresh = nullptr, *browserInteract = nullptr;
 		if (inputs_[index].type == "browser") {
 			menu.addSection(TR("Inputs", "Browser"));
+			browserInteract = menu.addAction(TR("Browser", "Interact with the page… (Alt + double click)"));
 			browserRefresh = menu.addAction(TR("Inputs", "Refresh the page"));
 		}
 		menu.addSeparator();
@@ -1717,6 +1760,8 @@ private:
 			CallReturn(index);
 		} else if (browserRefresh && chosen == browserRefresh) {
 			RefreshBrowser(index);
+		} else if (browserInteract && chosen == browserInteract) {
+			InteractBrowserInput(index);
 		} else if (titleText && chosen == titleText) {
 			EditTitleText(index);
 		} else if (titleInOut && chosen == titleInOut) {
@@ -1826,6 +1871,8 @@ private:
 			pd.onFit = [this, index]() { sw_->ApplyFit(index); };
 			if (in.type == "call")
 				AddCallHeader(pd, in.source);
+			if (in.type == "browser")
+				AddBrowserHeader(pd, index);
 			if (pd.exec() == QDialog::Accepted) {
 				RefreshAudio(index);
 				SaveInputs();

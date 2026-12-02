@@ -58,6 +58,9 @@ extern "C" {
 #include "clipcontrol.hpp"
 #include "colorgrade.hpp"
 #include "layers.hpp"
+#include "interact.hpp"
+#include <filesystem>
+#include <fstream>
 #include "titles.hpp"
 #include "commands.hpp"
 #include "midi.hpp"
@@ -3630,6 +3633,7 @@ void TestPlugins()
 
 #include "video-tests.hpp" /* layers and colour correction */
 #include "midi-tests.hpp" /* MIDI control: CC -> fader, note -> CUT, T-bar */
+#include "browser-tests.hpp" /* the browser input's «Взаимодействие»: mapping, click / key / wheel reach the page */
 
 } // namespace
 
@@ -3638,6 +3642,7 @@ int main()
 	base_set_log_handler(LogHandler, nullptr);
 	std::printf("MyOBS tests\n");
 	TestColorMath(); /* CPU only */
+	TestInteractMapping(); /* CPU only */
 	if (StartEngine()) {
 		TestPipeline();
 		TestPlugins();
@@ -3666,6 +3671,7 @@ int main()
 		TestClipChaos();
 		TestGuestFeed();
 		TestBrowser();
+		TestBrowserInteract();
 		TestColorGpu();
 		TestLayers();
 		TestTitles();

@@ -2,6 +2,57 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="kk_KZ" sourcelanguage="en">
 <context>
+    <name>Browser</name>
+    <message>
+        <source>Interact — %1</source>
+        <translation>Әрекеттесу — %1</translation>
+    </message>
+    <message>
+        <source>⟳ Refresh</source>
+        <translation>⟳ Жаңарту</translation>
+    </message>
+    <message>
+        <source>Load the page again, without the cache (command browser/refresh)</source>
+        <translation>Бетті кэшсіз қайта жүктеу (browser/refresh командасы)</translation>
+    </message>
+    <message>
+        <source>Control the page right on the PREVIEW monitor (Ctrl + mouse)</source>
+        <translation>Бетті тікелей PREVIEW мониторында басқару (Ctrl + тінтуір)</translation>
+    </message>
+    <message>
+        <source>When a browser input is in Preview: Ctrl + click, drag and wheel on the PREVIEW monitor go to its page. Without Ctrl the monitor works as always.</source>
+        <translation>Браузер кірісі Preview-де болғанда: PREVIEW мониторындағы Ctrl + шерту, сүйреу және дөңгелек оның бетіне барады. Ctrl-сыз монитор әдеттегідей жұмыс істейді.</translation>
+    </message>
+    <message>
+        <source>Mouse, wheel and keyboard go to the page (log in, press play, close a banner). MyOBS hot keys do not work while this window is active.</source>
+        <translation>Тінтуір, дөңгелек және пернетақта бетке барады (аккаунтқа кіру, play басу, баннерді жабу). Бұл терезе белсенді кезде MyOBS жылдам пернелері жұмыс істемейді.</translation>
+    </message>
+    <message>
+        <source>The input is gone.</source>
+        <translation>Кіріс жойылды.</translation>
+    </message>
+    <message>
+        <source>Page %1 × %2 px · shown at %3 % · Windows scaling %4 %</source>
+        <translation>Бет %1 × %2 пикс. · %3 % көрсетілген · Windows масштабы %4 %</translation>
+    </message>
+    <message>
+        <source> · pointer %1, %2</source>
+        <translation> · курсор %1, %2</translation>
+    </message>
+    <message>
+        <source>🖱 Interact with the page…</source>
+        <translation>🖱 Бетпен әрекеттесу…</translation>
+    </message>
+    <message>
+        <source>Click, scroll and type on the page: log in, press play, close a cookie banner</source>
+        <translation>Бетте шерту, айналдыру және теру: аккаунтқа кіру, play басу, cookie баннерін жабу</translation>
+    </message>
+    <message>
+        <source>Interact with the page… (Alt + double click)</source>
+        <translation>Бетпен әрекеттесу… (Alt + қос шерту)</translation>
+    </message>
+</context>
+<context>
     <name>Analytics</name>
     <message>
         <source>Analytics — MyOBS</source>
@@ -820,6 +871,14 @@ Return feed to the guest: %7</source>
     <message>
         <source>Browser: reload</source>
         <translation>Браузер: қайта жүктеу</translation>
+    </message>
+    <message>
+        <source>Browser input: open the window to work with its page (mouse, keyboard)</source>
+        <translation>Браузер кірісі: оның бетімен жұмыс терезесін ашу (тінтуір, пернетақта)</translation>
+    </message>
+    <message>
+        <source>Browser: interact</source>
+        <translation>Браузер: әрекеттесу</translation>
     </message>
     <message>
         <source>Stream: start</source>
