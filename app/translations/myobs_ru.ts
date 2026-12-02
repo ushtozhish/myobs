@@ -269,6 +269,18 @@
         <source>pauses over %1 ms of the thread that runs buttons and hot keys; longest %2 ms</source>
         <translation>паузы дольше %1 мс в потоке, который обслуживает кнопки и горячие клавиши; самая долгая %2 мс</translation>
     </message>
+    <message>
+        <source>guest network: video %1 kbit/s (asked %2), loss %3 % (after repair %4 %), RTT %5 ms, jitter %6 ms, %7 fps, %8</source>
+        <translation>сеть гостя: видео %1 кбит/с (просим %2), потери %3 % (после восстановления %4 %), RTT %5 мс, джиттер %6 мс, %7 к/с, %8</translation>
+    </message>
+    <message>
+        <source>repairs: %1 asked again, %2 repaired, %3 lost, %4 keyframe requests, picture pauses %5 (longest %6 ms), sound concealed %7 ms</source>
+        <translation>восстановление: повторно запрошено %1, восстановлено %2, потеряно %3, запросов ключевого кадра %4, остановок картинки %5 (самая долгая %6 мс), звук замаскирован %7 мс</translation>
+    </message>
+    <message>
+        <source>weak connection of the guest</source>
+        <translation>слабая связь у гостя</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -477,6 +489,90 @@ Return feed to the guest: %7</source>
     <message>
         <source>Nothing (black)</source>
         <translation>Ничего (чёрный)</translation>
+    </message>
+    <message>
+        <source>Low (up to 640 px, 0.9 Mbit/s)</source>
+        <translation>Низкое (до 640 px, 0,9 Мбит/с)</translation>
+    </message>
+    <message>
+        <source>Medium (up to 1280 px, 2.5 Mbit/s)</source>
+        <translation>Среднее (до 1280 px, 2,5 Мбит/с)</translation>
+    </message>
+    <message>
+        <source>High (up to 1920 px, 6 Mbit/s)</source>
+        <translation>Высокое (до 1920 px, 6 Мбит/с)</translation>
+    </message>
+    <message>
+        <source>Maximum (up to 1920 px, 12 Mbit/s)</source>
+        <translation>Максимальное (до 1920 px, 12 Мбит/с)</translation>
+    </message>
+    <message>
+        <source>%1 Mbit/s</source>
+        <translation>%1 Мбит/с</translation>
+    </message>
+    <message>
+        <source>%1 kbit/s</source>
+        <translation>%1 кбит/с</translation>
+    </message>
+    <message>
+        <source>video %1 (asked %2)</source>
+        <translation>видео %1 (просим %2)</translation>
+    </message>
+    <message>
+        <source>loss %1 % (after repair %2 %)</source>
+        <translation>потери %1 % (после восстановления %2 %)</translation>
+    </message>
+    <message>
+        <source>RTT %1 ms</source>
+        <translation>RTT %1 мс</translation>
+    </message>
+    <message>
+        <source>jitter %1 ms</source>
+        <translation>джиттер %1 мс</translation>
+    </message>
+    <message>
+        <source>%1 decoded by the GPU</source>
+        <translation>%1 декодирует видеокарта</translation>
+    </message>
+    <message>
+        <source>%1 decoded by the CPU</source>
+        <translation>%1 декодирует процессор</translation>
+    </message>
+    <message>
+        <source>weak connection of the guest</source>
+        <translation>слабая связь у гостя</translation>
+    </message>
+    <message>
+        <source>loss %1 %</source>
+        <translation>потери %1 %</translation>
+    </message>
+    <message>
+        <source>Network of the guest: %1</source>
+        <translation>Сеть гостя: %1</translation>
+    </message>
+    <message>
+        <source>Repairs: %1 packets asked again, %2 repaired, %3 lost; keyframe requests %4; picture pauses over 1 s: %5 (longest %6 ms); sound concealed %7 ms</source>
+        <translation>Восстановление: повторно запрошено пакетов %1, восстановлено %2, потеряно %3; запросов ключевого кадра %4; остановок картинки дольше 1 с: %5 (самая долгая %6 мс); звук замаскирован %7 мс</translation>
+    </message>
+    <message>
+        <source>Quality asked from the guest: %1</source>
+        <translation>Качество, которое просим у гостя: %1</translation>
+    </message>
+    <message>
+        <source>The guest's network is overloaded: he is asked to send less.</source>
+        <translation>Сеть гостя перегружена: просим его передавать меньше.</translation>
+    </message>
+    <message>
+        <source>Guest quality</source>
+        <translation>Качество гостя</translation>
+    </message>
+    <message>
+        <source>The largest picture and bit rate the guest is asked to send. The program measures the guest's network (loss, delay) and asks him for less when it cannot carry it, so the picture does not freeze. «Medium» suits a phone on a mobile network; «High» and «Maximum» need a good Wi-Fi or a cable.</source>
+        <translation>Наибольшая картинка и битрейт, которые просим у гостя. Программа измеряет сеть гостя (потери, задержку) и просит меньше, когда сеть не тянет, — так картинка не замирает. «Среднее» подходит для телефона в мобильной сети; «Высокое» и «Максимальное» требуют хорошего Wi-Fi или кабеля.</translation>
+    </message>
+    <message>
+        <source>Network: %1</source>
+        <translation>Сеть: %1</translation>
     </message>
 </context>
 <context>
@@ -1100,6 +1196,30 @@ Return feed to the guest: %7</source>
     <message>
         <source>tab</source>
         <translation>вкладка</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; low|medium|high|max</source>
+        <translation>&lt;вход&gt; low|medium|high|max</translation>
+    </message>
+    <message>
+        <source>Guest quality of a call: the largest picture and bit rate asked from the guest (the program adapts below it to his network)</source>
+        <translation>Качество гостя в звонке: наибольшая картинка и битрейт, которые просим у гостя (ниже этого программа подстраивается под его сеть)</translation>
+    </message>
+    <message>
+        <source>Guest quality</source>
+        <translation>Качество гостя</translation>
+    </message>
+    <message>
+        <source>quality</source>
+        <translation>качество</translation>
+    </message>
+    <message>
+        <source>Copy the guest link of a call to the clipboard</source>
+        <translation>Скопировать ссылку для гостя звонка в буфер обмена</translation>
+    </message>
+    <message>
+        <source>Copy guest link</source>
+        <translation>Копировать ссылку гостя</translation>
     </message>
 </context>
 <context>

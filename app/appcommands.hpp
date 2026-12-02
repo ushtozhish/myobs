@@ -552,6 +552,28 @@ inline void RegisterCommands(const Context &c)
 	};
 	bus.Register("automix", automix);
 	bus.Register("afv", automix);
+	/* call/quality <input> <low|medium|high|max>: what the guest is asked to send (calls) */
+	bus.Register("call/quality", [sw](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *src = i >= 0 ? sw->InputSource(i) : nullptr;
+		const int q = myobs::Calls::QualityFromText(myobs::ArgText(a, 1, "medium"));
+		if (!src || !myobs::Calls::IsCall(src) || q < 0)
+			return false;
+		myobs::Calls::SetQuality(src, q);
+		return true;
+	});
+	/* call/copylink <input>: the guest link to the clipboard */
+	bus.Register("call/copylink", [sw](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *src = i >= 0 ? sw->InputSource(i) : nullptr;
+		if (!src || !myobs::Calls::IsCall(src))
+			return false;
+		const QString link = callsui::Link(src);
+		if (link.isEmpty())
+			return false;
+		QGuiApplication::clipboard()->setText(link);
+		return true;
+	});
 	/* bus/device <bus> <device|stream|calls> [on|off|toggle]: where a bus goes (the mixer's «→» menu) */
 	bus.Register("bus/device", [sw, inputs](const CommandArgs &a) {
 		const int b = FindBus(a, 0);

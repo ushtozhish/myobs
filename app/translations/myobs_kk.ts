@@ -269,6 +269,18 @@
         <source>pauses over %1 ms of the thread that runs buttons and hot keys; longest %2 ms</source>
         <translation>түймелер мен жылдам пернелерге қызмет ететін ағындағы %1 мс-тан ұзақ кідірістер; ең ұзағы %2 мс</translation>
     </message>
+    <message>
+        <source>guest network: video %1 kbit/s (asked %2), loss %3 % (after repair %4 %), RTT %5 ms, jitter %6 ms, %7 fps, %8</source>
+        <translation>қонақ желісі: бейне %1 кбит/с (сұралады %2), жоғалту %3 % (қалпына келтіруден кейін %4 %), RTT %5 мс, джиттер %6 мс, %7 к/с, %8</translation>
+    </message>
+    <message>
+        <source>repairs: %1 asked again, %2 repaired, %3 lost, %4 keyframe requests, picture pauses %5 (longest %6 ms), sound concealed %7 ms</source>
+        <translation>қалпына келтіру: қайта сұралды %1, қалпына келтірілді %2, жоғалды %3, кілттік кадр сұраулары %4, сурет тоқтаулары %5 (ең ұзағы %6 мс), дыбыс бүркемеленді %7 мс</translation>
+    </message>
+    <message>
+        <source>weak connection of the guest</source>
+        <translation>қонақтың байланысы әлсіз</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -477,6 +489,90 @@ Return feed to the guest: %7</source>
     <message>
         <source>Nothing (black)</source>
         <translation>Ештеңе (қара)</translation>
+    </message>
+    <message>
+        <source>Low (up to 640 px, 0.9 Mbit/s)</source>
+        <translation>Төмен (640 px дейін, 0,9 Мбит/с)</translation>
+    </message>
+    <message>
+        <source>Medium (up to 1280 px, 2.5 Mbit/s)</source>
+        <translation>Орташа (1280 px дейін, 2,5 Мбит/с)</translation>
+    </message>
+    <message>
+        <source>High (up to 1920 px, 6 Mbit/s)</source>
+        <translation>Жоғары (1920 px дейін, 6 Мбит/с)</translation>
+    </message>
+    <message>
+        <source>Maximum (up to 1920 px, 12 Mbit/s)</source>
+        <translation>Ең жоғары (1920 px дейін, 12 Мбит/с)</translation>
+    </message>
+    <message>
+        <source>%1 Mbit/s</source>
+        <translation>%1 Мбит/с</translation>
+    </message>
+    <message>
+        <source>%1 kbit/s</source>
+        <translation>%1 кбит/с</translation>
+    </message>
+    <message>
+        <source>video %1 (asked %2)</source>
+        <translation>бейне %1 (сұралады %2)</translation>
+    </message>
+    <message>
+        <source>loss %1 % (after repair %2 %)</source>
+        <translation>жоғалту %1 % (қалпына келтіруден кейін %2 %)</translation>
+    </message>
+    <message>
+        <source>RTT %1 ms</source>
+        <translation>RTT %1 мс</translation>
+    </message>
+    <message>
+        <source>jitter %1 ms</source>
+        <translation>джиттер %1 мс</translation>
+    </message>
+    <message>
+        <source>%1 decoded by the GPU</source>
+        <translation>%1 бейнекартамен декодталады</translation>
+    </message>
+    <message>
+        <source>%1 decoded by the CPU</source>
+        <translation>%1 процессормен декодталады</translation>
+    </message>
+    <message>
+        <source>weak connection of the guest</source>
+        <translation>қонақтың байланысы әлсіз</translation>
+    </message>
+    <message>
+        <source>loss %1 %</source>
+        <translation>жоғалту %1 %</translation>
+    </message>
+    <message>
+        <source>Network of the guest: %1</source>
+        <translation>Қонақтың желісі: %1</translation>
+    </message>
+    <message>
+        <source>Repairs: %1 packets asked again, %2 repaired, %3 lost; keyframe requests %4; picture pauses over 1 s: %5 (longest %6 ms); sound concealed %7 ms</source>
+        <translation>Қалпына келтіру: қайта сұралған пакеттер %1, қалпына келтірілді %2, жоғалды %3; кілттік кадр сұраулары %4; суреттің 1 с-тан ұзақ тоқтауы: %5 (ең ұзағы %6 мс); дыбыс бүркемеленді %7 мс</translation>
+    </message>
+    <message>
+        <source>Quality asked from the guest: %1</source>
+        <translation>Қонақтан сұралатын сапа: %1</translation>
+    </message>
+    <message>
+        <source>The guest's network is overloaded: he is asked to send less.</source>
+        <translation>Қонақтың желісі шамадан тыс жүктелген: одан азырақ жіберу сұралады.</translation>
+    </message>
+    <message>
+        <source>Guest quality</source>
+        <translation>Қонақ сапасы</translation>
+    </message>
+    <message>
+        <source>The largest picture and bit rate the guest is asked to send. The program measures the guest's network (loss, delay) and asks him for less when it cannot carry it, so the picture does not freeze. «Medium» suits a phone on a mobile network; «High» and «Maximum» need a good Wi-Fi or a cable.</source>
+        <translation>Қонақтан сұралатын ең үлкен сурет пен битрейт. Бағдарлама қонақтың желісін (жоғалту, кідіріс) өлшейді және желі көтере алмаса, азырақ сұрайды — сурет қатып қалмайды. «Орташа» мобильді желідегі телефонға жарайды; «Жоғары» мен «Ең жоғары» жақсы Wi-Fi немесе кабельді қажет етеді.</translation>
+    </message>
+    <message>
+        <source>Network: %1</source>
+        <translation>Желі: %1</translation>
     </message>
 </context>
 <context>
@@ -1100,6 +1196,30 @@ Return feed to the guest: %7</source>
     <message>
         <source>tab</source>
         <translation>қойынды</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; low|medium|high|max</source>
+        <translation>&lt;кіріс&gt; low|medium|high|max</translation>
+    </message>
+    <message>
+        <source>Guest quality of a call: the largest picture and bit rate asked from the guest (the program adapts below it to his network)</source>
+        <translation>Қоңыраудағы қонақ сапасы: қонақтан сұралатын ең үлкен сурет пен битрейт (бағдарлама одан төмен оның желісіне бейімделеді)</translation>
+    </message>
+    <message>
+        <source>Guest quality</source>
+        <translation>Қонақ сапасы</translation>
+    </message>
+    <message>
+        <source>quality</source>
+        <translation>сапа</translation>
+    </message>
+    <message>
+        <source>Copy the guest link of a call to the clipboard</source>
+        <translation>Қоңырау қонағының сілтемесін алмасу буферіне көшіру</translation>
+    </message>
+    <message>
+        <source>Copy guest link</source>
+        <translation>Қонақ сілтемесін көшіру</translation>
     </message>
 </context>
 <context>
