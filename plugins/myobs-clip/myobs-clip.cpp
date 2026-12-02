@@ -226,10 +226,10 @@ private:
 		return Job::None;
 	}
 
-	void SeekTo(int64_t pos)
+	void SeekTo(int64_t pos, int64_t back = 2048)
 	{
 		/* a little earlier: the first frame after a seek is not exact, it falls before pos */
-		const int64_t ts = first_ + av_rescale_q(std::max<int64_t>(0, pos - 2048), AVRational{1, (int)rate_}, tb_);
+		const int64_t ts = first_ + av_rescale_q(std::max<int64_t>(0, pos - back), AVRational{1, (int)rate_}, tb_);
 		av_seek_frame(fmt_, stream_, ts, AVSEEK_FLAG_BACKWARD);
 		avcodec_flush_buffers(ctx_);
 		swr_close(swr_);
@@ -303,11 +303,27 @@ private:
 	{
 		std::vector<float> tl, tr, pl, pr;
 		int64_t ts = 0, pos = 0;
-		SeekTo(from);
-		while (!stop_.load() && (tl.empty() || ts + (int64_t)tl.size() < to)) {
-			if (!DecodeFrame(pos, pl, pr))
+		/* a seek may land after `from` (some containers index only the video): then earlier,
+		 * finally from the start - a chunk never begins with made-up silence (a click) */
+		const int64_t backs[4] = {2048, (int64_t)rate_, (int64_t)rate_ * 4, INT64_MAX / 4};
+		for (int attempt = 0; attempt < 4; attempt++) {
+			tl.clear();
+			tr.clear();
+			SeekTo(from, backs[attempt]);
+			bool first = true;
+			bool late = false;
+			while (!stop_.load() && (tl.empty() || ts + (int64_t)tl.size() < to)) {
+				if (!DecodeFrame(pos, pl, pr))
+					break;
+				if (first && pos > from && from > 0) {
+					late = true;
+					break;
+				}
+				first = false;
+				Join(tl, tr, ts, pos, pl, pr);
+			}
+			if (!late)
 				break;
-			Join(tl, tr, ts, pos, pl, pr);
 		}
 		seqEnd_ = tl.empty() ? -1 : ts + (int64_t)tl.size();
 		if (eofDec_ && !tl.empty() && seqEnd_ < to) {
@@ -635,6 +651,13 @@ public:
 					 static_cast<Clip *>(data)->StepFrames(calldata_int(cd, "frames"));
 				 },
 				 this);
+		/* in / out / mode at once (settings updates of a video source wait for its next tick) */
+		proc_handler_add(ph, "void set_range(in int in, in int out, in int mode, in bool loop)",
+				 [](void *data, calldata_t *cd) {
+					 static_cast<Clip *>(data)->SetRange(calldata_int(cd, "in"), calldata_int(cd, "out"),
+									     (int)calldata_int(cd, "mode"), calldata_bool(cd, "loop"));
+				 },
+				 this);
 		proc_handler_add(ph, "void scrub(in bool on)",
 				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->Scrub(calldata_bool(cd, "on")); },
 				 this);
@@ -671,12 +694,32 @@ public:
 		const std::string path = obs_data_get_string(settings, "file");
 		const int offair = (int)obs_data_get_int(settings, "offair");
 		const bool loop = obs_data_get_bool(settings, "loop");
-		const int mode = std::clamp((int)obs_data_get_int(settings, "play_mode"), 0, 2);
-		const int64_t in = std::max<int64_t>(0, obs_data_get_int(settings, "in_frame"));
+		const int mode = (int)obs_data_get_int(settings, "play_mode");
+		const int64_t in = obs_data_get_int(settings, "in_frame");
 		const int64_t out = obs_data_get_int(settings, "out_frame");
 		{
 			std::lock_guard<std::mutex> lock(play_);
 			offair_ = offair;
+		}
+		SetRange(in, out, mode, loop);
+		if (path != path_) {
+			Close();
+			path_ = path;
+			{
+				std::lock_guard<std::mutex> lock(play_);
+				needStart_ = true;
+				ended_ = false;
+			}
+			Open();
+		}
+	}
+
+	void SetRange(int64_t in, int64_t out, int mode, bool loop)
+	{
+		mode = std::clamp(mode, 0, 2);
+		in = std::max<int64_t>(0, in);
+		{
+			std::lock_guard<std::mutex> lock(play_);
 			if (mode != mode_ && fps_.load() > 0.0) {
 				/* the same frame stays on screen, the direction follows the mode */
 				const Course c = CourseNow();
@@ -685,6 +728,7 @@ public:
 				Course n = c;
 				n.mode = mode;
 				head_ = n.At(f, dir);
+				jumped_ = true; /* the sound fades over to the new direction */
 			}
 			mode_ = mode;
 			loop_ = loop;
@@ -696,16 +740,6 @@ public:
 				Cue();
 			}
 			Resolve();
-		}
-		if (path != path_) {
-			Close();
-			path_ = path;
-			{
-				std::lock_guard<std::mutex> lock(play_);
-				needStart_ = true;
-				ended_ = false;
-			}
-			Open();
 		}
 	}
 
@@ -779,6 +813,8 @@ public:
 					holdTicks_++;
 					hold = true;
 				} else {
+					/* the frame is there: it goes on screen now, the clock runs from the next tick */
+					hold = ready;
 					holdTicks_ = 0;
 				}
 			}

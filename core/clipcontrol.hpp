@@ -112,15 +112,33 @@ inline void Scrub(obs_source_t *s, bool on)
 }
 
 // in / out points by frame (-1 clears); the out point is never before the in point
+// the clip takes in / out / mode at once (proc), the settings keep them (project)
+inline void ApplyRange(obs_source_t *s, long long in, long long out, int mode, bool loop)
+{
+	in = std::max(0LL, in);
+	out = out < 0 ? -1 : std::max(out, in);
+	calldata_t cd = {};
+	calldata_set_int(&cd, "in", in);
+	calldata_set_int(&cd, "out", out);
+	calldata_set_int(&cd, "mode", std::clamp(mode, 0, 2));
+	calldata_set_bool(&cd, "loop", loop);
+	proc_handler_call(obs_source_get_proc_handler(s), "set_range", &cd);
+	calldata_free(&cd);
+	obs_data_t *d = obs_source_get_settings(s);
+	obs_data_set_int(d, "in_frame", in);
+	obs_data_set_int(d, "out_frame", out);
+	obs_data_set_int(d, "play_mode", std::clamp(mode, 0, 2));
+	obs_data_set_bool(d, "loop", loop);
+	obs_source_update(s, d);
+	obs_data_release(d);
+}
+
 inline void SetInOut(obs_source_t *s, long long in, long long out)
 {
 	if (!IsClip(s))
 		return;
-	obs_data_t *d = obs_source_get_settings(s);
-	obs_data_set_int(d, "in_frame", std::max(0LL, in));
-	obs_data_set_int(d, "out_frame", out < 0 ? -1 : std::max(out, std::max(0LL, in)));
-	obs_source_update(s, d);
-	obs_data_release(d);
+	const Info i = Get(s);
+	ApplyRange(s, in, out, i.mode, i.loop);
 }
 
 inline void SetIn(obs_source_t *s, long long frame)
@@ -145,11 +163,8 @@ inline void SetMode(obs_source_t *s, int mode, bool loop)
 {
 	if (!IsClip(s))
 		return;
-	obs_data_t *d = obs_source_get_settings(s);
-	obs_data_set_int(d, "play_mode", std::clamp(mode, 0, 2));
-	obs_data_set_bool(d, "loop", loop);
-	obs_source_update(s, d);
-	obs_data_release(d);
+	const Info i = Get(s);
+	ApplyRange(s, i.in, i.out, mode, loop);
 }
 
 // once | loop | pingpong | reverse | reverseloop (also Russian words); false if unknown

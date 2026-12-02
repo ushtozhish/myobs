@@ -2300,6 +2300,7 @@ void TestClipModes()
 		return frames;
 	};
 	auto show = [](const char *what, const std::vector<int> &f) {
+		std::printf("  [clip modes] largest sound step so far %.4f\n", g_maxStep.load());
 		std::string s;
 		for (size_t i = 0; i < f.size() && i < 90; i++)
 			s += std::to_string(f[i]) + " ";
