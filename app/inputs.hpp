@@ -32,6 +32,8 @@
 #include "screens.hpp"
 #include "soundstate.hpp"
 #include "clips_ui.hpp"
+#include "layers_ui.hpp"
+#include "color_ui.hpp"
 
 #include <QDateTime>
 #include <QSignalBlocker>
@@ -729,6 +731,14 @@ public:
 		screensBtn->setToolTip(TR("Inputs", "Full-screen output of inputs, Program or Preview to monitors and LED"));
 		connect(screensBtn, &QPushButton::clicked, this, [this]() { screens_->Dialog(this); });
 		bar->addWidget(screensBtn);
+		auto *layersBtn = new QPushButton(TR("Inputs", "Layers"), this);
+		layersBtn->setToolTip(TR("Inputs", "Layers of the input in Preview: other inputs over its picture (graphics, titles, PNG / MOV with alpha, browser)"));
+		connect(layersBtn, &QPushButton::clicked, this, [this]() { OpenLayers(std::max(0, sw_->Preview())); });
+		bar->addWidget(layersBtn);
+		auto *colorBtn = new QPushButton(TR("Inputs", "Colour"), this);
+		colorBtn->setToolTip(TR("Inputs", "Colour correction of the input in Preview: wheels, curves, LUT, scopes"));
+		connect(colorBtn, &QPushButton::clicked, this, [this]() { OpenColor(std::max(0, sw_->Preview())); });
+		bar->addWidget(colorBtn);
 		bar->addSpacing(18);
 		recordBtn_ = new QPushButton(TR("Inputs", "● Record"), this);
 		recordBtn_->setObjectName("record");
@@ -997,6 +1007,26 @@ public:
 		Refresh();
 		return true;
 	}
+
+	/* «Слои» and «Цвет» windows (one of each, they switch between inputs) */
+	void OpenLayers(int index)
+	{
+		if (index < 0 || index >= (int)inputs_.size())
+			return;
+		if (!layersWin_)
+			layersWin_ = new layersui::LayersWindow(sw_, [this]() { ScheduleSave(); }, window());
+		layersWin_->Open(index);
+	}
+	void OpenColor(int index)
+	{
+		if (index < 0 || index >= (int)inputs_.size())
+			return;
+		if (!colorWin_)
+			colorWin_ = new colorui::ColorPanel(sw_, [this]() { ScheduleSave(); }, window());
+		colorWin_->Open(index);
+	}
+	QWidget *LayersWin() const { return layersWin_; }
+	QWidget *ColorWin() const { return colorWin_; }
 
 	void OpenTriggers(int index)
 	{
@@ -1573,6 +1603,11 @@ private:
 		QAction *props = menu.addAction(TR("Inputs", "Properties…"));
 		QAction *rename = menu.addAction(TR("Inputs", "Rename…"));
 		QAction *trig = menu.addAction(TR("Inputs", "Triggers…"));
+		const int nLayers = sw_->LayerCount(index);
+		QAction *layersAct = menu.addAction(nLayers ? TR("Inputs", "Layers… (%1)").arg(nLayers) : TR("Inputs", "Layers…"));
+		QAction *colorAct = menu.addAction(myobs::HasInputGrade(inputs_[index].source) && !myobs::InputGrade(inputs_[index].source).IsIdentity()
+							   ? TR("Inputs", "Colour… (graded)")
+							   : TR("Inputs", "Colour…"));
 		QAction *isoRec = menu.addAction(InputRecording(index) ? TR("Inputs", "Stop the separate recording of the input")
 								       : TR("Inputs", "Record this input separately (● REC)"));
 		QMenu *ovMenu = menu.addMenu(TR("Inputs", "To overlay"));
@@ -1677,6 +1712,10 @@ private:
 				QMessageBox::warning(this, "MyOBS", TR("Inputs", "«%1» is not a time.").arg(v));
 		} else if (chosen == trig) {
 			EditTriggers(index);
+		} else if (chosen == layersAct) {
+			OpenLayers(index);
+		} else if (chosen == colorAct) {
+			OpenColor(index);
 		} else if (chosen == rename) {
 			Rename(index);
 		} else if (chosen == remove) {
@@ -2346,6 +2385,11 @@ private:
 			o["volume"] = (double)obs_source_get_volume(in.source);
 			o["routes"] = (int)in.routes;
 			o["triggers"] = triggersui::ToJson(sw_->Triggers(i), refs);
+			if (sw_->LayerCount(i))
+				o["layers"] = layersui::ToJson(sw_, i);
+			const QJsonObject grade = colorui::ToJson(in.source);
+			if (!grade.isEmpty())
+				o["grade"] = grade;
 			o["devices"] = QJsonArray::fromStringList(in.devices);
 			o["automix"] = in.automix;
 			if (in.audio)
@@ -2366,6 +2410,7 @@ private:
 		 * are saved by position */
 		std::vector<triggersui::InputRef> saved;
 		std::vector<std::pair<int, QJsonArray>> triggers; /* (restored index, triggers) */
+		std::vector<std::pair<int, QJsonArray>> layers;   /* (restored index, layers) */
 		for (const auto &v : arr) {
 			const QJsonObject o = v.toObject();
 			const QByteArray json = QJsonDocument(o["settings"].toObject()).toJson(QJsonDocument::Compact);
@@ -2376,14 +2421,24 @@ private:
 				const int index = (int)inputs_.size() - 1;
 				obs_source_set_muted(inputs_[index].source, o["muted"].toBool(false));
 				sound::InputFromJson(sw_->Audio(), inputs_[index].source, o["sound"].toObject());
+				colorui::FromJson(inputs_[index].source, o["grade"].toObject());
 				saved.push_back({o["name"].toString(), sw_->InputSource(index)});
 				triggers.push_back({index, o["triggers"].toArray()});
+				if (o.contains("layers"))
+					layers.push_back({index, o["layers"].toArray()});
 			} else {
 				saved.push_back({o["name"].toString(), nullptr});
 			}
 		}
 		for (auto &[index, json] : triggers)
 			sw_->SetTriggers(index, triggersui::FromJson(json, saved));
+		{ /* layers: the inputs they show exist now */
+			std::vector<obs_source_t *> bySaved;
+			for (const auto &r : saved)
+				bySaved.push_back(r.source);
+			for (auto &[index, json] : layers)
+				layersui::FromJson(sw_, index, json, bySaved);
+		}
 		for (const Input &in : inputs_) /* ducking targets of calls exist now */
 			if (in.type == "call" && myobs::Calls::IsCall(in.source))
 				callsui::Apply(in.source, CallInputList());
@@ -2412,6 +2467,8 @@ private:
 	int savingProgram_ = 0;
 	std::map<obs_source_t *, int> savingInputs_;
 	transui::TransitionBar *transBar_ = nullptr;
+	layersui::LayersWindow *layersWin_ = nullptr;
+	colorui::ColorPanel *colorWin_ = nullptr;
 	overlaysui::OverlayBar *overlayBar_ = nullptr;
 	QPushButton *recordBtn_ = nullptr;
 	appstreams::StreamControl *streams_ = nullptr;

@@ -190,6 +190,15 @@ inline void RegisterCommands(const Context &c)
 	InputsPanel *inputs = c.inputs;
 	auto fadeMs = c.fadeMs;
 
+	/* layers and colour of inputs (layers_ui.hpp, color_ui.hpp) */
+	auto find = [sw](const CommandArgs &a, size_t i) { return FindInput(sw, a, i); };
+	auto save = [inputs]() {
+		if (inputs)
+			inputs->ScheduleSave();
+	};
+	layersui::RegisterCommands(sw, find, save);
+	colorui::RegisterCommands(sw, find, save);
+
 	bus.Register("cut", [sw](const CommandArgs &) {
 		sw->Cut();
 		return true;

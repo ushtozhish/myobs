@@ -1220,6 +1220,44 @@ Return feed to the guest: %7</source>
     <message>
         <source>Copy guest link</source>
         <translation>Қонақ сілтемесін көшіру</translation>
+        <source>Colour</source>
+        <translation>Түс</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;layer 1–10&gt; [on|off|toggle|set &lt;input&gt;|clear]</source>
+        <translation>&lt;кіріс&gt; &lt;қабат 1–10&gt; [on|off|toggle|set &lt;кіріс&gt;|clear]</translation>
+    </message>
+    <message>
+        <source>A layer of the input (an input shown over its picture): on / off / toggle with the layer's transition, set another input into the layer, clear the layer</source>
+        <translation>Кірістің қабаты (оның суретінің үстіндегі басқа кіріс): қабат ауысуымен қосу / сөндіру / ауыстыру, қабатқа басқа кіріс қою, қабатты тазалау</translation>
+    </message>
+    <message>
+        <source>Layer</source>
+        <translation>Қабат</translation>
+    </message>
+    <message>
+        <source>layer</source>
+        <translation>қабат</translation>
+    </message>
+    <message>
+        <source>input for «set»</source>
+        <translation>«set» үшін кіріс</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; preset &lt;name&gt; | bypass [on|off|toggle] | reset</source>
+        <translation>&lt;кіріс&gt; preset &lt;атауы&gt; | bypass [on|off|toggle] | reset</translation>
+    </message>
+    <message>
+        <source>Colour correction of the input: apply a saved preset, bypass (the picture before the grade) on / off, or reset</source>
+        <translation>Кірістің түс түзетуі: сақталған пресетті қолдану, байпас (түзетуге дейінгі сурет) қосу / сөндіру немесе қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>Colour correction</source>
+        <translation>Түс түзету</translation>
+    </message>
+    <message>
+        <source>preset name, or on / off / toggle for bypass</source>
+        <translation>пресет атауы немесе байпас үшін on / off / toggle</translation>
     </message>
 </context>
 <context>
@@ -1625,6 +1663,10 @@ Return feed to the guest: %7</source>
     <message>
         <source>Web · graphics</source>
         <translation>Web · графика</translation>
+    </message>
+    <message>
+        <source>Warm look</source>
+        <translation>Жылы көрініс</translation>
     </message>
 </context>
 <context>
@@ -2281,6 +2323,30 @@ Master stream</source>
     <message>
         <source>Audio: lit green — the input&apos;s sound goes to its buses; off — the input is silent (same as «Audio» in the mixer).</source>
         <translation>Дыбыс: жасыл жанса — кіріс дыбысы өз шиналарына барады; сөнсе — кіріс үнсіз (микшердегі «Дыбыс» сияқты).</translation>
+    </message>
+    <message>
+        <source>Layers</source>
+        <translation>Қабаттар</translation>
+    </message>
+    <message>
+        <source>Layers of the input in Preview: other inputs over its picture (graphics, titles, PNG / MOV with alpha, browser)</source>
+        <translation>Preview-дегі кірістің қабаттары: оның суретінің үстіндегі басқа кірістер (графика, титрлер, альфасы бар PNG / MOV, браузер)</translation>
+    </message>
+    <message>
+        <source>Colour correction of the input in Preview: wheels, curves, LUT, scopes</source>
+        <translation>Preview-дегі кірістің түс түзетуі: дөңгелектер, қисықтар, LUT, скоуптар</translation>
+    </message>
+    <message>
+        <source>Layers… (%1)</source>
+        <translation>Қабаттар… (%1)</translation>
+    </message>
+    <message>
+        <source>Layers…</source>
+        <translation>Қабаттар…</translation>
+    </message>
+    <message>
+        <source>Colour… (graded)</source>
+        <translation>Түс… (түзетілген)</translation>
     </message>
 </context>
 <context>
@@ -5101,6 +5167,22 @@ Cut point %3 ms, sound %4</source>
         <source>The sound of the input from «Target» goes to the bus (on) or is taken off it (off) — like the M / A / B buttons</source>
         <translation>«Мақсат» кірісінің дыбысы шинаға барады (қосу) не одан алынады (өшіру) — M / A / B батырмалары сияқты</translation>
     </message>
+    <message>
+        <source>Layer</source>
+        <translation>Қабат</translation>
+    </message>
+    <message>
+        <source>layer %1</source>
+        <translation>%1-қабат</translation>
+    </message>
+    <message>
+        <source>toggle</source>
+        <translation>ауыстыру</translation>
+    </message>
+    <message>
+        <source>A layer of the input from «Target» (Layers window) comes in or goes away with the layer's own transition</source>
+        <translation>«Мақсат» кірісінің қабаты («Қабаттар» терезесі) өз ауысуымен пайда болады немесе кетеді</translation>
+    </message>
 </context>
 <context>
     <name>Clips</name>
@@ -5374,6 +5456,360 @@ On air the clip continues from where it stands</source>
     <message>
         <source>Clip · intro</source>
         <translation>Клип · интро</translation>
+    </message>
+</context>
+<context>
+    <name>Layers</name>
+    <message>
+        <source>Drag the layer to move it, corners to resize (Shift: free proportions), sides to stretch, the round handle to rotate (Shift: 15° steps). Wheel: zoom. Arrows: 1 px (Shift: 10). Alt: no snapping.</source>
+        <translation>Қабатты жылжыту үшін сүйреңіз; бұрыштар — өлшем (Shift: еркін пропорция), жақтар — созу, дөңгелек тұтқа — бұру (Shift: 15° қадам). Дөңгелек: масштаб. Көрсеткілер: 1 px (Shift: 10). Alt: жабыспай.</translation>
+    </message>
+    <message>
+        <source>Layer %1 · %2</source>
+        <translation>Қабат %1 · %2</translation>
+    </message>
+    <message>
+        <source>Layers</source>
+        <translation>Қабаттар</translation>
+    </message>
+    <message>
+        <source>Input:</source>
+        <translation>Кіріс:</translation>
+    </message>
+    <message>
+        <source>The input whose layers are edited: its picture with the layers is what goes to Preview, Program, tiles, screens and recordings</source>
+        <translation>Қабаттары өңделетін кіріс: оның қабаттары бар суреті Preview, Program, плиткаларға, экрандарға және жазбаға кетеді</translation>
+    </message>
+    <message>
+        <source>↶ Undo</source>
+        <translation>↶ Болдырмау</translation>
+    </message>
+    <message>
+        <source>↷ Redo</source>
+        <translation>↷ Қайталау</translation>
+    </message>
+    <message>
+        <source>Layer number: 1 lowest, 10 on top</source>
+        <translation>Қабат нөмірі: 1 — ең төменгі, 10 — ең үстінде</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Қосу</translation>
+    </message>
+    <message>
+        <source>The layer is shown (switched with its transition)</source>
+        <translation>Қабат көрсетілген (өз ауысуымен қосылады және сөнеді)</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Кіріс</translation>
+    </message>
+    <message>
+        <source>The input shown in this layer: graphics with transparency (PNG, MOV with alpha, browser, title) or any other input</source>
+        <translation>Осы қабатта көрсетілетін кіріс: мөлдір графика (PNG, альфасы бар MOV, браузер, титр) немесе кез келген басқа кіріс</translation>
+    </message>
+    <message>
+        <source>The layer's sound goes with this input (on air together with it)</source>
+        <translation>Қабат дыбысы осы кіріспен бірге жүреді (эфирде бірге)</translation>
+    </message>
+    <message>
+        <source>Select layer %1 for editing</source>
+        <translation>%1-қабатты өңдеуге таңдау</translation>
+    </message>
+    <message>
+        <source>Higher (over the next layer)</source>
+        <translation>Жоғары (келесі қабаттың үстіне)</translation>
+    </message>
+    <message>
+        <source>Lower (under the layer below)</source>
+        <translation>Төмен (астыңғы қабаттың астына)</translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation> px</translation>
+    </message>
+    <message>
+        <source>keep proportions</source>
+        <translation>пропорцияны сақтау</translation>
+    </message>
+    <message>
+        <source>How the layer comes in and goes away when it is switched on / off (button, hot key, trigger)</source>
+        <translation>Қабат қосылғанда / сөнгенде қалай пайда болып, кетеді (батырма, жылдам перне, триггер)</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>Centre X</source>
+        <translation>Орта X</translation>
+    </message>
+    <message>
+        <source>Centre Y</source>
+        <translation>Орта Y</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>Ені</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Биіктігі</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>Бұру</translation>
+    </message>
+    <message>
+        <source>Crop left</source>
+        <translation>Сол жақтан кесу</translation>
+    </message>
+    <message>
+        <source>Crop top</source>
+        <translation>Жоғарыдан кесу</translation>
+    </message>
+    <message>
+        <source>Crop right</source>
+        <translation>Оң жақтан кесу</translation>
+    </message>
+    <message>
+        <source>Crop bottom</source>
+        <translation>Төменнен кесу</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Мөлдір еместік</translation>
+    </message>
+    <message>
+        <source>Transition</source>
+        <translation>Ауысу</translation>
+    </message>
+    <message>
+        <source>Duration</source>
+        <translation>Ұзақтығы</translation>
+    </message>
+    <message>
+        <source>Full frame</source>
+        <translation>Толық кадр</translation>
+    </message>
+    <message>
+        <source>Position, size, rotation and crop back to the whole frame</source>
+        <translation>Орны, өлшемі, бұрылуы және кесуі — қайтадан толық кадрға</translation>
+    </message>
+    <message>
+        <source>To the centre</source>
+        <translation>Ортаға</translation>
+    </message>
+    <message>
+        <source>Mouse: drag = move, corners = size (Shift: free), sides = stretch, round handle = rotate, wheel = zoom; Alt = no snapping. Commands: layer &lt;input&gt; &lt;1–10&gt; on | off | toggle | set &lt;input&gt; | clear.</source>
+        <translation>Тышқан: сүйреу = жылжыту, бұрыштар = өлшем (Shift: еркін), жақтар = созу, дөңгелек тұтқа = бұру, дөңгелек = масштаб; Alt = жабыспай. Командалар: layer &lt;кіріс&gt; &lt;1–10&gt; on | off | toggle | set &lt;кіріс&gt; | clear.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Жабу</translation>
+    </message>
+    <message>
+        <source>Layers — %1</source>
+        <translation>Қабаттар — %1</translation>
+    </message>
+    <message>
+        <source>— empty —</source>
+        <translation>— бос —</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Layer %1&lt;/b&gt; · %2</source>
+        <translation>&lt;b&gt;Қабат %1&lt;/b&gt; · %2</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Layer %1&lt;/b&gt; · empty — choose an input on the left</source>
+        <translation>&lt;b&gt;Қабат %1&lt;/b&gt; · бос — сол жақтан кірісті таңдаңыз</translation>
+    </message>
+    <message>
+        <source>This input cannot be a layer here: it is this input itself or it already shows this input in its own layers.</source>
+        <translation>Бұл кіріс мұнда қабат бола алмайды: бұл кірістің өзі немесе ол бұл кірісті өз қабаттарында көрсетіп тұр.</translation>
+    </message>
+</context>
+<context>
+    <name>Color</name>
+    <message>
+        <source>Drag the puck toward a colour (Shift: fine), the bar below is the master. Double click: reset.</source>
+        <translation>Нүктені түске қарай сүйреңіз (Shift: дәл), төмендегі жолақ — мастер. Қос шерту: қалпына келтіру.</translation>
+    </message>
+    <message>
+        <source>Click: reset</source>
+        <translation>Шерту: қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>Click on the name: reset</source>
+        <translation>Атауын шерту: қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>Drag a point; double click adds a point; right click removes it. Ends move only up and down.</source>
+        <translation>Нүктені сүйреңіз; қос шерту нүкте қосады; оң шерту өшіреді. Шеткі нүктелер тек жоғары-төмен жылжиды.</translation>
+    </message>
+    <message>
+        <source>Input:</source>
+        <translation>Кіріс:</translation>
+    </message>
+    <message>
+        <source>Before / after</source>
+        <translation>Дейін / кейін</translation>
+    </message>
+    <message>
+        <source>Pressed: the input without the grade (on air too) — compare before and after</source>
+        <translation>Басылған: кіріс түзетусіз (эфирде де) — дейін және кейін салыстыру</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>Everything back to neutral (no grade, no LUT)</source>
+        <translation>Бәрі бейтарапқа (түзетусіз және LUT-сыз)</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Көшіру</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Қою</translation>
+    </message>
+    <message>
+        <source>Copy this grade to paste it on another input</source>
+        <translation>Бұл түзетуді басқа кіріске қою үшін көшіру</translation>
+    </message>
+    <message>
+        <source>Put the copied grade on this input</source>
+        <translation>Көшірілген түзетуді осы кіріске қою</translation>
+    </message>
+    <message>
+        <source>Preset:</source>
+        <translation>Пресет:</translation>
+    </message>
+    <message>
+        <source>Saved grades, for every project; also by command: color &lt;input&gt; preset &lt;name&gt;</source>
+        <translation>Сақталған түзетулер, барлық жобаларға; командамен де: color &lt;кіріс&gt; preset &lt;атауы&gt;</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Қолдану</translation>
+    </message>
+    <message>
+        <source>Save as…</source>
+        <translation>Басқаша сақтау…</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Өшіру</translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation>Экспозиция</translation>
+    </message>
+    <message>
+        <source>Stops, in linear light</source>
+        <translation>Сатылар (стоптар), сызықтық жарықта</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>Температура</translation>
+    </message>
+    <message>
+        <source>White balance: + warmer, − cooler (linear light, brightness kept)</source>
+        <translation>Ақ теңгерімі: + жылырақ, − суығырақ (сызықтық жарық, жарықтық сақталады)</translation>
+    </message>
+    <message>
+        <source>Tint</source>
+        <translation>Реңк</translation>
+    </message>
+    <message>
+        <source>White balance: + magenta, − green</source>
+        <translation>Ақ теңгерімі: + күлгін, − жасыл</translation>
+    </message>
+    <message>
+        <source>Contrast</source>
+        <translation>Контраст</translation>
+    </message>
+    <message>
+        <source>Pivot</source>
+        <translation>Тірек нүкте</translation>
+    </message>
+    <message>
+        <source>The level contrast turns around (video gamma)</source>
+        <translation>Контраст айналатын деңгей (видеогамма)</translation>
+    </message>
+    <message>
+        <source>Saturation</source>
+        <translation>Қанықтық</translation>
+    </message>
+    <message>
+        <source>Hue</source>
+        <translation>Түс реңі</translation>
+    </message>
+    <message>
+        <source>Hue rotation, degrees</source>
+        <translation>Түс реңін бұру, градус</translation>
+    </message>
+    <message>
+        <source>LUT (.cube)…</source>
+        <translation>LUT (.cube)…</translation>
+    </message>
+    <message>
+        <source>A 1D or 3D LUT in the .cube format (Resolve, Adobe); applied after the grade, in video gamma</source>
+        <translation>1D немесе 3D LUT .cube пішімінде (Resolve, Adobe); түзетуден кейін, видеогаммада қолданылады</translation>
+    </message>
+    <message>
+        <source>Remove the LUT</source>
+        <translation>LUT-ты алып тастау</translation>
+    </message>
+    <message>
+        <source>LUT intensity</source>
+        <translation>LUT күші</translation>
+    </message>
+    <message>
+        <source>Reset curve</source>
+        <translation>Қисықты қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Curves&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Қисықтар&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Scope of the input after the grade</source>
+        <translation>Түзетуден кейінгі кірістің скоупы</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Жабу</translation>
+    </message>
+    <message>
+        <source>LUT</source>
+        <translation>LUT</translation>
+    </message>
+    <message>
+        <source>LUT (*.cube)</source>
+        <translation>LUT (*.cube)</translation>
+    </message>
+    <message>
+        <source>Save preset</source>
+        <translation>Пресетті сақтау</translation>
+    </message>
+    <message>
+        <source>Preset name:</source>
+        <translation>Пресет атауы:</translation>
+    </message>
+    <message>
+        <source>LUT: %1</source>
+        <translation>LUT: %1</translation>
+    </message>
+    <message>
+        <source>Colour — %1</source>
+        <translation>Түс — %1</translation>
+    </message>
+    <message>
+        <source>no LUT</source>
+        <translation>LUT жоқ</translation>
     </message>
 </context>
 </TS>

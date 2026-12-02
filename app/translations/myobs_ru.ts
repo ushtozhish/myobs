@@ -1220,6 +1220,44 @@ Return feed to the guest: %7</source>
     <message>
         <source>Copy guest link</source>
         <translation>Копировать ссылку гостя</translation>
+        <source>Colour</source>
+        <translation>Цвет</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;layer 1–10&gt; [on|off|toggle|set &lt;input&gt;|clear]</source>
+        <translation>&lt;вход&gt; &lt;слой 1–10&gt; [on|off|toggle|set &lt;вход&gt;|clear]</translation>
+    </message>
+    <message>
+        <source>A layer of the input (an input shown over its picture): on / off / toggle with the layer's transition, set another input into the layer, clear the layer</source>
+        <translation>Слой входа (другой вход поверх его картинки): вкл / выкл / переключить переходом слоя, поставить в слой другой вход, очистить слой</translation>
+    </message>
+    <message>
+        <source>Layer</source>
+        <translation>Слой</translation>
+    </message>
+    <message>
+        <source>layer</source>
+        <translation>слой</translation>
+    </message>
+    <message>
+        <source>input for «set»</source>
+        <translation>вход для «set»</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; preset &lt;name&gt; | bypass [on|off|toggle] | reset</source>
+        <translation>&lt;вход&gt; preset &lt;имя&gt; | bypass [on|off|toggle] | reset</translation>
+    </message>
+    <message>
+        <source>Colour correction of the input: apply a saved preset, bypass (the picture before the grade) on / off, or reset</source>
+        <translation>Цветокоррекция входа: применить сохранённый пресет, байпас (картинка до коррекции) вкл / выкл или сброс</translation>
+    </message>
+    <message>
+        <source>Colour correction</source>
+        <translation>Цветокоррекция</translation>
+    </message>
+    <message>
+        <source>preset name, or on / off / toggle for bypass</source>
+        <translation>имя пресета или on / off / toggle для байпаса</translation>
     </message>
 </context>
 <context>
@@ -1625,6 +1663,10 @@ Return feed to the guest: %7</source>
     <message>
         <source>Web · graphics</source>
         <translation>Web · графика</translation>
+    </message>
+    <message>
+        <source>Warm look</source>
+        <translation>Тёплый образ</translation>
     </message>
 </context>
 <context>
@@ -2281,6 +2323,30 @@ Master stream</source>
     <message>
         <source>Audio: lit green — the input&apos;s sound goes to its buses; off — the input is silent (same as «Audio» in the mixer).</source>
         <translation>Звук: горит зелёным — звук входа идёт в его шины; погашена — вход молчит (то же, что «Звук» в микшере).</translation>
+    </message>
+    <message>
+        <source>Layers</source>
+        <translation>Слои</translation>
+    </message>
+    <message>
+        <source>Layers of the input in Preview: other inputs over its picture (graphics, titles, PNG / MOV with alpha, browser)</source>
+        <translation>Слои входа в Preview: другие входы поверх его картинки (графика, титры, PNG / MOV с альфой, браузер)</translation>
+    </message>
+    <message>
+        <source>Colour correction of the input in Preview: wheels, curves, LUT, scopes</source>
+        <translation>Цветокоррекция входа в Preview: круги, кривые, LUT, скоупы</translation>
+    </message>
+    <message>
+        <source>Layers… (%1)</source>
+        <translation>Слои… (%1)</translation>
+    </message>
+    <message>
+        <source>Layers…</source>
+        <translation>Слои…</translation>
+    </message>
+    <message>
+        <source>Colour… (graded)</source>
+        <translation>Цвет… (есть коррекция)</translation>
     </message>
 </context>
 <context>
@@ -5101,6 +5167,22 @@ Cut point %3 ms, sound %4</source>
         <source>The sound of the input from «Target» goes to the bus (on) or is taken off it (off) — like the M / A / B buttons</source>
         <translation>Звук входа из «Цель» идёт в шину (вкл) или снимается с неё (выкл) — как кнопки M / A / B</translation>
     </message>
+    <message>
+        <source>Layer</source>
+        <translation>Слой</translation>
+    </message>
+    <message>
+        <source>layer %1</source>
+        <translation>слой %1</translation>
+    </message>
+    <message>
+        <source>toggle</source>
+        <translation>переключить</translation>
+    </message>
+    <message>
+        <source>A layer of the input from «Target» (Layers window) comes in or goes away with the layer's own transition</source>
+        <translation>Слой входа из «Цели» (окно «Слои») появляется или уходит своим переходом</translation>
+    </message>
 </context>
 <context>
     <name>Clips</name>
@@ -5374,6 +5456,360 @@ On air the clip continues from where it stands</source>
     <message>
         <source>Clip · intro</source>
         <translation>Клип · интро</translation>
+    </message>
+</context>
+<context>
+    <name>Layers</name>
+    <message>
+        <source>Drag the layer to move it, corners to resize (Shift: free proportions), sides to stretch, the round handle to rotate (Shift: 15° steps). Wheel: zoom. Arrows: 1 px (Shift: 10). Alt: no snapping.</source>
+        <translation>Тяните слой, чтобы двигать; углы — размер (Shift: свободные пропорции), стороны — растянуть, круглая ручка — поворот (Shift: шаг 15°). Колесо: масштаб. Стрелки: 1 px (Shift: 10). Alt: без прилипания.</translation>
+    </message>
+    <message>
+        <source>Layer %1 · %2</source>
+        <translation>Слой %1 · %2</translation>
+    </message>
+    <message>
+        <source>Layers</source>
+        <translation>Слои</translation>
+    </message>
+    <message>
+        <source>Input:</source>
+        <translation>Вход:</translation>
+    </message>
+    <message>
+        <source>The input whose layers are edited: its picture with the layers is what goes to Preview, Program, tiles, screens and recordings</source>
+        <translation>Вход, чьи слои редактируются: его картинка вместе со слоями идёт в Preview, Program, плитки, экраны и запись</translation>
+    </message>
+    <message>
+        <source>↶ Undo</source>
+        <translation>↶ Отменить</translation>
+    </message>
+    <message>
+        <source>↷ Redo</source>
+        <translation>↷ Повторить</translation>
+    </message>
+    <message>
+        <source>Layer number: 1 lowest, 10 on top</source>
+        <translation>Номер слоя: 1 — самый нижний, 10 — сверху</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Вкл</translation>
+    </message>
+    <message>
+        <source>The layer is shown (switched with its transition)</source>
+        <translation>Слой показан (включается и выключается своим переходом)</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Вход</translation>
+    </message>
+    <message>
+        <source>The input shown in this layer: graphics with transparency (PNG, MOV with alpha, browser, title) or any other input</source>
+        <translation>Вход, показанный в этом слое: графика с прозрачностью (PNG, MOV с альфой, браузер, титр) или любой другой вход</translation>
+    </message>
+    <message>
+        <source>The layer's sound goes with this input (on air together with it)</source>
+        <translation>Звук слоя идёт вместе с этим входом (в эфире вместе с ним)</translation>
+    </message>
+    <message>
+        <source>Select layer %1 for editing</source>
+        <translation>Выбрать слой %1 для правки</translation>
+    </message>
+    <message>
+        <source>Higher (over the next layer)</source>
+        <translation>Выше (над следующим слоем)</translation>
+    </message>
+    <message>
+        <source>Lower (under the layer below)</source>
+        <translation>Ниже (под нижний слой)</translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation> px</translation>
+    </message>
+    <message>
+        <source>keep proportions</source>
+        <translation>сохранять пропорции</translation>
+    </message>
+    <message>
+        <source>How the layer comes in and goes away when it is switched on / off (button, hot key, trigger)</source>
+        <translation>Как слой появляется и уходит при включении / выключении (кнопка, горячая клавиша, триггер)</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>Centre X</source>
+        <translation>Центр X</translation>
+    </message>
+    <message>
+        <source>Centre Y</source>
+        <translation>Центр Y</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>Ширина</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Высота</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>Поворот</translation>
+    </message>
+    <message>
+        <source>Crop left</source>
+        <translation>Обрезка слева</translation>
+    </message>
+    <message>
+        <source>Crop top</source>
+        <translation>Обрезка сверху</translation>
+    </message>
+    <message>
+        <source>Crop right</source>
+        <translation>Обрезка справа</translation>
+    </message>
+    <message>
+        <source>Crop bottom</source>
+        <translation>Обрезка снизу</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Непрозрачность</translation>
+    </message>
+    <message>
+        <source>Transition</source>
+        <translation>Переход</translation>
+    </message>
+    <message>
+        <source>Duration</source>
+        <translation>Длительность</translation>
+    </message>
+    <message>
+        <source>Full frame</source>
+        <translation>Весь кадр</translation>
+    </message>
+    <message>
+        <source>Position, size, rotation and crop back to the whole frame</source>
+        <translation>Положение, размер, поворот и обрезка — обратно на весь кадр</translation>
+    </message>
+    <message>
+        <source>To the centre</source>
+        <translation>В центр</translation>
+    </message>
+    <message>
+        <source>Mouse: drag = move, corners = size (Shift: free), sides = stretch, round handle = rotate, wheel = zoom; Alt = no snapping. Commands: layer &lt;input&gt; &lt;1–10&gt; on | off | toggle | set &lt;input&gt; | clear.</source>
+        <translation>Мышь: тянуть = двигать, углы = размер (Shift: свободно), стороны = растянуть, круглая ручка = поворот, колесо = масштаб; Alt = без прилипания. Команды: layer &lt;вход&gt; &lt;1–10&gt; on | off | toggle | set &lt;вход&gt; | clear.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Layers — %1</source>
+        <translation>Слои — %1</translation>
+    </message>
+    <message>
+        <source>— empty —</source>
+        <translation>— пусто —</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Layer %1&lt;/b&gt; · %2</source>
+        <translation>&lt;b&gt;Слой %1&lt;/b&gt; · %2</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Layer %1&lt;/b&gt; · empty — choose an input on the left</source>
+        <translation>&lt;b&gt;Слой %1&lt;/b&gt; · пусто — выберите вход слева</translation>
+    </message>
+    <message>
+        <source>This input cannot be a layer here: it is this input itself or it already shows this input in its own layers.</source>
+        <translation>Этот вход не может быть здесь слоем: это сам вход, или он уже показывает этот вход в своих слоях.</translation>
+    </message>
+</context>
+<context>
+    <name>Color</name>
+    <message>
+        <source>Drag the puck toward a colour (Shift: fine), the bar below is the master. Double click: reset.</source>
+        <translation>Тяните точку к цвету (Shift: точно), полоса ниже — мастер. Двойной щелчок: сброс.</translation>
+    </message>
+    <message>
+        <source>Click: reset</source>
+        <translation>Щелчок: сброс</translation>
+    </message>
+    <message>
+        <source>Click on the name: reset</source>
+        <translation>Щелчок по названию: сброс</translation>
+    </message>
+    <message>
+        <source>Drag a point; double click adds a point; right click removes it. Ends move only up and down.</source>
+        <translation>Тяните точку; двойной щелчок добавляет точку; правый щелчок удаляет. Крайние точки двигаются только вверх и вниз.</translation>
+    </message>
+    <message>
+        <source>Input:</source>
+        <translation>Вход:</translation>
+    </message>
+    <message>
+        <source>Before / after</source>
+        <translation>До / после</translation>
+    </message>
+    <message>
+        <source>Pressed: the input without the grade (on air too) — compare before and after</source>
+        <translation>Нажато: вход без коррекции (и в эфире) — сравнить до и после</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Сброс</translation>
+    </message>
+    <message>
+        <source>Everything back to neutral (no grade, no LUT)</source>
+        <translation>Всё в нейтраль (без коррекции и LUT)</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Вставить</translation>
+    </message>
+    <message>
+        <source>Copy this grade to paste it on another input</source>
+        <translation>Скопировать эту коррекцию, чтобы вставить на другой вход</translation>
+    </message>
+    <message>
+        <source>Put the copied grade on this input</source>
+        <translation>Поставить скопированную коррекцию на этот вход</translation>
+    </message>
+    <message>
+        <source>Preset:</source>
+        <translation>Пресет:</translation>
+    </message>
+    <message>
+        <source>Saved grades, for every project; also by command: color &lt;input&gt; preset &lt;name&gt;</source>
+        <translation>Сохранённые коррекции, для всех проектов; также командой: color &lt;вход&gt; preset &lt;имя&gt;</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <source>Save as…</source>
+        <translation>Сохранить как…</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation>Экспозиция</translation>
+    </message>
+    <message>
+        <source>Stops, in linear light</source>
+        <translation>Ступени (стопы), в линейном свете</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>Температура</translation>
+    </message>
+    <message>
+        <source>White balance: + warmer, − cooler (linear light, brightness kept)</source>
+        <translation>Баланс белого: + теплее, − холоднее (линейный свет, яркость сохраняется)</translation>
+    </message>
+    <message>
+        <source>Tint</source>
+        <translation>Оттенок</translation>
+    </message>
+    <message>
+        <source>White balance: + magenta, − green</source>
+        <translation>Баланс белого: + пурпурный, − зелёный</translation>
+    </message>
+    <message>
+        <source>Contrast</source>
+        <translation>Контраст</translation>
+    </message>
+    <message>
+        <source>Pivot</source>
+        <translation>Опорная точка</translation>
+    </message>
+    <message>
+        <source>The level contrast turns around (video gamma)</source>
+        <translation>Уровень, вокруг которого работает контраст (видеогамма)</translation>
+    </message>
+    <message>
+        <source>Saturation</source>
+        <translation>Насыщенность</translation>
+    </message>
+    <message>
+        <source>Hue</source>
+        <translation>Тон</translation>
+    </message>
+    <message>
+        <source>Hue rotation, degrees</source>
+        <translation>Поворот тона, градусы</translation>
+    </message>
+    <message>
+        <source>LUT (.cube)…</source>
+        <translation>LUT (.cube)…</translation>
+    </message>
+    <message>
+        <source>A 1D or 3D LUT in the .cube format (Resolve, Adobe); applied after the grade, in video gamma</source>
+        <translation>1D или 3D LUT в формате .cube (Resolve, Adobe); применяется после коррекции, в видеогамме</translation>
+    </message>
+    <message>
+        <source>Remove the LUT</source>
+        <translation>Убрать LUT</translation>
+    </message>
+    <message>
+        <source>LUT intensity</source>
+        <translation>Сила LUT</translation>
+    </message>
+    <message>
+        <source>Reset curve</source>
+        <translation>Сбросить кривую</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Curves&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Кривые&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Scope of the input after the grade</source>
+        <translation>Скоуп входа после коррекции</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>LUT</source>
+        <translation>LUT</translation>
+    </message>
+    <message>
+        <source>LUT (*.cube)</source>
+        <translation>LUT (*.cube)</translation>
+    </message>
+    <message>
+        <source>Save preset</source>
+        <translation>Сохранить пресет</translation>
+    </message>
+    <message>
+        <source>Preset name:</source>
+        <translation>Имя пресета:</translation>
+    </message>
+    <message>
+        <source>LUT: %1</source>
+        <translation>LUT: %1</translation>
+    </message>
+    <message>
+        <source>Colour — %1</source>
+        <translation>Цвет — %1</translation>
+    </message>
+    <message>
+        <source>no LUT</source>
+        <translation>без LUT</translation>
     </message>
 </context>
 </TS>

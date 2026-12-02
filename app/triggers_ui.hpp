@@ -13,6 +13,7 @@
 #include "audiowidgets.hpp"
 #include "calls.hpp"
 #include "program.hpp"
+#include "layers.hpp"
 #include "triggers.hpp"
 
 #include <QCheckBox>
@@ -73,6 +74,8 @@ inline QJsonArray ToJson(const std::vector<myobs::Trigger> &triggers, const std:
 			o["guestBus"] = a.guestBus;
 			o["bus"] = a.bus;
 			o["routeOn"] = a.routeOn;
+			o["layer"] = a.layer;
+			o["layerOp"] = (int)a.layerOp;
 			actions.append(o);
 		}
 		arr.append(QJsonObject{{"event", (int)t.event}, {"actions", actions}, {"seconds", t.seconds}});
@@ -113,6 +116,8 @@ inline std::vector<myobs::Trigger> FromJson(const QJsonArray &arr, const std::ve
 			a.guestBus = std::clamp(o["guestBus"].toInt(myobs::kGuestBusKeep), myobs::kGuestBusNone, myobs::kMaxBuses - 1);
 			a.bus = std::clamp(o["bus"].toInt(0), 0, myobs::kMaxBuses - 1);
 			a.routeOn = o["routeOn"].toBool(true);
+			a.layer = std::clamp(o["layer"].toInt(0), 0, myobs::kMaxLayers - 1);
+			a.layerOp = (myobs::TriggerAction::LayerOp)std::clamp(o["layerOp"].toInt(2), 0, 2);
 			if (a.kind == myobs::TriggerAction::Kind::SendToGuest && a.guestVideo == myobs::ReturnVideo::Input && !a.guestInput)
 				a.guestVideo = myobs::ReturnVideo::None; /* the input sent to the guest is gone */
 			trig.actions.push_back(a);
@@ -225,6 +230,7 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 				kind->addItem(TR("Triggers", "Recording"), (int)A::Kind::Record);
 				kind->addItem(TR("Triggers", "Send to the guest"), (int)A::Kind::SendToGuest);
 				kind->addItem(TR("Triggers", "Sound route"), (int)A::Kind::Route);
+				kind->addItem(TR("Triggers", "Layer"), (int)A::Kind::Layer);
 				kind->setCurrentIndex(kind->findData((int)a->kind));
 				auto *target = new QComboBox(host);
 				target->addItem(TR("Triggers", "this input"), -1);
@@ -366,6 +372,22 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 							 [a, channel]() { a->overlayChannel = channel->currentData().toInt(); });
 					QObject::connect(op, &QComboBox::currentIndexChanged, &d,
 							 [a, op]() { a->overlayShow = op->currentData().toBool(); });
+				} else if (a->kind == A::Kind::Layer) {
+					auto *layer = new QComboBox(host);
+					for (int s = 0; s < myobs::kMaxLayers; s++)
+						layer->addItem(TR("Triggers", "layer %1").arg(s + 1), s);
+					layer->setCurrentIndex(std::clamp(a->layer, 0, myobs::kMaxLayers - 1));
+					auto *op = new QComboBox(host);
+					op->addItem(TR("Triggers", "on"), (int)A::LayerOp::On);
+					op->addItem(TR("Triggers", "off"), (int)A::LayerOp::Off);
+					op->addItem(TR("Triggers", "toggle"), (int)A::LayerOp::Toggle);
+					op->setCurrentIndex(std::max(0, op->findData((int)a->layerOp)));
+					op->setToolTip(TR("Triggers", "A layer of the input from «Target» (Layers window) comes in or goes away with the layer's own transition"));
+					grid->addWidget(layer, row, 2);
+					grid->addWidget(op, row, 3);
+					QObject::connect(layer, &QComboBox::currentIndexChanged, &d, [a, layer]() { a->layer = layer->currentData().toInt(); });
+					QObject::connect(op, &QComboBox::currentIndexChanged, &d,
+							 [a, op]() { a->layerOp = (A::LayerOp)op->currentData().toInt(); });
 				} else if (a->kind == A::Kind::Route) {
 					auto *bus = new QComboBox(host);
 					for (int b = 0; b < audioui::BusCount(); b++)

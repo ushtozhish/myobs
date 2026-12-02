@@ -475,12 +475,15 @@ public:
 		/* transitions, the browser input and the new trigger actions: one step after another, each
 		 * waiting for the engine (the CI machine renders in software, far slower than real time) */
 		auto finished = std::make_shared<bool>(false);
-		auto finish = [this, finished]() {
+		auto finish = [this, finished, dir]() {
 			if (*finished)
 				return;
 			*finished = true;
-			DemoChecks();
-			QApplication::quit();
+			/* the layers and colour windows last, then the checks */
+			DemoLayersColor(dir, [this]() {
+				DemoChecks();
+				QApplication::quit();
+			});
 		};
 		QTimer::singleShot(105000, this, finish); /* whatever happens: checks and quit in time */
 		auto idle = [this]() { return !switcher_->Transitioning() && !switcher_->PendingRequests(); };
@@ -806,6 +809,107 @@ public:
 
 	/* checks after the demo show (CI fails on «demo check FAIL»): the project file holds the whole show
 	 * and no stream key; every command of the list has its handler */
+	/* demo of the «Слои» window and the «Цвет» panel: Camera 1 gets the lower third and the logo as
+	 * layers, Camera 2 a warm grade from a preset (by command); screenshots and checks */
+	void DemoLayersColor(const QString &dir, std::function<void()> done)
+	{
+		auto check = [](bool ok, const QString &what) {
+			blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: %s", ok ? "OK" : "FAIL", what.toUtf8().constData());
+		};
+		auto find = [this](const QString &name) {
+			for (int i = 0; i < switcher_->InputCount(); i++)
+				if (QString::fromStdString(switcher_->InputName(i)) == name)
+					return i;
+			return -1;
+		};
+		const int cam1 = find(TR("Demo", "Camera 1")), cam2 = find(TR("Demo", "Camera 2"));
+		const int third = find(TR("Demo", "Lower third · title")), logo = find(TR("Demo", "Logo"));
+		if (cam1 < 0 || cam2 < 0 || third < 0 || logo < 0) {
+			check(false, "layers demo: demo inputs found");
+			done();
+			return;
+		}
+		obs_video_info ovi = {};
+		obs_get_video_info(&ovi);
+		myobs::LayerSpec a;
+		a.input = switcher_->InputSource(third);
+		myobs::LayerSpec b;
+		b.input = switcher_->InputSource(logo);
+		b.scaleX = b.scaleY = 0.8f;
+		b.x = ovi.base_width * 0.80f;
+		b.y = ovi.base_height * 0.58f;
+		b.rotation = -6.0f;
+		b.opacity = 0.9f;
+		const bool set = switcher_->SetLayer(cam1, 0, a) && switcher_->SetLayer(cam1, 1, b);
+		check(set && switcher_->LayerCount(cam1) == 2, "layers: Camera 1 holds the lower third and the logo as layers 1 and 2");
+		myobs::LayerSpec back;
+		back.input = switcher_->InputSource(cam1);
+		check(!switcher_->SetLayer(third, 0, back), "layers: recursion refused (the lower third cannot hold Camera 1)");
+		myobs::Commands().Run("layer", {cam1 + 1, 2, "off"});
+		const bool off = !switcher_->Layer(cam1, 1).visible;
+		myobs::Commands().Run("layer", {cam1 + 1, 2, "on"});
+		check(off && switcher_->Layer(cam1, 1).visible, "layers: command «layer» switches a layer off and on");
+		/* colour: a preset saved, applied to Camera 2 by command */
+		myobs::Grade g;
+		g.lift = {0.10f, -0.18f, 0.01f};
+		g.gamma = {0.04f, 0.10f, 0.05f};
+		g.gain = {-0.05f, 0.12f, 1.08f};
+		g.contrast = 1.15f;
+		g.saturation = 1.2f;
+		g.temperature = 22.0f;
+		g.curves[0] = {{0, 0}, {0.25f, 0.21f}, {0.75f, 0.80f}, {1, 1}};
+		QJsonObject presets = colorui::Presets();
+		presets[TR("Demo", "Warm look")] = QString::fromStdString(myobs::GradeToJson(g));
+		colorui::SavePresets(presets);
+		const bool applied = myobs::Commands().Run("color", {cam2 + 1, "preset", TR("Demo", "Warm look").toStdString()});
+		const myobs::Grade got = myobs::InputGrade(switcher_->InputSource(cam2));
+		check(applied && got.saturation > 1.19f && got.lift.y < -0.17f, "colour: command «color … preset» applies the preset");
+		myobs::Commands().Run("color", {cam2 + 1, "bypass", "on"});
+		const bool bypassed = myobs::InputGrade(switcher_->InputSource(cam2)).bypass;
+		myobs::Commands().Run("color", {cam2 + 1, "bypass", "off"});
+		check(bypassed && !myobs::InputGrade(switcher_->InputSource(cam2)).bypass, "colour: command «color … bypass» on / off");
+		inputs_->SelectTab("0");
+		myobs::Commands().Run("preview", {cam1 + 1});
+		inputs_->OpenLayers(cam1);
+		QTimer::singleShot(2500, this, [this, dir, done, cam1, cam2, check]() {
+			if (QWidget *w = inputs_->LayersWin()) {
+				w->grab().save(dir + "/24_layers.png");
+				blog(LOG_INFO, "demo screenshot 24_layers.png");
+				w->close();
+			}
+			inputs_->OpenColor(cam2);
+			QTimer::singleShot(2500, this, [this, dir, done, cam1, cam2, check]() {
+				auto *panel = static_cast<colorui::ColorPanel *>(inputs_->ColorWin());
+				if (panel) {
+					panel->grab().save(dir + "/25_color.png");
+					blog(LOG_INFO, "demo screenshot 25_color.png");
+					panel->SetScope(2);
+				}
+				QTimer::singleShot(1200, this, [this, dir, done, cam1, cam2, check, panel]() {
+					if (panel) {
+						panel->grab().save(dir + "/25b_color_vectorscope.png");
+						panel->close();
+					}
+					/* the main window: Camera 1 with its layers in Preview, Camera 2 graded on its tile */
+					QApplication::processEvents();
+					RefreshSwitch();
+					auto targets = inputs_->ThumbTargets();
+					const size_t thumbs = targets.size();
+					targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+					demo::Shot(this, targets, true, program_, thumbs).save(dir + "/26_layers_color_main.png");
+					blog(LOG_INFO, "demo screenshot 26_layers_color_main.png");
+					inputs_->SaveState();
+					const QJsonArray list = QJsonDocument::fromJson(proj::Store().value("inputs/list").toByteArray()).array();
+					const bool layers = cam1 < list.size() && list[cam1].toObject()["layers"].toArray().size() == 2;
+					const bool grade = cam2 < list.size() && list[cam2].toObject()["grade"].toObject()["saturation"].toDouble() > 1.19;
+					check(layers, "project: layers of an input");
+					check(grade, "project: colour grade of an input");
+					done();
+				});
+			});
+		});
+	}
+
 	void DemoChecks()
 	{
 		auto check = [](bool ok, const QString &what) {
