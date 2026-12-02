@@ -54,6 +54,8 @@ jobs:
         run: ./ci/smoke-installer.ps1
 
       - name: Demo screenshots
+        # also after a failed test: the shots show the interface (all languages) anyway
+        if: ${{ !cancelled() && hashFiles('runtime/bin/64bit/myobs.exe') != '' }}
         continue-on-error: true
         shell: pwsh
         run: |
