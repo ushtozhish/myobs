@@ -46,7 +46,7 @@ const std::vector<std::string> &DefaultCorePlugins()
 	static const std::vector<std::string> list = {
 		"obs-transitions", "obs-filters", "image-source", "obs-ffmpeg", "obs-outputs", "rtmp-services",
 		"obs-x264",        "obs-nvenc",   "win-wasapi",   "win-dshow",  "decklink",    "text-freetype2",
-		"obs-text",
+		"obs-text",        "obs-browser",
 	};
 	return list;
 }

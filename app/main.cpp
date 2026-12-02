@@ -481,6 +481,10 @@ public:
 				"padding:28px 48px;background:rgba(224,49,43,.92);color:white;border-radius:10px;font-size:64px;"
 				"font-weight:700'>MyOBS · Browser</div><div style='position:absolute;left:6%25;top:10%25;color:%2378c8ff;"
 				"font-size:44px'>HTML / CSS graphics as an input</div></body></html>";
+			if (!obs_source_get_display_name("browser_source")) { /* no modal error box in the demo */
+				blog(LOG_WARNING, "demo browser input: NOT AVAILABLE (obs-browser not loaded)");
+				return;
+			}
 			obs_video_info ovi = {};
 			obs_get_video_info(&ovi);
 			OBSDataAutoRelease s = obs_data_create();
@@ -505,7 +509,8 @@ public:
 					w->close();
 				}
 			});
-			inputs_->OpenProperties(switcher_->InputCount() - 1);
+			if (inputs_->InputType(switcher_->InputCount() - 1) == "browser")
+				inputs_->OpenProperties(switcher_->InputCount() - 1);
 		});
 		/* triggers: «go on air» with MERGE / a stinger and «send to the guest» */
 		QTimer::singleShot(33800, this, [this, dir]() {

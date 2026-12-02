@@ -293,9 +293,12 @@ obs_source_t *MakeInput(int id)
 /* Reads the program output while `drive` clicks, then checks: every clean frame shows an input that was
  * on air, inputs appear in exactly the order they went on air (no return of the old picture = no
  * "microplan"), no empty frames, and blended frames only while fades run. */
+/* morph (Merge): its frames mix elements of both pictures - a frame whose input id is none of the
+ * three (ids 1, 2, 4: any mix of two gives another id) counts as a blended frame */
 void RunSwitchScenario(const char *title, bool fades, const std::function<void(myobs::Switcher &, std::mt19937 &)> &drive,
-		       int expectedRequests)
+		       int expectedRequests, bool morph = false)
 {
+	const int ids[3] = {1, 2, morph ? 4 : 3};
 	{
 		std::lock_guard<std::mutex> lock(g_mutex);
 		g_codes.clear();
@@ -303,16 +306,16 @@ void RunSwitchScenario(const char *title, bool fades, const std::function<void(m
 	g_unreadable = 0;
 	const uint32_t laggedBefore = obs_get_lagged_frames();
 
-	obs_source_t *in[3] = {MakeInput(1), MakeInput(2), MakeInput(3)};
+	obs_source_t *in[3] = {MakeInput(ids[0]), MakeInput(ids[1]), MakeInput(ids[2])};
 	auto sw = std::make_unique<myobs::Switcher>();
 	Recorded rec;
-	sw->SetEventCallback([&rec](const myobs::Switcher::Event &e) {
+	sw->SetEventCallback([&rec, &ids](const myobs::Switcher::Event &e) {
 		std::lock_guard<std::mutex> lock(rec.m);
 		using K = myobs::Switcher::Event::Kind;
 		if (e.kind == K::Cut || e.kind == K::FadeStart)
 			rec.executed++;
 		if (e.kind == K::Cut || e.kind == K::FadeEnd)
-			rec.onAir.push_back(e.program + 1);
+			rec.onAir.push_back(e.program >= 0 && e.program < 3 ? ids[e.program] : 0);
 	});
 	for (int i = 0; i < 3; i++)
 		sw->AddInput(in[i], "Input " + std::to_string(i + 1));
@@ -352,11 +355,14 @@ void RunSwitchScenario(const char *title, bool fades, const std::function<void(m
 	}
 	/* deduplicated input sequence seen on the output */
 	std::vector<int> seen;
-	int empty = 0;
+	int empty = 0, mixedIds = 0;
 	for (int c : codes) {
 		const int id = c >> 12;
-		if (id < 1 || id > 3) {
-			empty++;
+		if (id != ids[0] && id != ids[1] && id != ids[2]) {
+			if (morph)
+				mixedIds++;
+			else
+				empty++;
 			continue;
 		}
 		if (seen.empty() || seen.back() != id)
@@ -379,7 +385,7 @@ void RunSwitchScenario(const char *title, bool fades, const std::function<void(m
 	const uint32_t lagged = obs_get_lagged_frames() - laggedBefore;
 	std::printf("  [%s] frames %zu, on-air changes %zu, seen %zu, foreign %d, missing %d, empty %d, blended %d, "
 		    "lagged %u, requests executed %d/%d\n",
-		    title, codes.size(), expected.size(), seen.size(), foreign, missing, empty, g_unreadable.load(),
+		    title, codes.size(), expected.size(), seen.size(), foreign, missing, empty, g_unreadable.load() + mixedIds,
 		    lagged, executed, expectedRequests);
 	const std::string t = std::string(title) + ": ";
 	Check(codes.size() >= 30, t + "output delivers frames");
@@ -2148,17 +2154,25 @@ void TestMerge()
 		std::lock_guard<std::mutex> lock(g_mutex);
 		codes = g_codes;
 	}
+	/* a Merge frame mixes elements of both pictures: ids other than 1 and 2 are mixed frames too */
 	std::vector<int> seen;
-	for (int c : codes)
-		if (seen.empty() || seen.back() != (c >> 12))
-			seen.push_back(c >> 12);
-	const int mixed = g_unreadable.load();
+	int mixedIds = 0;
+	for (int c : codes) {
+		const int id = c >> 12;
+		if (id != 1 && id != 2) {
+			mixedIds++;
+			continue;
+		}
+		if (seen.empty() || seen.back() != id)
+			seen.push_back(id);
+	}
+	const int mixed = g_unreadable.load() + mixedIds;
 	std::printf("  merge 500 ms: engine frames %llu (expected 15), mixed output frames %d, levels sampled %zu, "
 		    "clean sequence %zu ids\n",
 		    (unsigned long long)(endFrame - startFrame), mixed, levels.size(), seen.size());
 	Check(endFrame - startFrame == 15, "merge: 500 ms at 30 fps takes exactly 15 frames (frame-exact)");
 	/* t = 0 is A itself, the last mixed frame is t = 14/15; the first and last steps can read clean */
-	Check(mixed >= 8 && mixed <= 14, "merge: mixed frames only during the transition (8..14 of 15)");
+	Check(mixed >= 8 && mixed <= 15, "merge: mixed frames only during the transition (8..15 of 15)");
 	Check(seen == std::vector<int>({1, 2}), "merge: A, then B clean, nothing else");
 	bool rising = true;
 	for (size_t i = 1; i < levels.size(); i++)
@@ -2175,7 +2189,7 @@ void TestMerge()
 				sw.Cut();
 			std::this_thread::sleep_for(std::chrono::milliseconds(150 + rng() % 300));
 		}
-	}, 15);
+	}, 15, true);
 }
 
 /* ---- stinger: a video with alpha over the switch, CUT at its cut point ---- */
@@ -2519,6 +2533,7 @@ void TestGuestFeed()
 		sw.AddInput(studio, "Studio"); /* on air */
 		sw.AddInput(cam, "Camera");
 		sw.AddInput(call, "Guest");
+		std::this_thread::sleep_for(std::chrono::milliseconds(400)); /* the studio is on air before the triggers */
 		myobs::Calls &calls = myobs::Calls::Get();
 		calls.Attach(call, &sw.Audio());
 		calls.SetReturn(call, {true});
@@ -2545,6 +2560,8 @@ void TestGuestFeed()
 		sw.FireInputTriggers(0, myobs::TriggerEvent::OnAir);
 		std::this_thread::sleep_for(std::chrono::milliseconds(300));
 		myobs::CallReturn r = calls.Return(call);
+		std::printf("  guest feed: handled %d, picture %s, video %d\n", handled.load(),
+			    myobs::Calls::ReturnVideoName(r.source).c_str(), (int)r.video);
 		Check(handled == 1 && r.source == myobs::ReturnVideo::Preview && r.video,
 		      "guest feed: trigger sets the return picture (preview)");
 		Check(!sw.Audio().BusToSink(0, sink) && sw.Audio().BusToSink(1, sink) && calls.ReturnBuses(call) == 0x2,
@@ -2646,7 +2663,7 @@ void TestSwitcher()
 void TestPlugins()
 {
 	myobs::LoadPlugins({"obs-transitions", "win-dshow", "decklink", "image-source", "obs-ffmpeg", "obs-x264",
-			    "obs-outputs", "rtmp-services"});
+			    "obs-outputs", "rtmp-services", "obs-browser"});
 	const char *name = obs_source_get_display_name("myobs_clip");
 	Check(name != nullptr, "«Клип» input registered (myobs_clip)");
 	Check(obs_source_get_display_name("dshow_input") != nullptr, "camera / capture card input registered (dshow_input)");

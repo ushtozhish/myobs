@@ -661,9 +661,8 @@ void Calls::StopReturn(Call &c)
 void Calls::Update()
 {
 	for (obs_source_t *call : List()) {
-		CallReturn r = Return(call);
-		/* sound to the guest, or a picture of its own (the trigger «что отправить гостю») */
-		const bool want = ReturnBuses(call) != 0 || (r.video && r.source != ReturnVideo::None);
+		/* the return runs while a bus goes to the call (its picture, if any, comes with it) */
+		const bool want = ReturnBuses(call) != 0;
 		Call *c = nullptr;
 		bool running = false, wanted = false;
 		{
