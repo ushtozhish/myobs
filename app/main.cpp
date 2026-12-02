@@ -956,21 +956,21 @@ public:
 		inputs_->OpenLayers(cam1);
 		QTimer::singleShot(2500, this, [this, dir, done, cam1, cam2, check]() {
 			if (QWidget *w = inputs_->LayersWin()) {
-				w->grab().save(dir + "/24_layers.png");
-				blog(LOG_INFO, "demo screenshot 24_layers.png");
+				w->grab().save(dir + "/30_layers.png");
+				blog(LOG_INFO, "demo screenshot 30_layers.png");
 				w->close();
 			}
 			inputs_->OpenColor(cam2);
 			QTimer::singleShot(2500, this, [this, dir, done, cam1, cam2, check]() {
 				auto *panel = static_cast<colorui::ColorPanel *>(inputs_->ColorWin());
 				if (panel) {
-					panel->grab().save(dir + "/25_color.png");
-					blog(LOG_INFO, "demo screenshot 25_color.png");
+					panel->grab().save(dir + "/31_color.png");
+					blog(LOG_INFO, "demo screenshot 31_color.png");
 					panel->SetScope(2);
 				}
 				QTimer::singleShot(1200, this, [this, dir, done, cam1, cam2, check, panel]() {
 					if (panel) {
-						panel->grab().save(dir + "/25b_color_vectorscope.png");
+						panel->grab().save(dir + "/31b_color_vectorscope.png");
 						panel->close();
 					}
 					/* the main window: Camera 1 with its layers in Preview, Camera 2 graded on its tile */
@@ -979,8 +979,8 @@ public:
 					auto targets = inputs_->ThumbTargets();
 					const size_t thumbs = targets.size();
 					targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
-					demo::Shot(this, targets, true, program_, thumbs).save(dir + "/26_layers_color_main.png");
-					blog(LOG_INFO, "demo screenshot 26_layers_color_main.png");
+					demo::Shot(this, targets, true, program_, thumbs).save(dir + "/32_layers_color_main.png");
+					blog(LOG_INFO, "demo screenshot 32_layers_color_main.png");
 					inputs_->SaveState();
 					const QJsonArray list = QJsonDocument::fromJson(proj::Store().value("inputs/list").toByteArray()).array();
 					const bool layers = cam1 < list.size() && list[cam1].toObject()["layers"].toArray().size() == 2;
