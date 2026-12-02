@@ -665,8 +665,7 @@ public:
 			busScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 			busScroll->setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }");
 			auto *busHost = new QWidget(busScroll);
-			/* the strips take the height of the bus area (only sideways it scrolls) */
-			busHost->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Ignored);
+			busHost_ = busHost; /* its height = the bus area's (resizeEvent): only sideways it scrolls */
 			busRow_ = new QHBoxLayout(busHost);
 			busRow_->setContentsMargins(4, 4, 4, 4);
 			busRow_->setSpacing(6);
@@ -674,6 +673,7 @@ public:
 			bl->addWidget(busScroll);
 		}
 		busArea_->setFixedHeight(300); /* adapted to the panel height in resizeEvent */
+		busHost_->setFixedHeight(300 - style()->pixelMetric(QStyle::PM_ScrollBarExtent) - 2);
 		root->addWidget(busArea_);
 
 		/* filters */
@@ -798,7 +798,10 @@ protected:
 	{
 		QFrame::resizeEvent(e);
 		/* buses take about a third of a tall panel, never less than a usable fader */
-		busArea_->setFixedHeight(std::clamp(height() * 34 / 100, 230, 320));
+		const int busH = std::clamp(height() * 34 / 100, 250, 340);
+		busArea_->setFixedHeight(busH);
+		if (busHost_)
+			busHost_->setFixedHeight(busH - style()->pixelMetric(QStyle::PM_ScrollBarExtent) - 2);
 		/* after the layout has given the channel area its new size */
 		QTimer::singleShot(0, this, [this]() { Layout(false); });
 	}
@@ -1033,6 +1036,7 @@ private:
 	QString hpShown_;
 	QPushButton *pin_ = nullptr;
 	QFrame *busArea_ = nullptr;
+	QWidget *busHost_ = nullptr;
 	QHBoxLayout *busRow_ = nullptr;
 	QScrollArea *scroll_ = nullptr;
 	QWidget *host_ = nullptr;

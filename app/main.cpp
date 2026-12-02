@@ -412,7 +412,11 @@ public:
 		QTimer::singleShot(9800, this, [this, shot, dir]() {
 			shot("7_mixer.png");
 			mixer_->grab().save(dir + "/8_mixer_panel.png");
-			/* tiles of inputs with sound: «Автомикс» and «Звук» (on: green; one off) */
+			/* tiles of inputs with sound: «Автомикс» and «Звук» (on: green; one off); the tab «Все» has them */
+			QTabBar *tabBar = inputs_->findChild<QTabBar *>("inputTabs");
+			const int tabWas = tabBar ? tabBar->currentIndex() : 0;
+			inputs_->SelectTab("0");
+			QApplication::processEvents();
 			std::vector<InputTile *> sound;
 			for (QFrame *f : inputs_->findChildren<QFrame *>()) /* InputTile has no Q_OBJECT: dynamic_cast */
 				if (auto *t = dynamic_cast<InputTile *>(f); t && t->AudioOn() && sound.size() < 4)
@@ -437,6 +441,7 @@ public:
 				img.save(dir + "/7b_sound_tiles.png");
 				sound.back()->AudioOn()->click();
 			}
+			inputs_->SelectTab(QString::number(tabWas));
 		});
 		QTimer::singleShot(10000, this, [this]() {
 			/* 20 channels: narrow strips in rows */
