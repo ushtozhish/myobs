@@ -388,7 +388,9 @@ public:
 	{
 		title_->setParent(this);
 		frame_->setParent(this);
-		setMinimumSize(240, 160);
+		/* small enough that a 1080p screen at 150 % (720 points high) holds the whole window with the
+		 * mixer pinned: the monitors give way first, the switching buttons never */
+		setMinimumSize(160, 100);
 	}
 
 	/* border + margin of the frame on each side: the picture inside keeps the exact format */

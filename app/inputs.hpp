@@ -841,6 +841,7 @@ public:
 		 * Windows itself, a tile scrolled half out never draws over the buttons below */
 		scroll->viewport()->setAttribute(Qt::WA_NativeWindow);
 		scroll_ = scroll;
+		scroll->setMinimumHeight(60); /* at least a strip of tiles; a short window takes it from here */
 		host_ = new QWidget(scroll);
 		host_->setObjectName("tilesHost");
 		grid_ = new QGridLayout(host_);
