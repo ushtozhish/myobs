@@ -37,6 +37,7 @@ extern "C" {
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -53,6 +54,7 @@ extern "C" {
 #include "switcher.hpp"
 #include "calls.hpp"
 #include "stinger.hpp"
+#include "clipcontrol.hpp"
 
 namespace {
 
@@ -1942,6 +1944,289 @@ void TestClipLoop()
 	}
 }
 
+/* ---- clip play head: in/out points, play modes, seek (the «Клип» input, frame-coded clips) ---- */
+
+/* the frame code of every frame of a recorded clip, in play order (-1: unreadable) */
+std::vector<int> ReadClipCodes(const std::string &path)
+{
+	std::vector<int> codes;
+	AVFormatContext *fmt = nullptr;
+	if (avformat_open_input(&fmt, path.c_str(), nullptr, nullptr) < 0)
+		return codes;
+	avformat_find_stream_info(fmt, nullptr);
+	const int vi = av_find_best_stream(fmt, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+	if (vi < 0) {
+		avformat_close_input(&fmt);
+		return codes;
+	}
+	const AVCodec *codec = avcodec_find_decoder(fmt->streams[vi]->codecpar->codec_id);
+	AVCodecContext *dec = avcodec_alloc_context3(codec);
+	avcodec_parameters_to_context(dec, fmt->streams[vi]->codecpar);
+	avcodec_open2(dec, codec, nullptr);
+	AVPacket *pkt = av_packet_alloc();
+	AVFrame *f = av_frame_alloc();
+	auto take = [&]() {
+		const int y = (int)kH / 18;
+		int code = 0;
+		bool clean = true;
+		for (int b = 0; b < 16; b++) {
+			const uint8_t v = f->data[0][(size_t)y * f->linesize[0] + (2 * b + 1) * (int)kW / 32];
+			if (v > 126)
+				code |= 1 << b;
+			if (v > 60 && v < 190)
+				clean = false;
+		}
+		codes.push_back(clean ? code : -1);
+	};
+	while (av_read_frame(fmt, pkt) >= 0) {
+		if (pkt->stream_index == vi && avcodec_send_packet(dec, pkt) >= 0)
+			while (avcodec_receive_frame(dec, f) >= 0)
+				take();
+		av_packet_unref(pkt);
+	}
+	avcodec_send_packet(dec, nullptr);
+	while (avcodec_receive_frame(dec, f) >= 0)
+		take();
+	av_frame_free(&f);
+	av_packet_free(&pkt);
+	avcodec_free_context(&dec);
+	avformat_close_input(&fmt);
+	return codes;
+}
+
+void TestClipModes()
+{
+	if (!obs_source_get_display_name("myobs_clip"))
+		return;
+	char *dir = os_get_executable_path_ptr("");
+	const std::string path = std::string(dir ? dir : "") + "modes-clip.mkv";
+	bfree(dir);
+	if (!MakeClip(path, 7, 0.2, 3)) {
+		Check(false, "clip modes: test clip recorded");
+		return;
+	}
+	const std::vector<int> fileCodes = ReadClipCodes(path);
+	std::map<int, int> indexOf; /* frame code -> frame number in the file */
+	for (int i = 0; i < (int)fileCodes.size(); i++)
+		if (fileCodes[i] >= 0 && !indexOf.count(fileCodes[i]))
+			indexOf[fileCodes[i]] = i;
+	std::printf("  [clip modes] test clip: %zu frames, %zu distinct codes\n", fileCodes.size(), indexOf.size());
+	Check(fileCodes.size() >= 60 && indexOf.size() + 3 >= fileCodes.size(),
+	      "clip modes: the frame-coded test clip reads back (" + std::to_string(fileCodes.size()) + " frames)");
+	if (fileCodes.size() < 60)
+		return;
+	const int last = (int)fileCodes.size() - 1;
+
+	video_scale_info conv = {};
+	conv.format = VIDEO_FORMAT_I420;
+	conv.width = kW;
+	conv.height = kH;
+	conv.range = VIDEO_RANGE_PARTIAL;
+	conv.colorspace = VIDEO_CS_709;
+	auto wait = [](int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); };
+	/* the clip frames the program showed during ms (other inputs and unreadable frames left out) */
+	auto capture = [&](int ms, const std::function<void()> &act = {}) {
+		{
+			std::lock_guard<std::mutex> lock(g_mutex);
+			g_codes.clear();
+		}
+		if (act)
+			act(); /* e.g. the CUT: its very first frame is captured */
+		wait(ms);
+		std::vector<int> frames;
+		std::lock_guard<std::mutex> lock(g_mutex);
+		for (int c : g_codes) {
+			auto it = indexOf.find(c);
+			if (it != indexOf.end())
+				frames.push_back(it->second);
+		}
+		return frames;
+	};
+	auto show = [](const char *what, const std::vector<int> &f) {
+		std::string s;
+		for (size_t i = 0; i < f.size() && i < 90; i++)
+			s += std::to_string(f[i]) + " ";
+		std::printf("  [clip modes] %s (%zu frames): %s\n", what, f.size(), s.c_str());
+	};
+	auto mode = [](obs_source_t *c, const char *name) {
+		int m = 0;
+		bool loop = false;
+		myobs::clip::ParseMode(name, m, loop);
+		myobs::clip::SetMode(c, m, loop);
+	};
+
+	obs_data_t *s = obs_data_create();
+	obs_data_set_string(s, "file", path.c_str());
+	obs_data_set_int(s, "offair", 0);
+	obs_source_t *clip = obs_source_create_private("myobs_clip", "Modes clip", s);
+	obs_data_release(s);
+	obs_source_t *other = MakeSoundInput(5, 0.0);
+	obs_add_raw_video_callback(&conv, OnFrame, nullptr);
+	g_maxStep = 0.0f;
+	g_stepArmed = false;
+	obs_add_raw_audio_callback(0, nullptr, OnAudioSteps, nullptr);
+	{
+		myobs::Switcher sw;
+		const int a = sw.AddInput(other, "other");
+		const int b = sw.AddInput(clip, "clip");
+		(void)a;
+		wait(1000);
+		myobs::clip::Info info = myobs::clip::Get(clip);
+		Check(info.ok && info.count == (long long)fileCodes.size(),
+		      "clip modes: the clip reports its frames (" + std::to_string(info.count) + "), key frame every " +
+			      std::to_string(info.gop));
+		auto toAir = [&](int input) {
+			sw.SetPreview(input);
+			sw.Cut();
+			for (int i = 0; i < 100 && (sw.PendingRequests() || sw.Transitioning()); i++)
+				wait(10);
+		};
+		auto offAir = [&]() { toAir(a); };
+
+		/* 1. in/out, once: starts on the in point, plays only to the out point, ends there */
+		myobs::clip::SetInOut(clip, 20, 50);
+		mode(clip, "once");
+		myobs::clip::SeekFrame(clip, 20);
+		wait(300);
+		g_stepArmed = true; /* sound steps counted from here on */
+		std::vector<int> f = capture(1800, [&]() { toAir(b); });
+		show("in 20, out 50, once", f);
+		const auto [mn, mx] = f.empty() ? std::pair<int, int>{-1, -1}
+					      : std::pair<int, int>{*std::min_element(f.begin(), f.end()), *std::max_element(f.begin(), f.end())};
+		Check(!f.empty() && f.front() == 20 && mn >= 20 && mx <= 50 && f.back() == 50,
+		      "clip in/out: plays from the in point to the out point only (first " + std::to_string(f.empty() ? -1 : f.front()) +
+			      ", range " + std::to_string(mn) + "-" + std::to_string(mx) + ")");
+		Check(obs_source_media_get_state(clip) == OBS_MEDIA_STATE_ENDED, "clip in/out: the clip ends at the out point");
+
+		/* 2. loop inside in/out */
+		mode(clip, "loop");
+		myobs::clip::SetInOut(clip, 20, 40);
+		obs_source_media_restart(clip);
+		f = capture(2500);
+		show("in 20, out 40, loop", f);
+		int wraps = 0, bad = 0, outside = 0;
+		for (size_t i = 1; i < f.size(); i++) {
+			const int d = f[i] - f[i - 1];
+			if (f[i] < 20 || f[i] > 40)
+				outside++;
+			if (f[i - 1] >= 39 && f[i] <= 21)
+				wraps++;
+			else if (d < 0 || d > 2)
+				bad++;
+		}
+		Check(wraps >= 2 && outside == 0 && bad <= (int)f.size() / 20,
+		      "clip loop in in/out: wraps from the out point to the in point, never outside (wraps " + std::to_string(wraps) +
+			      ", outside " + std::to_string(outside) + ", out of order " + std::to_string(bad) + ")");
+
+		/* 3. ping-pong: ...n-1, n, n, n-1... (the turn frame at most twice), never outside */
+		mode(clip, "pingpong");
+		myobs::clip::SetInOut(clip, 10, 30);
+		obs_source_media_restart(clip);
+		f = capture(3500);
+		show("in 10, out 30, ping-pong", f);
+		int turnsHi = 0, turnsLo = 0, stall = 0, wrong = 0;
+		outside = 0;
+		int dirNow = 0, run = 1;
+		for (size_t i = 1; i < f.size(); i++) {
+			const int d = f[i] - f[i - 1];
+			if (f[i] < 10 || f[i] > 30)
+				outside++;
+			run = d == 0 ? run + 1 : 1;
+			if (run > 2)
+				stall++;
+			if (d == 0)
+				continue;
+			const int nd = d > 0 ? 1 : -1;
+			if (dirNow != 0 && nd != dirNow) {
+				if (f[i - 1] >= 29)
+					turnsHi++;
+				else if (f[i - 1] <= 11)
+					turnsLo++;
+				else
+					wrong++; /* turned in the middle */
+			}
+			if (std::abs(d) > 2)
+				wrong++;
+			dirNow = nd;
+		}
+		Check(turnsHi >= 2 && turnsLo >= 2 && outside == 0 && wrong <= (int)f.size() / 20 && stall <= (int)f.size() / 20,
+		      "clip ping-pong: forward and back between in and out (turns at out " + std::to_string(turnsHi) + ", at in " +
+			      std::to_string(turnsLo) + ", wrong " + std::to_string(wrong) + ", stalls " + std::to_string(stall) + ")");
+
+		/* 4. reverse in a loop over the whole clip (short GOP: decoded GOP by GOP) */
+		myobs::clip::SetInOut(clip, 0, -1);
+		mode(clip, "reverseloop");
+		obs_source_media_restart(clip);
+		const long long late0 = [&]() {
+			calldata_t cd = {};
+			long long n = 0;
+			if (proc_handler_call(obs_source_get_proc_handler(clip), "get_stats", &cd)) {
+				const char *t = calldata_string(&cd, "text");
+				const char *p = t ? std::strstr(t, ", late ") : nullptr;
+				n = p ? std::atoll(p + 7) : 0;
+			}
+			calldata_free(&cd);
+			return n;
+		}();
+		f = capture(4500);
+		show("reverse loop", f);
+		int down = 0, up = 0, rwraps = 0;
+		for (size_t i = 1; i < f.size(); i++) {
+			const int d = f[i] - f[i - 1];
+			if (d < 0 && d >= -2)
+				down++;
+			else if (f[i - 1] <= 1 && f[i] >= last - 1)
+				rwraps++;
+			else if (d > 0)
+				up++;
+		}
+		Check(down >= (int)f.size() * 8 / 10 && up <= (int)f.size() / 20 && rwraps >= 1,
+		      "clip reverse: frames go backwards and wrap from the first frame to the last (back " + std::to_string(down) +
+			      " of " + std::to_string(f.size()) + ", forward " + std::to_string(up) + ", wraps " + std::to_string(rwraps) + ")");
+		calldata_t cd = {};
+		proc_handler_call(obs_source_get_proc_handler(clip), "get_stats", &cd);
+		std::printf("  [clip modes] reverse decoder: %s (late before %lld)\n", calldata_string(&cd, "text"), late0);
+		calldata_free(&cd);
+
+		/* 5. seek off air, then CUT: the program starts on the sought frame (both off-air modes) */
+		for (int offairMode : {0, 1}) {
+			obs_data_t *cur = obs_source_get_settings(clip);
+			obs_data_set_int(cur, "offair", offairMode);
+			obs_source_update(clip, cur);
+			obs_data_release(cur);
+			mode(clip, "once");
+			offAir();
+			wait(300);
+			myobs::clip::SeekFrame(clip, 45);
+			wait(400);
+			const long long cued = myobs::clip::Get(clip).frame;
+			f = capture(500, [&]() { toAir(b); });
+			show(offairMode ? "seek 45 off air (mode «from the start»), CUT" : "seek 45 off air, CUT", f);
+			Check(cued == 45 && !f.empty() && f.front() == 45 && f.size() > 3 && f[3] > 45,
+			      "clip seek: sought frame 45 off air, CUT starts there and plays on (off-air mode " +
+				      std::to_string(offairMode) + ", first " + std::to_string(f.empty() ? -1 : f.front()) + ")");
+		}
+
+		/* 6. the commands' time parsing and timecode */
+		long long fr = -1;
+		Check(myobs::clip::ParseTime("1.5", 30.0, fr) && fr == 45 && myobs::clip::ParseTime("0:01:15", 30.0, fr) && fr == 45 &&
+			      myobs::clip::ParseTime("f12", 30.0, fr) && fr == 12 && !myobs::clip::ParseTime("abc", 30.0, fr) &&
+			      myobs::clip::Timecode(45, 30.0) == "00:01:15",
+		      "clip commands: times as seconds, m:s:frames and f<frame>; timecode mm:ss:ff");
+		offAir();
+		wait(300);
+	}
+	obs_remove_raw_audio_callback(0, OnAudioSteps, nullptr);
+	obs_remove_raw_video_callback(OnFrame, nullptr);
+	g_stepArmed = false;
+	char what[128];
+	std::snprintf(what, sizeof(what), "clip modes: no clicks in ping-pong, reverse, loops and seeks (largest step %.4f, limit 0.05)",
+		      g_maxStep.load());
+	Check(g_maxStep.load() < 0.05f, what);
+	obs_source_release(other);
+	obs_source_release(clip);
+}
+
 void TestRemoveInput()
 {
 	obs_source_t *in[3] = {MakeInput(1), MakeInput(2), MakeInput(3)};
@@ -2701,6 +2986,7 @@ int main()
 		TestInputRecording();
 		TestStreaming();
 		TestClipLoop();
+		TestClipModes();
 		TestClipChaos();
 		TestGuestFeed();
 		TestBrowser();

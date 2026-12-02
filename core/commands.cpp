@@ -71,6 +71,8 @@ const char *const kMs = QT_TRANSLATE_NOOP("Commands", "duration, ms");
 const char *const kSec = QT_TRANSLATE_NOOP("Commands", "over, s");
 const char *const kDb = QT_TRANSLATE_NOOP("Commands", "level, dB");
 const char *const kState = QT_TRANSLATE_NOOP("Commands", "on / off / toggle");
+const char *const kClip = QT_TRANSLATE_NOOP("Commands", "clip input (or preview / program)");
+const char *const kTime = QT_TRANSLATE_NOOP("Commands", "time: s, m:s, m:s:frames or f<frame>");
 } // namespace
 
 const std::vector<CommandCategory> &CommandCategories()
@@ -151,6 +153,30 @@ const std::vector<CommandDef> &CommandCatalog()
 		{"pfl/off", "", QT_TRANSLATE_NOOP("Commands", "Turn PFL off on all inputs"), "pfl/off", "sound", QT_TRANSLATE_NOOP("Commands", "PFL off everywhere"), {}},
 		{"mixer", "[1|0]", QT_TRANSLATE_NOOP("Commands", "Show / hide the mixer panel"), "mixer 1", "sound", QT_TRANSLATE_NOOP("Commands", "Mixer panel"), {P(kState, T::OnOff, true)}},
 		{"multiview", "[1|0]", QT_TRANSLATE_NOOP("Commands", "Show / hide the multiview window"), "multiview 1", "screens", QT_TRANSLATE_NOOP("Commands", "Multiview window"), {P(kState, T::OnOff, true)}},
+		/* clips (the «Клип» input; the input may also be «preview» or «program»: the clip there) */
+		{"clip/play", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Clip: play (off air it is cued and plays on air, unless it keeps playing off air)"),
+		 "clip/play preview", "clips", QT_TRANSLATE_NOOP("Commands", "Clip: play"), {P(kClip, T::Input)}},
+		{"clip/pause", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Clip: pause"), "clip/pause program", "clips",
+		 QT_TRANSLATE_NOOP("Commands", "Clip: pause"), {P(kClip, T::Input)}},
+		{"clip/toggle", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Clip: play / pause"), "clip/toggle 3", "clips",
+		 QT_TRANSLATE_NOOP("Commands", "Clip: play / pause"), {P(kClip, T::Input)}},
+		{"clip/restart", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Clip: from the start (the in point; reverse — the out point)"), "clip/restart 3",
+		 "clips", QT_TRANSLATE_NOOP("Commands", "Clip: restart"), {P(kClip, T::Input)}},
+		{"clip/seek", QT_TRANSLATE_NOOP("Commands", "<input> <time>"),
+		 QT_TRANSLATE_NOOP("Commands", "Clip: go to a time — seconds (12.5), m:s (1:02), m:s:frames (0:12:05) or a frame (f250)"), "clip/seek preview 12.5",
+		 "clips", QT_TRANSLATE_NOOP("Commands", "Clip: go to time"), {P(kClip, T::Input), P(kTime, T::Text)}},
+		{"clip/step", QT_TRANSLATE_NOOP("Commands", "<input> <frames>"), QT_TRANSLATE_NOOP("Commands", "Clip: frames back (-1) or forward (1); the clip pauses"), "clip/step preview 1",
+		 "clips", QT_TRANSLATE_NOOP("Commands", "Clip: step frames"), {P(kClip, T::Input), N(QT_TRANSLATE_NOOP("Commands", "frames"), T::Number, false, -1000, 1000, 1)}},
+		{"clip/in", QT_TRANSLATE_NOOP("Commands", "<input> [set|clear|<time>]"),
+		 QT_TRANSLATE_NOOP("Commands", "Clip in point: at the current frame (set), removed (clear) or at a time"), "clip/in preview set",
+		 "clips", QT_TRANSLATE_NOOP("Commands", "Clip: in point"), {P(kClip, T::Input), C(QT_TRANSLATE_NOOP("Commands", "action"), {"set", "clear"}, true)}},
+		{"clip/out", QT_TRANSLATE_NOOP("Commands", "<input> [set|clear|<time>]"),
+		 QT_TRANSLATE_NOOP("Commands", "Clip out point: at the current frame (set), removed (clear) or at a time"), "clip/out preview set",
+		 "clips", QT_TRANSLATE_NOOP("Commands", "Clip: out point"), {P(kClip, T::Input), C(QT_TRANSLATE_NOOP("Commands", "action"), {"set", "clear"}, true)}},
+		{"clip/mode", QT_TRANSLATE_NOOP("Commands", "<input> once|loop|pingpong|reverse|reverseloop"),
+		 QT_TRANSLATE_NOOP("Commands", "Clip play mode: once, loop, ping-pong (forward and back), reverse once, reverse in a loop"), "clip/mode 3 pingpong",
+		 "clips", QT_TRANSLATE_NOOP("Commands", "Clip: play mode"),
+		 {P(kClip, T::Input), C(QT_TRANSLATE_NOOP("Commands", "mode"), {"once", "loop", "pingpong", "reverse", "reverseloop"})}},
 		{"trigger", QT_TRANSLATE_NOOP("Commands", "<input> onair|offair|ended"), QT_TRANSLATE_NOOP("Commands", "Run the input triggers: as on going on air / off air / at the end of the video"),
 		 "trigger 4 onair", "triggers", QT_TRANSLATE_NOOP("Commands", "Run triggers"),
 		 {P(kInput, T::Input), C(QT_TRANSLATE_NOOP("Commands", "event"), {"onair", "offair", "ended"})}},

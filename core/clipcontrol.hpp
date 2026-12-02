@@ -1,0 +1,245 @@
+// MyOBS «Клип» input control: play head, in/out points and play modes of a myobs_clip source.
+//
+// The seek bar, the clip commands (category «Клипы») and the tests use these helpers; the clip
+// itself does the work (plugins/myobs-clip: procs get_clip_info, seek_frame, step, scrub and the
+// settings in_frame, out_frame, play_mode, loop - saved with the project as the input's settings).
+#pragma once
+
+#include <obs.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+namespace myobs::clip {
+
+enum Mode { Forward = 0, PingPong = 1, Reverse = 2 };
+
+struct Info {
+	bool ok = false;      // a clip with its file open
+	long long frame = 0;  // frame on screen (file order, from 0)
+	long long count = 0;  // frames in the file
+	double fps = 0.0;
+	long long in = 0;     // in point (first frame played)
+	long long out = -1;   // out point (last frame played), -1 = the end of the file
+	int mode = Forward;
+	bool loop = false;
+	bool playing = false;
+	bool ended = false;
+	bool scrubbing = false;
+	int gop = 0; // frames between key frames
+
+	long long Last() const { return count > 0 ? count - 1 : 0; }
+	long long OutFrame() const { return out < 0 ? Last() : std::min(out, Last()); }
+	long long InFrame() const { return std::min(in, Last()); }
+	bool LongGop() const { return gop > 30; }
+	// what is left to play to the end of the range (seconds); forward/back by the mode
+	double Remaining() const
+	{
+		if (fps <= 0.0)
+			return 0.0;
+		const long long left = mode == Reverse ? frame - InFrame() : OutFrame() - frame;
+		return std::max(0LL, left + 1) / fps;
+	}
+};
+
+inline bool IsClip(obs_source_t *s)
+{
+	const char *id = s ? obs_source_get_unversioned_id(s) : nullptr;
+	return id && std::strcmp(id, "myobs_clip") == 0;
+}
+
+inline Info Get(obs_source_t *s)
+{
+	Info i;
+	if (!IsClip(s))
+		return i;
+	calldata_t cd = {};
+	if (proc_handler_call(obs_source_get_proc_handler(s), "get_clip_info", &cd)) {
+		i.frame = calldata_int(&cd, "frame");
+		i.count = calldata_int(&cd, "count");
+		i.fps = calldata_float(&cd, "fps");
+		i.in = calldata_int(&cd, "in");
+		i.out = calldata_int(&cd, "out");
+		i.mode = (int)calldata_int(&cd, "mode");
+		i.loop = calldata_bool(&cd, "loop");
+		i.playing = calldata_bool(&cd, "playing");
+		i.ended = calldata_bool(&cd, "ended");
+		i.gop = (int)calldata_int(&cd, "gop");
+		i.scrubbing = calldata_bool(&cd, "scrubbing");
+		i.ok = i.fps > 0.0;
+	}
+	calldata_free(&cd);
+	return i;
+}
+
+inline void SeekFrame(obs_source_t *s, long long frame)
+{
+	if (!IsClip(s))
+		return;
+	calldata_t cd = {};
+	calldata_set_int(&cd, "frame", frame);
+	proc_handler_call(obs_source_get_proc_handler(s), "seek_frame", &cd);
+	calldata_free(&cd);
+}
+
+inline void Step(obs_source_t *s, long long frames)
+{
+	if (!IsClip(s))
+		return;
+	calldata_t cd = {};
+	calldata_set_int(&cd, "frames", frames);
+	proc_handler_call(obs_source_get_proc_handler(s), "step", &cd);
+	calldata_free(&cd);
+}
+
+inline void Scrub(obs_source_t *s, bool on)
+{
+	if (!IsClip(s))
+		return;
+	calldata_t cd = {};
+	calldata_set_bool(&cd, "on", on);
+	proc_handler_call(obs_source_get_proc_handler(s), "scrub", &cd);
+	calldata_free(&cd);
+}
+
+// in / out points by frame (-1 clears); the out point is never before the in point
+inline void SetInOut(obs_source_t *s, long long in, long long out)
+{
+	if (!IsClip(s))
+		return;
+	obs_data_t *d = obs_source_get_settings(s);
+	obs_data_set_int(d, "in_frame", std::max(0LL, in));
+	obs_data_set_int(d, "out_frame", out < 0 ? -1 : std::max(out, std::max(0LL, in)));
+	obs_source_update(s, d);
+	obs_data_release(d);
+}
+
+inline void SetIn(obs_source_t *s, long long frame)
+{
+	const Info i = Get(s);
+	long long out = i.out;
+	if (frame >= 0 && out >= 0 && out < frame)
+		out = -1; // an in point after the out point: the out point goes
+	SetInOut(s, frame < 0 ? 0 : frame, out);
+}
+
+inline void SetOut(obs_source_t *s, long long frame)
+{
+	const Info i = Get(s);
+	long long in = i.in;
+	if (frame >= 0 && frame < in)
+		in = 0; // an out point before the in point: the in point goes
+	SetInOut(s, in, frame);
+}
+
+inline void SetMode(obs_source_t *s, int mode, bool loop)
+{
+	if (!IsClip(s))
+		return;
+	obs_data_t *d = obs_source_get_settings(s);
+	obs_data_set_int(d, "play_mode", std::clamp(mode, 0, 2));
+	obs_data_set_bool(d, "loop", loop);
+	obs_source_update(s, d);
+	obs_data_release(d);
+}
+
+// once | loop | pingpong | reverse | reverseloop (also Russian words); false if unknown
+inline bool ParseMode(std::string t, int &mode, bool &loop)
+{
+	for (char &c : t)
+		c = (char)std::tolower((unsigned char)c);
+	t.erase(std::remove_if(t.begin(), t.end(), [](char c) { return c == '-' || c == '_' || c == ' '; }), t.end());
+	if (t == "once" || t == "forward" || t == "одинраз") {
+		mode = Forward;
+		loop = false;
+	} else if (t == "loop" || t == "repeat" || t == "повтор") {
+		mode = Forward;
+		loop = true;
+	} else if (t == "pingpong" || t == "пингпонг") {
+		mode = PingPong;
+		loop = true;
+	} else if (t == "reverse" || t == "реверс") {
+		mode = Reverse;
+		loop = false;
+	} else if (t == "reverseloop" || t == "реверсповтор") {
+		mode = Reverse;
+		loop = true;
+	} else {
+		return false;
+	}
+	return true;
+}
+
+inline const char *ModeName(int mode, bool loop)
+{
+	return mode == PingPong ? "pingpong" : mode == Reverse ? (loop ? "reverseloop" : "reverse") : (loop ? "loop" : "once");
+}
+
+// a time as the operator writes it -> frame: "12.5" (seconds), "1:02" (m:s), "0:01:02:12"
+// (h:m:s:frames), "f250" (a frame number); false if it is not a time
+inline bool ParseTime(const std::string &text, double fps, long long &frame)
+{
+	if (fps <= 0.0 || text.empty())
+		return false;
+	if (text[0] == 'f' || text[0] == 'F') {
+		char *end = nullptr;
+		const long long f = std::strtoll(text.c_str() + 1, &end, 10);
+		if (!end || *end || end == text.c_str() + 1)
+			return false;
+		frame = std::max(0LL, f);
+		return true;
+	}
+	double parts[4] = {};
+	int n = 0;
+	const char *p = text.c_str();
+	while (*p && n < 4) {
+		char *end = nullptr;
+		const double v = std::strtod(p, &end);
+		if (end == p)
+			return false;
+		parts[n++] = v;
+		p = end;
+		if (*p == ':')
+			p++;
+		else if (*p)
+			return false;
+	}
+	if (*p || n == 0)
+		return false;
+	double sec = 0.0;
+	if (n == 1)
+		sec = parts[0];
+	else if (n == 2)
+		sec = parts[0] * 60 + parts[1];
+	else if (n == 3)
+		sec = parts[0] * 60 + parts[1] + parts[2] / fps; // m:s:frames
+	else
+		sec = parts[0] * 3600 + parts[1] * 60 + parts[2] + parts[3] / fps;
+	frame = std::max(0LL, (long long)std::floor(sec * fps + 1e-6));
+	return true;
+}
+
+// frame -> "hh:mm:ss:ff" (hours only when there are any)
+inline std::string Timecode(long long frame, double fps)
+{
+	if (fps <= 0.0)
+		return "--:--:--";
+	const long long r = std::max(1LL, std::llround(fps));
+	frame = std::max(0LL, frame);
+	const long long totalSec = (long long)std::floor(frame / fps + 1e-9);
+	const long long ff = frame - (long long)std::llround(totalSec * fps);
+	const long long h = totalSec / 3600, m = totalSec / 60 % 60, s = totalSec % 60;
+	char buf[48];
+	if (h > 0)
+		std::snprintf(buf, sizeof(buf), "%lld:%02lld:%02lld:%02lld", h, m, s, std::clamp(ff, 0LL, r - 1));
+	else
+		std::snprintf(buf, sizeof(buf), "%02lld:%02lld:%02lld", m, s, std::clamp(ff, 0LL, r - 1));
+	return buf;
+}
+
+} // namespace myobs::clip

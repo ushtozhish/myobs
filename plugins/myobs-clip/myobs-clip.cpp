@@ -25,6 +25,14 @@
  * time advanced by (nothing while still), decoded and resampled to the OBS rate on its
  * own thread from a second handle on the file, so it can never stall the picture.
  * After a jump (start, resume, seek, loop) the sound fades in over 5 ms: no click.
+ *
+ * In / out points ("in_frame", "out_frame") limit what plays: start, loop, end and the
+ * "video ended" trigger are at them. Play modes ("play_mode" + "loop"): forward once / loop,
+ * ping-pong (forward, back, forward... the turn frame twice, as a mirror), reverse once / loop.
+ * Reverse decodes GOP by GOP: from each key frame forward, all frames of the GOP are kept, so
+ * every frame is decoded once (short GOP: cheap; a long GOP costs more, logged and shown).
+ * Reverse sound is the sound played backwards (decoded in 1.5 s chunks ahead), continuous
+ * through the ping-pong turns - no fade, no click.
  */
 
 /* texts shown in the program are English; MyOBS translates them (context "Plugins") */
@@ -64,9 +72,6 @@ OBS_DECLARE_MODULE()
 namespace {
 
 constexpr int kAheadPlaying = 8; /* frames kept ready ahead of a playing clip */
-/* A still clip keeps the same frames ready (decoded once, then the decoder idles), so it
- * starts instantly when it goes on air; about 3 MB per 1080p frame. */
-constexpr int kAheadPaused = kAheadPlaying;
 
 video_format ToObsFormat(int f)
 {
@@ -130,7 +135,12 @@ enum AVPixelFormat PickHwFormat(AVCodecContext *, const enum AVPixelFormat *fmts
 	return fmts[0];
 }
 
-/* Decoded sound of a clip, addressed by sample number at the OBS rate (stereo float). */
+/* Decoded sound of a clip, addressed by sample number at the OBS rate (stereo float).
+ *
+ * Forward play keeps one second ready ahead of the wanted position (decoded in sequence).
+ * Reverse play keeps the second BEFORE it: chunks of 1.5 s are decoded forward from a seek
+ * and put in front of what is there. Each chunk is decoded a little past the old start and
+ * replaces it there (the first frame after a seek is not exact in AAC): the joins are seamless. */
 class AudioTrack {
 public:
 	~AudioTrack() { Close(); }
@@ -162,9 +172,11 @@ public:
 
 	bool Has() const { return has_.load(); }
 
-	void SetWant(int64_t pos)
+	/* the position the clip plays at and its direction (+1 forward, -1 reverse) */
+	void SetWant(int64_t pos, int dir)
 	{
-		if (want_.exchange(pos) != pos)
+		const bool d = dir_.exchange(dir) != dir;
+		if (want_.exchange(pos) != pos || d)
 			cv_.notify_one();
 	}
 
@@ -192,143 +204,259 @@ public:
 	}
 
 private:
+	enum class Job { None, Jump, Append, Prepend };
+
+	/* what the buffer needs for the wanted position. Called under mutex_. */
+	Job Need(int64_t w, int d) const
+	{
+		const int64_t end = start_ + (int64_t)left_.size();
+		const int64_t r = (int64_t)rate_;
+		if (left_.empty() || w > end + r / 4 || w < start_ - r / 4)
+			return Job::Jump;
+		if (d > 0) {
+			if (w < start_)
+				return Job::Jump;
+			if (!eof_ && end < w + r)
+				return Job::Append;
+		} else if (start_ > 0 && w - start_ < r * 6 / 10) {
+			return Job::Prepend;
+		}
+		return Job::None;
+	}
+
+	void SeekTo(int64_t pos)
+	{
+		/* a little earlier: the first frame after a seek is not exact, it falls before pos */
+		const int64_t ts = first_ + av_rescale_q(std::max<int64_t>(0, pos - 2048), AVRational{1, (int)rate_}, tb_);
+		av_seek_frame(fmt_, stream_, ts, AVSEEK_FLAG_BACKWARD);
+		avcodec_flush_buffers(ctx_);
+		swr_close(swr_);
+		swr_init(swr_);
+		eofDec_ = false;
+	}
+
+	/* next decoded piece: its first sample number and the samples; false at the end of the file */
+	bool DecodeFrame(int64_t &pos, std::vector<float> &l, std::vector<float> &r)
+	{
+		for (;;) {
+			int rr = avcodec_receive_frame(ctx_, frame_);
+			if (rr == AVERROR(EAGAIN)) {
+				if (eofDec_)
+					return false;
+				if (av_read_frame(fmt_, pkt_) < 0) {
+					avcodec_send_packet(ctx_, nullptr);
+					eofDec_ = true;
+				} else {
+					if (pkt_->stream_index == stream_)
+						avcodec_send_packet(ctx_, pkt_);
+					av_packet_unref(pkt_);
+				}
+				continue;
+			}
+			if (rr < 0)
+				return false;
+			const int64_t pts = frame_->best_effort_timestamp != AV_NOPTS_VALUE ? frame_->best_effort_timestamp
+											   : frame_->pts;
+			const int outMax = std::max(swr_get_out_samples(swr_, frame_->nb_samples), 1);
+			l.resize((size_t)outMax);
+			r.resize((size_t)outMax);
+			uint8_t *out[2] = {reinterpret_cast<uint8_t *>(l.data()), reinterpret_cast<uint8_t *>(r.data())};
+			const int got = swr_convert(swr_, out, outMax, (const uint8_t *const *)frame_->extended_data,
+						    frame_->nb_samples);
+			av_frame_unref(frame_);
+			if (got <= 0)
+				continue;
+			l.resize((size_t)got);
+			r.resize((size_t)got);
+			pos = pts != AV_NOPTS_VALUE ? (int64_t)std::llround((double)(pts - first_) * av_q2d(tb_) * rate_) : -1;
+			return true;
+		}
+	}
+
+	/* appends a decoded piece to (l, r) that start at `start` (empty: it starts there) */
+	void Join(std::vector<float> &l, std::vector<float> &r, int64_t &start, int64_t pos, const std::vector<float> &pl,
+		  const std::vector<float> &pr)
+	{
+		const int64_t end = start + (int64_t)l.size();
+		if (pos < 0)
+			pos = end;
+		if (std::llabs(pos - end) < (int64_t)rate_ / 50) /* small timestamp wobble: continuous */
+			pos = end;
+		size_t skip = 0;
+		if (l.empty()) {
+			start = pos;
+		} else if (pos < end) {
+			skip = (size_t)std::min<int64_t>(end - pos, (int64_t)pl.size());
+		} else if (pos > end) {
+			const size_t gap = (size_t)std::min<int64_t>(pos - end, (int64_t)rate_);
+			l.insert(l.end(), gap, 0.0f);
+			r.insert(r.end(), gap, 0.0f);
+		}
+		l.insert(l.end(), pl.begin() + (std::ptrdiff_t)skip, pl.end());
+		r.insert(r.end(), pr.begin() + (std::ptrdiff_t)skip, pr.end());
+	}
+
+	/* decodes [from, to) (from a seek) into l/r starting exactly at `from` (zeros where missing) */
+	void DecodeRange(int64_t from, int64_t to, std::vector<float> &l, std::vector<float> &r)
+	{
+		std::vector<float> tl, tr, pl, pr;
+		int64_t ts = 0, pos = 0;
+		SeekTo(from);
+		while (!stop_.load() && (tl.empty() || ts + (int64_t)tl.size() < to)) {
+			if (!DecodeFrame(pos, pl, pr))
+				break;
+			Join(tl, tr, ts, pos, pl, pr);
+		}
+		seqEnd_ = tl.empty() ? -1 : ts + (int64_t)tl.size();
+		l.assign((size_t)std::max<int64_t>(0, to - from), 0.0f);
+		r.assign(l.size(), 0.0f);
+		for (size_t i = 0; i < l.size(); i++) {
+			const int64_t p = from + (int64_t)i - ts;
+			if (p >= 0 && p < (int64_t)tl.size()) {
+				l[i] = tl[(size_t)p];
+				r[i] = tr[(size_t)p];
+			}
+		}
+	}
+
 	void Run()
 	{
-		AVFormatContext *fmt = nullptr;
-		AVCodecContext *ctx = nullptr;
-		SwrContext *swr = nullptr;
-		AVFrame *frame = av_frame_alloc();
-		AVPacket *pkt = av_packet_alloc();
-		int stream = -1;
+		frame_ = av_frame_alloc();
+		pkt_ = av_packet_alloc();
 		const AVCodec *codec = nullptr;
 		AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
-		AVRational tb = {1, 1};
-		int64_t first = 0;
-		bool eof = false;
+		const int64_t R = (int64_t)rate_;
+		std::vector<float> pl, pr;
 
-		if (avformat_open_input(&fmt, path_.c_str(), nullptr, nullptr) < 0 ||
-		    avformat_find_stream_info(fmt, nullptr) < 0)
+		if (avformat_open_input(&fmt_, path_.c_str(), nullptr, nullptr) < 0 ||
+		    avformat_find_stream_info(fmt_, nullptr) < 0)
 			goto done;
-		stream = av_find_best_stream(fmt, AVMEDIA_TYPE_AUDIO, -1, -1, &codec, 0);
-		if (stream < 0 || !codec)
+		stream_ = av_find_best_stream(fmt_, AVMEDIA_TYPE_AUDIO, -1, -1, &codec, 0);
+		if (stream_ < 0 || !codec)
 			goto done; /* a clip without sound */
-		ctx = avcodec_alloc_context3(codec);
-		if (!ctx || avcodec_parameters_to_context(ctx, fmt->streams[stream]->codecpar) < 0 ||
-		    avcodec_open2(ctx, codec, nullptr) < 0)
+		ctx_ = avcodec_alloc_context3(codec);
+		if (!ctx_ || avcodec_parameters_to_context(ctx_, fmt_->streams[stream_]->codecpar) < 0 ||
+		    avcodec_open2(ctx_, codec, nullptr) < 0)
 			goto done;
-		if (swr_alloc_set_opts2(&swr, &stereo, AV_SAMPLE_FMT_FLTP, (int)rate_, &ctx->ch_layout, ctx->sample_fmt,
-					ctx->sample_rate, 0, nullptr) < 0 ||
-		    swr_init(swr) < 0)
+		if (swr_alloc_set_opts2(&swr_, &stereo, AV_SAMPLE_FMT_FLTP, (int)rate_, &ctx_->ch_layout, ctx_->sample_fmt,
+					ctx_->sample_rate, 0, nullptr) < 0 ||
+		    swr_init(swr_) < 0)
 			goto done;
-		tb = fmt->streams[stream]->time_base;
-		first = fmt->streams[stream]->start_time != AV_NOPTS_VALUE ? fmt->streams[stream]->start_time : 0;
+		tb_ = fmt_->streams[stream_]->time_base;
+		first_ = fmt_->streams[stream_]->start_time != AV_NOPTS_VALUE ? fmt_->streams[stream_]->start_time : 0;
 		has_ = true;
-		blog(LOG_INFO, "[MyOBS Clip] sound: %s, %d Hz, %d ch", codec->name, ctx->sample_rate,
-		     ctx->ch_layout.nb_channels);
+		blog(LOG_INFO, "[MyOBS Clip] sound: %s, %d Hz, %d ch", codec->name, ctx_->sample_rate,
+		     ctx_->ch_layout.nb_channels);
 
 		for (;;) {
-			int64_t want;
+			int64_t w;
+			int d;
+			Job job;
+			int64_t from = 0, to = 0;
 			{
 				std::unique_lock<std::mutex> lock(mutex_);
-				const int64_t ahead = (int64_t)rate_; /* keep one second ready */
 				cv_.wait_for(lock, std::chrono::milliseconds(100), [&]() {
-					const int64_t w = want_.load();
-					const int64_t end = start_ + (int64_t)left_.size();
-					return stop_ || w < start_ || w > end + (int64_t)rate_ / 4 || (!eof && end < w + ahead);
+					return stop_.load() || Need(want_.load(), dir_.load()) != Job::None;
 				});
 				if (stop_)
 					break;
-				want = want_.load();
+				w = want_.load();
+				d = dir_.load();
+				job = Need(w, d);
 				const int64_t end = start_ + (int64_t)left_.size();
-				if (want < start_ || want > end + (int64_t)rate_ / 4) {
-					/* Jump: start over at the wanted position. */
+				/* drop what lies well behind the play position */
+				if (job != Job::Jump && !left_.empty()) {
+					if (d > 0) {
+						const int64_t keep = w - R / 2;
+						if (keep > start_) {
+							const size_t drop =
+								(size_t)std::min<int64_t>(keep - start_, (int64_t)left_.size());
+							left_.erase(left_.begin(), left_.begin() + (std::ptrdiff_t)drop);
+							right_.erase(right_.begin(), right_.begin() + (std::ptrdiff_t)drop);
+							start_ += (int64_t)drop;
+						}
+					} else if (end > w + R / 2) {
+						const size_t keepN = (size_t)std::max<int64_t>(0, w + R / 2 - start_);
+						left_.resize(keepN);
+						right_.resize(keepN);
+						eof_ = false;
+						seqEnd_ = -1; /* the sequence decoding continued past the new end */
+					}
+				}
+				if (job == Job::None)
+					continue;
+				if (job == Job::Jump) {
 					left_.clear();
 					right_.clear();
-					start_ = want;
-					lock.unlock();
-					const int64_t ts = first + av_rescale_q(want, AVRational{1, (int)rate_}, tb);
-					av_seek_frame(fmt, stream, ts, AVSEEK_FLAG_BACKWARD);
-					avcodec_flush_buffers(ctx);
-					swr_close(swr);
-					swr_init(swr);
-					eof = false;
-					continue;
-				}
-				if (eof || end >= want + ahead)
-					continue;
-				/* Drop what lies well behind the play position. */
-				const int64_t keep = want - (int64_t)rate_ / 10;
-				if (keep > start_) {
-					const size_t drop = (size_t)std::min<int64_t>(keep - start_, (int64_t)left_.size());
-					left_.erase(left_.begin(), left_.begin() + drop);
-					right_.erase(right_.begin(), right_.begin() + drop);
-					start_ += (int64_t)drop;
-				}
-			}
-
-			/* Decode the next audio frame. */
-			int r = avcodec_receive_frame(ctx, frame);
-			if (r == AVERROR(EAGAIN)) {
-				if (av_read_frame(fmt, pkt) < 0) {
-					avcodec_send_packet(ctx, nullptr);
-					r = avcodec_receive_frame(ctx, frame);
-					if (r < 0) {
-						eof = true;
-						continue;
-					}
+					eof_ = false;
+					from = d > 0 ? w : std::max<int64_t>(0, w - R * 3 / 2);
+					to = d > 0 ? w + R / 2 : w + R / 4;
+					start_ = from;
+				} else if (job == Job::Prepend) {
+					from = std::max<int64_t>(0, start_ - R * 3 / 2);
+					to = std::min<int64_t>(start_ + 4096, end);
 				} else {
-					if (pkt->stream_index == stream)
-						avcodec_send_packet(ctx, pkt);
-					av_packet_unref(pkt);
+					from = end;
+				}
+			}
+
+			if (job == Job::Append) {
+				/* in sequence from the end; after a reverse chunk the decoder is elsewhere: seek */
+				if (seqEnd_ < 0 || std::llabs(seqEnd_ - from) > R / 50) {
+					SeekTo(from);
+					seqEnd_ = from;
+				}
+				int64_t pos = 0;
+				if (!DecodeFrame(pos, pl, pr)) {
+					std::lock_guard<std::mutex> lock(mutex_);
+					eof_ = true;
 					continue;
 				}
-			} else if (r < 0) {
-				eof = true;
+				std::lock_guard<std::mutex> lock(mutex_);
+				if (start_ + (int64_t)left_.size() != from)
+					continue; /* the buffer changed meanwhile */
+				int64_t s = start_;
+				Join(left_, right_, s, pos, pl, pr);
+				seqEnd_ = start_ + (int64_t)left_.size();
 				continue;
 			}
 
-			const int64_t pts = frame->best_effort_timestamp != AV_NOPTS_VALUE ? frame->best_effort_timestamp
-											     : frame->pts;
-			const int outMax = swr_get_out_samples(swr, frame->nb_samples);
-			std::vector<float> l((size_t)std::max(outMax, 1)), rr((size_t)std::max(outMax, 1));
-			uint8_t *out[2] = {reinterpret_cast<uint8_t *>(l.data()), reinterpret_cast<uint8_t *>(rr.data())};
-			const int got = swr_convert(swr, out, outMax, (const uint8_t *const *)frame->extended_data,
-						    frame->nb_samples);
-			av_frame_unref(frame);
-			if (got <= 0)
-				continue;
-
+			std::vector<float> cl, cr;
+			DecodeRange(from, to, cl, cr);
 			std::lock_guard<std::mutex> lock(mutex_);
-			const int64_t end = start_ + (int64_t)left_.size();
-			int64_t pos = pts != AV_NOPTS_VALUE
-					      ? (int64_t)std::llround((double)(pts - first) * av_q2d(tb) * rate_)
-					      : end;
-			/* Small timestamp wobble: keep the sound continuous. */
-			if (std::llabs(pos - end) < (int64_t)rate_ / 50)
-				pos = end;
-			int skip = 0;
-			if (pos < end)
-				skip = (int)std::min<int64_t>(end - pos, got);
-			else if (pos > end && left_.empty())
-				start_ = pos;
-			else if (pos > end) {
-				const size_t gap = (size_t)std::min<int64_t>(pos - end, (int64_t)rate_);
-				left_.insert(left_.end(), gap, 0.0f);
-				right_.insert(right_.end(), gap, 0.0f);
+			if (job == Job::Jump) {
+				if (start_ != from || !left_.empty())
+					continue;
+				left_ = std::move(cl);
+				right_ = std::move(cr);
+				if ((int64_t)left_.size() < to - from)
+					eof_ = true;
+				if (d < 0)
+					seqEnd_ = -1;
+			} else { /* Prepend: [from, start_) in front, [start_, to) replaces the head */
+				const int64_t s = start_;
+				if (to <= s || from >= s || (int64_t)left_.size() < to - s)
+					continue;
+				for (int64_t p = s; p < to; p++) {
+					left_[(size_t)(p - s)] = cl[(size_t)(p - from)];
+					right_[(size_t)(p - s)] = cr[(size_t)(p - from)];
+				}
+				left_.insert(left_.begin(), cl.begin(), cl.begin() + (std::ptrdiff_t)(s - from));
+				right_.insert(right_.begin(), cr.begin(), cr.begin() + (std::ptrdiff_t)(s - from));
+				start_ = from;
+				seqEnd_ = -1;
 			}
-			left_.insert(left_.end(), l.begin() + skip, l.begin() + got);
-			right_.insert(right_.end(), rr.begin() + skip, rr.begin() + got);
 		}
 
 	done:
-		av_packet_free(&pkt);
-		av_frame_free(&frame);
-		if (swr)
-			swr_free(&swr);
-		if (ctx)
-			avcodec_free_context(&ctx);
-		if (fmt)
-			avformat_close_input(&fmt);
+		av_packet_free(&pkt_);
+		av_frame_free(&frame_);
+		if (swr_)
+			swr_free(&swr_);
+		if (ctx_)
+			avcodec_free_context(&ctx_);
+		if (fmt_)
+			avformat_close_input(&fmt_);
 	}
 
 	std::string path_;
@@ -336,11 +464,129 @@ private:
 	std::thread thread_;
 	std::mutex mutex_;
 	std::condition_variable cv_;
-	bool stop_ = false;
+	std::atomic<bool> stop_{false};
 	std::atomic<bool> has_{false};
 	std::atomic<int64_t> want_{0};
+	std::atomic<int> dir_{1};
 	std::vector<float> left_, right_;
 	int64_t start_ = 0; /* sample number of left_[0] */
+	bool eof_ = false;  /* forward: the file has no more sound after the buffer */
+
+	/* decoder thread only */
+	AVFormatContext *fmt_ = nullptr;
+	AVCodecContext *ctx_ = nullptr;
+	SwrContext *swr_ = nullptr;
+	AVFrame *frame_ = nullptr;
+	AVPacket *pkt_ = nullptr;
+	int stream_ = -1;
+	AVRational tb_ = {1, 1};
+	int64_t first_ = 0;
+	bool eofDec_ = false;
+	int64_t seqEnd_ = -1; /* sample the sequential decoder gives next (-1: unknown) */
+};
+
+/* play modes ("play_mode"): forward (once or «Повтор»), ping-pong (forward and back, always
+ * repeating), reverse (once or «Повтор») */
+enum PlayMode { kForward = 0, kPingPong = 1, kReverse = 2 };
+
+/* The play head: position in the file (seconds) and direction. Going forward the frame shown is
+ * the one whose time span holds the position, going back the one whose span ends at it: a
+ * reversed clip is the time mirror of the forward one, picture and sound alike. */
+struct Head {
+	double pos = 0.0;
+	int dir = 1;
+};
+
+/* The range the clip plays in (in/out points), the mode and the rate: how the head moves. */
+struct Course {
+	double fps = 0.0;
+	int64_t a = 0, b = 0; /* first and last frame of the range (in / out), inclusive */
+	int mode = kForward;
+	bool loop = false;
+
+	double Lo() const { return (double)a / fps; }
+	double Hi() const { return (double)(b + 1) / fps; }
+
+	int64_t FrameOf(const Head &h) const
+	{
+		const int64_t i = h.dir > 0 ? (int64_t)std::floor(h.pos * fps + 1e-6)
+					    : (int64_t)std::ceil(h.pos * fps - 1e-6) - 1;
+		return std::clamp(i, a, b);
+	}
+
+	/* the head on frame f, going in direction dir */
+	Head At(int64_t f, int dir) const
+	{
+		Head h;
+		h.dir = dir;
+		f = std::clamp(f, a, b);
+		h.pos = dir > 0 ? (double)f / fps : (double)(f + 1) / fps;
+		return h;
+	}
+
+	int StartDir() const { return mode == kReverse ? -1 : 1; }
+	Head Start() const { return At(mode == kReverse ? b : a, StartDir()); }
+
+	/* back into the range (the in/out points changed); true if it moved */
+	bool Clamp(Head &h) const
+	{
+		if (mode == kForward && h.dir < 0)
+			h = At(FrameOf(h), 1);
+		if (mode == kReverse && h.dir > 0)
+			h = At(FrameOf(h), -1);
+		const double lo = Lo(), hi = Hi();
+		if (h.pos < lo - 1e-9 || h.pos > hi + 1e-9 || (h.dir > 0 && h.pos >= hi - 1e-9) ||
+		    (h.dir < 0 && h.pos <= lo + 1e-9)) {
+			h = At(FrameOf(h), h.dir);
+			return true;
+		}
+		return false;
+	}
+
+	/* Moves the head by s seconds of play. 0: on, 1: jumped (loop), 2: ended (the head stays on
+	 * the last frame in play order). A ping-pong turn is no jump: the sound plays on backwards. */
+	int Step(Head &h, double s) const
+	{
+		const double lo = Lo(), hi = Hi(), len = hi - lo;
+		if (len <= 0.0)
+			return 2;
+		int r = 0;
+		h.pos += h.dir * s;
+		for (int g = 0; g < 16; g++) {
+			if (h.dir > 0 && h.pos >= hi - 1e-9) {
+				if (mode == kPingPong) {
+					h.pos = 2.0 * hi - h.pos;
+					h.dir = -1;
+				} else if (loop) {
+					double k = std::fmod(h.pos - lo, len);
+					if (k >= len - 1e-9)
+						k = 0.0;
+					h.pos = lo + k;
+					r = 1;
+				} else {
+					h = At(b, 1);
+					return 2;
+				}
+			} else if (h.dir < 0 && h.pos <= lo + 1e-9) {
+				if (mode == kPingPong) {
+					h.pos = 2.0 * lo - h.pos;
+					h.dir = 1;
+				} else if (loop) {
+					double k = std::fmod(lo - h.pos, len);
+					if (k >= len - 1e-9)
+						k = 0.0;
+					h.pos = hi - k;
+					r = 1;
+				} else {
+					h = At(a, -1);
+					return 2;
+				}
+			} else {
+				break;
+			}
+		}
+		return r;
+	}
 };
 
 class Clip;
@@ -358,11 +604,30 @@ public:
 		obs_audio_info ai = {};
 		if (obs_get_audio_info(&ai) && ai.samples_per_sec > 0)
 			sampleRate_ = ai.samples_per_sec;
-		proc_handler_add(obs_source_get_proc_handler(source_), "void get_stats(out string text)",
+		proc_handler_t *ph = obs_source_get_proc_handler(source_);
+		proc_handler_add(ph, "void get_stats(out string text)",
 				 [](void *data, calldata_t *cd) {
 					 const std::string text = static_cast<Clip *>(data)->Stats();
 					 calldata_set_string(cd, "text", text.c_str());
 				 },
+				 this);
+		/* the seek bar, the clip commands and the tests read and move the play head here */
+		proc_handler_add(ph,
+				 "void get_clip_info(out int frame, out int count, out float fps, out int in, out int out, "
+				 "out int mode, out bool loop, out bool playing, out bool ended, out int gop, out bool scrubbing)",
+				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->Info(cd); }, this);
+		proc_handler_add(ph, "void seek_frame(in int frame)",
+				 [](void *data, calldata_t *cd) {
+					 static_cast<Clip *>(data)->SeekFrame(calldata_int(cd, "frame"));
+				 },
+				 this);
+		proc_handler_add(ph, "void step(in int frames)",
+				 [](void *data, calldata_t *cd) {
+					 static_cast<Clip *>(data)->StepFrames(calldata_int(cd, "frames"));
+				 },
+				 this);
+		proc_handler_add(ph, "void scrub(in bool on)",
+				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->Scrub(calldata_bool(cd, "on")); },
 				 this);
 		auto *link = new SoundLink{{}, this};
 		obs_data_t *s = obs_data_create();
@@ -373,7 +638,7 @@ public:
 			link_ = link;
 		else
 			delete link;
-		proc_handler_add(obs_source_get_proc_handler(source_), "void get_sound_source(out ptr source)",
+		proc_handler_add(ph, "void get_sound_source(out ptr source)",
 				 [](void *data, calldata_t *cd) {
 					 calldata_set_ptr(cd, "source", static_cast<Clip *>(data)->sound_);
 				 },
@@ -397,20 +662,40 @@ public:
 		const std::string path = obs_data_get_string(settings, "file");
 		const int offair = (int)obs_data_get_int(settings, "offair");
 		const bool loop = obs_data_get_bool(settings, "loop");
+		const int mode = std::clamp((int)obs_data_get_int(settings, "play_mode"), 0, 2);
+		const int64_t in = std::max<int64_t>(0, obs_data_get_int(settings, "in_frame"));
+		const int64_t out = obs_data_get_int(settings, "out_frame");
 		{
 			std::lock_guard<std::mutex> lock(play_);
 			offair_ = offair;
-			/* «Повтор» switched on for a clip that has already ended: it starts again */
-			if (loop && ended_) {
-				ended_ = false;
-				clipTime_ = 0.0;
+			if (mode != mode_ && fps_.load() > 0.0) {
+				/* the same frame stays on screen, the direction follows the mode */
+				const Course c = CourseNow();
+				const int64_t f = c.FrameOf(head_);
+				const int dir = mode == kReverse ? -1 : mode == kForward ? 1 : head_.dir;
+				Course n = c;
+				n.mode = mode;
+				head_ = n.At(f, dir);
 			}
+			mode_ = mode;
 			loop_ = loop;
+			inF_ = in;
+			outF_ = out < 0 ? -1 : std::max(out, in);
+			/* «Повтор» (or ping-pong) switched on for a clip that has already ended: it starts again */
+			if ((loop || mode == kPingPong) && ended_) {
+				ended_ = false;
+				Cue();
+			}
 			Resolve();
 		}
 		if (path != path_) {
 			Close();
 			path_ = path;
+			{
+				std::lock_guard<std::mutex> lock(play_);
+				needStart_ = true;
+				ended_ = false;
+			}
 			Open();
 		}
 	}
@@ -422,13 +707,12 @@ public:
 		std::lock_guard<std::mutex> lock(play_);
 		onAir_ = true;
 		if (offair_ == 1) {
-			/* clip time is already 0 and frame 0 is on screen */
-			clipTime_ = 0.0;
+			/* off air the clip waited on its start - or where the operator moved it (seek bar) */
 			userPaused_ = false;
 			ended_ = false;
 		} else if (ended_) {
 			/* a clip that has ended plays again from the start when it goes on air again */
-			clipTime_ = 0.0;
+			Cue();
 			ended_ = false;
 		}
 		/* on air a clip plays, unless the operator paused it himself */
@@ -440,10 +724,10 @@ public:
 		std::lock_guard<std::mutex> lock(play_);
 		onAir_ = false;
 		if (offair_ == 1) {
-			clipTime_ = 0.0; /* cue: the next ticks put frame 0 on screen */
+			Cue(); /* cue: the next ticks put the first frame on screen */
 			ended_ = false;
 		}
-		Resolve(); /* 0: frozen on the last shown frame; 1: waits on frame 0; 2: plays on */
+		Resolve(); /* 0: frozen on the last shown frame; 1: waits on the first frame; 2: plays on */
 	}
 
 	/* ---- every video frame (graphics thread) ---- */
@@ -451,43 +735,70 @@ public:
 	void Tick(float seconds)
 	{
 		const double fps = fps_.load();
-		const int64_t count = count_.load();
 		if (fps <= 0.0)
 			return;
 
 		int64_t idx;
-		bool playing;
-		double clipNow;
+		bool playing, jumped;
+		Head head;
+		Course c;
+		int req;
+		std::vector<int64_t> window;
 		{
 			std::lock_guard<std::mutex> lock(play_);
-			if (playing_)
-				clipTime_ += seconds;
-			idx = (int64_t)std::floor(clipTime_ * fps + 1e-6);
-			if (count > 0 && idx >= count) {
-				if (loop_) {
-					idx %= count;
-					clipTime_ = std::fmod(clipTime_, (double)count / fps);
-				} else {
-					idx = count - 1;
-					clipTime_ = (double)idx / fps;
-					if (playing_) {
-						playing_ = false;
-						ended_ = true;
-					}
+			c = CourseNow();
+			if (needStart_) {
+				head_ = c.Start();
+				needStart_ = false;
+				jumped_ = true;
+			}
+			if (c.Clamp(head_))
+				jumped_ = true;
+			if (playing_) {
+				const int r = c.Step(head_, seconds);
+				if (r == 1)
+					jumped_ = true;
+				else if (r == 2) {
+					playing_ = false;
+					ended_ = true;
 				}
 			}
-			if (idx < 0)
-				idx = 0;
+			idx = c.FrameOf(head_);
 			playing = playing_;
-			clipNow = clipTime_;
+			head = head_;
+			jumped = jumped_;
+			jumped_ = false;
 		}
-		AudioTick(clipNow, playing);
 
-		/* Both values must be updated every tick (no short-circuit): the decoder sizes its
-		 * read-ahead from "playing". */
-		const bool wantChanged = want_.exchange(idx) != idx;
-		const bool playChanged = playingNow_.exchange(playing) != playing;
-		if (wantChanged || playChanged)
+		/* The frames coming next in play order: the decoder keeps them ready. Backwards it
+		 * decodes a whole GOP from its key frame, so it keeps that many more (no decode twice). */
+		const int gop = gop_.load();
+		const bool back = c.mode != kForward;
+		req = back ? std::clamp(gop + 8, kAheadPlaying, 40) : kAheadPlaying;
+		const int keep = back ? req + std::min(gop, 64) : req;
+		window.reserve((size_t)keep);
+		window.push_back(idx);
+		{
+			Head h = head;
+			for (int k = 1; k < keep; k++) {
+				if (c.Step(h, 1.0 / fps) == 2)
+					break;
+				window.push_back(c.FrameOf(h));
+			}
+		}
+
+		AudioTick(c, head, playing, jumped);
+
+		bool changed;
+		{
+			std::lock_guard<std::mutex> lock(cache_);
+			changed = window != window_ || req != req_;
+			if (changed) {
+				window_ = window;
+				req_ = req;
+			}
+		}
+		if (changed)
 			cv_.notify_one();
 
 		/* A still clip hands its frame over again once a second and whenever it becomes
@@ -512,86 +823,135 @@ public:
 		shownCount_++;
 	}
 
-	/* Sound for this tick: exactly the samples the clip time moved by.
-	 * Never a hard edge: a stop (pause, off air) fades out over one audio tick (21 ms); a jump while playing (loop,
-	 * seek) fades the old place out over one frame - so the sound has no gap - and the new place
-	 * fades in. */
-	void AudioTick(double t, bool playing)
+	/* Sound for this tick: exactly the samples the play head moved over, in its direction (a
+	 * reversed clip plays its sound reversed; a ping-pong turn plays on through the turn - the
+	 * wave is continuous there, no click).
+	 * Never a hard edge: a stop (pause, off air) fades out over one audio tick (21 ms); a jump while
+	 * playing (loop, seek) fades the old place out over one frame - so the sound has no gap - and
+	 * the new place fades in. */
+	void AudioTick(const Course &c, const Head &head, bool playing, bool jumped)
 	{
 		if (!audio_.Has())
 			return;
-		/* the sound runs kLead ahead of the picture: that much waits in the ring and the router */
-		const int64_t target = (int64_t)std::floor(t * sampleRate_) + kLead;
-		audio_.SetWant(target);
-		const int64_t n = target - audioPos_;
+		const double R = (double)sampleRate_;
+		/* the sound runs kLead ahead of the picture (in play order): that much waits in the ring
+		 * and the router */
+		Head ah = head;
+		c.Step(ah, (double)kLead / R);
+		const int64_t target = (int64_t)std::floor(ah.pos * R);
+		const int adir = ah.dir;
+		audio_.SetWant(target, adir);
 		if (!playing) {
 			/* libobs takes a source's sound only in whole ticks of 1024 samples and drops a
 			 * shorter rest: the tail is one tick of fade-out plus one tick of silence, so what
 			 * may be dropped is already silent */
-			if (wasPlaying_)
-				Emit(audioPos_, 2048, -2);
+			if (wasPlaying_) {
+				Gather(audioPos_, audioPos_ + audioDir_ * 2048);
+				Finish(-2);
+			}
 			wasPlaying_ = false;
 			audioPos_ = target;
+			audioDir_ = adir;
 			fadeIn_ = true;
 			return;
 		}
-		if (n <= 0 || n > (int64_t)sampleRate_ / 5) {
+		/* the way from the last sample to the new one: straight, or through a ping-pong turn */
+		const int64_t maxN = (int64_t)sampleRate_ / 5;
+		bool ok;
+		int64_t turn = 0;
+		if (adir == audioDir_) {
+			const int64_t n = (target - audioPos_) * adir;
+			ok = n > 0 && n <= maxN;
+		} else {
+			turn = (int64_t)std::floor((adir < 0 ? c.Hi() : c.Lo()) * R);
+			const int64_t n1 = (turn - audioPos_) * audioDir_, n2 = (target - turn) * adir;
+			ok = c.mode == kPingPong && n1 >= 0 && n2 >= 0 && n1 + n2 > 0 && n1 + n2 <= maxN;
+		}
+		if (jumped || !ok) {
 			if (wasPlaying_) {
 				obs_video_info ovi = {};
 				const int64_t frame = obs_get_video_info(&ovi) && ovi.fps_num
 							      ? (int64_t)sampleRate_ * ovi.fps_den / ovi.fps_num
 							      : sampleRate_ / 50;
-				Emit(audioPos_, frame, -1); /* the old place fades out, no gap */
+				Gather(audioPos_, audioPos_ + audioDir_ * frame);
+				Finish(-1); /* the old place fades out, no gap */
 			}
 			wasPlaying_ = true;
 			audioPos_ = target;
+			audioDir_ = adir;
 			fadeIn_ = true;
 			return;
 		}
-		Emit(audioPos_, n, fadeIn_ ? 1 : 0);
+		if (adir == audioDir_) {
+			Gather(audioPos_, target);
+		} else {
+			Gather(audioPos_, turn);
+			Gather(turn, target);
+		}
+		Finish(fadeIn_ ? 1 : 0);
 		fadeIn_ = false;
 		wasPlaying_ = true;
 		audioPos_ = target;
+		audioDir_ = adir;
 	}
 
-	/* n samples from pos; fade: 0 none, 1 = in over the first 5 ms, -1 = out over all n,
-	 * -2 = out over the first 1024 samples, silence after */
-	void Emit(int64_t pos, int64_t n, int fade)
+	/* adds the samples from `from` to `to` in play order (to < from: backwards, from-1 first) */
+	void Gather(int64_t from, int64_t to)
 	{
+		const int64_t n = std::llabs(to - from);
 		if (n <= 0)
 			return;
-		left_.resize((size_t)n);
-		right_.resize((size_t)n);
-		have_.resize((size_t)n);
-		if (!audio_.Read(pos, (int)n, left_.data(), right_.data(), have_.data()))
-			SmoothGaps((size_t)n);
-		else
-			haveLast_ = true;
-		if (fade > 0) {
-			const int64_t len = std::min<int64_t>(n, sampleRate_ / 200);
-			for (int64_t i = 0; i < len; i++) {
-				const float g = (float)(i + 1) / (float)len;
-				left_[(size_t)i] *= g;
-				right_[(size_t)i] *= g;
+		const size_t off = left_.size();
+		left_.resize(off + (size_t)n);
+		right_.resize(off + (size_t)n);
+		have_.resize(off + (size_t)n);
+		audio_.Read(std::min(from, to), (int)n, left_.data() + off, right_.data() + off, have_.data() + off);
+		if (to < from) {
+			std::reverse(left_.begin() + (std::ptrdiff_t)off, left_.end());
+			std::reverse(right_.begin() + (std::ptrdiff_t)off, right_.end());
+			std::reverse(have_.begin() + (std::ptrdiff_t)off, have_.end());
+		}
+	}
+
+	/* the gathered samples into the ring; fade: 0 none, 1 = in over the first 5 ms, -1 = out over
+	 * all, -2 = out over the first 1024 samples, silence after */
+	void Finish(int fade)
+	{
+		const int64_t n = (int64_t)left_.size();
+		if (n > 0) {
+			if (std::find(have_.begin(), have_.end(), (uint8_t)0) != have_.end())
+				SmoothGaps((size_t)n);
+			else
+				haveLast_ = true;
+			if (fade > 0) {
+				const int64_t len = std::min<int64_t>(n, sampleRate_ / 200);
+				for (int64_t i = 0; i < len; i++) {
+					const float g = (float)(i + 1) / (float)len;
+					left_[(size_t)i] *= g;
+					right_[(size_t)i] *= g;
+				}
+			} else if (fade < 0) {
+				const int64_t len = fade == -2 ? std::min<int64_t>(n, 1024) : n;
+				for (int64_t i = 0; i < n; i++) {
+					const float g = i < len ? 1.0f - (float)(i + 1) / (float)len : 0.0f;
+					left_[(size_t)i] *= g;
+					right_[(size_t)i] *= g;
+				}
 			}
-		} else if (fade < 0) {
-			const int64_t len = fade == -2 ? std::min<int64_t>(n, 1024) : n;
-			for (int64_t i = 0; i < n; i++) {
-				const float g = i < len ? 1.0f - (float)(i + 1) / (float)len : 0.0f;
-				left_[(size_t)i] *= g;
-				right_[(size_t)i] *= g;
+			/* into the ring; the engine's audio thread takes it out tick by tick (AudioRender) */
+			std::lock_guard<std::mutex> lock(ringMutex_);
+			ring_[0].insert(ring_[0].end(), left_.begin(), left_.end());
+			ring_[1].insert(ring_[1].end(), right_.begin(), right_.end());
+			const size_t cap = (size_t)sampleRate_ * 2; /* nobody takes the sound (not in the router) */
+			if (ring_[0].size() > cap) {
+				for (auto &q : ring_)
+					q.erase(q.begin(), q.begin() + (std::ptrdiff_t)(q.size() - cap));
+				ringFadeIn_ = true;
 			}
 		}
-		/* into the ring; the engine's audio thread takes it out tick by tick (AudioRender) */
-		std::lock_guard<std::mutex> lock(ringMutex_);
-		ring_[0].insert(ring_[0].end(), left_.begin(), left_.end());
-		ring_[1].insert(ring_[1].end(), right_.begin(), right_.end());
-		const size_t cap = (size_t)sampleRate_ * 2; /* nobody takes the sound (not in the router) */
-		if (ring_[0].size() > cap) {
-			for (auto &q : ring_)
-				q.erase(q.begin(), q.begin() + (std::ptrdiff_t)(q.size() - cap));
-			ringFadeIn_ = true;
-		}
+		left_.clear();
+		right_.clear();
+		have_.clear();
 	}
 
 	/* Samples the decoder does not have yet (just after a jump, or it fell behind) are silence:
@@ -708,7 +1068,7 @@ public:
 		       (*error_.load() ? std::string(", error: ") + error_.load() : std::string());
 	}
 
-	/* ---- media controls (UI) ---- */
+	/* ---- media controls (UI, commands) ---- */
 
 	/* Off air only the "never stop" mode plays: play, restart and seek on a clip off air cue
 	 * it, and it plays once it is on air (before, it ran off air and could end there). */
@@ -716,7 +1076,7 @@ public:
 	{
 		std::lock_guard<std::mutex> lock(play_);
 		if (!pause && ended_) {
-			clipTime_ = 0.0;
+			Cue();
 			ended_ = false;
 		}
 		userPaused_ = pause;
@@ -726,7 +1086,7 @@ public:
 	void Restart()
 	{
 		std::lock_guard<std::mutex> lock(play_);
-		clipTime_ = 0.0;
+		Cue();
 		userPaused_ = false;
 		ended_ = false;
 		Resolve();
@@ -735,7 +1095,7 @@ public:
 	void Stop()
 	{
 		std::lock_guard<std::mutex> lock(play_);
-		clipTime_ = 0.0;
+		Cue();
 		userPaused_ = true;
 		ended_ = false;
 		Resolve();
@@ -744,16 +1104,85 @@ public:
 	int64_t TimeMs()
 	{
 		std::lock_guard<std::mutex> lock(play_);
-		return (int64_t)(clipTime_ * 1000.0);
+		const double fps = fps_.load();
+		if (fps <= 0.0)
+			return 0;
+		const double t = head_.dir > 0 ? head_.pos : head_.pos - 1.0 / fps;
+		return std::max<int64_t>(0, (int64_t)std::llround(t * 1000.0));
 	}
 
 	void SetTimeMs(int64_t ms)
 	{
 		std::lock_guard<std::mutex> lock(play_);
-		clipTime_ = std::max(0.0, ms / 1000.0);
+		const double fps = fps_.load();
+		if (fps <= 0.0)
+			return;
+		const Course c = CourseNow();
+		const double t = std::max(0.0, ms / 1000.0);
+		const int64_t f = (int64_t)std::floor(t * fps + 1e-6);
+		head_ = c.At(f, c.mode == kReverse ? -1 : c.mode == kForward ? 1 : head_.dir);
+		if (head_.dir > 0 && f >= c.a && f <= c.b)
+			head_.pos = t; /* forward: the exact time inside the frame */
+		needStart_ = false;
+		jumped_ = true;
 		/* rewinding an ended clip cues it again: on air it plays on from there */
 		ended_ = false;
 		Resolve();
+	}
+
+	/* frame-exact seek (seek bar, commands); a clip off air shows the frame and plays from it on air */
+	void SeekFrame(int64_t f)
+	{
+		std::lock_guard<std::mutex> lock(play_);
+		if (fps_.load() <= 0.0)
+			return;
+		const Course c = CourseNow();
+		head_ = c.At(f, c.mode == kReverse ? -1 : c.mode == kForward ? 1 : head_.dir);
+		needStart_ = false;
+		jumped_ = true;
+		ended_ = false;
+		Resolve();
+	}
+
+	/* one frame back / forward in the file (the clip pauses) */
+	void StepFrames(int64_t n)
+	{
+		std::lock_guard<std::mutex> lock(play_);
+		if (fps_.load() <= 0.0)
+			return;
+		const Course c = CourseNow();
+		head_ = c.At(c.FrameOf(head_) + n, head_.dir);
+		needStart_ = false;
+		jumped_ = true;
+		ended_ = false;
+		userPaused_ = true;
+		Resolve();
+	}
+
+	/* while the operator drags the seek bar the clip stands (no sound), then goes on as it was */
+	void Scrub(bool on)
+	{
+		std::lock_guard<std::mutex> lock(play_);
+		scrubbing_ = on;
+		Resolve();
+	}
+
+	void Info(calldata_t *cd)
+	{
+		std::lock_guard<std::mutex> lock(play_);
+		const double fps = fps_.load();
+		const Course c = CourseNow();
+		calldata_set_int(cd, "frame", fps > 0.0 ? (long long)c.FrameOf(head_) : 0);
+		calldata_set_int(cd, "count", (long long)count_.load());
+		calldata_set_float(cd, "fps", fps);
+		calldata_set_int(cd, "in", (long long)inF_);
+		calldata_set_int(cd, "out", (long long)outF_);
+		calldata_set_int(cd, "mode", mode_);
+		calldata_set_bool(cd, "loop", loop_);
+		calldata_set_bool(cd, "playing", playing_);
+		calldata_set_bool(cd, "ended", ended_);
+		calldata_set_int(cd, "gop", gop_.load());
+		calldata_set_bool(cd, "scrubbing", scrubbing_);
 	}
 
 	int64_t DurationMs() const
@@ -763,7 +1192,7 @@ public:
 	}
 
 	/* Whether the clip time runs. Called under play_. */
-	void Resolve() { playing_ = !userPaused_ && !ended_ && (onAir_ || offair_ == 2); }
+	void Resolve() { playing_ = !userPaused_ && !ended_ && !scrubbing_ && (onAir_ || offair_ == 2); }
 
 	obs_media_state State()
 	{
@@ -776,6 +1205,31 @@ public:
 	}
 
 private:
+	/* the range and mode as set now. Called under play_. */
+	Course CourseNow() const
+	{
+		Course c;
+		c.fps = fps_.load();
+		c.mode = mode_;
+		c.loop = loop_;
+		const int64_t count = count_.load();
+		const int64_t last = count > 0 ? count - 1 : (int64_t)1 << 40; /* length not known yet */
+		c.a = std::min(inF_, last);
+		c.b = outF_ < 0 ? last : std::clamp(outF_, c.a, last);
+		return c;
+	}
+
+	/* the head to the start of the play order (in point; reverse: out point). Called under play_. */
+	void Cue()
+	{
+		if (fps_.load() > 0.0) {
+			head_ = CourseNow().Start();
+			jumped_ = true;
+		} else {
+			needStart_ = true;
+		}
+	}
+
 	/* ---- decoder thread ---- */
 
 	void Open()
@@ -801,6 +1255,7 @@ private:
 		for (auto &kv : frames_)
 			av_frame_free(&kv.second);
 		frames_.clear();
+		window_.clear();
 		shown_ = -1;
 		fps_ = 0.0;
 		count_ = 0;
@@ -855,12 +1310,41 @@ private:
 		int64_t count = st->nb_frames;
 		if (count <= 0 && fmt_->duration > 0)
 			count = (int64_t)std::llround(fmt_->duration / (double)AV_TIME_BASE * av_q2d(rate));
+		const int gop = ScanGop();
+		gop_ = gop;
 		count_ = count;
 		fps_ = av_q2d(rate);
-		blog(LOG_INFO, "[MyOBS Clip] '%s': %s, %dx%d, %.3f fps, %lld frames, %s decode", path_.c_str(),
-		     codec->name, ctx_->width, ctx_->height, av_q2d(rate), (long long)count,
-		     hw_ ? "video engine (D3D11VA)" : "CPU");
+		blog(LOG_INFO, "[MyOBS Clip] '%s': %s, %dx%d, %.3f fps, %lld frames, key frame every %d frames%s, %s decode",
+		     path_.c_str(), codec->name, ctx_->width, ctx_->height, av_q2d(rate), (long long)count, gop,
+		     gop > kLongGop ? " (long GOP: reverse play may stutter)" : "", hw_ ? "video engine (D3D11VA)" : "CPU");
 		return true;
+	}
+
+	/* Distance between key frames (packets only, nothing decoded): the reverse play decodes that
+	 * many frames for each GOP. Long GOP (camera files): reverse may stutter, the UI warns. */
+	int ScanGop()
+	{
+		AVPacket *p = av_packet_alloc();
+		int64_t n = 0, lastKey = -1, gop = 0;
+		int keys = 0;
+		while (n < 600 && keys < 4 && av_read_frame(fmt_, p) >= 0) {
+			if (p->stream_index == stream_) {
+				if (p->flags & AV_PKT_FLAG_KEY) {
+					if (lastKey >= 0)
+						gop = std::max(gop, n - lastKey);
+					lastKey = n;
+					keys++;
+				}
+				n++;
+			}
+			av_packet_unref(p);
+		}
+		av_packet_free(&p);
+		if (keys <= 1)
+			gop = n; /* one key frame in all that was read (or the whole file) */
+		av_seek_frame(fmt_, stream_, start_, AVSEEK_FLAG_BACKWARD);
+		avcodec_flush_buffers(ctx_);
+		return (int)std::clamp<int64_t>(gop, 1, 100000);
 	}
 
 	void CloseFile()
@@ -876,12 +1360,31 @@ private:
 			avformat_close_input(&fmt_);
 	}
 
+	int64_t IndexOfTs(int64_t pts) const
+	{
+		return (int64_t)std::llround((double)(pts - start_) * av_q2d(timeBase_) * av_q2d(rate_));
+	}
+
 	int64_t IndexOf(const AVFrame *f) const
 	{
 		int64_t pts = f->best_effort_timestamp != AV_NOPTS_VALUE ? f->best_effort_timestamp : f->pts;
 		if (pts == AV_NOPTS_VALUE)
 			return -1;
-		return (int64_t)std::llround((double)(pts - start_) * av_q2d(timeBase_) * av_q2d(rate_));
+		return IndexOfTs(pts);
+	}
+
+	/* the key frame at or before frame idx by the file's index (-1: the file has no index) */
+	int64_t KeyBefore(int64_t idx) const
+	{
+		AVStream *st = fmt_->streams[stream_];
+		const int64_t ts = start_ + av_rescale_q(std::max<int64_t>(idx, 0), av_inv_q(rate_), timeBase_);
+		const int i = av_index_search_timestamp(st, ts, AVSEEK_FLAG_BACKWARD);
+		if (i < 0)
+			return -1;
+		const AVIndexEntry *e = avformat_index_get_entry(st, i);
+		if (!e || !(e->flags & AVINDEX_KEYFRAME))
+			return -1;
+		return IndexOfTs(e->timestamp);
 	}
 
 	void Seek(int64_t idx)
@@ -895,7 +1398,8 @@ private:
 		draining_ = false;
 	}
 
-	/* Next decoded frame in system memory, or nullptr at the end of the file / on error. */
+	/* Next decoded frame as the decoder gives it (video engine frames stay in video memory until
+	 * the frame is kept), or nullptr at the end of the file / on error. */
 	AVFrame *DecodeNext()
 	{
 		AVFrame *frame = av_frame_alloc();
@@ -904,7 +1408,7 @@ private:
 		for (;;) {
 			const int r = avcodec_receive_frame(ctx_, frame);
 			if (r == 0) {
-				result = ToSystemFrame(frame);
+				result = frame;
 				break;
 			}
 			if (r == AVERROR_EOF) {
@@ -970,19 +1474,12 @@ private:
 		return f;
 	}
 
-	/* First frame of the wanted window that is not decoded yet. Called under cache_. */
+	/* First frame of the requested window (play order) that is not decoded yet. Under cache_. */
 	bool NextMissing(int64_t &target)
 	{
-		const int64_t want = want_.load();
-		const int64_t count = count_.load();
-		const int ahead = playingNow_.load() ? kAheadPlaying : kAheadPaused;
-		for (int k = 0; k < ahead; k++) {
-			int64_t idx = want + k;
-			if (count > 0 && idx >= count) {
-				if (!loop_)
-					break;
-				idx %= count;
-			}
+		const size_t n = std::min(window_.size(), (size_t)std::max(req_, 0));
+		for (size_t k = 0; k < n; k++) {
+			const int64_t idx = window_[k];
 			if (!frames_.count(idx) && !failed_.count(idx)) {
 				target = idx;
 				return true;
@@ -991,20 +1488,10 @@ private:
 		return false;
 	}
 
-	bool InWindow(int64_t idx)
+	/* frames kept: the window (play order) and the one on screen. Under cache_. */
+	bool InWindow(int64_t idx) const
 	{
-		const int64_t want = want_.load();
-		const int64_t count = count_.load();
-		const int ahead = playingNow_.load() ? kAheadPlaying : kAheadPaused;
-		for (int k = 0; k < ahead; k++) {
-			int64_t w = want + k;
-			if (count > 0 && w >= count)
-				w %= count;
-			if (w == idx)
-				return true;
-		}
-		/* Keep the frame on screen until another one replaces it. */
-		return idx == shown_;
+		return idx == shown_ || std::find(window_.begin(), window_.end(), idx) != window_.end();
 	}
 
 	void Evict()
@@ -1043,8 +1530,14 @@ private:
 					continue;
 			}
 
-			/* Sequential decoding unless the target is behind or far ahead (one GOP or more). */
-			if (next < 0 || target < next || target > next + 12) {
+			/* Sequential decoding unless the target is behind, or a key frame lies between here
+			 * and the target (a seek is faster). Without an index: one GOP or more ahead. */
+			bool seek = next < 0 || target < next;
+			if (!seek && target > next + 12) {
+				const int64_t key = KeyBefore(target);
+				seek = key >= 0 ? key > next + 1 : target > next + std::max(12, gop_.load());
+			}
+			if (seek) {
 				if (target != seekFor)
 					backoff = 0;
 				Seek(target - backoff);
@@ -1053,8 +1546,8 @@ private:
 				next = -1;
 			}
 
-			AVFrame *f = DecodeNext();
-			if (!f) {
+			AVFrame *raw = DecodeNext();
+			if (!raw) {
 				if (eof_) {
 					/* End of file: frames past it do not exist; looping wraps via the window. */
 					std::lock_guard<std::mutex> lock(cache_);
@@ -1066,9 +1559,9 @@ private:
 				next = -1;
 				continue;
 			}
-			const int64_t idx = IndexOf(f);
+			const int64_t idx = IndexOf(raw);
 			if (idx < 0) {
-				av_frame_free(&f);
+				av_frame_free(&raw);
 				continue;
 			}
 			next = idx + 1;
@@ -1076,11 +1569,25 @@ private:
 			decoded_++;
 			const bool first = justSought;
 			justSought = false;
+			bool keep;
+			{
+				std::lock_guard<std::mutex> lock(cache_);
+				keep = !frames_.count(idx) && InWindow(idx);
+			}
+			/* only kept frames leave the video engine (going back, most decoded frames are not) */
+			AVFrame *f = nullptr;
+			if (keep) {
+				f = ToSystemFrame(raw);
+				if (f != raw)
+					av_frame_free(&raw);
+			} else {
+				av_frame_free(&raw);
+			}
 			std::lock_guard<std::mutex> lock(cache_);
-			if (!frames_.count(idx) && InWindow(idx)) {
+			if (f && !frames_.count(idx)) {
 				frames_[idx] = f;
 				failed_.erase(idx);
-			} else {
+			} else if (f) {
 				av_frame_free(&f);
 			}
 			/* The decoder went past the wanted frame without producing it. Right after a seek:
@@ -1123,6 +1630,8 @@ private:
 		obs_source_output_video(source_, &out);
 	}
 
+	static constexpr int kLongGop = 30; /* more frames between key frames: reverse may stutter */
+
 	obs_source_t *source_;
 	std::string path_;
 
@@ -1130,6 +1639,7 @@ private:
 	AudioTrack audio_;
 	uint32_t sampleRate_ = 48000;
 	int64_t audioPos_ = 0;
+	int audioDir_ = 1;
 	bool fadeIn_ = true;
 	bool wasPlaying_ = false;
 	std::vector<float> left_, right_;
@@ -1146,25 +1656,32 @@ private:
 
 	/* playback (play_) */
 	std::mutex play_;
-	double clipTime_ = 0.0;
+	Head head_;
+	bool needStart_ = true; /* the head goes to the start once the file is open */
+	bool jumped_ = false;   /* the head jumped (seek, loop, restart): the sound fades over */
 	bool playing_ = false;
 	bool userPaused_ = false;
 	bool ended_ = false;
 	bool onAir_ = false;
+	bool scrubbing_ = false;
 	int offair_ = 0;
-	std::atomic<bool> loop_{false};
+	int mode_ = kForward;
+	bool loop_ = false;
+	int64_t inF_ = 0;  /* in point (first frame played) */
+	int64_t outF_ = -1; /* out point (last frame played), -1: the end of the file */
 
 	/* shared with the decoder (cache_) */
 	std::mutex cache_;
 	std::condition_variable cv_;
 	std::map<int64_t, AVFrame *> frames_;
 	std::set<int64_t> failed_; /* frames that do not exist (past the real end of the file) */
+	std::vector<int64_t> window_; /* frames coming next in play order (kept) */
+	int req_ = 0;                 /* the first req_ of them are decoded ahead */
 	bool stop_ = false;
 	std::thread thread_;
-	std::atomic<int64_t> want_{0};
-	std::atomic<bool> playingNow_{false};
 	std::atomic<double> fps_{0.0};
 	std::atomic<int64_t> count_{0};
+	std::atomic<int> gop_{12};
 	int64_t shown_ = -1;
 	int stillTicks_ = 0;
 	std::atomic<bool> forceOutput_{false};
@@ -1217,6 +1734,9 @@ void Defaults(obs_data_t *settings)
 {
 	obs_data_set_default_int(settings, "offair", 0);
 	obs_data_set_default_bool(settings, "loop", false);
+	obs_data_set_default_int(settings, "play_mode", kForward);
+	obs_data_set_default_int(settings, "in_frame", 0);
+	obs_data_set_default_int(settings, "out_frame", -1);
 }
 
 obs_properties_t *Properties(void *)
@@ -1229,6 +1749,12 @@ obs_properties_t *Properties(void *)
 	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "From the start when going on air"), 1);
 	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "Keep playing"), 2);
 	obs_properties_add_bool(props, "loop", QT_TRANSLATE_NOOP("Plugins", "Loop"));
+	p = obs_properties_add_list(props, "play_mode", QT_TRANSLATE_NOOP("Plugins", "Play"), OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "Forward"), kForward);
+	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "Ping-pong"), kPingPong);
+	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "Reverse"), kReverse);
+	obs_properties_add_int(props, "in_frame", QT_TRANSLATE_NOOP("Plugins", "In point (frame)"), 0, 100000000, 1);
+	obs_properties_add_int(props, "out_frame", QT_TRANSLATE_NOOP("Plugins", "Out point (frame, -1 = end)"), -1, 100000000, 1);
 	return props;
 }
 
