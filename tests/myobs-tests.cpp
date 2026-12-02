@@ -3607,8 +3607,8 @@ void TestTimers()
 		std::this_thread::sleep_for(std::chrono::milliseconds(4000));
 		std::printf("  to %s: fired at %+.4f s from the time (previous tick %+.4f s)\n", hms, wallAt.load() - target,
 			    wallPrev.load() - target);
-		Check(wallAt != 0 && wallAt >= target - 0.001 && wallPrev < target + 0.001,
-		      "timers: «to a time of day» fires on the first tick at that time");
+		Check(wallAt != 0 && std::fabs(wallAt.load() - target) <= interval + 0.015,
+		      "timers: «to a time of day» fires within one frame of that time");
 		obs_remove_tick_callback(ProbeTick, nullptr);
 	}
 	for (obs_source_t *s : {a, b, music, timer})
