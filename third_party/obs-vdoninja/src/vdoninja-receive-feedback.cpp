@@ -169,9 +169,14 @@ void ReceiveFeedbackHandler::incoming(rtc::message_vector &messages, const rtc::
 				impairDropped_++;
 				continue;
 			}
+			// delay varies like on a real path (packets mostly keep their order); 3 % overtake others
 			const int64_t delayUs =
 			    impairment_.jitterMs > 0 ? static_cast<int64_t>(unit(rng_) * impairment_.jitterMs * 1000.0) : 0;
-			delayed_.emplace(nowUs + delayUs, std::move(message));
+			int64_t releaseUs = nowUs + delayUs;
+			if (unit(rng_) >= 0.03)
+				releaseUs = std::max(releaseUs, lastImpairReleaseUs_);
+			lastImpairReleaseUs_ = std::max(lastImpairReleaseUs_, releaseUs);
+			delayed_.emplace(releaseUs, std::move(message));
 		}
 		for (auto it = delayed_.begin(); it != delayed_.end() && it->first <= nowUs;) {
 			arrived.push_back(std::move(it->second));

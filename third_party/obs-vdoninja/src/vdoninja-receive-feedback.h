@@ -79,6 +79,7 @@ private:
 	std::mt19937 rng_;
 	std::multimap<int64_t, rtc::message_ptr> delayed_;
 	uint64_t impairDropped_ = 0;
+	int64_t lastImpairReleaseUs_ = 0;
 };
 
 } // namespace vdoninja
