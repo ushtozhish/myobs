@@ -1331,6 +1331,30 @@ Return feed to the guest: %7</source>
         <source>Screen cursor</source>
         <translation>Экрандағы курсор</translation>
     </message>
+    <message>
+        <source>toggle</source>
+        <translation>ауыстыру</translation>
+    </message>
+    <message>
+        <source>show</source>
+        <translation>көрсету</translation>
+    </message>
+    <message>
+        <source>hide</source>
+        <translation>алып тастау</translation>
+    </message>
+    <message>
+        <source>onair</source>
+        <translation>эфирге</translation>
+    </message>
+    <message>
+        <source>offair</source>
+        <translation>эфирден</translation>
+    </message>
+    <message>
+        <source>ended</source>
+        <translation>бейне аяқталды</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>

@@ -1331,6 +1331,30 @@ Return feed to the guest: %7</source>
         <source>Screen cursor</source>
         <translation>Курсор на экране</translation>
     </message>
+    <message>
+        <source>toggle</source>
+        <translation>переключить</translation>
+    </message>
+    <message>
+        <source>show</source>
+        <translation>показать</translation>
+    </message>
+    <message>
+        <source>hide</source>
+        <translation>убрать</translation>
+    </message>
+    <message>
+        <source>onair</source>
+        <translation>в эфир</translation>
+    </message>
+    <message>
+        <source>offair</source>
+        <translation>из эфира</translation>
+    </message>
+    <message>
+        <source>ended</source>
+        <translation>видео закончилось</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>

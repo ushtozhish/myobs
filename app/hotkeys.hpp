@@ -806,7 +806,10 @@ public:
 		table_->setSelectionBehavior(QAbstractItemView::SelectRows);
 		table_->setSelectionMode(QAbstractItemView::SingleSelection);
 		table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-		table_->setWordWrap(true);
+		/* one line per binding (the whole text in the tooltip) */
+		table_->setWordWrap(false);
+		table_->setTextElideMode(Qt::ElideMiddle);
+		table_->verticalHeader()->setDefaultSectionSize(table_->fontMetrics().height() + 10);
 		table_->setMinimumHeight(260);
 		connect(table_, &QTableWidget::cellDoubleClicked, this, [this](int row, int) { Edit(row); });
 		v->addWidget(table_, 1);
@@ -899,13 +902,14 @@ private:
 			table_->setItem(r, 0, src);
 			table_->setItem(r, 1, k);
 			table_->setItem(r, 2, f);
-			table_->setItem(r, 3, new QTableWidgetItem(params));
+			auto *pi = new QTableWidgetItem(params);
+			pi->setToolTip(params);
+			table_->setItem(r, 3, pi);
 		};
 		for (int r = 0; r < (int)list_.size(); r++)
 			put(r, TR("Hotkeys", "Key"), KeyText(list_[r].key), list_[r].line, QString());
 		for (size_t i = 0; i < ext.size(); i++)
 			put((int)(list_.size() + i), ext[i].source, ext[i].control, ext[i].line, ext[i].extra);
-		table_->resizeRowsToContents();
 	}
 
 	void Apply(const Binding &b, const QKeySequence &replacing)
