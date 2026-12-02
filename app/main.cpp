@@ -1000,10 +1000,9 @@ public:
 		a.input = switcher_->InputSource(third);
 		myobs::LayerSpec b;
 		b.input = switcher_->InputSource(logo);
-		b.scaleX = b.scaleY = 0.8f;
-		b.x = ovi.base_width * 0.80f;
-		b.y = ovi.base_height * 0.58f;
-		b.rotation = -6.0f;
+		b.scaleX = b.scaleY = 0.9f; /* the logo (top right of its picture) a little smaller, still in the frame */
+		b.x = ovi.base_width * 0.47f;
+		b.y = ovi.base_height * 0.55f;
 		b.opacity = 0.9f;
 		const bool set = switcher_->SetLayer(cam1, 0, a) && switcher_->SetLayer(cam1, 1, b);
 		check(set && switcher_->LayerCount(cam1) == 2, "layers: Camera 1 holds the lower third and the logo as layers 1 and 2");

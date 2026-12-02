@@ -523,7 +523,7 @@ public:
 			Row &r = rows_[s];
 			r.pick = new QPushButton(QString::number(s + 1), slotsBox);
 			r.pick->setCheckable(true);
-			r.pick->setMinimumWidth(34);
+			r.pick->setMinimumWidth(r.pick->fontMetrics().horizontalAdvance("10") + 24); /* «10» never cut */
 			r.pick->setToolTip(TR("Layers", "Select layer %1 for editing").arg(s + 1));
 			r.on = new QCheckBox(slotsBox);
 			r.input = new QComboBox(slotsBox);
