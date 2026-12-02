@@ -10,11 +10,14 @@
 // Buses: up to 6 (libobs mixes). Bus 0 «Мастер-стрим» is what the stream and the recording get;
 // buses 1.. (A, B, ...) are further mixes (extra recording tracks, monitoring, PA).
 // Each input routes to any set of buses and any set of audio devices («кубики» of the routing
-// matrix); each bus can also be sent to devices. AFV: the input sounds only while its picture is
-// on air (on a FADE the sound crossfades with it). Gains move with short ramps (no clicks).
+// matrix); each bus can also be sent to devices. Automix (vMix «Auto mixing», formerly AFV): the input
+// sounds only while its picture is on air; on every transition its sound fades in / out over the
+// transition time (CUT: a short ramp, Switcher::SetCutRampMs). Gains move with ramps (no clicks).
 // Each bus has a master level and mute (its meter is taken after them) and goes to its libobs mix
-// («стрим и запись»), to devices and to calls (sinks «call:…», or all of them). PFL: while any input
-// has PFL on, the monitoring device hears only those inputs, before their faders.
+// («стрим и запись»), to devices and to calls (sinks «call:…», or all of them). Monitoring device
+// (the operator's headphones, like a console): it hears its monitor source (bus M by default, post bus
+// fader, or another bus, or nothing) on top of what is routed to it; while any input has PFL on it
+// hears only the PFL inputs, before their faders, instead.
 //
 // Timing: every input is taken by its timestamp in the same engine audio tick, so everything sent
 // to one bus or one device is summed sample-exactly - inputs never cut into each other.
@@ -56,6 +59,33 @@ inline bool SourceHasAudio(obs_source_t *s)
 	return s && (obs_source_get_output_flags(s) & OBS_SOURCE_AUDIO) != 0;
 }
 
+/* Console fader taper, shared by the fader widgets and the fader automation: position 0..1 along the
+ * fader <-> dB; 0 dB sits at 3/4 of the travel; at or below kFaderMinDb = −∞. Automation moves the
+ * fader evenly along this travel, as a hand would. */
+constexpr double kFaderMinDb = -90.0, kFaderMaxDb = 10.0;
+inline double FaderPosFromDb(double db)
+{
+	static const double t[][2] = {{0.0, kFaderMinDb}, {0.04, -60}, {0.14, -40}, {0.25, -30}, {0.38, -20},
+				      {0.54, -10},        {0.645, -5}, {0.75, 0},   {0.875, 5},  {1.0, kFaderMaxDb}};
+	db = db < kFaderMinDb ? kFaderMinDb : db > kFaderMaxDb ? kFaderMaxDb : db;
+	for (int i = 1; i < 10; i++)
+		if (db <= t[i][1])
+			return t[i - 1][0] + (t[i][0] - t[i - 1][0]) * (db - t[i - 1][1]) / (t[i][1] - t[i - 1][1]);
+	return 1.0;
+}
+inline double FaderDbFromPos(double p)
+{
+	static const double t[][2] = {{0.0, kFaderMinDb}, {0.04, -60}, {0.14, -40}, {0.25, -30}, {0.38, -20},
+				      {0.54, -10},        {0.645, -5}, {0.75, 0},   {0.875, 5},  {1.0, kFaderMaxDb}};
+	p = p < 0.0 ? 0.0 : p > 1.0 ? 1.0 : p;
+	if (p < 0.004)
+		return kFaderMinDb;
+	for (int i = 1; i < 10; i++)
+		if (p <= t[i][0])
+			return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (p - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+	return kFaderMaxDb;
+}
+
 class AudioBus {
 public:
 	AudioBus();
@@ -70,6 +100,8 @@ public:
 	uint32_t Routes(obs_source_t *input) const;
 	void SetAfv(obs_source_t *input, bool afv);
 	bool Afv(obs_source_t *input) const;
+	void SetAutomix(obs_source_t *input, bool on) { SetAfv(input, on); } // «Автомикс» = AFV
+	bool Automix(obs_source_t *input) const { return Afv(input); }
 
 	/* audio devices (or any sink): keyed by id */
 	void AddSink(const std::string &id, std::shared_ptr<AudioSink> sink);
@@ -79,11 +111,16 @@ public:
 	void SetBusToSink(int bus, const std::string &id, bool on);
 	bool BusToSink(int bus, const std::string &id) const;
 
-	// Automation (triggers): a second gain per input, separate from the user's fader.
-	// level: linear gain (1 = «как было»), reached over rampMs; fromSilence starts the ramp at 0.
-	void SetAutoLevel(obs_source_t *input, float level, uint32_t rampMs, bool fromSilence = false);
-	float AutoLevel(obs_source_t *input) const; // current value
-	// What the router applies now on top of the fader: AFV gain x automation (0..1), for meters.
+	// Fader automation (triggers, «volume … за N с»): moves the input's REAL fader - the source's
+	// volume, which the tile and mixer faders show - in dB over rampMs, a step per engine audio tick
+	// (the router ramps a clip's own sound inside the tick). remember: keep the fader position from
+	// before the first remembered move, for RestoreVolume («как было»). fromSilence: the fader jumps to
+	// −∞ first. Moving the fader by hand (any other volume change) stops a running move.
+	void RampVolume(obs_source_t *input, float target, uint32_t rampMs, bool fromSilence = false, bool remember = false);
+	// Back to the remembered fader position (or stays where it is if none), over rampMs.
+	void RestoreVolume(obs_source_t *input, uint32_t rampMs, bool fromSilence = false);
+	bool VolumeRamping(obs_source_t *input) const;
+	// What the router applies on top of the fader: the automix gain (0..1), for meters.
 	float MixGain(obs_source_t *input) const;
 
 	// Buses: master level (linear, ramped without clicks) and mute, applied to the bus mix - its
@@ -110,6 +147,12 @@ public:
 	bool AnyPfl() const;
 	void SetPflSink(const std::string &id); // "" = no monitoring device
 	std::string PflSink() const;
+	// What the monitoring device hears while no PFL is on: a bus (0 = Мастер, post bus fader; default)
+	// or -1 = nothing (only what is routed to the device).
+	void SetMonitorBus(int bus);
+	int MonitorBus() const;
+	// The monitoring device hears PFL now (any PFL on)
+	bool MonitorHearsPfl() const { return AnyPfl(); }
 
 	// Picture on air changed: `program` (and `incoming` during a fade) get AFV sound; gains move
 	// over rampMs.
@@ -152,9 +195,6 @@ private:
 		float gain;   // current
 		float target; // 0 or 1
 		float step;   // per sample
-		float autoGain = 1.0f;
-		float autoTarget = 1.0f;
-		float autoStep = 1.0f;
 		/* one tick of look-ahead (edges without clicks): the tick being output and whether the
 		 * input had sound in the tick before it */
 		std::vector<float> held[2];
@@ -192,6 +232,18 @@ private:
 	std::map<std::string, Sink> sinks_;
 	BusState busState_[kMaxBuses];
 	std::string pflSink_;
+	int monitorBus_ = 0;
+	/* fader automation: own lock, the volume is set outside mutex_ */
+	struct VolumeRamp {
+		double fromPos = 0.0, toPos = 0.75; // along the fader travel (FaderPosFromDb)
+		float target = 1.0f;
+		uint64_t start = 0, ns = 1;
+		float last = -1.0f; // what the ramp set last (a different volume = moved by hand)
+	};
+	void StepVolumes();
+	mutable std::mutex rampMutex_;
+	std::map<obs_source_t *, VolumeRamp> ramps_;
+	std::map<obs_source_t *, float> savedVolume_;
 	obs_source_t *program_ = nullptr;
 	obs_source_t *incoming_ = nullptr;
 	obs_source_t *overlays_[4] = {}; // inputs shown in the overlay channels (AFV follows them too)

@@ -169,6 +169,17 @@ bool Switcher::AudioAfv(int index) const
 	return index >= 0 && index < (int)sources_.size() && bus_->Afv(sources_[index]);
 }
 
+void Switcher::SetCutRampMs(uint32_t ms)
+{
+	cutRampMs_ = std::clamp<uint32_t>(ms, 5, 500);
+}
+
+void Switcher::SetRouteHandler(std::function<void(int, int, bool)> handler)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	onRoute_ = std::move(handler);
+}
+
 void Switcher::SetTriggers(int index, std::vector<Trigger> triggers)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -277,12 +288,22 @@ void Switcher::RunAction(const TriggerAction &a, obs_source_t *self)
 		return;
 	switch (a.kind) {
 	case TriggerAction::Kind::Volume: {
-		const float level = a.level == TriggerAction::Level::Off       ? 0.0f
-				    : a.level == TriggerAction::Level::Restore ? 1.0f
-									   : (float)std::pow(10.0, a.db / 20.0);
-		bus_->SetAutoLevel(target, level, (uint32_t)(std::max(0.0, a.rampSec) * 1000.0), a.fromSilence);
+		/* the real fader moves (the operator sees it); «как было» = where it was before the triggers */
+		const uint32_t ms = (uint32_t)(std::max(0.0, a.rampSec) * 1000.0);
+		if (a.level == TriggerAction::Level::Restore)
+			bus_->RestoreVolume(target, ms, a.fromSilence);
+		else
+			bus_->RampVolume(target, a.level == TriggerAction::Level::Off ? 0.0f : (float)std::pow(10.0, std::min(a.db, 20.0) / 20.0),
+					 ms, a.fromSilence, true);
 		break;
 	}
+	case TriggerAction::Kind::Route:
+		if (a.bus >= 0 && a.bus < kMaxBuses && SourceHasAudio(target)) {
+			bus_->SetRoute(target, a.bus, a.routeOn);
+			if (onRoute_)
+				onRoute_(index, a.bus, a.routeOn);
+		}
+		break;
 	case TriggerAction::Kind::GoOnAir: {
 		using T = TriggerAction::AirTransition;
 		queue_.push_back({Request::Kind::Preview, index, 0});
@@ -443,7 +464,7 @@ void Switcher::EmitOverlay(Event::Kind kind, int ch)
 void Switcher::OverlayGo(int ch, bool in)
 {
 	OverlayState &st = overlays_[ch];
-	const uint32_t ramp = st.tr == OverlayTransition::Cut ? 10 : std::max<uint32_t>(10, st.ms);
+	const uint32_t ramp = st.tr == OverlayTransition::Cut ? cutRampMs_.load() : std::max<uint32_t>(cutRampMs_.load(), st.ms);
 	const uint32_t frames = st.tr == OverlayTransition::Cut ? 1 : Frames(st.ms);
 	if (in) {
 		const int index = IndexOf(st.content);
@@ -575,7 +596,11 @@ void Switcher::StingerCut()
 	const int old = program_;
 	program_ = target;
 	preview_ = old >= 0 ? old : target;
-	bus_->SetPicture(sources_[target], nullptr, 120); /* AFV sound switches under the stinger, softly */
+	/* automix: the incoming sound comes in over the rest of the stinger (the outgoing one has been
+	 * fading out since its start) */
+	const double fps = stProgFps_ > 0.0 ? stProgFps_ : 30.0;
+	const uint32_t rest = (uint32_t)((stTotal_ > stFrame_ ? stTotal_ - stFrame_ : 1) * 1000.0 / fps);
+	bus_->SetPicture(sources_[target], nullptr, std::max(cutRampMs_.load(), rest));
 	FireTriggers(old, target);
 	Emit(Event::Kind::Cut);
 }
@@ -708,6 +733,9 @@ void Switcher::Tick()
 			stProgress_ = 0.0f;
 			if (sl.audio)
 				stingerSound_->Play(stClip_);
+			/* automix: the outgoing sound fades out until the cut point */
+			if (stCut_ > 0)
+				bus_->SetPicture(nullptr, nullptr, std::max(cutRampMs_.load(), (uint32_t)(stCut_ * 1000.0 / stProgFps_)));
 			Emit(Event::Kind::StingerStart);
 			if (stCut_ == 0)
 				StingerCut();
@@ -725,7 +753,7 @@ void Switcher::Tick()
 			const int old = program_;
 			program_ = target;
 			preview_ = old >= 0 ? old : target;
-			bus_->SetPicture(sources_[target], nullptr, 10);
+			bus_->SetPicture(sources_[target], nullptr, cutRampMs_.load()); /* short, click-free */
 			FireTriggers(old, target);
 			Emit(Event::Kind::Cut);
 		} else {
@@ -733,7 +761,7 @@ void Switcher::Tick()
 			fadeTarget_ = target;
 			transitioning_ = true;
 			/* AFV sound crossfades with the picture */
-			bus_->SetPicture(sources_[target], nullptr, r.ms);
+			bus_->SetPicture(sources_[target], nullptr, std::max(cutRampMs_.load(), r.ms));
 			FireTriggers(program_, target);
 			Emit(Event::Kind::FadeStart);
 		}

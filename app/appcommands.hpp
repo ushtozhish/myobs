@@ -15,6 +15,7 @@
 #include "overlays_ui.hpp"
 
 #include <QObject>
+#include <QSettings>
 #include <QString>
 #include <QTimer>
 
@@ -336,12 +337,24 @@ inline void RegisterCommands(const Context &c)
 				   [keep](float v) { obs_source_set_volume(keep, v); });
 		return true;
 	});
-	bus.Register("mute", [sw](const CommandArgs &a) {
+	/* audio <input> [on|off|toggle]: the «Звук» button (on = the sound goes; the source's mute inverted) */
+	bus.Register("audio", [sw, inputs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *src = i >= 0 ? sw->InputSource(i) : nullptr;
+		if (!src)
+			return false;
+		obs_source_set_muted(src, !Flag(a, 1, !obs_source_muted(src)));
+		inputs->ScheduleSave();
+		return true;
+	});
+	/* mute <input> [1|0]: older name (saved hot keys, OSC set-ups), not in the catalogue any more */
+	bus.Register("mute", [sw, inputs](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		obs_source_t *src = i >= 0 ? sw->InputSource(i) : nullptr;
 		if (!src)
 			return false;
 		obs_source_set_muted(src, Flag(a, 1, obs_source_muted(src)));
+		inputs->ScheduleSave();
 		return true;
 	});
 	bus.Register("bus", [sw](const CommandArgs &a) {
@@ -384,11 +397,58 @@ inline void RegisterCommands(const Context &c)
 		inputs->SetInputRoute(i, b, Flag(a, 2, inputs->InputRoute(i, b)));
 		return true;
 	});
-	bus.Register("afv", [sw, inputs](const CommandArgs &a) {
+	/* automix <input> [on|off|toggle]: the «Автомикс» button (sound follows the picture); afv = older name */
+	auto automix = [sw, inputs](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		if (i < 0 || !sw->HasAudio(i))
 			return false;
-		inputs->SetInputAfv(i, Flag(a, 1, inputs->InputAfv(i)));
+		inputs->SetInputAutomix(i, Flag(a, 1, inputs->InputAutomix(i)));
+		return true;
+	};
+	bus.Register("automix", automix);
+	bus.Register("afv", automix);
+	/* bus/device <bus> <device|stream|calls> [on|off|toggle]: where a bus goes (the mixer's «→» menu) */
+	bus.Register("bus/device", [sw, inputs](const CommandArgs &a) {
+		const int b = FindBus(a, 0);
+		const QString dest = QString::fromStdString(myobs::ArgText(a, 1)).trimmed();
+		if (b < 0 || dest.isEmpty())
+			return false;
+		myobs::AudioBus &audio = sw->Audio();
+		auto setBit = [](const char *key, int bus, bool on, bool def) {
+			uint32_t m = (uint32_t)QSettings().value(key, def ? 0x3f : 0).toInt();
+			m = on ? (m | (1u << bus)) : (m & ~(1u << bus));
+			QSettings().setValue(key, (int)m);
+		};
+		const QString lower = dest.toLower();
+		if (lower == "stream" || lower == "record" || lower == "output") {
+			const bool on = Flag(a, 2, audio.BusToOutput(b));
+			audio.SetBusToOutput(b, on);
+			setBit("mixer/busOutput", b, on, true);
+			return true;
+		}
+		if (lower == "calls" || lower == "allcalls") {
+			const bool on = Flag(a, 2, audio.BusToAllCalls(b));
+			audio.SetBusToAllCalls(b, on);
+			setBit("mixer/busAllCalls", b, on, false);
+			return true;
+		}
+		QString id;
+		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices())
+			if (QString::fromStdString(d.id) == dest)
+				id = dest;
+		if (id.isEmpty())
+			for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices())
+				if (QString::fromStdString(d.name).compare(dest, Qt::CaseInsensitive) == 0)
+					id = QString::fromStdString(d.id);
+		if (id.isEmpty()) /* by a part of the name: «Speakers» for «Speakers (Realtek(R) Audio)» */
+			for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices())
+				if (QString::fromStdString(d.name).contains(dest, Qt::CaseInsensitive)) {
+					id = QString::fromStdString(d.id);
+					break;
+				}
+		if (id.isEmpty())
+			return false;
+		inputs->SetBusDeviceSend(b, id, Flag(a, 2, inputs->BusDeviceSend(b, id)));
 		return true;
 	});
 	bus.Register("trigger", [sw](const CommandArgs &a) {

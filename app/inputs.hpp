@@ -9,8 +9,8 @@
  * input has triggers; opens the trigger editor). Overlay bar (overlays_ui.hpp) next to CUT / FADE.
  * Tabs: «Все» plus own colour-coded tabs; an input belongs to one tab or none.
  * CUT / FADE with the fade length; + Клип / + Картинка / + Цвет.
- * Sound per input: fader, routing «кубики» M / A / B (buses Мастер-стрим, A, B) and AFV (only while
- * its picture is on air). «Микшер»: the whole routing matrix - inputs and buses to buses and to every
+ * Sound per input: fader, routing «кубики» M / A / B (buses Мастер-стрим, A, B), «Автомикс» (the
+ * sound follows the picture on air) and «Звук» (on / off: the source's mute inverted). «Микшер»: the whole routing matrix - inputs and buses to buses and to every
  * audio device (devices appear by themselves), with a delay per device.
  * Inputs, their sound settings and the tabs are saved and restored between starts. */
 #pragma once
@@ -160,20 +160,7 @@ public:
 			const bool compact = busCount_ > 3;
 			row->setSpacing(compact ? 2 : 4);
 			BusButtons(row, compact ? 18 : 22);
-			afv_ = new QPushButton("AFV", sound_);
-			afv_->setObjectName("afv");
-			afv_->setCheckable(true);
-			afv_->setFixedSize(compact ? 32 : 36, 20);
-			afv_->setToolTip(TR("Inputs", "Audio follows video: sounds only while the input is on air; smoothly on FADE"));
-			row->addWidget(afv_);
-			row->addStretch(1);
-			mute_ = new QPushButton("MUTE", sound_);
-			mute_->setObjectName("tileMute");
-			mute_->setCheckable(true);
-			mute_->setFixedHeight(20);
-			mute_->setMinimumWidth(mute_->fontMetrics().horizontalAdvance("MUTE") + (compact ? 8 : 14));
-			mute_->setToolTip(TR("Inputs", "Mute the input (same as MUTE in the mixer)"));
-			row->addWidget(mute_);
+			SoundButtons(row);
 			col->addLayout(row);
 			left->addWidget(sound_);
 		}
@@ -255,8 +242,31 @@ public:
 	audioui::FaderWidget *Fader() const { return fader_; }
 	QPushButton *Cube(int bus) const { return bus >= 0 && bus < myobs::kMaxBuses ? cubes_[bus] : nullptr; }
 	int BusCount() const { return busCount_; }
-	QPushButton *Afv() const { return afv_; }
-	QPushButton *Mute() const { return mute_; }
+	/* «Автомикс» (sound follows the picture) and «Звук» (on = the sound goes, lit green), vMix-like;
+	 * the buttons are as wide as their text */
+	void SoundButtons(QHBoxLayout *row)
+	{
+		afv_ = new QPushButton(TR("Inputs", "Automix"), sound_);
+		afv_->setObjectName("afv");
+		afv_->setCheckable(true);
+		afv_->setFixedHeight(20);
+		afv_->ensurePolished();
+		afv_->setMinimumWidth(afv_->fontMetrics().horizontalAdvance(afv_->text()) + 10);
+		afv_->setToolTip(TR("Inputs", "Automix (auto mixing): on — the input's sound follows its picture: it comes in smoothly when the input goes on air and goes away when it leaves. Off — the sound does not depend on the picture (the operator or triggers handle it)."));
+		row->addWidget(afv_);
+		row->addStretch(1);
+		mute_ = new QPushButton(TR("Inputs", "Audio"), sound_);
+		mute_->setObjectName("tileMute");
+		mute_->setCheckable(true);
+		mute_->setFixedHeight(20);
+		mute_->ensurePolished();
+		mute_->setMinimumWidth(mute_->fontMetrics().horizontalAdvance(mute_->text()) + 12);
+		mute_->setToolTip(TR("Inputs", "Audio: lit green — the input's sound goes to its buses; off — the input is silent (same as «Audio» in the mixer)."));
+		row->addWidget(mute_);
+	}
+
+	QPushButton *Automix() const { return afv_; }
+	QPushButton *AudioOn() const { return mute_; } /* «Звук»: checked = the sound goes (not muted) */
 	audioui::StereoMeter *Meter() const { return meter_; }
 	/* «🔊 Звук на плитках»: the fader row and the meter; the card keeps its width */
 	void ShowSound(bool on)
@@ -440,20 +450,7 @@ private:
 				BusButtons(row, 20);
 			}
 			lines->addLayout(row);
-			afv_ = new QPushButton("AFV", sound_);
-			afv_->setObjectName("afv");
-			afv_->setCheckable(true);
-			afv_->setFixedSize(32, 20);
-			afv_->setToolTip(TR("Inputs", "Audio follows video: sounds only while the input is on air; smoothly on FADE"));
-			row->addWidget(afv_);
-			row->addStretch(1);
-			mute_ = new QPushButton("MUTE", sound_);
-			mute_->setObjectName("tileMute");
-			mute_->setCheckable(true);
-			mute_->setFixedHeight(20);
-			mute_->setMinimumWidth(mute_->fontMetrics().horizontalAdvance("MUTE") + 10);
-			mute_->setToolTip(TR("Inputs", "Mute the input (same as MUTE in the mixer)"));
-			row->addWidget(mute_);
+			SoundButtons(row);
 			outer->addWidget(sound_);
 		}
 		number_ = new QLabel(this);
@@ -854,21 +851,20 @@ public:
 			const bool muted = obs_source_muted(in.source);
 			tile->Meter()->SetLevels(in.audio->Db(0), in.audio->Db(1), gain);
 			tile->Meter()->SetDim(muted);
-			if (tile->Mute()->isChecked() != muted) {
-				const QSignalBlocker block(tile->Mute());
-				tile->Mute()->setChecked(muted);
+			if (tile->AudioOn()->isChecked() != !muted) {
+				const QSignalBlocker block(tile->AudioOn());
+				tile->AudioOn()->setChecked(!muted);
 			}
 			tile->Fader()->SetDb(audioui::DbFromLin(obs_source_get_volume(in.source)));
-			tile->Fader()->SetAutoGain(gain);
 			tile->Fader()->SetAccent(muted ? QColor("#e0312b") : QColor());
 			for (int b = 0; b < tile->BusCount(); b++)
 				if (tile->Cube(b)->isChecked() != (((in.routes >> b) & 1u) != 0)) {
 					const QSignalBlocker block(tile->Cube(b));
 					tile->Cube(b)->setChecked((in.routes >> b) & 1u);
 				}
-			if (tile->Afv()->isChecked() != in.afv) {
-				const QSignalBlocker block(tile->Afv());
-				tile->Afv()->setChecked(in.afv);
+			if (tile->Automix()->isChecked() != in.automix) {
+				const QSignalBlocker block(tile->Automix());
+				tile->Automix()->setChecked(in.automix);
 			}
 		}
 		if (recorder_->Active())
@@ -1004,7 +1000,7 @@ public:
 		obs_source_t *source;
 		InputAudio *audio;
 		uint32_t routes;
-		bool afv;
+		bool automix;
 	};
 	std::vector<SoundChannel> SoundChannels() const
 	{
@@ -1012,7 +1008,7 @@ public:
 		for (int i = 0; i < (int)inputs_.size(); i++)
 			if (inputs_[i].audio)
 				out.push_back({i, inputs_[i].name, inputs_[i].type, inputs_[i].source, inputs_[i].audio.get(),
-					       inputs_[i].routes, inputs_[i].afv});
+					       inputs_[i].routes, inputs_[i].automix});
 		return out;
 	}
 	static QString TypeName(const QString &type) { return TypeTitle(type); }
@@ -1025,13 +1021,14 @@ public:
 	{
 		return i >= 0 && i < (int)inputs_.size() && bus >= 0 && bus < myobs::kMaxBuses && ((inputs_[i].routes >> bus) & 1u);
 	}
-	bool InputAfv(int i) const { return i >= 0 && i < (int)inputs_.size() && inputs_[i].afv; }
-	void SetInputAfv(int i, bool on)
+	/* «Автомикс» (vMix «Auto mixing»): the input's sound follows its picture on air */
+	bool InputAutomix(int i) const { return i >= 0 && i < (int)inputs_.size() && inputs_[i].automix; }
+	void SetInputAutomix(int i, bool on)
 	{
 		if (i < 0 || i >= (int)inputs_.size())
 			return;
-		inputs_[i].afv = on;
-		sw_->SetAudioAfv(i, on);
+		inputs_[i].automix = on;
+		sw_->SetAudioAutomix(i, on);
 		SaveInputs();
 	}
 	/* volume / mute changed: saved a moment later (a wheel or a drag gives many changes) */
@@ -1059,9 +1056,9 @@ public:
 	std::function<void()> onInputsChanged; /* inputs added / removed / renamed */
 
 	/* demo: an input with its own source type */
-	void AddDemoInput(const QString &type, const QString &name, const QString &sourceId, obs_data_t *settings, bool afv)
+	void AddDemoInput(const QString &type, const QString &name, const QString &sourceId, obs_data_t *settings, bool automix)
 	{
-		Add(type, name, settings, QString(), 1.0, 0x1, afv, true, {}, sourceId);
+		Add(type, name, settings, QString(), 1.0, 0x1, automix, true, {}, sourceId);
 	}
 
 	/* Window timer, 2 Hz: keep tile displays bound to their windows. */
@@ -1086,7 +1083,7 @@ private:
 		QString tab; // empty = no tab
 		uint32_t routes = 0x1; // buses: bit 0 = Мастер-стрим, A, B (new inputs: Мастер-стрим only)
 		QStringList devices;   // audio devices this input is sent to
-		bool afv = true;
+		bool automix = true;   // «Автомикс»: the sound follows the picture (saved as "automix"; older "afv")
 		OBSSourceAutoRelease source;
 		std::unique_ptr<InputAudio> audio;
 		QString sourceId; // a source type other than the type's own (demo)
@@ -1140,7 +1137,7 @@ private:
 	}
 
 	bool Add(const QString &type, const QString &name, obs_data_t *settings, const QString &tab, double volume,
-		 uint32_t routes, bool afv, bool save = true, const QStringList &devices = {}, const QString &sourceId = {})
+		 uint32_t routes, bool automix, bool save = true, const QStringList &devices = {}, const QString &sourceId = {})
 	{
 		const QByteArray id = sourceId.isEmpty() ? QByteArray(SourceId(type)) : sourceId.toUtf8();
 		OBSSourceAutoRelease src = obs_source_create(id.constData(), name.toUtf8().constData(), settings, nullptr);
@@ -1157,12 +1154,12 @@ private:
 			EnsureSink(d);
 			sw_->Audio().SetInputToSink(sw_->InputSource(index), d.toStdString(), true);
 		}
-		sw_->SetAudioAfv(index, afv);
+		sw_->SetAudioAutomix(index, automix);
 		if (type == "call" && myobs::Calls::IsCall(src)) { /* guest meter (ducking), return sink in the router */
 			myobs::Calls::Get().Attach(src, &sw_->Audio());
 			callsui::Apply(src, CallInputList());
 		}
-		Input in{type, name, tab, routes, devices, afv, std::move(src), nullptr, sourceId};
+		Input in{type, name, tab, routes, devices, automix, std::move(src), nullptr, sourceId};
 		if (hasAudio)
 			in.audio = std::make_unique<InputAudio>(in.source);
 		inputs_.push_back(std::move(in));
@@ -1404,14 +1401,14 @@ private:
 					t->Cube(b)->setChecked((in.routes >> b) & 1u);
 					connect(t->Cube(b), &QPushButton::toggled, this, [this, i, b](bool v) { SetRoute(i, b, v); });
 				}
-				t->Afv()->setChecked(in.afv);
+				t->Automix()->setChecked(in.automix);
 				obs_source_t *src = in.source;
 				t->Fader()->onChanged = [src](double db) { obs_source_set_volume(src, (float)audioui::LinFromDb(db)); };
 				t->Fader()->onReleased = [this]() { ScheduleSave(); };
-				connect(t->Afv(), &QPushButton::toggled, this, [this, i](bool v) { SetInputAfv(i, v); });
-				t->Mute()->setChecked(obs_source_muted(src));
-				connect(t->Mute(), &QPushButton::toggled, this, [this, src](bool v) {
-					obs_source_set_muted(src, v);
+				connect(t->Automix(), &QPushButton::toggled, this, [this, i](bool v) { SetInputAutomix(i, v); });
+				t->AudioOn()->setChecked(!obs_source_muted(src));
+				connect(t->AudioOn(), &QPushButton::toggled, this, [this, src](bool v) {
+					obs_source_set_muted(src, !v);
 					ScheduleSave();
 				});
 				t->ShowSound(tileSoundBtn_->isChecked());
@@ -2108,7 +2105,7 @@ private:
 			o["routes"] = (int)in.routes;
 			o["triggers"] = triggersui::ToJson(sw_->Triggers(i), refs);
 			o["devices"] = QJsonArray::fromStringList(in.devices);
-			o["afv"] = in.afv;
+			o["automix"] = in.automix;
 			o["muted"] = obs_source_muted(in.source);
 			if (!in.sourceId.isEmpty())
 				o["sourceId"] = in.sourceId;
@@ -2130,7 +2127,7 @@ private:
 			const QByteArray json = QJsonDocument(o["settings"].toObject()).toJson(QJsonDocument::Compact);
 			OBSDataAutoRelease s = obs_data_create_from_json(json.constData());
 			if (Add(o["type"].toString(), o["name"].toString(), s, o["tab"].toString(), o["volume"].toDouble(1.0),
-				RoutesFrom(o), o["afv"].toBool(true), false, o["devices"].toVariant().toStringList(),
+				RoutesFrom(o), o.contains("automix") ? o["automix"].toBool(true) : o["afv"].toBool(true), false, o["devices"].toVariant().toStringList(),
 				o["sourceId"].toString())) {
 				const int index = (int)inputs_.size() - 1;
 				obs_source_set_muted(inputs_[index].source, o["muted"].toBool(false));

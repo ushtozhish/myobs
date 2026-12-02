@@ -3,8 +3,8 @@
  * InputAudio  - meter source of one input (stereo peaks, polled once per window tick).
  * FaderWidget - the one fader used everywhere: a wide handle, drag anywhere on the track (the value
  *               moves relative to the mouse, never jumps), wheel = 1 dB steps, double click = 0 dB,
- *               Ctrl = fine, dB scale and the value in dB; automation (AFV, triggers) is shown as a
- *               cyan ghost marker that moves with the gain really applied.
+ *               Ctrl = fine, dB scale and the value in dB. Automation (triggers, «volume ... за N с»)
+ *               moves the fader itself (the source's volume), so the handle always shows the level.
  * StereoMeter - two bars -60..0 dBFS with peak hold. */
 #pragma once
 
@@ -72,25 +72,11 @@ inline const TaperPoint *Taper(int &n)
 }
 inline double PosFromDb(double db)
 {
-	int n;
-	const TaperPoint *t = Taper(n);
-	db = std::clamp(db, kMinDb, kMaxDb);
-	for (int i = 1; i < n; i++)
-		if (db <= t[i].db)
-			return t[i - 1].pos + (t[i].pos - t[i - 1].pos) * (db - t[i - 1].db) / (t[i].db - t[i - 1].db);
-	return 1.0;
+	return myobs::FaderPosFromDb(db); /* the same taper as the fader automation (core/audiobus.hpp) */
 }
 inline double DbFromPos(double p)
 {
-	int n;
-	const TaperPoint *t = Taper(n);
-	p = std::clamp(p, 0.0, 1.0);
-	if (p < 0.004)
-		return kMinDb;
-	for (int i = 1; i < n; i++)
-		if (p <= t[i].pos)
-			return t[i - 1].db + (t[i].db - t[i - 1].db) * (p - t[i - 1].pos) / (t[i].pos - t[i - 1].pos);
-	return kMaxDb;
+	return myobs::FaderDbFromPos(p);
 }
 
 /* ---- meter source of one input: libobs volmeter (queued sound) + the router (self-rendering clips) ---- */
@@ -256,15 +242,6 @@ public:
 	}
 	double Db() const { return db_; }
 	double Linear() const { return LinFromDb(db_); }
-	/* the gain the router applies on top (AFV x automation), 1 = none */
-	void SetAutoGain(float g)
-	{
-		g = std::clamp(g, 0.0f, 1.0f);
-		if (std::fabs(g - auto_) > 1e-4f) {
-			auto_ = g;
-			update();
-		}
-	}
 	bool Dragging() const { return drag_; }
 	void SetAccent(const QColor &c)
 	{
@@ -321,9 +298,7 @@ protected:
 		g.setPen(Qt::NoPen);
 		g.setBrush(QColor("#0b0c0e"));
 		g.drawRoundedRect(groove, 2, 2);
-		/* fill up to the fader: grey; up to what really goes out (automation): cyan */
-		const double effDb = auto_ < 0.999f ? (auto_ > 0.0f ? db_ + 20.0 * std::log10(auto_) : kMinDb) : db_;
-		const int ep = Pixel(PosFromDb(effDb));
+		/* fill up to the fader */
 		auto fill = [&](int to, const QColor &c) {
 			QRect r = groove;
 			if (vert)
@@ -334,8 +309,6 @@ protected:
 				g.fillRect(r, c);
 		};
 		fill(hp, accent_.isValid() ? accent_.darker(150) : QColor("#5b616b"));
-		if (auto_ < 0.999f)
-			fill(ep, QColor("#3ec6e0"));
 
 		/* scale */
 		if (vert && !compact) {
@@ -373,26 +346,6 @@ protected:
 			}
 		}
 
-		/* automation ghost: a cyan chevron at the level that really goes out */
-		if (auto_ < 0.999f) {
-			g.setPen(Qt::NoPen);
-			g.setBrush(QColor("#3ec6e0"));
-			QPainterPath tri;
-			if (vert) {
-				const int x = groove.left() - 1;
-				tri.moveTo(x - 7, ep - 5);
-				tri.lineTo(x, ep);
-				tri.lineTo(x - 7, ep + 5);
-			} else {
-				const int y = groove.top() - 1;
-				tri.moveTo(ep - 4, y - 6);
-				tri.lineTo(ep, y);
-				tri.lineTo(ep + 4, y - 6);
-			}
-			tri.closeSubpath();
-			g.drawPath(tri);
-		}
-
 		/* the handle: wide and easy to see */
 		QRect handle;
 		if (vert) {
@@ -425,11 +378,7 @@ protected:
 		vf.setBold(true);
 		g.setFont(vf);
 		g.setPen(drag_ ? QColor("#f28c1e") : db_ > 0.05 ? QColor("#e0c13a") : QColor("#d8dade"));
-		QString text = DbText(db_);
-		if (auto_ < 0.999f && !compact)
-			g.setPen(QColor("#3ec6e0"));
-		if (auto_ < 0.999f)
-			text = DbText(effDb);
+		const QString text = DbText(db_);
 		if (vert)
 			g.drawText(QRect(0, height() - ValueBox(), width(), ValueBox()), Qt::AlignCenter, text);
 		else
@@ -536,7 +485,6 @@ private:
 	Qt::Orientation o_;
 	Size size_;
 	double db_ = 0.0;
-	float auto_ = 1.0f;
 	bool drag_ = false, fine_ = false, hover_ = false;
 	double anchorPx_ = 0.0, anchorPos_ = 0.0;
 	QColor accent_;

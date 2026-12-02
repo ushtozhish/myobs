@@ -65,6 +65,13 @@ public:
 	bool AudioOnAir(int index) const { return (AudioRoutes(index) & 1u) != 0; }
 	void SetAudioAfv(int index, bool afv);
 	bool AudioAfv(int index) const;
+	// «Автомикс» (vMix «Auto mixing») = AFV: the input's sound follows its picture on air
+	void SetAudioAutomix(int index, bool on) { SetAudioAfv(index, on); }
+	bool AudioAutomix(int index) const { return AudioAfv(index); }
+	// Automix sound on a CUT (and a CUT overlay): faded in / out over this many ms (default 40, 5..500).
+	// FADE / Merge / overlay transitions use their own length, a stinger its length to / after its cut point.
+	void SetCutRampMs(uint32_t ms);
+	uint32_t CutRampMs() const { return cutRampMs_.load(); }
 	AudioBus &Audio() { return *bus_; }
 	obs_source_t *InputSource(int index) const; // the input itself (not its scene)
 
@@ -80,6 +87,9 @@ public:
 	// Called on the engine thread after a SendToGuest action was applied (Calls::ApplyGuestFeed):
 	// the call input's index and the action (the program saves it).
 	void SetGuestHandler(std::function<void(int, const TriggerAction &)> handler);
+	// Called on the engine thread after a Route action changed an input's bus (input index, bus, on):
+	// the program shows and saves it.
+	void SetRouteHandler(std::function<void(int, int, bool)> handler);
 
 	// Overlays: kOverlayChannels channels over the program (program.hpp), like vMix. Requests are
 	// executed in the engine tick like CUT (also while a program fade runs), all of a tick in order.
@@ -163,6 +173,8 @@ private:
 	std::function<void(const std::string &, int)> onScreen_;
 	std::function<void(TriggerAction::RecordOp, int)> onRecord_;
 	std::function<void(int, const TriggerAction &)> onGuest_;
+	std::function<void(int, int, bool)> onRoute_;
+	std::atomic<uint32_t> cutRampMs_{40};
 	struct StingerSlot {
 		std::shared_ptr<const StingerClip> clip;
 		uint32_t cutMs = 0;

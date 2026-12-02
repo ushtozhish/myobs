@@ -123,7 +123,8 @@ QLabel#mixerSection { color: #f28c1e; padding-top: 8px; }
 QPushButton#record:checked { background: #e0312b; border-color: #e0312b; color: #fff; font-weight: bold; }
 QPushButton#afv:checked { background: #4a2c0c; border-color: #f28c1e; color: #fff; }
 QPushButton#tileMute { padding: 0 4px; font-size: 10px; font-weight: bold; color: #8a8f97; background: #1b1d21; border: 1px solid #3a3f47; }
-QPushButton#tileMute:checked { background: #e0312b; border-color: #ff5a4f; color: #fff; }
+QPushButton#tileMute { color: #ff6b5a; border-color: #7a2a26; }
+QPushButton#tileMute:checked { background: #1f6f35; border-color: #3fb950; color: #fff; }
 QPushButton#mixerToggle:checked { background: #2a3a4f; border-color: #3a8ee6; color: #fff; }
 QSplitter::handle { background: #2c3036; }
 QSlider::groove:horizontal { height: 4px; background: #33373e; }
@@ -307,7 +308,7 @@ public:
 			blog(LOG_INFO, "demo screenshot settings");
 			d.close();
 		});
-		/* the mixer: sound inputs talking, PFL on the guest, the call ducked by automation (moving),
+		/* the mixer: sound inputs talking, PFL on the guest, the call fader moved down by automation,
 		 * bus A at -6 dB */
 		QTimer::singleShot(8000, this, [this]() {
 			ShowMixer(true);
@@ -316,7 +317,7 @@ public:
 				if (QString::fromStdString(name) == TR("Demo", "Guest microphone"))
 					switcher_->Audio().SetPfl(switcher_->InputSource(i), true);
 				if (QString::fromStdString(name) == TR("Demo", "Call · Almaty"))
-					switcher_->Audio().SetAutoLevel(switcher_->InputSource(i), 0.0f, 8000);
+					switcher_->Audio().RampVolume(switcher_->InputSource(i), 0.0f, 8000, false, true);
 			}
 			switcher_->Audio().SetBusLevel(1, (float)audioui::LinFromDb(-6.0));
 		});
@@ -677,11 +678,11 @@ public:
 			const QJsonObject o = v.toObject();
 			if (o["name"].toString() == TR("Demo", "Placeholder") && !o["triggers"].toArray().isEmpty())
 				triggers = true;
-			if (!o.contains("routes") || !o.contains("volume") || !o.contains("afv") || !o.contains("settings"))
+			if (!o.contains("routes") || !o.contains("volume") || !o.contains("automix") || !o.contains("settings"))
 				routes = false;
 		}
 		check(triggers, "project: triggers of an input");
-		check(routes, "project: sound of every input (fader, buses, AFV, settings)");
+		check(routes, "project: sound of every input (fader, buses, automix, settings)");
 		check(QJsonDocument::fromJson(QByteArray::fromStdString(saved.Get("inputs/tabs"))).array().size() == 2,
 		      "project: input tabs");
 		check(saved.Has("switcher/fadeMs"), "project: switcher (FADE length)");

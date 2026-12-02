@@ -4,9 +4,10 @@
 // start of a FADE, so automation runs together with the picture; its video (a clip) reached its end
 // (VideoEnded, on the engine tick the clip reports «ended»; a looping clip never ends).
 // Actions (each with «через» = delay before it starts):
-//   Volume     - automation level of an input (this one or any other): off, a level in dB, or
-//                «как было» (back to the fader), reached «за» rampSec; «из тишины» starts from 0.
-//                The user's fader is never touched: «как было» returns exactly to it.
+//   Volume     - moves the fader of an input (this one or any other; the real fader the operator
+//                sees, AudioBus::RampVolume): off (−∞), a level in dB, or «как было» (back to where the
+//                fader was before the first trigger moved it), reached «за» rampSec; «из тишины»
+//                starts from −∞.
 //   GoOnAir    - put an input on air: CUT, FADE / Merge of transitionMs, or stinger 1 / 2
 //                (airTransition; Auto = old projects: FADE if transitionMs, else CUT).
 //   ShowScreen - show an input on a screen output (handled by the program, see Switcher).
@@ -18,6 +19,8 @@
 //                (program / program without overlays / preview / multiview / an input / none) and the
 //                sound (a bus, none, or as it is) - handled by the program (Switcher::SetGuestHandler),
 //                engine side core/calls.hpp (Calls::ApplyGuestFeed).
+//   Route      - «Маршрут звука»: the target input's sound to bus `bus` on / off (routeOn), like the
+//                M / A / B buttons; the program is told (Switcher::SetRouteHandler) to save and show it.
 #pragma once
 
 #include <obs.h>
@@ -33,7 +36,7 @@ enum class TriggerEvent { OnAir, OffAir, VideoEnded };
 constexpr int kTriggerEvents = 3;
 
 struct TriggerAction {
-	enum class Kind { Volume, GoOnAir, ShowScreen, Overlay, Record, SendToGuest } kind = Kind::Volume;
+	enum class Kind { Volume, GoOnAir, ShowScreen, Overlay, Record, SendToGuest, Route } kind = Kind::Volume;
 	obs_source_t *target = nullptr; // input acted on; nullptr = the trigger's own input
 	enum class Level { Off, Db, Restore } level = Level::Off;
 	double db = 0.0;
@@ -49,6 +52,8 @@ struct TriggerAction {
 	ReturnVideo guestVideo = ReturnVideo::Program; // SendToGuest: the picture
 	obs_source_t *guestInput = nullptr;            // SendToGuest: the input for ReturnVideo::Input
 	int guestBus = kGuestBusKeep;                  // SendToGuest: bus 0..5, kGuestBusNone, kGuestBusKeep
+	int bus = 0;                                   // Route: bus 0..5 (0 = Мастер)
+	bool routeOn = true;                           // Route: on / off
 };
 
 struct Trigger {

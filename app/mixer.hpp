@@ -4,9 +4,10 @@
  * side and hides on a click outside. Top: Мастер (bus M), buses A, B (up to 6): stereo meter after the
  * bus fader, big fader, MUTE and the destination (стрим и запись / audio devices / a call / all calls).
  * Below: a channel strip for every input with sound - name, stereo meter, big fader in dB (the same
- * value as the tile fader: both are the source's volume), MUTE (the source's mute), PFL (pre-fade
- * listen on the monitoring device, Настройки → Звук), bus buttons M/A/B.., AFV. Many channels go into
- * narrow strips in rows. Filters: Все / Активные / Камеры / Мики / Звонки / Медиа.
+ * value as the tile fader: both are the source's volume), «Звук» (on = the sound goes: the source's mute
+ * inverted), PFL (pre-fade listen on the monitoring device, Настройки → Звук), bus buttons M/A/B..,
+ * «Автомикс» (the sound follows the picture). Many channels go into narrow strips in rows.
+ * Filters: Все / Звук в шины / Камеры / Мики / Звонки / Медиа.
  *
  * State is kept under «mixer/…» in the settings (bus levels, mutes, destinations, panel open/pinned,
  * filter, bus count); the per-input fader / mute / routes are saved with the inputs. */
@@ -65,9 +66,11 @@ QFrame#chStrip[state="program"] { border-top-color: #e0312b; background: #221a1a
 QFrame#chStrip[state="preview"] { border-top-color: #f28c1e; }
 QLabel#chName { color: #e4e6ea; font-size: 11px; font-weight: bold; }
 QLabel#chType { color: #7d838c; font-size: 10px; }
-QPushButton#mute, QPushButton#pfl, QPushButton#bus, QPushButton#chAfv {
+QPushButton#mute, QPushButton#chAudio, QPushButton#pfl, QPushButton#bus, QPushButton#chAfv {
   padding: 0; font-size: 10px; font-weight: bold; color: #8a8f97; background: #16181b; border: 1px solid #3a3f47; min-height: 20px; }
 QPushButton#mute:checked { background: #e0312b; border-color: #ff5a4f; color: #fff; }
+QPushButton#chAudio { color: #ff6b5a; border-color: #7a2a26; }
+QPushButton#chAudio:checked { background: #1f6f35; border-color: #3fb950; color: #fff; }
 QPushButton#pfl:checked { background: #f28c1e; border-color: #ffb35c; color: #1b1d21; }
 QPushButton#bus:checked { background: #3a8ee6; border-color: #6fb0f5; color: #fff; }
 QPushButton#bus[bus="0"]:checked { background: #c0392b; border-color: #e0312b; }
@@ -183,8 +186,10 @@ public:
 		mid->addWidget(fader_, 1);
 		v->addLayout(mid, 1);
 
-		mute_ = SmallToggle("MUTE", "mute", TR("Mixer", "Mute the input (like the button on the tile)"), this);
-		pfl_ = SmallToggle("PFL", "pfl", TR("Mixer", "Pre-fade listen on the monitoring device (Settings → Sound)"), this);
+		mute_ = SmallToggle(TR("Mixer", "Audio"), "chAudio",
+				    TR("Mixer", "Audio: lit green — the input's sound goes to its buses; off — the input is silent (same as «Audio» on the tile)."), this);
+		pfl_ = SmallToggle("PFL", "pfl",
+				   TR("Mixer", "PFL: listen to the channel in the headphones (monitoring device, Settings → Sound) before the fader; does not change the broadcast."), this);
 		auto *mp = new QHBoxLayout();
 		mp->setSpacing(2);
 		if (narrow)
@@ -194,7 +199,7 @@ public:
 		mp->addWidget(pfl_);
 		v->addLayout(mp);
 		connect(mute_, &QPushButton::toggled, this, [this](bool on) {
-			obs_source_set_muted(source_, on);
+			obs_source_set_muted(source_, !on);
 			ip_->ScheduleSave();
 		});
 		connect(pfl_, &QPushButton::toggled, this, [this](bool on) {
@@ -207,8 +212,8 @@ public:
 		buses->setSpacing(2);
 		for (int b = 0; b < busCount_; b++) {
 			auto *btn = SmallToggle(audioui::BusLetter(b), "bus",
-						b == 0 ? TR("Mixer", "Bus M «Master stream»: stream and program recording")
-						       : TR("Mixer", "Bus ") + audioui::BusLetter(b),
+						b == 0 ? TR("Mixer", "Send the input's sound to bus M «Master» (stream and program recording)")
+						       : TR("Mixer", "Send the input's sound to bus %1").arg(audioui::BusLetter(b)),
 						this);
 			btn->setProperty("bus", b);
 			btn->setMinimumWidth(12);
@@ -217,8 +222,9 @@ public:
 			busBtns_.push_back(btn);
 		}
 		v->addLayout(buses);
-		afv_ = SmallToggle("AFV", "chAfv", TR("Mixer", "Audio follows video: sounds only while the input is on air"), this);
-		connect(afv_, &QPushButton::toggled, this, [this](bool on) { ip_->SetInputAfv(index_, on); });
+		afv_ = SmallToggle(TR("Mixer", "Automix"), "chAfv",
+				   TR("Mixer", "Automix (auto mixing): on — the input's sound follows its picture: it comes in smoothly when the input goes on air and goes away when it leaves. Off — the sound does not depend on the picture."), this);
+		connect(afv_, &QPushButton::toggled, this, [this](bool on) { ip_->SetInputAutomix(index_, on); });
 		v->addWidget(afv_);
 		Refresh(-1, -1);
 	}
@@ -261,13 +267,12 @@ public:
 			meter_->SetLevels(audio_->Db(0), audio_->Db(1), gain);
 		meter_->SetDim(muted);
 		fader_->SetDb(audioui::DbFromLin(obs_source_get_volume(source_)));
-		fader_->SetAutoGain(gain);
-		Sync(mute_, muted);
+		Sync(mute_, !muted);
 		Sync(pfl_, sw_->Audio().Pfl(source_));
 		const uint32_t routes = sw_->Audio().Routes(source_);
 		for (int b = 0; b < (int)busBtns_.size(); b++)
 			Sync(busBtns_[b], (routes >> b) & 1u);
-		Sync(afv_, sw_->Audio().Afv(source_));
+		Sync(afv_, sw_->Audio().Automix(source_));
 		const char *state = index_ == program ? "program" : index_ == preview ? "preview" : "idle";
 		if (state_ != state) {
 			state_ = state;
@@ -584,7 +589,7 @@ public:
 		/* filters */
 		auto *filters = new QHBoxLayout();
 		filters->setSpacing(3);
-		const QString names[] = {TR("Mixer", "All"), TR("Mixer", "Active"), TR("Mixer", "Cameras"), TR("Mixer", "Mics"), TR("Mixer", "Calls"), TR("Mixer", "Media")};
+		const QString names[] = {TR("Mixer", "All"), TR("Mixer", "To buses"), TR("Mixer", "Cameras"), TR("Mixer", "Mics"), TR("Mixer", "Calls"), TR("Mixer", "Media")};
 		const QString tips[] = {TR("Mixer", "All inputs with sound"), TR("Mixer", "Only those whose sound goes to the buses now"),
 					     TR("Mixer", "Cameras, DeckLink, NDI"), TR("Mixer", "Microphones and line inputs"), TR("Mixer", "Calls (VDO.Ninja)"),
 					     TR("Mixer", "Clips and other media")};
