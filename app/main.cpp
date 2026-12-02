@@ -186,7 +186,7 @@ public:
 		programTitle_->setText("PROGRAM");
 		leftLayout->addWidget(topRow_, 5);
 		/* under the monitors: the clip seek bar (Preview) and the clip time on air (Program) */
-		clipRow_ = new clipsui::ClipRow(left);
+		clipRow_ = new clipsui::ClipRow(preview_, program_, left);
 		leftLayout->addWidget(clipRow_);
 
 		switcher_ = std::make_unique<myobs::Switcher>();
@@ -684,7 +684,7 @@ public:
 			myobs::Commands().Run("preview", {i + 1});
 			WaitFor([src]() { return myobs::clip::Get(src).ok; },
 				[this, i, src, shot, dir, grabModal, finish]() {
-					myobs::Commands().RunLine("clip/seek preview 2.5");
+					myobs::Commands().Run("clip/seek", {i + 1, "2.5"});
 					const myobs::clip::Info ci = myobs::clip::Get(src);
 					blog(LOG_INFO, "demo clip: %lld frames, %.2f fps, key frame every %d, in %lld, out %lld, mode %d",
 					     ci.count, ci.fps, ci.gop, ci.in, ci.out, ci.mode);

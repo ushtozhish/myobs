@@ -623,7 +623,7 @@ public:
 		/* the seek bar, the clip commands and the tests read and move the play head here */
 		proc_handler_add(ph,
 				 "void get_clip_info(out int frame, out int count, out float fps, out int in, out int out, "
-				 "out int mode, out bool loop, out bool playing, out bool ended, out int gop, out bool scrubbing)",
+				 "out int mode, out bool loop, out bool playing, out bool ended, out int gop, out bool scrubbing, out bool back)",
 				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->Info(cd); }, this);
 		proc_handler_add(ph, "void seek_frame(in int frame)",
 				 [](void *data, calldata_t *cd) {
@@ -1211,6 +1211,7 @@ public:
 		calldata_set_bool(cd, "ended", ended_);
 		calldata_set_int(cd, "gop", gop_.load());
 		calldata_set_bool(cd, "scrubbing", scrubbing_);
+		calldata_set_bool(cd, "back", head_.dir < 0);
 	}
 
 	int64_t DurationMs() const

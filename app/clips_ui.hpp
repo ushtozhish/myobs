@@ -23,7 +23,9 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPointer>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QVBoxLayout>
@@ -345,6 +347,7 @@ public:
 			auto button = [&](const QString &text, const QString &tip, auto fn) {
 				auto *b = new QPushButton(text, page);
 				b->setObjectName("clipButton");
+				b->setStyleSheet("QPushButton#clipButton { font-size: 14px; font-weight: bold; padding: 2px 8px; }");
 				b->setToolTip(tip);
 				b->setFocusPolicy(Qt::NoFocus);
 				b->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
@@ -428,7 +431,8 @@ public:
 		const QString l = i.ok ? Left(rem, i.fps) : QString();
 		if (left_->text() != l)
 			left_->setText(l);
-		SetLeftStyle(i.ok && rem < 10.0 && !i.ended);
+		/* red: the clip will end (once, reverse once) within 10 s; repeating modes never end */
+		SetLeftStyle(i.ok && rem < 10.0 && !i.ended && i.WillEnd());
 		const bool longGop = i.ok && i.LongGop() && i.mode != clip::Forward;
 		if (gop_->isVisible() != longGop) {
 			gop_->setVisible(longGop);
@@ -493,28 +497,52 @@ private:
 	QLabel *left_ = nullptr;
 };
 
-/* the two bars side by side, each under its monitor */
+/* the two bars, each under its monitor: as wide as the picture (at least as wide as its buttons need),
+ * centred under it */
 class ClipRow : public QWidget {
 public:
-	explicit ClipRow(QWidget *parent) : QWidget(parent)
+	ClipRow(QWidget *previewMonitor, QWidget *programMonitor, QWidget *parent)
+		: QWidget(parent),
+		  pvMon_(previewMonitor),
+		  pgMon_(programMonitor)
 	{
-		auto *h = new QHBoxLayout(this);
-		h->setContentsMargins(0, 0, 0, 0);
-		h->setSpacing(8); /* as the monitors row */
 		preview_ = new ClipBar(true, this);
 		program_ = new ClipBar(false, this);
-		h->addWidget(preview_, 1);
-		h->addWidget(program_, 1);
 		setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+		setFixedHeight(std::max(preview_->sizeHint().height(), program_->sizeHint().height()));
 	}
 	void Refresh(obs_source_t *preview, obs_source_t *program)
 	{
 		preview_->SetSource(preview);
 		program_->SetSource(program);
+		Place();
 	}
 	ClipBar *PreviewBar() const { return preview_; }
 
+protected:
+	void resizeEvent(QResizeEvent *) override { Place(); }
+
 private:
+	void Place()
+	{
+		const int half = (width() - 8) / 2;
+		auto put = [this](ClipBar *bar, QWidget *mon, int lo, int hi) {
+			int x = lo, w = hi - lo;
+			if (mon && mon->isVisible() && window()) {
+				const QPoint at = mapFrom(window(), mon->mapTo(window(), QPoint(0, 0)));
+				const int want = std::min(hi - lo, std::max(mon->width(), bar->minimumSizeHint().width()));
+				x = std::clamp(at.x() + mon->width() / 2 - want / 2, lo, hi - want);
+				w = want;
+			}
+			const QRect g(x, 0, w, height());
+			if (bar->geometry() != g)
+				bar->setGeometry(g);
+		};
+		put(preview_, pvMon_, 0, half);
+		put(program_, pgMon_, width() - half, width());
+	}
+
+	QPointer<QWidget> pvMon_, pgMon_;
 	ClipBar *preview_;
 	ClipBar *program_;
 };

@@ -944,7 +944,7 @@ public:
 					const double span = (double)std::max(1LL, b - a);
 					const double frac = ci.mode == myobs::clip::Reverse ? (b - ci.frame) / span : (ci.frame - a) / span;
 					const double rem = ci.Remaining();
-					tile->SetClipTime(frac, clipsui::Left(rem, ci.fps), rem < 10.0 && !ci.ended);
+					tile->SetClipTime(frac, clipsui::Left(rem, ci.fps), rem < 10.0 && !ci.ended && ci.WillEnd());
 				}
 			}
 			if (!tile->Meter() || !in.audio)

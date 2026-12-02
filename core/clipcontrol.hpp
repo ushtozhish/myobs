@@ -31,19 +31,22 @@ struct Info {
 	bool playing = false;
 	bool ended = false;
 	bool scrubbing = false;
+	bool back = false; // the head goes backwards now (reverse, ping-pong on its way back)
 	int gop = 0; // frames between key frames
 
 	long long Last() const { return count > 0 ? count - 1 : 0; }
 	long long OutFrame() const { return out < 0 ? Last() : std::min(out, Last()); }
 	long long InFrame() const { return std::min(in, Last()); }
 	bool LongGop() const { return gop > 30; }
-	// what is left to play to the end of the range (seconds); forward/back by the mode
+	bool WillEnd() const { return mode != PingPong && !loop; }
+	// what is left to play to the end of the range in the direction it goes now (seconds): the
+	// end (once), the next wrap (loop) or the next turn (ping-pong)
 	double Remaining() const
 	{
 		if (fps <= 0.0)
 			return 0.0;
-		const long long left = mode == Reverse ? frame - InFrame() : OutFrame() - frame;
-		return std::max(0LL, left + 1) / fps;
+		const long long left = back ? frame - InFrame() : OutFrame() - frame;
+		return (double)std::max(0LL, left + 1) / fps;
 	}
 };
 
@@ -71,6 +74,7 @@ inline Info Get(obs_source_t *s)
 		i.ended = calldata_bool(&cd, "ended");
 		i.gop = (int)calldata_int(&cd, "gop");
 		i.scrubbing = calldata_bool(&cd, "scrubbing");
+		i.back = calldata_bool(&cd, "back");
 		i.ok = i.fps > 0.0;
 	}
 	calldata_free(&cd);
