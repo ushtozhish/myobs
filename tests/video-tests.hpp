@@ -468,7 +468,11 @@ void TestLayers()
 		for (int i = 0; i < 100 && sw.Program() != 0; i++)
 			std::this_thread::sleep_for(std::chrono::milliseconds(10));
 		uint32_t stride = 0;
-		auto read = [&]() { return ReadSource(sw.InputScene(0), kW, kH, stride); };
+		/* scene items take a new transform on the scene's next tick: wait a few frames */
+		auto read = [&]() {
+			std::this_thread::sleep_for(std::chrono::milliseconds(150));
+			return ReadSource(sw.InputScene(0), kW, kH, stride);
+		};
 
 		myobs::LayerSpec l;
 		l.input = red;
@@ -522,7 +526,9 @@ void TestLayers()
 		l2.opacity = 1.0f;
 		sw.SetLayer(0, 1, l2);
 
-		Check(sw.SetLayerVisible(0, 1, false) && is(at(read(), stride, 50, 50), 255, 0, 0), "layers: layer off (cut): the one below shows");
+		const bool offOk = sw.SetLayerVisible(0, 1, false);
+		px = read();
+		Check(offOk && is(at(px, stride, 50, 50), 255, 0, 0), "layers: layer off (cut): the one below shows");
 		sw.SetLayerVisible(0, 1, true);
 		/* fade */
 		l2.transition = myobs::LayerSpec::Transition::Fade;
