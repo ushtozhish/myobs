@@ -211,6 +211,41 @@ caption, «LIVE» bug, clock. **+ Timer** — the same title showing a timer.
   studio camera goes on air with FADE, the countdown overlay goes, the music fades out, the recording
   starts; 10 s before: the music goes down to −12 dB.
 
+## Layers
+
+Like vMix input layers: any input can show up to **10 other inputs over its picture** — a lower third
+(PNG, MOV with alpha), a logo, a browser page, a title over a camera. The composed input is one picture
+everywhere: Preview, Program, tiles, multiview, screens, recordings.
+
+- Open: right click on a tile → **«Layers…»**, or the **«Layers»** button (the input in Preview).
+- Left: slots 1–10 (1 lowest, 10 on top) — on / off, the input in the slot, 🔊 (its sound goes on air
+  together with this input), ▲ ▼ to change the order.
+- Middle: the live picture with the selected layer's frame. Drag = move, corners = size (proportions
+  kept; Shift — free), sides = stretch, round handle = rotate (Shift — 15° steps), wheel = zoom, arrows
+  = 1 px (Shift — 10). Snaps to the frame edges, the centre and the safe areas (90 % / 80 %); Alt — no
+  snapping. Undo / redo: Ctrl+Z / Ctrl+Y.
+- Right: the same as numbers — centre X / Y, width / height %, rotation, crop on each side, opacity,
+  transition when the layer is switched (CUT or FADE with its length).
+- An input cannot be a layer of itself or of an input it is already shown in (no loops).
+- Command `layer <input> <1–10> on | off | toggle | set <input> | clear`; trigger action **«Layer»**.
+
+## Colour correction
+
+Per input, live on air, on the video card (16-bit float, no banding added): the grade is in everything
+that shows the input — Program, tiles, layers, recordings.
+
+- Open: right click → **«Colour…»**, or the **«Colour»** button (the input in Preview).
+- **Lift / Gamma / Gain / Offset** wheels (as in Resolve): the puck adds a colour, the bar under the wheel
+  is the master; double click — reset, Shift — fine. Lift moves black (white stays), Gain scales (black
+  stays), Gamma bends the mids.
+- Exposure (stops) and white balance (temperature / tint) work in linear light; offset, wheels,
+  contrast with pivot, saturation and hue in video gamma (the code values of the picture, like a Rec.709
+  timeline); then curves (Y, R, G, B) and a **LUT** (.cube, 1D or 3D, trilinear) with intensity.
+- **Before / after** (bypass), **Reset**, **Copy / Paste** a grade to another input, **presets** (kept for
+  every project).
+- Scopes of the input after the grade: **Waveform**, **Parade**, **Vectorscope**.
+- Commands `color <input> preset <name>`, `color <input> bypass on | off | toggle`, `color <input> reset`.
+
 ## Screens and multiview
 
 - **«Screens»**: full-screen output to any monitor or LED: Program, Program without overlays,

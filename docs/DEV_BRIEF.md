@@ -93,6 +93,18 @@ Every command in `CommandCatalog()` carries, besides `name / args / title / exam
   `Commands().RunLine(line)`. control-test checks every command has valid metadata.
 Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `automix`).
 
+## Layers and colour (core/layers.*, core/colorgrade.*, app/layers_ui.hpp, app/color_ui.hpp)
+- Layers: `Switcher::SetLayer(input, slot, LayerSpec)` (slot 0..9, 0 lowest; spec.input = the layer input's source,
+  nullptr clears), `SetLayerVisible / ToggleLayer / MoveLayer / Layer / LayerCount / CanBeLayer`. Each filled slot is
+  a scene item (our source `myobs_layer`: draws the layer input's scene with opacity and the cut/fade on toggle) in
+  the host input's scene, so the composed input is one picture everywhere. Recursion refused in SetLayer.
+  Layer sound: `AudioBus::SetSoundFollowers(host, inputs)` - automix of a layer with «sound» follows the host.
+  Trigger action `Kind::Layer` (layer, layerOp). Project: input JSON `layers` (inputs by saved position).
+- Colour: filter `myobs_color_grade` on the input source; `SetInputGrade / InputGrade / SetInputGradeBypass`.
+  Maths and order documented in colorgrade.hpp; `ApplyGrade` is the CPU reference the tests compare the shader with.
+  Project: input JSON `grade`. Presets: QSettings `color/presets` (all projects).
+- Live pictures in Qt widgets without a native display: app/sourcegrab.hpp (CPU readback, ~15 fps).
+
 ## Engineering rules
 - Repo /home/claude/myobs, remote GitHub ushtozhish/myobs, branch main. Several agents work in parallel:
   `git pull --rebase origin main` before every commit and push; keep to your area; resolve conflicts keeping both sides.
