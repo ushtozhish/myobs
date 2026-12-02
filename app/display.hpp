@@ -7,6 +7,10 @@
 #include <obs.hpp>
 
 #include <QLabel>
+#include <QLayout>
+#include <QList>
+#include <QPointer>
+#include <QRegion>
 #include <QMoveEvent>
 #include <QPaintEngine>
 #include <QResizeEvent>
@@ -88,6 +92,7 @@ public:
 			blog(LOG_INFO, "[MyOBS Switcher] monitor window changed, recreating display");
 			DestroyDisplay();
 		}
+		WatchAncestors();
 		FixNativeGeometry();
 		if (!display_)
 			CreateDisplay();
@@ -177,6 +182,7 @@ protected:
 #endif
 		case QEvent::ScreenChangeInternal:
 		case QEvent::WinIdChange:
+		case QEvent::ParentChange:
 			SyncSoon();
 			break;
 		default:
@@ -209,31 +215,82 @@ private:
 		});
 	}
 
-	/* Qt places the native window of this widget itself; on a mixed-DPI desktop (a 150 % 4K monitor
-	 * next to a 100 % one) it has been seen at the wrong place and size, which leaves stripes of old
-	 * pixels next to it and covers buttons. Put it where the widget is (logged once per kind). */
+	/* Qt moves the native window of this widget only when the widget itself moves; when an ancestor
+	 * moves or resizes (the monitor frame centred anew, the mixer pinned, the tiles scrolled) the native
+	 * window - a child of the top-level window - stays where it was, and Windows' answer is even fed
+	 * back into the widget's position. That left the stripes of old pixels next to the monitors, the
+	 * stretched picture and covered buttons at 150 %. So: the widget back where its layout puts it, the
+	 * native window exactly on it, and clipped to the part of it its ancestors show (scrolled tiles). */
 	void FixNativeGeometry()
 	{
 #ifdef _WIN32
-		/* monitors only: a tile thumbnail lies in a scroll area that may show only a part of it */
-		if (mode_ == Mode::Thumbnail || !testAttribute(Qt::WA_WState_Created) || !isVisible())
+		if (!testAttribute(Qt::WA_WState_Created) || !isVisible())
 			return;
+		if (QWidget *p = parentWidget())
+			if (QLayout *l = p->layout(); l && l->count() == 1 && l->indexOf(this) == 0) {
+				const QRect g = l->contentsRect();
+				if (g.isValid() && g != geometry())
+					setGeometry(g);
+			}
+		HWND h = (HWND)winId();
 		const QRect want = ExpectedNativeRect(), have = NativeRect();
-		if (have.isNull())
-			return;
 		auto off = [](int a, int b) { return std::abs(a - b) > 1; };
-		if (!off(want.x(), have.x()) && !off(want.y(), have.y()) && !off(want.width(), have.width()) &&
-		    !off(want.height(), have.height()))
-			return;
-		if (geometryFixes_ < 3)
-			blog(LOG_WARNING,
-			     "[MyOBS Switcher] monitor native window at %d,%d %dx%d instead of %d,%d %dx%d (scale %.2f): moved",
-			     have.x(), have.y(), have.width(), have.height(), want.x(), want.y(), want.width(), want.height(),
-			     window() && window()->windowHandle() ? window()->windowHandle()->devicePixelRatio() : 0.0);
-		geometryFixes_++;
-		SetWindowPos((HWND)winId(), nullptr, want.x(), want.y(), want.width(), want.height(),
-			     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+		if (!have.isNull() && (off(want.x(), have.x()) || off(want.y(), have.y()) || off(want.width(), have.width()) ||
+				       off(want.height(), have.height()))) {
+			if (geometryFixes_ < 3)
+				blog(LOG_INFO, "[MyOBS Switcher] %s native window at %d,%d %dx%d instead of %d,%d %dx%d (scale %.2f): moved",
+				     mode_ == Mode::Thumbnail ? "thumbnail" : "monitor", have.x(), have.y(), have.width(), have.height(),
+				     want.x(), want.y(), want.width(), want.height(),
+				     window() && window()->windowHandle() ? window()->windowHandle()->devicePixelRatio() : 0.0);
+			geometryFixes_++;
+			SetWindowPos(h, nullptr, want.x(), want.y(), want.width(), want.height(),
+				     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+		}
+		/* only the part the ancestors show (a tile half scrolled out of the tiles area) */
+		const QRect vis = visibleRegion().boundingRect();
+		const QRect clip = vis.isEmpty() ? QRect() : vis;
+		if (clip != clip_) {
+			clip_ = clip;
+			if (clip == rect()) {
+				SetWindowRgn(h, nullptr, TRUE);
+			} else {
+				const qreal r = want.width() / (qreal)std::max(1, width());
+				SetWindowRgn(h,
+					     CreateRectRgn((int)std::floor(clip.left() * r), (int)std::floor(clip.top() * r),
+							   (int)std::ceil((clip.right() + 1) * r), (int)std::ceil((clip.bottom() + 1) * r)),
+					     TRUE); /* the system owns the region from here */
+			}
+		}
 #endif
+	}
+
+	/* moves and resizes of every ancestor up to the window: the native window must follow */
+	void WatchAncestors()
+	{
+		for (QWidget *p = parentWidget(); p; p = p->parentWidget()) {
+			if (!watched_.contains(p)) {
+				p->installEventFilter(this);
+				watched_.append(p);
+			}
+			if (p->isWindow())
+				break;
+		}
+	}
+
+	bool eventFilter(QObject *obj, QEvent *e) override
+	{
+		switch (e->type()) {
+		case QEvent::Move:
+		case QEvent::Resize:
+		case QEvent::Show:
+		case QEvent::Hide:
+		case QEvent::LayoutRequest:
+			SyncSoon();
+			break;
+		default:
+			break;
+		}
+		return QWidget::eventFilter(obj, e);
 	}
 
 	void CreateDisplay()
@@ -311,6 +368,8 @@ private:
 	QScreen *screen_ = nullptr;
 	QSize size_;
 	bool syncQueued_ = false;
+	QRect clip_ = QRect(-1, -1, 0, 0);
+	QList<QPointer<QWidget>> watched_;
 	uint32_t background_ = 0xFF0E0C0B; /* the theme's #0b0c0e (obs: 0xAABBGGRR) */
 	int geometryFixes_ = 0;
 	std::mutex mutex_;
