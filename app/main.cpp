@@ -1382,6 +1382,13 @@ protected:
 		if (mixer_ && !mixer_->Pinned())
 			PlaceMixer();
 	}
+	/* the unpinned mixer (a tool window) moves with the main window */
+	void moveEvent(QMoveEvent *e) override
+	{
+		QWidget::moveEvent(e);
+		if (mixer_ && !mixer_->Pinned() && mixer_->isVisible())
+			PlaceMixer();
+	}
 
 	/* closing during a show asks first; files are finished before the program ends */
 	void closeEvent(QCloseEvent *e) override
@@ -1586,8 +1593,10 @@ private:
 	void SetupMixer()
 	{
 		mixer_ = new mixerui::MixerPanel(inputs_, switcher_.get(), this);
-		/* a window of its own: floating (unpinned) it stays above the monitors, which are native windows */
-		mixer_->setAttribute(Qt::WA_NativeWindow);
+		/* pinned: an ordinary part of the window (no native window of its own - a native child window got
+		 * the mouse mapped with another scale than its picture at 150 %: clicks on S / M / Звук hit the
+		 * neighbour). Unpinned: a frameless tool window over the right side (above the monitors, which
+		 * are native windows), that never takes the keyboard (hot keys stay with the main window). */
 		mixer_->callName = [](const QString &id) { /* «call:<stream id>» -> the call input's name */
 			if (id == myobs::kZoomSinkId)
 				return QString("Zoom");
@@ -1637,13 +1646,14 @@ private:
 				splitter_->setSizes({std::max(200, total - w), w});
 			}
 		} else {
-			if (mixer_->parentWidget() != this) {
-				mixer_->setParent(this);
+			if (!mixer_->isWindow()) {
+				mixer_->setParent(this, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus);
+				mixer_->setAttribute(Qt::WA_ShowWithoutActivating);
 				mixer_->setVisible(QSettings().value("mixer/open", false).toBool());
 			}
 			const QRect area = splitter_->geometry();
-			mixer_->setGeometry(area.right() - std::min(w, area.width()) + 1, area.top(), std::min(w, area.width()),
-					    area.height());
+			const QPoint at = mapToGlobal(QPoint(area.right() - std::min(w, area.width()) + 1, area.top()));
+			mixer_->setGeometry(at.x(), at.y(), std::min(w, area.width()), area.height());
 			mixer_->raise();
 		}
 	}
