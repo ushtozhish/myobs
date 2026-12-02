@@ -21,11 +21,21 @@ Switching
 Inputs: clip (own myobs-clip), image, colour, camera (dshow), DeckLink, NDI (own myobs-ndi), call (VDO.Ninja), browser.
 Clips: loop, three off-air modes (pause & resume / from start / keep playing), precise seek, click-free sound.
 
-Sound (like vMix)
-- Mixer panel on the right, opened by «Микшер», 📌 pins it. Top: Master, Bus A, Bus B (up to 6 buses):
-  meter, BIG easy-to-grab fader, mute, destination (stream & record / audio device / a call / all calls).
-- Every channel strip: meter, big fader, mute, PFL (pre-fade listen on the monitoring device), M/A/B bus buttons, AFV.
-  18+ channels: narrow strips in rows. Filters: Все / Активные / Камеры / Мики / Звонки / Медиа.
+Sound (like vMix 28 Audio Mixer)
+- Mixer panel on the right, opened by «Микшер», 📌 pins it. Top: Master + buses A..G (up to 8; libobs has 6 mixes,
+  so only M..E can go to «стрим и запись»): meter, BIG fader, «Звук» on/off, S (bus solo), «M» (bus also into
+  Master), destination (stream & record / audio devices / a call / all calls).
+- Headphones (🎧): device, own volume, source while nothing is soloed (Master default / a bus / nothing); while any
+  input or bus is soloed only the soloed ones (inputs AFL default or PFL, Settings → Звук). Label «Наушники: …» /
+  «Соло: …». Solo never changes the broadcast.
+- Every channel strip: meter, big fader, «Звук» (on/off = source mute inverted, lit green when ON), S (solo: click
+  exclusive, Ctrl/right click add), M/A/B bus buttons, «Автомикс» (sound follows picture; formerly AFV), ⚙ audio
+  settings (trim −∞…+24 dB, balance, delay, per-bus send levels, effects gate/compressor/EQ/limiter = obs-filters).
+  18+ channels: narrow strips in rows. Filters: Все / Звук в шины / Камеры / Мики / Звонки / Медиа.
+- Automix sound fades out/in over every transition (CUT: short ramp, Settings → Звук, default 40 ms; stinger:
+  out until its cut point, in after it). Triggers and «volume» move the REAL fader («как было» = before the trigger).
+- Sound code: core/audiobus.* (router, solo, headphones, fader automation), app/soundstate.hpp (headphones settings,
+  per-input extras save/load), app/audiodialog.hpp, app/mixer.hpp.
 - Tile shows level + fader in sync with the mixer; «🔊 Звук на плитках» shows/hides it.
 - New input goes to Master only (bus M), the operator enables others himself.
 - Each audio output device appears in routing automatically; synchronous sound on all devices (drift buffer).

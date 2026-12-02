@@ -16,20 +16,12 @@ MyOBS is a standalone program for live shows with several cameras, clips, calls,
 screens. Inside, the OBS engine (libobs) works as a library. The OBS Studio interface is not used:
 the switcher, tiles, mixer, triggers, overlays, recording and streaming are MyOBS's own.
 
-<<<<<<< HEAD
-- **Эфир важнее всего.** Миниатюры, мультивью и экраны рисуются тем, что осталось от кадра.
-- **Переключение по такту.** CUT, FADE, MERGE и стингеры срабатывают на границе кадра. Клик во время перехода не
-  теряется: он встаёт в очередь (выполняется последний).
-- **Клипы как в монтажке.** Кадр выдаётся по номеру, пустых и чужих кадров не бывает. Звук без щелчков.
-- **Рендер только на дискретной видеокарте**, даже если монитор подключён к встроенной.
-=======
 - **The program output comes first.** Thumbnails, multiview and screens are drawn with what is left of the frame.
 - **Switching on the frame tick.** CUT, FADE, MERGE and stingers happen on a frame boundary. A click during a transition
   is not lost: it is queued (the last one wins).
 - **Clips like in an editor.** A frame is handed over by its number, so blank or foreign frames cannot
   happen. Sound without clicks.
 - **Rendering on the discrete GPU only**, even when the monitor is connected to the integrated one.
->>>>>>> ac8b9d7 (Interface in three languages: English (default of a new install), Russian, Kazakh)
 
 ## Installation
 
@@ -62,33 +54,18 @@ everything from the open project.
 - The project saves itself a second after every change and on exit. **Ctrl+S** saves at once.
 - The last project opens at start. The default folder: `Documents\MyOBS\Projects`.
 - **File → Open project… / Recent projects / Save project as… / Show the project file**.
-- The project file holds: the format, inputs and their settings, tabs, sound (faders, buses, AFV,
+- The project file holds: the format, inputs and their settings, tabs, sound (faders, buses, Automix,
   routing, devices), the mixer, triggers, overlays, screens, stream platforms, recording and call
   settings (ducking, return feed). **Stream keys are not in the file**: they are kept only on this
   computer, so the project file can be given to others.
 - Hotkeys, the GPU, OSC, folders and the interface language are settings of the computer, the same for all projects.
 
-<<<<<<< HEAD
-Кнопки над плитками: **+ Клип, + Картинка, + Цвет, + Камера, + DeckLink, + NDI, + Звонок, + Браузер, + Микрофон**.
-=======
 ## Inputs
->>>>>>> ac8b9d7 (Interface in three languages: English (default of a new install), Russian, Kazakh)
 
 Buttons above the tiles: **+ Clip, + Image, + Colour, + Camera, + DeckLink, + NDI, + Call, + Browser, + Microphone**.
 
 | Input | What it is |
 |---|---|
-<<<<<<< HEAD
-| Клип | Видеофайл (MP4, MOV, MKV, MXF и другие). Свойства: «Повтор» и поведение вне эфира: пауза и продолжение с того же кадра, с начала при выходе в эфир или не останавливать |
-| Картинка | PNG, JPG и другие, прозрачность сохраняется (титры, логотипы) |
-| Цвет | Сплошной цвет в размер проекта |
-| Камера | Камера или карта захвата (DirectShow) |
-| DeckLink | Карты Blackmagic. Нужен драйвер Blackmagic Desktop Video |
-| NDI | Источник NDI в сети |
-| Микрофон | Микрофон или линейный вход звуковой карты, только звук |
-| Звонок | Гость по ссылке из браузера или телефона (VDO.Ninja), см. «Звонки» |
-| Браузер | Веб-страница как вход: веб-графика, титры и виджеты на HTML/CSS. Свойства: адрес (URL) или локальный файл, ширина и высота (по умолчанию размер проекта), частота кадров, свой CSS. Звук страницы идёт в микшер как у любого входа. Правая кнопка → «Обновить страницу» (без кэша) или команда `browser/refresh`. Внутри — браузерный движок OBS (obs-browser, Chromium Embedded Framework) |
-=======
 | Clip | A video file (MP4, MOV, MKV, MXF and others). Properties: «Loop» and the off-air behaviour: pause and continue from the same frame, from the start when going on air, or keep playing |
 | Image | PNG, JPG and others, transparency kept (titles, logos) |
 | Colour | A solid colour at the project size |
@@ -98,7 +75,6 @@ Buttons above the tiles: **+ Clip, + Image, + Colour, + Camera, + DeckLink, + ND
 | Microphone | A microphone or a sound card line input, sound only |
 | Call | A guest with a link from a browser or phone (VDO.Ninja), see «Calls» |
 | Browser | A web page as an input: web graphics, titles and widgets in HTML/CSS. Properties: address (URL) or a local file, width and height (the project size by default), frame rate, own CSS. The page's sound goes to the mixer like any input. Right click → «Refresh the page» (no cache) or the command `browser/refresh`. Inside — the OBS browser engine (obs-browser, Chromium Embedded Framework) |
->>>>>>> ac8b9d7 (Interface in three languages: English (default of a new install), Russian, Kazakh)
 
 **Input tile:**
 - click on the **picture** — straight to air (CUT). With «Air protection» (tile menu) — double click only;
@@ -107,7 +83,7 @@ Buttons above the tiles: **+ Clip, + Image, + Colour, + Camera, + DeckLink, + ND
   for calls — the link, ducking, return feed; delete;
 - under the picture: **1–4** — show the input in an overlay channel, **● REC** — record this input
   separately, **⚡** — the input's triggers (lit when it has some);
-- inputs with sound: level, fader, bus buttons **M A B …**, **AFV** and **MUTE**.
+- inputs with sound: level, fader, bus buttons **M A B …**, **Automix** and **Audio** (lit green while the input's sound goes).
   «🔊 Sound on tiles» hides or shows the sound on all tiles.
 - Transparent parts of a picture (title, logo) are shown on the thumbnail over a checkerboard.
 - An input on air, in a transition or in an overlay cannot be deleted: take it off air first.
@@ -117,22 +93,6 @@ Each input is in one tab or in none.
 
 ## Switching
 
-<<<<<<< HEAD
-- **CUT** — Preview в эфир сразу. **FADE** — наплывом, длительность в поле рядом (мс).
-- **MERGE** — наплыв с движением: уходящая картинка приближается и уезжает, новая выплывает из
-  приближения, светлые части новой картинки проступают первыми (как Merge в vMix). Длительность — в
-  поле рядом с кнопкой. Идёт по кадрам, как FADE.
-- **Stinger 1 / Stinger 2** — переход видеороликом с прозрачностью поверх смены картинки. Смена
-  (CUT под стингером) происходит ровно в «точке реза» — в миллисекундах от начала ролика, с точностью
-  до кадра. Настройка: правая кнопка по кнопке стингера или **⚙** рядом: файл, точка реза, звук
-  стингера (идёт в Мастер). Файлы: MOV ProRes 4444, WebM VP8/VP9 с альфа-каналом, другое видео (без
-  альфы закрывает картинку целиком), последовательность PNG (выберите первый файл `имя_00000.png`).
-  До 10 секунд. Ролик раскодируется заранее, при выборе файла и при открытии проекта (на кнопке
-  «загрузка…»), поэтому первый кадр готов сразу. Пока файла нет, кнопка делает CUT.
-- PREVIEW (оранжевая рамка) и PROGRAM (красная рамка); над мониторами — имя входа.
-- Плитка в эфире — красная, в Preview — оранжевая.
-- Пока идёт переход, рядом с кнопками видно «переход…» или «в очереди: N».
-=======
 - **CUT** — Preview to air at once. **FADE** — a dissolve, the duration in the field next to it (ms).
 - **MERGE** — a dissolve with motion: the outgoing picture zooms and moves away, the new one comes out
   of the zoom, the bright parts of the new picture show first (like Merge in vMix). The duration is in
@@ -147,22 +107,32 @@ Each input is in one tab or in none.
 - PREVIEW (orange border) and PROGRAM (red border); the input name above the monitors.
 - A tile on air is red, in Preview — orange.
 - During a transition «transition…» or «queued: N» is shown next to the buttons.
->>>>>>> ac8b9d7 (Interface in three languages: English (default of a new install), Russian, Kazakh)
 
 ## Mixer
 
 The **«Mixer»** button opens the panel on the right, **📌** pins it (then the monitors and tiles get
-narrower); unpinned, the panel lies over the window and hides on a click outside it.
+narrower); unpinned, the panel lies over the window and hides on a click outside it. Sound works like in vMix.
 
-- At the top — **Master** and buses **A, B** (with ⚙ — up to 6 buses: M, A–E). Each has a meter, a big
-  fader, MUTE and a destination: «stream and recording», a sound device, a call or all calls.
-- Input channels: meter, fader, **MUTE**, **PFL** (pre-fade listen on the monitoring device),
-  bus buttons, **AFV** (sound only while the input is on air, smoothly on FADE).
-- Filters: All / Active / Cameras / Mics / Calls / Media. With 18 channels or more the strips get narrow.
+- **Buses**: **Master** and **A–G** (with ⚙ — up to 8). Each has a meter, a big fader, **Audio** (lit
+  green — the bus sounds), **S** (solo: hear the bus alone in the headphones), **M** (mix the bus into
+  Master too) and a destination: «stream and recording» (buses M…E), sound devices, a call or all calls.
+- **Headphones** (🎧 at the top of the panel): device, own volume, what they hear — **Master** by default
+  (or a bus, or nothing). While **S** is pressed on channels or buses, only those are heard; the label
+  «Headphones: Master» / «Solo: …» shows what sounds. Channel solo mode: **AFL** (after the fader,
+  default) or **PFL** (before the fader). Solo never changes the broadcast.
+- **Input channels**: meter, fader, **Audio** (on / off; lit green while the sound goes), **S** — solo
+  (click — only this channel, Ctrl+click or right click — add it to the others), bus buttons
+  **M A B …**, **Automix** (the sound follows the picture: comes in smoothly when the input goes on air
+  and leaves with it; off — the sound does not depend on the picture) and **⚙ Audio settings**: gain
+  (trim) −∞…+24 dB before the fader, balance, sound delay (lip-sync), the send level to each bus,
+  effects (noise gate, compressor, 3-band EQ, limiter) with their own settings.
+- On every transition (CUT, FADE, MERGE, stinger, overlays) the sound of Automix inputs fades out and
+  in over the transition time; on a CUT over a short click-free time (30–50 ms, **Settings → Sound**).
+- Filters: All / To buses / Cameras / Mics / Calls / Media. With 18 channels or more the strips get narrow.
 - Fader: drag anywhere on the strip, mouse wheel, **double click = 0 dB**, **Ctrl + drag** — fine.
-  The value in dB is under the fader. Automatic moves (triggers, ducking) are visible on the faders.
+  The value in dB is under the fader. Triggers and commands move the fader itself — you see it.
 - A new input goes to Master only (bus M); the other buses are switched on by hand.
-- The PFL monitoring device: **File → Settings → Sound**.
+- Headphones, solo mode, the CUT time of Automix: **File → Settings → Sound**.
 - ⚙ → «Routing and devices…»: the matrix of inputs and buses → devices, the delay of each device
   (lining up the room sound with the screens). New devices appear by themselves.
 
@@ -170,21 +140,6 @@ narrower); unpinned, the panel lies over the window and hides on a click outside
 
 Every input: right click → «Triggers…» or **⚡** on the tile.
 
-<<<<<<< HEAD
-- События: **уходит в эфир**, **уходит из эфира**, у клипов ещё **видео закончилось**
-  (у клипа с повтором конца нет).
-- Действия: **громкость** любого входа за N секунд (уровень в дБ, «выкл» или «как было», можно
-  «из тишины»); **перейти в эфир** (CUT, FADE, MERGE с длительностью или Stinger 1 / 2);
-  **экран: показать** вход на мониторе или LED;
-  **оверлей** (показать вход в канале или убрать канал); **запись** (эфира или отдельная запись
-  входа: старт / стоп); **что отправить гостю** — для входа-звонка: какую картинку видит гость
-  (эфир, эфир без наложений, Preview, мультивью, любой вход или ничего) и что слышит (шина M/A/B…,
-  без звука или как было; сам звонок с этой шины снимается — mix-minus). У каждого действия своя
-  задержка «через N с».
-- Триггеры не двигают фейдер оператора: «как было» возвращает звук ровно к фейдеру.
-- Пример «обед»: заставка уходит в эфир → её звук плавно поднимается, камера студии и микрофон
-  уходят в ноль, LED показывает заставку; при возврате студии всё восстанавливается.
-=======
 - Events: **goes on air**, **goes off air**, and for clips **the video has ended**
   (a looped clip has no end).
 - Actions: **volume** of any input over N seconds (a level in dB, «off» or «as it was», optionally
@@ -195,10 +150,10 @@ Every input: right click → «Triggers…» or **⚡** on the tile.
   the guest sees (program, program without overlays, Preview, multiview, any input or nothing) and what
   they hear (bus M/A/B…, no sound or as it was; the call itself is taken off that bus — mix-minus).
   Every action has its own delay «after N s».
-- Triggers do not move the operator's fader: «as it was» brings the sound back exactly to the fader.
+- Volume in triggers moves the fader itself (−40 dB — the handle at −40); «as it was» puts the fader
+  back where it was before the trigger. Action **«Sound route»**: an input to a bus on / off.
 - Example «lunch»: the placeholder goes on air → its sound fades in, the studio camera and the mic
   go to zero, the LED shows the placeholder; when the studio comes back everything is restored.
->>>>>>> ac8b9d7 (Interface in three languages: English (default of a new install), Russian, Kazakh)
 
 ## Calls (a guest with a link)
 
@@ -208,16 +163,6 @@ Every input: right click → «Triggers…» or **⚡** on the tile.
    and microphone. No app is needed.
 3. The guest appears in the input. The state is shown on the tile: «waiting for the guest», «guest connected».
 
-<<<<<<< HEAD
-- **Приглушение зала** (правая кнопка → «Приглушение зала, когда гость говорит…»): когда гость
-  говорит, выбранные входы и шины тише на заданное число дБ; порог, атака, удержание, отпускание.
-- **Возврат гостю** (правая кнопка → «Возврат гостю (звук и картинка)…»): гость слышит эфир без
-  самого себя (mix-minus) с выбранной шины, по желанию видит картинку: эфир, эфир без наложений,
-  Preview, мультивью, любой вход или ничего. Во время эфира это переключают триггеры («что отправить
-  гостю»), ссылка гостя при этом не меняется. Чтобы гость видел картинку, в «Возврате гостю» должна
-  быть включена картинка (ссылка с видео).
-- Нужен интернет. Связь идёт через сервер VDO.Ninja, картинка и звук — напрямую между компьютерами.
-=======
 - **Room ducking** (right click → «Room ducking while the guest talks…»): while the guest talks,
   the chosen inputs and buses go down by the set number of dB; threshold, attack, hold, release.
 - **Return feed to the guest** (right click → «Return feed to the guest (sound and picture)…»): the
@@ -226,7 +171,6 @@ Every input: right click → «Triggers…» or **⚡** on the tile.
   switch it («send to the guest»), the guest link stays the same. For the guest to see a picture, the
   picture must be on in «Return feed to the guest» (a link with video).
 - Internet is needed. Signalling goes through the VDO.Ninja server, picture and sound go directly between the computers.
->>>>>>> ac8b9d7 (Interface in three languages: English (default of a new install), Russian, Kazakh)
 
 ## Overlays
 
@@ -253,7 +197,7 @@ under the tile picture (again — take it off). A channel on air is lit red.
 - **File → Settings → Recording**: folder (default `Videos\MyOBS`), file name, container
   (MKV recommended: the file is readable even after a crash; MP4, MOV), encoder NVENC / AMF / QSV / x264,
   CBR / VBR / CQP, bitrate, keyframe, preset, AAC audio.
-- **● REC** on a tile — a separate recording of the input (its picture and its sound before AFV) into
+- **● REC** on a tile — a separate recording of the input (its picture and its sound before Automix) into
   the same folder, with the same encoder settings.
 
 ## Streaming
@@ -282,18 +226,6 @@ text field. The main window's buttons do not take the keyboard: Space is always 
 
 | Key | Action |
 |---|---|
-<<<<<<< HEAD
-| Пробел | CUT — Preview в эфир |
-| Enter | FADE — Preview в эфир переходом |
-| M | MERGE — Preview в эфир переходом Merge |
-| — (задаётся) | Stinger 1, Stinger 2 |
-| Ctrl+R | Запись старт / стоп |
-| — (задаётся) | Стрим старт / стоп (все платформы) |
-| Esc | Выключить все экраны |
-| 1 … 9 | Вход 1…9 в Preview |
-| Ctrl+1 … Ctrl+9 | Вход 1…9 сразу в эфир (CUT) |
-| Ctrl+S | Сохранить проект |
-=======
 | Space | CUT — Preview to air |
 | Enter | FADE — Preview to air with a transition |
 | M | MERGE — Preview to air with the Merge transition |
@@ -304,7 +236,6 @@ text field. The main window's buttons do not take the keyboard: Space is always 
 | 1 … 9 | Input 1…9 to Preview |
 | Ctrl+1 … Ctrl+9 | Input 1…9 straight to air (CUT) |
 | Ctrl+S | Save the project |
->>>>>>> ac8b9d7 (Interface in three languages: English (default of a new install), Russian, Kazakh)
 
 ## Network control (OSC)
 
@@ -317,36 +248,6 @@ name in quotes. Buttons, hotkeys, triggers and OSC call the same commands.
 
 | Command | Arguments | What it does |
 |---|---|---|
-<<<<<<< HEAD
-| `cut` | | CUT: Preview в эфир |
-| `fade` | `[мс]` | FADE (без числа — длительность из окна) |
-| `preview` | `<вход>` | Вход в Preview |
-| `program` | `<вход>` | Вход сразу в эфир (CUT) |
-| `program/fade` | `<вход> [мс]` | Вход в эфир переходом FADE |
-| `merge` | `[мс]` | MERGE (без числа — длительность из окна) |
-| `program/merge` | `<вход> [мс]` | Вход в эфир переходом MERGE |
-| `stinger` | `<1\|2> [вход]` | Preview (или вход) в эфир стингером 1 или 2 |
-| `browser/refresh` | `<вход>` | Браузер: загрузить страницу заново |
-| `record/start`, `record/stop`, `record/toggle` | | Запись эфира |
-| `record/input` | `<вход> [1\|0]` | Отдельная запись входа |
-| `stream/start`, `stream/stop` | `[платформа]` | Стрим: все платформы или одна |
-| `stream/toggle` | | Стрим старт / стоп |
-| `overlay` | `<канал 1–4> show\|hide\|toggle [вход]`, `input <вход>`, `transition cut\|fade\|slide [мс]` | Наложения |
-| `screen` | `<экран> off\|program\|clean\|preview\|<вход>` | Что показывает экран (номер с 1) |
-| `screens/off` | | Выключить все экраны |
-| `volume` | `<вход> <дБ> [за с]` | Громкость входа, плавно за N секунд |
-| `mute` | `<вход> [1\|0]` | Звук входа выкл / вкл |
-| `bus` | `<M\|A\|B…> <дБ> [за с]` | Громкость шины |
-| `bus/mute` | `<M\|A\|B…> [1\|0]` | Шина выкл / вкл |
-| `route` | `<вход> <M\|A\|B…> [1\|0]` | Звук входа на шину / с шины |
-| `afv` | `<вход> [1\|0]` | AFV входа |
-| `pfl` | `<вход> [1\|0]` | PFL входа |
-| `pfl/off` | | Выключить все PFL |
-| `trigger` | `<вход> onair\|offair\|ended` | Запустить триггеры входа (в эфир / из эфира / конец видео) |
-| `tab` | `<вкладка>` | Открыть вкладку входов (0 — «Все») |
-| `mixer` | `[1\|0]` | Панель микшера |
-| `multiview` | `[1\|0]` | Окно мультивью |
-=======
 | `cut` | | CUT: Preview to air |
 | `fade` | `[ms]` | FADE (no number — the duration from the window) |
 | `preview` | `<input>` | Input to Preview |
@@ -364,18 +265,28 @@ name in quotes. Buttons, hotkeys, triggers and OSC call the same commands.
 | `screen` | `<screen> off\|program\|clean\|preview\|<input>` | What a screen shows (number from 1) |
 | `screens/off` | | Turn off all screens |
 | `volume` | `<input> <dB> [over s]` | Input volume, smoothly over N seconds |
-| `mute` | `<input> [1\|0]` | Input sound off / on |
-| `bus` | `<M\|A\|B…> <dB> [over s]` | Bus volume |
-| `bus/mute` | `<M\|A\|B…> [1\|0]` | Bus off / on |
-| `route` | `<input> <M\|A\|B…> [1\|0]` | Input sound to a bus / off a bus |
-| `afv` | `<input> [1\|0]` | Input AFV |
-| `pfl` | `<input> [1\|0]` | Input PFL |
-| `pfl/off` | | Turn off all PFL |
+| `audio` | `<input> [on\|off\|toggle]` | Input sound on / off (the «Audio» button) |
+| `automix` | `<input> [on\|off\|toggle]` | Input automix (the sound follows the picture) |
+| `bus` | `<M\|A…G> <dB> [over s]` | Bus volume |
+| `bus/mute` | `<M\|A…G> [1\|0]` | Bus off / on |
+| `bus/solo` | `<M\|A…G> [on\|off\|toggle]` | Bus solo in the headphones |
+| `bus/master` | `<A…G> [on\|off\|toggle]` | Bus «M» button: the bus into Master too |
+| `bus/device` | `<M\|A…G> <device\|stream\|calls> [on\|off\|toggle]` | Where a bus goes |
+| `route` | `<input> <M\|A…G> [on\|off\|toggle]` | Input sound to a bus / off a bus |
+| `solo` | `<input> [on\|off\|toggle\|add]` | Input solo in the headphones (add — with the others) |
+| `solo/off` | | All solo off |
+| `headphones/source` | `<M\|A…G\|none>` | What the headphones hear without solo |
+| `headphones/volume` | `<dB> [over s]` | Headphones volume |
+| `headphones/device` | `<device\|none>` | Headphones device |
+| `gain` | `<input> <dB>` | Input gain before the fader (−∞…+24 dB) |
+| `balance` | `<input> <−100…100>` | Input balance |
+| `send` | `<input> <M\|A…G> <dB>` | Input send level to a bus |
+| `delay` | `<input> <ms>` | Input sound delay |
+| `effect` | `<input> gate\|compressor\|eq\|limiter [on\|off\|toggle]` | Input effect on / off |
 | `trigger` | `<input> onair\|offair\|ended` | Run the input's triggers (on air / off air / end of video) |
 | `tab` | `<tab>` | Open an inputs tab (0 — «All») |
 | `mixer` | `[1\|0]` | Mixer panel |
 | `multiview` | `[1\|0]` | Multiview window |
->>>>>>> ac8b9d7 (Interface in three languages: English (default of a new install), Russian, Kazakh)
 
 Examples: `program 3`, `volume "Microphone 1" -6 2`, `bus A -10`, `overlay 1 toggle 5`, `route 2 A 1`.
 
@@ -388,18 +299,6 @@ With any problem, attach the log of that start.
 
 ## Known limits of the beta
 
-<<<<<<< HEAD
-- Пока нет композиций, цветокоррекции и кеинга, общего чата платформ и программы MyOBS Encoder.
-- Стингер держится в памяти целиком (до 10 с; ролик 1080p50 на 2 с — около 0,8 ГБ ОЗУ).
-- Вход «Браузер» добавляет к установке браузерный движок (около 250 МБ). Первая страница
-  открывается за 1–3 секунды (запускается процесс браузера).
-- Звонкам нужен интернет и публичный сервер VDO.Ninja. Если сеть гостя закрывает прямое
-  соединение, связь может не установиться.
-- Ключ Instagram действует на один эфир, ключ TikTok есть не у всех аккаунтов.
-- Формат проекта (размер, частота, 16:9 / 9:16) меняется только перезапуском, программа делает его сама.
-- Сборка проверяется автотестами на виртуальной машине без видеокарты (рендер программный).
-  NVENC, DeckLink, NDI и настоящие камеры проверяются на живом оборудовании.
-=======
 - No compositions, colour correction and keying, merged platform chat or the MyOBS Encoder program yet.
 - A stinger is kept in memory whole (up to 10 s; a 2 s 1080p50 video takes about 0.8 GB of RAM).
 - The «Browser» input adds the browser engine to the installation (about 250 MB). The first page
@@ -410,7 +309,6 @@ With any problem, attach the log of that start.
 - The project format (size, frame rate, 16:9 / 9:16) changes only with a restart; the program does it by itself.
 - The build is checked by automatic tests on a virtual machine without a GPU (software rendering).
   NVENC, DeckLink, NDI and real cameras are checked on real hardware.
->>>>>>> ac8b9d7 (Interface in three languages: English (default of a new install), Russian, Kazakh)
 
 ## Building from source
 

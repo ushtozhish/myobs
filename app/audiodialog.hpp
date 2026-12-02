@@ -60,7 +60,7 @@ public:
 		auto *bal = new QSlider(Qt::Horizontal, this);
 		bal->setRange(-100, 100);
 		bal->setValue((int)std::lround(a.Balance(src_) * 100.0f));
-		bal->setToolTip(TR("Sound", "Balance: left −100, centre 0 (double click), right 100."));
+		bal->setToolTip(TR("Sound", "Balance: left −100, centre 0, right 100."));
 		auto *balText = new QLabel(this);
 		auto showBal = [balText](int p) {
 			balText->setText(p == 0 ? TR("Sound", "centre") : p < 0 ? TR("Sound", "L %1").arg(-p) : TR("Sound", "R %1").arg(p));

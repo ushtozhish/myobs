@@ -582,48 +582,16 @@ Return feed to the guest: %7</source>
         <translation>volume &quot;Микрофон&quot; -6 2</translation>
     </message>
     <message>
-        <source>Mute / unmute an input (no number — toggle)</source>
-        <translation>Кіріс дыбысын өшіру / қосу (сансыз — ауыстыру)</translation>
-    </message>
-    <message>
-        <source>&lt;M|A|B…|number 0–5&gt; &lt;dB&gt; [over s]</source>
-        <translation>&lt;M|A|B…|нөмір 0–5&gt; &lt;дБ&gt; [с ішінде]</translation>
-    </message>
-    <message>
         <source>Bus volume (M or 0 — Master stream), smoothly over N seconds</source>
         <translation>Шина деңгейі (M немесе 0 — Мастер-стрим), N секунд ішінде біртіндеп</translation>
-    </message>
-    <message>
-        <source>&lt;M|A|B…|number 0–5&gt; [1|0]</source>
-        <translation>&lt;M|A|B…|нөмір 0–5&gt; [1|0]</translation>
     </message>
     <message>
         <source>Mute / unmute a bus (no number — toggle)</source>
         <translation>Шинаны өшіру / қосу (сансыз — ауыстыру)</translation>
     </message>
     <message>
-        <source>Input PFL: pre-fade listen on the monitoring device (no number — toggle)</source>
-        <translation>Кіріс PFL: тыңдау құрылғысында фейдерге дейін тыңдау (сансыз — ауыстыру)</translation>
-    </message>
-    <message>
-        <source>pfl &quot;Microphone 1&quot; 1</source>
-        <translation>pfl &quot;Микрофон 1&quot; 1</translation>
-    </message>
-    <message>
-        <source>Turn PFL off on all inputs</source>
-        <translation>Барлық кірістерде PFL өшіру</translation>
-    </message>
-    <message>
-        <source>&lt;input&gt; &lt;M|A|B…&gt; [1|0]</source>
-        <translation>&lt;кіріс&gt; &lt;M|A|B…&gt; [1|0]</translation>
-    </message>
-    <message>
         <source>Send the input sound to a bus / take it off the bus (buttons M A B on the tile)</source>
         <translation>Кіріс дыбысын шинаға жіберу / шинадан алу (тақтайшадағы M A B түймелері)</translation>
-    </message>
-    <message>
-        <source>Input AFV: sound only while the input is on air (no number — toggle)</source>
-        <translation>Кіріс AFV: дыбыс тек кіріс эфирде тұрғанда (сансыз — ауыстыру)</translation>
     </message>
     <message>
         <source>Show / hide the mixer panel</source>
@@ -656,6 +624,482 @@ Return feed to the guest: %7</source>
     <message>
         <source>Multiview</source>
         <translation>Мультивью</translation>
+    </message>
+    <message>
+        <source>input</source>
+        <translation>кіріс</translation>
+    </message>
+    <message>
+        <source>bus</source>
+        <translation>шина</translation>
+    </message>
+    <message>
+        <source>duration, ms</source>
+        <translation>ұзақтығы, мс</translation>
+    </message>
+    <message>
+        <source>over, s</source>
+        <translation>ішінде, с</translation>
+    </message>
+    <message>
+        <source>level, dB</source>
+        <translation>деңгей, дБ</translation>
+    </message>
+    <message>
+        <source>on / off / toggle</source>
+        <translation>қосу / өшіру / ауыстыру</translation>
+    </message>
+    <message>
+        <source>clip input (or preview / program)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>time: s, m:s, m:s:frames or f&lt;frame&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transitions</source>
+        <translation>Өтулер</translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>Кірістер</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Дыбыс</translation>
+    </message>
+    <message>
+        <source>Overlays</source>
+        <translation>Оверлейлер</translation>
+    </message>
+    <message>
+        <source>Screens</source>
+        <translation>Экрандар</translation>
+    </message>
+    <message>
+        <source>Clips</source>
+        <translation>Клиптер</translation>
+    </message>
+    <message>
+        <source>Recording / Stream</source>
+        <translation>Жазу / Стрим</translation>
+    </message>
+    <message>
+        <source>Calls</source>
+        <translation>Қоңыраулар</translation>
+    </message>
+    <message>
+        <source>Triggers</source>
+        <translation>Триггерлер</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Жалпы</translation>
+    </message>
+    <message>
+        <source>Stinger</source>
+        <translation>Стингер</translation>
+    </message>
+    <message>
+        <source>stinger</source>
+        <translation>стингер</translation>
+    </message>
+    <message>
+        <source>Input to air (CUT)</source>
+        <translation>Кіріс эфирге (CUT)</translation>
+    </message>
+    <message>
+        <source>Input to air (FADE)</source>
+        <translation>Кіріс эфирге (FADE)</translation>
+    </message>
+    <message>
+        <source>Input to air (MERGE)</source>
+        <translation>Кіріс эфирге (MERGE)</translation>
+    </message>
+    <message>
+        <source>Input to Preview</source>
+        <translation>Кіріс Preview-ге</translation>
+    </message>
+    <message>
+        <source>Browser: reload</source>
+        <translation>Браузер: қайта жүктеу</translation>
+    </message>
+    <message>
+        <source>Stream: start</source>
+        <translation>Стрим: бастау</translation>
+    </message>
+    <message>
+        <source>platform</source>
+        <translation>платформа</translation>
+    </message>
+    <message>
+        <source>Stream: stop</source>
+        <translation>Стрим: тоқтату</translation>
+    </message>
+    <message>
+        <source>Input recording</source>
+        <translation>Кірісті жазу</translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation>Оверлей</translation>
+    </message>
+    <message>
+        <source>channel</source>
+        <translation>арна</translation>
+    </message>
+    <message>
+        <source>action</source>
+        <translation>әрекет</translation>
+    </message>
+    <message>
+        <source>Screen shows</source>
+        <translation>Экран көрсетеді</translation>
+    </message>
+    <message>
+        <source>screen</source>
+        <translation>экран</translation>
+    </message>
+    <message>
+        <source>what: off, program, clean, preview or an input</source>
+        <translation>не: off, program, clean, preview немесе кіріс</translation>
+    </message>
+    <message>
+        <source>All screens off</source>
+        <translation>Барлық экрандарды өшіру</translation>
+    </message>
+    <message>
+        <source>Input volume (fader)</source>
+        <translation>Кіріс дыбысы (фейдер)</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; [on|off|toggle]</source>
+        <translation>&lt;кіріс&gt; [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>Input sound on / off (the «Audio» button; no word — toggle)</source>
+        <translation>Кіріс дыбысы қосу / өшіру («Дыбыс» батырмасы; сөзсіз — ауыстыру)</translation>
+    </message>
+    <message>
+        <source>Audio on / off</source>
+        <translation>Дыбыс қосу / өшіру</translation>
+    </message>
+    <message>
+        <source>Input auto mixing: on — its sound follows the picture (comes in when it goes on air, goes away when it leaves); off — the sound does not depend on the picture</source>
+        <translation>Кірістің автомиксі: қосулы — дыбысы суретке ереді (кіріс эфирге шыққанда келеді, эфирден кеткенде кетеді); өшірулі — дыбыс суретке тәуелді емес</translation>
+    </message>
+    <message>
+        <source>Auto mixing on / off</source>
+        <translation>Автомикс қосу / өшіру</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;M|A|B…&gt; [on|off|toggle]</source>
+        <translation>&lt;кіріс&gt; &lt;M|A|B…&gt; [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>Input to bus</source>
+        <translation>Кіріс шинаға</translation>
+    </message>
+    <message>
+        <source>&lt;M|A|B…|number 0–7&gt; &lt;dB&gt; [over s]</source>
+        <translation>&lt;M|A|B…|сан 0–7&gt; &lt;дБ&gt; [ішінде с]</translation>
+    </message>
+    <message>
+        <source>Bus volume</source>
+        <translation>Шина дыбысы</translation>
+    </message>
+    <message>
+        <source>&lt;M|A|B…|number 0–7&gt; [1|0]</source>
+        <translation>&lt;M|A|B…|сан 0–7&gt; [1|0]</translation>
+    </message>
+    <message>
+        <source>Bus mute</source>
+        <translation>Шинаның дыбысын өшіру</translation>
+    </message>
+    <message>
+        <source>&lt;M|A|B…&gt; &lt;device|stream|calls&gt; [on|off|toggle]</source>
+        <translation>&lt;M|A|B…&gt; &lt;құрылғы|stream|calls&gt; [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>Where a bus goes: an audio device (its name or id), «stream» (stream and recording) or «calls» (all calls): on / off</source>
+        <translation>Шина қайда барады: дыбыс құрылғысы (аты не id), «stream» (стрим және жазу) немесе «calls» (барлық қоңыраулар): қосу / өшіру</translation>
+    </message>
+    <message>
+        <source>Bus to device</source>
+        <translation>Шина құрылғыға</translation>
+    </message>
+    <message>
+        <source>destination</source>
+        <translation>қайда</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; [on|off|toggle|add]</source>
+        <translation>&lt;кіріс&gt; [on|off|toggle|add]</translation>
+    </message>
+    <message>
+        <source>Solo: listen to the input in the headphones (on / toggle — only this one, add — together with those already soloed, off); the broadcast does not change</source>
+        <translation>Соло: кірісті құлаққаппен тыңдау (on / toggle — тек осы, add — қосылғандармен бірге, off — өшіру); эфир өзгермейді</translation>
+    </message>
+    <message>
+        <source>Solo (headphones)</source>
+        <translation>Соло (құлаққап)</translation>
+    </message>
+    <message>
+        <source>solo</source>
+        <translation>соло</translation>
+    </message>
+    <message>
+        <source>Solo off on all inputs and buses: the headphones hear their source again</source>
+        <translation>Барлық кірістер мен шиналарда солоны өшіру: құлаққап қайта өз көзін естиді</translation>
+    </message>
+    <message>
+        <source>Solo off everywhere</source>
+        <translation>Солоны барлық жерде өшіру</translation>
+    </message>
+    <message>
+        <source>&lt;M|A|B…&gt; [on|off|toggle]</source>
+        <translation>&lt;M|A|B…&gt; [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>Solo a bus: listen to it alone in the headphones (after its fader)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bus solo</source>
+        <translation>Шина солосы</translation>
+    </message>
+    <message>
+        <source>&lt;A|B…&gt; [on|off|toggle]</source>
+        <translation>&lt;A|B…&gt; [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>Bus «M» button: the bus is also mixed into Master (and the headphones)</source>
+        <translation>Шинаның «M» батырмасы: шина Мастерге де (және құлаққапқа) қосылады</translation>
+    </message>
+    <message>
+        <source>Bus into Master</source>
+        <translation>Шина Мастерге</translation>
+    </message>
+    <message>
+        <source>&lt;M|A|B…|none&gt;</source>
+        <translation>&lt;M|A|B…|none&gt;</translation>
+    </message>
+    <message>
+        <source>What the headphones hear while nothing is soloed: Master, a bus or nothing</source>
+        <translation>Ештеңе солода болмағанда құлаққап не естиді: Мастер, шина немесе ештеңе</translation>
+    </message>
+    <message>
+        <source>Headphones: source</source>
+        <translation>Құлаққап: көз</translation>
+    </message>
+    <message>
+        <source>&lt;dB&gt; [over s]</source>
+        <translation>&lt;дБ&gt; [ішінде с]</translation>
+    </message>
+    <message>
+        <source>Headphones volume in dB</source>
+        <translation>Құлаққап дыбысы дБ-мен</translation>
+    </message>
+    <message>
+        <source>Headphones: volume</source>
+        <translation>Құлаққап: дыбыс</translation>
+    </message>
+    <message>
+        <source>&lt;device|none&gt;</source>
+        <translation>&lt;құрылғы|none&gt;</translation>
+    </message>
+    <message>
+        <source>Headphones: which sound device (its name or id; none — no headphones)</source>
+        <translation>Құлаққап: қай дыбыс құрылғысы (аты не id; none — құлаққапсыз)</translation>
+    </message>
+    <message>
+        <source>Headphones: device</source>
+        <translation>Құлаққап: құрылғы</translation>
+    </message>
+    <message>
+        <source>device</source>
+        <translation>құрылғы</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;dB&gt;</source>
+        <translation>&lt;кіріс&gt; &lt;дБ&gt;</translation>
+    </message>
+    <message>
+        <source>Input gain (trim) before the fader, −∞…+24 dB</source>
+        <translation>Кіріс күшейтуі (gain) фейдерге дейін, −∞…+24 дБ</translation>
+    </message>
+    <message>
+        <source>Input gain (trim)</source>
+        <translation>Кіріс күшейтуі (gain)</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;−100…100&gt;</source>
+        <translation>&lt;кіріс&gt; &lt;−100…100&gt;</translation>
+    </message>
+    <message>
+        <source>Input balance: −100 left, 0 centre, 100 right</source>
+        <translation>Кіріс балансы: −100 солға, 0 ортада, 100 оңға</translation>
+    </message>
+    <message>
+        <source>Input balance</source>
+        <translation>Кіріс балансы</translation>
+    </message>
+    <message>
+        <source>balance</source>
+        <translation>баланс</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;M|A|B…&gt; &lt;dB&gt;</source>
+        <translation>&lt;кіріс&gt; &lt;M|A|B…&gt; &lt;дБ&gt;</translation>
+    </message>
+    <message>
+        <source>Send level of an input to one bus (0 dB — as the fader)</source>
+        <translation>Кірістің бір шинаға жіберу деңгейі (0 дБ — фейдердей)</translation>
+    </message>
+    <message>
+        <source>Send level to a bus</source>
+        <translation>Шинаға жіберу</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;ms&gt;</source>
+        <translation>&lt;кіріс&gt; &lt;мс&gt;</translation>
+    </message>
+    <message>
+        <source>Delay of the input sound in ms (lip-sync with the picture)</source>
+        <translation>Кіріс дыбысының кідірісі мс-пен (ерін мен сурет синхроны)</translation>
+    </message>
+    <message>
+        <source>Sound delay</source>
+        <translation>Дыбыс кідірісі</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; gate|compressor|eq|limiter [on|off|toggle]</source>
+        <translation>&lt;кіріс&gt; gate|compressor|eq|limiter [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>Input sound effect on / off: noise gate, compressor, 3-band EQ, limiter</source>
+        <translation>Кіріс дыбыс эффектін қосу / өшіру: шу гейті, компрессор, 3 жолақты эквалайзер, лимитер</translation>
+    </message>
+    <message>
+        <source>Effect on / off</source>
+        <translation>Эффект қосу / өшіру</translation>
+    </message>
+    <message>
+        <source>effect</source>
+        <translation>эффект</translation>
+    </message>
+    <message>
+        <source>Mixer panel</source>
+        <translation>Микшер панелі</translation>
+    </message>
+    <message>
+        <source>Multiview window</source>
+        <translation>Мультивью терезесі</translation>
+    </message>
+    <message>
+        <source>Clip: play (off air it is cued and plays on air, unless it keeps playing off air)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip: play</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip: pause</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip: play / pause</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip: from the start (the in point; reverse — the out point)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip: restart</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;time&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip: go to a time — seconds (12.5), m:s (1:02), m:s:frames (0:12:05) or a frame (f250)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip: go to time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;frames&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip: frames back (-1) or forward (1); the clip pauses</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip: step frames</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; [set|clear|&lt;time&gt;]</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip in point: at the current frame (set), removed (clear) or at a time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip: in point</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip out point: at the current frame (set), removed (clear) or at a time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip: out point</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; once|loop|pingpong|reverse|reverseloop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip play mode: once, loop, ping-pong (forward and back), reverse once, reverse in a loop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip: play mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run triggers</source>
+        <translation>Триггерлерді іске қосу</translation>
+    </message>
+    <message>
+        <source>event</source>
+        <translation>оқиға</translation>
+    </message>
+    <message>
+        <source>Inputs tab</source>
+        <translation>Кірістер қойындысы</translation>
+    </message>
+    <message>
+        <source>tab</source>
+        <translation>қойынды</translation>
     </message>
 </context>
 <context>
@@ -1293,14 +1737,6 @@ Return feed to the guest: %7</source>
         <translation>Барлығы</translation>
     </message>
     <message>
-        <source>Audio follows video: sounds only while the input is on air; smoothly on FADE</source>
-        <translation>Дыбыс суретке ілеседі: кіріс эфирде тұрғанда ғана естіледі; FADE кезінде — біртіндеп</translation>
-    </message>
-    <message>
-        <source>Mute the input (same as MUTE in the mixer)</source>
-        <translation>Кірістің дыбысын өшіру (микшердегі MUTE сияқты)</translation>
-    </message>
-    <message>
         <source>Click on the name — to Preview
 Right click — menu: properties, triggers, tab, delete</source>
         <translation>Атауын шерту — Preview-ге
@@ -1710,6 +2146,22 @@ Master stream</source>
         <source>Refresh the page</source>
         <translation>Бетті жаңарту</translation>
     </message>
+    <message>
+        <source>Automix</source>
+        <translation>Автомикс</translation>
+    </message>
+    <message>
+        <source>Automix (auto mixing): on — the input&apos;s sound follows its picture: it comes in smoothly when the input goes on air and goes away when it leaves. Off — the sound does not depend on the picture (the operator or triggers handle it).</source>
+        <translation>Автомикс: қосулы — кіріс дыбысы суретке ереді: кіріс эфирге шыққанда біркелкі келеді, эфирден кеткенде кетеді. Өшірулі — дыбыс суретке тәуелді емес (оны оператор не триггерлер басқарады).</translation>
+    </message>
+    <message>
+        <source>Audio</source>
+        <translation>Дыбыс</translation>
+    </message>
+    <message>
+        <source>Audio: lit green — the input&apos;s sound goes to its buses; off — the input is silent (same as «Audio» in the mixer).</source>
+        <translation>Дыбыс: жасыл жанса — кіріс дыбысы өз шиналарына барады; сөнсе — кіріс үнсіз (микшердегі «Дыбыс» сияқты).</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -1812,24 +2264,8 @@ Double click — full screen. On a separate monitor: «Screens» → «Multiview
         <translation>Жолақтың кез келген жерінен тартыңыз (секірусіз) · дөңгелек — ±1 дБ · қос шерту — 0 дБ · Ctrl — дәл</translation>
     </message>
     <message>
-        <source>Mute the input (like the button on the tile)</source>
-        <translation>Кірістің дыбысын өшіру (тақтайшадағы түйме сияқты)</translation>
-    </message>
-    <message>
-        <source>Pre-fade listen on the monitoring device (Settings → Sound)</source>
-        <translation>Тыңдау құрылғысында фейдерге дейін тыңдау (Баптаулар → Дыбыс)</translation>
-    </message>
-    <message>
-        <source>Bus M «Master stream»: stream and program recording</source>
-        <translation>M шинасы «Мастер-стрим»: стрим және эфирді жазу</translation>
-    </message>
-    <message>
         <source>Bus </source>
         <translation>Шина </translation>
-    </message>
-    <message>
-        <source>Audio follows video: sounds only while the input is on air</source>
-        <translation>Дыбыс суретке ілеседі: кіріс эфирде тұрғанда ғана естіледі</translation>
     </message>
     <message>
         <source>MASTER</source>
@@ -1842,10 +2278,6 @@ Double click — full screen. On a separate monitor: «Screens» → «Multiview
     <message>
         <source>Bus M «Master stream»: what goes to the stream and the program recording</source>
         <translation>M шинасы «Мастер-стрим»: стрим мен эфир жазбасына баратын дыбыс</translation>
-    </message>
-    <message>
-        <source>Mute the whole bus (stream, devices, calls)</source>
-        <translation>Шинаны толық өшіру (стрим, құрылғылар, қоңыраулар)</translation>
     </message>
     <message>
         <source>Where the bus goes: stream and recording, sound devices, calls</source>
@@ -1920,10 +2352,6 @@ Unpinned: opens on top and hides on a click outside it.</source>
         <translation>Барлығы</translation>
     </message>
     <message>
-        <source>Active</source>
-        <translation>Белсенді</translation>
-    </message>
-    <message>
         <source>Cameras</source>
         <translation>Камералар</translation>
     </message>
@@ -1968,22 +2396,6 @@ Unpinned: opens on top and hides on a click outside it.</source>
         <translation>құрылғы қосылмаған</translation>
     </message>
     <message>
-        <source>no device</source>
-        <translation>құрылғы жоқ</translation>
-    </message>
-    <message>
-        <source>Pre-fade listen: </source>
-        <translation>Фейдерге дейін тыңдау: </translation>
-    </message>
-    <message>
-        <source>no device chosen</source>
-        <translation>құрылғы таңдалмаған</translation>
-    </message>
-    <message>
-        <source>PFL is on, but no monitoring device is chosen: File → Settings → Sound → «Monitoring device (PFL)».</source>
-        <translation>PFL қосулы, бірақ тыңдау құрылғысы таңдалмаған: Файл → Баптаулар → Дыбыс → «Тыңдау құрылғысы (PFL)».</translation>
-    </message>
-    <message>
         <source>No inputs in this filter now.</source>
         <translation>Бұл сүзгіде қазір кірістер жоқ.</translation>
     </message>
@@ -1996,8 +2408,136 @@ Unpinned: opens on top and hides on a click outside it.</source>
         <translation>Маршруттау және құрылғылар…</translation>
     </message>
     <message>
-        <source>Monitoring device (PFL)…</source>
-        <translation>Тыңдау құрылғысы (PFL)…</translation>
+        <source>Audio</source>
+        <translation>Дыбыс</translation>
+    </message>
+    <message>
+        <source>Audio: lit green — the input&apos;s sound goes to its buses; off — the input is silent (same as «Audio» on the tile).</source>
+        <translation>Дыбыс: жасыл жанса — кіріс дыбысы өз шиналарына барады; сөнсе — кіріс үнсіз (плиткадағы «Дыбыс» сияқты).</translation>
+    </message>
+    <message>
+        <source>Solo: listen to the channel in the headphones (does not change the broadcast). Click — only this channel; Ctrl+click or right click — add it to the channels already soloed. AFL (after the fader) or PFL (before it): Settings → Sound.</source>
+        <translation>Соло: арнаны құлаққаппен тыңдау (эфирге әсер етпейді). Шерту — тек осы арна; Ctrl+шерту не оң шерту — қосылғандарға қосу. AFL (фейдерден кейін) не PFL (фейдерге дейін): Баптаулар → Дыбыс.</translation>
+    </message>
+    <message>
+        <source>Send the input&apos;s sound to bus M «Master» (stream and program recording)</source>
+        <translation>Кіріс дыбысы M «Мастер» шинасына (стрим және бағдарлама жазбасы)</translation>
+    </message>
+    <message>
+        <source>Send the input&apos;s sound to bus %1</source>
+        <translation>Кіріс дыбысы %1 шинасына</translation>
+    </message>
+    <message>
+        <source>Automix</source>
+        <translation>Автомикс</translation>
+    </message>
+    <message>
+        <source>Automix (auto mixing): on — the input&apos;s sound follows its picture: it comes in smoothly when the input goes on air and goes away when it leaves. Off — the sound does not depend on the picture.</source>
+        <translation>Автомикс: қосулы — кіріс дыбысы суретке ереді: кіріс эфирге шыққанда біркелкі келеді, эфирден кеткенде кетеді. Өшірулі — дыбыс суретке тәуелді емес.</translation>
+    </message>
+    <message>
+        <source>Audio settings: gain (trim), balance, delay, send levels to the buses, effects (gate, compressor, EQ, limiter)</source>
+        <translation>Аудио баптаулар: күшейту (gain), баланс, кідіріс, шиналарға жіберу, эффектілер (гейт, компрессор, эквалайзер, лимитер)</translation>
+    </message>
+    <message>
+        <source>Audio of the whole bus: lit green — the bus sounds; off — silent everywhere it goes (stream, devices, calls).</source>
+        <translation>Бүкіл шина дыбысы: жасыл жанса — шина естіледі; сөнсе — барған жерлердің бәрінде үнсіз (стрим, құрылғылар, қоңыраулар).</translation>
+    </message>
+    <message>
+        <source>Solo: listen to this bus alone in the headphones (after its fader); the broadcast does not change.</source>
+        <translation>Соло: осы шинаны құлаққаппен жалғыз тыңдау (фейдерінен кейін); эфир өзгермейді.</translation>
+    </message>
+    <message>
+        <source>«M»: mix this bus into Master too (so the stream and the headphones hear it).</source>
+        <translation>«M»: осы шинаны Мастерге де қосу (оны стрим мен құлаққап естиді).</translation>
+    </message>
+    <message>
+        <source>Stream and recording (buses M…E only)</source>
+        <translation>Стрим және жазу (тек M…E шиналары)</translation>
+    </message>
+    <message>
+        <source>Headphones: device, what they hear when nothing is soloed, solo mode</source>
+        <translation>Құлаққап: құрылғы, ештеңе солода болмағанда не естіледі, соло режимі</translation>
+    </message>
+    <message>
+        <source>Headphones volume (only the headphones; the broadcast does not change)</source>
+        <translation>Құлаққап дыбысы (тек құлаққап; эфир өзгермейді)</translation>
+    </message>
+    <message>
+        <source>To buses</source>
+        <translation>Шиналарға дыбыс</translation>
+    </message>
+    <message>
+        <source>Master</source>
+        <translation>Мастер</translation>
+    </message>
+    <message>
+        <source>bus %1</source>
+        <translation>%1 шинасы</translation>
+    </message>
+    <message>
+        <source>Solo (%1): %2</source>
+        <translation>Соло (%1): %2</translation>
+    </message>
+    <message>
+        <source>Headphones: %1</source>
+        <translation>Құлаққап: %1</translation>
+    </message>
+    <message>
+        <source>nothing</source>
+        <translation>ештеңе</translation>
+    </message>
+    <message>
+        <source>What the headphones hear now. Device: %1</source>
+        <translation>Құлаққап қазір не естиді. Құрылғы: %1</translation>
+    </message>
+    <message>
+        <source>none chosen</source>
+        <translation>таңдалмаған</translation>
+    </message>
+    <message>
+        <source>Solo is on, but no headphones device is chosen: 🎧 → Device, or File → Settings → Sound.</source>
+        <translation>Соло қосулы, бірақ құлаққап құрылғысы таңдалмаған: 🎧 → Құрылғы, немесе Файл → Баптаулар → Дыбыс.</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>Құрылғы</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Жоқ</translation>
+    </message>
+    <message>
+        <source>When nothing is soloed, hear</source>
+        <translation>Ештеңе солода болмағанда естіледі</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>Ештеңе</translation>
+    </message>
+    <message>
+        <source>Bus %1</source>
+        <translation>%1 шинасы</translation>
+    </message>
+    <message>
+        <source>Solo of a channel</source>
+        <translation>Арна солосы</translation>
+    </message>
+    <message>
+        <source>AFL — after the fader (as the channel sounds)</source>
+        <translation>AFL — фейдерден кейін (арна қалай естілсе)</translation>
+    </message>
+    <message>
+        <source>PFL — before the fader</source>
+        <translation>PFL — фейдерге дейін</translation>
+    </message>
+    <message>
+        <source>Solo off everywhere</source>
+        <translation>Солоны барлық жерде өшіру</translation>
+    </message>
+    <message>
+        <source>Headphones and solo…</source>
+        <translation>Құлаққап және соло…</translation>
     </message>
 </context>
 <context>
@@ -2169,6 +2709,30 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
     <message>
         <source>Sound</source>
         <translation>Дыбыс</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ping-pong</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In point (frame)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Out point (frame, -1 = end)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -2741,14 +3305,6 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
         <translation>(қосылмаған) </translation>
     </message>
     <message>
-        <source>Monitoring device (PFL)</source>
-        <translation>Тыңдау құрылғысы (PFL)</translation>
-    </message>
-    <message>
-        <source>The sound engineer&apos;s headphones: when PFL is pressed on a mixer channel, this device hears only such channels, before their fader; otherwise — what is routed to it in the mixer.</source>
-        <translation>Дыбыс режиссёрінің құлаққаптары: микшер арнасында PFL басылғанда, бұл құрылғы тек сондай арналарды олардың фейдеріне дейін естиді; әйтпесе — микшерде оған бағытталғанды.</translation>
-    </message>
-    <message>
         <source>Buses (Master, A, B…), their levels and destinations, devices — in the «Mixer» panel.</source>
         <translation>Шиналар (Мастер, A, B…), олардың деңгейлері мен бағыттары, құрылғылар — «Микшер» панелінде.</translation>
     </message>
@@ -2761,38 +3317,12 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
         <translation>Интерфейс тілі бағдарлама қайта іске қосылғаннан кейін ауысады («Сақтау және қайта іске қосу»).</translation>
     </message>
     <message>
-        <source>The keys work while the main window is active and the cursor is not in a text field. Click a field and press a key; the cross removes the key.</source>
-        <translation>Пернелер негізгі терезе белсенді және курсор енгізу өрісінде тұрмағанда жұмыс істейді. Өрісті шертіп, пернені басыңыз; айқыш — пернені алып тастау.</translation>
-    </message>
-    <message>
-        <source>Default: </source>
-        <translation>Әдепкі: </translation>
-    </message>
-    <message>
-        <source>none</source>
-        <translation>жоқ</translation>
-    </message>
-    <message>
-        <source>Restore the default keys</source>
-        <translation>Әдепкі пернелерді қайтару</translation>
-    </message>
-    <message>
         <source>The interface language changes after the program restarts.</source>
         <translation>Интерфейс тілі бағдарлама қайта іске қосылғаннан кейін ауысады.</translation>
     </message>
     <message>
         <source>The project format, the GPU, the sample rate and the interface language apply after the program restarts.</source>
         <translation>Жоба форматы, бейнекарта, дыбыс жиілігі және интерфейс тілі бағдарлама қайта іске қосылғаннан кейін қолданылады.</translation>
-    </message>
-    <message>
-        <source>%1: «%2» and «%3»</source>
-        <translation>%1: «%2» және «%3»</translation>
-    </message>
-    <message>
-        <source>One key is assigned to two actions:
-</source>
-        <translation>Бір перне екі әрекетке тағайындалған:
-</translation>
     </message>
     <message>
         <source>Restart</source>
@@ -2885,6 +3415,157 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
     <message>
         <source>Turn off all screens</source>
         <translation>Барлық экрандарды өшіру</translation>
+    </message>
+    <message>
+        <source>Headphones (device)</source>
+        <translation>Құлаққап (құрылғы)</translation>
+    </message>
+    <message>
+        <source>Master</source>
+        <translation>Мастер</translation>
+    </message>
+    <message>
+        <source>Bus %1</source>
+        <translation>%1 шинасы</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>Ештеңе</translation>
+    </message>
+    <message>
+        <source>Headphones hear</source>
+        <translation>Құлаққап естиді</translation>
+    </message>
+    <message>
+        <source>AFL — after the fader (as the channel sounds)</source>
+        <translation>AFL — фейдерден кейін (арна қалай естілсе)</translation>
+    </message>
+    <message>
+        <source>PFL — before the fader</source>
+        <translation>PFL — фейдерге дейін</translation>
+    </message>
+    <message>
+        <source>Solo of a channel</source>
+        <translation>Арна солосы</translation>
+    </message>
+    <message>
+        <source>The sound engineer&apos;s headphones, like on a console: they hear Master (or the source chosen above). While «S» (solo) is pressed on channels or buses, they hear only those; releasing every solo brings the source back. Solo never changes the broadcast.</source>
+        <translation>Дыбыс режиссерінің құлаққабы, пульттегідей: Мастерді (немесе жоғарыда таңдалған көзді) естиді. Арналарда не шиналарда «S» (соло) басылып тұрғанда тек солар естіледі; барлық соло жіберілгенде көз қайтады. Соло эфирді ешқашан өзгертпейді.</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>Automix sound on CUT</source>
+        <translation>CUT кезіндегі автомикс дыбысы</translation>
+    </message>
+    <message>
+        <source>Inputs with «Automix»: on every transition the sound of the outgoing input fades out and the incoming one fades in over the transition time; on a CUT over this short time (30–50 ms: no click, no cut).</source>
+        <translation>«Автомиксі» бар кірістер: әр өтуде кетіп бара жатқан кірістің дыбысы біркелкі кетеді, келетіннің дыбысы өту уақытында келеді; CUT кезінде — осы қысқа уақытта (30–50 мс: шыртылсыз, үзіліссіз).</translation>
+    </message>
+</context>
+<context>
+    <name>Sound</name>
+    <message>
+        <source>Audio settings — %1</source>
+        <translation>Аудио баптаулар — %1</translation>
+    </message>
+    <message>
+        <source> dB</source>
+        <translation> дБ</translation>
+    </message>
+    <message>
+        <source>Gain (trim) before the fader: brings a quiet or loud source to a normal level; −∞…+24 dB.</source>
+        <translation>Фейдерге дейінгі күшейту (gain): тыныш не қатты көзді қалыпты деңгейге келтіреді; −∞…+24 дБ.</translation>
+    </message>
+    <message>
+        <source>Gain (trim)</source>
+        <translation>Күшейту (gain)</translation>
+    </message>
+    <message>
+        <source>centre</source>
+        <translation>орта</translation>
+    </message>
+    <message>
+        <source>L %1</source>
+        <translation>С %1</translation>
+    </message>
+    <message>
+        <source>R %1</source>
+        <translation>О %1</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>Ортаға</translation>
+    </message>
+    <message>
+        <source>Balance to the centre</source>
+        <translation>Балансты ортаға</translation>
+    </message>
+    <message>
+        <source>Balance</source>
+        <translation>Баланс</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>Delay of the sound, for lip-sync with a picture that comes late (camera, NDI).</source>
+        <translation>Дыбыс кідірісі — кешігіп келетін суретпен ерін синхроны үшін (камера, NDI).</translation>
+    </message>
+    <message>
+        <source>Delay</source>
+        <translation>Кідіріс</translation>
+    </message>
+    <message>
+        <source>Send level to the buses (0 dB — as the fader)</source>
+        <translation>Шиналарға жіберу (0 дБ — фейдердей)</translation>
+    </message>
+    <message>
+        <source>How much of this input goes to bus %1 (the bus button must be on)</source>
+        <translation>Осы кірістің қаншасы %1 шинасына барады (шина батырмасы қосулы болуы керек)</translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation>Эффектілер</translation>
+    </message>
+    <message>
+        <source>Turn the effect on or off</source>
+        <translation>Эффектіні қосу не өшіру</translation>
+    </message>
+    <message>
+        <source>Settings…</source>
+        <translation>Баптаулар…</translation>
+    </message>
+    <message>
+        <source>Settings of this effect</source>
+        <translation>Осы эффектінің баптаулары</translation>
+    </message>
+    <message>
+        <source>Effects work on microphones, cameras, NDI and calls (a clip renders its sound itself).</source>
+        <translation>Эффектілер микрофондарда, камераларда, NDI мен қоңырауларда жұмыс істейді (клип дыбысын өзі шығарады).</translation>
+    </message>
+    <message>
+        <source>Noise gate</source>
+        <translation>Шу гейті</translation>
+    </message>
+    <message>
+        <source>Compressor</source>
+        <translation>Компрессор</translation>
+    </message>
+    <message>
+        <source>3-band EQ</source>
+        <translation>Эквалайзер (3 жолақ)</translation>
+    </message>
+    <message>
+        <source>Limiter</source>
+        <translation>Лимитер</translation>
+    </message>
+    <message>
+        <source>Balance: left −100, centre 0, right 100.</source>
+        <translation>Баланс: солға −100, ортада 0, оңға 100.</translation>
     </message>
 </context>
 <context>
@@ -3572,6 +4253,30 @@ Cut point %3 ms, sound %4</source>
     <message>
         <source>What the guest hears (the call itself is taken off that bus: mix-minus)</source>
         <translation>Қонақ не естиді (қоңыраудың өзі сол шинадан алынады: mix-minus)</translation>
+    </message>
+    <message>
+        <source>Sound route</source>
+        <translation>Дыбыс бағыты</translation>
+    </message>
+    <message>
+        <source>to bus M (Master)</source>
+        <translation>M шинасына (Мастер)</translation>
+    </message>
+    <message>
+        <source>to bus %1</source>
+        <translation>%1 шинасына</translation>
+    </message>
+    <message>
+        <source>on</source>
+        <translation>қосу</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>өшіру</translation>
+    </message>
+    <message>
+        <source>The sound of the input from «Target» goes to the bus (on) or is taken off it (off) — like the M / A / B buttons</source>
+        <translation>«Мақсат» кірісінің дыбысы шинаға барады (қосу) не одан алынады (өшіру) — M / A / B батырмалары сияқты</translation>
     </message>
 </context>
 <context>
