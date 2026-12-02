@@ -87,6 +87,7 @@ const std::vector<CommandCategory> &CommandCategories()
 		{"output", QT_TRANSLATE_NOOP("Commands", "Recording / Stream")},
 		{"calls", QT_TRANSLATE_NOOP("Commands", "Calls")},
 		{"triggers", QT_TRANSLATE_NOOP("Commands", "Triggers")},
+		{"multiview", QT_TRANSLATE_NOOP("Commands", "Multiview")},
 		{"general", QT_TRANSLATE_NOOP("Commands", "General")},
 	};
 	return list;
@@ -152,7 +153,7 @@ const std::vector<CommandDef> &CommandCatalog()
 		 QT_TRANSLATE_NOOP("Commands", "pfl \"Microphone 1\" 1"), "sound", QT_TRANSLATE_NOOP("Commands", "PFL (listen in headphones)"), {P(kInput, T::Input), P(kState, T::OnOff, true)}},
 		{"pfl/off", "", QT_TRANSLATE_NOOP("Commands", "Turn PFL off on all inputs"), "pfl/off", "sound", QT_TRANSLATE_NOOP("Commands", "PFL off everywhere"), {}},
 		{"mixer", "[1|0]", QT_TRANSLATE_NOOP("Commands", "Show / hide the mixer panel"), "mixer 1", "sound", QT_TRANSLATE_NOOP("Commands", "Mixer panel"), {P(kState, T::OnOff, true)}},
-		{"multiview", "[1|0]", QT_TRANSLATE_NOOP("Commands", "Show / hide the multiview window"), "multiview 1", "screens", QT_TRANSLATE_NOOP("Commands", "Multiview window"), {P(kState, T::OnOff, true)}},
+		{"multiview", "[1|0]", QT_TRANSLATE_NOOP("Commands", "Show / hide the multiview window"), "multiview 1", "multiview", QT_TRANSLATE_NOOP("Commands", "Multiview window"), {P(kState, T::OnOff, true)}},
 		/* clips (the «Клип» input; the input may also be «preview» or «program»: the clip there) */
 		{"clip/play", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Clip: play (off air it is cued and plays on air, unless it keeps playing off air)"),
 		 "clip/play preview", "clips", QT_TRANSLATE_NOOP("Commands", "Clip: play"), {P(kClip, T::Input)}},

@@ -68,7 +68,7 @@ struct CommandParam {
 
 struct CommandCategory {
 	std::string id;    // "transitions", "inputs", "sound", "overlays", "screens", "clips", "output",
-	                   // "calls", "triggers", "general"
+	                   // "calls", "triggers", "multiview", "general"
 	std::string title; // "Transitions" (English, translatable; ru «Переходы»)
 };
 

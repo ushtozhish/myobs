@@ -297,6 +297,14 @@ public:
 			d.ShowTab(appsettings::SettingsDialog::TabHotkeys);
 			QApplication::processEvents();
 			d.grab().save(dir + "/6_settings_hotkeys.png");
+			if (hotkeys::HotkeysPage *hk = d.Hotkeys()) { /* the vMix-like «add» dialog: overlay 2 on Num+2 */
+				hotkeys::BindingDialog *add = hk->DemoDialog("overlay", QKeySequence(QKeyCombination(Qt::KeypadModifier, Qt::Key_2)), "overlays");
+				add->show();
+				QApplication::processEvents();
+				add->grab().save(dir + "/6a_hotkey_add.png");
+				add->close();
+				blog(LOG_INFO, "demo screenshot 6a_hotkey_add.png");
+			}
 			d.ShowControl();
 			QApplication::processEvents();
 			d.grab().save(dir + "/6b_settings_control.png");
@@ -713,6 +721,21 @@ public:
 			if (!myobs::Commands().Has(d.name))
 				missing << QString::fromStdString(d.name);
 		check(missing.isEmpty(), "every command connected" + (missing.isEmpty() ? QString() : ": missing " + missing.join(", ")));
+		{ /* hot keys: the bindings (migrated from the keys of before) all name connected commands */
+			const std::vector<hotkeys::Binding> keys = hotkeys::Load();
+			QStringList bad;
+			for (const hotkeys::Binding &b : keys) {
+				std::string name;
+				myobs::CommandArgs args;
+				if (!myobs::CommandBus::Parse(b.line.toStdString(), name, args) || !myobs::FindCommandDef(name) || !myobs::Commands().Has(name))
+					bad << b.line;
+			}
+			check(keys.size() >= 20 && bad.isEmpty(), QString("hot keys: %1 bindings, every one a connected command%2")
+								     .arg(keys.size())
+								     .arg(bad.isEmpty() ? QString() : ": not " + bad.join(", ")));
+			check(hotkeys::KeyFor("fade") == QKeySequence(Qt::Key_Return) && hotkeys::KeyFor("program 3") == QKeySequence(Qt::CTRL | Qt::Key_3),
+			      "hot keys: the default keys of before (Enter = FADE, Ctrl+3 = input 3 to air)");
+		}
 		check(!inputs_->RecordingSaving(), "no recording file left unfinished");
 	}
 
@@ -971,6 +994,12 @@ private:
 		/* every action is a command (appcommands.hpp): the menu, hot keys, buttons and OSC run the same */
 		control::RegisterCommands({switcher_.get(), inputs_,
 					   []() { return (uint32_t)proj::Store().value("switcher/fadeMs", 500).toInt(); }});
+		hotkeys::InputNames() = [this]() { /* the hot key dialog's input pickers */
+			QStringList names;
+			for (int i = 0; i < switcher_->InputCount(); i++)
+				names << QString::fromStdString(switcher_->InputName(i));
+			return names;
+		};
 		hooks_.cut = []() { myobs::Commands().Run("cut"); };
 		hooks_.fade = []() { myobs::Commands().Run("fade"); };
 		hooks_.toggleRecord = []() { myobs::Commands().Run("record/toggle"); };

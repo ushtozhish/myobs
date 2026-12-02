@@ -14,6 +14,7 @@
 #include <obs.hpp>
 
 #include "appconfig.hpp"
+#include "hotkeys.hpp"
 #include "control.hpp"
 #include "recorder.hpp"
 #include "streams.hpp"
@@ -125,17 +126,15 @@ public:
 		for (QShortcut *s : shortcuts_)
 			delete s;
 		shortcuts_.clear();
-		for (const appcfg::HotkeyDef &h : appcfg::Hotkeys()) {
-			const QKeySequence seq = appcfg::Hotkey(h.id);
-			if (seq.isEmpty())
-				continue;
-			auto *s = new QShortcut(seq, window_);
+		/* the bindings of Settings → Hotkeys (hotkeys.hpp): key -> command line of the command bus */
+		for (const hotkeys::Binding &b : hotkeys::Load()) {
+			auto *s = new QShortcut(b.key, window_);
 			s->setContext(Qt::ApplicationShortcut);
 			s->setAutoRepeat(false);
-			const QString id = h.id;
-			connect(s, &QShortcut::activated, this, [this, id]() {
+			const QString line = b.line;
+			connect(s, &QShortcut::activated, this, [this, line]() {
 				if (Allowed())
-					Run(id);
+					Run(line);
 			});
 			shortcuts_.push_back(s);
 		}
@@ -177,26 +176,10 @@ private:
 			s->setEnabled(on);
 	}
 
-	void Run(const QString &id)
+	void Run(const QString &line)
 	{
-		if (id == "cut" && hooks_.cut)
-			hooks_.cut();
-		else if (id == "fade" && hooks_.fade)
-			hooks_.fade();
-		else if (id == "record" && hooks_.toggleRecord)
-			hooks_.toggleRecord();
-		else if (id == "screensOff" && hooks_.screensOff)
-			hooks_.screensOff();
-		else if (id == "stream")
-			myobs::Commands().Run("stream/toggle");
-		else if (id == "merge")
-			myobs::Commands().Run("merge");
-		else if (id == "stinger1" || id == "stinger2")
-			myobs::Commands().Run("stinger", {id == "stinger1" ? 1 : 2});
-		else if (id.startsWith("preview") && hooks_.previewInput)
-			hooks_.previewInput(id.mid(7).toInt() - 1);
-		else if (id.startsWith("program") && hooks_.programInput)
-			hooks_.programInput(id.mid(7).toInt() - 1);
+		if (!myobs::Commands().RunLine(line.toStdString()))
+			blog(LOG_WARNING, "hot key: «%s» not done", line.toUtf8().constData());
 	}
 
 	QWidget *window_;
@@ -355,6 +338,7 @@ public:
 	}
 
 	void ShowTab(int index) { tabs_->setCurrentIndex(index); }
+	hotkeys::HotkeysPage *Hotkeys() const { return hotkeysPage_; }
 	void ShowControl() { tabs_->setCurrentIndex(controlTab_); } /* «Управление»: commands, OSC */
 	void ShowInterface() { tabs_->setCurrentIndex(interfaceTab_); } /* language */
 	enum Tab { TabVideo = 0, TabRecord = 1, TabStream = 2, TabAudio = 3, TabHotkeys = 4 };
@@ -688,44 +672,11 @@ private:
 		return w;
 	}
 
-	/* ---- Горячие клавиши ---- */
+	/* ---- Горячие клавиши: the table of bindings (hotkeys.hpp) ---- */
 	QWidget *HotkeysPage()
 	{
-		auto *w = new QWidget(this);
-		auto *v = new QVBoxLayout(w);
-		v->addWidget(Note(TR("Settings", "The keys work while the main window is active and the cursor is not in a text field. Click a field and press a key; the cross removes the key."),
-				  w));
-		auto *grid = new QGridLayout();
-		grid->setColumnStretch(0, 1);
-		grid->setColumnStretch(1, 1);
-		int row = 0;
-		for (const appcfg::HotkeyDef &h : appcfg::Hotkeys()) {
-			auto *label = new QLabel(h.title, w);
-			label->setWordWrap(true);
-			auto *edit = new QKeySequenceEdit(appcfg::Hotkey(h.id), w);
-			edit->setClearButtonEnabled(true);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-			edit->setMaximumSequenceLength(1);
-#endif
-			edit->setToolTip(TR("Settings", "Default: ") + (h.def.isEmpty() ? TR("Settings", "none") : h.def.toString(QKeySequence::NativeText)));
-			grid->addWidget(label, row, 0);
-			grid->addWidget(edit, row, 1);
-			keys_[h.id] = edit;
-			row++;
-		}
-		v->addLayout(grid);
-		auto *reset = new QPushButton(TR("Settings", "Restore the default keys"), w);
-		reset->setAutoDefault(false);
-		connect(reset, &QPushButton::clicked, this, [this]() {
-			for (const appcfg::HotkeyDef &h : appcfg::Hotkeys())
-				keys_[h.id]->setKeySequence(h.def);
-		});
-		auto *rl = new QHBoxLayout();
-		rl->addWidget(reset);
-		rl->addStretch(1);
-		v->addLayout(rl);
-		v->addStretch(1);
-		return w;
+		hotkeysPage_ = new hotkeys::HotkeysPage(this);
+		return hotkeysPage_;
 	}
 
 	/* ---- saving ---- */
@@ -765,26 +716,6 @@ private:
 
 	bool Save()
 	{
-		/* hot keys: one key for one action */
-		std::map<QString, QString> used;
-		QStringList clashes;
-		for (const appcfg::HotkeyDef &h : appcfg::Hotkeys()) {
-			const QKeySequence seq = keys_[h.id]->keySequence();
-			if (seq.isEmpty())
-				continue;
-			const QString text = seq.toString(QKeySequence::NativeText);
-			if (used.count(text))
-				clashes << TR("Settings", "%1: «%2» and «%3»").arg(text, used[text], h.title);
-			else
-				used[text] = h.title;
-		}
-		if (!clashes.isEmpty()) {
-			tabs_->setCurrentIndex(TabHotkeys);
-			QMessageBox::warning(this, TR("Settings", "Hotkeys"),
-					     TR("Settings", "One key is assigned to two actions:\n") + clashes.join("\n"));
-			return false;
-		}
-
 		auto &s = proj::Store(); /* format, sound and recording: the project's; the GPU: the computer's */
 		appcfg::SaveVideo(ChosenVideo());
 		if (!gpu_->currentData().toString().isEmpty())
@@ -816,8 +747,8 @@ private:
 		if (language_)
 			i18n::Save(language_->currentData().toString());
 
-		for (const appcfg::HotkeyDef &h : appcfg::Hotkeys())
-			appcfg::SetHotkey(h.id, keys_[h.id]->keySequence());
+		if (hotkeysPage_) /* one function per key: the page never holds two of one key */
+			hotkeysPage_->Store();
 		control_->Save();
 		if (hooks_.hotkeysChanged)
 			hooks_.hotkeysChanged();
@@ -864,7 +795,7 @@ private:
 	QComboBox *pflDevice_ = nullptr;
 	QComboBox *language_ = nullptr;
 	int interfaceTab_ = -1;
-	std::map<QString, QKeySequenceEdit *> keys_;
+	hotkeys::HotkeysPage *hotkeysPage_ = nullptr;
 	control::ControlPage *control_ = nullptr;
 	int controlTab_ = 0;
 };
@@ -997,7 +928,7 @@ public:
 	void UpdateTexts()
 	{
 		auto withKey = [](const QString &text, const QString &id) {
-			const QKeySequence seq = appcfg::Hotkey(id);
+			const QKeySequence seq = hotkeys::KeyFor(hotkeys::LegacyLine(id));
 			return seq.isEmpty() ? text : text + "\t" + seq.toString(QKeySequence::NativeText);
 		};
 		cut_->setText(withKey("CUT", "cut"));
