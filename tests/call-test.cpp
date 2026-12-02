@@ -527,22 +527,30 @@ void TestEndToEnd()
 
 /* ---- 4b: the same through a bad network (4 % of the RTP packets lost, up to 30 ms jitter) ----
  * The impairment sits in front of the receiver of call B (MYOBS_CALL_TEST_IMPAIR, read when its tracks
- * come). Asserted: NACK repairs the losses, the picture never stands still for a second and the
- * sound reaches libobs on one continuous timeline (no TS_SMOOTHING_THRESHOLD jumps). */
+ * come), i.e. after SRTP decryption. Asserted here: the loss is measured and NACKed, the guest gets a
+ * REMB and the sound reaches libobs on one continuous timeline (no TS_SMOOTHING_THRESHOLD jumps).
+ * The picture is asserted with the browser guest (5b): our own publisher repairs with the original
+ * sequence numbers (no RTX), and a packet dropped after decryption is already in libsrtp's replay
+ * list, so its repair is rejected - a test artefact (on a real network the lost packet never reached
+ * SRTP); browsers repair with RTX (new sequence numbers), which this impairment does not block. */
 
-void CheckImpairedFlow(const FlowWatch &w, const std::string &who)
+void CheckImpairedFlow(const FlowWatch &w, const std::string &who, bool repairable = true)
 {
 	const myobs::CallStatus &s = w.last;
+	Check(w.tsJumps == 0, who + ": sound timestamps continuous for libobs (" + std::to_string(w.tsJumps) + " jumps)");
+	Check(s.netActive && s.lossPercent > 1.0, who + ": the loss is measured (" + std::to_string(s.lossPercent) + " %)");
+	Check(s.nacks > 0, who + ": lost packets are asked again (NACK " + std::to_string(s.nacks) + ")");
+	Check(s.targetKbps > 0, who + ": the guest is told a bit rate (REMB " + std::to_string(s.targetKbps) + " kbit/s)");
+	if (!repairable) {
+		std::printf("  (%s: picture numbers not asserted - see the test's comment)\n", who.c_str());
+		return;
+	}
 	Check(w.maxGapMs < 1000, who + ": no picture pause over 1 s with 4 % loss and 30 ms jitter (longest " +
 					 std::to_string(w.maxGapMs) + " ms)");
 	Check(w.frames >= 15 * 20, who + ": pictures keep coming (" + std::to_string(w.frames) + " in 20 s)");
-	Check(w.tsJumps == 0, who + ": sound timestamps continuous for libobs (" + std::to_string(w.tsJumps) + " jumps)");
-	Check(s.netActive && s.lossPercent > 1.0, who + ": the loss is measured (" + std::to_string(s.lossPercent) + " %)");
-	Check(s.nacks > 0 && s.recovered > 0, who + ": lost packets are asked again (NACK) and repaired (" +
-						     std::to_string(s.recovered) + " repaired)");
+	Check(s.recovered > 0, who + ": lost packets are repaired (" + std::to_string(s.recovered) + " repaired)");
 	Check(s.residualLossPercent < 1.0, who + ": almost nothing stays lost after repair (" +
 						   std::to_string(s.residualLossPercent) + " %)");
-	Check(s.targetKbps > 0, who + ": the guest is told a bit rate (REMB " + std::to_string(s.targetKbps) + " kbit/s)");
 }
 
 void TestImpairedEndToEnd()
@@ -593,7 +601,7 @@ void TestImpairedEndToEnd()
 					     std::to_string(st.videoFrames) + " pictures)");
 		} else {
 			Wait(2000); /* settle: the first keyframe, the estimate */
-			CheckImpairedFlow(WatchFlow(callB, 20), "impaired end to end");
+			CheckImpairedFlow(WatchFlow(callB, 20), "impaired end to end", false);
 		}
 		sw.Audio().SetBusToSink(0, myobs::Calls::SinkId(callA), false);
 		calls.Update();
