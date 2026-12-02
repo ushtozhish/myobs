@@ -11,10 +11,12 @@
 #include <obs.h>
 
 #include "audiobus.hpp"
+#include "layers.hpp"
 #include "program.hpp"
 #include "stinger.hpp"
 #include "triggers.hpp"
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <deque>
@@ -77,6 +79,19 @@ public:
 	uint32_t CutRampMs() const { return cutRampMs_.load(); }
 	AudioBus &Audio() { return *bus_; }
 	obs_source_t *InputSource(int index) const; // the input itself (not its scene)
+
+	// Layers of an input (layers.hpp): slot 0..kMaxLayers-1, slot 0 lowest. Any thread.
+	// SetLayer: false for a bad input / slot or when the layer would contain its host (recursion);
+	// an empty spec.input clears the slot. A change of `visible` runs the layer's transition.
+	bool SetLayer(int index, int slot, const LayerSpec &spec);
+	LayerSpec Layer(int index, int slot) const;
+	int LayerCount(int index) const; // filled slots
+	void ClearLayer(int index, int slot);
+	bool SetLayerVisible(int index, int slot, bool on);
+	bool ToggleLayer(int index, int slot);
+	bool MoveLayer(int index, int from, int to); // swaps two slots (z-order)
+	float LayerAlpha(int index, int slot) const; // opacity applied now (fades included)
+	bool CanBeLayer(int host, int layerInput) const; // not itself, not an input that contains the host
 
 	// Triggers of an input (see triggers.hpp); replaced as a whole.
 	void SetTriggers(int index, std::vector<Trigger> triggers);
@@ -200,6 +215,19 @@ private:
 	void FireTriggers(int oldProgram, int newProgram);
 	void RunAction(const TriggerAction &a, obs_source_t *self);
 	int IndexOf(obs_source_t *s) const;
+	struct LayerSlot {
+		LayerSpec spec;
+		obs_source_t *src = nullptr;      // our layer source (referenced)
+		obs_sceneitem_t *item = nullptr;  // its item in the host scene
+	};
+	std::vector<std::array<LayerSlot, kMaxLayers>> layers_; // per input
+	bool ContainsLocked(obs_source_t *a, obs_source_t *b, int depth) const;
+	void ClearLayerLocked(int index, int slot);
+	void ReorderLayersLocked(int index);
+	void ApplyLayerLocked(int index, int slot, bool animate);
+	void UpdateSoundFollowersLocked(uint32_t rampMs);
+	bool LayerVisibleLocked(int index, int slot, int op); // op 0 off, 1 on, 2 toggle
+	void DropLayersOfLocked(int index);
 	std::vector<obs_scene_t *> scenes_;
 	std::vector<std::string> names_;
 	mutable std::mutex mutex_;

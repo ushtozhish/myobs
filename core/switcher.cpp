@@ -1,4 +1,5 @@
 #include "switcher.hpp"
+#include "colorgrade.hpp"
 
 #include <util/platform.h>
 
@@ -9,6 +10,8 @@ namespace myobs {
 
 Switcher::Switcher()
 {
+	RegisterLayerSource();
+	RegisterGradeFilter();
 	mix_ = std::make_unique<ProgramMix>();
 	bus_ = std::make_unique<AudioBus>();
 	stingerSound_ = std::make_unique<StingerSound>();
@@ -23,6 +26,10 @@ Switcher::~Switcher()
 	bus_.reset();
 	mix_.reset();
 	stingerSound_.reset();
+	for (auto &slots : layers_) /* the scenes hold their items; our own references go */
+		for (LayerSlot &s : slots)
+			obs_source_release(s.src);
+	layers_.clear();
 	for (obs_scene_t *s : scenes_) {
 		obs_source_dec_showing(obs_scene_get_source(s));
 		obs_scene_release(s);
@@ -93,6 +100,7 @@ int Switcher::AddInput(obs_source_t *source, const std::string &name)
 	names_.push_back(name);
 	sources_.push_back(source);
 	triggers_.emplace_back();
+	layers_.emplace_back();
 	bus_->Add(source, 0x1, true); /* only Мастер-стрим; other buses are switched on by hand */
 	const int index = (int)scenes_.size() - 1;
 	if (index == 0) {
@@ -111,6 +119,8 @@ bool Switcher::RemoveInput(int index)
 		if (overlays_[ch].content == sources_[index] && (overlays_[ch].on || overlayDrawn_[ch]))
 			return false;
 	obs_scene_t *scene = scenes_[index];
+	DropLayersOfLocked(index); /* its layers and every layer showing it */
+	layers_.erase(layers_.begin() + index);
 	bus_->Remove(sources_[index]);
 	scenes_.erase(scenes_.begin() + index);
 	names_.erase(names_.begin() + index);
@@ -337,6 +347,9 @@ void Switcher::RunAction(const TriggerAction &a, obs_source_t *self)
 					 ms, a.fromSilence, true);
 		break;
 	}
+	case TriggerAction::Kind::Layer:
+		LayerVisibleLocked(index, a.layer, (int)a.layerOp);
+		break;
 	case TriggerAction::Kind::Route:
 		if (a.bus >= 0 && a.bus < kMaxBuses && SourceHasAudio(target)) {
 			bus_->SetRoute(target, a.bus, a.routeOn);

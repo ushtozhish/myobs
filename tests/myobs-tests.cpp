@@ -30,6 +30,7 @@ extern "C" {
 #include "plugins.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -55,6 +56,8 @@ extern "C" {
 #include "calls.hpp"
 #include "stinger.hpp"
 #include "clipcontrol.hpp"
+#include "colorgrade.hpp"
+#include "layers.hpp"
 
 namespace {
 
@@ -3230,12 +3233,16 @@ void TestPlugins()
 	Check(obs_source_get_display_name("color_source_v3") != nullptr, "colour input registered");
 }
 
+
+#include "video-tests.hpp" /* layers and colour correction */
+
 } // namespace
 
 int main()
 {
 	base_set_log_handler(LogHandler, nullptr);
 	std::printf("MyOBS tests\n");
+	TestColorMath(); /* CPU only */
 	if (StartEngine()) {
 		TestPipeline();
 		TestPlugins();
@@ -3264,6 +3271,8 @@ int main()
 		TestClipChaos();
 		TestGuestFeed();
 		TestBrowser();
+		TestColorGpu();
+		TestLayers();
 	} else {
 		Check(false, "engine start");
 	}

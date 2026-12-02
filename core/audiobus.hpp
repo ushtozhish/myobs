@@ -191,6 +191,9 @@ public:
 	// Overlay channel `ch` (0..3) shows `input` (nullptr = nothing): its AFV sound follows the overlay
 	// like the program picture, over rampMs.
 	void SetOverlayPicture(int ch, obs_source_t *input, uint32_t rampMs);
+	// Layers (layers.hpp): the sound of `followers` goes with `host` - while the host's picture is on
+	// air (program, incoming, overlay) their Automix counts as on air too. Replaces the host's list.
+	void SetSoundFollowers(obs_source_t *host, std::vector<obs_source_t *> followers, uint32_t rampMs);
 
 	// Tap of one input (per-input recording): every tick its own sound after its fader and mute,
 	// before AFV, automation and buses (silence while it has none). nullptr removes it.
@@ -287,6 +290,7 @@ private:
 	obs_source_t *program_ = nullptr;
 	obs_source_t *incoming_ = nullptr;
 	obs_source_t *overlays_[4] = {}; // inputs shown in the overlay channels (AFV follows them too)
+	std::map<obs_source_t *, std::vector<obs_source_t *>> followers_; // host -> its layers with sound
 	obs_source_t *clock_ = nullptr; // silent queued source: its timestamp is the start of the tick
 	uint64_t clockNext_ = 0;
 	uint64_t lastTs_ = 0; // timestamp of the last tick output (a tick with no input sound still goes out)

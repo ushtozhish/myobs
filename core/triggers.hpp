@@ -21,6 +21,8 @@
 //                engine side core/calls.hpp (Calls::ApplyGuestFeed).
 //   Route      - «Маршрут звука»: the target input's sound to bus `bus` on / off (routeOn), like the
 //                M / A / B buttons; the program is told (Switcher::SetRouteHandler) to save and show it.
+//   Layer      - a layer of the target input (layers.hpp) on / off / toggle, with the layer's own
+//                transition.
 #pragma once
 
 #include <obs.h>
@@ -36,7 +38,7 @@ enum class TriggerEvent { OnAir, OffAir, VideoEnded };
 constexpr int kTriggerEvents = 3;
 
 struct TriggerAction {
-	enum class Kind { Volume, GoOnAir, ShowScreen, Overlay, Record, SendToGuest, Route } kind = Kind::Volume;
+	enum class Kind { Volume, GoOnAir, ShowScreen, Overlay, Record, SendToGuest, Route, Layer } kind = Kind::Volume;
 	obs_source_t *target = nullptr; // input acted on; nullptr = the trigger's own input
 	enum class Level { Off, Db, Restore } level = Level::Off;
 	double db = 0.0;
@@ -54,6 +56,8 @@ struct TriggerAction {
 	int guestBus = kGuestBusKeep;                  // SendToGuest: bus 0..5, kGuestBusNone, kGuestBusKeep
 	int bus = 0;                                   // Route: bus 0..5 (0 = Мастер)
 	bool routeOn = true;                           // Route: on / off
+	int layer = 0;                                 // Layer: slot 0..kMaxLayers-1 of the target input
+	enum class LayerOp { Off = 0, On = 1, Toggle = 2 } layerOp = LayerOp::Toggle; // Layer: what happens
 };
 
 struct Trigger {

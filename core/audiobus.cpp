@@ -246,6 +246,16 @@ void AudioBus::Retarget(Input &in, uint32_t rampMs, size_t sampleRate)
 	bool picture = in.source == program_ || in.source == incoming_;
 	for (obs_source_t *o : overlays_)
 		picture = picture || (o && in.source == o);
+	/* a layer with sound sounds with its host's picture */
+	auto follows = [this, &in](obs_source_t *host) {
+		if (!host)
+			return false;
+		auto it = followers_.find(host);
+		return it != followers_.end() && std::find(it->second.begin(), it->second.end(), in.source) != it->second.end();
+	};
+	picture = picture || follows(program_) || follows(incoming_);
+	for (obs_source_t *o : overlays_)
+		picture = picture || follows(o);
 	const float target = (!in.afv || picture) ? 1.0f : 0.0f;
 	if (target == in.target && in.step != 0.0f)
 		return;
@@ -752,6 +762,17 @@ void AudioBus::SetOverlayPicture(int ch, obs_source_t *input, uint32_t rampMs)
 		return;
 	std::lock_guard<std::mutex> lock(mutex_);
 	overlays_[ch] = input;
+	for (Input &in : inputs_)
+		Retarget(in, rampMs, 48000);
+}
+
+void AudioBus::SetSoundFollowers(obs_source_t *host, std::vector<obs_source_t *> followers, uint32_t rampMs)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (followers.empty())
+		followers_.erase(host);
+	else
+		followers_[host] = std::move(followers);
 	for (Input &in : inputs_)
 		Retarget(in, rampMs, 48000);
 }
