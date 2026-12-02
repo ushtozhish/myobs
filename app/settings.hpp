@@ -34,6 +34,7 @@
 #include <QGridLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
@@ -875,6 +876,14 @@ inline void AboutDialog(QWidget *parent)
 	QDialog d(parent);
 	d.setWindowTitle(TR("Settings", "About — MyOBS"));
 	auto *v = new QVBoxLayout(&d);
+	auto *head = new QHBoxLayout();
+	auto *logo = new QLabel(&d); /* the program's icon (app/icons/myobs.svg) */
+	logo->setObjectName("aboutIcon");
+	logo->setPixmap(QIcon(":/icons/myobs_256.png").pixmap(QSize(96, 96)));
+	logo->setFixedSize(104, 104);
+	logo->setAlignment(Qt::AlignCenter);
+	head->addWidget(logo, 0, Qt::AlignTop);
+	v->addLayout(head);
 	const QString commit = QString::fromUtf8(MYOBS_COMMIT);
 	const QString logs = QDir::toNativeSeparators(LogFolder());
 	auto *text = new QLabel(&d);
@@ -887,7 +896,7 @@ inline void AboutDialog(QWidget *parent)
 				   commit.isEmpty() ? TR("Settings", "local") : TR("Settings", "commit ") + commit.left(7),
 				   QString(", ") + QString::fromUtf8(__DATE__), QString::fromUtf8(kRepoUrl),
 				   QUrl::fromLocalFile(LogFolder()).toString(), logs.toHtmlEscaped()));
-	v->addWidget(text);
+	head->addWidget(text, 1);
 	auto *row = new QHBoxLayout();
 	auto *openLogs = new QPushButton(TR("Settings", "Open the logs folder"), &d);
 	openLogs->setAutoDefault(false);

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MyOBS project file (*.myobs): a page with the MyOBS mark (PREVIEW orange, PROGRAM red). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <path d="M44 12 L168 12 L220 64 L220 244 L44 244 Z" fill="#1d2024" stroke="#4a4f57" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M168 12 L168 64 L220 64 Z" fill="#3a3f47" stroke="#4a4f57" stroke-width="6" stroke-linejoin="round"/>
+  <rect x="64" y="100" width="104" height="76" rx="12" fill="none" stroke="#f28c1e" stroke-width="14"/>
+  <rect x="98" y="140" width="106" height="80" rx="13" fill="#e0312b" stroke="#1d2024" stroke-width="7"/>
+  <path d="M130 164 L130 196 L156 180 Z" fill="#ffffff" stroke="#ffffff" stroke-width="8" stroke-linejoin="round"/>
+  <rect x="166" y="160" width="11" height="40" rx="4" fill="#ffffff"/>
+</svg>

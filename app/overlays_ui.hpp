@@ -94,8 +94,13 @@ public:
 			auto *b = new QPushButton(this);
 			b->setObjectName("ovChannel");
 			b->setContextMenuPolicy(Qt::CustomContextMenu);
-			connect(b, &QPushButton::clicked, this,
-				[ch]() { myobs::Commands().Run("overlay", {ch + 1, "toggle"}); });
+			/* a channel with content: show / take off; an empty one: choose what it shows first */
+			connect(b, &QPushButton::clicked, this, [this, ch]() {
+				if (sw_->OverlayInput(ch) < 0)
+					QuickChoose(ch);
+				else
+					myobs::Commands().Run("overlay", {ch + 1, "toggle"});
+			});
 			connect(b, &QPushButton::customContextMenuRequested, this, [this, ch]() { Menu(ch); });
 			row->addWidget(b);
 			buttons_[ch] = b;
@@ -125,6 +130,34 @@ public:
 			SetFlag(b, "onair", on);
 			SetFlag(b, "going", !on && sw_->OverlayDrawn(ch));
 		}
+	}
+
+	/* empty channel clicked: a short menu of the inputs; the chosen one goes into the channel and on air */
+	void QuickChoose(int ch)
+	{
+		QMenu menu(this);
+		menu.addSection(TR("Overlays", "Overlay %1 is empty — show:").arg(ch + 1));
+		std::vector<std::pair<QAction *, int>> inputs;
+		for (int i = 0; i < sw_->InputCount(); i++)
+			inputs.push_back({menu.addAction(QString("%1 · %2").arg(i + 1).arg(QString::fromStdString(sw_->InputName(i)))), i});
+		if (inputs.empty())
+			menu.addAction(TR("Overlays", "No inputs yet — add one with «+ Clip», «+ Image»…"))->setEnabled(false);
+		menu.addSeparator();
+		QAction *settings = menu.addAction(TR("Overlays", "Transition and duration…"));
+		QPushButton *b = buttons_[ch];
+		QAction *chosen = menu.exec(b ? b->mapToGlobal(QPoint(0, b->height())) : QCursor::pos());
+		if (!chosen)
+			return;
+		if (chosen == settings) {
+			Menu(ch);
+			return;
+		}
+		for (auto &[a, i] : inputs)
+			if (a == chosen) {
+				myobs::Commands().Run("overlay", {ch + 1, "show", i + 1}); /* into the channel and on air */
+				Refresh();
+				return;
+			}
 	}
 
 private:

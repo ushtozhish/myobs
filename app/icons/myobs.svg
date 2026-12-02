@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MyOBS application icon: a switcher's two monitors - PREVIEW (orange frame, behind) and PROGRAM
+     (red, in front, with a take-to-air mark) - on the program's dark tile. Drawn for 16..256 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2e34"/>
+      <stop offset="1" stop-color="#121417"/>
+    </linearGradient>
+    <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0453d"/>
+      <stop offset="1" stop-color="#c4241f"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="51.5" fill="none" stroke="#3a3f47" stroke-width="3"/>
+  <!-- PREVIEW: orange frame, up and left -->
+  <rect x="40" y="52" width="132" height="96" rx="14" fill="none" stroke="#f28c1e" stroke-width="16"/>
+  <!-- PROGRAM: red, down and right, over it -->
+  <rect x="84" y="100" width="140" height="104" rx="16" fill="url(#pg)" stroke="#121417" stroke-width="8"/>
+  <!-- take to air: play mark with a cut bar -->
+  <path d="M124 128 L124 176 L162 152 Z" fill="#ffffff" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="174" y="124" width="14" height="56" rx="5" fill="#ffffff"/>
+</svg>

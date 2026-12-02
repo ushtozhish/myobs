@@ -56,6 +56,7 @@
 #include <mutex>
 #include <string>
 
+#include <QIcon>
 #include "display.hpp"
 #include "demo_ui.hpp"
 #include "uiwatch.hpp"
@@ -1234,6 +1235,12 @@ int main(int argc, char *argv[])
 	QCoreApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
 	QApplication app(argc, argv);
 	QApplication::setApplicationName("MyOBS");
+	{ /* window and taskbar icon (app/icons; the exe's own icon is in myobs.rc) */
+		QIcon icon;
+		for (int s : {16, 32, 48, 256})
+			icon.addFile(QString(":/icons/myobs_%1.png").arg(s), QSize(s, s));
+		QApplication::setWindowIcon(icon);
+	}
 	theme::ApplyDark(app);
 	QString demoDir, language;
 	bool demoVertical = false, smoke = false, demoDpi = false;

@@ -51,7 +51,9 @@ SolidCompression=yes
 WizardStyle=modern
 ChangesAssociations=yes
 CloseApplications=yes
-UninstallDisplayIcon={app}\{#MyAppExe}
+UninstallDisplayIcon={app}\{#MyAppExe},0
+; the program's icon (app/icons/myobs.svg) on the installer and the uninstaller too
+SetupIconFile=..\app\icons\myobs.ico
 UninstallDisplayName=MyOBS {#MyAppVersion}
 VersionInfoVersion={#MyAppVersion}
 
@@ -93,7 +95,7 @@ Name: "{autodesktop}\MyOBS"; Filename: "{app}\{#MyAppExe}"; WorkingDir: "{app}\b
 Root: HKA; Subkey: "Software\Classes\.myobs"; ValueType: string; ValueName: ""; ValueData: "MyOBS.Project"; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.myobs\OpenWithProgids"; ValueType: string; ValueName: "MyOBS.Project"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\MyOBS.Project"; ValueType: string; ValueName: ""; ValueData: "{cm:ProjectFileType}"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\MyOBS.Project\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExe},0"
+Root: HKA; Subkey: "Software\Classes\MyOBS.Project\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExe},1"
 Root: HKA; Subkey: "Software\Classes\MyOBS.Project\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExe}"" ""%1"""
 Root: HKA; Subkey: "Software\Classes\Applications\myobs.exe\SupportedTypes"; ValueType: string; ValueName: ".myobs"; ValueData: ""; Flags: uninsdeletekey
 ; interface language of a first install = the installer's language (QSettings "ui/language"); a computer

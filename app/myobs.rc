@@ -1,0 +1,4 @@
+// MyOBS executable resources: icon 0 = the program (window, taskbar, Start menu), icon 1 = a MyOBS
+// project file (*.myobs in Explorer, installer: DefaultIcon myobs.exe,1).
+IDI_MYOBS ICON "icons/myobs.ico"
+IDI_MYOBS_PROJECT ICON "icons/myobs_project.ico"

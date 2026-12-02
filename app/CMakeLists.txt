@@ -3,6 +3,14 @@ add_executable(myobs WIN32 main.cpp gpu.hpp display.hpp inputs.hpp thumbs.hpp de
 target_link_libraries(myobs PRIVATE myobs-core OBS::libobs Qt6::Widgets Qt6::Network FFmpeg::avformat FFmpeg::avcodec FFmpeg::avutil)
 install(TARGETS myobs RUNTIME DESTINATION ${MYOBS_BIN_DIR})
 
+# the program's icon: window and taskbar (Qt resources :/icons/), the exe and .myobs files (myobs.rc:
+# icon 0 = the program, icon 1 = a project file). Sources app/icons/*.svg, rendered by render-icons.sh.
+qt_add_resources(myobs myobs_icons PREFIX "/icons" BASE icons
+                 FILES icons/myobs_16.png icons/myobs_32.png icons/myobs_48.png icons/myobs_256.png)
+if(WIN32)
+  target_sources(myobs PRIVATE myobs.rc)
+endif()
+
 # version and commit for the About dialog
 set(MYOBS_COMMIT "$ENV{GITHUB_SHA}")
 if(NOT MYOBS_COMMIT)
