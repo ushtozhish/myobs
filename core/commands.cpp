@@ -40,49 +40,158 @@ std::string ArgText(const CommandArgs &a, size_t i, const std::string &def)
 	return i < a.size() ? a[i].text : def;
 }
 
+namespace {
+using T = CommandParamType;
+CommandParam P(const char *name, T type, bool optional = false)
+{
+	CommandParam p;
+	p.name = name;
+	p.type = type;
+	p.optional = optional;
+	return p;
+}
+CommandParam N(const char *name, T type, bool optional, double min, double max, double def)
+{
+	CommandParam p = P(name, type, optional);
+	p.min = min;
+	p.max = max;
+	p.def = def;
+	return p;
+}
+CommandParam C(const char *name, std::vector<std::string> choices, bool optional = false)
+{
+	CommandParam p = P(name, T::Choice, optional);
+	p.choices = std::move(choices);
+	return p;
+}
+/* names of parameters (translatable) */
+const char *const kInput = QT_TRANSLATE_NOOP("Commands", "input");
+const char *const kBus = QT_TRANSLATE_NOOP("Commands", "bus");
+const char *const kMs = QT_TRANSLATE_NOOP("Commands", "duration, ms");
+const char *const kSec = QT_TRANSLATE_NOOP("Commands", "over, s");
+const char *const kDb = QT_TRANSLATE_NOOP("Commands", "level, dB");
+const char *const kState = QT_TRANSLATE_NOOP("Commands", "on / off / toggle");
+} // namespace
+
+const std::vector<CommandCategory> &CommandCategories()
+{
+	static const std::vector<CommandCategory> list = {
+		{"transitions", QT_TRANSLATE_NOOP("Commands", "Transitions")},
+		{"inputs", QT_TRANSLATE_NOOP("Commands", "Inputs")},
+		{"sound", QT_TRANSLATE_NOOP("Commands", "Sound")},
+		{"overlays", QT_TRANSLATE_NOOP("Commands", "Overlays")},
+		{"screens", QT_TRANSLATE_NOOP("Commands", "Screens")},
+		{"clips", QT_TRANSLATE_NOOP("Commands", "Clips")},
+		{"output", QT_TRANSLATE_NOOP("Commands", "Recording / Stream")},
+		{"calls", QT_TRANSLATE_NOOP("Commands", "Calls")},
+		{"triggers", QT_TRANSLATE_NOOP("Commands", "Triggers")},
+		{"general", QT_TRANSLATE_NOOP("Commands", "General")},
+	};
+	return list;
+}
+
 const std::vector<CommandDef> &CommandCatalog()
 {
 	static const std::vector<CommandDef> list = {
-		{"cut", "", QT_TRANSLATE_NOOP("Commands", "CUT: Preview to air"), "cut"},
-		{"fade", QT_TRANSLATE_NOOP("Commands", "[ms]"), QT_TRANSLATE_NOOP("Commands", "FADE: Preview to air with a transition (no number — the duration from the window)"), "fade 1500"},
+		{"cut", "", QT_TRANSLATE_NOOP("Commands", "CUT: Preview to air"), "cut", "transitions", "CUT", {}},
+		{"fade", QT_TRANSLATE_NOOP("Commands", "[ms]"), QT_TRANSLATE_NOOP("Commands", "FADE: Preview to air with a transition (no number — the duration from the window)"), "fade 1500",
+		 "transitions", "FADE", {N(kMs, T::Ms, true, 1, 60000, 500)}},
 		{"merge", "[ms]", "MERGE: Preview to air with the Merge transition (no number: the length set next to the button)",
-		 "merge 1000"},
-		{"stinger", "<1|2> [input]", "Stinger 1 / 2: Preview (or the input) to air under the stinger video", "stinger 1"},
-		{"preview", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Input to Preview (a number from 1 or a name)"), "preview 3"},
-		{"program", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Input straight to air (CUT)"), "program 3"},
-		{"program/fade", QT_TRANSLATE_NOOP("Commands", "<input> [ms]"), QT_TRANSLATE_NOOP("Commands", "Input to air with a FADE transition"), "program/fade 3 1000"},
-		{"program/merge", "<input> [ms]", "Input to air with the Merge transition", "program/merge 3 1000"},
-		{"record/start", "", QT_TRANSLATE_NOOP("Commands", "Recording: start"), "record/start"},
-		{"record/stop", "", QT_TRANSLATE_NOOP("Commands", "Recording: stop"), "record/stop"},
-		{"record/toggle", "", QT_TRANSLATE_NOOP("Commands", "Recording: start / stop"), "record/toggle"},
-		{"stream/start", QT_TRANSLATE_NOOP("Commands", "[platform]"), QT_TRANSLATE_NOOP("Commands", "Stream: start (all platforms or one)"), "stream/start"},
-		{"stream/stop", QT_TRANSLATE_NOOP("Commands", "[platform]"), QT_TRANSLATE_NOOP("Commands", "Stream: stop (all platforms or one)"), "stream/stop"},
-		{"stream/toggle", "", QT_TRANSLATE_NOOP("Commands", "Stream: start / stop"), "stream/toggle"},
+		 "merge 1000", "transitions", "MERGE", {N(kMs, T::Ms, true, 1, 60000, 1000)}},
+		{"stinger", "<1|2> [input]", "Stinger 1 / 2: Preview (or the input) to air under the stinger video", "stinger 1",
+		 "transitions", QT_TRANSLATE_NOOP("Commands", "Stinger"), {C(QT_TRANSLATE_NOOP("Commands", "stinger"), {"1", "2"}), P(kInput, T::Input, true)}},
+		{"program", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Input straight to air (CUT)"), "program 3",
+		 "transitions", QT_TRANSLATE_NOOP("Commands", "Input to air (CUT)"), {P(kInput, T::Input)}},
+		{"program/fade", QT_TRANSLATE_NOOP("Commands", "<input> [ms]"), QT_TRANSLATE_NOOP("Commands", "Input to air with a FADE transition"), "program/fade 3 1000",
+		 "transitions", QT_TRANSLATE_NOOP("Commands", "Input to air (FADE)"), {P(kInput, T::Input), N(kMs, T::Ms, true, 1, 60000, 500)}},
+		{"program/merge", "<input> [ms]", "Input to air with the Merge transition", "program/merge 3 1000",
+		 "transitions", QT_TRANSLATE_NOOP("Commands", "Input to air (MERGE)"), {P(kInput, T::Input), N(kMs, T::Ms, true, 1, 60000, 1000)}},
+		{"preview", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Input to Preview (a number from 1 or a name)"), "preview 3",
+		 "inputs", QT_TRANSLATE_NOOP("Commands", "Input to Preview"), {P(kInput, T::Input)}},
+		{"browser/refresh", "<input>", "Browser input: load its page again (without the cache)", "browser/refresh 5",
+		 "inputs", QT_TRANSLATE_NOOP("Commands", "Browser: reload"), {P(kInput, T::Input)}},
+		{"record/start", "", QT_TRANSLATE_NOOP("Commands", "Recording: start"), "record/start", "output", QT_TRANSLATE_NOOP("Commands", "Recording: start"), {}},
+		{"record/stop", "", QT_TRANSLATE_NOOP("Commands", "Recording: stop"), "record/stop", "output", QT_TRANSLATE_NOOP("Commands", "Recording: stop"), {}},
+		{"record/toggle", "", QT_TRANSLATE_NOOP("Commands", "Recording: start / stop"), "record/toggle", "output", QT_TRANSLATE_NOOP("Commands", "Recording: start / stop"), {}},
+		{"stream/start", QT_TRANSLATE_NOOP("Commands", "[platform]"), QT_TRANSLATE_NOOP("Commands", "Stream: start (all platforms or one)"), "stream/start",
+		 "output", QT_TRANSLATE_NOOP("Commands", "Stream: start"), {P(QT_TRANSLATE_NOOP("Commands", "platform"), T::Text, true)}},
+		{"stream/stop", QT_TRANSLATE_NOOP("Commands", "[platform]"), QT_TRANSLATE_NOOP("Commands", "Stream: stop (all platforms or one)"), "stream/stop",
+		 "output", QT_TRANSLATE_NOOP("Commands", "Stream: stop"), {P(QT_TRANSLATE_NOOP("Commands", "platform"), T::Text, true)}},
+		{"stream/toggle", "", QT_TRANSLATE_NOOP("Commands", "Stream: start / stop"), "stream/toggle", "output", QT_TRANSLATE_NOOP("Commands", "Stream: start / stop"), {}},
+		{"record/input", QT_TRANSLATE_NOOP("Commands", "<input> [1|0]"), QT_TRANSLATE_NOOP("Commands", "Separate recording of an input (● REC on the tile): start / stop"), "record/input 2",
+		 "output", QT_TRANSLATE_NOOP("Commands", "Input recording"), {P(kInput, T::Input), P(kState, T::OnOff, true)}},
 		{"overlay", QT_TRANSLATE_NOOP("Commands", "<channel 1–4> show|hide|toggle [input] | input <input> | transition cut|fade|slide [ms]"),
-		 QT_TRANSLATE_NOOP("Commands", "Overlay: show / take off / which input / transition"), "overlay 1 toggle 5"},
-		{"record/input", QT_TRANSLATE_NOOP("Commands", "<input> [1|0]"), QT_TRANSLATE_NOOP("Commands", "Separate recording of an input (● REC on the tile): start / stop"), "record/input 2"},
+		 QT_TRANSLATE_NOOP("Commands", "Overlay: show / take off / which input / transition"), "overlay 1 toggle 5",
+		 "overlays", QT_TRANSLATE_NOOP("Commands", "Overlay"),
+		 {N(QT_TRANSLATE_NOOP("Commands", "channel"), T::Channel, false, 1, 4, 1), C(QT_TRANSLATE_NOOP("Commands", "action"), {"toggle", "show", "hide", "input"}),
+		  P(kInput, T::Input, true)}},
 		{"screen", QT_TRANSLATE_NOOP("Commands", "<screen> off|program|clean|preview|<input>"), QT_TRANSLATE_NOOP("Commands", "What a screen shows (screen number from 1)"),
-		 "screen 2 program"},
-		{"screens/off", "", QT_TRANSLATE_NOOP("Commands", "Turn off all screens"), "screens/off"},
-		{"volume", QT_TRANSLATE_NOOP("Commands", "<input> <dB> [over s]"), QT_TRANSLATE_NOOP("Commands", "Input volume in dB (fader), smoothly over N seconds"), QT_TRANSLATE_NOOP("Commands", "volume \"Microphone\" -6 2")},
-		{"mute", QT_TRANSLATE_NOOP("Commands", "<input> [1|0]"), QT_TRANSLATE_NOOP("Commands", "Mute / unmute an input (no number — toggle)"), "mute 2 1"},
+		 "screen 2 program", "screens", QT_TRANSLATE_NOOP("Commands", "Screen shows"),
+		 {N(QT_TRANSLATE_NOOP("Commands", "screen"), T::Screen, false, 1, 16, 1), P(QT_TRANSLATE_NOOP("Commands", "what: off, program, clean, preview or an input"), T::Text)}},
+		{"screens/off", "", QT_TRANSLATE_NOOP("Commands", "Turn off all screens"), "screens/off", "screens", QT_TRANSLATE_NOOP("Commands", "All screens off"), {}},
+		{"volume", QT_TRANSLATE_NOOP("Commands", "<input> <dB> [over s]"), QT_TRANSLATE_NOOP("Commands", "Input volume in dB (fader), smoothly over N seconds"), QT_TRANSLATE_NOOP("Commands", "volume \"Microphone\" -6 2"),
+		 "sound", QT_TRANSLATE_NOOP("Commands", "Input volume (fader)"), {P(kInput, T::Input), N(kDb, T::Db, false, -96, 20, 0), N(kSec, T::Seconds, true, 0, 600, 0)}},
+		{"audio", QT_TRANSLATE_NOOP("Commands", "<input> [on|off|toggle]"), QT_TRANSLATE_NOOP("Commands", "Input sound on / off (the «Audio» button; no word — toggle)"), "audio 2 off",
+		 "sound", QT_TRANSLATE_NOOP("Commands", "Audio on / off"), {P(kInput, T::Input), P(kState, T::OnOff, true)}},
+		{"automix", QT_TRANSLATE_NOOP("Commands", "<input> [on|off|toggle]"),
+		 QT_TRANSLATE_NOOP("Commands", "Input auto mixing: on — its sound follows the picture (comes in when it goes on air, goes away when it leaves); off — the sound does not depend on the picture"),
+		 "automix 3 on", "sound", QT_TRANSLATE_NOOP("Commands", "Auto mixing on / off"), {P(kInput, T::Input), P(kState, T::OnOff, true)}},
+		{"route", QT_TRANSLATE_NOOP("Commands", "<input> <M|A|B…> [on|off|toggle]"), QT_TRANSLATE_NOOP("Commands", "Send the input sound to a bus / take it off the bus (buttons M A B on the tile)"),
+		 "route 2 A on", "sound", QT_TRANSLATE_NOOP("Commands", "Input to bus"), {P(kInput, T::Input), P(kBus, T::Bus), P(kState, T::OnOff, true)}},
 		{"bus", QT_TRANSLATE_NOOP("Commands", "<M|A|B…|number 0–5> <dB> [over s]"), QT_TRANSLATE_NOOP("Commands", "Bus volume (M or 0 — Master stream), smoothly over N seconds"),
-		 "bus A -10"},
-		{"bus/mute", QT_TRANSLATE_NOOP("Commands", "<M|A|B…|number 0–5> [1|0]"), QT_TRANSLATE_NOOP("Commands", "Mute / unmute a bus (no number — toggle)"), "bus/mute B 1"},
-		{"pfl", QT_TRANSLATE_NOOP("Commands", "<input> [1|0]"), QT_TRANSLATE_NOOP("Commands", "Input PFL: pre-fade listen on the monitoring device (no number — toggle)"),
-		 QT_TRANSLATE_NOOP("Commands", "pfl \"Microphone 1\" 1")},
-		{"pfl/off", "", QT_TRANSLATE_NOOP("Commands", "Turn PFL off on all inputs"), "pfl/off"},
-		{"route", QT_TRANSLATE_NOOP("Commands", "<input> <M|A|B…> [1|0]"), QT_TRANSLATE_NOOP("Commands", "Send the input sound to a bus / take it off the bus (buttons M A B on the tile)"),
-		 "route 2 A 1"},
-		{"afv", QT_TRANSLATE_NOOP("Commands", "<input> [1|0]"), QT_TRANSLATE_NOOP("Commands", "Input AFV: sound only while the input is on air (no number — toggle)"), "afv 3 0"},
-		{"mixer", "[1|0]", QT_TRANSLATE_NOOP("Commands", "Show / hide the mixer panel"), "mixer 1"},
-		{"multiview", "[1|0]", QT_TRANSLATE_NOOP("Commands", "Show / hide the multiview window"), "multiview 1"},
+		 "bus A -10", "sound", QT_TRANSLATE_NOOP("Commands", "Bus volume"), {P(kBus, T::Bus), N(kDb, T::Db, false, -96, 20, 0), N(kSec, T::Seconds, true, 0, 600, 0)}},
+		{"bus/mute", QT_TRANSLATE_NOOP("Commands", "<M|A|B…|number 0–5> [1|0]"), QT_TRANSLATE_NOOP("Commands", "Mute / unmute a bus (no number — toggle)"), "bus/mute B 1",
+		 "sound", QT_TRANSLATE_NOOP("Commands", "Bus mute"), {P(kBus, T::Bus), P(kState, T::OnOff, true)}},
+		{"bus/device", QT_TRANSLATE_NOOP("Commands", "<M|A|B…> <device|stream|calls> [on|off|toggle]"),
+		 QT_TRANSLATE_NOOP("Commands", "Where a bus goes: an audio device (its name or id), «stream» (stream and recording) or «calls» (all calls): on / off"),
+		 "bus/device A \"Speakers\" on", "sound", QT_TRANSLATE_NOOP("Commands", "Bus to device"),
+		 {P(kBus, T::Bus), P(QT_TRANSLATE_NOOP("Commands", "destination"), T::Device), P(kState, T::OnOff, true)}},
+		{"pfl", QT_TRANSLATE_NOOP("Commands", "<input> [on|off|toggle]"), QT_TRANSLATE_NOOP("Commands", "Input PFL: pre-fade listen on the monitoring device (no number — toggle)"),
+		 QT_TRANSLATE_NOOP("Commands", "pfl \"Microphone 1\" 1"), "sound", QT_TRANSLATE_NOOP("Commands", "PFL (listen in headphones)"), {P(kInput, T::Input), P(kState, T::OnOff, true)}},
+		{"pfl/off", "", QT_TRANSLATE_NOOP("Commands", "Turn PFL off on all inputs"), "pfl/off", "sound", QT_TRANSLATE_NOOP("Commands", "PFL off everywhere"), {}},
+		{"mixer", "[1|0]", QT_TRANSLATE_NOOP("Commands", "Show / hide the mixer panel"), "mixer 1", "sound", QT_TRANSLATE_NOOP("Commands", "Mixer panel"), {P(kState, T::OnOff, true)}},
+		{"multiview", "[1|0]", QT_TRANSLATE_NOOP("Commands", "Show / hide the multiview window"), "multiview 1", "screens", QT_TRANSLATE_NOOP("Commands", "Multiview window"), {P(kState, T::OnOff, true)}},
 		{"trigger", QT_TRANSLATE_NOOP("Commands", "<input> onair|offair|ended"), QT_TRANSLATE_NOOP("Commands", "Run the input triggers: as on going on air / off air / at the end of the video"),
-		 "trigger 4 onair"},
-		{"browser/refresh", "<input>", "Browser input: load its page again (without the cache)", "browser/refresh 5"},
-		{"tab", QT_TRANSLATE_NOOP("Commands", "<tab>"), QT_TRANSLATE_NOOP("Commands", "Open an inputs tab (name or number, 0 — «All»)"), QT_TRANSLATE_NOOP("Commands", "tab Cameras")},
+		 "trigger 4 onair", "triggers", QT_TRANSLATE_NOOP("Commands", "Run triggers"),
+		 {P(kInput, T::Input), C(QT_TRANSLATE_NOOP("Commands", "event"), {"onair", "offair", "ended"})}},
+		{"tab", QT_TRANSLATE_NOOP("Commands", "<tab>"), QT_TRANSLATE_NOOP("Commands", "Open an inputs tab (name or number, 0 — «All»)"), QT_TRANSLATE_NOOP("Commands", "tab Cameras"),
+		 "general", QT_TRANSLATE_NOOP("Commands", "Inputs tab"), {P(QT_TRANSLATE_NOOP("Commands", "tab"), T::Text)}},
 	};
 	return list;
+}
+
+const CommandDef *FindCommandDef(const std::string &name)
+{
+	for (const CommandDef &d : CommandCatalog())
+		if (d.name == name)
+			return &d;
+	return nullptr;
+}
+
+std::string FormatCommandLine(const std::string &name, const std::vector<std::string> &values)
+{
+	size_t n = values.size();
+	while (n > 0 && values[n - 1].empty())
+		n--;
+	std::string line = name;
+	for (size_t i = 0; i < n; i++) {
+		const std::string &v = values[i];
+		bool quote = v.empty();
+		for (char c : v)
+			quote = quote || c == ' ' || c == '\t' || c == '"' || c == '\\';
+		if (!quote) {
+			line += " " + v;
+			continue;
+		}
+		line += " \"";
+		for (char c : v) {
+			if (c == '"' || c == '\\')
+				line += '\\';
+			line += c;
+		}
+		line += "\"";
+	}
+	return line;
 }
 
 void CommandBus::Register(const std::string &name, Handler handler)

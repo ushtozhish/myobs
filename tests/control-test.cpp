@@ -130,6 +130,49 @@ void TestCommands()
 		}
 	}
 	Check(catalogOk, "commands: every catalogue example parses to its command");
+	/* metadata: known category, a display name, required parameters before optional ones, the
+	 * example has at least the required parameters; FormatCommandLine is the inverse of Parse */
+	bool metaOk = true;
+	for (const myobs::CommandDef &d : myobs::CommandCatalog()) {
+		bool known = false;
+		for (const myobs::CommandCategory &c : myobs::CommandCategories())
+			known = known || c.id == d.category;
+		size_t required = 0;
+		bool optionalSeen = false, order = true;
+		for (const myobs::CommandParam &p : d.params) {
+			if (p.optional)
+				optionalSeen = true;
+			else if (optionalSeen)
+				order = false;
+			else
+				required++;
+			if (p.type == myobs::CommandParamType::Choice && p.choices.empty())
+				order = false;
+		}
+		std::string n;
+		myobs::CommandArgs a;
+		myobs::CommandBus::Parse(d.example, n, a);
+		if (!known || d.display.empty() || !order || a.size() < required || myobs::FindCommandDef(d.name) != &d) {
+			metaOk = false;
+			std::printf("   bad metadata: %s\n", d.name.c_str());
+		}
+	}
+	Check(metaOk, "commands: every command has a category, a display name and typed parameters");
+	int sound = 0;
+	for (const char *n : {"audio", "automix", "route", "bus/device", "pfl", "volume", "bus", "bus/mute"})
+		if (const myobs::CommandDef *d = myobs::FindCommandDef(n))
+			sound += d->category == "sound";
+	Check(sound == 8, "commands: the sound commands are in the category «Звук»");
+	{
+		const std::string line = myobs::FormatCommandLine("volume", {"Камера \"1\"", "-6", "2"});
+		std::string n;
+		myobs::CommandArgs a;
+		Check(myobs::CommandBus::Parse(line, n, a) && n == "volume" && a.size() == 3 && a[0].text == "Камера \"1\"" &&
+			      a[1].isNumber && a[1].number == -6,
+		      "commands: FormatCommandLine quotes names and parses back (" + line + ")");
+		Check(myobs::FormatCommandLine("fade", {"", ""}) == "fade" && myobs::FormatCommandLine("route", {"2", "A", "on"}) == "route 2 A on",
+		      "commands: FormatCommandLine leaves out empty trailing values");
+	}
 }
 
 void TestOscParser()

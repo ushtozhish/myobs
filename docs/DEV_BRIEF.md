@@ -68,6 +68,21 @@ Monitoring: load line on top (CPU, GPU, encoder, render time, dropped frames); �
 Delivery: Windows installer .exe (Inno Setup or NSIS, built in CI), shipped inside a .zip; start menu shortcut,
 uninstaller, VC++ runtime included. Published to the GitHub release «test-build» (only the newest commit publishes).
 
+## Command registry metadata (core/commands.hpp) — for the hot key dialog, triggers, OSC
+Every command in `CommandCatalog()` carries, besides `name / args / title / example`:
+- `category` — id of `CommandCategories()` (in UI order): transitions «Переходы», inputs «Входы», sound «Звук»,
+  overlays «Оверлеи», screens «Экраны», clips «Клипы», output «Запись/Стрим», calls «Звонки», triggers «Триггеры»,
+  general «Общие». A new command MUST get a category, a `display` name and its `params`.
+- `display` — short name for lists («FADE», «Audio on / off»); English, shown via `i18n::TrCore(text, "Commands")`.
+- `params` — positional parameters in command-line order, `CommandParam{name, type, optional, choices, min, max, def}`;
+  `type` is `CommandParamType`: Input (number from 1 or name), Bus (M, A, B…), Ms, Seconds, Db, Channel (overlay 1–4),
+  Screen (from 1), Device (an audio device name/id, or `stream`, or `calls`), OnOff (on|off|toggle; missing = toggle),
+  Choice (`choices`, first = default), Number, Text. Required parameters come before optional ones.
+- `FindCommandDef(name)` looks a command up; `FormatCommandLine(name, values)` builds the line to store/run
+  (quotes names with spaces, drops empty trailing values) — the inverse of `CommandBus::Parse`; run it with
+  `Commands().RunLine(line)`. control-test checks every command has valid metadata.
+Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `automix`).
+
 ## Engineering rules
 - Repo /home/claude/myobs, remote GitHub ushtozhish/myobs, branch main. Several agents work in parallel:
   `git pull --rebase origin main` before every commit and push; keep to your area; resolve conflicts keeping both sides.

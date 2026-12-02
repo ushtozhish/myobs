@@ -36,15 +36,61 @@ double ArgNumber(const CommandArgs &a, size_t i, double def);
 int ArgInt(const CommandArgs &a, size_t i, int def);
 std::string ArgText(const CommandArgs &a, size_t i, const std::string &def = "");
 
+// ---- command metadata (hot key dialog, trigger editors, the «Управление» list) ----
+//
+// Every command has a category (vMix-like groups of the hot key dialog), a short display name and
+// its positional parameters with types, so a UI can offer the right editor for each (input list,
+// bus list, number of ms, dB, on/off/toggle...) and build the command line with FormatCommandLine.
+// All texts are English; the program shows them translated (context "Commands", i18n::TrCore).
+enum class CommandParamType {
+	Input,   // input: number from 1 or name
+	Bus,     // bus: M (Мастер), A, B, C, D, E
+	Ms,      // duration in milliseconds
+	Seconds, // duration in seconds (ramps «за N с»)
+	Db,      // level in dB (-inf allowed as "-inf")
+	Channel, // overlay channel 1..4
+	Screen,  // screen output number from 1
+	Device,  // bus destination: an audio device (name or id), "stream" or "calls"
+	OnOff,   // on | off | toggle (missing = toggle)
+	Choice,  // one of CommandParam::choices
+	Number,  // any number (min..max)
+	Text,    // free text (platform id, tab name...)
+};
+
+struct CommandParam {
+	std::string name;                 // "input", "bus", "ms" (English, translatable)
+	CommandParamType type = CommandParamType::Text;
+	bool optional = false;            // may be left out (then the command's default applies)
+	std::vector<std::string> choices; // Choice: the words allowed (first = default)
+	double min = 0.0, max = 0.0;      // Number / Ms / Seconds / Db: range (min == max: no limit)
+	double def = 0.0;                 // suggested value for numbers
+};
+
+struct CommandCategory {
+	std::string id;    // "transitions", "inputs", "sound", "overlays", "screens", "clips", "output",
+	                   // "calls", "triggers", "general"
+	std::string title; // "Transitions" (English, translatable; ru «Переходы»)
+};
+
 struct CommandDef {
 	std::string name;  // "fade"
 	std::string args;  // "[ms]"
 	std::string title; // what it does (English; the program shows it translated, context "Commands")
 	std::string example; // "fade 1500"
+	std::string category = "general";  // CommandCategory::id
+	std::string display;                // short name for lists: "FADE" (English, translatable)
+	std::vector<CommandParam> params;   // positional, in the order of the command line
 };
 
-// Every command the program knows (the settings list shows them all).
+// Every command the program knows (the settings list shows them all), with metadata.
 const std::vector<CommandDef> &CommandCatalog();
+// The categories in the order a UI lists them.
+const std::vector<CommandCategory> &CommandCategories();
+// nullptr if the name is not in the catalogue
+const CommandDef *FindCommandDef(const std::string &name);
+// "volume \"Камера 1\" -6 2": name and the values in parameter order; empty trailing values are left
+// out, values with spaces or quotes are quoted (the inverse of CommandBus::Parse).
+std::string FormatCommandLine(const std::string &name, const std::vector<std::string> &values);
 
 class CommandBus {
 public:
