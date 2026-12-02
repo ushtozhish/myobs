@@ -57,6 +57,8 @@
 #include <string>
 
 #include "display.hpp"
+#include "demo_ui.hpp"
+#include "uiwatch.hpp"
 #ifdef _WIN32
 #include "gpu.hpp"
 #include "sysload.hpp"
@@ -213,13 +215,20 @@ public:
 		});
 
 		auto *timer = new QTimer(this);
-		connect(timer, &QTimer::timeout, this, [this]() { Tick(); });
+		connect(timer, &QTimer::timeout, this, [this]() {
+			uiwatch::Step step("status line and displays (500 ms)");
+			Tick();
+		});
 		timer->start(500);
 
 		/* Switch state on screen: tile colours, monitor titles, preview picture. */
 		auto *fast = new QTimer(this);
-		connect(fast, &QTimer::timeout, this, [this]() { RefreshSwitch(); });
+		connect(fast, &QTimer::timeout, this, [this]() {
+			uiwatch::Step step("switch state on screen (40 ms)");
+			RefreshSwitch();
+		});
 		fast->start(40);
+		uiwatch::Watchdog::Get().Start(); /* stalls of the UI thread go to the log and «Аналитика» */
 	}
 
 	~MainWindow() override
@@ -706,6 +715,63 @@ public:
 		check(!inputs_->RecordingSaving(), "no recording file left unfinished");
 	}
 
+	/* --demo-screenshots <folder> --demo-dpi: the interface at the scale of this start (CI sets
+	 * QT_SCALE_FACTOR 1.25 / 1.5): a screenshot as Qt draws it and one as Windows really shows it
+	 * (monitors' DirectX content included), the monitors' native windows against their frames, and
+	 * clicks at the corners of every switching button (demo_ui.hpp). Files dpi<percent>_*.png. */
+	void RunDemoDpi(const QString &dir)
+	{
+		const qreal dpr = windowHandle() ? windowHandle()->devicePixelRatio() : devicePixelRatioF();
+		const QString tag = QString("dpi%1").arg((int)std::lround(dpr * 100));
+		auto check = [](bool ok, const QString &what) {
+			blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: %s", ok ? "OK" : "FAIL", what.toUtf8().constData());
+		};
+		QTimer::singleShot(2000, this, [this]() {
+			switcher_->SetPreview(1);
+			ShowMixer(true);
+			mixer_->SetPinned(true); /* stays open while the tiles are clicked */
+		});
+		QTimer::singleShot(3500, this, [this, dir, tag, check, dpr]() {
+			QApplication::processEvents();
+			RefreshSwitch();
+			preview_->Sync(true);
+			program_->Sync(true);
+			auto targets = inputs_->ThumbTargets();
+			const size_t thumbs = targets.size();
+			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+			demo::Shot(this, targets, true, program_, thumbs).save(dir + "/" + tag + "_work.png");
+			demoui::Wait(300);
+			const QImage real = demoui::RealShot(this);
+			if (!real.isNull())
+				real.save(dir + "/" + tag + "_real.png");
+			blog(LOG_INFO, "demo screenshot %s_work.png, %s_real.png (%s), window %dx%d logical, scale %.2f", tag.toUtf8().constData(),
+			     tag.toUtf8().constData(), real.isNull() ? "not possible here" : "made", width(), height(), dpr);
+			demoui::NativeReport({{"PREVIEW", preview_}, {"PROGRAM", program_}}, check);
+			/* the switching buttons: CUT, FADE, MERGE; on the tiles overlays 1-4, buses, AFV, MUTE; in the
+			 * mixer every on/off button of a strip */
+			std::vector<std::pair<QString, QAbstractButton *>> buttons;
+			for (QAbstractButton *b : findChildren<QAbstractButton *>()) {
+				const QString n = b->objectName();
+				bool take = n == "cut" || n == "fade" || n == "merge" || n == "tileOv" || n == "cube" || n == "afv" || n == "tileMute";
+				if (!take && b->isCheckable())
+					for (QWidget *p = b->parentWidget(); p && p != this; p = p->parentWidget())
+						if (p->objectName() == "chStrip" || p->objectName() == "busStrip") {
+							take = true;
+							break;
+						}
+				if (take)
+					buttons.push_back({(n.isEmpty() ? QString("button") : n) + " «" + b->text() + "»", b});
+			}
+			demoui::CornerClicks(this, buttons, check);
+			const QImage after = demoui::RealShot(this);
+			if (!after.isNull())
+				after.save(dir + "/" + tag + "_real_after_clicks.png");
+			blog(LOG_INFO, "demo screenshot %s done", tag.toUtf8().constData());
+			QTimer::singleShot(300, this, []() { QApplication::quit(); });
+		});
+		QTimer::singleShot(60000, this, []() { QApplication::quit(); });
+	}
+
 	/* --demo-screenshots <folder> --demo-vertical: the same program in a 9:16 project on a 1080x1920
 	 * monitor (portrait): tiles, mixer, multiview, analytics */
 	void RunDemoVertical(const QString &dir)
@@ -1053,6 +1119,7 @@ private:
 		fl->setContentsMargins(2, 2, 2, 2);
 		fl->addWidget(display);
 		auto *holder = new AspectHolder(label, frame, this);
+		holder->SetInset(4); /* border 2 + margin 2: the picture fills the frame in the project format */
 		holders_.push_back(holder);
 		return holder;
 	}
@@ -1160,11 +1227,16 @@ bool HandToRunning(const QString &projectFile)
 
 int main(int argc, char *argv[])
 {
+	/* Only the monitors and thumbnails get native windows (their swap chains). Without this Qt makes
+	 * every sibling of a native widget native too: the buttons and labels of a tile became separate
+	 * windows, which on a 150 % monitor got the wrong size (stripes of old pixels next to the
+	 * monitors, buttons that react only on a part of their area, clicks lost). OBS Studio does the same. */
+	QCoreApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
 	QApplication app(argc, argv);
 	QApplication::setApplicationName("MyOBS");
 	theme::ApplyDark(app);
 	QString demoDir, language;
-	bool demoVertical = false, smoke = false;
+	bool demoVertical = false, smoke = false, demoDpi = false;
 	for (int i = 1; i < argc; i++) {
 		if (QString(argv[i]) == "--demo-screenshots" && i + 1 < argc)
 			demoDir = QString::fromLocal8Bit(argv[i + 1]);
@@ -1175,6 +1247,8 @@ int main(int argc, char *argv[])
 		}
 		if (QString(argv[i]) == "--demo-vertical")
 			demoVertical = true;
+		if (QString(argv[i]) == "--demo-dpi") /* with QT_SCALE_FACTOR: the interface at 125 / 150 % */
+			demoDpi = true;
 		/* interface language for this start only (demo screenshots): en | ru | kk */
 		if (QString(argv[i]) == "--lang" && i + 1 < argc)
 			language = QString(argv[i + 1]);
@@ -1304,6 +1378,13 @@ int main(int argc, char *argv[])
 				blog(LOG_INFO, "smoke test: ok (window shown: %d, %dx%d)", (int)w->isVisible(), w->width(), w->height());
 				QApplication::quit();
 			});
+		} else if (!demoDir.isEmpty() && demoDpi) {
+			/* on the screen as a whole (Windows' own mouse clicks need it): as large as the screen allows */
+			const QRect avail = QGuiApplication::primaryScreen() ? QGuiApplication::primaryScreen()->availableGeometry()
+									   : QRect(0, 0, 1600, 980);
+			window->setGeometry(QRect(avail.topLeft() + QPoint(8, 32),
+						  QSize(std::min(1600, avail.width() - 16), std::min(980, avail.height() - 40))));
+			window->RunDemoDpi(QDir(demoDir).absolutePath());
 		} else if (!demoDir.isEmpty()) {
 			if (demoVertical) { /* a portrait 1080x1920 monitor, larger than the CI screen: not mapped */
 				window->setAttribute(Qt::WA_DontShowOnScreen);

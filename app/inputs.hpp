@@ -608,8 +608,9 @@ public:
 				window()->setFocus(Qt::OtherFocusReason);
 		});
 		/* through the command bus, like hot keys and OSC (commands.hpp) */
-		connect(cut, &QPushButton::clicked, this, []() { myobs::Commands().Run("cut"); });
-		connect(fade, &QPushButton::clicked, this, [this]() { myobs::Commands().Run("fade", {fadeMs_->value()}); });
+		/* on the press of the mouse button: every click acts at once (pressbutton.hpp) */
+		pressbtn::OnPress(cut, []() { myobs::Commands().Run("cut"); });
+		pressbtn::OnPress(fade, [this]() { myobs::Commands().Run("fade", {fadeMs_->value()}); });
 		bar->addWidget(cut);
 		bar->addWidget(fade);
 		bar->addWidget(fadeMs_);

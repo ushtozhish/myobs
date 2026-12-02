@@ -73,6 +73,15 @@ jobs:
             $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$dir`"", '--lang', $lang -WorkingDirectory (Split-Path $exe) -PassThru
             if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "$lang demo timed out" }
           }
+          # the interface at 150 % and 125 % (the operator's 4K monitor is at 150 %): dpi150_*.png, dpi125_*.png -
+          # as Qt draws it and as Windows really shows it, the monitors' native windows checked against their
+          # frames and every switching button clicked at its corners
+          foreach ($scale in '1.5', '1.25') {
+            $env:QT_SCALE_FACTOR = $scale
+            $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$out`"", '--demo-dpi' -WorkingDirectory (Split-Path $exe) -PassThru
+            if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "demo at $scale timed out" }
+          }
+          Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
           Get-ChildItem $out -Recurse -Filter *.png -ErrorAction SilentlyContinue | Format-Table FullName, Length
           $log = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
           if ($log) { Get-Content $log.FullName | Select-Object -Last 40 }

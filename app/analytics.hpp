@@ -19,6 +19,7 @@
 #include "streamer.hpp"
 #include "switcher.hpp"
 #include "sysload.hpp"
+#include "uiwatch.hpp"
 
 #include <QApplication>
 #include <QClipboard>
@@ -293,6 +294,21 @@ private:
 			    sys->cpu > 90 ? Bad() : sys->cpu > 75 ? Warn() : QColor());
 			Add(TR("Analytics", "GPU: ") + f_.gpuName, Pct(sys->gpu), "", "", TR("Analytics", "video encoder (NVENC/AMF/QSV): ") + Pct(sys->encoder),
 			    sys->gpu > 90 ? Bad() : sys->gpu > 75 ? Warn() : QColor());
+		}
+		{ /* the UI thread: buttons and hot keys answer only when it is free */
+			const uiwatch::Stats &ui = uiwatch::Watchdog::Get().GetStats();
+			QString detail = TR("Analytics", "pauses over %1 ms of the thread that runs buttons and hot keys; longest %2 ms")
+						 .arg(uiwatch::Watchdog::kStallMs, 0, 'f', 0)
+						 .arg(ui.longestMs, 0, 'f', 0);
+			if (ui.stalls)
+				detail += TR("Analytics", "; latest %1 ms, %2 s ago").arg(ui.lastMs, 0, 'f', 0).arg((ui.sinceMs - ui.lastAtMs) / 1000) +
+					  (ui.lastStep.empty() ? QString()
+							       : TR("Analytics", " (slowest step: %1, %2 ms)")
+									 .arg(QString::fromStdString(ui.lastStep))
+									 .arg(ui.lastStepMs, 0, 'f', 0));
+			const bool recent = ui.stalls && ui.sinceMs - ui.lastAtMs < 10000;
+			Add(TR("Analytics", "Interface response"), ui.stalls ? TR("Analytics", "%n pause(s)", "", (int)ui.stalls) : TR("Analytics", "no pauses"), "",
+			    QString::number(ui.stalls), detail, recent ? (ui.lastMs > 200 ? Bad() : Warn()) : Good());
 		}
 		const double gb = 1024.0 * 1024.0 * 1024.0;
 		const uint64_t mine = os_get_proc_resident_size(), total = os_get_sys_total_size(), free = os_get_sys_free_size();

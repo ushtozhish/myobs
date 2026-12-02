@@ -7,6 +7,7 @@
 #include <obs.hpp>
 
 #include <QLabel>
+#include <QMoveEvent>
 #include <QPaintEngine>
 #include <QResizeEvent>
 #include <QScreen>
@@ -48,6 +49,14 @@ public:
 		weak_ = OBSGetWeakRef(source);
 	}
 
+	/* colour around the picture, as obs_display takes it: 0xAABBGGRR */
+	void SetBackground(uint32_t abgr)
+	{
+		background_ = abgr;
+		if (display_)
+			obs_display_set_background_color(display_, abgr);
+	}
+
 	/* Extra GPU work done once per frame from this display (used for tile thumbnails). */
 	void (*onFrame)() = nullptr;
 
@@ -61,9 +70,11 @@ public:
 		}
 	}
 
-	/* Called by the window twice a second and on show/resize: keeps the OBS display bound to
-	 * the current native window. A display left on an old window handle, on another screen or
-	 * switched off is exactly what shows up as a white monitor. */
+	/* Called by the window twice a second and on show/resize/move/DPI change: keeps the OBS display
+	 * bound to the current native window and its swap chain exactly the size of that window in
+	 * physical pixels. A display left on an old window handle, on another screen or switched off is
+	 * exactly what shows up as a white monitor; a swap chain of another size than its window is
+	 * stretched by Windows (picture out of shape, black bands) and leaves stripes of old pixels. */
 	void Sync(bool visible)
 	{
 		if (!visible) {
@@ -77,6 +88,7 @@ public:
 			blog(LOG_INFO, "[MyOBS Switcher] monitor window changed, recreating display");
 			DestroyDisplay();
 		}
+		FixNativeGeometry();
 		if (!display_)
 			CreateDisplay();
 		if (display_) {
@@ -89,11 +101,60 @@ public:
 		}
 	}
 
+	/* the size the swap chain has now (tests, demo) */
+	QSize SwapSize() const { return size_; }
+
+	/* physical pixels of the native window: Windows' own client rectangle (what DXGI presents into),
+	 * else the widget size times the device pixel ratio */
+	QSize PixelSize() const
+	{
+#ifdef _WIN32
+		if (hwnd_ || testAttribute(Qt::WA_WState_Created)) {
+			RECT rc = {};
+			if (GetClientRect((HWND)winId(), &rc) && rc.right > 0 && rc.bottom > 0)
+				return QSize((int)rc.right, (int)rc.bottom);
+		}
+#endif
+		const qreal r = devicePixelRatioF();
+		return QSize(std::max(1, (int)std::lround(width() * r)), std::max(1, (int)std::lround(height() * r)));
+	}
+
+	/* where the native window must be, in physical pixels of the top-level window's client area */
+	QRect ExpectedNativeRect() const
+	{
+		QWidget *top = window();
+		const qreal r = top && top->windowHandle() ? top->windowHandle()->devicePixelRatio() : devicePixelRatioF();
+		const QPoint at = top ? mapTo(top, QPoint(0, 0)) : QPoint(0, 0);
+		const int x = (int)std::lround(at.x() * r), y = (int)std::lround(at.y() * r);
+		/* both edges rounded: the window covers exactly the pixels Qt does not paint */
+		const int x2 = (int)std::lround((at.x() + width()) * r), y2 = (int)std::lround((at.y() + height()) * r);
+		return QRect(x, y, std::max(1, x2 - x), std::max(1, y2 - y));
+	}
+
+	/* the native window's real rectangle (physical pixels, relative to the top-level client area) */
+	QRect NativeRect() const
+	{
+#ifdef _WIN32
+		if (!testAttribute(Qt::WA_WState_Created))
+			return {};
+		HWND h = (HWND)winId();
+		HWND parent = GetParent(h);
+		RECT rc = {};
+		if (!parent || !GetWindowRect(h, &rc))
+			return {};
+		POINT tl = {rc.left, rc.top};
+		ScreenToClient(parent, &tl);
+		return QRect(tl.x, tl.y, rc.right - rc.left, rc.bottom - rc.top);
+#else
+		return ExpectedNativeRect();
+#endif
+	}
+
 protected:
 	void showEvent(QShowEvent *event) override
 	{
 		QWidget::showEvent(event);
-		QTimer::singleShot(0, this, [this]() { Sync(isVisible()); });
+		SyncSoon();
 	}
 
 	void resizeEvent(QResizeEvent *event) override
@@ -102,11 +163,77 @@ protected:
 		Sync(isVisible());
 	}
 
-private:
-	QSize PixelSize() const
+	void moveEvent(QMoveEvent *event) override
 	{
-		const qreal r = devicePixelRatioF();
-		return QSize(std::max(1, (int)(width() * r)), std::max(1, (int)(height() * r)));
+		QWidget::moveEvent(event);
+		SyncSoon();
+	}
+
+	bool event(QEvent *e) override
+	{
+		switch (e->type()) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+		case QEvent::DevicePixelRatioChange:
+#endif
+		case QEvent::ScreenChangeInternal:
+		case QEvent::WinIdChange:
+			SyncSoon();
+			break;
+		default:
+			break;
+		}
+		return QWidget::event(e);
+	}
+
+#ifdef _WIN32
+	/* the native window itself: resized by Windows (DPI change of the monitor, a parent moved) */
+	bool nativeEvent(const QByteArray &type, void *message, qintptr *result) override
+	{
+		const MSG *msg = static_cast<const MSG *>(message);
+		if (msg && (msg->message == WM_SIZE || msg->message == 0x02E3 /* WM_DPICHANGED_AFTERPARENT */ ||
+			    msg->message == WM_DISPLAYCHANGE))
+			SyncSoon();
+		return QWidget::nativeEvent(type, message, result);
+	}
+#endif
+
+private:
+	void SyncSoon()
+	{
+		if (syncQueued_)
+			return;
+		syncQueued_ = true;
+		QTimer::singleShot(0, this, [this]() {
+			syncQueued_ = false;
+			Sync(isVisible());
+		});
+	}
+
+	/* Qt places the native window of this widget itself; on a mixed-DPI desktop (a 150 % 4K monitor
+	 * next to a 100 % one) it has been seen at the wrong place and size, which leaves stripes of old
+	 * pixels next to it and covers buttons. Put it where the widget is (logged once per kind). */
+	void FixNativeGeometry()
+	{
+#ifdef _WIN32
+		/* monitors only: a tile thumbnail lies in a scroll area that may show only a part of it */
+		if (mode_ == Mode::Thumbnail || !testAttribute(Qt::WA_WState_Created) || !isVisible())
+			return;
+		const QRect want = ExpectedNativeRect(), have = NativeRect();
+		if (have.isNull())
+			return;
+		auto off = [](int a, int b) { return std::abs(a - b) > 1; };
+		if (!off(want.x(), have.x()) && !off(want.y(), have.y()) && !off(want.width(), have.width()) &&
+		    !off(want.height(), have.height()))
+			return;
+		if (geometryFixes_ < 3)
+			blog(LOG_WARNING,
+			     "[MyOBS Switcher] monitor native window at %d,%d %dx%d instead of %d,%d %dx%d (scale %.2f): moved",
+			     have.x(), have.y(), have.width(), have.height(), want.x(), want.y(), want.width(), want.height(),
+			     window() && window()->windowHandle() ? window()->windowHandle()->devicePixelRatio() : 0.0);
+		geometryFixes_++;
+		SetWindowPos((HWND)winId(), nullptr, want.x(), want.y(), want.width(), want.height(),
+			     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+#endif
 	}
 
 	void CreateDisplay()
@@ -126,7 +253,7 @@ private:
 #ifdef _WIN32
 		info.window.hwnd = (HWND)hwnd_;
 #endif
-		display_ = obs_display_create(&info, 0xFF0B0C0E);
+		display_ = obs_display_create(&info, background_);
 		if (display_) {
 			size_ = s;
 			screen_ = window() ? window()->screen() : nullptr;
@@ -183,6 +310,9 @@ private:
 	quintptr hwnd_ = 0;
 	QScreen *screen_ = nullptr;
 	QSize size_;
+	bool syncQueued_ = false;
+	uint32_t background_ = 0xFF0E0C0B; /* the theme's #0b0c0e (obs: 0xAABBGGRR) */
+	int geometryFixes_ = 0;
 	std::mutex mutex_;
 	OBSWeakSource weak_;
 };
@@ -198,6 +328,13 @@ public:
 		title_->setParent(this);
 		frame_->setParent(this);
 		setMinimumSize(240, 160);
+	}
+
+	/* border + margin of the frame on each side: the picture inside keeps the exact format */
+	void SetInset(int px)
+	{
+		inset_ = std::max(0, px);
+		Place();
 	}
 
 	void SetAspect(double aspect)
@@ -221,11 +358,12 @@ private:
 		const int titleH = title_->sizeHint().height() + 2;
 		const int availW = width();
 		const int availH = std::max(1, height() - titleH);
+		const int in2 = 2 * inset_;
 		int w = availW;
-		int h = (int)(w / aspect_);
+		int h = (int)std::lround((w - in2) / aspect_) + in2;
 		if (h > availH) {
 			h = availH;
-			w = (int)(h * aspect_);
+			w = (int)std::lround((h - in2) * aspect_) + in2;
 		}
 		const int x = (availW - w) / 2;
 		const int y = titleH + (availH - h) / 2;
@@ -236,5 +374,6 @@ private:
 	QLabel *title_;
 	QWidget *frame_;
 	double aspect_ = 16.0 / 9.0;
+	int inset_ = 0;
 };
 

@@ -12,6 +12,7 @@
 
 #include "commands.hpp"
 #include "project.hpp"
+#include "pressbutton.hpp"
 #include "stinger.hpp"
 #include "switcher.hpp"
 
@@ -326,14 +327,14 @@ public:
 			if (mergeMs_->hasFocus() && window())
 				window()->setFocus(Qt::OtherFocusReason); /* the keys go back to the switcher */
 		});
-		connect(merge, &QPushButton::clicked, this, [this]() { myobs::Commands().Run("merge", {mergeMs_->value()}); });
+		pressbtn::OnPress(merge, [this]() { myobs::Commands().Run("merge", {mergeMs_->value()}); });
 		row->addWidget(merge);
 		row->addWidget(mergeMs_);
 		for (int slot = 0; slot < myobs::kStingerSlots; slot++) {
 			auto *b = new QPushButton(this);
 			b->setObjectName("stinger");
 			b->setContextMenuPolicy(Qt::CustomContextMenu);
-			connect(b, &QPushButton::clicked, this, [slot]() { myobs::Commands().Run("stinger", {slot + 1}); });
+			pressbtn::OnPress(b, [slot]() { myobs::Commands().Run("stinger", {slot + 1}); });
 			connect(b, &QPushButton::customContextMenuRequested, this, [this, slot]() { Menu(slot); });
 			row->addWidget(b);
 			stingers_[slot] = b;

@@ -40,6 +40,7 @@ public:
 		auto *l = new QVBoxLayout(this);
 		l->setContentsMargins(0, 0, 0, 0);
 		display_ = new SourceDisplay(mode, this);
+		display_->SetBackground(0xFF000000); /* a screen of another format: black around the picture */
 		l->addWidget(display_);
 	}
 	void PlaceOn(QScreen *screen)
