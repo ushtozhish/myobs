@@ -392,6 +392,7 @@ void TestColorGpu()
 	}
 	for (Case &c : cases) {
 		myobs::SetInputGrade(src, c.g);
+		std::this_thread::sleep_for(std::chrono::milliseconds(200)); /* a filter takes new settings on the next tick */
 		myobs::CubeLut lut;
 		const bool hasLut = !c.g.lutPath.empty() && myobs::LoadCube(c.g.lutPath, lut);
 		Check(myobs::InputGradeLutError(src).empty(), std::string("colour GPU: ") + c.name + ": LUT read by the filter");
@@ -426,6 +427,7 @@ void TestColorGpu()
 	}
 	/* before / after: bypass shows the input as it is */
 	myobs::SetInputGradeBypass(src, true);
+	std::this_thread::sleep_for(std::chrono::milliseconds(200));
 	uint32_t stride = 0;
 	const std::vector<uint8_t> px = ReadSource(src, kW, kH, stride);
 	int worst = 0;

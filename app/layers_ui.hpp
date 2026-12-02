@@ -808,8 +808,8 @@ private:
 			const Spec sp = sw_->Layer(host(), i);
 			s += QString("%1,%2,%3,%4,%5,%6,%7,%8,%9;")
 				     .arg((quintptr)sp.input)
-				     .arg(sp.visible)
-				     .arg(sp.sound)
+				     .arg((int)sp.visible)
+				     .arg((int)sp.sound)
 				     .arg(sp.x)
 				     .arg(sp.y)
 				     .arg(sp.scaleX)

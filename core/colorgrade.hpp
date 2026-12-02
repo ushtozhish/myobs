@@ -108,7 +108,8 @@ Grade GradeFromData(obs_data_t *d);
 std::string GradeToJson(const Grade &g);
 Grade GradeFromJson(const std::string &json);
 
-// The filter on an input source (any thread). Set creates the filter when needed.
+// The filter on an input source (any thread). Set creates the filter when needed; the picture takes a
+// change on the next engine frame (libobs applies settings of video sources in their tick).
 constexpr const char *kGradeFilterId = "myobs_color_grade";
 void RegisterGradeFilter(); // once, after obs_startup (Switcher does it)
 void SetInputGrade(obs_source_t *input, const Grade &g);
