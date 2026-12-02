@@ -98,10 +98,13 @@ inline void NativeReport(const std::vector<std::pair<QString, SourceDisplay *>> 
 		blog(LOG_INFO, "demo native %s: widget %dx%d logical, dpr %.2f; native window %d,%d %dx%d, expected %d,%d %dx%d; swap chain %dx%d",
 		     name.toUtf8().constData(), d->width(), d->height(), d->devicePixelRatioF(), have.x(), have.y(), have.width(),
 		     have.height(), want.x(), want.y(), want.width(), want.height(), swap.width(), swap.height());
-		auto within1 = [](int a, int b) { return std::abs(a - b) <= 1; };
+		auto within1 = [](int a, int b) { return a == b; };
 		check(within1(want.x(), have.x()) && within1(want.y(), have.y()) && within1(want.width(), have.width()) &&
 			      within1(want.height(), have.height()),
 		      QString("%1: its native window lies exactly on the monitor frame (dpr %2)").arg(name).arg(d->devicePixelRatioF()));
+		const QSize logicalPx((int)std::lround(d->width() * d->devicePixelRatioF()), (int)std::lround(d->height() * d->devicePixelRatioF()));
+		check(std::abs(px.width() - logicalPx.width()) <= 1 && std::abs(px.height() - logicalPx.height()) <= 1,
+		      QString("%1: the native window's client area %2x%3 = the widget %4x%5 in pixels").arg(name).arg(px.width()).arg(px.height()).arg(logicalPx.width()).arg(logicalPx.height()));
 		check(swap == px, QString("%1: swap chain %2x%3 = native window %4x%5 (no stretching, no stripes)")
 					  .arg(name)
 					  .arg(swap.width())

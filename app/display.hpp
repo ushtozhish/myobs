@@ -124,35 +124,19 @@ public:
 		return QSize(std::max(1, (int)std::lround(width() * r)), std::max(1, (int)std::lround(height() * r)));
 	}
 
-	/* where the native window must be, in physical pixels of the top-level window's client area */
+	/* where the native window must be: the widget's place in its native parent (Qt's logical pixels) */
 	QRect ExpectedNativeRect() const
 	{
-		QWidget *top = window();
-		const qreal r = top && top->windowHandle() ? top->windowHandle()->devicePixelRatio() : devicePixelRatioF();
-		const QPoint at = top ? mapTo(top, QPoint(0, 0)) : QPoint(0, 0);
-		const int x = (int)std::lround(at.x() * r), y = (int)std::lround(at.y() * r);
-		/* both edges rounded: the window covers exactly the pixels Qt does not paint */
-		const int x2 = (int)std::lround((at.x() + width()) * r), y2 = (int)std::lround((at.y() + height()) * r);
-		return QRect(x, y, std::max(1, x2 - x), std::max(1, y2 - y));
+		QWidget *np = nativeParentWidget();
+		return QRect(np ? mapTo(np, QPoint(0, 0)) : QPoint(0, 0), size());
 	}
 
-	/* the native window's real rectangle (physical pixels, relative to the top-level client area) */
+	/* where Qt has the native window now (the same coordinates) */
 	QRect NativeRect() const
 	{
-#ifdef _WIN32
-		if (!testAttribute(Qt::WA_WState_Created))
+		if (!testAttribute(Qt::WA_WState_Created) || !windowHandle())
 			return {};
-		HWND h = (HWND)winId();
-		HWND parent = GetParent(h);
-		RECT rc = {};
-		if (!parent || !GetWindowRect(h, &rc))
-			return {};
-		POINT tl = {rc.left, rc.top};
-		ScreenToClient(parent, &tl);
-		return QRect(tl.x, tl.y, rc.right - rc.left, rc.bottom - rc.top);
-#else
-		return ExpectedNativeRect();
-#endif
+		return windowHandle()->geometry();
 	}
 
 protected:
@@ -234,17 +218,14 @@ private:
 			}
 		HWND h = (HWND)winId();
 		const QRect want = ExpectedNativeRect(), have = NativeRect();
-		auto off = [](int a, int b) { return std::abs(a - b) > 1; };
-		if (!have.isNull() && (off(want.x(), have.x()) || off(want.y(), have.y()) || off(want.width(), have.width()) ||
-				       off(want.height(), have.height()))) {
+		if (!have.isNull() && want != have) {
+			/* as Qt itself places a native child that moved (QWidgetPrivate::setGeometry_sys) */
 			if (geometryFixes_ < 3)
 				blog(LOG_INFO, "[MyOBS Switcher] %s native window at %d,%d %dx%d instead of %d,%d %dx%d (scale %.2f): moved",
 				     mode_ == Mode::Thumbnail ? "thumbnail" : "monitor", have.x(), have.y(), have.width(), have.height(),
-				     want.x(), want.y(), want.width(), want.height(),
-				     window() && window()->windowHandle() ? window()->windowHandle()->devicePixelRatio() : 0.0);
+				     want.x(), want.y(), want.width(), want.height(), devicePixelRatioF());
 			geometryFixes_++;
-			SetWindowPos(h, nullptr, want.x(), want.y(), want.width(), want.height(),
-				     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+			windowHandle()->setGeometry(want);
 		}
 		/* only the part the ancestors show (a tile half scrolled out of the tiles area) */
 		const QRect vis = visibleRegion().boundingRect();
@@ -254,7 +235,7 @@ private:
 			if (clip == rect()) {
 				SetWindowRgn(h, nullptr, TRUE);
 			} else {
-				const qreal r = want.width() / (qreal)std::max(1, width());
+				const qreal r = devicePixelRatioF();
 				SetWindowRgn(h,
 					     CreateRectRgn((int)std::floor(clip.left() * r), (int)std::floor(clip.top() * r),
 							   (int)std::ceil((clip.right() + 1) * r), (int)std::ceil((clip.bottom() + 1) * r)),
