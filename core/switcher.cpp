@@ -29,22 +29,62 @@ Switcher::~Switcher()
 	}
 }
 
+// How an input's picture lies in the frame (its own settings "myobs_fit", input properties):
+// "fit" - whole picture, bands where the format differs (default); "fill" - fills the frame, the rest
+// cropped; "stretch" - fills the frame out of proportion.
+static void ApplyFitTo(obs_sceneitem_t *item, obs_source_t *source)
+{
+	obs_video_info ovi = {};
+	if (!item || !obs_get_video_info(&ovi))
+		return;
+	obs_data_t *s = obs_source_get_settings(source);
+	const std::string fit = s ? obs_data_get_string(s, Switcher::kFitKey) : "";
+	obs_data_release(s);
+	obs_transform_info t = {};
+	obs_sceneitem_get_info2(item, &t);
+	t.bounds_type = fit == "fill" ? OBS_BOUNDS_SCALE_OUTER : fit == "stretch" ? OBS_BOUNDS_STRETCH : OBS_BOUNDS_SCALE_INNER;
+	t.bounds_alignment = OBS_ALIGN_CENTER;
+	t.bounds.x = (float)ovi.base_width;
+	t.bounds.y = (float)ovi.base_height;
+	t.pos.x = t.pos.y = 0;
+	obs_sceneitem_set_info2(item, &t);
+	obs_sceneitem_set_bounds_crop(item, fit == "fill"); /* nothing outside the frame (overlays too) */
+}
+
+void Switcher::ApplyFit(int index)
+{
+	obs_scene_t *scene = nullptr;
+	obs_source_t *source = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (index < 0 || index >= (int)scenes_.size())
+			return;
+		scene = scenes_[index];
+		source = sources_[index];
+	}
+	struct Find {
+		obs_source_t *source;
+		obs_sceneitem_t *item;
+	} f = {source, nullptr};
+	obs_scene_enum_items(
+		scene,
+		[](obs_scene_t *, obs_sceneitem_t *it, void *p) {
+			auto *f = static_cast<Find *>(p);
+			if (obs_sceneitem_get_source(it) == f->source) {
+				f->item = it;
+				return false;
+			}
+			return true;
+		},
+		&f);
+	ApplyFitTo(f.item, source);
+}
+
 int Switcher::AddInput(obs_source_t *source, const std::string &name)
 {
 	obs_scene_t *scene = obs_scene_create_private(name.c_str());
 	obs_sceneitem_t *item = obs_scene_add(scene, source);
-	// Fit the input to the canvas.
-	obs_video_info ovi = {};
-	if (item && obs_get_video_info(&ovi)) {
-		obs_transform_info t = {};
-		obs_sceneitem_get_info2(item, &t);
-		t.bounds_type = OBS_BOUNDS_SCALE_INNER;
-		t.bounds_alignment = OBS_ALIGN_CENTER;
-		t.bounds.x = (float)ovi.base_width;
-		t.bounds.y = (float)ovi.base_height;
-		t.pos.x = t.pos.y = 0;
-		obs_sceneitem_set_info2(item, &t);
-	}
+	ApplyFitTo(item, source); // the input in the canvas: fit / fill / stretch
 	// Every input is shown all the time (tiles / multiview), so async inputs always hold a current frame
 	// and a CUT never meets an empty input.
 	obs_source_inc_showing(obs_scene_get_source(scene));

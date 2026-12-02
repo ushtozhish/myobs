@@ -24,6 +24,19 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+/* «Picture in the frame» of any input with a picture: its setting "myobs_fit" (core/switcher.hpp) */
+inline QComboBox *FitCombo(QWidget *parent, obs_data_t *settings)
+{
+	auto *fit = new QComboBox(parent);
+	fit->setObjectName("fitMode");
+	fit->addItem(TR("Properties", "Fit — the whole picture, bands where the format differs"), "fit");
+	fit->addItem(TR("Properties", "Fill — fills the frame, the edges are cropped"), "fill");
+	fit->addItem(TR("Properties", "Stretch — fills the frame out of proportion"), "stretch");
+	const int at = fit->findData(QString::fromUtf8(obs_data_get_string(settings, "myobs_fit")));
+	fit->setCurrentIndex(at >= 0 ? at : 0);
+	return fit;
+}
+
 class PropertiesDialog : public QDialog {
 public:
 	PropertiesDialog(obs_source_t *source, const QString &title, QWidget *parent)
@@ -53,6 +66,9 @@ public:
 		resize(620, 520);
 	}
 
+	/* the input's fit in the frame changed (setting "myobs_fit"): the owner applies it to its scene item */
+	std::function<void()> onFit;
+
 	/* a block above the settings (e.g. the guest link of a call), refreshed after every change */
 	void AddHeader(QWidget *w, std::function<void()> refresh)
 	{
@@ -75,6 +91,8 @@ public:
 		obs_data_clear(cur);
 		obs_data_apply(cur, backup_);
 		obs_source_update(source_, cur);
+		if (onFit)
+			onFit();
 		QDialog::reject();
 	}
 
@@ -91,6 +109,16 @@ private:
 		auto *form = new QFormLayout(host_);
 		form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 		form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+		if (obs_source_get_output_flags(source_) & OBS_SOURCE_VIDEO) { /* every input with a picture */
+			QComboBox *fit = FitCombo(host_, original_);
+			connect(fit, &QComboBox::currentIndexChanged, this, [this, fit]() {
+				obs_data_set_string(original_, "myobs_fit", fit->currentData().toString().toUtf8().constData());
+				obs_source_update(source_, original_);
+				if (onFit)
+					onFit();
+			});
+			form->addRow(TR("Properties", "Picture in the frame"), fit);
+		}
 		if (!props_) {
 			form->addRow(new QLabel(TR("Properties", "This input has no settings."), host_));
 			return;

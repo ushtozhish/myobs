@@ -2246,6 +2246,53 @@ void TestRemoveInput()
 		obs_source_release(s);
 }
 
+/* ---- fit of an input in the frame: fit / fill (cropped) / stretch, from the input's settings ---- */
+void TestFitMode()
+{
+	obs_source_t *in = MakeInput(1);
+	{
+		myobs::Switcher sw;
+		sw.AddInput(in, "Fit");
+		obs_scene_t *scene = obs_scene_from_source(sw.InputScene(0));
+		auto item = [scene, in]() {
+			obs_sceneitem_t *found = nullptr;
+			obs_scene_enum_items(
+				scene,
+				[](obs_scene_t *, obs_sceneitem_t *it, void *p) {
+					*static_cast<obs_sceneitem_t **>(p) = it;
+					return false;
+				},
+				&found);
+			(void)in;
+			return found;
+		};
+		Check(item() && obs_sceneitem_get_bounds_type(item()) == OBS_BOUNDS_SCALE_INNER, "fit: a new input is fitted whole into the frame");
+		auto set = [in](const char *mode) {
+			obs_data_t *s = obs_source_get_settings(in);
+			obs_data_set_string(s, myobs::Switcher::kFitKey, mode);
+			obs_source_update(in, s);
+			obs_data_release(s);
+		};
+		set("fill");
+		sw.ApplyFit(0);
+		Check(obs_sceneitem_get_bounds_type(item()) == OBS_BOUNDS_SCALE_OUTER && obs_sceneitem_get_bounds_crop(item()),
+		      "fit: «fill» fills the frame and crops what is outside");
+		set("stretch");
+		sw.ApplyFit(0);
+		Check(obs_sceneitem_get_bounds_type(item()) == OBS_BOUNDS_STRETCH && !obs_sceneitem_get_bounds_crop(item()),
+		      "fit: «stretch» fills the frame out of proportion");
+		obs_video_info ovi = {};
+		obs_get_video_info(&ovi);
+		vec2 b;
+		obs_sceneitem_get_bounds(item(), &b);
+		Check((uint32_t)b.x == ovi.base_width && (uint32_t)b.y == ovi.base_height, "fit: the bounds are the whole canvas");
+		set("fit");
+		sw.ApplyFit(0);
+		Check(obs_sceneitem_get_bounds_type(item()) == OBS_BOUNDS_SCALE_INNER, "fit: back to «fit»");
+	}
+	obs_source_release(in);
+}
+
 /* ---- multiview: Preview + Program + input tiles with tally borders, composed on the GPU ---- */
 
 /* renders a source into a w x h RGBA picture (graphics context of the test thread) */
@@ -2973,6 +3020,7 @@ int main()
 		TestMerge();
 		TestStinger();
 		TestRemoveInput();
+		TestFitMode();
 		TestAudio();
 		TestRouting();
 		TestMixer();

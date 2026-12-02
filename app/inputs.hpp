@@ -1246,6 +1246,7 @@ private:
 			return;
 		const int index = (int)inputs_.size() - 1;
 		PropertiesDialog d(inputs_[index].source, TR("Inputs", "Properties — %1").arg(inputs_[index].name), this);
+		d.onFit = [this, index]() { sw_->ApplyFit(index); };
 		if (type == "call")
 			AddCallHeader(d, inputs_[index].source);
 		if (d.exec() == QDialog::Accepted) {
@@ -1575,6 +1576,7 @@ private:
 		}
 		if (in.type != "clip" && in.type != "image") {
 			PropertiesDialog pd(in.source, TR("Inputs", "Properties — %1").arg(in.name), this);
+			pd.onFit = [this, index]() { sw_->ApplyFit(index); };
 			if (in.type == "call")
 				AddCallHeader(pd, in.source);
 			if (pd.exec() == QDialog::Accepted) {
@@ -1611,18 +1613,22 @@ private:
 			loop->setChecked(obs_data_get_bool(s, "loop"));
 			f->addRow("", loop);
 		}
+		QComboBox *fit = FitCombo(&d, s); /* fit / fill / stretch in the frame (props.hpp) */
+		f->addRow(TR("Properties", "Picture in the frame"), fit);
 		auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
 		f->addRow(bb);
 		connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
 		connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
 		if (d.exec() != QDialog::Accepted)
 			return;
+		obs_data_set_string(s, myobs::Switcher::kFitKey, fit->currentData().toString().toUtf8().constData());
 		obs_data_set_string(s, "file", file->text().toUtf8().constData());
 		if (offair)
 			obs_data_set_int(s, "offair", offair->currentData().toInt());
 		if (loop)
 			obs_data_set_bool(s, "loop", loop->isChecked());
 		obs_source_update(in.source, s);
+		sw_->ApplyFit(index);
 		SaveInputs();
 	}
 
