@@ -31,6 +31,7 @@
 #include "appconfig.hpp"
 #include "screens.hpp"
 #include "soundstate.hpp"
+#include "clips_ui.hpp"
 
 #include <QDateTime>
 #include <QSignalBlocker>
@@ -212,6 +213,34 @@ public:
 		name_->setText(name_->fontMetrics().elidedText(name, Qt::ElideMiddle, TextW()));
 		name_->setToolTip(name);
 		tabColor_ = tabColor;
+	}
+
+	/* a clip: thin progress line under the picture (frac < 0: none) and the time left after the type,
+	 * red in the last 10 seconds */
+	void SetClipTime(double frac, const QString &left, bool red)
+	{
+		if (frac < 0.0) {
+			if (progress_)
+				progress_->hide();
+			return;
+		}
+		if (!progress_)
+			progress_ = new clipsui::ProgressLine(this);
+		const QPoint at = thumb_->mapTo(this, QPoint(0, thumb_->height()));
+		const QRect g(at.x(), at.y() + 1, thumb_->width(), 3);
+		if (progress_->geometry() != g)
+			progress_->setGeometry(g);
+		progress_->Set(frac, red);
+		if (!progress_->isVisible())
+			progress_->show();
+		const QString text = number_->fontMetrics().elidedText(QString("%1  ·  %2  ·  %3").arg(index_ + 1).arg(type_, left),
+								       Qt::ElideRight, TextW());
+		if (number_->text() != text)
+			number_->setText(text);
+		if (red != clipRed_) {
+			clipRed_ = red;
+			number_->setStyleSheet(red ? "color: #ff3b30;" : "");
+		}
 	}
 
 	/* a short state after the type (calls: «ждём гостя», «гость на связи»), coloured; details in the tooltip */
@@ -470,6 +499,8 @@ private:
 	obs_source_t *scene_;
 	SourceDisplay *thumb_ = nullptr;
 	QLabel *number_ = nullptr;
+	clipsui::ProgressLine *progress_ = nullptr; /* clips: under the picture */
+	bool clipRed_ = false;
 	QLabel *name_ = nullptr;
 	QWidget *sound_ = nullptr;
 	audioui::FaderWidget *fader_ = nullptr;
@@ -857,6 +888,16 @@ public:
 						   savingInputs_.count(in.source.Get()) != 0);
 			}
 			tile->SetHasTriggers(!sw_->Triggers(i).empty());
+			if (in.type == "clip") {
+				const myobs::clip::Info ci = myobs::clip::Get(in.source);
+				if (ci.ok) {
+					const long long a = ci.InFrame(), b = ci.OutFrame();
+					const double span = (double)std::max(1LL, b - a);
+					const double frac = ci.mode == myobs::clip::Reverse ? (b - ci.frame) / span : (ci.frame - a) / span;
+					const double rem = ci.Remaining();
+					tile->SetClipTime(frac, clipsui::Left(rem, ci.fps), rem < 10.0 && !ci.ended);
+				}
+			}
 			if (!tile->Meter() || !in.audio)
 				continue;
 			const float gain = sw_->Audio().MixGain(in.source);
@@ -1612,7 +1653,8 @@ private:
 				file->setText(p);
 		});
 		QComboBox *offair = nullptr;
-		QCheckBox *loop = nullptr;
+		QComboBox *playMode = nullptr;
+		QLineEdit *inEdit = nullptr, *outEdit = nullptr;
 		if (in.type == "clip") {
 			offair = new QComboBox(&d);
 			offair->addItem(TR("Inputs", "Pause, continue from the same frame"), 0);
@@ -1620,9 +1662,40 @@ private:
 			offair->addItem(TR("Inputs", "Keep playing"), 2);
 			offair->setCurrentIndex(std::max(0, offair->findData((int)obs_data_get_int(s, "offair"))));
 			f->addRow(TR("Inputs", "Off air"), offair);
-			loop = new QCheckBox(TR("Inputs", "Loop"), &d);
-			loop->setChecked(obs_data_get_bool(s, "loop"));
-			f->addRow("", loop);
+			playMode = new QComboBox(&d);
+			clipsui::FillModes(playMode);
+			playMode->setCurrentIndex(clipsui::ModeIndex((int)obs_data_get_int(s, "play_mode"), obs_data_get_bool(s, "loop")));
+			f->addRow(TR("Clips", "Play mode"), playMode);
+			/* in / out points: times as the seek bar shows them (minutes:seconds:frames), empty = none */
+			const myobs::clip::Info ci = myobs::clip::Get(in.source);
+			const double fps = ci.ok ? ci.fps : 0.0;
+			auto pointRow = [&](QLineEdit *&edit, long long frame, bool isIn) {
+				edit = new QLineEdit(&d);
+				edit->setPlaceholderText(isIn ? TR("Clips", "the start") : TR("Clips", "the end"));
+				if (fps > 0.0 && (isIn ? frame > 0 : frame >= 0))
+					edit->setText(clipsui::Tc(frame, fps));
+				edit->setToolTip(TR("Clips", "Seconds (12.5), m:s (1:02), m:s:frames (0:12:05) or a frame (f250); empty — none"));
+				auto *row = new QHBoxLayout();
+				row->addWidget(edit, 1);
+				auto *now = new QPushButton(TR("Clips", "Current frame"), &d);
+				now->setEnabled(fps > 0.0);
+				connect(now, &QPushButton::clicked, &d, [edit, src = in.source.Get(), fps]() {
+					edit->setText(clipsui::Tc(myobs::clip::Get(src).frame, fps));
+				});
+				auto *clear = new QPushButton(TR("Clips", "Remove"), &d);
+				connect(clear, &QPushButton::clicked, &d, [edit]() { edit->clear(); });
+				row->addWidget(now);
+				row->addWidget(clear);
+				f->addRow(isIn ? TR("Clips", "In point") : TR("Clips", "Out point"), row);
+			};
+			pointRow(inEdit, obs_data_get_int(s, "in_frame"), true);
+			pointRow(outEdit, obs_data_get_int(s, "out_frame"), false);
+			if (ci.ok && ci.LongGop()) {
+				auto *warn = new QLabel(QString::fromUtf8("⚠ ") + clipsui::LongGopTip(ci.gop), &d);
+				warn->setWordWrap(true);
+				warn->setStyleSheet("color:#f2b01e;");
+				f->addRow("", warn);
+			}
 		}
 		QComboBox *fit = FitCombo(&d, s); /* fit / fill / stretch in the frame (props.hpp) */
 		f->addRow(TR("Properties", "Picture in the frame"), fit);
@@ -1636,8 +1709,27 @@ private:
 		obs_data_set_string(s, "file", file->text().toUtf8().constData());
 		if (offair)
 			obs_data_set_int(s, "offair", offair->currentData().toInt());
-		if (loop)
-			obs_data_set_bool(s, "loop", loop->isChecked());
+		if (playMode) {
+			int mode = 0;
+			bool loopOn = false;
+			clipsui::ModeOf(playMode->currentIndex(), mode, loopOn);
+			obs_data_set_int(s, "play_mode", mode);
+			obs_data_set_bool(s, "loop", loopOn);
+			const myobs::clip::Info ci = myobs::clip::Get(in.source);
+			long long inF = 0, outF = -1;
+			if (ci.ok && !inEdit->text().trimmed().isEmpty() &&
+			    !myobs::clip::ParseTime(inEdit->text().trimmed().toStdString(), ci.fps, inF))
+				inF = obs_data_get_int(s, "in_frame");
+			if (ci.ok && !outEdit->text().trimmed().isEmpty() &&
+			    !myobs::clip::ParseTime(outEdit->text().trimmed().toStdString(), ci.fps, outF))
+				outF = obs_data_get_int(s, "out_frame");
+			if (!ci.ok) { /* the file is not open: the points stay as they were */
+				inF = obs_data_get_int(s, "in_frame");
+				outF = obs_data_get_int(s, "out_frame");
+			}
+			obs_data_set_int(s, "in_frame", std::max(0LL, inF));
+			obs_data_set_int(s, "out_frame", outF < 0 ? -1 : std::max(outF, inF));
+		}
 		obs_source_update(in.source, s);
 		sw_->ApplyFit(index);
 		SaveInputs();

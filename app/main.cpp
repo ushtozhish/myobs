@@ -23,6 +23,7 @@
 #include "multiview_ui.hpp"
 #include "analytics.hpp"
 #include "theme.hpp"
+#include "clip_demo.hpp"
 #include "i18n.hpp"
 
 #include <QAbstractButton>
@@ -184,6 +185,9 @@ public:
 		previewTitle_->setText("PREVIEW");
 		programTitle_->setText("PROGRAM");
 		leftLayout->addWidget(topRow_, 5);
+		/* under the monitors: the clip seek bar (Preview) and the clip time on air (Program) */
+		clipRow_ = new clipsui::ClipRow(left);
+		leftLayout->addWidget(clipRow_);
 
 		switcher_ = std::make_unique<myobs::Switcher>();
 		Thumbs::Get().Start();
@@ -489,7 +493,52 @@ public:
 				}
 			});
 		};
-		auto triggers = [this, dir, grabModal, finish]() {
+		/* clips: a real clip (made here) with in / out brackets and ping-pong, in Preview with the seek
+		 * bar, then on air (the Program bar: time left), then its properties */
+		auto clipsDemo = [this, dir, shot, grabModal, finish]() {
+			const QString file = dir + "/inputs/demo-clip.mkv";
+			QDir().mkpath(dir + "/inputs");
+			if (!clipdemo::MakeClip(file)) {
+				blog(LOG_WARNING, "demo clip: could not be made");
+				finish();
+				return;
+			}
+			OBSDataAutoRelease s = obs_data_create();
+			obs_data_set_string(s, "file", file.toUtf8().constData());
+			obs_data_set_int(s, "in_frame", 25);
+			obs_data_set_int(s, "out_frame", 110);
+			obs_data_set_int(s, "play_mode", myobs::clip::PingPong);
+			obs_data_set_bool(s, "loop", true);
+			inputs_->AddDemoInput("clip", TR("Demo", "Clip · intro"), "myobs_clip", s, true);
+			const int i = switcher_->InputCount() - 1;
+			obs_source_t *src = switcher_->InputSource(i);
+			inputs_->SelectTab("0");
+			myobs::Commands().Run("preview", {i + 1});
+			WaitFor([src]() { return myobs::clip::Get(src).ok; },
+				[this, i, src, shot, dir, grabModal, finish]() {
+					myobs::Commands().RunLine("clip/seek preview 2.5");
+					const myobs::clip::Info ci = myobs::clip::Get(src);
+					blog(LOG_INFO, "demo clip: %lld frames, %.2f fps, key frame every %d, in %lld, out %lld, mode %d",
+					     ci.count, ci.fps, ci.gop, ci.in, ci.out, ci.mode);
+					QTimer::singleShot(1500, this, [this, i, src, shot, dir, grabModal, finish]() {
+						shot("21_clip_seek_bar.png");
+						clipRow_->grab().save(dir + "/21b_clip_bar.png");
+						blog(LOG_INFO, "demo clip at frame %lld before going on air", myobs::clip::Get(src).frame);
+						myobs::Commands().Run("program", {i + 1});
+						myobs::Commands().Run("preview", {i + 1});
+						QTimer::singleShot(2500, this, [this, i, src, shot, dir, grabModal, finish]() {
+							shot("22_clip_on_air.png");
+							clipRow_->grab().save(dir + "/22b_clip_bars_on_air.png");
+							blog(LOG_INFO, "demo clip on air at frame %lld", myobs::clip::Get(src).frame);
+							grabModal("23_clip_properties.png", 800);
+							inputs_->OpenProperties(i);
+							finish();
+						});
+					});
+				},
+				20000);
+		};
+		auto triggers = [this, dir, grabModal, clipsDemo]() {
 			int splash = -1, call = -1, cam = -1;
 			for (int i = 0; i < switcher_->InputCount(); i++) {
 				const QString n = QString::fromStdString(switcher_->InputName(i));
@@ -501,7 +550,7 @@ public:
 					cam = i;
 			}
 			if (splash < 0) {
-				finish();
+				clipsDemo();
 				return;
 			}
 			std::vector<myobs::Trigger> t = switcher_->Triggers(splash);
@@ -534,7 +583,7 @@ public:
 			switcher_->SetTriggers(splash, t);
 			grabModal("20_triggers_transitions_guest.png", 700);
 			inputs_->OpenTriggers(splash);
-			finish();
+			clipsDemo();
 		};
 		auto afterBrowser = [this, triggers]() { QTimer::singleShot(0, this, triggers); };
 		auto browser = [this, shot, idle, grabModal, afterBrowser]() {
@@ -1134,6 +1183,7 @@ private:
 		}
 		const QString pvName = QString::fromStdString(switcher_->InputName(pv));
 		const QString pgName = QString::fromStdString(switcher_->InputName(pg));
+		clipRow_->Refresh(switcher_->InputSource(pv), switcher_->InputSource(pg));
 		previewTitle_->setText(pvName.isEmpty() ? "PREVIEW" : "PREVIEW  ·  " + pvName);
 		programTitle_->setText(pgName.isEmpty() ? "PROGRAM" : "PROGRAM  ·  " + pgName);
 	}
@@ -1212,6 +1262,7 @@ private:
 	obs_source_t *shownScene_ = nullptr;
 	QWidget *left_ = nullptr;
 	QWidget *topRow_ = nullptr;
+	clipsui::ClipRow *clipRow_ = nullptr;
 	SourceDisplay *preview_ = nullptr;
 	SourceDisplay *program_ = nullptr;
 	QLabel *previewTitle_ = nullptr;

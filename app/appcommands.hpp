@@ -592,6 +592,7 @@ inline void RegisterCommands(const Context &c)
 		return inputs->SelectTab(name == "Все" || name.compare("all", Qt::CaseInsensitive) == 0 || name == TR("Inputs", "All") ? QString("0")
 															  : name);
 	});
+	clipsui::RegisterCommands(sw); /* category «Клипы»: play, pause, seek, in / out, mode */
 	bus.SetListener([](const std::string &name, const CommandArgs &a, bool ok) {
 		std::string line = name;
 		for (const myobs::CommandArg &x : a)

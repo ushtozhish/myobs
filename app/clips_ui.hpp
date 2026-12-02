@@ -1,0 +1,638 @@
+/* Clips in the interface: the seek bar under PREVIEW (and the read-only one under PROGRAM), the
+ * thin progress line on clip tiles, the play mode list and the clip commands (category «Клипы»).
+ *
+ * The bar works on the clip itself (core/clipcontrol.hpp): dragging the track moves the play head
+ * frame by frame (the clip stands while dragged - no sound), the yellow brackets are the in / out
+ * points (Resolume style), the buttons restart / step / play / set the points. Going on air
+ * continues from where the head stands; off-air modes are kept (see plugins/myobs-clip). */
+#pragma once
+
+#include "i18n.hpp"
+
+#include <obs.hpp>
+
+#include "clipcontrol.hpp"
+#include "commands.hpp"
+#include "switcher.hpp"
+
+#include <QAbstractItemView>
+#include <QComboBox>
+#include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPushButton>
+#include <QSignalBlocker>
+#include <QStackedWidget>
+#include <QVBoxLayout>
+#include <QWheelEvent>
+#include <QWidget>
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+namespace clipsui {
+
+namespace clip = myobs::clip;
+
+inline QString Tc(long long frame, double fps)
+{
+	return QString::fromStdString(clip::Timecode(frame, fps));
+}
+
+/* the time left as the operator reads it: −00:12 (seconds), frames only in the last second */
+inline QString Left(double sec, double fps)
+{
+	return QString::fromUtf8("−") + Tc((long long)std::llround(sec * std::max(fps, 1.0)), fps);
+}
+
+/* the play modes as listed (once, loop, ping-pong, reverse, reverse loop) */
+inline void FillModes(QComboBox *c)
+{
+	c->addItem(TR("Clips", "Once"));
+	c->addItem(TR("Clips", "Loop"));
+	c->addItem(TR("Clips", "Ping-pong"));
+	c->addItem(TR("Clips", "Reverse"));
+	c->addItem(TR("Clips", "Reverse loop"));
+	c->setItemData(0, TR("Clips", "Plays from the in point to the out point and stops («video ended» triggers)"), Qt::ToolTipRole);
+	c->setItemData(1, TR("Clips", "Plays between the in and out points again and again"), Qt::ToolTipRole);
+	c->setItemData(2, TR("Clips", "Forward to the out point, back to the in point, forward again… (sound backwards too)"),
+		       Qt::ToolTipRole);
+	c->setItemData(3, TR("Clips", "Backwards from the out point to the in point and stops (sound backwards)"), Qt::ToolTipRole);
+	c->setItemData(4, TR("Clips", "Backwards between the out and in points again and again"), Qt::ToolTipRole);
+}
+inline int ModeIndex(int mode, bool loop)
+{
+	return mode == clip::PingPong ? 2 : mode == clip::Reverse ? (loop ? 4 : 3) : (loop ? 1 : 0);
+}
+inline void ModeOf(int index, int &mode, bool &loop)
+{
+	static const int modes[5] = {clip::Forward, clip::Forward, clip::PingPong, clip::Reverse, clip::Reverse};
+	static const bool loops[5] = {false, true, true, false, true};
+	index = std::clamp(index, 0, 4);
+	mode = modes[index];
+	loop = loops[index];
+}
+inline QString LongGopTip(int gop)
+{
+	return TR("Clips", "Key frame every %1 frames (long GOP): backwards the clip decodes a whole GOP for each "
+			   "piece and may stutter. For reverse and ping-pong export the file with a key frame every "
+			   "10–25 frames.")
+		.arg(gop);
+}
+
+/* ---- the thin progress line on a clip tile (under the picture) ---- */
+
+class ProgressLine : public QWidget {
+public:
+	explicit ProgressLine(QWidget *parent) : QWidget(parent)
+	{
+		setAttribute(Qt::WA_TransparentForMouseEvents);
+	}
+	void Set(double frac, bool red)
+	{
+		frac = std::clamp(frac, 0.0, 1.0);
+		if (std::fabs(frac - frac_) < 0.002 && red == red_)
+			return;
+		frac_ = frac;
+		red_ = red;
+		update();
+	}
+
+protected:
+	void paintEvent(QPaintEvent *) override
+	{
+		QPainter p(this);
+		p.fillRect(rect(), QColor("#2a2d33"));
+		p.fillRect(QRect(0, 0, (int)std::lround(width() * frac_), height()), red_ ? QColor("#ff3b30") : QColor("#f2b01e"));
+	}
+
+private:
+	double frac_ = -1.0;
+	bool red_ = false;
+};
+
+/* ---- the track: play head, played part, in / out brackets ---- */
+
+class SeekTrack : public QWidget {
+public:
+	SeekTrack(bool interactive, QColor accent, QWidget *parent)
+		: QWidget(parent),
+		  interactive_(interactive),
+		  accent_(accent)
+	{
+		setMinimumHeight(30);
+		setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+		if (interactive_) {
+			setCursor(Qt::PointingHandCursor);
+			setFocusPolicy(Qt::ClickFocus);
+			setMouseTracking(true);
+			setToolTip(TR("Clips", "Drag — move through the clip (the picture follows frame by frame, no sound)\n"
+					       "Yellow brackets [ ] — in and out points: drag them; double click — remove\n"
+					       "Wheel or ← → — one frame; I / O — in / out point at the current frame\n"
+					       "On air the clip continues from where it stands"));
+		}
+	}
+	QSize sizeHint() const override { return QSize(300, 30); }
+
+	void SetSource(obs_source_t *s)
+	{
+		if (s != source_.Get()) {
+			if (drag_ == Drag::Head && source_)
+				clip::Scrub(source_, false);
+			drag_ = Drag::None;
+			source_ = s;
+		}
+	}
+	void SetInfo(const clip::Info &i)
+	{
+		if (i.frame == info_.frame && i.in == info_.in && i.out == info_.out && i.count == info_.count &&
+		    i.mode == info_.mode && i.ok == info_.ok)
+			return;
+		info_ = i;
+		update();
+	}
+	obs_source_t *Source() const { return source_; }
+
+protected:
+	void paintEvent(QPaintEvent *) override
+	{
+		QPainter p(this);
+		p.setRenderHint(QPainter::Antialiasing);
+		const QRectF all = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+		p.setPen(Qt::NoPen);
+		p.setBrush(QColor("#15171b"));
+		p.drawRoundedRect(all, 4, 4);
+		if (!info_.ok || info_.count <= 0)
+			return;
+		const QRectF bar(kPad, 9, width() - 2 * kPad, height() - 15);
+		const double xIn = X(info_.InFrame()), xOut = X(info_.OutFrame() + 1), xHead = X(info_.frame) + Fw() / 2;
+		p.fillRect(bar, QColor("#24272d"));                                       /* outside the range */
+		p.fillRect(QRectF(xIn, bar.top(), xOut - xIn, bar.height()), QColor("#3a404a")); /* in the range */
+		/* played part of the range (backwards: from the out point) */
+		QColor played = accent_;
+		played.setAlpha(170);
+		if (info_.mode == clip::Reverse)
+			p.fillRect(QRectF(xHead, bar.top(), xOut - xHead, bar.height()), played);
+		else
+			p.fillRect(QRectF(xIn, bar.top(), xHead - xIn, bar.height()), played);
+		/* in / out brackets */
+		const QColor y("#ffd34d");
+		auto bracket = [&](double x, int dir) { /* dir +1: [ (opens to the right), -1: ] */
+			p.fillRect(QRectF(x - (dir > 0 ? 0 : 3), 3, 3, height() - 6), y);
+			p.fillRect(QRectF(dir > 0 ? x : x - 8, 3, 8, 3), y);
+			p.fillRect(QRectF(dir > 0 ? x : x - 8, height() - 6, 8, 3), y);
+		};
+		bracket(xIn, 1);
+		bracket(xOut, -1);
+		/* play head */
+		p.fillRect(QRectF(xHead - 1, 2, 2, height() - 4), Qt::white);
+		QPainterPath tri;
+		tri.moveTo(xHead - 5, 1);
+		tri.lineTo(xHead + 5, 1);
+		tri.lineTo(xHead, 7);
+		tri.closeSubpath();
+		p.setBrush(Qt::white);
+		p.drawPath(tri);
+	}
+
+	void mousePressEvent(QMouseEvent *e) override
+	{
+		if (!interactive_ || !source_ || !info_.ok || e->button() != Qt::LeftButton)
+			return;
+		const double x = e->position().x();
+		const double dIn = std::fabs(x - X(info_.InFrame())), dOut = std::fabs(x - X(info_.OutFrame() + 1));
+		if (std::min(dIn, dOut) <= kGrab) {
+			drag_ = dIn < dOut || (dIn == dOut && x < X(info_.InFrame())) ? Drag::In : Drag::Out;
+			MoveBracket(x);
+			return;
+		}
+		drag_ = Drag::Head;
+		clip::Scrub(source_, true);
+		clip::SeekFrame(source_, FrameAt(x));
+	}
+	void mouseMoveEvent(QMouseEvent *e) override
+	{
+		if (!interactive_ || !info_.ok)
+			return;
+		const double x = e->position().x();
+		if (drag_ == Drag::None) {
+			const bool near = std::fabs(x - X(info_.InFrame())) <= kGrab || std::fabs(x - X(info_.OutFrame() + 1)) <= kGrab;
+			setCursor(near ? Qt::SizeHorCursor : Qt::PointingHandCursor);
+			return;
+		}
+		if (!source_)
+			return;
+		if (drag_ == Drag::Head)
+			clip::SeekFrame(source_, FrameAt(x));
+		else
+			MoveBracket(x);
+	}
+	void mouseReleaseEvent(QMouseEvent *) override
+	{
+		if (drag_ == Drag::Head && source_)
+			clip::Scrub(source_, false);
+		drag_ = Drag::None;
+	}
+	void mouseDoubleClickEvent(QMouseEvent *e) override
+	{
+		if (!interactive_ || !source_ || !info_.ok)
+			return;
+		const double x = e->position().x();
+		if (std::fabs(x - X(info_.InFrame())) <= kGrab)
+			clip::SetIn(source_, -1);
+		else if (std::fabs(x - X(info_.OutFrame() + 1)) <= kGrab)
+			clip::SetOut(source_, -1);
+	}
+	void wheelEvent(QWheelEvent *e) override
+	{
+		if (!interactive_ || !source_)
+			return;
+		const int d = e->angleDelta().y() + e->angleDelta().x();
+		if (d)
+			clip::Step(source_, d > 0 ? 1 : -1);
+		e->accept();
+	}
+	void keyPressEvent(QKeyEvent *e) override
+	{
+		if (!interactive_ || !source_) {
+			QWidget::keyPressEvent(e);
+			return;
+		}
+		switch (e->key()) {
+		case Qt::Key_I:
+			clip::SetIn(source_, clip::Get(source_).frame);
+			break;
+		case Qt::Key_O:
+			clip::SetOut(source_, clip::Get(source_).frame);
+			break;
+		case Qt::Key_Left:
+			clip::Step(source_, -1);
+			break;
+		case Qt::Key_Right:
+			clip::Step(source_, 1);
+			break;
+		default:
+			QWidget::keyPressEvent(e);
+			return;
+		}
+		e->accept();
+	}
+
+private:
+	enum class Drag { None, Head, In, Out };
+	static constexpr double kPad = 8.0, kGrab = 7.0;
+
+	double Fw() const { return info_.count > 0 ? (width() - 2 * kPad) / (double)info_.count : 0.0; }
+	double X(long long frame) const { return kPad + frame * Fw(); }
+	long long FrameAt(double x) const
+	{
+		if (info_.count <= 0)
+			return 0;
+		return std::clamp((long long)std::floor((x - kPad) / std::max(Fw(), 1e-9)), 0LL, info_.count - 1);
+	}
+	void MoveBracket(double x)
+	{
+		/* the bracket stands on the edge between two frames */
+		const long long edge = std::clamp((long long)std::llround((x - kPad) / std::max(Fw(), 1e-9)), 0LL, info_.count);
+		if (drag_ == Drag::In) {
+			clip::SetInOut(source_, std::min(edge, info_.OutFrame()), info_.out);
+		} else {
+			const long long out = std::max(edge - 1, info_.InFrame());
+			clip::SetInOut(source_, info_.in, out >= info_.Last() ? -1 : out);
+		}
+		info_ = clip::Get(source_);
+		update();
+	}
+
+	bool interactive_;
+	QColor accent_;
+	OBSSource source_;
+	clip::Info info_;
+	Drag drag_ = Drag::None;
+};
+
+/* ---- the bar under a monitor ---- */
+
+class ClipBar : public QWidget {
+public:
+	/* preview: everything; program: position, time left (big, red in the last 10 s), mode */
+	ClipBar(bool preview, QWidget *parent) : QWidget(parent), preview_(preview)
+	{
+		setObjectName(preview ? "clipBarPreview" : "clipBarProgram");
+		auto *outer = new QVBoxLayout(this);
+		outer->setContentsMargins(0, 0, 0, 0);
+		stack_ = new QStackedWidget(this);
+		outer->addWidget(stack_);
+		empty_ = new QLabel(preview ? TR("Clips", "Seek bar: put a clip into Preview") : TR("Clips", "No clip on air"), stack_);
+		empty_->setAlignment(Qt::AlignCenter);
+		empty_->setWordWrap(true);
+		empty_->setStyleSheet("color:#6b7280;");
+		stack_->addWidget(empty_);
+
+		auto *page = new QWidget(stack_);
+		auto *v = new QVBoxLayout(page);
+		v->setContentsMargins(0, 0, 0, 0);
+		v->setSpacing(3);
+		track_ = new SeekTrack(preview, preview ? QColor("#f28c1e") : QColor("#e0312b"), page);
+		v->addWidget(track_);
+		auto *row = new QHBoxLayout();
+		row->setSpacing(4);
+		if (preview) {
+			auto button = [&](const QString &text, const QString &tip, auto fn) {
+				auto *b = new QPushButton(text, page);
+				b->setObjectName("clipButton");
+				b->setToolTip(tip);
+				b->setFocusPolicy(Qt::NoFocus);
+				b->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+				connect(b, &QPushButton::clicked, this, [this, fn]() {
+					if (obs_source_t *s = track_->Source())
+						fn(s);
+					Refresh();
+				});
+				row->addWidget(b);
+				return b;
+			};
+			button(QString::fromUtf8("⏮"), TR("Clips", "From the start (in point; reverse — out point)"),
+			       [](obs_source_t *s) { obs_source_media_restart(s); });
+			button("-1", TR("Clips", "One frame back (pauses)"), [](obs_source_t *s) { clip::Step(s, -1); });
+			play_ = button(QString::fromUtf8("▶"), TR("Clips", "Play / pause"), [](obs_source_t *s) {
+				const clip::Info i = clip::Get(s);
+				obs_source_media_play_pause(s, i.playing);
+			});
+			button("+1", TR("Clips", "One frame forward (pauses)"), [](obs_source_t *s) { clip::Step(s, 1); });
+			button("[", TR("Clips", "In point at the current frame (key I on the track)"),
+			       [](obs_source_t *s) { clip::SetIn(s, clip::Get(s).frame); });
+			button("]", TR("Clips", "Out point at the current frame (key O on the track)"),
+			       [](obs_source_t *s) { clip::SetOut(s, clip::Get(s).frame); });
+			button(QString::fromUtf8("[ ✕ ]"), TR("Clips", "Remove the in and out points (the whole clip plays)"),
+			       [](obs_source_t *s) { clip::SetInOut(s, 0, -1); });
+			mode_ = new QComboBox(page);
+			mode_->setFocusPolicy(Qt::NoFocus);
+			FillModes(mode_);
+			mode_->setToolTip(TR("Clips", "Play mode"));
+			connect(mode_, &QComboBox::activated, this, [this](int index) {
+				int m;
+				bool loop;
+				ModeOf(index, m, loop);
+				if (obs_source_t *s = track_->Source())
+					clip::SetMode(s, m, loop);
+			});
+			row->addWidget(mode_);
+		} else {
+			modeText_ = new QLabel(page);
+			modeText_->setStyleSheet("color:#9aa3ad;");
+			row->addWidget(modeText_);
+		}
+		gop_ = new QLabel(QString::fromUtf8("⚠ GOP"), page);
+		gop_->setStyleSheet("color:#f2b01e;");
+		gop_->hide();
+		row->addWidget(gop_);
+		row->addStretch(1);
+		time_ = new QLabel(page);
+		time_->setStyleSheet("color:#c9d1d9; font-family: Consolas, monospace;");
+		time_->setToolTip(TR("Clips", "Current position / length of the clip (minutes:seconds:frames)"));
+		row->addWidget(time_);
+		left_ = new QLabel(page);
+		left_->setToolTip(TR("Clips", "Time left to the out point (red in the last 10 seconds)"));
+		row->addWidget(left_);
+		v->addLayout(row);
+		stack_->addWidget(page);
+		SetLeftStyle(false);
+	}
+
+	/* the input in this monitor (any type; the bar shows itself for clips) */
+	void SetSource(obs_source_t *s)
+	{
+		if (!clip::IsClip(s))
+			s = nullptr;
+		track_->SetSource(s);
+		Refresh();
+	}
+
+	void Refresh()
+	{
+		obs_source_t *s = track_->Source();
+		const clip::Info i = clip::Get(s);
+		stack_->setCurrentIndex(s ? 1 : 0);
+		if (!s)
+			return;
+		track_->SetInfo(i);
+		const QString t = i.ok ? Tc(i.frame, i.fps) + " / " + Tc(i.count, i.fps) : QString("--:--:-- / --:--:--");
+		if (time_->text() != t)
+			time_->setText(t);
+		const double rem = i.Remaining();
+		const QString l = i.ok ? Left(rem, i.fps) : QString();
+		if (left_->text() != l)
+			left_->setText(l);
+		SetLeftStyle(i.ok && rem < 10.0 && !i.ended);
+		const bool longGop = i.ok && i.LongGop() && i.mode != clip::Forward;
+		if (gop_->isVisible() != longGop) {
+			gop_->setVisible(longGop);
+			gop_->setToolTip(LongGopTip(i.gop));
+		}
+		if (play_) {
+			const QString pt = i.playing ? QString::fromUtf8("❚❚") : QString::fromUtf8("▶");
+			if (play_->text() != pt)
+				play_->setText(pt);
+		}
+		if (mode_ && !mode_->view()->isVisible()) {
+			const int mi = ModeIndex(i.mode, i.loop);
+			if (mode_->currentIndex() != mi) {
+				const QSignalBlocker block(mode_);
+				mode_->setCurrentIndex(mi);
+			}
+		}
+		if (modeText_) {
+			const QString m = ModeName(i);
+			if (modeText_->text() != m)
+				modeText_->setText(m);
+		}
+	}
+
+	static QString ModeName(const clip::Info &i)
+	{
+		switch (ModeIndex(i.mode, i.loop)) {
+		case 1:
+			return TR("Clips", "Loop");
+		case 2:
+			return TR("Clips", "Ping-pong");
+		case 3:
+			return TR("Clips", "Reverse");
+		case 4:
+			return TR("Clips", "Reverse loop");
+		default:
+			return TR("Clips", "Once");
+		}
+	}
+
+private:
+	void SetLeftStyle(bool red)
+	{
+		if (red == red_ && !left_->styleSheet().isEmpty())
+			return;
+		red_ = red;
+		left_->setStyleSheet(QString("font-family: Consolas, monospace; font-weight: bold; font-size: %1px; color: %2;")
+					     .arg(preview_ ? 15 : 19)
+					     .arg(red ? "#ff3b30" : "#e6edf3"));
+	}
+
+	bool preview_;
+	bool red_ = false;
+	QStackedWidget *stack_ = nullptr;
+	QLabel *empty_ = nullptr;
+	SeekTrack *track_ = nullptr;
+	QPushButton *play_ = nullptr;
+	QComboBox *mode_ = nullptr;
+	QLabel *modeText_ = nullptr;
+	QLabel *gop_ = nullptr;
+	QLabel *time_ = nullptr;
+	QLabel *left_ = nullptr;
+};
+
+/* the two bars side by side, each under its monitor */
+class ClipRow : public QWidget {
+public:
+	explicit ClipRow(QWidget *parent) : QWidget(parent)
+	{
+		auto *h = new QHBoxLayout(this);
+		h->setContentsMargins(0, 0, 0, 0);
+		h->setSpacing(8); /* as the monitors row */
+		preview_ = new ClipBar(true, this);
+		program_ = new ClipBar(false, this);
+		h->addWidget(preview_, 1);
+		h->addWidget(program_, 1);
+		setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+	}
+	void Refresh(obs_source_t *preview, obs_source_t *program)
+	{
+		preview_->SetSource(preview);
+		program_->SetSource(program);
+	}
+	ClipBar *PreviewBar() const { return preview_; }
+
+private:
+	ClipBar *preview_;
+	ClipBar *program_;
+};
+
+/* ---- commands (category «Клипы») ---- */
+
+/* the clip input of argument i: a number from 1, a name, «preview» / «program» (also missing = preview) */
+inline obs_source_t *ClipArg(myobs::Switcher *sw, const myobs::CommandArgs &a, size_t i)
+{
+	int index = -1;
+	if (i >= a.size()) {
+		index = sw->Preview();
+	} else if (a[i].isNumber) {
+		index = (int)std::lround(a[i].number) - 1;
+	} else {
+		const QString name = QString::fromStdString(a[i].text).trimmed();
+		if (name.isEmpty() || name.compare("preview", Qt::CaseInsensitive) == 0 || name == QString::fromUtf8("превью"))
+			index = sw->Preview();
+		else if (name.compare("program", Qt::CaseInsensitive) == 0 || name == QString::fromUtf8("эфир"))
+			index = sw->Program();
+		else {
+			for (int k = 0; k < sw->InputCount() && index < 0; k++)
+				if (QString::fromStdString(sw->InputName(k)) == name)
+					index = k;
+			for (int k = 0; k < sw->InputCount() && index < 0; k++)
+				if (QString::fromStdString(sw->InputName(k)).compare(name, Qt::CaseInsensitive) == 0)
+					index = k;
+			bool isNumber = false;
+			const int n = name.toInt(&isNumber) - 1;
+			if (index < 0 && isNumber)
+				index = n;
+		}
+	}
+	if (index < 0 || index >= sw->InputCount())
+		return nullptr;
+	obs_source_t *s = sw->InputSource(index);
+	return clip::IsClip(s) ? s : nullptr;
+}
+
+/* in / out point: set (current frame), clear, or a time */
+inline bool InOutCommand(obs_source_t *s, const myobs::CommandArgs &a, bool in)
+{
+	const clip::Info i = clip::Get(s);
+	if (!i.ok)
+		return false;
+	const std::string what = myobs::ArgText(a, 1, "set");
+	long long frame = i.frame;
+	if (what == "clear")
+		frame = -1;
+	else if (what != "set" && !clip::ParseTime(what, i.fps, frame))
+		return false;
+	if (in)
+		clip::SetIn(s, frame);
+	else
+		clip::SetOut(s, frame);
+	return true;
+}
+
+inline void RegisterCommands(myobs::Switcher *sw)
+{
+	using myobs::CommandArgs;
+	myobs::CommandBus &bus = myobs::Commands();
+	bus.Register("clip/play", [sw](const CommandArgs &a) {
+		obs_source_t *s = ClipArg(sw, a, 0);
+		if (s)
+			obs_source_media_play_pause(s, false);
+		return s != nullptr;
+	});
+	bus.Register("clip/pause", [sw](const CommandArgs &a) {
+		obs_source_t *s = ClipArg(sw, a, 0);
+		if (s)
+			obs_source_media_play_pause(s, true);
+		return s != nullptr;
+	});
+	bus.Register("clip/toggle", [sw](const CommandArgs &a) {
+		obs_source_t *s = ClipArg(sw, a, 0);
+		if (s)
+			obs_source_media_play_pause(s, clip::Get(s).playing);
+		return s != nullptr;
+	});
+	bus.Register("clip/restart", [sw](const CommandArgs &a) {
+		obs_source_t *s = ClipArg(sw, a, 0);
+		if (s)
+			obs_source_media_restart(s);
+		return s != nullptr;
+	});
+	bus.Register("clip/seek", [sw](const CommandArgs &a) {
+		obs_source_t *s = ClipArg(sw, a, 0);
+		const clip::Info i = clip::Get(s);
+		long long frame = 0;
+		if (!s || !i.ok || !clip::ParseTime(myobs::ArgText(a, 1), i.fps, frame))
+			return false;
+		clip::SeekFrame(s, frame);
+		return true;
+	});
+	bus.Register("clip/step", [sw](const CommandArgs &a) {
+		obs_source_t *s = ClipArg(sw, a, 0);
+		if (s)
+			clip::Step(s, myobs::ArgInt(a, 1, 1));
+		return s != nullptr;
+	});
+	bus.Register("clip/in", [sw](const CommandArgs &a) {
+		obs_source_t *s = ClipArg(sw, a, 0);
+		return s && InOutCommand(s, a, true);
+	});
+	bus.Register("clip/out", [sw](const CommandArgs &a) {
+		obs_source_t *s = ClipArg(sw, a, 0);
+		return s && InOutCommand(s, a, false);
+	});
+	bus.Register("clip/mode", [sw](const CommandArgs &a) {
+		obs_source_t *s = ClipArg(sw, a, 0);
+		int mode = 0;
+		bool loop = false;
+		if (!s || !clip::ParseMode(myobs::ArgText(a, 1), mode, loop))
+			return false;
+		clip::SetMode(s, mode, loop);
+		return true;
+	});
+}
+
+} // namespace clipsui

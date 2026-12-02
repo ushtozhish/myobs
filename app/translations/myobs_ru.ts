@@ -3574,4 +3574,278 @@ Cut point %3 ms, sound %4</source>
         <translation>Что слышит гость (сам звонок с этой шины снимается: mix-minus)</translation>
     </message>
 </context>
+<context>
+    <name>Clips</name>
+    <message>
+        <source>Once</source>
+        <translation>Один раз</translation>
+    </message>
+    <message>
+        <source>Loop</source>
+        <translation>Повтор</translation>
+    </message>
+    <message>
+        <source>Ping-pong</source>
+        <translation>Пинг-понг</translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation>Реверс</translation>
+    </message>
+    <message>
+        <source>Reverse loop</source>
+        <translation>Реверс по кругу</translation>
+    </message>
+    <message>
+        <source>Plays from the in point to the out point and stops («video ended» triggers)</source>
+        <translation>Играет от точки входа до точки выхода и останавливается (срабатывают триггеры «видео закончилось»)</translation>
+    </message>
+    <message>
+        <source>Plays between the in and out points again and again</source>
+        <translation>Играет между точками входа и выхода снова и снова</translation>
+    </message>
+    <message>
+        <source>Forward to the out point, back to the in point, forward again… (sound backwards too)</source>
+        <translation>Вперёд до точки выхода, назад до точки входа, снова вперёд… (звук назад тоже)</translation>
+    </message>
+    <message>
+        <source>Backwards from the out point to the in point and stops (sound backwards)</source>
+        <translation>Назад от точки выхода до точки входа и останавливается (звук задом наперёд)</translation>
+    </message>
+    <message>
+        <source>Backwards between the out and in points again and again</source>
+        <translation>Назад между точками выхода и входа снова и снова</translation>
+    </message>
+    <message>
+        <source>Key frame every %1 frames (long GOP): backwards the clip decodes a whole GOP for each piece and may stutter. For reverse and ping-pong export the file with a key frame every 10–25 frames.</source>
+        <translation>Ключевой кадр каждые %1 кадров (длинный GOP): назад клип декодирует целый GOP на каждый кусок и может подтормаживать. Для реверса и пинг-понга экспортируйте файл с ключевым кадром каждые 10–25 кадров.</translation>
+    </message>
+    <message>
+        <source>Drag — move through the clip (the picture follows frame by frame, no sound)
+Yellow brackets [ ] — in and out points: drag them; double click — remove
+Wheel or ← → — one frame; I / O — in / out point at the current frame
+On air the clip continues from where it stands</source>
+        <translation>Тяните — перемотка по клипу (картинка идёт покадрово, без звука)
+Жёлтые скобки [ ] — точки входа и выхода: перетаскивайте; двойной щелчок — убрать
+Колесо или ← → — один кадр; I / O — вход / выход на текущем кадре
+В эфире клип продолжит с того места, где стоит</translation>
+    </message>
+    <message>
+        <source>Seek bar: put a clip into Preview</source>
+        <translation>Полоса перемотки: поставьте клип в Preview</translation>
+    </message>
+    <message>
+        <source>No clip on air</source>
+        <translation>В эфире не клип</translation>
+    </message>
+    <message>
+        <source>From the start (in point; reverse — out point)</source>
+        <translation>С начала (точка входа; в реверсе — точка выхода)</translation>
+    </message>
+    <message>
+        <source>One frame back (pauses)</source>
+        <translation>Кадр назад (пауза)</translation>
+    </message>
+    <message>
+        <source>Play / pause</source>
+        <translation>Пуск / пауза</translation>
+    </message>
+    <message>
+        <source>One frame forward (pauses)</source>
+        <translation>Кадр вперёд (пауза)</translation>
+    </message>
+    <message>
+        <source>In point at the current frame (key I on the track)</source>
+        <translation>Точка входа на текущем кадре (клавиша I на полосе)</translation>
+    </message>
+    <message>
+        <source>Out point at the current frame (key O on the track)</source>
+        <translation>Точка выхода на текущем кадре (клавиша O на полосе)</translation>
+    </message>
+    <message>
+        <source>Remove the in and out points (the whole clip plays)</source>
+        <translation>Убрать точки входа и выхода (играет весь клип)</translation>
+    </message>
+    <message>
+        <source>Play mode</source>
+        <translation>Режим воспроизведения</translation>
+    </message>
+    <message>
+        <source>Current position / length of the clip (minutes:seconds:frames)</source>
+        <translation>Текущая позиция / длина клипа (минуты:секунды:кадры)</translation>
+    </message>
+    <message>
+        <source>Time left to the out point (red in the last 10 seconds)</source>
+        <translation>Осталось до точки выхода (красным — последние 10 секунд)</translation>
+    </message>
+    <message>
+        <source>the start</source>
+        <translation>начало</translation>
+    </message>
+    <message>
+        <source>the end</source>
+        <translation>конец</translation>
+    </message>
+    <message>
+        <source>Seconds (12.5), m:s (1:02), m:s:frames (0:12:05) or a frame (f250); empty — none</source>
+        <translation>Секунды (12.5), м:с (1:02), м:с:кадры (0:12:05) или кадр (f250); пусто — нет</translation>
+    </message>
+    <message>
+        <source>Current frame</source>
+        <translation>Текущий кадр</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Убрать</translation>
+    </message>
+    <message>
+        <source>In point</source>
+        <translation>Точка входа</translation>
+    </message>
+    <message>
+        <source>Out point</source>
+        <translation>Точка выхода</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>clip input (or preview / program)</source>
+        <translation>вход-клип (или preview / program)</translation>
+    </message>
+    <message>
+        <source>time: s, m:s, m:s:frames or f&lt;frame&gt;</source>
+        <translation>время: с, м:с, м:с:кадры или f&lt;кадр&gt;</translation>
+    </message>
+    <message>
+        <source>[input]</source>
+        <translation>[вход]</translation>
+    </message>
+    <message>
+        <source>Clip: play (off air it is cued and plays on air, unless it keeps playing off air)</source>
+        <translation>Клип: пуск (вне эфира встаёт наготове и играет в эфире, если не играет и вне эфира)</translation>
+    </message>
+    <message>
+        <source>Clip: play</source>
+        <translation>Клип: пуск</translation>
+    </message>
+    <message>
+        <source>Clip: pause</source>
+        <translation>Клип: пауза</translation>
+    </message>
+    <message>
+        <source>Clip: play / pause</source>
+        <translation>Клип: пуск / пауза</translation>
+    </message>
+    <message>
+        <source>Clip: from the start (the in point; reverse — the out point)</source>
+        <translation>Клип: с начала (точка входа; в реверсе — точка выхода)</translation>
+    </message>
+    <message>
+        <source>Clip: restart</source>
+        <translation>Клип: с начала</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;time&gt;</source>
+        <translation>&lt;вход&gt; &lt;время&gt;</translation>
+    </message>
+    <message>
+        <source>Clip: go to a time — seconds (12.5), m:s (1:02), m:s:frames (0:12:05) or a frame (f250)</source>
+        <translation>Клип: перейти ко времени — секунды (12.5), м:с (1:02), м:с:кадры (0:12:05) или кадр (f250)</translation>
+    </message>
+    <message>
+        <source>Clip: go to time</source>
+        <translation>Клип: перейти ко времени</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;frames&gt;</source>
+        <translation>&lt;вход&gt; &lt;кадры&gt;</translation>
+    </message>
+    <message>
+        <source>Clip: frames back (-1) or forward (1); the clip pauses</source>
+        <translation>Клип: кадры назад (-1) или вперёд (1); клип на паузе</translation>
+    </message>
+    <message>
+        <source>Clip: step frames</source>
+        <translation>Клип: покадрово</translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation>кадры</translation>
+    </message>
+    <message>
+        <source>[input] [set|clear|&lt;time&gt;]</source>
+        <translation>[вход] [set|clear|&lt;время&gt;]</translation>
+    </message>
+    <message>
+        <source>Clip in point: at the current frame (set), removed (clear) or at a time</source>
+        <translation>Точка входа клипа: на текущем кадре (set), убрать (clear) или на времени</translation>
+    </message>
+    <message>
+        <source>Clip: in point</source>
+        <translation>Клип: точка входа</translation>
+    </message>
+    <message>
+        <source>action</source>
+        <translation>действие</translation>
+    </message>
+    <message>
+        <source>Clip out point: at the current frame (set), removed (clear) or at a time</source>
+        <translation>Точка выхода клипа: на текущем кадре (set), убрать (clear) или на времени</translation>
+    </message>
+    <message>
+        <source>Clip: out point</source>
+        <translation>Клип: точка выхода</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; once|loop|pingpong|reverse|reverseloop</source>
+        <translation>&lt;вход&gt; once|loop|pingpong|reverse|reverseloop</translation>
+    </message>
+    <message>
+        <source>Clip play mode: once, loop, ping-pong (forward and back), reverse once, reverse in a loop</source>
+        <translation>Режим клипа: один раз, повтор, пинг-понг (вперёд и назад), реверс один раз, реверс по кругу</translation>
+    </message>
+    <message>
+        <source>Clip: play mode</source>
+        <translation>Клип: режим</translation>
+    </message>
+    <message>
+        <source>mode</source>
+        <translation>режим</translation>
+    </message>
+</context>
+<context>
+    <name>Plugins</name>
+    <message>
+        <source>Play</source>
+        <translation>Воспроизведение</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Вперёд</translation>
+    </message>
+    <message>
+        <source>Ping-pong</source>
+        <translation>Пинг-понг</translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation>Реверс</translation>
+    </message>
+    <message>
+        <source>In point (frame)</source>
+        <translation>Точка входа (кадр)</translation>
+    </message>
+    <message>
+        <source>Out point (frame, -1 = end)</source>
+        <translation>Точка выхода (кадр, -1 = конец)</translation>
+    </message>
+</context>
+<context>
+    <name>Demo</name>
+    <message>
+        <source>Clip · intro</source>
+        <translation>Клип · интро</translation>
+    </message>
+</context>
 </TS>
