@@ -588,6 +588,7 @@ void Switcher::StingerTick()
 		StingerCut();
 	if (stFrame_ >= stTotal_) {
 		mix_->ClearStinger();
+		stProgress_ = -1.0f;
 		stActive_ = false;
 		stClip_.reset();
 		transitioning_ = false;
@@ -598,6 +599,7 @@ void Switcher::StingerTick()
 	const int index = (int)std::min<double>((double)stClip_->frames.size() - 1,
 						 std::floor(stFrame_ * stClip_->fps / stProgFps_ + 1e-6));
 	mix_->SetStinger(stClip_, index);
+	stProgress_ = (float)stFrame_ / (float)stTotal_;
 }
 
 size_t Switcher::PendingRequests() const
@@ -703,6 +705,7 @@ void Switcher::Tick()
 			transitioning_ = true;
 			fadeTarget_ = target;
 			mix_->SetStinger(stClip_, 0);
+			stProgress_ = 0.0f;
 			if (sl.audio)
 				stingerSound_->Play(stClip_);
 			Emit(Event::Kind::StingerStart);

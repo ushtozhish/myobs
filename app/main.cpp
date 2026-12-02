@@ -36,6 +36,7 @@
 #include <QStyle>
 #include <QTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -448,73 +449,28 @@ public:
 				blog(LOG_INFO, "demo analytics text:\n%s", analytics_->Text().toUtf8().constData());
 			}
 		});
-		/* transitions: Merge caught in the middle, a stinger over the switch, the stinger settings */
-		QTimer::singleShot(21300, this, [this, shot]() {
-			if (analytics_)
-				analytics_->close();
-			inputs_->SelectTab("0");
-			transui::StingerLoader::Get().SetClip(0, DemoStingerClip(), 500, false);
-			switcher_->SetPreview(2);
-			myobs::Commands().Run("merge", {3000});
-			/* the middle of the Merge: a precise short timer from its start */
-			QTimer::singleShot(1450, Qt::PreciseTimer, this, [shot]() { shot("17_merge.png"); });
-		});
-		QTimer::singleShot(25000, this, [this, shot]() {
-			switcher_->SetPreview(1);
-			myobs::Commands().Run("stinger", {1});
-			QTimer::singleShot(420, Qt::PreciseTimer, this, [shot]() { shot("18_stinger.png"); });
-		});
-		QTimer::singleShot(26400, this, [this, dir]() {
-			QTimer::singleShot(600, this, [dir]() {
-				if (QWidget *w = QApplication::activeModalWidget()) {
-					w->grab().save(dir + "/18b_stinger_settings.png");
-					blog(LOG_INFO, "demo screenshot 18b_stinger_settings.png");
-					w->close();
-				}
-			});
-			transui::StingerDialog(this);
-		});
-		/* the browser input: web graphics (a lower third made in HTML / CSS) on air */
-		QTimer::singleShot(27800, this, [this]() {
-			const char *html =
-				"data:text/html;charset=utf-8,<html><body style='margin:0;background:linear-gradient(120deg,%23123a5c,%230b1724);"
-				"font-family:Segoe UI,Arial;overflow:hidden'><div style='position:absolute;left:6%25;bottom:12%25;"
-				"padding:28px 48px;background:rgba(224,49,43,.92);color:white;border-radius:10px;font-size:64px;"
-				"font-weight:700'>MyOBS · Browser</div><div style='position:absolute;left:6%25;top:10%25;color:%2378c8ff;"
-				"font-size:44px'>HTML / CSS graphics as an input</div></body></html>";
-			if (!obs_source_get_display_name("browser_source")) { /* no modal error box in the demo */
-				blog(LOG_WARNING, "demo browser input: NOT AVAILABLE (obs-browser not loaded)");
+		/* transitions, the browser input and the new trigger actions: one step after another, each
+		 * waiting for the engine (the CI machine renders in software, far slower than real time) */
+		auto finished = std::make_shared<bool>(false);
+		auto finish = [this, finished]() {
+			if (*finished)
 				return;
-			}
-			obs_video_info ovi = {};
-			obs_get_video_info(&ovi);
-			OBSDataAutoRelease s = obs_data_create();
-			obs_data_set_string(s, "url", html);
-			obs_data_set_int(s, "width", ovi.base_width);
-			obs_data_set_int(s, "height", ovi.base_height);
-			obs_data_set_bool(s, "fps_custom", true);
-			obs_data_set_int(s, "fps", 30);
-			obs_data_set_bool(s, "reroute_audio", true);
-			obs_data_set_string(s, "css", "body { margin: 0; }");
-			inputs_->AddDemoInput("browser", TR("Demo", "Web · graphics"), "browser_source", s, true);
-			const int i = switcher_->InputCount() - 1;
-			blog(LOG_INFO, "demo browser input: %s", obs_source_get_display_name("browser_source") ? "available" : "NOT AVAILABLE");
-			myobs::Commands().Run("program", {i + 1});
-		});
-		QTimer::singleShot(32000, this, [shot]() { shot("19_browser.png"); });
-		QTimer::singleShot(32300, this, [this, dir]() {
-			QTimer::singleShot(800, this, [dir]() {
+			*finished = true;
+			DemoChecks();
+			QApplication::quit();
+		};
+		QTimer::singleShot(90000, this, finish); /* whatever happens: checks and quit in time */
+		auto idle = [this]() { return !switcher_->Transitioning() && !switcher_->PendingRequests(); };
+		auto grabModal = [this, dir](const QString &name, int ms) {
+			QTimer::singleShot(ms, Qt::PreciseTimer, this, [dir, name]() {
 				if (QWidget *w = QApplication::activeModalWidget()) {
-					w->grab().save(dir + "/19b_browser_properties.png");
-					blog(LOG_INFO, "demo screenshot 19b_browser_properties.png");
+					w->grab().save(dir + "/" + name);
+					blog(LOG_INFO, "demo screenshot %s", name.toUtf8().constData());
 					w->close();
 				}
 			});
-			if (inputs_->InputType(switcher_->InputCount() - 1) == "browser")
-				inputs_->OpenProperties(switcher_->InputCount() - 1);
-		});
-		/* triggers: «go on air» with MERGE / a stinger and «send to the guest» */
-		QTimer::singleShot(33800, this, [this, dir]() {
+		};
+		auto triggers = [this, dir, grabModal, finish]() {
 			int splash = -1, call = -1, cam = -1;
 			for (int i = 0; i < switcher_->InputCount(); i++) {
 				const QString n = QString::fromStdString(switcher_->InputName(i));
@@ -525,8 +481,10 @@ public:
 				if (cam < 0 && inputs_->InputType(i) == "camera")
 					cam = i;
 			}
-			if (splash < 0)
+			if (splash < 0) {
+				finish();
 				return;
+			}
 			std::vector<myobs::Trigger> t = switcher_->Triggers(splash);
 			using A = myobs::TriggerAction;
 			A air;
@@ -555,20 +513,100 @@ public:
 				t.push_back({myobs::TriggerEvent::OnAir, {air, guest}});
 			t.push_back({myobs::TriggerEvent::OffAir, {sting}});
 			switcher_->SetTriggers(splash, t);
-			QTimer::singleShot(700, this, [dir]() {
-				if (QWidget *w = QApplication::activeModalWidget()) {
-					w->grab().save(dir + "/20_triggers_transitions_guest.png");
-					blog(LOG_INFO, "demo screenshot 20_triggers_transitions_guest.png");
-					w->close();
-				}
-			});
+			grabModal("20_triggers_transitions_guest.png", 700);
 			inputs_->OpenTriggers(splash);
+			finish();
+		};
+		auto afterBrowser = [this, triggers]() { QTimer::singleShot(0, this, triggers); };
+		auto browser = [this, shot, idle, grabModal, afterBrowser]() {
+			const char *html =
+				"data:text/html;charset=utf-8,<html><body style='margin:0;background:linear-gradient(120deg,%23123a5c,%230b1724);"
+				"font-family:Segoe UI,Arial;overflow:hidden'><div style='position:absolute;left:6%25;bottom:12%25;"
+				"padding:28px 48px;background:rgba(224,49,43,.92);color:white;border-radius:10px;font-size:64px;"
+				"font-weight:700'>MyOBS · Browser</div><div style='position:absolute;left:6%25;top:10%25;color:%2378c8ff;"
+				"font-size:44px'>HTML / CSS graphics as an input</div></body></html>";
+			if (!obs_source_get_display_name("browser_source")) { /* no modal error box in the demo */
+				blog(LOG_WARNING, "demo browser input: NOT AVAILABLE (obs-browser not loaded)");
+				afterBrowser();
+				return;
+			}
+			obs_video_info ovi = {};
+			obs_get_video_info(&ovi);
+			OBSDataAutoRelease s = obs_data_create();
+			obs_data_set_string(s, "url", html);
+			obs_data_set_int(s, "width", ovi.base_width);
+			obs_data_set_int(s, "height", ovi.base_height);
+			obs_data_set_bool(s, "fps_custom", true);
+			obs_data_set_int(s, "fps", 30);
+			obs_data_set_bool(s, "reroute_audio", true);
+			obs_data_set_string(s, "css", "body { margin: 0; }");
+			inputs_->AddDemoInput("browser", TR("Demo", "Web · graphics"), "browser_source", s, true);
+			const int i = switcher_->InputCount() - 1;
+			blog(LOG_INFO, "demo browser input: %s", obs_source_get_display_name("browser_source") ? "available" : "NOT AVAILABLE");
+			myobs::Commands().Run("program", {i + 1});
+			/* the page loads (the browser process starts), then the shot and its properties */
+			WaitFor([this, i]() { return switcher_->Program() == i && !switcher_->Transitioning(); },
+				[this, shot, grabModal, afterBrowser, i]() {
+					QTimer::singleShot(3000, Qt::PreciseTimer, this, [this, shot, grabModal, afterBrowser, i]() {
+						shot("19_browser.png");
+						grabModal("19b_browser_properties.png", 800);
+						inputs_->OpenProperties(i);
+						afterBrowser();
+					});
+				},
+				30000);
+		};
+		auto stinger = [this, shot, idle, grabModal, browser]() {
+			WaitFor(idle, [this, shot, grabModal, browser]() {
+				switcher_->SetPreview(1);
+				myobs::Commands().Run("stinger", {1});
+				WaitFor([this]() { return switcher_->StingerProgress() >= 0.35f; },
+					[this, shot, grabModal, browser]() {
+						shot("18_stinger.png");
+						grabModal("18b_stinger_settings.png", 600);
+						transui::StingerDialog(this);
+						WaitFor([this]() { return !switcher_->Transitioning(); }, browser, 30000);
+					},
+					30000);
+			}, 30000);
+		};
+		QTimer::singleShot(21300, this, [this, shot, idle, stinger]() {
+			if (analytics_)
+				analytics_->close();
+			inputs_->SelectTab("0");
+			transui::StingerLoader::Get().SetClip(0, DemoStingerClip(), 500, false);
+			WaitFor(idle, [this, shot, stinger]() {
+				switcher_->SetPreview(2);
+				myobs::Commands().Run("merge", {800});
+				/* the middle of the Merge */
+				WaitFor([this]() { return switcher_->FadeLevel() >= 0.4f; }, [shot, stinger]() {
+					shot("17_merge.png");
+					stinger();
+				}, 30000);
+			}, 30000);
 		});
-		/* one timer: long single shots are coarse (5 %) and could swap two close ones */
-		QTimer::singleShot(35400, this, [this]() {
-			DemoChecks();
-			QApplication::quit();
-		});
+	}
+
+	/* runs `then` once `cond` holds (checked every 50 ms), or after limitMs anyway */
+	void WaitFor(std::function<bool()> cond, std::function<void()> then, int limitMs)
+	{
+		auto clock = std::make_shared<QElapsedTimer>();
+		clock->start();
+		auto step = std::make_shared<std::function<void()>>();
+		*step = [this, cond, then, limitMs, clock, step]() {
+			if (cond() || clock->elapsed() >= limitMs) {
+				if (clock->elapsed() >= limitMs)
+					blog(LOG_WARNING, "demo: waited %d ms in vain, going on", limitMs);
+				then();
+				QTimer::singleShot(0, this, [step]() { *step = nullptr; }); /* breaks the self reference later */
+				return;
+			}
+			QTimer::singleShot(50, Qt::PreciseTimer, this, [step]() {
+				if (*step)
+					(*step)();
+			});
+		};
+		(*step)();
 	}
 
 	/* a stinger made by the program for the demo: a coloured band with soft edges and the name

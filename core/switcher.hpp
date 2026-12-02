@@ -114,6 +114,7 @@ public:
 	bool StingerAudio(int slot) const;
 	obs_source_t *StingerSoundSource() const; // the stinger's sound in the router (tests)
 	float FadeLevel() const { return fadeLevel_.load(); } // running FADE / Merge 0..1 (tests)
+	float StingerProgress() const { return stProgress_.load(); } // running stinger 0..1, -1 if none
 
 	// State as of the last executed frame (any thread).
 	int Program() const { return program_.load(); }
@@ -178,6 +179,7 @@ private:
 	void StingerCut();
 	void StingerTick();
 	std::atomic<float> fadeLevel_{0.0f};
+	std::atomic<float> stProgress_{-1.0f};
 	std::map<obs_source_t *, bool> mediaEnded_; // inputs with «video ended» triggers: ended last tick
 	void CheckMediaEnded();
 	void FireTriggers(int oldProgram, int newProgram);
