@@ -1,5 +1,5 @@
 add_executable(myobs WIN32 main.cpp gpu.hpp display.hpp inputs.hpp thumbs.hpp demo.hpp props.hpp triggers_ui.hpp screens.hpp overlays_ui.hpp
-  appconfig.hpp settings.hpp streams.hpp audiowidgets.hpp mixer.hpp transitions_ui.hpp i18n.hpp theme.hpp)
+  appconfig.hpp settings.hpp streams.hpp audiowidgets.hpp mixer.hpp transitions_ui.hpp i18n.hpp theme.hpp titles_ui.hpp)
 target_link_libraries(myobs PRIVATE myobs-core OBS::libobs Qt6::Widgets Qt6::Network FFmpeg::avformat FFmpeg::avcodec FFmpeg::avutil)
 # main.cpp includes the whole interface (header-only widgets): too many sections for the default object format
 if(MSVC)

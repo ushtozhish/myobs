@@ -1,5 +1,6 @@
 #include "switcher.hpp"
 #include "colorgrade.hpp"
+#include "titles.hpp"
 
 #include <util/platform.h>
 
@@ -289,6 +290,27 @@ void Switcher::CheckMediaEnded()
 	}
 }
 
+/* engine thread, mutex held: every title input's timer counts this tick (frame time) and fires its
+ * «timer at zero» / «N seconds left» triggers on the tick it crosses them */
+void Switcher::CheckTimers()
+{
+	const uint64_t frameNs = obs_get_video_frame_time();
+	const uint64_t now = os_gettime_ns();
+	for (size_t i = 0; i < sources_.size(); i++) {
+		double before = 0.0, after = 0.0;
+		if (!TitleTimerAdvance(sources_[i], frameNs, before, after) || before == after)
+			continue;
+		for (const Trigger &t : triggers_[i]) {
+			const bool fire = t.event == TriggerEvent::TimerZero   ? before > 0.0 && after <= 0.0
+					  : t.event == TriggerEvent::TimerLeft ? before > t.seconds && after <= t.seconds
+									       : false;
+			if (fire)
+				for (const TriggerAction &a : t.actions)
+					scheduled_.push_back({now + (uint64_t)(std::max(0.0, a.delaySec) * 1e9), a, sources_[i]});
+		}
+	}
+}
+
 int Switcher::IndexOf(obs_source_t *s) const
 {
 	for (size_t i = 0; i < sources_.size(); i++)
@@ -526,6 +548,15 @@ void Switcher::OverlayGo(int ch, bool in)
 		obs_source_t *scene = obs_scene_get_source(scenes_[index]);
 		if (st.on && mix_->OverlayScene(ch) == scene)
 			return; /* already on with this content */
+		if (titleOut_[ch] && mix_->OverlayScene(ch) == scene) { /* a title going out: back in */
+			titleOut_[ch] = 0;
+			TitleShow(st.content, true);
+			st.on = true;
+			bus_->SetOverlayPicture(ch, st.content, ramp);
+			EmitOverlay(Event::Kind::OverlayIn, ch);
+			return;
+		}
+		titleOut_[ch] = 0;
 		mix_->OverlayIn(ch, scene, st.tr, frames);
 		st.on = true;
 		bus_->SetOverlayPicture(ch, st.content, ramp);
@@ -533,6 +564,19 @@ void Switcher::OverlayGo(int ch, bool in)
 	} else {
 		if (!st.on && !mix_->OverlayDrawn(ch))
 			return;
+		if (st.on && !titleOut_[ch] && IsTitle(st.content)) {
+			/* a title with its own out animation plays it, then the channel goes with a CUT */
+			if (const uint32_t outMs = TitleOutMs(st.content)) {
+				TitleShow(st.content, false);
+				titleOut_[ch] = Frames(outMs) + 1;
+				st.on = false;
+				bus_->SetOverlayPicture(ch, nullptr, ramp);
+				EmitOverlay(Event::Kind::OverlayOut, ch);
+				return;
+			}
+		}
+		if (titleOut_[ch])
+			return; /* its out animation is running */
 		mix_->OverlayOut(ch, st.tr, frames);
 		st.on = false;
 		bus_->SetOverlayPicture(ch, nullptr, ramp);
@@ -709,6 +753,7 @@ void Switcher::Tick()
 	std::lock_guard<std::mutex> lock(mutex_);
 	frame_++;
 	CheckMediaEnded();
+	CheckTimers();
 	if (!scheduled_.empty()) {
 		const uint64_t now = os_gettime_ns();
 		std::vector<Scheduled> due;
@@ -723,6 +768,13 @@ void Switcher::Tick()
 			RunAction(x.action, x.self);
 	}
 
+	/* titles that played their out animation in an overlay channel: the channel goes now */
+	for (int ch = 0; ch < kOverlayChannels; ch++)
+		if (titleOut_[ch] && --titleOut_[ch] == 0) {
+			mix_->OverlayOut(ch, OverlayTransition::Cut, 1);
+			if (!mix_->OverlayDrawn(ch))
+				EmitOverlay(Event::Kind::OverlayGone, ch);
+		}
 	/* overlays: independent of the program transition; every request of this tick, in order */
 	if (const uint32_t gone = mix_->AdvanceOverlays())
 		for (int ch = 0; ch < kOverlayChannels; ch++)

@@ -212,6 +212,8 @@ private:
 	std::atomic<float> stProgress_{-1.0f};
 	std::map<obs_source_t *, bool> mediaEnded_; // inputs with «video ended» triggers: ended last tick
 	void CheckMediaEnded();
+	void CheckTimers(); // timers of title inputs (titles.hpp): advance one tick, fire their triggers
+	uint32_t titleOut_[kOverlayChannels] = {}; // a title playing its out animation: ticks until the channel goes
 	void FireTriggers(int oldProgram, int newProgram);
 	void RunAction(const TriggerAction &a, obs_source_t *self);
 	int IndexOf(obs_source_t *s) const;

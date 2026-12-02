@@ -4177,6 +4177,709 @@ Cut point %3 ms, sound %4</source>
     </message>
 </context>
 <context>
+    <name>Commands</name>
+    <message>
+        <source>Titles and timers</source>
+        <translation>Титрлер мен таймерлер</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; onair|offair|ended|zero</source>
+        <translation>&lt;кіріс&gt; onair|offair|ended|zero</translation>
+    </message>
+    <message>
+        <source>Run the input triggers: as on going on air / off air / at the end of the video / when its timer reaches zero</source>
+        <translation>Кіріс триггерлерін іске қосу: эфирге шыққандағыдай / эфирден кеткендегідей / видео соңында / таймері нөлге жеткенде</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; start|pause|toggle|reset|set &lt;time&gt;|add &lt;s&gt;</source>
+        <translation>&lt;кіріс&gt; start|pause|toggle|reset|set &lt;уақыт&gt;|add &lt;с&gt;</translation>
+    </message>
+    <message>
+        <source>Timer of a title input: start / pause / reset / set a time (05:00; for «to a time of day» 19:00) / add seconds (−10 takes away)</source>
+        <translation>Титр-кірістің таймері: бастау / үзіліс / қалпына келтіру / уақытты орнату (05:00; «тәулік уақытына дейін» үшін 19:00) / секунд қосу (−10 — азайту)</translation>
+    </message>
+    <message>
+        <source>Timer</source>
+        <translation>Таймер</translation>
+    </message>
+    <message>
+        <source>time or seconds</source>
+        <translation>уақыт немесе секунд</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; in|out|toggle|text &lt;title&gt; [subtitle]</source>
+        <translation>&lt;кіріс&gt; in|out|toggle|text &lt;титр&gt; [қосалқы титр]</translation>
+    </message>
+    <message>
+        <source>Title: play its in / out animation, or a new text (changes smoothly on air)</source>
+        <translation>Титр: пайда болу / кету анимациясы немесе жаңа мәтін (эфирде біртіндеп ауысады)</translation>
+    </message>
+    <message>
+        <source>title 4 text &quot;Anna Ivanova&quot; &quot;Director&quot;</source>
+        <translation>title 4 text &quot;Анна Иванова&quot; &quot;Режиссер&quot;</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Титр</translation>
+    </message>
+    <message>
+        <source>title</source>
+        <translation>титр</translation>
+    </message>
+    <message>
+        <source>subtitle</source>
+        <translation>қосалқы титр</translation>
+    </message>
+</context>
+<context>
+    <name>Demo</name>
+    <message>
+        <source>Title · Anna</source>
+        <translation>Титр · Анна</translation>
+    </message>
+    <message>
+        <source>Countdown · start</source>
+        <translation>Кері санақ · басталуы</translation>
+    </message>
+    <message>
+        <source>the show starts in</source>
+        <translation>эфир басталуына</translation>
+    </message>
+</context>
+<context>
+    <name>Inputs</name>
+    <message>
+        <source>+ Title</source>
+        <translation>+ Титр</translation>
+    </message>
+    <message>
+        <source>A title with transparency: lower third, name plate, caption, «LIVE» bug, clock — templates, fonts, colours, box, in / out animation</source>
+        <translation>Мөлдір титр: төменгі үштен бір, есім тақтасы, жазу, «LIVE» белгісі, сағат — үлгілер, қаріптер, түстер, астар, пайда болу және кету анимациясы</translation>
+    </message>
+    <message>
+        <source>+ Timer</source>
+        <translation>+ Таймер</translation>
+    </message>
+    <message>
+        <source>A countdown (to a duration or to a time of day), stopwatch or clock as a title; «at zero» and «N seconds left» run triggers</source>
+        <translation>Кері санақ (ұзақтыққа немесе тәулік уақытына дейін), секундомер немесе сағат титр ретінде; «нөлге жетті» және «N секунд қалды» триггерлерді іске қосады</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Титр</translation>
+    </message>
+    <message>
+        <source>Timer</source>
+        <translation>Таймер</translation>
+    </message>
+    <message>
+        <source>Change the text…</source>
+        <translation>Мәтінді өзгерту…</translation>
+    </message>
+    <message>
+        <source>Play the out animation (stays on air, hidden)</source>
+        <translation>Кету анимациясы (эфирде қалады, жасырын)</translation>
+    </message>
+    <message>
+        <source>Play the in animation</source>
+        <translation>Пайда болу анимациясы</translation>
+    </message>
+    <message>
+        <source>Timer — %1</source>
+        <translation>Таймер — %1</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Үзіліс</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Бастау</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>Set the time…</source>
+        <translation>Уақытты орнату…</translation>
+    </message>
+    <message>
+        <source>+10 seconds</source>
+        <translation>+10 секунд</translation>
+    </message>
+    <message>
+        <source>−10 seconds</source>
+        <translation>−10 секунд</translation>
+    </message>
+    <message>
+        <source>Time (mm:ss, hh:mm:ss; for «to a time of day» — 19:00):</source>
+        <translation>Уақыт (мм:сс, сс:мм:сс; «тәулік уақытына дейін» үшін — 19:00):</translation>
+    </message>
+    <message>
+        <source>«%1» is not a time.</source>
+        <translation>«%1» — уақыт емес.</translation>
+    </message>
+</context>
+<context>
+    <name>Triggers</name>
+    <message>
+        <source>When the timer reaches zero</source>
+        <translation>Таймер нөлге жеткенде</translation>
+    </message>
+    <message>
+        <source>When the timer has N seconds left</source>
+        <translation>Таймерде N секунд қалғанда</translation>
+    </message>
+    <message>
+        <source>When the timer has</source>
+        <translation>Таймерде қалғанда</translation>
+    </message>
+    <message>
+        <source> s left</source>
+        <translation> с</translation>
+    </message>
+    <message>
+        <source>Fires on the frame the timer reaches this many seconds left (also with «to a time of day»)</source>
+        <translation>Таймерде осынша секунд қалған кадрда іске қосылады («тәулік уақытына дейін» режимінде де)</translation>
+    </message>
+    <message>
+        <source>+ Another «seconds left»</source>
+        <translation>+ Тағы «секунд қалды»</translation>
+    </message>
+    <message>
+        <source>One more moment before zero with its own actions (e.g. 60 s and 10 s)</source>
+        <translation>Нөлге дейінгі тағы бір сәт, өз әрекеттерімен (мысалы, 60 с және 10 с)</translation>
+    </message>
+</context>
+<context>
+    <name>Titles</name>
+    <message>
+        <source>Lower third — dark, accent bar</source>
+        <translation>Төменгі үштен бір — күңгірт, екпін жолағымен</translation>
+    </message>
+    <message>
+        <source>Lower third — light</source>
+        <translation>Төменгі үштен бір — ашық</translation>
+    </message>
+    <message>
+        <source>Name plate — gradient</source>
+        <translation>Есім тақтасы — градиент</translation>
+    </message>
+    <message>
+        <source>Lower third — text only (outline, shadow)</source>
+        <translation>Төменгі үштен бір — тек мәтін (жиек, көлеңке)</translation>
+    </message>
+    <message>
+        <source>Full-screen caption</source>
+        <translation>Толық экранды жазу</translation>
+    </message>
+    <message>
+        <source>«LIVE» bug</source>
+        <translation>«LIVE» белгісі</translation>
+    </message>
+    <message>
+        <source>Clock</source>
+        <translation>Сағат</translation>
+    </message>
+    <message>
+        <source>Countdown timer</source>
+        <translation>Кері санақ таймері</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation> пкс</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <translation> с</translation>
+    </message>
+    <message>
+        <source>+ {clock}</source>
+        <translation>+ {clock}</translation>
+    </message>
+    <message>
+        <source>+ {timer}</source>
+        <translation>+ {timer}</translation>
+    </message>
+    <message>
+        <source>+10 s</source>
+        <translation>+10 с</translation>
+    </message>
+    <message>
+        <source>+10</source>
+        <translation>+10</translation>
+    </message>
+    <message>
+        <source>−10 s</source>
+        <translation>−10 с</translation>
+    </message>
+    <message>
+        <source>−10</source>
+        <translation>−10</translation>
+    </message>
+    <message>
+        <source>0 — as wide as the text</source>
+        <translation>0 — мәтін еніне қарай</translation>
+    </message>
+    <message>
+        <source>0 — no warning colour</source>
+        <translation>0 — ескерту түсінсіз</translation>
+    </message>
+    <message>
+        <source>10 seconds less</source>
+        <translation>10 секундқа кем</translation>
+    </message>
+    <message>
+        <source>10 seconds more</source>
+        <translation>10 секундқа көп</translation>
+    </message>
+    <message>
+        <source>A new text crossfades over the old one; 0 — at once</source>
+        <translation>Жаңа мәтін ескісінің үстіне біртіндеп шығады; 0 — бірден</translation>
+    </message>
+    <message>
+        <source>A ready style: colours, box, place and animation (the texts stay)</source>
+        <translation>Дайын стиль: түстер, астар, орын және анимация (мәтіндер қалады)</translation>
+    </message>
+    <message>
+        <source>Accent bar on the left</source>
+        <translation>Сол жақта екпін жолағы</translation>
+    </message>
+    <message>
+        <source>Accent colour</source>
+        <translation>Екпін түсі</translation>
+    </message>
+    <message>
+        <source>Across the whole width (band)</source>
+        <translation>Бүкіл ені бойынша (жолақ)</translation>
+    </message>
+    <message>
+        <source>Alignment</source>
+        <translation>Туралау</translation>
+    </message>
+    <message>
+        <source>Animation length</source>
+        <translation>Анимация ұзақтығы</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Қолдану</translation>
+    </message>
+    <message>
+        <source>At zero</source>
+        <translation>Нөлде</translation>
+    </message>
+    <message>
+        <source>Back to the duration, stopped</source>
+        <translation>Ұзақтыққа қайтару, тоқтатылған</translation>
+    </message>
+    <message>
+        <source>Box colour</source>
+        <translation>Астар түсі</translation>
+    </message>
+    <message>
+        <source>Box under the text</source>
+        <translation>Мәтін астындағы астар</translation>
+    </message>
+    <message>
+        <source>Box width</source>
+        <translation>Астар ені</translation>
+    </message>
+    <message>
+        <source>Box</source>
+        <translation>Астар</translation>
+    </message>
+    <message>
+        <source>Change the text (on air it changes smoothly)</source>
+        <translation>Мәтінді өзгерту (эфирде біртіндеп ауысады)</translation>
+    </message>
+    <message>
+        <source>Clock {clock}</source>
+        <translation>Сағат {clock}</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Түс</translation>
+    </message>
+    <message>
+        <source>Comes in</source>
+        <translation>Пайда болу</translation>
+    </message>
+    <message>
+        <source>Corner rounding</source>
+        <translation>Бұрыштарды дөңгелектеу</translation>
+    </message>
+    <message>
+        <source>Distance from the picture edges (5 % — the title-safe area of TV)</source>
+        <translation>Кадр шетінен шегініс (5 % — ТД титрлерінің қауіпсіз аймағы)</translation>
+    </message>
+    <message>
+        <source>Duration</source>
+        <translation>Ұзақтығы</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>Қаріп</translation>
+    </message>
+    <message>
+        <source>For a 1080-line picture; scales with the project</source>
+        <translation>1080 жолды кадр үшін; жобаға қарай масштабталады</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Пішім</translation>
+    </message>
+    <message>
+        <source>From the box colour (left) to the second colour (right)</source>
+        <translation>Астар түсінен (сол жақ) екінші түске (оң жақ)</translation>
+    </message>
+    <message>
+        <source>Goes out</source>
+        <translation>Кету</translation>
+    </message>
+    <message>
+        <source>Gradient</source>
+        <translation>Градиент</translation>
+    </message>
+    <message>
+        <source>How the title looks (transparent parts on the checkerboard)</source>
+        <translation>Титрдің көрінісі (мөлдір жерлері — шахмат торында)</translation>
+    </message>
+    <message>
+        <source>Insert the time of day</source>
+        <translation>Тәулік уақытын қою</translation>
+    </message>
+    <message>
+        <source>Insert the timer into the title (settings on the «Timer» tab)</source>
+        <translation>Титрге таймер қою (баптаулары «Таймер» қойындысында)</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Режим</translation>
+    </message>
+    <message>
+        <source>Name Surname</source>
+        <translation>Аты-жөні</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Қазір</translation>
+    </message>
+    <message>
+        <source>Outline colour</source>
+        <translation>Жиек түсі</translation>
+    </message>
+    <message>
+        <source>Outline width</source>
+        <translation>Жиек қалыңдығы</translation>
+    </message>
+    <message>
+        <source>Outline</source>
+        <translation>Жиек</translation>
+    </message>
+    <message>
+        <source>Padding</source>
+        <translation>Ішкі шегініс</translation>
+    </message>
+    <message>
+        <source>Place and animation</source>
+        <translation>Орын және анимация</translation>
+    </message>
+    <message>
+        <source>Place</source>
+        <translation>Орын</translation>
+    </message>
+    <message>
+        <source>Plays when its overlay channel is taken off (then the channel goes) and with «title … out»</source>
+        <translation>Оның қабаттасу арнасы алынғанда (кейін арна кетеді) және «title … out» командасымен ойналады</translation>
+    </message>
+    <message>
+        <source>Plays when the title goes on air (program or an overlay channel) and with «title … in»</source>
+        <translation>Титр эфирге шыққанда (бағдарлама немесе қабаттасу арнасы) және «title … in» командасымен ойналады</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Лауазымы</translation>
+    </message>
+    <message>
+        <source>Safe area</source>
+        <translation>Қауіпсіз аймақ</translation>
+    </message>
+    <message>
+        <source>Second colour</source>
+        <translation>Екінші түс</translation>
+    </message>
+    <message>
+        <source>Shadow colour</source>
+        <translation>Көлеңке түсі</translation>
+    </message>
+    <message>
+        <source>Shadow distance</source>
+        <translation>Көлеңке ығысуы</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Көлеңке</translation>
+    </message>
+    <message>
+        <source>Shift down</source>
+        <translation>Төмен ығысу</translation>
+    </message>
+    <message>
+        <source>Shift right</source>
+        <translation>Оңға ығысу</translation>
+    </message>
+    <message>
+        <source>Start / pause</source>
+        <translation>Бастау / үзіліс</translation>
+    </message>
+    <message>
+        <source>Start by itself when it goes on air</source>
+        <translation>Эфирге шыққанда өзі басталсын</translation>
+    </message>
+    <message>
+        <source>Subtitle bold</source>
+        <translation>Қосалқы титр жуан</translation>
+    </message>
+    <message>
+        <source>Subtitle colour</source>
+        <translation>Қосалқы титр түсі</translation>
+    </message>
+    <message>
+        <source>Subtitle size</source>
+        <translation>Қосалқы титр өлшемі</translation>
+    </message>
+    <message>
+        <source>Subtitle</source>
+        <translation>Қосалқы титр</translation>
+    </message>
+    <message>
+        <source>Template</source>
+        <translation>Үлгі</translation>
+    </message>
+    <message>
+        <source>Text after</source>
+        <translation>Кейінгі мәтін</translation>
+    </message>
+    <message>
+        <source>Text before</source>
+        <translation>Алдыңғы мәтін</translation>
+    </message>
+    <message>
+        <source>Text change on air</source>
+        <translation>Эфирде мәтінді ауыстыру</translation>
+    </message>
+    <message>
+        <source>Text — %1</source>
+        <translation>Мәтін — %1</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Мәтін</translation>
+    </message>
+    <message>
+        <source>The new text replaces the old one smoothly, also on air. Ctrl+Enter — apply.</source>
+        <translation>Жаңа мәтін ескісін біртіндеп ауыстырады, эфирде де. Ctrl+Enter — қолдану.</translation>
+    </message>
+    <message>
+        <source>The timer is shown where the title or subtitle has {timer}.</source>
+        <translation>Таймер титрде немесе қосалқы титрде {timer} тұрған жерде көрсетіледі.</translation>
+    </message>
+    <message>
+        <source>Time zone</source>
+        <translation>Уақыт белдеуі</translation>
+    </message>
+    <message>
+        <source>Timer</source>
+        <translation>Таймер</translation>
+    </message>
+    <message>
+        <source>Timer: 10 seconds less</source>
+        <translation>Таймер: 10 секундқа кем</translation>
+    </message>
+    <message>
+        <source>Timer: 10 seconds more</source>
+        <translation>Таймер: 10 секундқа көп</translation>
+    </message>
+    <message>
+        <source>Timer: back to its duration (stopped)</source>
+        <translation>Таймер: ұзақтығына қайтару (тоқтатылған)</translation>
+    </message>
+    <message>
+        <source>Timer: start / pause</source>
+        <translation>Таймер: бастау / үзіліс</translation>
+    </message>
+    <message>
+        <source>Title bold</source>
+        <translation>Титр жуан</translation>
+    </message>
+    <message>
+        <source>Title colour</source>
+        <translation>Титр түсі</translation>
+    </message>
+    <message>
+        <source>Title size</source>
+        <translation>Титр өлшемі</translation>
+    </message>
+    <message>
+        <source>Title text; a new line — Enter. {timer} — the timer, {clock} — the time of day</source>
+        <translation>Титр мәтіні; жаңа жол — Enter. {timer} — таймер, {clock} — тәулік уақыты</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Титр</translation>
+    </message>
+    <message>
+        <source>To the time</source>
+        <translation>Уақытқа дейін</translation>
+    </message>
+    <message>
+        <source>UTC+5 (Almaty, Astana)</source>
+        <translation>UTC+5 (Алматы, Астана)</translation>
+    </message>
+    <message>
+        <source>Warning colour in the last</source>
+        <translation>Соңғы секундтарда ескерту түсі</translation>
+    </message>
+    <message>
+        <source>Warning colour</source>
+        <translation>Ескерту түсі</translation>
+    </message>
+    <message>
+        <source>auto (mm:ss, h:mm:ss)</source>
+        <translation>авто (мм:сс, с:мм:сс)</translation>
+    </message>
+    <message>
+        <source>bottom centre</source>
+        <translation>төменде ортада</translation>
+    </message>
+    <message>
+        <source>bottom left (lower third)</source>
+        <translation>төменде сол жақта (төменгі үштен бір)</translation>
+    </message>
+    <message>
+        <source>bottom right</source>
+        <translation>төменде оң жақта</translation>
+    </message>
+    <message>
+        <source>centre</source>
+        <translation>ортада</translation>
+    </message>
+    <message>
+        <source>count the overtime (+00:05)</source>
+        <translation>асып кеткенін санау (+00:05)</translation>
+    </message>
+    <message>
+        <source>count up (stopwatch)</source>
+        <translation>алға санау (секундомер)</translation>
+    </message>
+    <message>
+        <source>countdown of a duration</source>
+        <translation>ұзақтықты кері санау</translation>
+    </message>
+    <message>
+        <source>countdown to a time of day</source>
+        <translation>тәулік уақытына дейін кері санау</translation>
+    </message>
+    <message>
+        <source>e.g. «Start in »</source>
+        <translation>мысалы «Басталуына »</translation>
+    </message>
+    <message>
+        <source>ended</source>
+        <translation>аяқталды</translation>
+    </message>
+    <message>
+        <source>fade</source>
+        <translation>біртіндеп</translation>
+    </message>
+    <message>
+        <source>hh:mm or hh:mm:ss, e.g. 19:00</source>
+        <translation>сс:мм немесе сс:мм:сс, мысалы 19:00</translation>
+    </message>
+    <message>
+        <source>hide the title</source>
+        <translation>титрді жасыру</translation>
+    </message>
+    <message>
+        <source>left</source>
+        <translation>сол жақ</translation>
+    </message>
+    <message>
+        <source>mm:ss or hh:mm:ss, e.g. 05:00</source>
+        <translation>мм:сс немесе сс:мм:сс, мысалы 05:00</translation>
+    </message>
+    <message>
+        <source>none (cut)</source>
+        <translation>жоқ (бірден)</translation>
+    </message>
+    <message>
+        <source>right</source>
+        <translation>оң жақ</translation>
+    </message>
+    <message>
+        <source>running</source>
+        <translation>жүріп тұр</translation>
+    </message>
+    <message>
+        <source>seconds</source>
+        <translation>секунд</translation>
+    </message>
+    <message>
+        <source>show 00:00</source>
+        <translation>00:00 көрсету</translation>
+    </message>
+    <message>
+        <source>slide</source>
+        <translation>жылжу</translation>
+    </message>
+    <message>
+        <source>stopped</source>
+        <translation>тоқтатылған</translation>
+    </message>
+    <message>
+        <source>the computer&apos;s time</source>
+        <translation>компьютер уақыты</translation>
+    </message>
+    <message>
+        <source>top centre</source>
+        <translation>жоғарыда ортада</translation>
+    </message>
+    <message>
+        <source>top left</source>
+        <translation>жоғарыда сол жақта</translation>
+    </message>
+    <message>
+        <source>top right (bug, clock)</source>
+        <translation>жоғарыда оң жақта (белгі, сағат)</translation>
+    </message>
+    <message>
+        <source>wipe</source>
+        <translation>перде</translation>
+    </message>
+    <message>
+        <source>↺ Reset</source>
+        <translation>↺ Қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>▶ / ⏸</source>
+        <translation>▶ / ⏸</translation>
+    </message>
+    <message>
+        <source>✎ Text</source>
+        <translation>✎ Мәтін</translation>
+    </message>
+</context>
+<context>
     <name>Triggers</name>
     <message>
         <source>Triggers — %1</source>

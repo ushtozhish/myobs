@@ -482,7 +482,7 @@ public:
 			DemoChecks();
 			QApplication::quit();
 		};
-		QTimer::singleShot(90000, this, finish); /* whatever happens: checks and quit in time */
+		QTimer::singleShot(105000, this, finish); /* whatever happens: checks and quit in time */
 		auto idle = [this]() { return !switcher_->Transitioning() && !switcher_->PendingRequests(); };
 		auto grabModal = [this, dir](const QString &name, int ms) {
 			QTimer::singleShot(ms, Qt::PreciseTimer, this, [dir, name]() {
@@ -493,9 +493,91 @@ public:
 				}
 			});
 		};
+		/* titles and timers: a lower third over the clip on air, a countdown in overlay 2 (running), the
+		 * timer's triggers (at zero: studio camera with FADE, overlay off, music out, recording; 10 s
+		 * before: the music down), the trigger editor, the title editor and the quick text edit */
+		auto titlesDemo = [this, dir, shot, grabModal, finish]() {
+			auto find = [this](const QString &name) {
+				for (int i = 0; i < switcher_->InputCount(); i++)
+					if (QString::fromStdString(switcher_->InputName(i)) == name)
+						return i;
+				return -1;
+			};
+			OBSDataAutoRelease s = obs_data_create();
+			myobs::ApplyTitleTemplate(s, "lower_modern");
+			obs_data_set_string(s, "title", TR("Demo", "Anna Ivanova").toUtf8().constData());
+			obs_data_set_string(s, "subtitle", TR("Demo", "studio guest · Almaty").toUtf8().constData());
+			inputs_->AddDemoInput("title", TR("Demo", "Title · Anna"), myobs::kTitleSourceId, s, true);
+			const int third = switcher_->InputCount() - 1;
+			OBSDataAutoRelease t = obs_data_create();
+			myobs::ApplyTitleTemplate(t, "countdown");
+			obs_data_set_string(t, "title", "{timer}");
+			obs_data_set_string(t, "subtitle", TR("Demo", "the show starts in").toUtf8().constData());
+			obs_data_set_int(t, "position", 3);
+			obs_data_set_double(t, "timer_duration", 90.0);
+			obs_data_set_int(t, "warn_sec", 10);
+			inputs_->AddDemoInput("timer", TR("Demo", "Countdown · start"), myobs::kTitleSourceId, t, true);
+			const int timer = switcher_->InputCount() - 1;
+			{
+				using A = myobs::TriggerAction;
+				const int cam = find(TR("Demo", "Camera 1")), music = find(TR("Demo", "Music · bed"));
+				myobs::Trigger zero{myobs::TriggerEvent::TimerZero, {}};
+				A air;
+				air.kind = A::Kind::GoOnAir;
+				air.target = cam >= 0 ? switcher_->InputSource(cam) : nullptr;
+				air.airTransition = A::AirTransition::Fade;
+				air.transitionMs = 1000;
+				zero.actions.push_back(air);
+				A off;
+				off.kind = A::Kind::Overlay;
+				off.overlayChannel = 1;
+				off.overlayShow = false;
+				zero.actions.push_back(off);
+				A out;
+				out.target = music >= 0 ? switcher_->InputSource(music) : nullptr;
+				out.level = A::Level::Off;
+				out.rampSec = 3.0;
+				zero.actions.push_back(out);
+				A rec;
+				rec.kind = A::Kind::Record;
+				zero.actions.push_back(rec);
+				myobs::Trigger left{myobs::TriggerEvent::TimerLeft, {}, 10};
+				A down = out;
+				down.level = A::Level::Db;
+				down.db = -12.0;
+				down.rampSec = 5.0;
+				left.actions.push_back(down);
+				switcher_->SetTriggers(timer, {zero, left});
+			}
+			myobs::Commands().Run("overlay", {1, "transition", "cut"});
+			myobs::Commands().Run("overlay", {1, "show", third + 1});
+			QTimer::singleShot(1800, this, [this, dir, shot, grabModal, finish, third, timer]() {
+				shot("24_title_lower_third.png");
+				myobs::Commands().Run("overlay", {1, "hide"});
+				myobs::Commands().Run("overlay", {2, "show", timer + 1});
+				myobs::Commands().Run("timer", {timer + 1, "start"});
+				QTimer::singleShot(2500, this, [this, dir, shot, grabModal, finish, third, timer]() {
+					shot("25_countdown_overlay.png");
+					myobs::TimerInfo info;
+					myobs::TitleTimerGet(switcher_->InputSource(timer), info);
+					blog(LOG_INFO, "demo timer: %s, %s, text module %s", info.text.c_str(), info.running ? "running" : "NOT RUNNING",
+					     myobs::TitleTextModule());
+					grabModal("26_triggers_timer.png", 700);
+					inputs_->OpenTriggers(timer);
+					grabModal("27_title_editor.png", 900);
+					inputs_->OpenProperties(third);
+					grabModal("27b_timer_editor.png", 900);
+					inputs_->OpenTimerProperties(timer);
+					grabModal("28_title_quick_edit.png", 500);
+					inputs_->OpenTitleText(third);
+					myobs::Commands().Run("overlay", {2, "hide"});
+					finish();
+				});
+			});
+		};
 		/* clips: a real clip (made here) with in / out brackets and ping-pong, in Preview with the seek
 		 * bar, then on air (the Program bar: time left), then its properties */
-		auto clipsDemo = [this, dir, shot, grabModal, finish]() {
+		auto clipsDemo = [this, dir, shot, grabModal, finish = titlesDemo]() {
 			const QString file = dir + "/inputs/demo-clip.mkv";
 			QDir().mkpath(dir + "/inputs");
 			if (!clipdemo::MakeClip(file)) {
@@ -1432,6 +1514,7 @@ int main(int argc, char *argv[])
 		obs_data_release(priv);
 	}
 	myobs::LoadPlugins();
+	myobs::RegisterTitleSource(); /* «Титр» / «Таймер» inputs (after the text modules) */
 	obs_log_loaded_modules();
 	if (!demoDir.isEmpty())
 		demo::RegisterSources();

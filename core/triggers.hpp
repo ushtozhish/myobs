@@ -2,7 +2,9 @@
 //
 // Event of an input: it goes on air (OnAir) or off air (OffAir) - at the CUT frame, or at the
 // start of a FADE, so automation runs together with the picture; its video (a clip) reached its end
-// (VideoEnded, on the engine tick the clip reports «ended»; a looping clip never ends).
+// (VideoEnded, on the engine tick the clip reports «ended»; a looping clip never ends); its timer
+// (a «Титр» / «Таймер» input with {timer}, titles.hpp) reached zero (TimerZero) or has `seconds` left
+// (TimerLeft) - on the very switcher tick the timer crosses it, so «at zero: CUT» is frame-exact.
 // Actions (each with «через» = delay before it starts):
 //   Volume     - moves the fader of an input (this one or any other; the real fader the operator
 //                sees, AudioBus::RampVolume): off (−∞), a level in dB, or «как было» (back to where the
@@ -34,8 +36,8 @@
 
 namespace myobs {
 
-enum class TriggerEvent { OnAir, OffAir, VideoEnded };
-constexpr int kTriggerEvents = 3;
+enum class TriggerEvent { OnAir, OffAir, VideoEnded, TimerZero, TimerLeft };
+constexpr int kTriggerEvents = 5;
 
 struct TriggerAction {
 	enum class Kind { Volume, GoOnAir, ShowScreen, Overlay, Record, SendToGuest, Route, Layer } kind = Kind::Volume;
@@ -63,6 +65,7 @@ struct TriggerAction {
 struct Trigger {
 	TriggerEvent event = TriggerEvent::OnAir;
 	std::vector<TriggerAction> actions;
+	int seconds = 10; // TimerLeft: fires when this many seconds are left
 };
 
 } // namespace myobs

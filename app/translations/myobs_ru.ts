@@ -4177,6 +4177,709 @@ Cut point %3 ms, sound %4</source>
     </message>
 </context>
 <context>
+    <name>Commands</name>
+    <message>
+        <source>Titles and timers</source>
+        <translation>Титры и таймеры</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; onair|offair|ended|zero</source>
+        <translation>&lt;вход&gt; onair|offair|ended|zero</translation>
+    </message>
+    <message>
+        <source>Run the input triggers: as on going on air / off air / at the end of the video / when its timer reaches zero</source>
+        <translation>Запустить триггеры входа: как при выходе в эфир / уходе из эфира / в конце видео / когда его таймер дошёл до нуля</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; start|pause|toggle|reset|set &lt;time&gt;|add &lt;s&gt;</source>
+        <translation>&lt;вход&gt; start|pause|toggle|reset|set &lt;время&gt;|add &lt;с&gt;</translation>
+    </message>
+    <message>
+        <source>Timer of a title input: start / pause / reset / set a time (05:00; for «to a time of day» 19:00) / add seconds (−10 takes away)</source>
+        <translation>Таймер входа-титра: старт / пауза / сброс / задать время (05:00; для «до времени суток» 19:00) / добавить секунды (−10 — убавить)</translation>
+    </message>
+    <message>
+        <source>Timer</source>
+        <translation>Таймер</translation>
+    </message>
+    <message>
+        <source>time or seconds</source>
+        <translation>время или секунды</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; in|out|toggle|text &lt;title&gt; [subtitle]</source>
+        <translation>&lt;вход&gt; in|out|toggle|text &lt;титр&gt; [подтитр]</translation>
+    </message>
+    <message>
+        <source>Title: play its in / out animation, or a new text (changes smoothly on air)</source>
+        <translation>Титр: анимация появления / ухода или новый текст (в эфире меняется плавно)</translation>
+    </message>
+    <message>
+        <source>title 4 text &quot;Anna Ivanova&quot; &quot;Director&quot;</source>
+        <translation>title 4 text &quot;Анна Иванова&quot; &quot;Режиссёр&quot;</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Титр</translation>
+    </message>
+    <message>
+        <source>title</source>
+        <translation>титр</translation>
+    </message>
+    <message>
+        <source>subtitle</source>
+        <translation>подтитр</translation>
+    </message>
+</context>
+<context>
+    <name>Demo</name>
+    <message>
+        <source>Title · Anna</source>
+        <translation>Титр · Анна</translation>
+    </message>
+    <message>
+        <source>Countdown · start</source>
+        <translation>Отсчёт · начало</translation>
+    </message>
+    <message>
+        <source>the show starts in</source>
+        <translation>до начала эфира</translation>
+    </message>
+</context>
+<context>
+    <name>Inputs</name>
+    <message>
+        <source>+ Title</source>
+        <translation>+ Титр</translation>
+    </message>
+    <message>
+        <source>A title with transparency: lower third, name plate, caption, «LIVE» bug, clock — templates, fonts, colours, box, in / out animation</source>
+        <translation>Титр с прозрачностью: нижняя треть, плашка с именем, надпись, плашка «LIVE», часы — шаблоны, шрифты, цвета, подложка, анимация появления и ухода</translation>
+    </message>
+    <message>
+        <source>+ Timer</source>
+        <translation>+ Таймер</translation>
+    </message>
+    <message>
+        <source>A countdown (to a duration or to a time of day), stopwatch or clock as a title; «at zero» and «N seconds left» run triggers</source>
+        <translation>Обратный отсчёт (длительности или до времени суток), секундомер или часы как титр; «дошёл до нуля» и «осталось N секунд» запускают триггеры</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Титр</translation>
+    </message>
+    <message>
+        <source>Timer</source>
+        <translation>Таймер</translation>
+    </message>
+    <message>
+        <source>Change the text…</source>
+        <translation>Изменить текст…</translation>
+    </message>
+    <message>
+        <source>Play the out animation (stays on air, hidden)</source>
+        <translation>Анимация ухода (остаётся в эфире, скрыт)</translation>
+    </message>
+    <message>
+        <source>Play the in animation</source>
+        <translation>Анимация появления</translation>
+    </message>
+    <message>
+        <source>Timer — %1</source>
+        <translation>Таймер — %1</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Старт</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Сброс</translation>
+    </message>
+    <message>
+        <source>Set the time…</source>
+        <translation>Задать время…</translation>
+    </message>
+    <message>
+        <source>+10 seconds</source>
+        <translation>+10 секунд</translation>
+    </message>
+    <message>
+        <source>−10 seconds</source>
+        <translation>−10 секунд</translation>
+    </message>
+    <message>
+        <source>Time (mm:ss, hh:mm:ss; for «to a time of day» — 19:00):</source>
+        <translation>Время (мм:сс, чч:мм:сс; для «до времени суток» — 19:00):</translation>
+    </message>
+    <message>
+        <source>«%1» is not a time.</source>
+        <translation>«%1» — это не время.</translation>
+    </message>
+</context>
+<context>
+    <name>Triggers</name>
+    <message>
+        <source>When the timer reaches zero</source>
+        <translation>Когда таймер дошёл до нуля</translation>
+    </message>
+    <message>
+        <source>When the timer has N seconds left</source>
+        <translation>Когда у таймера осталось N секунд</translation>
+    </message>
+    <message>
+        <source>When the timer has</source>
+        <translation>Когда у таймера осталось</translation>
+    </message>
+    <message>
+        <source> s left</source>
+        <translation> с</translation>
+    </message>
+    <message>
+        <source>Fires on the frame the timer reaches this many seconds left (also with «to a time of day»)</source>
+        <translation>Срабатывает на том кадре, когда у таймера остаётся столько секунд (и в режиме «до времени суток»)</translation>
+    </message>
+    <message>
+        <source>+ Another «seconds left»</source>
+        <translation>+ Ещё «осталось секунд»</translation>
+    </message>
+    <message>
+        <source>One more moment before zero with its own actions (e.g. 60 s and 10 s)</source>
+        <translation>Ещё один момент до нуля со своими действиями (например, 60 с и 10 с)</translation>
+    </message>
+</context>
+<context>
+    <name>Titles</name>
+    <message>
+        <source>Lower third — dark, accent bar</source>
+        <translation>Нижняя треть — тёмная, с акцентной полосой</translation>
+    </message>
+    <message>
+        <source>Lower third — light</source>
+        <translation>Нижняя треть — светлая</translation>
+    </message>
+    <message>
+        <source>Name plate — gradient</source>
+        <translation>Плашка с именем — градиент</translation>
+    </message>
+    <message>
+        <source>Lower third — text only (outline, shadow)</source>
+        <translation>Нижняя треть — только текст (обводка, тень)</translation>
+    </message>
+    <message>
+        <source>Full-screen caption</source>
+        <translation>Надпись на весь экран</translation>
+    </message>
+    <message>
+        <source>«LIVE» bug</source>
+        <translation>Плашка «LIVE»</translation>
+    </message>
+    <message>
+        <source>Clock</source>
+        <translation>Часы</translation>
+    </message>
+    <message>
+        <source>Countdown timer</source>
+        <translation>Таймер обратного отсчёта</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation> пкс</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <translation> с</translation>
+    </message>
+    <message>
+        <source>+ {clock}</source>
+        <translation>+ {clock}</translation>
+    </message>
+    <message>
+        <source>+ {timer}</source>
+        <translation>+ {timer}</translation>
+    </message>
+    <message>
+        <source>+10 s</source>
+        <translation>+10 с</translation>
+    </message>
+    <message>
+        <source>+10</source>
+        <translation>+10</translation>
+    </message>
+    <message>
+        <source>−10 s</source>
+        <translation>−10 с</translation>
+    </message>
+    <message>
+        <source>−10</source>
+        <translation>−10</translation>
+    </message>
+    <message>
+        <source>0 — as wide as the text</source>
+        <translation>0 — по ширине текста</translation>
+    </message>
+    <message>
+        <source>0 — no warning colour</source>
+        <translation>0 — без цвета предупреждения</translation>
+    </message>
+    <message>
+        <source>10 seconds less</source>
+        <translation>на 10 секунд меньше</translation>
+    </message>
+    <message>
+        <source>10 seconds more</source>
+        <translation>на 10 секунд больше</translation>
+    </message>
+    <message>
+        <source>A new text crossfades over the old one; 0 — at once</source>
+        <translation>Новый текст плавно проявляется поверх старого; 0 — сразу</translation>
+    </message>
+    <message>
+        <source>A ready style: colours, box, place and animation (the texts stay)</source>
+        <translation>Готовый стиль: цвета, подложка, место и анимация (тексты остаются)</translation>
+    </message>
+    <message>
+        <source>Accent bar on the left</source>
+        <translation>Акцентная полоса слева</translation>
+    </message>
+    <message>
+        <source>Accent colour</source>
+        <translation>Цвет акцента</translation>
+    </message>
+    <message>
+        <source>Across the whole width (band)</source>
+        <translation>На всю ширину (полоса)</translation>
+    </message>
+    <message>
+        <source>Alignment</source>
+        <translation>Выравнивание</translation>
+    </message>
+    <message>
+        <source>Animation length</source>
+        <translation>Длительность анимации</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <source>At zero</source>
+        <translation>На нуле</translation>
+    </message>
+    <message>
+        <source>Back to the duration, stopped</source>
+        <translation>Вернуть к длительности, остановлен</translation>
+    </message>
+    <message>
+        <source>Box colour</source>
+        <translation>Цвет подложки</translation>
+    </message>
+    <message>
+        <source>Box under the text</source>
+        <translation>Подложка под текстом</translation>
+    </message>
+    <message>
+        <source>Box width</source>
+        <translation>Ширина подложки</translation>
+    </message>
+    <message>
+        <source>Box</source>
+        <translation>Подложка</translation>
+    </message>
+    <message>
+        <source>Change the text (on air it changes smoothly)</source>
+        <translation>Изменить текст (в эфире меняется плавно)</translation>
+    </message>
+    <message>
+        <source>Clock {clock}</source>
+        <translation>Часы {clock}</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Цвет</translation>
+    </message>
+    <message>
+        <source>Comes in</source>
+        <translation>Появление</translation>
+    </message>
+    <message>
+        <source>Corner rounding</source>
+        <translation>Скругление углов</translation>
+    </message>
+    <message>
+        <source>Distance from the picture edges (5 % — the title-safe area of TV)</source>
+        <translation>Отступ от краёв кадра (5 % — безопасная зона титров ТВ)</translation>
+    </message>
+    <message>
+        <source>Duration</source>
+        <translation>Длительность</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>Шрифт</translation>
+    </message>
+    <message>
+        <source>For a 1080-line picture; scales with the project</source>
+        <translation>Для кадра в 1080 строк; масштабируется по проекту</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Формат</translation>
+    </message>
+    <message>
+        <source>From the box colour (left) to the second colour (right)</source>
+        <translation>От цвета подложки (слева) ко второму цвету (справа)</translation>
+    </message>
+    <message>
+        <source>Goes out</source>
+        <translation>Уход</translation>
+    </message>
+    <message>
+        <source>Gradient</source>
+        <translation>Градиент</translation>
+    </message>
+    <message>
+        <source>How the title looks (transparent parts on the checkerboard)</source>
+        <translation>Как выглядит титр (прозрачные места — на шахматке)</translation>
+    </message>
+    <message>
+        <source>Insert the time of day</source>
+        <translation>Вставить время суток</translation>
+    </message>
+    <message>
+        <source>Insert the timer into the title (settings on the «Timer» tab)</source>
+        <translation>Вставить таймер в титр (настройки на вкладке «Таймер»)</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Режим</translation>
+    </message>
+    <message>
+        <source>Name Surname</source>
+        <translation>Имя Фамилия</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Сейчас</translation>
+    </message>
+    <message>
+        <source>Outline colour</source>
+        <translation>Цвет обводки</translation>
+    </message>
+    <message>
+        <source>Outline width</source>
+        <translation>Толщина обводки</translation>
+    </message>
+    <message>
+        <source>Outline</source>
+        <translation>Обводка</translation>
+    </message>
+    <message>
+        <source>Padding</source>
+        <translation>Поля</translation>
+    </message>
+    <message>
+        <source>Place and animation</source>
+        <translation>Место и анимация</translation>
+    </message>
+    <message>
+        <source>Place</source>
+        <translation>Место</translation>
+    </message>
+    <message>
+        <source>Plays when its overlay channel is taken off (then the channel goes) and with «title … out»</source>
+        <translation>Играет, когда его канал наложения снимают (потом канал уходит), и по команде «title … out»</translation>
+    </message>
+    <message>
+        <source>Plays when the title goes on air (program or an overlay channel) and with «title … in»</source>
+        <translation>Играет, когда титр выходит в эфир (программа или канал наложения), и по команде «title … in»</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Должность</translation>
+    </message>
+    <message>
+        <source>Safe area</source>
+        <translation>Безопасная зона</translation>
+    </message>
+    <message>
+        <source>Second colour</source>
+        <translation>Второй цвет</translation>
+    </message>
+    <message>
+        <source>Shadow colour</source>
+        <translation>Цвет тени</translation>
+    </message>
+    <message>
+        <source>Shadow distance</source>
+        <translation>Смещение тени</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Тень</translation>
+    </message>
+    <message>
+        <source>Shift down</source>
+        <translation>Сдвиг вниз</translation>
+    </message>
+    <message>
+        <source>Shift right</source>
+        <translation>Сдвиг вправо</translation>
+    </message>
+    <message>
+        <source>Start / pause</source>
+        <translation>Старт / пауза</translation>
+    </message>
+    <message>
+        <source>Start by itself when it goes on air</source>
+        <translation>Запускаться самому при выходе в эфир</translation>
+    </message>
+    <message>
+        <source>Subtitle bold</source>
+        <translation>Подтитр жирным</translation>
+    </message>
+    <message>
+        <source>Subtitle colour</source>
+        <translation>Цвет подтитра</translation>
+    </message>
+    <message>
+        <source>Subtitle size</source>
+        <translation>Размер подтитра</translation>
+    </message>
+    <message>
+        <source>Subtitle</source>
+        <translation>Подтитр</translation>
+    </message>
+    <message>
+        <source>Template</source>
+        <translation>Шаблон</translation>
+    </message>
+    <message>
+        <source>Text after</source>
+        <translation>Текст после</translation>
+    </message>
+    <message>
+        <source>Text before</source>
+        <translation>Текст перед</translation>
+    </message>
+    <message>
+        <source>Text change on air</source>
+        <translation>Смена текста в эфире</translation>
+    </message>
+    <message>
+        <source>Text — %1</source>
+        <translation>Текст — %1</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Текст</translation>
+    </message>
+    <message>
+        <source>The new text replaces the old one smoothly, also on air. Ctrl+Enter — apply.</source>
+        <translation>Новый текст плавно сменяет старый, и в эфире тоже. Ctrl+Enter — применить.</translation>
+    </message>
+    <message>
+        <source>The timer is shown where the title or subtitle has {timer}.</source>
+        <translation>Таймер показывается там, где в титре или подтитре стоит {timer}.</translation>
+    </message>
+    <message>
+        <source>Time zone</source>
+        <translation>Часовой пояс</translation>
+    </message>
+    <message>
+        <source>Timer</source>
+        <translation>Таймер</translation>
+    </message>
+    <message>
+        <source>Timer: 10 seconds less</source>
+        <translation>Таймер: на 10 секунд меньше</translation>
+    </message>
+    <message>
+        <source>Timer: 10 seconds more</source>
+        <translation>Таймер: на 10 секунд больше</translation>
+    </message>
+    <message>
+        <source>Timer: back to its duration (stopped)</source>
+        <translation>Таймер: вернуть к длительности (остановлен)</translation>
+    </message>
+    <message>
+        <source>Timer: start / pause</source>
+        <translation>Таймер: старт / пауза</translation>
+    </message>
+    <message>
+        <source>Title bold</source>
+        <translation>Титр жирным</translation>
+    </message>
+    <message>
+        <source>Title colour</source>
+        <translation>Цвет титра</translation>
+    </message>
+    <message>
+        <source>Title size</source>
+        <translation>Размер титра</translation>
+    </message>
+    <message>
+        <source>Title text; a new line — Enter. {timer} — the timer, {clock} — the time of day</source>
+        <translation>Текст титра; новая строка — Enter. {timer} — таймер, {clock} — время суток</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Титр</translation>
+    </message>
+    <message>
+        <source>To the time</source>
+        <translation>До времени</translation>
+    </message>
+    <message>
+        <source>UTC+5 (Almaty, Astana)</source>
+        <translation>UTC+5 (Алматы, Астана)</translation>
+    </message>
+    <message>
+        <source>Warning colour in the last</source>
+        <translation>Цвет предупреждения в последние</translation>
+    </message>
+    <message>
+        <source>Warning colour</source>
+        <translation>Цвет предупреждения</translation>
+    </message>
+    <message>
+        <source>auto (mm:ss, h:mm:ss)</source>
+        <translation>авто (мм:сс, ч:мм:сс)</translation>
+    </message>
+    <message>
+        <source>bottom centre</source>
+        <translation>внизу по центру</translation>
+    </message>
+    <message>
+        <source>bottom left (lower third)</source>
+        <translation>внизу слева (нижняя треть)</translation>
+    </message>
+    <message>
+        <source>bottom right</source>
+        <translation>внизу справа</translation>
+    </message>
+    <message>
+        <source>centre</source>
+        <translation>по центру</translation>
+    </message>
+    <message>
+        <source>count the overtime (+00:05)</source>
+        <translation>считать перебор (+00:05)</translation>
+    </message>
+    <message>
+        <source>count up (stopwatch)</source>
+        <translation>прямой счёт (секундомер)</translation>
+    </message>
+    <message>
+        <source>countdown of a duration</source>
+        <translation>обратный отсчёт длительности</translation>
+    </message>
+    <message>
+        <source>countdown to a time of day</source>
+        <translation>обратный отсчёт до времени суток</translation>
+    </message>
+    <message>
+        <source>e.g. «Start in »</source>
+        <translation>например «До начала »</translation>
+    </message>
+    <message>
+        <source>ended</source>
+        <translation>закончился</translation>
+    </message>
+    <message>
+        <source>fade</source>
+        <translation>растворение</translation>
+    </message>
+    <message>
+        <source>hh:mm or hh:mm:ss, e.g. 19:00</source>
+        <translation>чч:мм или чч:мм:сс, например 19:00</translation>
+    </message>
+    <message>
+        <source>hide the title</source>
+        <translation>скрыть титр</translation>
+    </message>
+    <message>
+        <source>left</source>
+        <translation>слева</translation>
+    </message>
+    <message>
+        <source>mm:ss or hh:mm:ss, e.g. 05:00</source>
+        <translation>мм:сс или чч:мм:сс, например 05:00</translation>
+    </message>
+    <message>
+        <source>none (cut)</source>
+        <translation>нет (сразу)</translation>
+    </message>
+    <message>
+        <source>right</source>
+        <translation>справа</translation>
+    </message>
+    <message>
+        <source>running</source>
+        <translation>идёт</translation>
+    </message>
+    <message>
+        <source>seconds</source>
+        <translation>секунды</translation>
+    </message>
+    <message>
+        <source>show 00:00</source>
+        <translation>показывать 00:00</translation>
+    </message>
+    <message>
+        <source>slide</source>
+        <translation>выезд</translation>
+    </message>
+    <message>
+        <source>stopped</source>
+        <translation>остановлен</translation>
+    </message>
+    <message>
+        <source>the computer&apos;s time</source>
+        <translation>время компьютера</translation>
+    </message>
+    <message>
+        <source>top centre</source>
+        <translation>вверху по центру</translation>
+    </message>
+    <message>
+        <source>top left</source>
+        <translation>вверху слева</translation>
+    </message>
+    <message>
+        <source>top right (bug, clock)</source>
+        <translation>вверху справа (плашка, часы)</translation>
+    </message>
+    <message>
+        <source>wipe</source>
+        <translation>шторка</translation>
+    </message>
+    <message>
+        <source>↺ Reset</source>
+        <translation>↺ Сброс</translation>
+    </message>
+    <message>
+        <source>▶ / ⏸</source>
+        <translation>▶ / ⏸</translation>
+    </message>
+    <message>
+        <source>✎ Text</source>
+        <translation>✎ Текст</translation>
+    </message>
+</context>
+<context>
     <name>Triggers</name>
     <message>
         <source>Triggers — %1</source>

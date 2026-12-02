@@ -75,7 +75,7 @@ inline QJsonArray ToJson(const std::vector<myobs::Trigger> &triggers, const std:
 			o["routeOn"] = a.routeOn;
 			actions.append(o);
 		}
-		arr.append(QJsonObject{{"event", (int)t.event}, {"actions", actions}});
+		arr.append(QJsonObject{{"event", (int)t.event}, {"actions", actions}, {"seconds", t.seconds}});
 	}
 	return arr;
 }
@@ -87,6 +87,7 @@ inline std::vector<myobs::Trigger> FromJson(const QJsonArray &arr, const std::ve
 		const QJsonObject t = v.toObject();
 		myobs::Trigger trig;
 		trig.event = (myobs::TriggerEvent)std::clamp(t["event"].toInt(), 0, myobs::kTriggerEvents - 1);
+		trig.seconds = std::max(1, t["seconds"].toInt(10));
 		for (const auto &av : t["actions"].toArray()) {
 			const QJsonObject o = av.toObject();
 			myobs::TriggerAction a;
@@ -122,17 +123,37 @@ inline std::vector<myobs::Trigger> FromJson(const QJsonArray &arr, const std::ve
 }
 
 /* Edits `triggers` in place; returns true on OK. screens: (id, title). media: the input is a clip
- * (the «video ended» section is shown). */
+ * (the «video ended» section is shown). timer: the input shows a timer (the sections «timer at zero»
+ * and «N seconds left», several of the latter with their own N). */
 inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::Trigger> &triggers,
 		 const std::vector<InputRef> &inputs, const std::vector<std::pair<QString, QString>> &screens,
-		 bool media = false)
+		 bool media = false, bool timer = false)
 {
 	using A = myobs::TriggerAction;
-	/* working copy: one list per event */
-	std::vector<A> lists[myobs::kTriggerEvents];
-	for (const myobs::Trigger &t : triggers)
-		for (const A &a : t.actions)
-			lists[(int)t.event].push_back(a);
+	using E = myobs::TriggerEvent;
+	/* working copy: one group per event (TimerLeft: one per number of seconds) */
+	struct Group {
+		E event;
+		int seconds = 10;
+		std::vector<A> actions;
+	};
+	std::vector<Group> groups;
+	for (int ev = 0; ev < myobs::kTriggerEvents; ev++)
+		if ((E)ev != E::TimerLeft)
+			groups.push_back({(E)ev, 10, {}});
+	for (const myobs::Trigger &t : triggers) {
+		Group *g = nullptr;
+		for (Group &x : groups)
+			if (x.event == t.event && (t.event != E::TimerLeft || x.seconds == t.seconds))
+				g = &x;
+		if (!g) {
+			groups.push_back({t.event, t.seconds, {}});
+			g = &groups.back();
+		}
+		g->actions.insert(g->actions.end(), t.actions.begin(), t.actions.end());
+	}
+	if (timer && std::none_of(groups.begin(), groups.end(), [](const Group &x) { return x.event == E::TimerLeft; }))
+		groups.push_back({E::TimerLeft, 10, {}});
 
 	QDialog d(parent);
 	d.setWindowTitle(TR("Triggers", "Triggers — %1").arg(inputName));
@@ -154,21 +175,48 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 		}
 		int row = 0;
 		const QString titles[myobs::kTriggerEvents] = {TR("Triggers", "When it goes on air"), TR("Triggers", "When it goes off air"),
-								   TR("Triggers", "When the video has ended")};
-		for (int ev = 0; ev < myobs::kTriggerEvents; ev++) {
-			if (ev == (int)myobs::TriggerEvent::VideoEnded && !media && lists[ev].empty())
+								   TR("Triggers", "When the video has ended"), TR("Triggers", "When the timer reaches zero"),
+								   TR("Triggers", "When the timer has N seconds left")};
+		for (size_t g = 0; g < groups.size(); g++) {
+			const E ev = groups[g].event;
+			if (ev == E::VideoEnded && !media && groups[g].actions.empty())
 				continue; /* only clips end */
-			auto *title = new QLabel(QString("<b>%1</b>").arg(titles[ev]), host);
-			grid->addWidget(title, row, 0, 1, 4);
+			if ((ev == E::TimerZero || ev == E::TimerLeft) && !timer && groups[g].actions.empty())
+				continue; /* only titles with a timer count */
+			if (ev == E::TimerLeft) { /* «Когда осталось [10] с» */
+				auto *head = new QWidget(host);
+				auto *hl = new QHBoxLayout(head);
+				hl->setContentsMargins(0, 0, 0, 0);
+				hl->addWidget(new QLabel(QString("<b>%1</b>").arg(TR("Triggers", "When the timer has")), head));
+				auto *sec = new QSpinBox(head);
+				sec->setRange(1, 86400);
+				sec->setSuffix(TR("Triggers", " s left"));
+				sec->setValue(groups[g].seconds);
+				sec->setToolTip(TR("Triggers", "Fires on the frame the timer reaches this many seconds left (also with «to a time of day»)"));
+				hl->addWidget(sec);
+				hl->addStretch(1);
+				QObject::connect(sec, &QSpinBox::valueChanged, &d, [&, g](int v) { groups[g].seconds = v; });
+				grid->addWidget(head, row, 0, 1, 4);
+				auto *more = new QPushButton(TR("Triggers", "+ Another «seconds left»"), host);
+				more->setToolTip(TR("Triggers", "One more moment before zero with its own actions (e.g. 60 s and 10 s)"));
+				grid->addWidget(more, row, 4, 1, 2);
+				QObject::connect(more, &QPushButton::clicked, &d, [&]() {
+					groups.push_back({E::TimerLeft, 5, {}});
+					QMetaObject::invokeMethod(&d, [&]() { rebuild(); }, Qt::QueuedConnection);
+				});
+			} else {
+				auto *title = new QLabel(QString("<b>%1</b>").arg(titles[(int)ev]), host);
+				grid->addWidget(title, row, 0, 1, 4);
+			}
 			auto *add = new QPushButton(TR("Triggers", "+ Action"), host);
 			grid->addWidget(add, row, 6, 1, 2);
-			QObject::connect(add, &QPushButton::clicked, &d, [&, ev]() {
-				lists[ev].push_back(A{});
+			QObject::connect(add, &QPushButton::clicked, &d, [&, g]() {
+				groups[g].actions.push_back(A{});
 				QMetaObject::invokeMethod(&d, [&]() { rebuild(); }, Qt::QueuedConnection);
 			});
 			row++;
-			for (size_t k = 0; k < lists[ev].size(); k++) {
-				A *a = &lists[ev][k];
+			for (size_t k = 0; k < groups[g].actions.size(); k++) {
+				A *a = &groups[g].actions[k];
 				auto *kind = new QComboBox(host);
 				kind->addItem(TR("Triggers", "Sound: volume"), (int)A::Kind::Volume);
 				kind->addItem(TR("Triggers", "Go to air"), (int)A::Kind::GoOnAir);
@@ -367,8 +415,8 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 				del->setStyleSheet("padding: 2px 8px;"); /* the window's button padding would hide the × */
 				del->setToolTip(TR("Triggers", "Delete the action"));
 				grid->addWidget(del, row, 7);
-				QObject::connect(del, &QPushButton::clicked, &d, [&, ev, k]() {
-					lists[ev].erase(lists[ev].begin() + (long)k);
+				QObject::connect(del, &QPushButton::clicked, &d, [&, g, k]() {
+					groups[g].actions.erase(groups[g].actions.begin() + (long)k);
 					QMetaObject::invokeMethod(&d, [&]() { rebuild(); }, Qt::QueuedConnection);
 				});
 				row++;
@@ -390,9 +438,9 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 	if (d.exec() != QDialog::Accepted)
 		return false;
 	triggers.clear();
-	for (int ev = 0; ev < myobs::kTriggerEvents; ev++)
-		if (!lists[ev].empty())
-			triggers.push_back({(myobs::TriggerEvent)ev, lists[ev]});
+	for (const Group &g : groups)
+		if (!g.actions.empty())
+			triggers.push_back({g.event, g.actions, g.seconds});
 	return true;
 }
 

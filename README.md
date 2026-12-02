@@ -179,6 +179,35 @@ click shows or takes off the channel's content. Right click — which input is i
 transition CUT / FADE / SLIDE and its duration. An input goes into a channel with the buttons **1–4**
 under the tile picture (again — take it off). A channel on air is lit red.
 
+## Titles and timers
+
+**+ Title** — a title with transparency, drawn on the video card: lower third, name plate, full-screen
+caption, «LIVE» bug, clock. **+ Timer** — the same title showing a timer.
+
+- **Templates** (dark lower third with an accent bar, light, gradient plate, text only with outline and
+  shadow, caption band, «LIVE», clock, countdown) set colours, box, place and animation in one step;
+  everything can be changed: font, sizes, colours, box (colour or gradient, rounding, padding, width,
+  a band across the whole width), accent bar, outline, shadow, alignment, place in the safe area
+  (5 % by default) and shifts. Sizes are for a 1080-line picture and scale with the project (9:16 too).
+- **Animation** in and out: fade, slide, wipe (and its length). It plays when the title goes on air —
+  in an overlay channel or on the program. When its overlay channel is taken off, the title first plays
+  its out animation, then the channel goes.
+- **«✎ Text»** on the tile (or right click → «Change the text…») — a quick window with the title and
+  subtitle only; on air the new text crossfades over the old one («Text change on air», ms).
+- A title is an ordinary input: put it into overlay channels 1–4, into a layer of another input, or on air.
+- **Timer**: `{timer}` in the title or subtitle. Modes: countdown of a duration (05:00), countdown to a
+  time of day (19:00, the computer's time or a UTC offset — UTC+5 for Almaty), count up (stopwatch);
+  `{clock}` — the time of day. Format (auto, mm:ss, hh:mm:ss, seconds, mm:ss.t), text before / after,
+  a warning colour in the last N seconds, at zero: show 00:00, hide the title or count the overtime
+  (+00:05); «start by itself when it goes on air».
+- Timer buttons on the tile: **▶/⏸**, **↺** (back to the duration), **−10**, **+10**; the same in the
+  right-click menu («Set the time…»), in the editor and as the command `timer`.
+- **Triggers of a timer**: «When the timer reaches zero» and «When the timer has N seconds left» (several,
+  each with its own N). They fire on the very frame the timer gets there (the timer counts on the
+  engine's frame clock) and run any trigger action. Example — a countdown before the show: at zero the
+  studio camera goes on air with FADE, the countdown overlay goes, the music fades out, the recording
+  starts; 10 s before: the music goes down to −12 dB.
+
 ## Screens and multiview
 
 - **«Screens»**: full-screen output to any monitor or LED: Program, Program without overlays,
@@ -283,7 +312,9 @@ name in quotes. Buttons, hotkeys, triggers and OSC call the same commands.
 | `send` | `<input> <M\|A…G> <dB>` | Input send level to a bus |
 | `delay` | `<input> <ms>` | Input sound delay |
 | `effect` | `<input> gate\|compressor\|eq\|limiter [on\|off\|toggle]` | Input effect on / off |
-| `trigger` | `<input> onair\|offair\|ended` | Run the input's triggers (on air / off air / end of video) |
+| `trigger` | `<input> onair\|offair\|ended\|zero` | Run the input's triggers (on air / off air / end of video / timer at zero) |
+| `timer` | `<input> start\|pause\|toggle\|reset\|set <time>\|add <s>` | Timer of a title: start, pause, reset, set (05:00; 19:00 for «to a time of day»), add seconds (−10 takes away) |
+| `title` | `<input> in\|out\|toggle\|text <title> [subtitle]` | Title: in / out animation, or a new text (smoothly on air) |
 | `tab` | `<tab>` | Open an inputs tab (0 — «All») |
 | `mixer` | `[1\|0]` | Mixer panel |
 | `multiview` | `[1\|0]` | Multiview window |

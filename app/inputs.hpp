@@ -50,6 +50,7 @@
 #include "overlays_ui.hpp"
 #include "transitions_ui.hpp"
 #include "multiview_ui.hpp"
+#include "titles_ui.hpp"
 
 #include <QGuiApplication>
 #include <QScreen>
@@ -136,6 +137,7 @@ public:
 		outer->setContentsMargins(4, 4, 4, 4);
 		outer->setSpacing(4);
 		auto *left = new QVBoxLayout();
+		rows_ = left;
 		left->setSpacing(3);
 		thumb_ = new SourceDisplay(SourceDisplay::Mode::Thumbnail, this);
 		thumb_->setFixedSize(kThumbW, kThumbH);
@@ -199,6 +201,12 @@ public:
 						       : recTip_);
 		}
 		rec_->setEnabled(on || !saving);
+	}
+	/* an extra row under the name (titles: ✎ text, timer buttons) */
+	void AddRow(QWidget *w)
+	{
+		if (rows_ && name_)
+			rows_->insertWidget(rows_->indexOf(name_) + 1, w);
 	}
 	void SetHasTriggers(bool has) { overlaysui::SetFlag(trig_, "has", has); }
 
@@ -439,6 +447,7 @@ private:
 	void BuildVertical(obs_source_t *scene, bool hasAudio)
 	{
 		auto *outer = new QVBoxLayout(this);
+		rows_ = outer;
 		outer->setContentsMargins(4, 4, 4, 4);
 		outer->setSpacing(3);
 		auto *top = new QHBoxLayout();
@@ -503,6 +512,7 @@ private:
 	bool clipRed_ = false;
 	QLabel *name_ = nullptr;
 	QWidget *sound_ = nullptr;
+	QVBoxLayout *rows_ = nullptr; /* the card's column (AddRow) */
 	audioui::FaderWidget *fader_ = nullptr;
 	QPushButton *cubes_[myobs::kMaxBuses] = {};
 	int busCount_ = 3;
@@ -680,6 +690,16 @@ public:
 		bar->addWidget(addNdi);
 		bar->addWidget(addCall);
 		bar->addWidget(addBrowser);
+		auto *addTitle = new QPushButton(TR("Inputs", "+ Title"), this);
+		addTitle->setToolTip(TR("Inputs", "A title with transparency: lower third, name plate, caption, «LIVE» bug, clock — "
+						   "templates, fonts, colours, box, in / out animation"));
+		connect(addTitle, &QPushButton::clicked, this, [this]() { AddTitle("title"); });
+		bar->addWidget(addTitle);
+		auto *addTimer = new QPushButton(TR("Inputs", "+ Timer"), this);
+		addTimer->setToolTip(TR("Inputs", "A countdown (to a duration or to a time of day), stopwatch or clock as a title; "
+						   "«at zero» and «N seconds left» run triggers"));
+		connect(addTimer, &QPushButton::clicked, this, [this]() { AddTitle("timer"); });
+		bar->addWidget(addTimer);
 		auto *addMic = new QPushButton(TR("Inputs", "+ Microphone"), this);
 		addMic->setToolTip(TR("Inputs", "Microphone or sound card line input (sound only)"));
 		connect(addMic, &QPushButton::clicked, this, [this]() { AddDevice("mic", TR("Inputs", "Microphone")); });
@@ -991,6 +1011,18 @@ public:
 			Properties(index);
 	}
 
+	/* titles: «Изменить текст»; the editor at its «Таймер» tab */
+	void OpenTitleText(int index) { EditTitleText(index); }
+	void OpenTimerProperties(int index)
+	{
+		if (index < 0 || index >= (int)inputs_.size() || !myobs::IsTitle(inputs_[index].source))
+			return;
+		titlesui::TitleEditor d(inputs_[index].source, TR("Inputs", "Properties — %1").arg(inputs_[index].name), this);
+		d.ShowTab(3);
+		if (d.exec() == QDialog::Accepted)
+			SaveInputs();
+	}
+
 	/* command «browser/refresh»: false if the input is not a browser */
 	bool RefreshBrowserInput(int index)
 	{
@@ -1157,6 +1189,8 @@ private:
 		       : type == "call"     ? TR("Inputs", "Call")
 		       : type == "mic"      ? TR("Inputs", "Microphone")
 		       : type == "browser"  ? TR("Inputs", "Browser")
+		       : type == "title"    ? TR("Inputs", "Title")
+		       : type == "timer"    ? TR("Inputs", "Timer")
 					    : type;
 	}
 
@@ -1170,6 +1204,7 @@ private:
 		       : type == "call"     ? "vdoninja_source"
 		       : type == "mic"      ? "wasapi_input_capture"
 		       : type == "browser"  ? "browser_source"
+		       : type == "title" || type == "timer" ? myobs::kTitleSourceId
 					    : "color_source_v3";
 	}
 
@@ -1263,6 +1298,51 @@ private:
 	}
 
 	/* Live device input: created, then its settings dialog; Cancel on creation removes it again. */
+	/* «+ Титр» / «+ Таймер»: a title of the first template (a timer: the countdown), then its editor;
+	 * Cancel on creation removes it again */
+	void AddTitle(const QString &type)
+	{
+		int n = 1;
+		for (const Input &in : inputs_)
+			if (in.type == type)
+				n++;
+		OBSDataAutoRelease s = obs_data_create();
+		if (type == "timer") {
+			myobs::ApplyTitleTemplate(s, "countdown");
+			obs_data_set_string(s, "title", "{timer}");
+			obs_data_set_string(s, "subtitle", "");
+		} else {
+			myobs::ApplyTitleTemplate(s, "lower_modern");
+			obs_data_set_string(s, "title", TR("Titles", "Name Surname").toUtf8().constData());
+			obs_data_set_string(s, "subtitle", TR("Titles", "Position").toUtf8().constData());
+		}
+		const QString name = QString("%1 %2").arg(TypeTitle(type)).arg(n);
+		if (!Add(type, name, s, CurrentTab(), 1.0, 0x1, true, false))
+			return;
+		const int index = (int)inputs_.size() - 1;
+		titlesui::TitleEditor d(inputs_[index].source, TR("Inputs", "Properties — %1").arg(name), this);
+		if (type == "timer")
+			d.ShowTab(3);
+		if (d.exec() == QDialog::Accepted) {
+			RebuildTiles();
+			SaveInputs();
+		} else if (sw_->RemoveInput(index)) {
+			ClearTiles();
+			inputs_.erase(inputs_.begin() + index);
+			RebuildTiles();
+			SaveInputs();
+		}
+	}
+
+	/* «Изменить текст» of a title (tile button, menu) */
+	void EditTitleText(int index)
+	{
+		if (index < 0 || index >= (int)inputs_.size() || !myobs::IsTitle(inputs_[index].source))
+			return;
+		titlesui::QuickEdit(this, inputs_[index].source, inputs_[index].name);
+		SaveInputs(); /* also after Cancel: «Применить» may have changed it */
+	}
+
 	void AddDevice(const QString &type, const QString &base)
 	{
 		if (!obs_source_get_display_name(SourceId(type))) {
@@ -1467,6 +1547,14 @@ private:
 				});
 				t->ShowSound(tileSoundBtn_->isChecked());
 			}
+			if (myobs::IsTitle(in.source)) { /* ✎ text; timers: ▶/⏸ ↺ −10 +10 */
+				auto *row = new titlesui::TileRow(in.source, myobs::TitleHasTimer(in.source), t);
+				row->input = i;
+				row->onEdit = [this, i]() {
+					QMetaObject::invokeMethod(this, [this, i]() { EditTitleText(i); }, Qt::QueuedConnection);
+				};
+				t->AddRow(row);
+			}
 			grid_->addWidget(t, n / columns_, n % columns_, Qt::AlignLeft | Qt::AlignTop);
 			tiles_.push_back(t);
 			tileInput_.push_back(i);
@@ -1518,6 +1606,24 @@ private:
 			callDuck = menu.addAction(TR("Inputs", "Room ducking while the guest talks…"));
 			callReturn = menu.addAction(TR("Inputs", "Return feed to the guest (sound and picture)…"));
 		}
+		QAction *titleText = nullptr, *titleInOut = nullptr, *timerToggle = nullptr, *timerReset = nullptr, *timerSet = nullptr,
+			*timerPlus = nullptr, *timerMinus = nullptr;
+		if (myobs::IsTitle(inputs_[index].source)) {
+			menu.addSection(TR("Inputs", "Title"));
+			titleText = menu.addAction(TR("Inputs", "Change the text…"));
+			titleInOut = menu.addAction(myobs::TitleShown(inputs_[index].source) ? TR("Inputs", "Play the out animation (stays on air, hidden)")
+											       : TR("Inputs", "Play the in animation"));
+			if (myobs::TitleHasTimer(inputs_[index].source)) {
+				myobs::TimerInfo info;
+				myobs::TitleTimerGet(inputs_[index].source, info);
+				menu.addSection(TR("Inputs", "Timer — %1").arg(QString::fromStdString(info.text)));
+				timerToggle = menu.addAction(info.running ? TR("Inputs", "Pause") : TR("Inputs", "Start"));
+				timerReset = menu.addAction(TR("Inputs", "Reset"));
+				timerSet = menu.addAction(TR("Inputs", "Set the time…"));
+				timerPlus = menu.addAction(TR("Inputs", "+10 seconds"));
+				timerMinus = menu.addAction(TR("Inputs", "−10 seconds"));
+			}
+		}
 		QAction *browserRefresh = nullptr;
 		if (inputs_[index].type == "browser") {
 			menu.addSection(TR("Inputs", "Browser"));
@@ -1552,6 +1658,24 @@ private:
 			CallReturn(index);
 		} else if (browserRefresh && chosen == browserRefresh) {
 			RefreshBrowser(index);
+		} else if (titleText && chosen == titleText) {
+			EditTitleText(index);
+		} else if (titleInOut && chosen == titleInOut) {
+			myobs::Commands().Run("title", {index + 1, "toggle"});
+		} else if (timerToggle && chosen == timerToggle) {
+			myobs::Commands().Run("timer", {index + 1, "toggle"});
+		} else if (timerReset && chosen == timerReset) {
+			myobs::Commands().Run("timer", {index + 1, "reset"});
+		} else if (timerPlus && chosen == timerPlus) {
+			myobs::Commands().Run("timer", {index + 1, "add", 10});
+		} else if (timerMinus && chosen == timerMinus) {
+			myobs::Commands().Run("timer", {index + 1, "add", -10});
+		} else if (timerSet && chosen == timerSet) {
+			bool ok = false;
+			const QString v = QInputDialog::getText(this, TR("Inputs", "Timer"), TR("Inputs", "Time (mm:ss, hh:mm:ss; for «to a time of day» — 19:00):"),
+								QLineEdit::Normal, QString(), &ok);
+			if (ok && !myobs::Commands().Run("timer", {index + 1, "set", v.trimmed().toStdString()}))
+				QMessageBox::warning(this, "MyOBS", TR("Inputs", "«%1» is not a time.").arg(v));
 		} else if (chosen == trig) {
 			EditTriggers(index);
 		} else if (chosen == rename) {
@@ -1624,6 +1748,14 @@ private:
 			SetColor(s, c);
 			obs_source_update(in.source, s);
 			SaveInputs();
+			return;
+		}
+		if (myobs::IsTitle(in.source)) {
+			titlesui::TitleEditor d(in.source, TR("Inputs", "Properties — %1").arg(in.name), this);
+			if (d.exec() == QDialog::Accepted) {
+				RebuildTiles(); /* a timer may have come or gone: its buttons */
+				SaveInputs();
+			}
 			return;
 		}
 		if (in.type != "clip" && in.type != "image") {
@@ -1895,7 +2027,8 @@ private:
 	void EditTriggers(int index)
 	{
 		std::vector<myobs::Trigger> t = sw_->Triggers(index);
-		if (!triggersui::Edit(this, inputs_[index].name, t, InputRefs(), ScreenList(), inputs_[index].type == "clip"))
+		if (!triggersui::Edit(this, inputs_[index].name, t, InputRefs(), ScreenList(), inputs_[index].type == "clip",
+				      myobs::TitleHasTimer(inputs_[index].source)))
 			return;
 		sw_->SetTriggers(index, t);
 		SaveInputs();

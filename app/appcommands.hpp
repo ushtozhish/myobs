@@ -603,12 +603,17 @@ inline void RegisterCommands(const Context &c)
 	bus.Register("trigger", [sw](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		const QString ev = QString::fromStdString(myobs::ArgText(a, 1, "onair")).toLower();
-		if (i < 0 || (ev != "onair" && ev != "offair" && ev != "on" && ev != "off" && ev != "ended"))
+		if (i < 0 || (ev != "onair" && ev != "offair" && ev != "on" && ev != "off" && ev != "ended" && ev != "zero"))
 			return false;
+		if (ev == "zero")
+			return sw->FireInputTriggers(i, myobs::TriggerEvent::TimerZero);
 		return sw->FireInputTriggers(i, ev == "ended"	       ? myobs::TriggerEvent::VideoEnded
 						: ev.startsWith("off") ? myobs::TriggerEvent::OffAir
 								       : myobs::TriggerEvent::OnAir);
 	});
+	/* titles and timers (titles_ui.hpp) */
+	bus.Register("timer", [sw](const CommandArgs &a) { return titlesui::TimerCommand(sw, FindInput(sw, a, 0), a); });
+	bus.Register("title", [sw](const CommandArgs &a) { return titlesui::TitleCommand(sw, FindInput(sw, a, 0), a); });
 	bus.Register("tab", [inputs](const CommandArgs &a) {
 		const QString name = QString::fromStdString(myobs::ArgText(a, 0, "0"));
 		return inputs->SelectTab(name == "Все" || name.compare("all", Qt::CaseInsensitive) == 0 || name == TR("Inputs", "All") ? QString("0")

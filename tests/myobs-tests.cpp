@@ -58,6 +58,7 @@ extern "C" {
 #include "clipcontrol.hpp"
 #include "colorgrade.hpp"
 #include "layers.hpp"
+#include "titles.hpp"
 
 namespace {
 
@@ -3218,6 +3219,355 @@ void TestSwitcher()
 	}, 17);
 }
 
+/* ---- titles and timers (titles.hpp): the «Титр» input renders with alpha; its timer counts on the
+ * engine's frame clock and fires «timer at zero» / «N seconds left» on the exact tick ---- */
+
+/* a source rendered like a screen does, as RGBA (premultiplied) kW x kH */
+std::vector<uint8_t> RenderRGBA(obs_source_t *source)
+{
+	std::vector<uint8_t> out;
+	obs_enter_graphics();
+	gs_texrender_t *tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+	gs_stagesurf_t *stage = gs_stagesurface_create(kW, kH, GS_RGBA);
+	if (tr && stage && gs_texrender_begin(tr, kW, kH)) {
+		vec4 clear;
+		vec4_zero(&clear);
+		gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+		gs_ortho(0.0f, (float)kW, 0.0f, (float)kH, -100.0f, 100.0f);
+		gs_blend_state_push();
+		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+		obs_source_video_render(source);
+		gs_blend_state_pop();
+		gs_texrender_end(tr);
+		gs_stage_texture(stage, gs_texrender_get_texture(tr));
+		uint8_t *data = nullptr;
+		uint32_t linesize = 0;
+		if (gs_stagesurface_map(stage, &data, &linesize)) {
+			out.resize((size_t)kW * kH * 4);
+			for (uint32_t y = 0; y < kH; y++)
+				std::memcpy(&out[(size_t)y * kW * 4], data + (size_t)y * linesize, (size_t)kW * 4);
+			gs_stagesurface_unmap(stage);
+		}
+	}
+	if (stage)
+		gs_stagesurface_destroy(stage);
+	if (tr)
+		gs_texrender_destroy(tr);
+	obs_leave_graphics();
+	return out;
+}
+
+const uint8_t *Px(const std::vector<uint8_t> &img, int x, int y)
+{
+	static const uint8_t none[4] = {};
+	if (img.empty() || x < 0 || y < 0 || x >= (int)kW || y >= (int)kH)
+		return none;
+	return &img[((size_t)y * kW + x) * 4];
+}
+
+obs_source_t *MakeTitle(const char *tpl, const char *title, const char *subtitle, const std::function<void(obs_data_t *)> &more = {})
+{
+	obs_data_t *s = obs_data_create();
+	myobs::ApplyTitleTemplate(s, tpl);
+	obs_data_set_string(s, "title", title);
+	obs_data_set_string(s, "subtitle", subtitle);
+	if (more)
+		more(s);
+	obs_source_t *src = obs_source_create_private(myobs::kTitleSourceId, title, s);
+	obs_data_release(s);
+	return src;
+}
+
+void TestTitles()
+{
+	myobs::LoadPlugins({"obs-text", "text-freetype2"});
+	myobs::RegisterTitleSource();
+	const std::string module = myobs::TitleTextModule();
+	std::printf("  titles: text module %s\n", module.empty() ? "NONE" : module.c_str());
+	Check(!module.empty(), "titles: a text module (obs-text / text-freetype2) draws the title texts");
+	Check(obs_source_get_display_name(myobs::kTitleSourceId) != nullptr, "titles: «Титр» input registered (myobs_title)");
+
+	/* a lower third, no animation: box (dark, translucent), red accent bar, white text, the rest clear */
+	obs_source_t *title = MakeTitle("lower_modern", "MyOBS Title", "Lower third", [](obs_data_t *s) {
+		obs_data_set_int(s, "anim_in", 0);
+		obs_data_set_int(s, "anim_out", 0);
+	});
+	std::this_thread::sleep_for(std::chrono::milliseconds(400)); /* ticks: texts and layout */
+	std::vector<uint8_t> img = RenderRGBA(title);
+	Check(!img.empty(), "titles: the title renders");
+	const int left = (int)(kW * 0.05), bottom = (int)(kH * 0.95);
+	const uint8_t *corner = Px(img, kW - 10, 10);
+	Check(corner[3] == 0, "titles: outside the plate the picture is transparent (alpha 0)");
+	const uint8_t *accent = Px(img, left + 1, bottom - 3);
+	std::printf("  accent pixel RGBA %d %d %d %d\n", accent[0], accent[1], accent[2], accent[3]);
+	Check(accent[3] > 240 && accent[0] > 180 && accent[1] < 90, "titles: the accent bar is solid red");
+	int boxPx = 0, textPx = 0, maxX = 0;
+	for (int y = (int)(kH * 0.6); y < bottom; y++)
+		for (int x = left; x < (int)kW; x++) {
+			const uint8_t *p = Px(img, x, y);
+			if (p[3] >= 200 && p[3] <= 235 && p[0] < 60 && p[1] < 60)
+				boxPx++, maxX = std::max(maxX, x);
+			if (p[3] > 240 && p[0] > 200 && p[1] > 200 && p[2] > 200)
+				textPx++;
+		}
+	std::printf("  box pixels %d (to x %d), text pixels %d\n", boxPx, maxX, textPx);
+	Check(boxPx > 500, "titles: the box is translucent (alpha ~0.88) and dark");
+	Check(module.empty() || textPx > 60, "titles: the title text is drawn (white, opaque)");
+	Check(maxX > left + 60 && maxX < (int)kW - 10, "titles: the box is as wide as its text (not the whole width)");
+
+	/* over a program: the overlay shows the plate, the program picture stays readable around it */
+	{
+		myobs::Switcher sw;
+		obs_source_t *cam = MakeInput(1);
+		sw.AddInput(cam, "camera");
+		const int ti = sw.AddInput(title, "title");
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		sw.OverlayShow(0, ti);
+		std::this_thread::sleep_for(std::chrono::milliseconds(900));
+		obs_source_t *program = obs_get_output_source(0);
+		const int code = program ? RenderedCode(program) : -2;
+		const std::vector<uint8_t> over = program ? RenderRGBA(program) : std::vector<uint8_t>();
+		if (program)
+			obs_source_release(program);
+		Check(code >= 0 && (code >> 12) == 1, "titles: over the program the camera stays readable (alpha)");
+		const uint8_t *a = Px(over, left + 1, bottom - 3);
+		Check(a[0] > 180 && a[1] < 90, "titles: the plate is on the program picture");
+		Check(obs_source_active(title), "titles: the title in an overlay is active (animations run)");
+		sw.OverlayHide(0);
+		std::this_thread::sleep_for(std::chrono::milliseconds(800));
+		obs_source_release(cam);
+	}
+
+	/* in animation: a slow fade (2 s) starts when the title goes on air */
+	{
+		obs_data_t *s = obs_source_get_settings(title);
+		obs_data_set_int(s, "anim_in", 1);
+		obs_data_set_int(s, "anim_out", 1);
+		obs_data_set_int(s, "anim_ms", 2000);
+		obs_source_update(title, s);
+		obs_data_release(s);
+		myobs::Switcher sw;
+		obs_source_t *cam = MakeInput(2);
+		sw.AddInput(cam, "camera");
+		const int ti = sw.AddInput(title, "title");
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		sw.OverlayShow(0, ti); /* the overlay channel's own fade is 0.5 s */
+		std::this_thread::sleep_for(std::chrono::milliseconds(400));
+		const int early = Px(RenderRGBA(title), left + 1, bottom - 3)[3];
+		std::this_thread::sleep_for(std::chrono::milliseconds(2300));
+		const int late = Px(RenderRGBA(title), left + 1, bottom - 3)[3];
+		std::printf("  fade in: alpha %d after 0.4 s, %d after 2.7 s\n", early, late);
+		Check(early < 200 && late > 240, "titles: the in animation (fade 2 s) plays when it goes on air");
+		/* hide: the title plays its out animation, then the channel goes */
+		sw.OverlayHide(0);
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		Check(sw.OverlayDrawn(0) && !sw.OverlayOnAir(0), "titles: overlay off - the title plays its out animation first");
+		std::this_thread::sleep_for(std::chrono::milliseconds(2500));
+		Check(!sw.OverlayDrawn(0), "titles: after its out animation the overlay channel is empty");
+		obs_source_release(cam);
+	}
+	obs_source_release(title);
+}
+
+struct TimerProbe {
+	std::atomic<uint64_t> prevFrame{0}, curFrame{0};
+	std::atomic<double> prevWall{0}, curWall{0};
+};
+TimerProbe g_probe;
+
+double WallNow()
+{
+	return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count() / 1e6;
+}
+
+/* registered after the switcher: libobs calls it first in every tick (callbacks run newest first) */
+void ProbeTick(void *, float)
+{
+	g_probe.prevFrame = g_probe.curFrame.load();
+	g_probe.curFrame = obs_get_video_frame_time();
+	g_probe.prevWall = g_probe.curWall.load();
+	g_probe.curWall = WallNow();
+}
+
+void TestTimers()
+{
+	using A = myobs::TriggerAction;
+	Check(myobs::ParseTimerTime("05:00") == 300.0 && myobs::ParseTimerTime("1:02:03") == 3723.0 &&
+		      myobs::ParseTimerTime("90") == 90.0 && myobs::ParseTimerTime("ab") < 0,
+	      "timers: times are read (05:00, 1:02:03, 90)");
+	Check(myobs::FormatTimer(299.2, 0, true) == "05:00" && myobs::FormatTimer(0.01, 0, true) == "00:01" &&
+		      myobs::FormatTimer(3725, 0, true) == "1:02:05" && myobs::FormatTimer(65, 2, false) == "00:01:05",
+	      "timers: a countdown shows the second it is in (00:01 until zero)");
+	const double interval = 1.0 / 30.0;
+	obs_source_t *a = MakeInput(1), *b = MakeInput(2), *music = MakeSoundInput(3, 0.3);
+	obs_source_t *timer = MakeTitle("countdown", "{timer}", "", [](obs_data_t *s) {
+		obs_data_set_int(s, "timer_mode", 0);
+		obs_data_set_double(s, "timer_duration", 2.0);
+		obs_data_set_int(s, "anim_in", 0);
+		obs_data_set_int(s, "anim_out", 0);
+	});
+	{
+		myobs::Switcher sw; /* 0 = countdown picture, 1 = studio camera, 2 = timer (overlay 1), 3 = music */
+		sw.AddInput(a, "countdown screen");
+		const int cam = sw.AddInput(b, "studio");
+		const int ti = sw.AddInput(timer, "timer");
+		const int mu = sw.AddInput(music, "music");
+		sw.SetAudioAutomix(mu, false);
+		obs_add_tick_callback(ProbeTick, nullptr);
+		std::atomic<uint64_t> fadeAt{0}, fadePrev{0}, leftAt{0}, leftPrev{0};
+		std::atomic<int> recordStarts{0}, leftCount{0};
+		sw.SetEventCallback([&](const myobs::Switcher::Event &e) {
+			if (e.kind == myobs::Switcher::Event::Kind::FadeStart && !fadeAt) {
+				fadeAt = g_probe.curFrame.load();
+				fadePrev = g_probe.prevFrame.load();
+			}
+		});
+		sw.SetRecordHandler([&](A::RecordOp op, int) {
+			if (op == A::RecordOp::ProgramStart)
+				recordStarts++;
+			if (op == A::RecordOp::InputStart && !leftAt) {
+				leftAt = g_probe.curFrame.load();
+				leftPrev = g_probe.prevFrame.load();
+				leftCount++;
+			}
+		});
+		/* the operator's example: at zero the studio camera goes on air with FADE, the countdown overlay
+		 * goes, the music fades out, the recording starts; 1 s before: a mark (input recording) */
+		myobs::Trigger zero{myobs::TriggerEvent::TimerZero, {}};
+		A air;
+		air.kind = A::Kind::GoOnAir;
+		air.target = b;
+		air.airTransition = A::AirTransition::Fade;
+		air.transitionMs = 300;
+		zero.actions.push_back(air);
+		A hide;
+		hide.kind = A::Kind::Overlay;
+		hide.overlayChannel = 0;
+		hide.overlayShow = false;
+		zero.actions.push_back(hide);
+		A fadeOut;
+		fadeOut.kind = A::Kind::Volume;
+		fadeOut.target = music;
+		fadeOut.level = A::Level::Off;
+		fadeOut.rampSec = 1.0;
+		zero.actions.push_back(fadeOut);
+		A rec;
+		rec.kind = A::Kind::Record;
+		rec.recordOp = A::RecordOp::ProgramStart;
+		zero.actions.push_back(rec);
+		myobs::Trigger left{myobs::TriggerEvent::TimerLeft, {}};
+		left.seconds = 1;
+		A mark;
+		mark.kind = A::Kind::Record;
+		mark.recordOp = A::RecordOp::InputStart;
+		left.actions.push_back(mark);
+		sw.SetTriggers(ti, {zero, left});
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		sw.OverlayShow(0, ti);
+		std::this_thread::sleep_for(std::chrono::milliseconds(700));
+		Check(sw.Program() == 0 && sw.OverlayOnAir(0), "timers: countdown picture on air, the timer in overlay 1");
+		Check(myobs::TitleTimerControl(timer, myobs::TimerOp::Start), "timers: start");
+		std::this_thread::sleep_for(std::chrono::milliseconds(3200));
+		myobs::TimerInfo info;
+		myobs::TitleTimerGet(timer, info);
+		const double zeroSec = (double)(fadeAt.load() - info.startNs) / 1e9, prevSec = (double)(fadePrev.load() - info.startNs) / 1e9;
+		std::printf("  zero: FADE on the tick %.4f s after the start (previous tick %.4f s), «1 s left» %.4f s\n", zeroSec,
+			    prevSec, (double)(leftAt.load() - info.startNs) / 1e9);
+		Check(info.startNs != 0 && fadeAt != 0, "timers: at zero the trigger chain ran (FADE started)");
+		Check(zeroSec >= 2.0 - 1e-6 && prevSec < 2.0 - 1e-6 && zeroSec < 2.0 + interval + 0.002,
+		      "timers: zero falls on the first tick at 2.000 s (within one frame)");
+		const double leftSec = (double)(leftAt.load() - info.startNs) / 1e9, leftPrevSec = (double)(leftPrev.load() - info.startNs) / 1e9;
+		Check(leftCount == 1 && leftSec >= 1.0 - 1e-6 && leftPrevSec < 1.0 - 1e-6,
+		      "timers: «1 s left» fires once, on the tick the timer reaches 0:01");
+		Check(sw.Program() == cam, "timers: the studio camera is on air after the FADE");
+		Check(!sw.OverlayOnAir(0), "timers: the countdown overlay is taken off");
+		Check(recordStarts == 1, "timers: the recording starts (once)");
+		Check(info.finished && !info.running && info.text == "00:00", "timers: the timer stops at 00:00");
+		std::this_thread::sleep_for(std::chrono::milliseconds(800));
+		std::printf("  music fader %.3f\n", obs_source_get_volume(music));
+		Check(obs_source_get_volume(music) < 0.02f, "timers: the music faded out");
+
+		/* pause / resume: the time stands still while paused, zero comes later by the pause */
+		myobs::TitleTimerControl(timer, myobs::TimerOp::Set, 2.0);
+		fadeAt = 0;
+		recordStarts = 0;
+		sw.SetPreview(0);
+		sw.Cut();
+		myobs::TitleTimerControl(timer, myobs::TimerOp::Start);
+		std::this_thread::sleep_for(std::chrono::milliseconds(700));
+		myobs::TitleTimerControl(timer, myobs::TimerOp::Pause);
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		myobs::TimerInfo p1, p2;
+		myobs::TitleTimerGet(timer, p1);
+		std::this_thread::sleep_for(std::chrono::milliseconds(600));
+		myobs::TitleTimerGet(timer, p2);
+		Check(!p1.running && p1.remaining == p2.remaining && p1.remaining > 1.0 && p1.remaining < 1.5,
+		      "timers: paused - the time stands still");
+		Check(recordStarts == 0, "timers: paused - nothing fires");
+		myobs::TitleTimerControl(timer, myobs::TimerOp::Start);
+		std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+		myobs::TimerInfo p3;
+		myobs::TitleTimerGet(timer, p3);
+		const double total = (double)(fadeAt.load() - p3.startNs) / 1e9;
+		std::printf("  after a pause: zero %.4f s after the start, counted %.4f s\n", total, p3.elapsed);
+		Check(recordStarts == 1 && p3.elapsed >= 2.0 - 1e-6 && p3.elapsed < 2.0 + interval + 0.002,
+		      "timers: after the pause zero comes when 2 s were counted (within one frame)");
+		Check(total > 2.6, "timers: the pause is not counted (zero later by the pause)");
+
+		/* ±10 s and set */
+		myobs::TitleTimerControl(timer, myobs::TimerOp::Set, 60.0);
+		myobs::TitleTimerControl(timer, myobs::TimerOp::Add, 10.0);
+		myobs::TimerInfo q;
+		myobs::TitleTimerGet(timer, q);
+		Check(std::fabs(q.remaining - 70.0) < 1e-6 && q.text == "01:10", "timers: set 60 s, +10 s = 01:10");
+		myobs::TitleTimerControl(timer, myobs::TimerOp::Add, -15.0);
+		myobs::TitleTimerGet(timer, q);
+		Check(std::fabs(q.remaining - 55.0) < 1e-6, "timers: −15 s");
+		myobs::TitleTimerControl(timer, myobs::TimerOp::Reset);
+		myobs::TitleTimerGet(timer, q);
+		Check(std::fabs(q.remaining - 60.0) < 1e-6 && !q.running, "timers: reset to its duration, stopped");
+
+		/* to a time of day: fires on the first tick at the wall-clock time */
+		const double target = std::floor(WallNow()) + 3.0;
+		const time_t tt = (time_t)target;
+		tm lt = {};
+#ifdef _WIN32
+		localtime_s(&lt, &tt);
+#else
+		localtime_r(&tt, &lt);
+#endif
+		char hms[16];
+		std::snprintf(hms, sizeof(hms), "%02d:%02d:%02d", lt.tm_hour, lt.tm_min, lt.tm_sec);
+		std::atomic<double> wallAt{0}, wallPrev{0};
+		sw.SetRecordHandler([&](A::RecordOp op, int) {
+			if (op == A::RecordOp::ProgramStop && wallAt == 0) {
+				wallAt = g_probe.curWall.load();
+				wallPrev = g_probe.prevWall.load();
+			}
+		});
+		myobs::Trigger wall{myobs::TriggerEvent::TimerZero, {}};
+		A stop;
+		stop.kind = A::Kind::Record;
+		stop.recordOp = A::RecordOp::ProgramStop;
+		wall.actions.push_back(stop);
+		sw.SetTriggers(ti, {wall});
+		obs_data_t *s = obs_source_get_settings(timer);
+		obs_data_set_int(s, "timer_mode", 1);
+		obs_data_set_string(s, "timer_target", hms);
+		obs_data_set_int(s, "timer_tz", 99);
+		obs_source_update(timer, s);
+		obs_data_release(s);
+		std::this_thread::sleep_for(std::chrono::milliseconds(4000));
+		std::printf("  to %s: fired at %+.4f s from the time (previous tick %+.4f s)\n", hms, wallAt.load() - target,
+			    wallPrev.load() - target);
+		Check(wallAt != 0 && wallAt >= target - 0.001 && wallPrev < target + 0.001,
+		      "timers: «to a time of day» fires on the first tick at that time");
+		obs_remove_tick_callback(ProbeTick, nullptr);
+	}
+	for (obs_source_t *s : {a, b, music, timer})
+		obs_source_release(s);
+}
+
 void TestPlugins()
 {
 	myobs::LoadPlugins({"obs-transitions", "win-dshow", "decklink", "image-source", "obs-ffmpeg", "obs-x264",
@@ -3273,6 +3623,8 @@ int main()
 		TestBrowser();
 		TestColorGpu();
 		TestLayers();
+		TestTitles();
+		TestTimers();
 	} else {
 		Check(false, "engine start");
 	}
