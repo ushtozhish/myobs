@@ -449,20 +449,21 @@ public:
 			}
 		});
 		/* transitions: Merge caught in the middle, a stinger over the switch, the stinger settings */
-		QTimer::singleShot(21300, this, [this]() {
+		QTimer::singleShot(21300, this, [this, shot]() {
 			if (analytics_)
 				analytics_->close();
 			inputs_->SelectTab("0");
 			transui::StingerLoader::Get().SetClip(0, DemoStingerClip(), 500, false);
 			switcher_->SetPreview(2);
 			myobs::Commands().Run("merge", {3000});
+			/* the middle of the Merge: a precise short timer from its start */
+			QTimer::singleShot(1450, Qt::PreciseTimer, this, [shot]() { shot("17_merge.png"); });
 		});
-		QTimer::singleShot(22750, this, [shot]() { shot("17_merge.png"); });
-		QTimer::singleShot(25000, this, [this]() {
+		QTimer::singleShot(25000, this, [this, shot]() {
 			switcher_->SetPreview(1);
 			myobs::Commands().Run("stinger", {1});
+			QTimer::singleShot(420, Qt::PreciseTimer, this, [shot]() { shot("18_stinger.png"); });
 		});
-		QTimer::singleShot(25420, this, [shot]() { shot("18_stinger.png"); });
 		QTimer::singleShot(26400, this, [this, dir]() {
 			QTimer::singleShot(600, this, [dir]() {
 				if (QWidget *w = QApplication::activeModalWidget()) {
@@ -563,8 +564,11 @@ public:
 			});
 			inputs_->OpenTriggers(splash);
 		});
-		QTimer::singleShot(35200, this, [this]() { DemoChecks(); });
-		QTimer::singleShot(35400, this, []() { QApplication::quit(); });
+		/* one timer: long single shots are coarse (5 %) and could swap two close ones */
+		QTimer::singleShot(35400, this, [this]() {
+			DemoChecks();
+			QApplication::quit();
+		});
 	}
 
 	/* a stinger made by the program for the demo: a coloured band with soft edges and the name
