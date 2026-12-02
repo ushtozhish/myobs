@@ -13,6 +13,7 @@
 #include "commands.hpp"
 #include "inputs.hpp"
 #include "overlays_ui.hpp"
+#include "soundstate.hpp"
 
 #include <QObject>
 #include <QSettings>
@@ -126,12 +127,12 @@ inline int FindBus(const myobs::CommandArgs &a, size_t i)
 		return -1;
 	if (a[i].isNumber) {
 		const int n = (int)std::lround(a[i].number);
-		return n >= 0 && n < 6 ? n : -1;
+		return n >= 0 && n < myobs::kMaxBuses ? n : -1;
 	}
 	const QString t = QString::fromStdString(a[i].text).trimmed().toUpper();
 	if (t == "M" || t == "MASTER" || t == "М")
 		return 0;
-	if (t.size() == 1 && t[0] >= 'A' && t[0] <= 'E')
+	if (t.size() == 1 && t[0] >= 'A' && t[0] < QChar('A' + myobs::kMaxBuses - 1))
 		return t[0].unicode() - 'A' + 1;
 	return -1;
 }
@@ -149,6 +150,30 @@ inline bool Flag(const myobs::CommandArgs &a, size_t i, bool current)
 	if (t == "toggle")
 		return !current;
 	return myobs::ArgNumber(a, i, current ? 1 : 0) != 0;
+}
+
+/* an audio output device by id, exact name, or a part of the name; "" if none */
+inline QString FindDevice(const QString &dest)
+{
+	const std::vector<myobs::AudioDeviceInfo> list = myobs::ListOutputDevices();
+	for (const myobs::AudioDeviceInfo &d : list)
+		if (QString::fromStdString(d.id) == dest)
+			return dest;
+	for (const myobs::AudioDeviceInfo &d : list)
+		if (QString::fromStdString(d.name).compare(dest, Qt::CaseInsensitive) == 0)
+			return QString::fromStdString(d.id);
+	for (const myobs::AudioDeviceInfo &d : list) /* «Speakers» for «Speakers (Realtek(R) Audio)» */
+		if (QString::fromStdString(d.name).contains(dest, Qt::CaseInsensitive))
+			return QString::fromStdString(d.id);
+	return QString();
+}
+
+/* mixer/… bit masks per bus (the mixer panel keeps the same keys) */
+inline void SetBusBit(const char *key, int bus, bool on, bool def)
+{
+	uint32_t m = (uint32_t)QSettings().value(key, def ? 0xff : 0).toInt();
+	m = on ? (m | (1u << bus)) : (m & ~(1u << bus));
+	QSettings().setValue(key, (int)m);
 }
 
 struct Context {
@@ -330,11 +355,9 @@ inline void RegisterCommands(const Context &c)
 		OBSSourceAutoRelease src = obs_source_get_ref(sw->InputSource(i));
 		if (!src)
 			return false;
-		const float target = std::isinf(db) && db < 0 ? 0.0f : (float)std::pow(10.0, std::min(db, 20.0) / 20.0);
-		OBSSource keep = src.Get();
-		Ramps::Get().Start("volume:" + std::to_string((uintptr_t)src.Get()), target, myobs::ArgNumber(a, 2, 0.0),
-				   [keep]() { return obs_source_get_volume(keep); },
-				   [keep](float v) { obs_source_set_volume(keep, v); });
+		const float target = (std::isinf(db) && db < 0) || db <= -89.99 ? 0.0f : (float)std::pow(10.0, std::min(db, 20.0) / 20.0);
+		/* the fader itself moves (engine, a step per audio tick), as with triggers */
+		sw->Audio().RampVolume(src, target, (uint32_t)(std::clamp(myobs::ArgNumber(a, 2, 0.0), 0.0, 600.0) * 1000.0));
 		return true;
 	});
 	/* audio <input> [on|off|toggle]: the «Звук» button (on = the sound goes; the source's mute inverted) */
@@ -383,10 +406,132 @@ inline void RegisterCommands(const Context &c)
 		sw->Audio().SetPfl(src, Flag(a, 1, sw->Audio().Pfl(src)));
 		return true;
 	});
-	bus.Register("pfl/off", [sw](const CommandArgs &) {
-		for (int i = 0; i < sw->InputCount(); i++)
-			if (obs_source_t *src = sw->InputSource(i))
-				sw->Audio().SetPfl(src, false);
+	bus.Register("pfl/off", [sw](const CommandArgs &) { /* older name of solo/off */
+		sw->Audio().ClearSolo();
+		return true;
+	});
+	/* solo <input> [on|off|toggle|add]: on / toggle = only this one (like a click on S), add = with the others */
+	bus.Register("solo", [sw](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *src = i >= 0 ? sw->InputSource(i) : nullptr;
+		if (!src || !myobs::SourceHasAudio(src))
+			return false;
+		myobs::AudioBus &au = sw->Audio();
+		const QString op = QString::fromStdString(myobs::ArgText(a, 1, "toggle")).trimmed().toLower();
+		if (op == "add") {
+			au.SetSolo(src, true);
+			return true;
+		}
+		const bool on = Flag(a, 1, au.Solo(src));
+		if (on && op != "add") { /* exclusive */
+			au.ClearSolo();
+			au.SetSolo(src, true);
+		} else {
+			au.SetSolo(src, false);
+		}
+		return true;
+	});
+	bus.Register("solo/off", [sw](const CommandArgs &) {
+		sw->Audio().ClearSolo();
+		return true;
+	});
+	bus.Register("bus/solo", [sw](const CommandArgs &a) {
+		const int b = FindBus(a, 0);
+		if (b < 0)
+			return false;
+		sw->Audio().SetBusSolo(b, Flag(a, 1, sw->Audio().BusSolo(b)));
+		return true;
+	});
+	bus.Register("bus/master", [sw](const CommandArgs &a) {
+		const int b = FindBus(a, 0);
+		if (b < 1)
+			return false;
+		const bool on = Flag(a, 1, sw->Audio().BusToMaster(b));
+		sw->Audio().SetBusToMaster(b, on);
+		SetBusBit("mixer/busToMaster", b, on, false);
+		return true;
+	});
+	bus.Register("headphones/source", [sw](const CommandArgs &a) {
+		const QString t = QString::fromStdString(myobs::ArgText(a, 0)).trimmed().toLower();
+		const int b = t == "none" || t == "off" || t == "-1" ? -1 : FindBus(a, 0);
+		if (b < 0 && t != "none" && t != "off" && t != "-1")
+			return false;
+		sound::SetHeadphonesSource(b);
+		sw->Audio().SetMonitorBus(b);
+		return true;
+	});
+	bus.Register("headphones/volume", [sw](const CommandArgs &a) {
+		const double db = myobs::ArgNumber(a, 0, std::nan(""));
+		if (std::isnan(db))
+			return false;
+		sound::SetHeadphonesDb(std::clamp(db, -90.0, 10.0));
+		Ramps::Get().Start("headphones", sound::LinFromDb(std::clamp(db, -90.0, 10.0)), myobs::ArgNumber(a, 1, 0.0),
+				   [sw]() { return sw->Audio().HeadphonesLevel(); },
+				   [sw](float v) { sw->Audio().SetHeadphonesLevel(v); });
+		return true;
+	});
+	bus.Register("headphones/device", [sw, inputs](const CommandArgs &a) {
+		const QString dest = QString::fromStdString(myobs::ArgText(a, 0)).trimmed();
+		const bool none = dest.isEmpty() || dest.compare("none", Qt::CaseInsensitive) == 0;
+		const QString id = none ? QString() : FindDevice(dest);
+		if (!none && id.isEmpty())
+			return false;
+		sound::SetHeadphonesDevice(id);
+		if (!id.isEmpty())
+			inputs->EnsureDevice(id);
+		sw->Audio().SetPflSink(id.toStdString());
+		return true;
+	});
+	auto inputSrc = [sw](const CommandArgs &a) -> obs_source_t * {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *src = i >= 0 ? sw->InputSource(i) : nullptr;
+		return src && myobs::SourceHasAudio(src) ? src : nullptr;
+	};
+	bus.Register("gain", [sw, inputs, inputSrc](const CommandArgs &a) {
+		obs_source_t *src = inputSrc(a);
+		const double db = myobs::ArgNumber(a, 1, std::nan(""));
+		if (!src || std::isnan(db))
+			return false;
+		sw->Audio().SetTrim(src, sound::LinFromDb(std::min(db, 24.0)));
+		inputs->ScheduleSave();
+		return true;
+	});
+	bus.Register("balance", [sw, inputs, inputSrc](const CommandArgs &a) {
+		obs_source_t *src = inputSrc(a);
+		const double p = myobs::ArgNumber(a, 1, std::nan(""));
+		if (!src || std::isnan(p))
+			return false;
+		sw->Audio().SetBalance(src, (float)std::clamp(p / 100.0, -1.0, 1.0));
+		inputs->ScheduleSave();
+		return true;
+	});
+	bus.Register("send", [sw, inputs, inputSrc](const CommandArgs &a) {
+		obs_source_t *src = inputSrc(a);
+		const int b = FindBus(a, 1);
+		const double db = myobs::ArgNumber(a, 2, std::nan(""));
+		if (!src || b < 0 || std::isnan(db))
+			return false;
+		sw->Audio().SetSendLevel(src, b, sound::LinFromDb(std::min(db, 10.0)));
+		inputs->ScheduleSave();
+		return true;
+	});
+	bus.Register("delay", [inputs, inputSrc](const CommandArgs &a) {
+		obs_source_t *src = inputSrc(a);
+		const double ms = myobs::ArgNumber(a, 1, std::nan(""));
+		if (!src || std::isnan(ms))
+			return false;
+		obs_source_set_sync_offset(src, (int64_t)(std::clamp(ms, 0.0, 2000.0) * 1e6));
+		inputs->ScheduleSave();
+		return true;
+	});
+	bus.Register("effect", [inputs, inputSrc](const CommandArgs &a) {
+		obs_source_t *src = inputSrc(a);
+		const sound::Effect *e = sound::FindEffect(QString::fromStdString(myobs::ArgText(a, 1)));
+		if (!src || !e)
+			return false;
+		if (!sound::SetEffect(src, *e, Flag(a, 2, sound::EffectOn(src, *e))))
+			return false;
+		inputs->ScheduleSave();
 		return true;
 	});
 	bus.Register("route", [sw, inputs](const CommandArgs &a) {
@@ -414,38 +559,20 @@ inline void RegisterCommands(const Context &c)
 		if (b < 0 || dest.isEmpty())
 			return false;
 		myobs::AudioBus &audio = sw->Audio();
-		auto setBit = [](const char *key, int bus, bool on, bool def) {
-			uint32_t m = (uint32_t)QSettings().value(key, def ? 0x3f : 0).toInt();
-			m = on ? (m | (1u << bus)) : (m & ~(1u << bus));
-			QSettings().setValue(key, (int)m);
-		};
 		const QString lower = dest.toLower();
 		if (lower == "stream" || lower == "record" || lower == "output") {
 			const bool on = Flag(a, 2, audio.BusToOutput(b));
 			audio.SetBusToOutput(b, on);
-			setBit("mixer/busOutput", b, on, true);
+			SetBusBit("mixer/busOutput", b, on, true);
 			return true;
 		}
 		if (lower == "calls" || lower == "allcalls") {
 			const bool on = Flag(a, 2, audio.BusToAllCalls(b));
 			audio.SetBusToAllCalls(b, on);
-			setBit("mixer/busAllCalls", b, on, false);
+			SetBusBit("mixer/busAllCalls", b, on, false);
 			return true;
 		}
-		QString id;
-		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices())
-			if (QString::fromStdString(d.id) == dest)
-				id = dest;
-		if (id.isEmpty())
-			for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices())
-				if (QString::fromStdString(d.name).compare(dest, Qt::CaseInsensitive) == 0)
-					id = QString::fromStdString(d.id);
-		if (id.isEmpty()) /* by a part of the name: «Speakers» for «Speakers (Realtek(R) Audio)» */
-			for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices())
-				if (QString::fromStdString(d.name).contains(dest, Qt::CaseInsensitive)) {
-					id = QString::fromStdString(d.id);
-					break;
-				}
+		const QString id = FindDevice(dest);
 		if (id.isEmpty())
 			return false;
 		inputs->SetBusDeviceSend(b, id, Flag(a, 2, inputs->BusDeviceSend(b, id)));

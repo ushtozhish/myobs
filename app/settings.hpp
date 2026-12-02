@@ -9,6 +9,8 @@
  * window and no text field has the focus: dialogs, menus and typing keep their keys. */
 #pragma once
 
+#include "soundstate.hpp"
+
 #include "i18n.hpp"
 
 #include <obs.hpp>
@@ -644,14 +646,33 @@ private:
 			       w));
 		pflDevice_ = new QComboBox(w);
 		pflDevice_->addItem(TR("Settings", "None"), QString());
-		const QString pflId = QSettings().value("mixer/pflDevice").toString();
+		const QString pflId = sound::HeadphonesDevice();
 		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices())
 			pflDevice_->addItem(QString::fromStdString(d.name), QString::fromStdString(d.id));
 		if (!pflId.isEmpty() && pflDevice_->findData(pflId) < 0)
 			pflDevice_->addItem(TR("Settings", "(not connected) ") + pflId, pflId);
 		pflDevice_->setCurrentIndex(std::max(0, pflDevice_->findData(pflId)));
-		f->addRow(TR("Settings", "Monitoring device (PFL)"), pflDevice_);
-		f->addRow(Note(TR("Settings", "The sound engineer's headphones: when PFL is pressed on a mixer channel, this device hears only such channels, before their fader; otherwise — what is routed to it in the mixer."),
+		f->addRow(TR("Settings", "Headphones (device)"), pflDevice_);
+		hpSource_ = new QComboBox(w);
+		hpSource_->addItem(TR("Settings", "Master"), 0);
+		for (int b = 1; b < myobs::kMaxBuses; b++)
+			hpSource_->addItem(TR("Settings", "Bus %1").arg(QString(QChar('A' + b - 1))), b);
+		hpSource_->addItem(TR("Settings", "Nothing"), -1);
+		hpSource_->setCurrentIndex(std::max(0, hpSource_->findData(sound::HeadphonesSource())));
+		f->addRow(TR("Settings", "Headphones hear"), hpSource_);
+		soloMode_ = new QComboBox(w);
+		soloMode_->addItem(TR("Settings", "AFL — after the fader (as the channel sounds)"), true);
+		soloMode_->addItem(TR("Settings", "PFL — before the fader"), false);
+		soloMode_->setCurrentIndex(sound::SoloAfl() ? 0 : 1);
+		f->addRow(TR("Settings", "Solo of a channel"), soloMode_);
+		f->addRow(Note(TR("Settings", "The sound engineer's headphones, like on a console: they hear Master (or the source chosen above). While «S» (solo) is pressed on channels or buses, they hear only those; releasing every solo brings the source back. Solo never changes the broadcast."),
+			       w));
+		cutRamp_ = new QSpinBox(w);
+		cutRamp_->setRange(5, 500);
+		cutRamp_->setSuffix(TR("Settings", " ms"));
+		cutRamp_->setValue(sound::CutRampMs());
+		f->addRow(TR("Settings", "Automix sound on CUT"), cutRamp_);
+		f->addRow(Note(TR("Settings", "Inputs with «Automix»: on every transition the sound of the outgoing input fades out and the incoming one fades in over the transition time; on a CUT over this short time (30–50 ms: no click, no cut)."),
 			       w));
 		f->addRow(Note(TR("Settings", "Buses (Master, A, B…), their levels and destinations, devices — in the «Mixer» panel."), w));
 		return w;
@@ -721,9 +742,15 @@ private:
 		if (!gpu_->currentData().toString().isEmpty())
 			QSettings().setValue("video/renderGpu", gpu_->currentData().toString());
 		s.setValue("audio/sampleRate", rate48_->currentData().toInt());
-		if (s.value("mixer/pflDevice").toString() != pflDevice_->currentData().toString()) {
-			s.setValue("mixer/pflDevice", pflDevice_->currentData().toString());
-			if (hooks_.audioChanged)
+		{ /* the headphones and automix: settings of this computer (soundstate.hpp) */
+			const bool changed = sound::HeadphonesDevice() != pflDevice_->currentData().toString() ||
+					     sound::HeadphonesSource() != hpSource_->currentData().toInt() ||
+					     sound::SoloAfl() != soloMode_->currentData().toBool() || sound::CutRampMs() != cutRamp_->value();
+			sound::SetHeadphonesDevice(pflDevice_->currentData().toString());
+			sound::SetHeadphonesSource(hpSource_->currentData().toInt());
+			sound::SetSoloAfl(soloMode_->currentData().toBool());
+			sound::SetCutRampMs(cutRamp_->value());
+			if (changed && hooks_.audioChanged)
 				hooks_.audioChanged();
 		}
 
@@ -793,6 +820,8 @@ private:
 	QComboBox *rate48_ = nullptr;
 	appstreams::StreamSettingsPage *streamPage_ = nullptr;
 	QComboBox *pflDevice_ = nullptr;
+	QComboBox *hpSource_ = nullptr, *soloMode_ = nullptr;
+	QSpinBox *cutRamp_ = nullptr;
 	QComboBox *language_ = nullptr;
 	int interfaceTab_ = -1;
 	hotkeys::HotkeysPage *hotkeysPage_ = nullptr;

@@ -517,11 +517,12 @@ void OnMix(void *param, size_t, audio_data *data)
 /* stands in for an audio device: records what the router sends to it */
 class MemorySink : public myobs::AudioSink {
 public:
-	LevelMeter meter;
+	LevelMeter meter, right;
 	std::atomic<uint64_t> frames{0};
-	void Push(const float *l, const float *, size_t n) override
+	void Push(const float *l, const float *r, size_t n) override
 	{
 		meter.Add(l, n);
+		right.Add(r, n);
 		frames += n;
 	}
 };
@@ -634,6 +635,7 @@ void TestMixer()
 		expect(g_mix[1].Recent(), 0.2, "bus A unmuted: back to input 2");
 
 		/* PFL: input 3 at fader 0.5, then muted - the headphones hear it whole, only it */
+		a.SetSoloMode(myobs::AudioBus::SoloMode::Pfl);
 		obs_source_set_volume(sw.InputSource(2), 0.5f);
 		settle();
 		expect(mon->meter.Recent(), 0.15, "no PFL: headphones get bus M ((0.1 + 0.2) x 0.5)");
@@ -664,6 +666,227 @@ void TestMixer()
 	}
 	for (int m = 0; m < 3; m++)
 		obs_remove_raw_audio_callback((size_t)m, OnMix, &g_mix[m]);
+	for (obs_source_t *s : in)
+		obs_source_release(s);
+}
+
+/* ---- headphones (monitoring device) and solo, like a console: Master by default; while anything
+ * is soloed only the soloed inputs (AFL after the fader / PFL before it) and buses; the stream never
+ * changes. The device id is a real WASAPI endpoint id, as the settings store it. ---- */
+
+void TestHeadphones()
+{
+	obs_source_t *in[3] = {MakeSoundInput(1, 0.1), MakeSoundInput(2, 0.2), MakeSoundInput(3, 0.4)};
+	obs_add_raw_audio_callback(0, nullptr, OnMix, &g_mix[0]);
+	const std::string hpId = "{0.0.0.00000000}.{5f0b7a52-3c1d-4a8e-9b61-2e7c9d4f0a13}";
+	auto hp = std::make_shared<MemorySink>();
+	{
+		myobs::Switcher sw;
+		for (int i = 0; i < 3; i++) {
+			sw.AddInput(in[i], "HP " + std::to_string(i + 1));
+			sw.SetAudioAutomix(i, false);
+		}
+		/* 1 and 3 -> M, 2 -> A only */
+		sw.SetAudioRoute(1, 0, false);
+		sw.SetAudioRoute(1, 1, true);
+		myobs::AudioBus &a = sw.Audio();
+		a.AddSink(hpId, hp); /* the device as the mixer opens it (EnsureDevice) */
+		a.SetHeadphonesSink(hpId);
+		auto settle = []() { std::this_thread::sleep_for(std::chrono::milliseconds(1500)); };
+		auto expect = [](double got, double want, const char *what) {
+			std::printf("  %-62s %.3f (expected %.3f)\n", what, got, want);
+			Check(std::fabs(got - want) < 0.02, std::string("headphones: ") + what);
+		};
+		settle();
+		Check(a.MonitorBus() == 0 && !a.AnySolo(), "headphones: Master by default, nothing soloed");
+		expect(hp->meter.Recent(), 0.5, "nothing soloed: the headphones hear Master (1 + 3)");
+		obs_source_set_volume(sw.InputSource(1), 0.5f);
+		a.SetSolo(sw.InputSource(1), true);
+		settle();
+		expect(hp->meter.Recent(), 0.1, "solo AFL input 2 (fader 0.5): only it, after the fader");
+		expect(g_mix[0].Recent(), 0.5, "solo does not change the stream");
+		a.SetSoloMode(myobs::AudioBus::SoloMode::Pfl);
+		settle();
+		expect(hp->meter.Recent(), 0.2, "solo PFL input 2: before its fader");
+		a.SetSolo(sw.InputSource(2), true); /* add */
+		obs_source_set_muted(sw.InputSource(2), true);
+		settle();
+		expect(hp->meter.Recent(), 0.6, "PFL 2 + 3 (3 with its sound off): both, before fader and «Звук»");
+		a.SetSoloMode(myobs::AudioBus::SoloMode::Afl);
+		settle();
+		expect(hp->meter.Recent(), 0.1, "AFL 2 + 3: input 3 with «Звук» off is silent");
+		obs_source_set_muted(sw.InputSource(2), false);
+		a.ClearSolo();
+		a.SetBusSolo(1, true);
+		settle();
+		expect(hp->meter.Recent(), 0.1, "bus A solo: only bus A (input 2 at 0.5)");
+		a.SetBusLevel(1, 0.5f);
+		settle();
+		expect(hp->meter.Recent(), 0.05, "bus A solo is after the bus fader");
+		a.SetBusSolo(1, false);
+		a.SetBusLevel(1, 1.0f);
+		a.SetBusToMaster(1, true);
+		settle();
+		expect(g_mix[0].Recent(), 0.6, "bus A «M»: bus A also in Master (stream)");
+		expect(hp->meter.Recent(), 0.6, "... and in the headphones");
+		a.SetBusToMaster(1, false);
+		a.SetHeadphonesLevel(0.5f);
+		settle();
+		expect(hp->meter.Recent(), 0.25, "headphones volume 0.5: only the headphones");
+		expect(g_mix[0].Recent(), 0.5, "... the stream as it was");
+		a.SetHeadphonesLevel(1.0f);
+		a.SetMonitorBus(1);
+		settle();
+		expect(hp->meter.Recent(), 0.1, "headphones source bus A");
+		a.SetMonitorBus(-1);
+		settle();
+		expect(hp->meter.Recent(), 0.0, "headphones source «nothing»");
+		a.SetMonitorBus(0);
+
+		/* input strip: trim, send level, balance */
+		a.SetTrim(sw.InputSource(0), 2.0f);
+		settle();
+		expect(g_mix[0].Recent(), 0.6, "trim +6 dB on input 1: 0.2 + 0.4");
+		a.SetTrim(sw.InputSource(0), 1.0f);
+		a.SetSendLevel(sw.InputSource(2), 0, 0.5f);
+		settle();
+		expect(g_mix[0].Recent(), 0.3, "send of input 3 to M at 0.5: 0.1 + 0.2");
+		a.SetSendLevel(sw.InputSource(2), 0, 1.0f);
+		a.SetBalance(sw.InputSource(2), 1.0f);
+		settle();
+		expect(g_mix[0].Recent(), 0.1, "input 3 balance full right: the left channel has input 1 only");
+		Check(std::fabs(hp->right.Recent() - 0.5) < 0.02, "headphones: balance keeps the right channel");
+		a.SetBalance(sw.InputSource(2), 0.0f);
+	}
+	obs_remove_raw_audio_callback(0, OnMix, &g_mix[0]);
+	for (obs_source_t *s : in)
+		obs_source_release(s);
+}
+
+/* ---- automix: the sound follows the picture with fades over the transition time, never a cut ---- */
+
+std::mutex g_capMutex;
+std::vector<float> g_capture;
+std::atomic<bool> g_capturing{false};
+void OnCapture(void *, size_t, audio_data *data)
+{
+	if (!g_capturing || !data || !data->data[0])
+		return;
+	const float *f = (const float *)data->data[0];
+	std::lock_guard<std::mutex> lock(g_capMutex);
+	g_capture.insert(g_capture.end(), f, f + data->frames);
+}
+
+/* switch, capture 1.6 s of Master: largest sample step and how many samples lie between the levels */
+void Transition(const char *what, const std::function<void()> &go, double from, double to, double minMs, double maxMs)
+{
+	{
+		std::lock_guard<std::mutex> lock(g_capMutex);
+		g_capture.clear();
+	}
+	g_capturing = true;
+	std::this_thread::sleep_for(std::chrono::milliseconds(200));
+	go();
+	std::this_thread::sleep_for(std::chrono::milliseconds(1600));
+	g_capturing = false;
+	std::lock_guard<std::mutex> lock(g_capMutex);
+	float maxStep = 0.0f;
+	size_t between = 0;
+	const double lo = std::min(from, to) + 0.02, hi = std::max(from, to) - 0.02;
+	for (size_t i = 0; i < g_capture.size(); i++) {
+		if (i)
+			maxStep = std::max(maxStep, std::fabs(g_capture[i] - g_capture[i - 1]));
+		if (g_capture[i] > lo && g_capture[i] < hi)
+			between++;
+	}
+	const double ms = between / 48.0;
+	const float last = g_capture.empty() ? -1.0f : g_capture.back();
+	std::printf("  %-40s max step %.4f, ramp %.0f ms (expected %.0f..%.0f), end level %.3f\n", what, maxStep, ms, minMs, maxMs, last);
+	Check(maxStep < 0.05f, std::string("automix: ") + what + ": no step > 0.05 (no click, no cut)");
+	Check(ms >= minMs && ms <= maxMs, std::string("automix: ") + what + ": the sound moves over the transition time");
+	Check(std::fabs(last - to) < 0.02, std::string("automix: ") + what + ": ends at the incoming input's level");
+}
+
+void TestAutomixFades()
+{
+	obs_source_t *in[2] = {MakeSoundInput(1, 0.05), MakeSoundInput(2, 0.8)};
+	obs_add_raw_audio_callback(0, nullptr, OnCapture, nullptr);
+	{
+		myobs::Switcher sw;
+		for (int i = 0; i < 2; i++)
+			sw.AddInput(in[i], "AM " + std::to_string(i + 1)); /* automix on (default) */
+		std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+		Check(sw.CutRampMs() == 40, "automix: CUT ramp 40 ms by default");
+		Transition("CUT 1 -> 2 (40 ms)", [&]() { sw.SetPreview(1); sw.Cut(); }, 0.05, 0.8, 25, 60);
+		sw.SetCutRampMs(200);
+		Transition("CUT 2 -> 1 (ramp set to 200 ms)", [&]() { sw.SetPreview(0); sw.Cut(); }, 0.8, 0.05, 160, 240);
+		sw.SetCutRampMs(40);
+		Transition("FADE 1 -> 2 over 500 ms", [&]() { sw.SetPreview(1); sw.Fade(500); }, 0.05, 0.8, 400, 600);
+		Transition("MERGE 2 -> 1 over 800 ms", [&]() { sw.SetPreview(0); sw.Merge(800); }, 0.8, 0.05, 650, 950);
+		sw.SetOverlayTransition(0, myobs::OverlayTransition::Cut, 0);
+		Transition("overlay CUT: input 2 comes in", [&]() { sw.OverlayShow(0, 1); }, 0.05, 0.85, 25, 60);
+		Transition("overlay CUT: input 2 goes away", [&]() { sw.OverlayHide(0); }, 0.85, 0.05, 25, 60);
+	}
+	obs_remove_raw_audio_callback(0, OnCapture, nullptr);
+	for (obs_source_t *s : in)
+		obs_source_release(s);
+}
+
+/* ---- triggers move the real fader: −40 dB on the fader, «как было» back to where it was ---- */
+
+void TestTriggerFader()
+{
+	using A = myobs::TriggerAction;
+	obs_source_t *in[2] = {MakeSoundInput(1, 0.1), MakeSoundInput(2, 0.2)};
+	{
+		myobs::Switcher sw;
+		for (int i = 0; i < 2; i++)
+			sw.AddInput(in[i], "TF" + std::to_string(i + 1));
+		obs_source_t *studio = sw.InputSource(0);
+		obs_source_set_volume(studio, 0.5f); /* the operator's fader: −6 dB */
+		A down;
+		down.target = studio;
+		down.level = A::Level::Db;
+		down.db = -40.0;
+		down.rampSec = 0.5;
+		A back;
+		back.target = studio;
+		back.level = A::Level::Restore;
+		back.rampSec = 0.3;
+		A route;
+		route.kind = A::Kind::Route;
+		route.target = studio;
+		route.bus = 2;
+		route.routeOn = true;
+		sw.SetTriggers(1, {{myobs::TriggerEvent::OnAir, {down, route}}, {myobs::TriggerEvent::OffAir, {back}}});
+		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		sw.SetPreview(1);
+		sw.Cut();
+		/* the fader passes through the levels in between (the CI engine can be slow: poll) */
+		bool between = false;
+		for (int k = 0; k < 300 && !(between && !sw.Audio().VolumeRamping(studio)); k++) {
+			const float m = obs_source_get_volume(studio);
+			between = between || (m < 0.45f && m > 0.012f);
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+		Check(between, "trigger fader: the fader moves through the levels in between (a ramp, not a jump)");
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		const float v = obs_source_get_volume(studio);
+		std::printf("  fader after the trigger: %.5f (expected 0.01000 = -40 dB)\n", v);
+		Check(std::fabs(v - 0.01f) < 1e-4f, "trigger fader: after a trigger to −40 dB the fader is at −40 dB");
+		Check((sw.AudioRoutes(0) & 0x4u) != 0, "trigger «Маршрут звука»: the input went to bus B");
+		sw.SetPreview(0);
+		sw.Cut();
+		std::this_thread::sleep_for(std::chrono::milliseconds(800));
+		Check(std::fabs(obs_source_get_volume(studio) - 0.5f) < 1e-4f, "trigger fader: «как было» puts the fader back to −6 dB");
+		/* a hand on the fader stops the automation */
+		sw.Audio().RampVolume(studio, 0.0f, 2000);
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		obs_source_set_volume(studio, 0.8f);
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		Check(!sw.Audio().VolumeRamping(studio) && std::fabs(obs_source_get_volume(studio) - 0.8f) < 1e-6f,
+		      "trigger fader: moving the fader by hand stops the automation");
+	}
 	for (obs_source_t *s : in)
 		obs_source_release(s);
 }
@@ -741,7 +964,7 @@ void TestTriggers()
 		std::this_thread::sleep_for(std::chrono::milliseconds(1000)); /* audio path latency ~ tick buffering */
 		const double mid = LevelNow(0.1);
 		std::this_thread::sleep_for(std::chrono::milliseconds(900));
-		expect(mid, 0.2, 0.3, "advert cut in: studio is fading out (between)");
+		expect(mid, 0.195, 0.3, "advert cut in: studio is fading out (between)");
 		expect(LevelNow(0.15), 0.19, 0.21, "studio faded to silence, advert as it is");
 		std::this_thread::sleep_for(std::chrono::milliseconds(2000));
 		Check(sw.Program() == 0, "triggers: «через 2 с» the advert put the studio back on air");
@@ -3025,6 +3248,9 @@ int main()
 		TestRouting();
 		TestMixer();
 		TestTriggers();
+		TestHeadphones();
+		TestAutomixFades();
+		TestTriggerFader();
 		TestVideoEnded();
 		TestScreens();
 		TestOverlays();

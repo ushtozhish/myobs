@@ -39,7 +39,8 @@
 
 namespace myobs {
 
-constexpr int kMaxBuses = 6;
+constexpr int kMaxBuses = 8;    // Мастер + A..G (vMix)
+constexpr int kOutputMixes = 6; // libobs mixes: buses 0..5 can go to «стрим и запись» (stream / tracks)
 constexpr const char *kCallSinkPrefix = "call:";
 
 void RegisterCoreSources(); // once, after obs_startup
@@ -140,19 +141,49 @@ public:
 	// Bus meter: highest linear peak per channel (after level and mute) since the last call.
 	void TakeBusPeak(int bus, float &l, float &r);
 
-	// PFL (pre-fade listen): while any input has PFL on, the PFL sink (monitoring device) hears only
-	// the PFL inputs, before their fader, mute, AFV and automation; otherwise its normal routing.
+	// Solo (vMix «Solo»; SetPfl = the same flag): while any input or bus is soloed, the headphones
+	// (the monitoring device) hear only the soloed inputs and buses instead of their source.
+	// Inputs: SoloMode AFL (after the fader and «Звук», before automix - default, like vMix) or PFL
+	// (before trim, fader, «Звук» and automix). Buses: after their fader.
+	enum class SoloMode { Afl, Pfl };
+	void SetSoloMode(SoloMode m);
+	SoloMode GetSoloMode() const;
 	void SetPfl(obs_source_t *input, bool on);
 	bool Pfl(obs_source_t *input) const;
-	bool AnyPfl() const;
-	void SetPflSink(const std::string &id); // "" = no monitoring device
+	void SetSolo(obs_source_t *input, bool on) { SetPfl(input, on); }
+	bool Solo(obs_source_t *input) const { return Pfl(input); }
+	void ClearSolo(); // every input and bus
+	bool AnyPfl() const; // any solo (inputs or buses)
+	bool AnySolo() const { return AnyPfl(); }
+	void SetBusSolo(int bus, bool on);
+	bool BusSolo(int bus) const;
+	// The headphones: the monitoring device (sink id, "" = none), its level (linear, on everything
+	// sent to that device) and its source while nothing is soloed: a bus (0 = Мастер, default) or -1.
+	void SetPflSink(const std::string &id);
 	std::string PflSink() const;
-	// What the monitoring device hears while no PFL is on: a bus (0 = Мастер, post bus fader; default)
-	// or -1 = nothing (only what is routed to the device).
+	void SetHeadphonesSink(const std::string &id) { SetPflSink(id); }
+	std::string HeadphonesSink() const { return PflSink(); }
+	void SetHeadphonesLevel(float level);
+	float HeadphonesLevel() const;
 	void SetMonitorBus(int bus);
 	int MonitorBus() const;
-	// The monitoring device hears PFL now (any PFL on)
 	bool MonitorHearsPfl() const { return AnyPfl(); }
+	// Headphones meter: highest linear peak per channel since the last call.
+	void TakeHeadphonesPeak(float &l, float &r);
+
+	// Bus «M» button (vMix): bus 1.. is also summed into the Мастер bus (after its own fader), so
+	// Master and the headphones hear it.
+	void SetBusToMaster(int bus, bool on);
+	bool BusToMaster(int bus) const;
+
+	// Input strip: trim (linear gain before the fader, 0..~16 = +24 dB), balance (-1 left .. 1 right)
+	// and the send level to each bus (linear, 1 = as the fader). All ramped within a tick (no clicks).
+	void SetTrim(obs_source_t *input, float gain);
+	float Trim(obs_source_t *input) const;
+	void SetBalance(obs_source_t *input, float pan);
+	float Balance(obs_source_t *input) const;
+	void SetSendLevel(obs_source_t *input, int bus, float level);
+	float SendLevel(obs_source_t *input, int bus) const;
 
 	// Picture on air changed: `program` (and `incoming` during a fade) get AFV sound; gains move
 	// over rampMs.
@@ -202,7 +233,11 @@ private:
 		float vol = -1.0f;             // the fader applied to `sound` (last tick)
 		bool heldPresent = false;
 		bool beforePresent = false;
-		bool pfl = false;
+		bool pfl = false; // solo
+		float trim = 1.0f, trimNow = 1.0f;
+		float pan = 0.0f, panNow = 0.0f;
+		float send[kMaxBuses] = {1, 1, 1, 1, 1, 1, 1, 1};
+		float sendNow[kMaxBuses] = {1, 1, 1, 1, 1, 1, 1, 1};
 		std::shared_ptr<PflFifo> pflFifo; // queued inputs with PFL on: fed by a capture callback
 		std::shared_ptr<AudioSink> tap;    // per-input recording
 	};
@@ -212,6 +247,8 @@ private:
 		bool mute = false;
 		bool toOutput = true;
 		bool allCalls = false;
+		bool solo = false;
+		bool toMaster = false;
 		float peak[2] = {0.0f, 0.0f};
 	};
 	struct Sink {
@@ -233,6 +270,9 @@ private:
 	BusState busState_[kMaxBuses];
 	std::string pflSink_;
 	int monitorBus_ = 0;
+	SoloMode soloMode_ = SoloMode::Afl;
+	float hpLevel_ = 1.0f, hpGain_ = 1.0f;
+	float hpPeak_[2] = {0.0f, 0.0f};
 	/* fader automation: own lock, the volume is set outside mutex_ */
 	struct VolumeRamp {
 		double fromPos = 0.0, toPos = 0.75; // along the fader travel (FaderPosFromDb)

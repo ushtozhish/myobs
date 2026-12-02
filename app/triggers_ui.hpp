@@ -71,6 +71,8 @@ inline QJsonArray ToJson(const std::vector<myobs::Trigger> &triggers, const std:
 			o["guestVideo"] = (int)a.guestVideo;
 			o["guestInput"] = a.guestInput ? IndexOf(inputs, a.guestInput) : -1;
 			o["guestBus"] = a.guestBus;
+			o["bus"] = a.bus;
+			o["routeOn"] = a.routeOn;
 			actions.append(o);
 		}
 		arr.append(QJsonObject{{"event", (int)t.event}, {"actions", actions}});
@@ -108,6 +110,8 @@ inline std::vector<myobs::Trigger> FromJson(const QJsonArray &arr, const std::ve
 			const int gi = o["guestInput"].toInt(-1);
 			a.guestInput = gi >= 0 && gi < (int)inputs.size() ? inputs[gi].source : nullptr;
 			a.guestBus = std::clamp(o["guestBus"].toInt(myobs::kGuestBusKeep), myobs::kGuestBusNone, myobs::kMaxBuses - 1);
+			a.bus = std::clamp(o["bus"].toInt(0), 0, myobs::kMaxBuses - 1);
+			a.routeOn = o["routeOn"].toBool(true);
 			if (a.kind == myobs::TriggerAction::Kind::SendToGuest && a.guestVideo == myobs::ReturnVideo::Input && !a.guestInput)
 				a.guestVideo = myobs::ReturnVideo::None; /* the input sent to the guest is gone */
 			trig.actions.push_back(a);
@@ -172,6 +176,7 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 				kind->addItem(TR("Triggers", "Overlay"), (int)A::Kind::Overlay);
 				kind->addItem(TR("Triggers", "Recording"), (int)A::Kind::Record);
 				kind->addItem(TR("Triggers", "Send to the guest"), (int)A::Kind::SendToGuest);
+				kind->addItem(TR("Triggers", "Sound route"), (int)A::Kind::Route);
 				kind->setCurrentIndex(kind->findData((int)a->kind));
 				auto *target = new QComboBox(host);
 				target->addItem(TR("Triggers", "this input"), -1);
@@ -313,6 +318,20 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 							 [a, channel]() { a->overlayChannel = channel->currentData().toInt(); });
 					QObject::connect(op, &QComboBox::currentIndexChanged, &d,
 							 [a, op]() { a->overlayShow = op->currentData().toBool(); });
+				} else if (a->kind == A::Kind::Route) {
+					auto *bus = new QComboBox(host);
+					for (int b = 0; b < audioui::BusCount(); b++)
+						bus->addItem(b == 0 ? TR("Triggers", "to bus M (Master)") : TR("Triggers", "to bus %1").arg(audioui::BusLetter(b)), b);
+					bus->setCurrentIndex(std::max(0, bus->findData(a->bus)));
+					auto *op = new QComboBox(host);
+					op->addItem(TR("Triggers", "on"), true);
+					op->addItem(TR("Triggers", "off"), false);
+					op->setCurrentIndex(a->routeOn ? 0 : 1);
+					op->setToolTip(TR("Triggers", "The sound of the input from «Target» goes to the bus (on) or is taken off it (off) — like the M / A / B buttons"));
+					grid->addWidget(bus, row, 2);
+					grid->addWidget(op, row, 3);
+					QObject::connect(bus, &QComboBox::currentIndexChanged, &d, [a, bus]() { a->bus = bus->currentData().toInt(); });
+					QObject::connect(op, &QComboBox::currentIndexChanged, &d, [a, op]() { a->routeOn = op->currentData().toBool(); });
 				} else if (a->kind == A::Kind::Record) {
 					auto *op = new QComboBox(host);
 					op->addItem(TR("Triggers", "program recording: start"), (int)A::RecordOp::ProgramStart);

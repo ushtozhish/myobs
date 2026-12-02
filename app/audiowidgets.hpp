@@ -48,11 +48,11 @@ inline QString DbText(double db)
 	return db > 0.04 ? "+" + t : t.startsWith('-') ? QString::fromUtf8("−") + t.mid(1) : t;
 }
 
-/* Buses: M (Мастер-стрим), A, B, ... - how many the operator uses (3..6, the mixer's ⚙ menu) */
+/* Buses: M (Мастер-стрим), A … G - how many the operator uses (3..8, the mixer's ⚙ menu) */
 inline QString BusLetter(int b)
 {
-	static const char *k[] = {"M", "A", "B", "C", "D", "E"};
-	return b >= 0 && b < 6 ? QString(k[b]) : QString::number(b);
+	static const char *k[] = {"M", "A", "B", "C", "D", "E", "F", "G"};
+	return b >= 0 && b < 8 ? QString(k[b]) : QString::number(b);
 }
 inline int BusCount()
 {

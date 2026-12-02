@@ -15,11 +15,15 @@
 
 #include "i18n.hpp"
 
+#include "audiodialog.hpp"
 #include "audiowidgets.hpp"
+#include "commands.hpp"
+#include "soundstate.hpp"
 #include "devices.hpp"
 #include "inputs.hpp"
 #include "switcher.hpp"
 
+#include <QApplication>
 #include <QButtonGroup>
 #include <QFrame>
 #include <QGridLayout>
@@ -47,7 +51,6 @@ inline const char *kMixerStyle = R"(
 QFrame#mixerPanel { background: #121417; border-left: 1px solid #2c3036; }
 QLabel#mixerTitle { color: #e4e6ea; font-size: 13px; font-weight: bold; letter-spacing: 1px; }
 QLabel#mixerHint { color: #f28c1e; font-size: 11px; }
-QLabel#pflLamp { background: #4a2c0c; color: #ffb35c; border: 1px solid #f28c1e; padding: 1px 6px; font-weight: bold; font-size: 11px; }
 QPushButton#mixFilter { background: #1b1d21; color: #9aa0a8; border: 1px solid #2c3036; padding: 3px 8px; font-size: 11px; }
 QPushButton#mixFilter:checked { background: #2a2e34; color: #e4e6ea; border-bottom: 2px solid #f28c1e; }
 QPushButton#mixTool { background: #1b1d21; border: 1px solid #2c3036; padding: 2px 6px; min-width: 22px; }
@@ -66,11 +69,15 @@ QFrame#chStrip[state="program"] { border-top-color: #e0312b; background: #221a1a
 QFrame#chStrip[state="preview"] { border-top-color: #f28c1e; }
 QLabel#chName { color: #e4e6ea; font-size: 11px; font-weight: bold; }
 QLabel#chType { color: #7d838c; font-size: 10px; }
-QPushButton#mute, QPushButton#chAudio, QPushButton#pfl, QPushButton#bus, QPushButton#chAfv {
+QPushButton#mute, QPushButton#chAudio, QPushButton#pfl, QPushButton#bus, QPushButton#chAfv, QPushButton#chCog, QPushButton#busSolo, QPushButton#busM {
   padding: 0; font-size: 10px; font-weight: bold; color: #8a8f97; background: #16181b; border: 1px solid #3a3f47; min-height: 20px; }
 QPushButton#mute:checked { background: #e0312b; border-color: #ff5a4f; color: #fff; }
 QPushButton#chAudio { color: #ff6b5a; border-color: #7a2a26; }
 QPushButton#chAudio:checked { background: #1f6f35; border-color: #3fb950; color: #fff; }
+QPushButton#busSolo:checked { background: #f28c1e; border-color: #ffb35c; color: #1b1d21; }
+QPushButton#busM:checked { background: #c0392b; border-color: #e0312b; color: #fff; }
+QLabel#hpLamp { background: #1d2024; color: #c9ccd1; border: 1px solid #3a3f47; padding: 1px 6px; font-size: 11px; }
+QLabel#hpLamp[solo="true"] { background: #4a2c0c; color: #ffb35c; border-color: #f28c1e; font-weight: bold; }
 QPushButton#pfl:checked { background: #f28c1e; border-color: #ffb35c; color: #1b1d21; }
 QPushButton#bus:checked { background: #3a8ee6; border-color: #6fb0f5; color: #fff; }
 QPushButton#bus[bus="0"]:checked { background: #c0392b; border-color: #e0312b; }
@@ -148,6 +155,7 @@ public:
 		  source_(ch.source),
 		  audio_(ch.audio),
 		  type_(ch.type),
+		  name_(ch.name),
 		  busCount_(busCount)
 	{
 		setObjectName("chStrip");
@@ -188,8 +196,9 @@ public:
 
 		mute_ = SmallToggle(TR("Mixer", "Audio"), "chAudio",
 				    TR("Mixer", "Audio: lit green — the input's sound goes to its buses; off — the input is silent (same as «Audio» on the tile)."), this);
-		pfl_ = SmallToggle("PFL", "pfl",
-				   TR("Mixer", "PFL: listen to the channel in the headphones (monitoring device, Settings → Sound) before the fader; does not change the broadcast."), this);
+		pfl_ = SmallToggle("S", "pfl",
+				   TR("Mixer", "Solo: listen to the channel in the headphones (does not change the broadcast). Click — only this channel; Ctrl+click or right click — add it to the channels already soloed. AFL (after the fader) or PFL (before it): Settings → Sound."), this);
+		pfl_->setContextMenuPolicy(Qt::CustomContextMenu);
 		auto *mp = new QHBoxLayout();
 		mp->setSpacing(2);
 		if (narrow)
@@ -202,11 +211,12 @@ public:
 			obs_source_set_muted(source_, !on);
 			ip_->ScheduleSave();
 		});
-		connect(pfl_, &QPushButton::toggled, this, [this](bool on) {
-			sw_->Audio().SetPfl(source_, on);
-			if (onPfl)
-				onPfl();
+		/* click: this one alone (again: off); Ctrl+click / right click: add to or take from the solo set */
+		connect(pfl_, &QPushButton::clicked, this, [this]() {
+			const bool add = QApplication::keyboardModifiers() & Qt::ControlModifier;
+			SoloClick(add);
 		});
+		connect(pfl_, &QWidget::customContextMenuRequested, this, [this]() { SoloClick(true); });
 
 		auto *buses = new QGridLayout();
 		buses->setSpacing(2);
@@ -225,8 +235,30 @@ public:
 		afv_ = SmallToggle(TR("Mixer", "Automix"), "chAfv",
 				   TR("Mixer", "Automix (auto mixing): on — the input's sound follows its picture: it comes in smoothly when the input goes on air and goes away when it leaves. Off — the sound does not depend on the picture."), this);
 		connect(afv_, &QPushButton::toggled, this, [this](bool on) { ip_->SetInputAutomix(index_, on); });
-		v->addWidget(afv_);
+		auto *last = new QHBoxLayout();
+		last->setSpacing(2);
+		last->addWidget(afv_, 1);
+		auto *cog = new QPushButton(QString::fromUtf8("⚙"), this);
+		cog->setObjectName("chCog");
+		cog->setFocusPolicy(Qt::NoFocus);
+		cog->setToolTip(TR("Mixer", "Audio settings: gain (trim), balance, delay, send levels to the buses, effects (gate, compressor, EQ, limiter)"));
+		cog->setFixedWidth(narrow ? 16 : 20);
+		connect(cog, &QPushButton::clicked, this, [this]() {
+			audiodlg::AudioSettingsDialog d(sw_, source_, name_, busCount_, [this]() { ip_->ScheduleSave(); }, this);
+			d.exec();
+		});
+		last->addWidget(cog);
+		v->addLayout(last);
 		Refresh(-1, -1);
+	}
+
+	void SoloClick(bool add)
+	{
+		const myobs::CommandArgs args = {index_ + 1, add ? (sw_->Audio().Solo(source_) ? "off" : "add") : "toggle"};
+		myobs::Commands().Run("solo", args);
+		Sync(pfl_, sw_->Audio().Solo(source_));
+		if (onPfl)
+			onPfl();
 	}
 
 	/* a name on two lines at most: whole words, a word too long is elided; the rest elided on line 2 */
@@ -296,6 +328,7 @@ private:
 	obs_source_t *source_;
 	InputAudio *audio_;
 	QString type_;
+	QString name_;
 	int busCount_;
 	audioui::StereoMeter *meter_ = nullptr;
 	audioui::FaderWidget *fader_ = nullptr;
@@ -323,11 +356,11 @@ struct BusSettings {
 	}
 	static bool Bit(const char *key, int b, bool def)
 	{
-		return ((uint32_t)QSettings().value(key, def ? 0x3f : 0).toInt() >> b) & 1u;
+		return ((uint32_t)QSettings().value(key, def ? 0xff : 0).toInt() >> b) & 1u;
 	}
 	static void SetBit(const char *key, int b, bool on, bool def)
 	{
-		uint32_t m = (uint32_t)QSettings().value(key, def ? 0x3f : 0).toInt();
+		uint32_t m = (uint32_t)QSettings().value(key, def ? 0xff : 0).toInt();
 		m = on ? (m | (1u << b)) : (m & ~(1u << b));
 		QSettings().setValue(key, (int)m);
 	}
@@ -356,7 +389,7 @@ public:
 	{
 		setObjectName("busStrip");
 		setProperty("bus", bus);
-		setFixedWidth(100);
+		setFixedWidth(92);
 		auto *v = new QVBoxLayout(this);
 		v->setContentsMargins(4, 4, 4, 4);
 		v->setSpacing(4);
@@ -379,12 +412,27 @@ public:
 		mid->addWidget(fader_);
 		mid->addStretch(1);
 		v->addLayout(mid, 1);
-		mute_ = SmallToggle("MUTE", "mute", TR("Mixer", "Mute the whole bus (stream, devices, calls)"), this);
+		mute_ = SmallToggle(TR("Mixer", "Audio"), "chAudio",
+				    TR("Mixer", "Audio of the whole bus: lit green — the bus sounds; off — silent everywhere it goes (stream, devices, calls)."), this);
 		connect(mute_, &QPushButton::toggled, this, [this](bool on) {
-			sw_->Audio().SetBusMute(bus_, on);
-			BusSettings::SetBit("mixer/busMutes", bus_, on, false);
+			sw_->Audio().SetBusMute(bus_, !on);
+			BusSettings::SetBit("mixer/busMutes", bus_, !on, false);
 		});
-		v->addWidget(mute_);
+		solo_ = SmallToggle("S", "busSolo", TR("Mixer", "Solo: listen to this bus alone in the headphones (after its fader); the broadcast does not change."), this);
+		connect(solo_, &QPushButton::toggled, this, [this](bool on) { sw_->Audio().SetBusSolo(bus_, on); });
+		auto *row = new QHBoxLayout();
+		row->setSpacing(2);
+		row->addWidget(mute_, 1);
+		row->addWidget(solo_);
+		if (bus > 0) {
+			master_ = SmallToggle("M", "busM", TR("Mixer", "«M»: mix this bus into Master too (so the stream and the headphones hear it)."), this);
+			connect(master_, &QPushButton::toggled, this, [this](bool on) {
+				sw_->Audio().SetBusToMaster(bus_, on);
+				BusSettings::SetBit("mixer/busToMaster", bus_, on, false);
+			});
+			row->addWidget(master_);
+		}
+		v->addLayout(row);
 		dest_ = new WrapButton(this);
 		dest_->setObjectName("dest");
 		dest_->setToolTip(TR("Mixer", "Where the bus goes: stream and recording, sound devices, calls"));
@@ -400,10 +448,15 @@ public:
 		meter_->SetLevels((float)audioui::DbFromLin(l), (float)audioui::DbFromLin(r));
 		const bool muted = sw_->Audio().BusMute(bus_);
 		meter_->SetDim(muted);
-		if (mute_->isChecked() != muted) {
-			const QSignalBlocker block(mute_);
-			mute_->setChecked(muted);
-		}
+		auto sync = [](QPushButton *b, bool on) {
+			if (b && b->isChecked() != on) {
+				const QSignalBlocker block(b);
+				b->setChecked(on);
+			}
+		};
+		sync(mute_, !muted);
+		sync(solo_, sw_->Audio().BusSolo(bus_));
+		sync(master_, sw_->Audio().BusToMaster(bus_));
 		fader_->SetDb(audioui::DbFromLin(sw_->Audio().BusLevel(bus_)));
 		if (++tick_ % 25 == 0) /* calls come and go */
 			UpdateDest();
@@ -413,7 +466,7 @@ public:
 	{
 		QStringList parts;
 		myobs::AudioBus &a = sw_->Audio();
-		if (a.BusToOutput(bus_))
+		if (a.BusToOutput(bus_) && bus_ < myobs::kOutputMixes)
 			parts << TR("Mixer", "Stream and recording");
 		for (const myobs::AudioDeviceInfo &d : Devices())
 			if (ip_->BusDeviceSend(bus_, QString::fromStdString(d.id)))
@@ -460,6 +513,10 @@ private:
 		QAction *out = menu.addAction(TR("Mixer", "Stream and recording"));
 		out->setCheckable(true);
 		out->setChecked(a.BusToOutput(bus_));
+		if (bus_ >= myobs::kOutputMixes) { /* libobs has 6 mixes: buses G and later go to devices and calls */
+			out->setEnabled(false);
+			out->setText(TR("Mixer", "Stream and recording (buses M…E only)"));
+		}
 		menu.addSection(TR("Mixer", "Sound devices"));
 		std::vector<std::pair<QAction *, QString>> devs;
 		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices()) {
@@ -511,7 +568,7 @@ private:
 	std::function<QString(const QString &)> callName_;
 	audioui::StereoMeter *meter_ = nullptr;
 	audioui::FaderWidget *fader_ = nullptr;
-	QPushButton *mute_ = nullptr;
+	QPushButton *mute_ = nullptr, *solo_ = nullptr, *master_ = nullptr;
 	WrapButton *dest_ = nullptr;
 	QString shown_;
 	int tick_ = 0;
@@ -540,10 +597,6 @@ public:
 		auto *title = new QLabel(TR("Mixer", "MIXER"), this);
 		title->setObjectName("mixerTitle");
 		head->addWidget(title);
-		pflLamp_ = new QLabel(this);
-		pflLamp_->setObjectName("pflLamp");
-		pflLamp_->hide();
-		head->addWidget(pflLamp_);
 		head->addStretch(1);
 		auto *gear = new QPushButton(QString::fromUtf8("⚙"), this);
 		gear->setObjectName("mixTool");
@@ -571,6 +624,28 @@ public:
 		head->addWidget(close);
 		root->addLayout(head);
 
+		/* the headphones: what they hear, their volume, device and source */
+		auto *hp = new QHBoxLayout();
+		hp->setSpacing(6);
+		auto *hpBtn = new QPushButton(QString::fromUtf8("🎧"), this);
+		hpBtn->setObjectName("mixTool");
+		hpBtn->setToolTip(TR("Mixer", "Headphones: device, what they hear when nothing is soloed, solo mode"));
+		connect(hpBtn, &QPushButton::clicked, this, [this, hpBtn]() { HeadphonesMenu(hpBtn); });
+		hp->addWidget(hpBtn);
+		pflLamp_ = new QLabel(this);
+		pflLamp_->setObjectName("hpLamp");
+		pflLamp_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+		pflLamp_->setMinimumWidth(80);
+		hp->addWidget(pflLamp_, 1);
+		hpFader_ = new audioui::FaderWidget(Qt::Horizontal, audioui::FaderWidget::Size::Compact, this);
+		hpFader_->setFixedWidth(150);
+		hpFader_->setToolTip(TR("Mixer", "Headphones volume (only the headphones; the broadcast does not change)"));
+		hpFader_->SetDb(sound::HeadphonesDb());
+		hpFader_->onChanged = [this](double db) { sw_->Audio().SetHeadphonesLevel(sound::LinFromDb(db)); };
+		hpFader_->onReleased = [this]() { sound::SetHeadphonesDb(hpFader_->Db()); };
+		hp->addWidget(hpFader_);
+		root->addLayout(hp);
+
 		hint_ = new QLabel(this);
 		hint_->setObjectName("mixerHint");
 		hint_->setWordWrap(true);
@@ -580,9 +655,21 @@ public:
 		/* buses */
 		busArea_ = new QFrame(this);
 		busArea_->setObjectName("busArea");
-		busRow_ = new QHBoxLayout(busArea_);
-		busRow_->setContentsMargins(4, 4, 4, 4);
-		busRow_->setSpacing(6);
+		{ /* up to 8 buses: they scroll sideways when the panel is narrow */
+			auto *bl = new QVBoxLayout(busArea_);
+			bl->setContentsMargins(0, 0, 0, 0);
+			auto *busScroll = new QScrollArea(busArea_);
+			busScroll->setFrameShape(QFrame::NoFrame);
+			busScroll->setWidgetResizable(true);
+			busScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+			busScroll->setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }");
+			auto *busHost = new QWidget(busScroll);
+			busRow_ = new QHBoxLayout(busHost);
+			busRow_->setContentsMargins(4, 4, 4, 4);
+			busRow_->setSpacing(6);
+			busScroll->setWidget(busHost);
+			bl->addWidget(busScroll);
+		}
 		busArea_->setFixedHeight(300); /* adapted to the panel height in resizeEvent */
 		root->addWidget(busArea_);
 
@@ -644,13 +731,15 @@ public:
 	bool Pinned() const { return pin_->isChecked(); }
 	void SetPinned(bool on) { pin_->setChecked(on); }
 
-	/* the PFL monitoring device (Настройки → Звук): opened and given to the router */
+	/* the headphones (Настройки → Звук, 🎧): device opened, everything given to the router */
 	void ApplyPflDevice()
 	{
-		const QString id = QSettings().value("mixer/pflDevice").toString();
+		const QString id = sound::HeadphonesDevice();
 		if (!id.isEmpty())
 			ip_->EnsureDevice(id);
-		sw_->Audio().SetPflSink(id.toStdString());
+		sound::ApplyEngine(sw_);
+		if (hpFader_)
+			hpFader_->SetDb(sound::HeadphonesDb());
 		pflName_.clear();
 		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices())
 			if (QString::fromStdString(d.id) == id)
@@ -696,18 +785,9 @@ public:
 			b->Refresh();
 		if (filter_ == Active && ++activeTick_ % 12 == 0)
 			Layout(false); /* who is active changes */
-		const bool pfl = sw_->Audio().AnyPfl();
-		pflLamp_->setVisible(pfl);
-		if (pfl) {
-			const QString t = "PFL → " + (pflName_.isEmpty() ? TR("Mixer", "no device") : pflName_);
-			pflLamp_->setText(pflLamp_->fontMetrics().elidedText(t, Qt::ElideRight, 220));
-			pflLamp_->setToolTip(TR("Mixer", "Pre-fade listen: ") + (pflName_.isEmpty() ? TR("Mixer", "no device chosen") : pflName_));
-		}
-		const bool noDevice = pfl && QSettings().value("mixer/pflDevice").toString().isEmpty();
-		if (noDevice != hint_->isVisible()) {
-			hint_->setText(TR("Mixer", "PFL is on, but no monitoring device is chosen: File → Settings → Sound → «Monitoring device (PFL)»."));
-			hint_->setVisible(noDevice);
-		}
+		UpdateHeadphones();
+		if (!hpFader_->Dragging())
+			hpFader_->SetDb(sound::DbFromLin(sw_->Audio().HeadphonesLevel()));
 	}
 
 protected:
@@ -811,7 +891,98 @@ private:
 			for (int b = 0; b < myobs::kMaxBuses; b++)
 				if (((uint32_t)it.value().toInt(0) >> b) & 1u)
 					a.SetBusToSink(b, it.key().toStdString(), true);
+		for (int b = 1; b < myobs::kMaxBuses; b++)
+			a.SetBusToMaster(b, BusSettings::Bit("mixer/busToMaster", b, false));
 		ApplyPflDevice();
+	}
+
+	/* «Наушники: Мастер» / «Соло: Камера 1, шина A» (lit) */
+	void UpdateHeadphones()
+	{
+		myobs::AudioBus &a = sw_->Audio();
+		const bool solo = a.AnySolo();
+		QString text;
+		if (solo) {
+			QStringList names;
+			for (const InputsPanel::SoundChannel &ch : channels_)
+				if (a.Solo(ch.source))
+					names << ch.name;
+			for (int b = 0; b < myobs::kMaxBuses; b++)
+				if (a.BusSolo(b))
+					names << (b == 0 ? TR("Mixer", "Master") : TR("Mixer", "bus %1").arg(audioui::BusLetter(b)));
+			text = TR("Mixer", "Solo (%1): %2").arg(a.GetSoloMode() == myobs::AudioBus::SoloMode::Afl ? "AFL" : "PFL", names.join(", "));
+		} else {
+			const int src = a.MonitorBus();
+			text = TR("Mixer", "Headphones: %1")
+				       .arg(src < 0 ? TR("Mixer", "nothing") : src == 0 ? TR("Mixer", "Master") : TR("Mixer", "bus %1").arg(audioui::BusLetter(src)));
+		}
+		const QString tip = TR("Mixer", "What the headphones hear now. Device: %1").arg(pflName_.isEmpty() ? TR("Mixer", "none chosen") : pflName_);
+		if (text + tip != hpShown_) {
+			hpShown_ = text + tip;
+			pflLamp_->setText(pflLamp_->fontMetrics().elidedText(text, Qt::ElideRight, std::max(80, pflLamp_->width() - 12)));
+			pflLamp_->setToolTip(text + "\n" + tip);
+			if (pflLamp_->property("solo").toBool() != solo) {
+				pflLamp_->setProperty("solo", solo);
+				Repolish(pflLamp_);
+			}
+		}
+		const bool noDevice = solo && sound::HeadphonesDevice().isEmpty();
+		if (noDevice != hint_->isVisible()) {
+			hint_->setText(TR("Mixer", "Solo is on, but no headphones device is chosen: 🎧 → Device, or File → Settings → Sound."));
+			hint_->setVisible(noDevice);
+		}
+	}
+
+	void HeadphonesMenu(QWidget *anchor)
+	{
+		QMenu menu(this);
+		QMenu *dev = menu.addMenu(TR("Mixer", "Device"));
+		const QString cur = sound::HeadphonesDevice();
+		std::vector<std::pair<QAction *, QString>> devs;
+		QAction *none = dev->addAction(TR("Mixer", "None"));
+		none->setCheckable(true);
+		none->setChecked(cur.isEmpty());
+		devs.push_back({none, QString()});
+		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices()) {
+			QAction *act = dev->addAction(QString::fromStdString(d.name));
+			act->setCheckable(true);
+			act->setChecked(QString::fromStdString(d.id) == cur);
+			devs.push_back({act, QString::fromStdString(d.id)});
+		}
+		QMenu *srcMenu = menu.addMenu(TR("Mixer", "When nothing is soloed, hear"));
+		std::vector<std::pair<QAction *, int>> srcs;
+		for (int b = -1; b < audioui::BusCount(); b++) {
+			QAction *act = srcMenu->addAction(b < 0 ? TR("Mixer", "Nothing") : b == 0 ? TR("Mixer", "Master") : TR("Mixer", "Bus %1").arg(audioui::BusLetter(b)));
+			act->setCheckable(true);
+			act->setChecked(sw_->Audio().MonitorBus() == b);
+			srcs.push_back({act, b});
+		}
+		QMenu *mode = menu.addMenu(TR("Mixer", "Solo of a channel"));
+		QAction *afl = mode->addAction(TR("Mixer", "AFL — after the fader (as the channel sounds)"));
+		QAction *pfl = mode->addAction(TR("Mixer", "PFL — before the fader"));
+		afl->setCheckable(true);
+		pfl->setCheckable(true);
+		afl->setChecked(sound::SoloAfl());
+		pfl->setChecked(!sound::SoloAfl());
+		QAction *off = menu.addAction(TR("Mixer", "Solo off everywhere"));
+		off->setEnabled(sw_->Audio().AnySolo());
+		QAction *chosen = menu.exec(anchor->mapToGlobal(QPoint(0, anchor->height())));
+		if (!chosen)
+			return;
+		for (auto &[act, id] : devs)
+			if (act == chosen)
+				myobs::Commands().Run("headphones/device", {id.isEmpty() ? std::string("none") : id.toStdString()});
+		for (auto &[act, b] : srcs)
+			if (act == chosen)
+				myobs::Commands().Run("headphones/source", {b < 0 ? std::string("none") : audioui::BusLetter(b).toStdString()});
+		if (chosen == afl || chosen == pfl) {
+			sound::SetSoloAfl(chosen == afl);
+			sound::ApplyEngine(sw_);
+		}
+		if (chosen == off)
+			myobs::Commands().Run("solo/off");
+		ApplyPflDevice();
+		hpShown_.clear();
 	}
 
 	void GearMenu(QWidget *anchor)
@@ -829,7 +1000,7 @@ private:
 			counts.push_back({a, n});
 		}
 		QAction *routing = menu.addAction(TR("Mixer", "Routing and devices…"));
-		QAction *settings = menu.addAction(TR("Mixer", "Monitoring device (PFL)…"));
+		QAction *settings = menu.addAction(TR("Mixer", "Headphones and solo…"));
 		QAction *chosen = menu.exec(anchor->mapToGlobal(QPoint(0, anchor->height())));
 		if (!chosen)
 			return;
@@ -853,6 +1024,8 @@ private:
 	InputsPanel *ip_;
 	myobs::Switcher *sw_;
 	QLabel *pflLamp_ = nullptr, *hint_ = nullptr, *empty_ = nullptr;
+	audioui::FaderWidget *hpFader_ = nullptr;
+	QString hpShown_;
 	QPushButton *pin_ = nullptr;
 	QFrame *busArea_ = nullptr;
 	QHBoxLayout *busRow_ = nullptr;

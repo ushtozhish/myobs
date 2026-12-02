@@ -12,6 +12,12 @@
 #include <vector>
 
 namespace myobs {
+
+static bool ValidBus(int bus)
+{
+	return bus >= 0 && bus < kMaxBuses;
+}
+
 namespace {
 
 std::atomic<float> g_debugStep{0.0f};
@@ -364,11 +370,6 @@ bool AudioBus::BusToSink(int bus, const std::string &id) const
 	return it != sinks_.end() && bus >= 0 && bus < kMaxBuses && (it->second.buses & (1u << bus));
 }
 
-static bool ValidBus(int bus)
-{
-	return bus >= 0 && bus < kMaxBuses;
-}
-
 void AudioBus::SetBusLevel(int bus, float level)
 {
 	if (!ValidBus(bus))
@@ -446,6 +447,16 @@ void AudioBus::TakeBusPeak(int bus, float &l, float &r)
 	busState_[bus].peak[0] = busState_[bus].peak[1] = 0.0f;
 }
 
+/* PFL mode: a queued input's sound before its fader comes from a capture callback */
+static void StartPflCapture(obs_source_t *source, bool selfRendering, std::shared_ptr<AudioBus::PflFifo> &fifo,
+			    void (*cb)(void *, obs_source_t *, const struct audio_data *, bool))
+{
+	if (selfRendering || fifo) /* a clip's sound is pre-fade in the router already */
+		return;
+	fifo = std::make_shared<AudioBus::PflFifo>();
+	obs_source_add_audio_capture_callback(source, cb, fifo.get());
+}
+
 void AudioBus::SetPfl(obs_source_t *input, bool on)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -457,10 +468,8 @@ void AudioBus::SetPfl(obs_source_t *input, bool on)
 		return;
 	}
 	in->pfl = true;
-	if (!in->sound) { /* a clip's sound is pre-fade in the router already */
-		in->pflFifo = std::make_shared<PflFifo>();
-		obs_source_add_audio_capture_callback(in->source, PflCapture, in->pflFifo.get());
-	}
+	if (soloMode_ == SoloMode::Pfl)
+		StartPflCapture(in->source, in->sound != nullptr, in->pflFifo, PflCapture);
 }
 
 bool AudioBus::Pfl(obs_source_t *input) const
@@ -476,7 +485,135 @@ bool AudioBus::AnyPfl() const
 	for (const Input &in : inputs_)
 		if (in.pfl)
 			return true;
+	for (const BusState &b : busState_)
+		if (b.solo)
+			return true;
 	return false;
+}
+
+void AudioBus::SetSoloMode(SoloMode m)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (soloMode_ == m)
+		return;
+	soloMode_ = m;
+	for (Input &in : inputs_) {
+		if (!in.pfl)
+			continue;
+		if (m == SoloMode::Pfl) {
+			StartPflCapture(in.source, in.sound != nullptr, in.pflFifo, PflCapture);
+		} else if (in.pflFifo) {
+			obs_source_remove_audio_capture_callback(in.source, PflCapture, in.pflFifo.get());
+			in.pflFifo.reset();
+		}
+	}
+}
+
+AudioBus::SoloMode AudioBus::GetSoloMode() const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return soloMode_;
+}
+
+void AudioBus::ClearSolo()
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	for (Input &in : inputs_)
+		StopPfl(in);
+	for (BusState &b : busState_)
+		b.solo = false;
+}
+
+void AudioBus::SetBusSolo(int bus, bool on)
+{
+	if (!ValidBus(bus))
+		return;
+	std::lock_guard<std::mutex> lock(mutex_);
+	busState_[bus].solo = on;
+}
+
+bool AudioBus::BusSolo(int bus) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return ValidBus(bus) && busState_[bus].solo;
+}
+
+void AudioBus::SetBusToMaster(int bus, bool on)
+{
+	if (bus < 1 || bus >= kMaxBuses)
+		return;
+	std::lock_guard<std::mutex> lock(mutex_);
+	busState_[bus].toMaster = on;
+}
+
+bool AudioBus::BusToMaster(int bus) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return bus >= 1 && bus < kMaxBuses && busState_[bus].toMaster;
+}
+
+void AudioBus::SetHeadphonesLevel(float level)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	hpLevel_ = std::clamp(level, 0.0f, 4.0f);
+}
+
+float AudioBus::HeadphonesLevel() const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return hpLevel_;
+}
+
+void AudioBus::TakeHeadphonesPeak(float &l, float &r)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	l = hpPeak_[0];
+	r = hpPeak_[1];
+	hpPeak_[0] = hpPeak_[1] = 0.0f;
+}
+
+void AudioBus::SetTrim(obs_source_t *input, float gain)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (Input *in = Find(input))
+		in->trim = std::clamp(gain, 0.0f, 16.0f);
+}
+
+float AudioBus::Trim(obs_source_t *input) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	const Input *in = Find(input);
+	return in ? in->trim : 1.0f;
+}
+
+void AudioBus::SetBalance(obs_source_t *input, float pan)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (Input *in = Find(input))
+		in->pan = std::clamp(pan, -1.0f, 1.0f);
+}
+
+float AudioBus::Balance(obs_source_t *input) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	const Input *in = Find(input);
+	return in ? in->pan : 0.0f;
+}
+
+void AudioBus::SetSendLevel(obs_source_t *input, int bus, float level)
+{
+	if (!ValidBus(bus))
+		return;
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (Input *in = Find(input))
+		in->send[bus] = std::clamp(level, 0.0f, 4.0f);
+}
+
+float AudioBus::SendLevel(obs_source_t *input, int bus) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	const Input *in = Find(input);
+	return in && ValidBus(bus) ? in->send[bus] : 1.0f;
 }
 
 void AudioBus::SetPflSink(const std::string &id)
@@ -725,6 +862,13 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		}
 		const float startGain = in.gain;
 		in.gain = g;
+		/* trim (before the fader), ramped over the tick */
+		float trimG[N];
+		for (size_t i = 0; i < N; i++)
+			trimG[i] = in.trimNow + (in.trim - in.trimNow) * (float)(i + 1) / (float)N;
+		in.trimNow = in.trim;
+		for (size_t i = 0; i < N; i++)
+			gains[i] *= trimG[i];
 		{ /* ducked while a guest talks */
 			float d0, d1;
 			calls.InputRamp(in.source, &d0, &d1);
@@ -743,9 +887,12 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 			in.vol = vol;
 		}
 
-		/* PFL: the input's own sound before its fader, AFV and automation, straight to the PFL mix */
-		if (in.pfl) {
+		/* solo, PFL mode: the input's own sound before its fader and automix (after trim), straight to
+		 * the headphones' solo mix */
+		if (in.pfl)
 			anyPfl = true;
+		const bool afl = in.pfl && soloMode_ == SoloMode::Afl;
+		if (in.pfl && !afl) {
 			if (in.sound) {
 				if (haveSound && !obs_source_audio_pending(in.sound)) {
 					obs_source_get_audio_mix(in.sound, &mix);
@@ -753,11 +900,16 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 						const float *src = mix.output[0].data[c < ch ? c : 0];
 						if (src)
 							for (size_t i = 0; i < N; i++)
-								pfl.ch[c][i] += src[i];
+								pfl.ch[c][i] += src[i] * trimG[i];
 					}
 				}
 			} else if (in.pflFifo) {
-				in.pflFifo->TakeAdd(pfl.ch[0], pfl.ch[1], N);
+				static thread_local Tick fifoTick;
+				fifoTick.Clear();
+				in.pflFifo->TakeAdd(fifoTick.ch[0], fifoTick.ch[1], N);
+				for (size_t c = 0; c < 2; c++)
+					for (size_t i = 0; i < N; i++)
+						pfl.ch[c][i] += fifoTick.ch[c][i] * trimG[i];
 			}
 		}
 
@@ -773,7 +925,7 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		if (in.tap)
 			for (auto &c : tapBuf)
 				c.assign(N, 0.0f);
-		if (haveSound && !pending && (routed || in.tap)) {
+		if (haveSound && !pending && (routed || in.tap || afl)) {
 			const bool self = in.sound != nullptr; /* always at the start of the tick */
 			const uint64_t t = self ? timestamp : obs_source_get_audio_timestamp(in.source);
 			if (t && t >= timestamp) {
@@ -785,7 +937,12 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 						for (size_t c = 0; c < 2; c++)
 							if (const float *src = mix.output[0].data[c < ch ? c : 0])
 								for (size_t i = 0; i + offset < N; i++)
-									tapBuf[c][offset + i] = src[i] * (self ? vol : 1.0f);
+									tapBuf[c][offset + i] = src[i] * (self ? vol : 1.0f) * trimG[i];
+					if (afl) /* solo AFL: after trim, fader and «Звук», before automix */
+						for (size_t c = 0; c < 2; c++)
+							if (const float *src = mix.output[0].data[c < ch ? c : 0])
+								for (size_t i = 0; i + offset < N; i++)
+									pfl.ch[c][offset + i] += src[i] * (self ? vol : 1.0f) * trimG[i];
 				}
 				if (offset < N && routed) {
 					for (size_t c = 0; c < ch; c++) {
@@ -797,6 +954,12 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 					}
 					if (ch == 1)
 						cur[1] = cur[0];
+					if (in.pan != 0.0f || in.panNow != 0.0f) /* balance, ramped over the tick */
+						for (size_t i = 0; i < N; i++) {
+							const float p = in.panNow + (in.pan - in.panNow) * (float)(i + 1) / (float)N;
+							cur[0][i] *= p > 0.0f ? 1.0f - p : 1.0f;
+							cur[1][i] *= p < 0.0f ? 1.0f + p : 1.0f;
+						}
 					present = true;
 					if (self) {
 						float peak[2] = {0.0f, 0.0f};
@@ -842,6 +1005,10 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		/* cur = the tick that goes out, held = this tick (for the next call) */
 		in.beforePresent = outPresent;
 		in.heldPresent = present;
+		in.panNow = in.pan;
+		float send0[kMaxBuses]; /* send levels to the buses, ramped over the tick */
+		std::memcpy(send0, in.sendNow, sizeof(send0));
+		std::memcpy(in.sendNow, in.send, sizeof(send0));
 		if (!outPresent)
 			continue;
 
@@ -864,6 +1031,8 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 				continue;
 			float b0, b1; /* the bus ducked by a call while its guest talks */
 			calls.BusRamp(b, in.source, &b0, &b1);
+			b0 *= send0[b];
+			b1 *= in.send[b];
 			float *d[2] = {buses[b].ch[0], buses[b].ch[1]};
 			add(d, 2, b0, b1);
 		}
@@ -879,7 +1048,9 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 	/* 3. bus level and mute (ramped within the tick: no click), bus meters, then the bus into its
 	 * libobs mix (stream, recording track) */
 	uint32_t allCalls = 0;
-	for (int b = 0; b < kMaxBuses; b++) {
+	/* A..G first: a bus with «M» is summed into the Мастер bus after its own fader */
+	static constexpr int kOrder[kMaxBuses] = {1, 2, 3, 4, 5, 6, 7, 0};
+	for (int b : kOrder) {
 		BusState &bs = busState_[b];
 		Tick &t = buses[b];
 		const float target = bs.mute ? 0.0f : bs.level;
@@ -896,7 +1067,11 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 				bs.peak[c] = std::max(bs.peak[c], std::fabs(t.ch[c][i]));
 		if (bs.allCalls)
 			allCalls |= 1u << b;
-		if (!bs.toOutput || !(mixers & (1u << b)))
+		if (b > 0 && bs.toMaster)
+			for (size_t c = 0; c < 2; c++)
+				for (size_t i = 0; i < N; i++)
+					buses[0].ch[c][i] += t.ch[c][i];
+		if (!bs.toOutput || b >= kOutputMixes || !(mixers & (1u << b)))
 			continue;
 		for (size_t c = 0; c < channels; c++)
 			if (float *dst = out->output[b].data[c]) {
@@ -905,6 +1080,10 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 					dst[i] += src[i];
 			}
 	}
+
+	bool anySolo = anyPfl;
+	for (const BusState &bs : busState_)
+		anySolo = anySolo || bs.solo;
 
 	/* 4. devices: their direct inputs plus the buses sent to them, one tick each (also when silent,
 	 * so the device timeline never stops). The PFL device hears only PFL while any PFL is on. */
@@ -918,14 +1097,39 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 				for (size_t c = 0; c < 2; c++)
 					for (size_t i = 0; i < N; i++)
 						t.ch[c][i] += buses[b].ch[c][i];
-		/* the monitoring device: PFL while any is on; otherwise its routing plus its monitor bus */
-		if (id == pflSink_ && !anyPfl && monitorBus_ >= 0 && !(mask & (1u << monitorBus_)))
-			for (size_t c = 0; c < 2; c++)
-				for (size_t i = 0; i < N; i++)
-					t.ch[c][i] += buses[monitorBus_].ch[c][i];
-		const Tick &send = (anyPfl && id == pflSink_) ? pfl : t;
+		if (id != pflSink_) {
+			if (s.sink)
+				s.sink->Push(t.ch[0], t.ch[1], N);
+			continue;
+		}
+		/* the headphones: while anything is soloed, only the soloed inputs and buses; otherwise
+		 * what is routed to the device plus its source (Мастер by default); then their level */
+		static thread_local Tick hp;
+		if (anySolo) {
+			hp = pfl;
+			for (int b = 0; b < kMaxBuses; b++)
+				if (busState_[b].solo)
+					for (size_t c = 0; c < 2; c++)
+						for (size_t i = 0; i < N; i++)
+							hp.ch[c][i] += buses[b].ch[c][i];
+		} else {
+			hp = t;
+			if (monitorBus_ >= 0 && !(mask & (1u << monitorBus_)))
+				for (size_t c = 0; c < 2; c++)
+					for (size_t i = 0; i < N; i++)
+						hp.ch[c][i] += buses[monitorBus_].ch[c][i];
+		}
+		const float h0 = hpGain_;
+		for (size_t i = 0; i < N; i++) {
+			const float g = h0 + (hpLevel_ - h0) * (float)(i + 1) / (float)N;
+			for (size_t c = 0; c < 2; c++) {
+				hp.ch[c][i] *= g;
+				hpPeak_[c] = std::max(hpPeak_[c], std::fabs(hp.ch[c][i]));
+			}
+		}
+		hpGain_ = hpLevel_;
 		if (s.sink)
-			s.sink->Push(send.ch[0], send.ch[1], N);
+			s.sink->Push(hp.ch[0], hp.ch[1], N);
 	}
 
 	if (debugging && (mixers & 1u) && out->output[0].data[0]) {

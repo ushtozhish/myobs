@@ -44,7 +44,7 @@ std::string ArgText(const CommandArgs &a, size_t i, const std::string &def = "")
 // All texts are English; the program shows them translated (context "Commands", i18n::TrCore).
 enum class CommandParamType {
 	Input,   // input: number from 1 or name
-	Bus,     // bus: M (Мастер), A, B, C, D, E
+	Bus,     // bus: M (Мастер), A..G; "none" where the command allows it
 	Ms,      // duration in milliseconds
 	Seconds, // duration in seconds (ramps «за N с»)
 	Db,      // level in dB (-inf allowed as "-inf")

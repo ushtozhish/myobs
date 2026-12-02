@@ -159,10 +159,10 @@ void TestCommands()
 	}
 	Check(metaOk, "commands: every command has a category, a display name and typed parameters");
 	int sound = 0;
-	for (const char *n : {"audio", "automix", "route", "bus/device", "pfl", "volume", "bus", "bus/mute"})
+	for (const char *n : {"audio", "automix", "route", "bus/device", "solo", "volume", "bus", "bus/mute", "bus/solo", "headphones/source", "gain", "effect"})
 		if (const myobs::CommandDef *d = myobs::FindCommandDef(n))
 			sound += d->category == "sound";
-	Check(sound == 8, "commands: the sound commands are in the category «Звук»");
+	Check(sound == 12, "commands: the sound commands are in the category «Звук»");
 	{
 		const std::string line = myobs::FormatCommandLine("volume", {"Камера \"1\"", "-6", "2"});
 		std::string n;

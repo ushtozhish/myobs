@@ -30,6 +30,7 @@
 #include "streams.hpp"
 #include "appconfig.hpp"
 #include "screens.hpp"
+#include "soundstate.hpp"
 
 #include <QDateTime>
 #include <QSignalBlocker>
@@ -759,6 +760,15 @@ public:
 			QMetaObject::invokeMethod(this, [this, callIndex, a]() { GuestFeedApplied(callIndex, a); },
 						  Qt::QueuedConnection);
 		});
+		/* trigger «Маршрут звука»: the engine changed a route; the tile, the mixer and the save follow */
+		sw_->SetRouteHandler([this](int index, int bus, bool on) {
+			QMetaObject::invokeMethod(this, [this, index, bus, on]() {
+				if (index < 0 || index >= (int)inputs_.size())
+					return;
+				inputs_[index].routes = on ? (inputs_[index].routes | (1u << bus)) : (inputs_[index].routes & ~(1u << bus));
+				ScheduleSave();
+			}, Qt::QueuedConnection);
+		});
 		screens_ = std::make_unique<ScreenOutputs>(sw_, [this]() {
 			QStringList n;
 			for (const Input &in : inputs_)
@@ -796,6 +806,7 @@ public:
 		sw_->SetScreenHandler(nullptr);
 		sw_->SetRecordHandler(nullptr);
 		sw_->SetGuestHandler(nullptr);
+		sw_->SetRouteHandler(nullptr);
 		transui::StingerLoader::Get().SetSwitcher(nullptr);
 		myobs::Calls::Get().SetFeedResolver(nullptr);
 		/* closing during a show: every file is finished before the engine goes (this waits) */
@@ -2113,6 +2124,8 @@ private:
 			o["triggers"] = triggersui::ToJson(sw_->Triggers(i), refs);
 			o["devices"] = QJsonArray::fromStringList(in.devices);
 			o["automix"] = in.automix;
+			if (in.audio)
+				o["sound"] = sound::InputToJson(sw_->Audio(), in.source);
 			o["muted"] = obs_source_muted(in.source);
 			if (!in.sourceId.isEmpty())
 				o["sourceId"] = in.sourceId;
@@ -2138,6 +2151,7 @@ private:
 				o["sourceId"].toString())) {
 				const int index = (int)inputs_.size() - 1;
 				obs_source_set_muted(inputs_[index].source, o["muted"].toBool(false));
+				sound::InputFromJson(sw_->Audio(), inputs_[index].source, o["sound"].toObject());
 				saved.push_back({o["name"].toString(), sw_->InputSource(index)});
 				triggers.push_back({index, o["triggers"].toArray()});
 			} else {
