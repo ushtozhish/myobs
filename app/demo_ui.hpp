@@ -16,6 +16,7 @@
 
 #include <QAbstractButton>
 #include <QApplication>
+#include <QCursor>
 #include <QEventLoop>
 #include <QImage>
 #include <QMouseEvent>
@@ -216,11 +217,19 @@ inline void CornerClicks(QWidget *top, const std::vector<std::pair<QString, QAbs
 	/* which widget a mouse press of Windows reached (a miss says where it went) */
 	struct PressSpy : QObject {
 		QString last;
+		QString events; /* every mouse event of the click: type, receiver, local position */
 		bool eventFilter(QObject *o, QEvent *e) override
 		{
-			if (e->type() == QEvent::MouseButtonPress && o->isWidgetType()) {
+			const auto t = e->type();
+			if ((t == QEvent::MouseButtonPress || t == QEvent::MouseButtonRelease || t == QEvent::MouseButtonDblClick) &&
+			    o->isWidgetType()) {
 				auto *w = static_cast<QWidget *>(o);
-				last = QString("%1 «%2»").arg(w->metaObject()->className(), w->objectName());
+				const QPointF lp = static_cast<QMouseEvent *>(e)->position();
+				const QString name = QString("%1 «%2»").arg(w->metaObject()->className(), w->objectName());
+				if (t == QEvent::MouseButtonPress)
+					last = name;
+				if (events.size() < 600)
+					events += QString("%1 %2 at %3,%4; ").arg(t == QEvent::MouseButtonPress ? "press" : t == QEvent::MouseButtonRelease ? "release" : "dblclick", name).arg(lp.x(), 0, 'f', 1).arg(lp.y(), 0, 'f', 1);
 			}
 			return false;
 		}
@@ -258,16 +267,20 @@ inline void CornerClicks(QWidget *top, const std::vector<std::pair<QString, QAbs
 					osTotal++;
 					const QString where = DescribeWindowAt(p);
 					spy.last.clear();
+					spy.events.clear();
+					QWidget *grabber = QWidget::mouseGrabber();
+					const QString before = QString("buttons down %1, grabber %2").arg((int)QApplication::mouseButtons()).arg(grabber ? grabber->objectName() : QString("none"));
 					OsClick(p);
 					if (presses == before2) {
 						osMissed++;
 						missedNames << QString("%1 (mouse, %2,%3%4)").arg(name).arg(c.x()).arg(c.y()).arg(child ? ", under a native window" : "");
 						if (described++ < 12) {
 							const QPoint g = b->mapToGlobal(QPoint(0, 0));
-							blog(LOG_WARNING, "demo corner click missed %s at %d,%d: %s; the press went to %s; button at %d,%d %dx%d (Qt, logical), window under the button's centre: %s",
+							blog(LOG_WARNING, "demo corner click missed %s at %d,%d: %s; the press went to %s; button at %d,%d %dx%d (Qt, logical), window under the button's centre: %s; before the click: %s; Qt cursor %d,%d; events: %s",
 							     name.toUtf8().constData(), c.x(), c.y(), where.toUtf8().constData(),
 							     spy.last.isEmpty() ? "nothing in Qt" : spy.last.toUtf8().constData(), g.x(), g.y(), b->width(), b->height(),
-							     DescribeWindowAt(ScreenPoint(top, b->mapTo(top, b->rect().center()))).toUtf8().constData());
+							     DescribeWindowAt(ScreenPoint(top, b->mapTo(top, b->rect().center()))).toUtf8().constData(),
+							     before.toUtf8().constData(), QCursor::pos().x(), QCursor::pos().y(), spy.events.toUtf8().constData());
 						}
 					}
 				}
