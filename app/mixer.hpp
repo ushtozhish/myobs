@@ -69,11 +69,12 @@ QFrame#chStrip[state="program"] { border-top-color: #e0312b; background: #221a1a
 QFrame#chStrip[state="preview"] { border-top-color: #f28c1e; }
 QLabel#chName { color: #e4e6ea; font-size: 11px; font-weight: bold; }
 QLabel#chType { color: #7d838c; font-size: 10px; }
-QPushButton#mute, QPushButton#chAudio, QPushButton#pfl, QPushButton#bus, QPushButton#chAfv, QPushButton#chCog, QPushButton#busSolo, QPushButton#busM {
+QPushButton#mute, QPushButton#chAudio, QPushButton#pfl, QPushButton#bus, QPushButton#chAfv, QPushButton#busSolo, QPushButton#busM {
   padding: 0; font-size: 10px; font-weight: bold; color: #8a8f97; background: #16181b; border: 1px solid #3a3f47; min-height: 20px; }
 QPushButton#mute:checked { background: #e0312b; border-color: #ff5a4f; color: #fff; }
 QPushButton#chAudio { color: #ff6b5a; border-color: #7a2a26; }
 QPushButton#chAudio:checked { background: #1f6f35; border-color: #3fb950; color: #fff; }
+QPushButton#chCog { padding: 0; font-size: 10px; color: #8a8f97; background: #16181b; border: 1px solid #3a3f47; min-height: 0; }
 QPushButton#busSolo:checked { background: #f28c1e; border-color: #ffb35c; color: #1b1d21; }
 QPushButton#busM:checked { background: #c0392b; border-color: #e0312b; color: #fff; }
 QLabel#hpLamp { background: #1d2024; color: #c9ccd1; border: 1px solid #3a3f47; padding: 1px 6px; font-size: 11px; }
@@ -180,7 +181,10 @@ public:
 		name->setText(TwoLines(ch.name, name->fontMetrics(), width() - 8));
 		name->setFixedHeight(name->fontMetrics().lineSpacing() * 2 + 2);
 		type->setAlignment(Qt::AlignHCenter);
-		v->addWidget(type);
+		head_ = new QHBoxLayout(); /* the number / type, and ⚙ (audio settings) on its right */
+		head_->setSpacing(2);
+		head_->addWidget(type, 1);
+		v->addLayout(head_);
 		v->addWidget(name);
 
 		auto *mid = new QHBoxLayout();
@@ -235,20 +239,17 @@ public:
 		afv_ = SmallToggle(TR("Mixer", "Automix"), "chAfv",
 				   TR("Mixer", "Automix (auto mixing): on — the input's sound follows its picture: it comes in smoothly when the input goes on air and goes away when it leaves. Off — the sound does not depend on the picture."), this);
 		connect(afv_, &QPushButton::toggled, this, [this](bool on) { ip_->SetInputAutomix(index_, on); });
-		auto *last = new QHBoxLayout();
-		last->setSpacing(2);
-		last->addWidget(afv_, 1);
+		v->addWidget(afv_);
 		auto *cog = new QPushButton(QString::fromUtf8("⚙"), this);
 		cog->setObjectName("chCog");
 		cog->setFocusPolicy(Qt::NoFocus);
 		cog->setToolTip(TR("Mixer", "Audio settings: gain (trim), balance, delay, send levels to the buses, effects (gate, compressor, EQ, limiter)"));
-		cog->setFixedWidth(narrow ? 16 : 20);
+		cog->setFixedSize(narrow ? 16 : 20, 16);
 		connect(cog, &QPushButton::clicked, this, [this]() {
 			audiodlg::AudioSettingsDialog d(sw_, source_, name_, busCount_, [this]() { ip_->ScheduleSave(); }, this);
 			d.exec();
 		});
-		last->addWidget(cog);
-		v->addLayout(last);
+		head_->addWidget(cog);
 		Refresh(-1, -1);
 	}
 
@@ -328,6 +329,7 @@ private:
 	InputAudio *audio_;
 	QString type_;
 	QString name_;
+	QHBoxLayout *head_ = nullptr;
 	int busCount_;
 	audioui::StereoMeter *meter_ = nullptr;
 	audioui::FaderWidget *fader_ = nullptr;
@@ -663,6 +665,8 @@ public:
 			busScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 			busScroll->setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }");
 			auto *busHost = new QWidget(busScroll);
+			/* the strips take the height of the bus area (only sideways it scrolls) */
+			busHost->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Ignored);
 			busRow_ = new QHBoxLayout(busHost);
 			busRow_->setContentsMargins(4, 4, 4, 4);
 			busRow_->setSpacing(6);
@@ -829,7 +833,8 @@ private:
 			if (Visible(channels_[k]))
 				shown.push_back(k);
 		/* room for the vertical scroll bar kept: rows never get wider than the panel */
-		const int avail = std::max(100, scroll_->width() - style()->pixelMetric(QStyle::PM_ScrollBarExtent) - 2);
+		const int avail = std::max(100, std::min(scroll_->viewport()->width(),
+							 scroll_->width() - style()->pixelMetric(QStyle::PM_ScrollBarExtent)) - 2);
 		const int n = (int)shown.size();
 		const bool narrow = n * (ChannelStrip::kWide + 4) > avail;
 		const int w = (narrow ? ChannelStrip::kNarrow : ChannelStrip::kWide) + 4;
@@ -864,6 +869,7 @@ private:
 			grid_->addWidget(strips_[i], i / perRow, i % perRow);
 			strips_[i]->show();
 		}
+		grid_->activate(); /* the host takes the height of all rows now (else rows overlap until the next layout pass) */
 		empty_->setVisible(strips_.empty());
 		if (strips_.empty()) {
 			empty_->setText(channels_.empty() ? TR("Mixer", "No inputs with sound. Add a microphone, a camera with sound, a clip or a call.")

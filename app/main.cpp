@@ -404,6 +404,31 @@ public:
 		QTimer::singleShot(9800, this, [this, shot, dir]() {
 			shot("7_mixer.png");
 			mixer_->grab().save(dir + "/8_mixer_panel.png");
+			/* tiles of inputs with sound: «Автомикс» and «Звук» (on: green; one off) */
+			std::vector<InputTile *> sound;
+			for (InputTile *t : inputs_->findChildren<InputTile *>())
+				if (t->AudioOn() && sound.size() < 4)
+					sound.push_back(t);
+			if (!sound.empty()) {
+				sound.back()->AudioOn()->click(); /* one input silent: the button goes dark */
+				QApplication::processEvents();
+				int w = 0, h = 0;
+				for (InputTile *t : sound) {
+					w += t->width() + 8;
+					h = std::max(h, t->height());
+				}
+				QImage img(std::max(1, w), std::max(1, h), QImage::Format_ARGB32);
+				img.fill(QColor("#15171a"));
+				QPainter p(&img);
+				int x = 0;
+				for (InputTile *t : sound) {
+					p.drawPixmap(x, 0, t->grab());
+					x += t->width() + 8;
+				}
+				p.end();
+				img.save(dir + "/7b_sound_tiles.png");
+				sound.back()->AudioOn()->click();
+			}
 		});
 		QTimer::singleShot(10000, this, [this]() {
 			/* 20 channels: narrow strips in rows */
