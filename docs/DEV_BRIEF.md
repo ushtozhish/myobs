@@ -54,6 +54,13 @@ Calls (VDO.Ninja, third_party/obs-vdoninja)
   MUST really work end to end (the operator tested: link sent to his phone, nothing arrived).
 - Call tile: ducking of the room (when the guest talks, chosen inputs duck), return feed to the guest
   (mix-minus: the program sound without the guest himself, chosen bus), optionally return video (program).
+- Bad networks (phones): the receiver does NACK (RTX repair), real RTCP receiver reports, PLI once per RTT,
+  REMB from its own estimate (loss + delay trend) under the guest quality preset (myobs_call_quality:
+  Низкое/Среднее/Высокое/Максимальное, default Среднее = 1280 px box, start 1.2, max 2.5 Mbit/s, "balanced"),
+  a video reorder buffer (waits ~2 RTT for a repair) and an audio playout timeline (continuous timestamps,
+  silence for loss/stalls). Code: vdoninja-receive-control.* (pure, unit-tested), vdoninja-receive-feedback.*.
+  Tile/link box/Analytics show bars, bit rate, loss, RTT, jitter, «слабая связь у гостя» (loss > 5 % or
+  no picture > 1 s). Test: MYOBS_CALL_TEST_IMPAIR="loss=4,jitter=30" (call-test.cpp).
 
 Screens: full-screen outputs on any monitor/LED: Program, Program without overlays, Preview, Multiview, any input.
 Esc turns all off. Controlled by triggers.
