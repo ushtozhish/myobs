@@ -920,9 +920,8 @@ public:
 			}
 			if (!tile->Meter() || !in.audio)
 				continue;
-			const float gain = sw_->Audio().MixGain(in.source);
 			const bool muted = obs_source_muted(in.source);
-			tile->Meter()->SetLevels(in.audio->Db(0), in.audio->Db(1), gain);
+			tile->Meter()->SetLevels2(in.audio->PreDb(0), in.audio->PreDb(1), in.audio->Db(0), in.audio->Db(1));
 			tile->Meter()->SetDim(muted);
 			if (tile->AudioOn()->isChecked() != !muted) {
 				const QSignalBlocker block(tile->AudioOn());
@@ -1249,7 +1248,7 @@ private:
 		}
 		Input in{type, name, tab, routes, devices, automix, std::move(src), nullptr, sourceId};
 		if (hasAudio)
-			in.audio = std::make_unique<InputAudio>(in.source);
+			in.audio = std::make_unique<InputAudio>(in.source, &sw_->Audio());
 		inputs_.push_back(std::move(in));
 		if (save) {
 			RebuildTiles();
@@ -1476,7 +1475,7 @@ private:
 		const bool hasAudio = myobs::SourceHasAudio(in.source);
 		if (hasAudio && !in.audio) {
 			ClearTiles();
-			in.audio = std::make_unique<InputAudio>(in.source);
+			in.audio = std::make_unique<InputAudio>(in.source, &sw_->Audio());
 			RebuildTiles();
 		}
 	}

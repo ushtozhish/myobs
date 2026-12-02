@@ -202,6 +202,11 @@ public:
 	// Tests: log every input's part of the tick when the Мастер-стрим mix jumps by more than this (0 = off).
 	static void SetDebugStep(float threshold);
 
+	// Two-layer meter of an input (linear peaks per channel since the last call): pre = its own signal
+	// after trim, before the fader («Звук», automix) - moves also with the fader at −∞; post = what
+	// goes to the mix: after the fader, «Звук», automix and balance. 0 if none.
+	void TakeInputLevels(obs_source_t *input, float pre[2], float post[2]);
+
 	// Meter for inputs that render their own sound (libobs meters see only queued sound):
 	// highest linear peak (after the fader) since the last call, 0 if none.
 	static float TakeInputPeak(obs_source_t *input);
@@ -260,6 +265,7 @@ private:
 	};
 	void Retarget(Input &in, uint32_t rampMs, size_t sampleRate);
 	static void PflCapture(void *param, obs_source_t *, const struct audio_data *data, bool muted);
+	static void PreCapture(void *param, obs_source_t *source, const struct audio_data *data, bool muted);
 	static void StopPfl(Input &in);
 	Input *Find(obs_source_t *s);
 	const Input *Find(obs_source_t *s) const;

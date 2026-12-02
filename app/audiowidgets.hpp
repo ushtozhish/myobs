@@ -1,11 +1,13 @@
 /* MyOBS sound widgets, shared by the input tiles and the mixer panel.
  *
- * InputAudio  - meter source of one input (stereo peaks, polled once per window tick).
+ * InputAudio  - meter source of one input (stereo peaks before the fader and to the mix, polled once per
+ *               window tick).
  * FaderWidget - the one fader used everywhere: a wide handle, drag anywhere on the track (the value
  *               moves relative to the mouse, never jumps), wheel = 1 dB steps, double click = 0 dB,
  *               Ctrl = fine, dB scale and the value in dB. Automation (triggers, «volume ... за N с»)
  *               moves the fader itself (the source's volume), so the handle always shows the level.
- * StereoMeter - two bars -60..0 dBFS with peak hold. */
+ * StereoMeter - two bars -60..0 dBFS with peak hold; for inputs two layers: grey = the signal before the
+ *               fader, coloured = what goes to the mix. */
 #pragma once
 
 #include "i18n.hpp"
@@ -79,54 +81,32 @@ inline double DbFromPos(double p)
 	return myobs::FaderDbFromPos(p);
 }
 
-/* ---- meter source of one input: libobs volmeter (queued sound) + the router (self-rendering clips) ---- */
+/* ---- meter source of one input: two layers from the router (core/audiobus.hpp) ----
+ * pre  = the input's own signal after trim, before the fader (moves also with the fader at −∞);
+ * post = what goes to the mix: after the fader, «Звук», automix and balance. */
 
 class InputAudio {
 public:
-	explicit InputAudio(obs_source_t *source) : source_(source)
-	{
-		meter_ = obs_volmeter_create(OBS_FADER_LOG);
-		obs_volmeter_attach_source(meter_, source);
-		obs_volmeter_add_callback(meter_, OnLevels, this);
-	}
-	~InputAudio()
-	{
-		obs_volmeter_remove_callback(meter_, OnLevels, this);
-		obs_volmeter_destroy(meter_);
-	}
-	/* once per window tick: the highest peaks since the last poll, dBFS after the fader */
+	InputAudio(obs_source_t *source, myobs::AudioBus *bus) : source_(source), bus_(bus) {}
+	/* once per window tick: the highest peaks since the last poll, dBFS */
 	void Poll()
 	{
-		float l = peak_[0].exchange(-100.0f), r = peak_[1].exchange(-100.0f);
-		float rl = 0.0f, rr = 0.0f;
-		myobs::AudioBus::TakeInputPeakStereo(source_, rl, rr); /* a clip renders its own sound */
-		if (rl > 0.0f)
-			l = std::max(l, 20.0f * std::log10(rl));
-		if (rr > 0.0f)
-			r = std::max(r, 20.0f * std::log10(rr));
-		db_[0] = l;
-		db_[1] = r;
+		float pre[2], post[2];
+		bus_->TakeInputLevels(source_, pre, post);
+		for (int c = 0; c < 2; c++) {
+			pre_[c] = pre[c] > 0.0f ? 20.0f * std::log10(pre[c]) : -100.0f;
+			db_[c] = post[c] > 0.0f ? 20.0f * std::log10(post[c]) : -100.0f;
+		}
 	}
-	float Db(int c) const { return db_[c]; }
+	float Db(int c) const { return db_[c]; }     /* to the mix */
+	float PreDb(int c) const { return pre_[c]; } /* before the fader */
 	obs_source_t *Source() const { return source_; }
 
 private:
-	static void OnLevels(void *param, const float *, const float *peak, const float *)
-	{
-		auto *self = static_cast<InputAudio *>(param);
-		for (int c = 0; c < 2; c++) {
-			float p = peak[c];
-			if (!std::isfinite(p))
-				p = -100.0f;
-			float prev = self->peak_[c].load();
-			while (p > prev && !self->peak_[c].compare_exchange_weak(prev, p)) {
-			}
-		}
-	}
 	obs_source_t *source_ = nullptr;
-	obs_volmeter_t *meter_ = nullptr;
-	std::atomic<float> peak_[2] = {-100.0f, -100.0f};
+	myobs::AudioBus *bus_ = nullptr;
 	float db_[2] = {-100.0f, -100.0f};
+	float pre_[2] = {-100.0f, -100.0f};
 };
 
 /* ---- stereo meter ---- */
@@ -157,6 +137,23 @@ public:
 		}
 		update();
 	}
+	/* inputs: two layers — grey = the signal before the fader, coloured = what goes to the mix; each
+	 * with its own peak hold */
+	void SetLevels2(float preL, float preR, float postL, float postR)
+	{
+		const float in[2] = {preL, preR};
+		for (int c = 0; c < 2; c++) {
+			preShown_[c] = std::max(in[c], preShown_[c] - 1.6f);
+			if (in[c] >= preHold_[c]) {
+				preHold_[c] = in[c];
+				preHoldTicks_[c] = 38;
+			} else if (--preHoldTicks_[c] <= 0) {
+				preHold_[c] = std::max(preHold_[c] - 1.2f, preShown_[c]);
+			}
+		}
+		twoLayers_ = true;
+		SetLevels(postL, postR);
+	}
 	void SetDim(bool dim)
 	{
 		if (dim_ != dim) {
@@ -182,6 +179,12 @@ protected:
 			const int x = c * (bw + gap);
 			/* unlit segments: the scale is readable when silent */
 			g.fillRect(QRect(x, 0, bw, h), QColor("#16181b"));
+			if (twoLayers_ && preShown_[c] > -60.0f) { /* the signal before the fader: grey */
+				const int pt = y(preShown_[c]);
+				g.fillRect(QRect(x, pt, bw, h - pt), QColor("#3a3f47"));
+			}
+			if (twoLayers_ && preHold_[c] > -60.0f)
+				g.fillRect(QRect(x, std::min(y(preHold_[c]), h - 2), bw, 2), QColor("#7d838c"));
 			const int top = y(shown_[c]);
 			if (top < h && shown_[c] > -60.0f) {
 				const int a = std::max(top, y18);
@@ -207,6 +210,10 @@ private:
 	float hold_[2] = {-100.0f, -100.0f};
 	int holdTicks_[2] = {0, 0};
 	bool dim_ = false;
+	bool twoLayers_ = false;
+	float preShown_[2] = {-100.0f, -100.0f};
+	float preHold_[2] = {-100.0f, -100.0f};
+	int preHoldTicks_[2] = {0, 0};
 };
 
 /* ---- the fader ---- */

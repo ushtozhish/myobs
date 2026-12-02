@@ -294,9 +294,8 @@ public:
 	void Refresh(int program, int preview)
 	{
 		const bool muted = obs_source_muted(source_);
-		const float gain = sw_->Audio().MixGain(source_);
 		if (audio_)
-			meter_->SetLevels(audio_->Db(0), audio_->Db(1), gain);
+			meter_->SetLevels2(audio_->PreDb(0), audio_->PreDb(1), audio_->Db(0), audio_->Db(1));
 		meter_->SetDim(muted);
 		fader_->SetDb(audioui::DbFromLin(obs_source_get_volume(source_)));
 		Sync(mute_, !muted);

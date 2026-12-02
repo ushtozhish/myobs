@@ -72,6 +72,15 @@ void RegisterBus()
 
 std::mutex g_peakMutex;
 std::map<obs_source_t *, std::array<float, 2>> g_peaks;
+std::map<obs_source_t *, std::array<float, 2>> g_prePeaks; /* raw signal (before trim and fader) */
+
+void AddPrePeak(obs_source_t *s, float l, float r)
+{
+	std::lock_guard<std::mutex> lock(g_peakMutex);
+	auto &pk = g_prePeaks[s];
+	pk[0] = std::max(pk[0], l);
+	pk[1] = std::max(pk[1], r);
+}
 
 /* the self-rendering sound source of an input (a clip), referenced, or null */
 obs_source_t *SoundSourceOf(obs_source_t *s)
@@ -155,6 +164,47 @@ void AudioBus::PflCapture(void *param, obs_source_t *, const struct audio_data *
 	static_cast<PflFifo *>(param)->Push(l, r, data->frames);
 }
 
+void AudioBus::PreCapture(void *, obs_source_t *source, const struct audio_data *data, bool)
+{
+	/* a queued input's own sound as it arrives, before its fader and mute: the grey meter layer */
+	if (!data || !data->data[0] || !data->frames)
+		return;
+	const float *l = reinterpret_cast<const float *>(data->data[0]);
+	const float *r = data->data[1] ? reinterpret_cast<const float *>(data->data[1]) : l;
+	float pl = 0.0f, pr = 0.0f;
+	for (uint32_t i = 0; i < data->frames; i++) {
+		pl = std::max(pl, std::fabs(l[i]));
+		pr = std::max(pr, std::fabs(r[i]));
+	}
+	AddPrePeak(source, pl, pr);
+}
+
+void AudioBus::TakeInputLevels(obs_source_t *input, float pre[2], float post[2])
+{
+	pre[0] = pre[1] = post[0] = post[1] = 0.0f;
+	float raw[2] = {0.0f, 0.0f};
+	{
+		std::lock_guard<std::mutex> pl(g_peakMutex);
+		auto it = g_prePeaks.find(input);
+		if (it != g_prePeaks.end()) {
+			raw[0] = it->second[0];
+			raw[1] = it->second[1];
+			it->second = {0.0f, 0.0f};
+		}
+	}
+	std::lock_guard<std::mutex> lock(mutex_);
+	const Input *in = Find(input);
+	if (!in)
+		return;
+	const float vol = obs_source_muted(input) ? 0.0f : obs_source_get_volume(input);
+	const float g = vol * in->gain; /* fader, «Звук», automix (triggers move the fader itself) */
+	const float bal[2] = {in->pan > 0.0f ? 1.0f - in->pan : 1.0f, in->pan < 0.0f ? 1.0f + in->pan : 1.0f};
+	for (int c = 0; c < 2; c++) {
+		pre[c] = raw[c] * in->trim;
+		post[c] = in->routes || !in->sinks.empty() ? pre[c] * g * bal[c] : 0.0f;
+	}
+}
+
 void AudioBus::StopPfl(Input &in)
 {
 	if (in.pflFifo) {
@@ -206,6 +256,8 @@ AudioBus::~AudioBus()
 		std::lock_guard<std::mutex> lock(mutex_);
 		for (Input &in : inputs_) {
 			StopPfl(in);
+			if (!in.sound)
+				obs_source_remove_audio_capture_callback(in.source, PreCapture, nullptr);
 			obs_source_release(in.sound);
 			obs_source_release(in.source);
 		}
@@ -273,6 +325,8 @@ void AudioBus::Add(obs_source_t *input, uint32_t routes, bool afv)
 		return;
 	inputs_.push_back({obs_source_get_ref(input), routes, afv, {}, 0.0f, 0.0f, 1.0f});
 	inputs_.back().sound = SoundSourceOf(input);
+	if (!inputs_.back().sound) /* the pre-fader meter of a queued input */
+		obs_source_add_audio_capture_callback(input, PreCapture, nullptr);
 	Retarget(inputs_.back(), 10, 48000);
 	inputs_.back().gain = inputs_.back().target;
 }
@@ -285,7 +339,10 @@ void AudioBus::Remove(obs_source_t *input)
 			{
 				std::lock_guard<std::mutex> pl(g_peakMutex);
 				g_peaks.erase(it->source);
+				g_prePeaks.erase(it->source);
 			}
+			if (!it->sound)
+				obs_source_remove_audio_capture_callback(it->source, PreCapture, nullptr);
 			{
 				std::lock_guard<std::mutex> rl(rampMutex_);
 				ramps_.erase(it->source);
@@ -913,6 +970,15 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		if (in.pfl)
 			anyPfl = true;
 		const bool afl = in.pfl && soloMode_ == SoloMode::Afl;
+		if (in.sound && haveSound && !obs_source_audio_pending(in.sound)) { /* a clip: its pre-fader meter */
+			obs_source_get_audio_mix(in.sound, &mix);
+			float pk[2] = {0.0f, 0.0f};
+			for (size_t c = 0; c < 2; c++)
+				if (const float *src = mix.output[0].data[c < ch ? c : 0])
+					for (size_t i = 0; i < N; i++)
+						pk[c] = std::max(pk[c], std::fabs(src[i]));
+			AddPrePeak(in.source, pk[0], pk[1]);
+		}
 		if (in.pfl && !afl) {
 			if (in.sound) {
 				if (haveSound && !obs_source_audio_pending(in.sound)) {

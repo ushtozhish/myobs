@@ -761,6 +761,30 @@ void TestHeadphones()
 		expect(g_mix[0].Recent(), 0.1, "input 3 balance full right: the left channel has input 1 only");
 		Check(std::fabs(hp->right.Recent() - 0.5) < 0.02, "headphones: balance keeps the right channel");
 		a.SetBalance(sw.InputSource(2), 0.0f);
+
+		/* fader at −∞: the meter still shows the signal before the fader, nothing goes to the mix;
+		 * PFL solo still hears it in the headphones */
+		obs_source_set_volume(sw.InputSource(2), 0.0f);
+		settle();
+		float pre[2], post[2];
+		a.TakeInputLevels(sw.InputSource(2), pre, post);
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		a.TakeInputLevels(sw.InputSource(2), pre, post);
+		std::printf("  fader −∞: meter before the fader %.3f / %.3f, to the mix %.3f / %.3f\n", pre[0], pre[1], post[0], post[1]);
+		Check(std::fabs(pre[0] - 0.4f) < 0.02f && std::fabs(pre[1] - 0.4f) < 0.02f, "meter: with the fader at −∞ the pre-fader layer shows the signal");
+		Check(post[0] == 0.0f && post[1] == 0.0f, "meter: with the fader at −∞ nothing goes to the mix (post layer −∞)");
+		a.SetSoloMode(myobs::AudioBus::SoloMode::Pfl);
+		a.SetSolo(sw.InputSource(2), true);
+		settle();
+		expect(hp->meter.Recent(), 0.4, "PFL solo with the fader at −∞: the headphones hear the input");
+		expect(g_mix[0].Recent(), 0.1, "... and the stream does not");
+		a.ClearSolo();
+		obs_source_set_volume(sw.InputSource(0), 0.5f);
+		settle();
+		a.TakeInputLevels(sw.InputSource(0), pre, post);
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		a.TakeInputLevels(sw.InputSource(0), pre, post);
+		Check(std::fabs(pre[0] - 0.1f) < 0.01f && std::fabs(post[0] - 0.05f) < 0.01f, "meter: fader −6 dB — pre 0.1, to the mix 0.05");
 	}
 	obs_remove_raw_audio_callback(0, OnMix, &g_mix[0]);
 	for (obs_source_t *s : in)
