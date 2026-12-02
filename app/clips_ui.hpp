@@ -395,17 +395,50 @@ public:
 		gop_->hide();
 		row->addWidget(gop_);
 		row->addStretch(1);
-		time_ = new QLabel(page);
+		/* the times: at the end of the buttons row, or on a line of their own when the bar is narrow */
+		timeBox_ = new QWidget(page);
+		auto *tb = new QHBoxLayout(timeBox_);
+		tb->setContentsMargins(0, 0, 0, 0);
+		tb->setSpacing(6);
+		tb->addStretch(1);
+		time_ = new QLabel(timeBox_);
 		time_->setStyleSheet("color:#c9d1d9; font-family: Consolas, monospace;");
 		time_->setToolTip(TR("Clips", "Current position / length of the clip (minutes:seconds:frames)"));
-		row->addWidget(time_);
-		left_ = new QLabel(page);
+		tb->addWidget(time_);
+		left_ = new QLabel(timeBox_);
 		left_->setToolTip(TR("Clips", "Time left to the out point (red in the last 10 seconds)"));
-		row->addWidget(left_);
+		tb->addWidget(left_);
+		row_ = row;
+		page_ = v;
+		row->addWidget(timeBox_);
 		v->addLayout(row);
 		stack_->addWidget(page);
 		SetLeftStyle(false);
+		time_->setText("00:00:00 / 00:00:00");
+		left_->setText(QString::fromUtf8("−00:00:00"));
+		timeW_ = timeBox_->sizeHint().width();
+		rowW_ = row->sizeHint().width();
 	}
+
+	/* the width the bar needs with everything on one line */
+	int WideWidth() const { return rowW_ + 8; }
+	/* narrow: the times go to a line of their own (nothing is ever cut off) */
+	void SetCompact(bool on)
+	{
+		if (on == compact_)
+			return;
+		compact_ = on;
+		if (on) {
+			row_->removeWidget(timeBox_);
+			page_->addWidget(timeBox_);
+		} else {
+			page_->removeWidget(timeBox_);
+			row_->addWidget(timeBox_);
+		}
+		stack_->setMinimumHeight(0);
+		updateGeometry();
+	}
+	int NeededWidth() const { return compact_ ? std::max(rowW_ - timeW_, timeW_) + 8 : WideWidth(); }
 
 	/* the input in this monitor (any type; the bar shows itself for clips) */
 	void SetSource(obs_source_t *s)
@@ -495,6 +528,11 @@ private:
 	QLabel *gop_ = nullptr;
 	QLabel *time_ = nullptr;
 	QLabel *left_ = nullptr;
+	QWidget *timeBox_ = nullptr;
+	QHBoxLayout *row_ = nullptr;
+	QVBoxLayout *page_ = nullptr;
+	bool compact_ = false;
+	int timeW_ = 0, rowW_ = 0;
 };
 
 /* the two bars, each under its monitor: as wide as the picture (at least as wide as its buttons need),
@@ -526,15 +564,21 @@ private:
 	void Place()
 	{
 		const int half = (width() - 8) / 2;
-		auto put = [this](ClipBar *bar, QWidget *mon, int lo, int hi) {
+		/* one line when the half is wide enough, else the times on a second line */
+		preview_->SetCompact(preview_->WideWidth() > half);
+		program_->SetCompact(program_->WideWidth() > half);
+		const int h = std::max(preview_->sizeHint().height(), program_->sizeHint().height());
+		if (height() != h)
+			setFixedHeight(h);
+		auto put = [this, h](ClipBar *bar, QWidget *mon, int lo, int hi) {
 			int x = lo, w = hi - lo;
 			if (mon && mon->isVisible() && window()) {
 				const QPoint at = mapFrom(window(), mon->mapTo(window(), QPoint(0, 0)));
-				const int want = std::min(hi - lo, std::max(mon->width(), bar->minimumSizeHint().width()));
+				const int want = std::min(hi - lo, std::max(mon->width(), bar->NeededWidth()));
 				x = std::clamp(at.x() + mon->width() / 2 - want / 2, lo, hi - want);
 				w = want;
 			}
-			const QRect g(x, 0, w, height());
+			const QRect g(x, 0, w, h);
 			if (bar->geometry() != g)
 				bar->setGeometry(g);
 		};
