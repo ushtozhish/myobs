@@ -2300,7 +2300,9 @@ void TestClipModes()
 		return frames;
 	};
 	auto show = [](const char *what, const std::vector<int> &f) {
-		std::printf("  [clip modes] largest sound step so far %.4f\n", g_maxStep.load());
+		std::printf("  [clip modes] largest sound step so far %.4f (%.4f -> %.4f, sample %d of its block, %.0f ms ago)\n",
+			    g_maxStep.load(), g_stepFrom.load(), g_stepTo.load(), g_stepIndex.load(),
+			    g_stepAt.load() ? (os_gettime_ns() - g_stepAt.load()) / 1e6 : -1.0);
 		std::string s;
 		for (size_t i = 0; i < f.size() && i < 90; i++)
 			s += std::to_string(f[i]) + " ";
@@ -2353,7 +2355,11 @@ void TestClipModes()
 		myobs::clip::SeekFrame(clip, 20);
 		wait(300);
 		g_stepArmed = true; /* sound steps counted from here on */
-		std::vector<int> f = capture(1800, [&]() { toAir(b); });
+		const uint64_t armedAt = os_gettime_ns();
+		std::vector<int> f = capture(1800, [&]() {
+			toAir(b);
+			std::printf("  [clip modes] on air %.0f ms after arming\n", (os_gettime_ns() - armedAt) / 1e6);
+		});
 		show("in 20, out 50, once", f);
 		const auto [mn, mx] = f.empty() ? std::pair<int, int>{-1, -1}
 					      : std::pair<int, int>{*std::min_element(f.begin(), f.end()), *std::max_element(f.begin(), f.end())};

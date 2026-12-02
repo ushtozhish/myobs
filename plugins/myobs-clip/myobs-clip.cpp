@@ -1011,6 +1011,7 @@ public:
 				for (auto &q : ring_)
 					q.erase(q.begin(), q.begin() + (std::ptrdiff_t)(q.size() - cap));
 				ringFadeIn_ = true;
+				ringCut_ = true;
 			}
 		}
 		left_.clear();
@@ -1079,7 +1080,12 @@ public:
 					q.erase(q.begin(), q.begin() + (std::ptrdiff_t)drop);
 				avail = ring_[0].size();
 				ringFadeIn_ = true;
+				ringCut_ = true;
 			}
+			if (ringCut_ && primed_) { /* the ring was cut (backlog dropped): the rest fades in */
+				fadeIn = true;
+			}
+			ringCut_ = false;
 			if (!primed_) {
 				if (avail < (size_t)kPrime)
 					return false;
@@ -1718,6 +1724,7 @@ private:
 	std::deque<float> ring_[2];
 	bool primed_ = false;
 	bool ringFadeIn_ = true;
+	bool ringCut_ = false; /* old sound was dropped from the ring: what follows fades in */
 
 	/* playback (play_) */
 	std::mutex play_;
