@@ -581,8 +581,8 @@ public:
 		devices_->verticalHeader()->hide();
 		devices_->setEditTriggers(QAbstractItemView::NoEditTriggers);
 		devices_->setSelectionMode(QAbstractItemView::NoSelection);
-		devices_->setMinimumHeight(96);
-		devices_->setMaximumHeight(150);
+		devices_->setMinimumHeight(70);
+		devices_->setMaximumHeight(110);
 		dv->addWidget(devices_);
 		noDevices_ = new QLabel(TR("Midi", "No MIDI devices. Plug a controller in — it appears here by itself."), devBox);
 		noDevices_->setObjectName("settingsNote");

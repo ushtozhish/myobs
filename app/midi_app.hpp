@@ -806,8 +806,10 @@ private:
 		l.m = m;
 		if (!learn_.active)
 			for (const Binding &b : engine_.Bindings())
-				if (b.Matches(device, m))
-					l.actions << QString::fromStdString(b.line);
+				if (b.Matches(device, m)) /* a fader: with the value it gives (relative / takeover: as stored) */
+					l.actions << QString::fromStdString(b.Continuous() && b.mode == Mode::Absolute
+										    ? myobs::midi::LineWithValue(b, myobs::midi::ToValue(b, myobs::midi::Normalized(m)))
+										    : b.line);
 		log_.push_back(l);
 		while (log_.size() > 1000)
 			log_.pop_front();
