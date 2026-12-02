@@ -88,6 +88,126 @@ void Switcher::ApplyFit(int index)
 	ApplyFitTo(f.item, source);
 }
 
+Switcher::TakeSpec Switcher::ResolveTake(TakeSpec own, TakeSpec input, TakeSpec global)
+{
+	TakeSpec r;
+	const TakeSpec *levels[3] = {&own, &input, &global};
+	for (const TakeSpec *l : levels)
+		if (r.kind == TakeKind::Default && l->kind != TakeKind::Default) {
+			r.kind = l->kind;
+			r.ms = l->ms;
+		}
+	if (r.kind == TakeKind::Default)
+		r.kind = TakeKind::Cut;
+	if (r.ms == 0 && (r.kind == TakeKind::Fade || r.kind == TakeKind::Merge)) {
+		/* the duration of the next level that has one, else the transition's usual length */
+		for (const TakeSpec *l : levels)
+			if (r.ms == 0 && l->ms)
+				r.ms = l->ms;
+		if (r.ms == 0)
+			r.ms = r.kind == TakeKind::Merge ? 1000 : 500;
+	}
+	if (r.kind == TakeKind::Cut || r.kind == TakeKind::Stinger1 || r.kind == TakeKind::Stinger2)
+		r.ms = 0;
+	return r;
+}
+
+Switcher::TakeKind Switcher::TakeKindFromName(const std::string &n)
+{
+	if (n == "cut")
+		return TakeKind::Cut;
+	if (n == "fade")
+		return TakeKind::Fade;
+	if (n == "merge")
+		return TakeKind::Merge;
+	if (n == "stinger1" || n == "stinger 1")
+		return TakeKind::Stinger1;
+	if (n == "stinger2" || n == "stinger 2")
+		return TakeKind::Stinger2;
+	return TakeKind::Default;
+}
+
+const char *Switcher::TakeKindName(TakeKind k)
+{
+	switch (k) {
+	case TakeKind::Cut:
+		return "cut";
+	case TakeKind::Fade:
+		return "fade";
+	case TakeKind::Merge:
+		return "merge";
+	case TakeKind::Stinger1:
+		return "stinger1";
+	case TakeKind::Stinger2:
+		return "stinger2";
+	default:
+		return "default";
+	}
+}
+
+void Switcher::SetDefaultTake(TakeSpec t)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (t.kind == TakeKind::Default)
+		t.kind = TakeKind::Cut;
+	defaultTake_ = t;
+}
+
+Switcher::TakeSpec Switcher::DefaultTake() const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return defaultTake_;
+}
+
+Switcher::TakeSpec Switcher::InputTakeLocked(int index) const
+{
+	TakeSpec t;
+	if (index < 0 || index >= (int)sources_.size() || !sources_[index])
+		return t;
+	obs_data_t *s = obs_source_get_settings(sources_[index]);
+	if (s) {
+		t.kind = TakeKindFromName(obs_data_get_string(s, kTakeKey));
+		t.ms = (uint32_t)std::max<long long>(0, obs_data_get_int(s, kTakeMsKey));
+		obs_data_release(s);
+	}
+	return t;
+}
+
+Switcher::TakeSpec Switcher::InputTake(int index) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return InputTakeLocked(index);
+}
+
+void Switcher::QueueTakeLocked(int index, TakeSpec r)
+{
+	queue_.push_back({Request::Kind::Preview, index, 0});
+	switch (r.kind) {
+	case TakeKind::Fade:
+		queue_.push_back({Request::Kind::Fade, -1, r.ms});
+		break;
+	case TakeKind::Merge:
+		queue_.push_back({Request::Kind::Merge, -1, r.ms});
+		break;
+	case TakeKind::Stinger1:
+	case TakeKind::Stinger2:
+		queue_.push_back({Request::Kind::Stinger, r.kind == TakeKind::Stinger1 ? 0 : 1, 0});
+		break;
+	default:
+		queue_.push_back({Request::Kind::Cut, -1, 0});
+		break;
+	}
+}
+
+bool Switcher::Take(int index, TakeSpec own)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (index < 0 || index >= (int)scenes_.size())
+		return false;
+	QueueTakeLocked(index, ResolveTake(own, InputTakeLocked(index), defaultTake_));
+	return true;
+}
+
 int Switcher::AddInput(obs_source_t *source, const std::string &name)
 {
 	obs_scene_t *scene = obs_scene_create_private(name.c_str());
@@ -381,6 +501,10 @@ void Switcher::RunAction(const TriggerAction &a, obs_source_t *self)
 		break;
 	case TriggerAction::Kind::GoOnAir: {
 		using T = TriggerAction::AirTransition;
+		if (a.airTransition == T::Default) { /* the input's own transition, else the program's default */
+			QueueTakeLocked(index, ResolveTake({}, InputTakeLocked(index), defaultTake_));
+			break;
+		}
 		queue_.push_back({Request::Kind::Preview, index, 0});
 		switch (a.airTransition) {
 		case T::Auto:
@@ -398,6 +522,8 @@ void Switcher::RunAction(const TriggerAction &a, obs_source_t *self)
 		case T::Stinger1:
 		case T::Stinger2:
 			queue_.push_back({Request::Kind::Stinger, a.airTransition == T::Stinger1 ? 0 : 1, 0});
+			break;
+		case T::Default:
 			break;
 		}
 		break;

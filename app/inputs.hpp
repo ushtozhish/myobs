@@ -51,6 +51,7 @@
 #include "inputrecorder.hpp"
 #include "overlays_ui.hpp"
 #include "transitions_ui.hpp"
+#include "take_ui.hpp"
 #include "multiview_ui.hpp"
 #include "titles_ui.hpp"
 
@@ -178,12 +179,18 @@ public:
 			outer->addSpacing(8); /* every card the same width */
 		}
 		setToolTip(TR("Inputs", "Click on the name — to Preview\nRight click — menu: properties, triggers, tab, delete"));
-		thumb_->setToolTip(Protected() ? TR("Inputs", "Double click on the picture — straight to air (CUT, «Air protection»)")
-					       : TR("Inputs", "Click on the picture — straight to air (CUT)"));
+		thumb_->setToolTip(PictureTip());
 	}
 
-	/* «Защита эфира» (tile menu): on air only by a double click on the picture; kept on this computer */
-	static bool Protected() { return QSettings().value("tiles/protectAir", false).toBool(); }
+	/* A click on the tile = to Preview at once; a double click on the picture = to air with the input's
+	 * own or the default transition. «Одинарный клик — сразу в эфир» (tile menu, off by default, kept on
+	 * this computer): one click on the picture takes it to air. */
+	static bool ClickToAir() { return QSettings().value("tiles/clickToAir", false).toBool(); }
+	static QString PictureTip()
+	{
+		return ClickToAir() ? TR("Inputs", "Click on the picture — straight to air (its own or the default transition)")
+				    : TR("Inputs", "Click — to Preview; double click on the picture — to air (its own or the default transition)");
+	}
 
 	/* overlay buttons: content = this input is in channel ch; onAir = shown there now */
 	void SetOverlay(int ch, bool content, bool onAir)
@@ -349,10 +356,18 @@ protected:
 			if (me->button() == Qt::RightButton) {
 				if (e->type() == QEvent::MouseButtonPress && onMenu)
 					onMenu(index_);
-			} else if (me->button() == Qt::LeftButton && onPicture) {
+			} else if (me->button() == Qt::LeftButton) {
+				/* the first click acts at once (Preview); the second of a double click takes it to air */
 				const bool dbl = e->type() == QEvent::MouseButtonDblClick;
-				if (dbl == Protected())
+				if (ClickToAir()) {
+					if (!dbl && onPicture)
+						onPicture(index_);
+				} else if (!dbl) {
+					if (onClick)
+						onClick(index_);
+				} else if (onPicture) {
 					onPicture(index_);
+				}
 			}
 			return true;
 		}
@@ -501,8 +516,7 @@ private:
 		name_->setObjectName("tileName");
 		outer->addWidget(name_);
 		setToolTip(TR("Inputs", "Click on the name — to Preview\nRight click — menu: properties, triggers, tab, delete"));
-		thumb_->setToolTip(Protected() ? TR("Inputs", "Double click on the picture — straight to air (CUT, «Air protection»)")
-					       : TR("Inputs", "Click on the picture — straight to air (CUT)"));
+		thumb_->setToolTip(PictureTip());
 	}
 
 	bool vertical_ = false;
@@ -660,6 +674,10 @@ public:
 		bar->addWidget(fadeMs_);
 		transBar_ = new transui::TransitionBar(sw_, this); /* MERGE, Stinger 1 / 2 */
 		bar->addWidget(transBar_);
+		bar->addSpacing(18);
+		takeui::LoadDefault(sw_); /* «Переход по умолчанию» of the project */
+		takeBar_ = new takeui::DefaultBar(sw_, this);
+		bar->addWidget(takeBar_);
 		bar->addSpacing(18);
 		overlayBar_ = new overlaysui::OverlayBar(sw_, this);
 		bar->addWidget(overlayBar_);
@@ -838,6 +856,7 @@ public:
 		});
 		screens_->Restore();
 		overlaysui::LoadSettings(sw_); /* channel transitions and contents (nothing comes on air) */
+		takeui::LoadDefault(sw_);
 		/* trigger «Экран: показать» comes from the engine thread */
 		sw_->SetScreenHandler([this](const std::string &screen, int index) {
 			const QString id = QString::fromStdString(screen);
@@ -1664,9 +1683,11 @@ private:
 			browserRefresh = menu.addAction(TR("Inputs", "Refresh the page"));
 		}
 		menu.addSeparator();
-		QAction *protect = menu.addAction(TR("Inputs", "Air protection: to air only with a double click on the picture"));
+		takeui::InputMenu take;
+		take.Build(&menu, inputs_[index].source, sw_, index);
+		QAction *protect = menu.addAction(TR("Inputs", "One click on the picture — straight to air"));
 		protect->setCheckable(true);
-		protect->setChecked(InputTile::Protected());
+		protect->setChecked(InputTile::ClickToAir());
 		menu.addSeparator();
 		QAction *remove = menu.addAction(TR("Inputs", "Delete"));
 		QAction *chosen = menu.exec(QCursor::pos());
@@ -1677,8 +1698,12 @@ private:
 				myobs::Commands().Run("overlay", {ch + 1, "toggle", index + 1});
 				return;
 			}
+		if (take.Handle(chosen, this)) {
+			ScheduleSave(); /* kept in the input's settings */
+			return;
+		}
 		if (chosen == protect) {
-			QSettings().setValue("tiles/protectAir", protect->isChecked());
+			QSettings().setValue("tiles/clickToAir", protect->isChecked());
 			RebuildTiles(); /* tooltips */
 		} else if (chosen == isoRec) {
 			SetInputRecording(index, !InputRecording(index));
@@ -2469,6 +2494,7 @@ private:
 	transui::TransitionBar *transBar_ = nullptr;
 	layersui::LayersWindow *layersWin_ = nullptr;
 	colorui::ColorPanel *colorWin_ = nullptr;
+	takeui::DefaultBar *takeBar_ = nullptr;
 	overlaysui::OverlayBar *overlayBar_ = nullptr;
 	QPushButton *recordBtn_ = nullptr;
 	appstreams::StreamControl *streams_ = nullptr;

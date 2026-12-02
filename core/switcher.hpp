@@ -52,6 +52,28 @@ public:
 	// the input's fit in the frame changed (its settings kFitKey: "fit" | "fill" | "stretch")
 	void ApplyFit(int index);
 	static constexpr const char *kFitKey = "myobs_fit";
+
+	// «Take»: how an input goes to air when the action itself does not say (tile double click, hot key
+	// «input N to air», OSC / MIDI program, trigger «go on air» with «default»). Precedence: the
+	// action's own transition > the input's own («Переход в эфир для этого входа», its settings
+	// kTakeKey / kTakeMsKey) > the program's default («Переход по умолчанию»). ms 0 = the next level's
+	// duration, at the end 500 ms (FADE) / 1000 ms (MERGE).
+	enum class TakeKind { Default = 0, Cut, Fade, Merge, Stinger1, Stinger2 };
+	struct TakeSpec {
+		TakeKind kind = TakeKind::Default;
+		uint32_t ms = 0;
+	};
+	static constexpr const char *kTakeKey = "myobs_take";      // "default" | "cut" | "fade" | "merge" | "stinger1" | "stinger2"
+	static constexpr const char *kTakeMsKey = "myobs_take_ms"; // 0 = the default's duration
+	static TakeSpec ResolveTake(TakeSpec own, TakeSpec input, TakeSpec global);
+	static TakeKind TakeKindFromName(const std::string &name); // unknown / empty = Default
+	static const char *TakeKindName(TakeKind k);
+	void SetDefaultTake(TakeSpec t);
+	TakeSpec DefaultTake() const;
+	TakeSpec InputTake(int index) const; // from the input's settings
+	// the input to air: Preview = the input, then the resolved transition (queued like a click)
+	bool Take(int index, TakeSpec own);
+	bool Take(int index) { return Take(index, TakeSpec()); }
 	// Removes an input that is not on air and not in a running fade. Returns false if refused.
 	bool RemoveInput(int index);
 	int InputCount() const;
@@ -234,6 +256,9 @@ private:
 	std::vector<std::string> names_;
 	mutable std::mutex mutex_;
 	std::deque<Request> queue_;
+	TakeSpec defaultTake_{TakeKind::Cut, 0};
+	void QueueTakeLocked(int index, TakeSpec resolved);
+	TakeSpec InputTakeLocked(int index) const;
 	std::deque<OverlayRequest> overlayQueue_;
 	OverlayState overlays_[kOverlayChannels];
 	std::atomic<bool> overlayOn_[kOverlayChannels] = {};

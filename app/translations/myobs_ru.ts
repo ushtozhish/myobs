@@ -1259,6 +1259,58 @@ Return feed to the guest: %7</source>
         <source>preset name, or on / off / toggle for bypass</source>
         <translation>имя пресета или on / off / toggle для байпаса</translation>
     </message>
+    <message>
+        <source>transition</source>
+        <translation>переход</translation>
+    </message>
+    <message>
+        <source>default</source>
+        <translation>по умолчанию</translation>
+    </message>
+    <message>
+        <source>cut</source>
+        <translation>cut</translation>
+    </message>
+    <message>
+        <source>fade</source>
+        <translation>fade</translation>
+    </message>
+    <message>
+        <source>merge</source>
+        <translation>merge</translation>
+    </message>
+    <message>
+        <source>stinger1</source>
+        <translation>стингер 1</translation>
+    </message>
+    <message>
+        <source>stinger2</source>
+        <translation>стингер 2</translation>
+    </message>
+    <message>
+        <source>Input to air</source>
+        <translation>Вход в эфир</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; [default|cut|fade|merge|stinger1|stinger2] [ms]</source>
+        <translation>&lt;вход&gt; [default|cut|fade|merge|stinger1|stinger2] [мс]</translation>
+    </message>
+    <message>
+        <source>Input to air: with the transition given, else the input's own, else the default transition</source>
+        <translation>Вход в эфир: указанным переходом, иначе своим переходом входа, иначе переходом по умолчанию</translation>
+    </message>
+    <message>
+        <source>&lt;cut|fade|merge|stinger1|stinger2&gt; [ms]</source>
+        <translation>&lt;cut|fade|merge|stinger1|stinger2&gt; [мс]</translation>
+    </message>
+    <message>
+        <source>Default transition: how inputs go to air when the action does not say (tile double click, «input to air»)</source>
+        <translation>Переход по умолчанию: как входы уходят в эфир, если действие само не говорит (двойной клик по плитке, «вход в эфир»)</translation>
+    </message>
+    <message>
+        <source>Default transition</source>
+        <translation>Переход по умолчанию</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -2347,6 +2399,18 @@ Master stream</source>
     <message>
         <source>Colour… (graded)</source>
         <translation>Цвет… (есть коррекция)</translation>
+    </message>
+    <message>
+        <source>Click on the picture — straight to air (its own or the default transition)</source>
+        <translation>Клик по картинке — сразу в эфир (своим переходом входа или по умолчанию)</translation>
+    </message>
+    <message>
+        <source>Click — to Preview; double click on the picture — to air (its own or the default transition)</source>
+        <translation>Клик — в Preview; двойной клик по картинке — в эфир (своим переходом входа или по умолчанию)</translation>
+    </message>
+    <message>
+        <source>One click on the picture — straight to air</source>
+        <translation>Один клик по картинке — сразу в эфир</translation>
     </message>
 </context>
 <context>
@@ -3650,6 +3714,10 @@ MyOBS перезапустится с новым проектом.</translation>
         <source>Inputs with «Automix»: on every transition the sound of the outgoing input fades out and the incoming one fades in over the transition time; on a CUT over this short time (30–50 ms: no click, no cut).</source>
         <translation>Входы с «Автомиксом»: на каждом переходе звук уходящего входа плавно уходит, а приходящего — приходит за время перехода; на CUT — за это короткое время (30–50 мс: без щелчка и без обрыва).</translation>
     </message>
+    <message>
+        <source>Default transition</source>
+        <translation>Переход по умолчанию</translation>
+    </message>
 </context>
 <context>
     <name>Sound</name>
@@ -4416,6 +4484,10 @@ Cut point %3 ms, sound %4</source>
     <message>
         <source>One more moment before zero with its own actions (e.g. 60 s and 10 s)</source>
         <translation>Ещё один момент до нуля со своими действиями (например, 60 с и 10 с)</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>По умолчанию</translation>
     </message>
 </context>
 <context>
@@ -5810,6 +5882,61 @@ On air the clip continues from where it stands</source>
     <message>
         <source>no LUT</source>
         <translation>без LUT</translation>
+    </message>
+</context>
+<context>
+    <name>Take</name>
+    <message>
+        <source>Stinger 1</source>
+        <translation>Stinger 1</translation>
+    </message>
+    <message>
+        <source>Stinger 2</source>
+        <translation>Stinger 2</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>По умолчанию</translation>
+    </message>
+    <message>
+        <source>To air by default:</source>
+        <translation>В эфир по умолчанию:</translation>
+    </message>
+    <message>
+        <source>How an input goes to air when the action does not say: a double click on a tile picture, the hot keys «input to air», OSC / MIDI, triggers «go to air» with «default». An input may have its own (tile menu → «To air for this input»).</source>
+        <translation>Как вход уходит в эфир, если действие само не говорит: двойной клик по картинке плитки, горячие клавиши «вход в эфир», OSC / MIDI, триггеры «в эфир» с «по умолчанию». У входа может быть свой (меню плитки → «В эфир для этого входа»).</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>Duration of the default FADE / MERGE</source>
+        <translation>Длительность FADE / MERGE по умолчанию</translation>
+    </message>
+    <message>
+        <source>To air for this input: %1</source>
+        <translation>В эфир для этого входа: %1</translation>
+    </message>
+    <message>
+        <source>Default (%1)</source>
+        <translation>По умолчанию (%1)</translation>
+    </message>
+    <message>
+        <source>Duration: %1 ms…</source>
+        <translation>Длительность: %1 мс…</translation>
+    </message>
+    <message>
+        <source>Duration: as by default…</source>
+        <translation>Длительность: как по умолчанию…</translation>
+    </message>
+    <message>
+        <source>To air for this input</source>
+        <translation>В эфир для этого входа</translation>
+    </message>
+    <message>
+        <source>Duration, ms (0 — as by default):</source>
+        <translation>Длительность, мс (0 — как по умолчанию):</translation>
     </message>
 </context>
 </TS>

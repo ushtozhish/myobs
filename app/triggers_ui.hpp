@@ -109,7 +109,7 @@ inline std::vector<myobs::Trigger> FromJson(const QJsonArray &arr, const std::ve
 			a.overlayChannel = std::clamp(o["overlayChannel"].toInt(0), 0, myobs::kOverlayChannels - 1);
 			a.overlayShow = o["overlayShow"].toBool(true);
 			a.recordOp = (myobs::TriggerAction::RecordOp)std::clamp(o["recordOp"].toInt(0), 0, 3);
-			a.airTransition = (myobs::TriggerAction::AirTransition)std::clamp(o["airTransition"].toInt(0), 0, 5);
+			a.airTransition = (myobs::TriggerAction::AirTransition)std::clamp(o["airTransition"].toInt(0), 0, 6);
 			a.guestVideo = (myobs::ReturnVideo)std::clamp(o["guestVideo"].toInt(0), 0, 5);
 			const int gi = o["guestInput"].toInt(-1);
 			a.guestInput = gi >= 0 && gi < (int)inputs.size() ? inputs[gi].source : nullptr;
@@ -283,6 +283,7 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 					if (a->airTransition == T::Auto) /* older projects: FADE with a length, else CUT */
 						a->airTransition = a->transitionMs ? T::Fade : T::Cut;
 					auto *how = new QComboBox(host);
+					how->addItem(TR("Triggers", "Default"), (int)T::Default); /* the input's own, else the program's default */
 					how->addItem("CUT", (int)T::Cut);
 					how->addItem("FADE", (int)T::Fade);
 					how->addItem("MERGE", (int)T::Merge);

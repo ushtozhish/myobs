@@ -77,8 +77,11 @@ Buttons above the tiles: **+ Clip, + Image, + Colour, + Camera, + DeckLink, + ND
 | Browser | A web page as an input: web graphics, titles and widgets in HTML/CSS. Properties: address (URL) or a local file, width and height (the project size by default), frame rate, own CSS. The page's sound goes to the mixer like any input. Right click → «Refresh the page» (no cache) or the command `browser/refresh`. Inside — the OBS browser engine (obs-browser, Chromium Embedded Framework) |
 
 **Input tile:**
-- click on the **picture** — straight to air (CUT). With «Air protection» (tile menu) — double click only;
-- click on the **name** (the bar at the bottom) — to Preview;
+- **click** anywhere on the tile — to Preview, at once;
+- **double click on the picture** — to air with the input's own transition (tile menu → «To air for this
+  input»: CUT / FADE / MERGE / Stinger + duration) or else the **default transition** (the selector
+  «To air by default» next to the transition buttons, also **Live → Default transition**). «One click on
+  the picture — straight to air» (tile menu, off by default) brings back the one-click take;
 - **right click** — menu: properties, rename, triggers, separate recording, overlay, tab,
   for calls — the link, ducking, return feed; delete;
 - under the picture: **1–4** — show the input in an overlay channel, **● REC** — record this input
@@ -250,8 +253,16 @@ Also in the list: Facebook, VK Video, Twitch. Keys are kept only on this compute
 
 ## Hotkeys
 
-Changed in **File → Hotkeys…**. They work while the main window is active and the cursor is not in a
-text field. The main window's buttons do not take the keyboard: Space is always CUT.
+Changed in **File → Hotkeys…**: a table of bindings «key — function — parameters», as in vMix.
+**Add…** — press the key (with Ctrl / Shift / Alt; the numeric keypad keys are separate, «Num+1»),
+choose the category on the left (Transitions, Inputs, Sound, Overlays, Screens, Clips, Recording /
+Stream, Calls, Triggers, Multiview, General) and the function on the right (search), fill in its
+parameters (input, transition and duration, bus, channel, screen, device, on / off / toggle). Every
+command of the program can have a key; one function per key. For example «1» → «Input to air», input 1,
+FADE 800 ms. **Export… / Import…** — the table as a file. They work while the main window is active
+and the cursor is not in a text field. The main window's buttons do not take the keyboard: Space is always CUT.
+
+Default keys:
 
 | Key | Action |
 |---|---|
@@ -263,7 +274,7 @@ text field. The main window's buttons do not take the keyboard: Space is always 
 | — (set it) | Stream start / stop (all platforms) |
 | Esc | Turn off all screens |
 | 1 … 9 | Input 1…9 to Preview |
-| Ctrl+1 … Ctrl+9 | Input 1…9 straight to air (CUT) |
+| Ctrl+1 … Ctrl+9 | Input 1…9 to air (its own or the default transition) |
 | Ctrl+S | Save the project |
 
 ## Network control (OSC)

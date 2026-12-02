@@ -404,8 +404,11 @@ public:
 	/* tests and demo: choose a function and a key without the mouse */
 	void Choose(const QString &command, const QKeySequence &key, const std::vector<std::string> &values = {})
 	{
-		categories_->setCurrentRow(0);
 		Select(command);
+		if (Current() != command) { /* not in the category shown: all */
+			categories_->setCurrentRow(0);
+			Select(command);
+		}
 		BuildParams(values);
 		capture_->SetKey(key);
 	}
@@ -732,13 +735,13 @@ public:
 	void Store() const { Save(list_); }
 
 	/* demo: the add dialog open with a function and a key chosen */
-	BindingDialog *DemoDialog(const QString &command, const QKeySequence &key, const QString &category)
+	BindingDialog *DemoDialog(const QString &command, const QKeySequence &key, const QString &category,
+				  const std::vector<std::string> &values = {})
 	{
 		auto *d = new BindingDialog(this, list_, nullptr);
 		d->setAttribute(Qt::WA_DeleteOnClose);
-		d->Choose(command, key);
 		d->ShowCategory(category);
-		d->Choose(command, key);
+		d->Choose(command, key, values);
 		return d;
 	}
 

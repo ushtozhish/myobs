@@ -48,7 +48,8 @@ struct TriggerAction {
 	double rampSec = 1.0;
 	double delaySec = 0.0;
 	uint32_t transitionMs = 0; // GoOnAir: 0 = CUT
-	enum class AirTransition { Auto = 0, Cut, Fade, Merge, Stinger1, Stinger2 } airTransition = AirTransition::Auto;
+	// Default: the input's own «go to air» transition, else the program's default (Switcher::Take)
+	enum class AirTransition { Auto = 0, Cut, Fade, Merge, Stinger1, Stinger2, Default } airTransition = AirTransition::Auto;
 	std::string screen;        // ShowScreen
 	int overlayChannel = 0;    // Overlay: channel 0..3
 	bool overlayShow = true;   // Overlay: show the target in the channel / hide the channel

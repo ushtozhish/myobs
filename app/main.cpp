@@ -308,6 +308,16 @@ public:
 				add->grab().save(dir + "/6a_hotkey_add.png");
 				add->close();
 				blog(LOG_INFO, "demo screenshot 6a_hotkey_add.png");
+				/* «1» → input 1 to air with FADE 800 ms */
+				hotkeys::BindingDialog *take = hk->DemoDialog("program", QKeySequence(Qt::Key_1), "transitions", {"1", "fade", "800"});
+				take->show();
+				QApplication::processEvents();
+				take->grab().save(dir + "/6c_hotkey_take.png");
+				const QString line = take->Result().line;
+				take->close();
+				blog(LOG_INFO, "demo screenshot 6c_hotkey_take.png (%s)", line.toUtf8().constData());
+				blog(line == "program 1 fade 800" ? LOG_INFO : LOG_WARNING, "demo check %s: hot key dialog builds «program 1 fade 800» (%s)",
+				     line == "program 1 fade 800" ? "OK" : "FAIL", line.toUtf8().constData());
 			}
 			d.ShowControl();
 			QApplication::processEvents();
@@ -970,6 +980,15 @@ public:
 								     .arg(bad.isEmpty() ? QString() : ": not " + bad.join(", ")));
 			check(hotkeys::KeyFor("fade") == QKeySequence(Qt::Key_Return) && hotkeys::KeyFor("program 3") == QKeySequence(Qt::CTRL | Qt::Key_3),
 			      "hot keys: the default keys of before (Enter = FADE, Ctrl+3 = input 3 to air)");
+		}
+		{ /* «Переход по умолчанию»: the command sets it, the project keeps it */
+			const myobs::Switcher::TakeSpec before = switcher_->DefaultTake();
+			const bool ran = myobs::Commands().RunLine("transition/default merge 900");
+			const myobs::Switcher::TakeSpec now = switcher_->DefaultTake();
+			check(ran && now.kind == myobs::Switcher::TakeKind::Merge && now.ms == 900 &&
+				      proj::Store().value("switcher/takeKind").toString() == "merge" && proj::Store().value("switcher/takeMs").toInt() == 900,
+			      "default transition: set by the command, kept in the project");
+			takeui::SaveDefault(switcher_.get(), before);
 		}
 		check(!inputs_->RecordingSaving(), "no recording file left unfinished");
 	}

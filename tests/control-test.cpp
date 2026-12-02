@@ -5,6 +5,7 @@
 #include "commands.hpp"
 #include "osc.hpp"
 #include "projectdata.hpp"
+#include "switcher.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -158,6 +159,27 @@ void TestCommands()
 		}
 	}
 	Check(metaOk, "commands: every command has a category, a display name and typed parameters");
+	{ /* «take»: the action's own transition > the input's own > the default (Switcher::ResolveTake) */
+		using S = myobs::Switcher;
+		using K = S::TakeKind;
+		auto eq = [](S::TakeSpec t, K k, uint32_t ms) { return t.kind == k && t.ms == ms; };
+		const S::TakeSpec none{}, fade800{K::Fade, 800}, merge0{K::Merge, 0}, cut{K::Cut, 0}, st2{K::Stinger2, 0}, fade0{K::Fade, 0};
+		Check(eq(S::ResolveTake(none, none, cut), K::Cut, 0), "take: nothing set — the default (CUT)");
+		Check(eq(S::ResolveTake(none, none, none), K::Cut, 0), "take: no default at all — CUT");
+		Check(eq(S::ResolveTake(none, st2, fade800), K::Stinger2, 0), "take: the input's own transition before the default");
+		Check(eq(S::ResolveTake(cut, st2, fade800), K::Cut, 0), "take: the action's own transition before the input's");
+		Check(eq(S::ResolveTake(fade800, merge0, cut), K::Fade, 800), "take: the action's FADE 800 ms");
+		Check(eq(S::ResolveTake(none, merge0, fade800), K::Merge, 800), "take: an input's MERGE without duration takes the default's duration");
+		Check(eq(S::ResolveTake(fade0, none, cut), K::Fade, 500), "take: FADE without any duration — 500 ms");
+		Check(eq(S::ResolveTake(none, merge0, cut), K::Merge, 1000), "take: MERGE without any duration — 1000 ms");
+		Check(S::TakeKindFromName("stinger1") == K::Stinger1 && S::TakeKindFromName("default") == K::Default &&
+			      S::TakeKindFromName(S::TakeKindName(K::Merge)) == K::Merge,
+		      "take: transition names both ways");
+		const myobs::CommandDef *p = myobs::FindCommandDef("program");
+		Check(p && p->params.size() == 3 && p->params[1].type == myobs::CommandParamType::Choice && p->params[1].optional &&
+			      p->params[2].type == myobs::CommandParamType::Ms,
+		      "take: «program» has the optional parameters transition and duration (hot keys, MIDI)");
+	}
 	int sound = 0;
 	for (const char *n : {"audio", "automix", "route", "bus/device", "solo", "volume", "bus", "bus/mute", "bus/solo", "headphones/source", "gain", "effect"})
 		if (const myobs::CommandDef *d = myobs::FindCommandDef(n))

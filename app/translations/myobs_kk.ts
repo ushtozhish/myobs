@@ -1259,6 +1259,58 @@ Return feed to the guest: %7</source>
         <source>preset name, or on / off / toggle for bypass</source>
         <translation>пресет атауы немесе байпас үшін on / off / toggle</translation>
     </message>
+    <message>
+        <source>transition</source>
+        <translation>ауысу</translation>
+    </message>
+    <message>
+        <source>default</source>
+        <translation>әдепкі</translation>
+    </message>
+    <message>
+        <source>cut</source>
+        <translation>cut</translation>
+    </message>
+    <message>
+        <source>fade</source>
+        <translation>fade</translation>
+    </message>
+    <message>
+        <source>merge</source>
+        <translation>merge</translation>
+    </message>
+    <message>
+        <source>stinger1</source>
+        <translation>стингер 1</translation>
+    </message>
+    <message>
+        <source>stinger2</source>
+        <translation>стингер 2</translation>
+    </message>
+    <message>
+        <source>Input to air</source>
+        <translation>Кіріс эфирге</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; [default|cut|fade|merge|stinger1|stinger2] [ms]</source>
+        <translation>&lt;кіріс&gt; [default|cut|fade|merge|stinger1|stinger2] [мс]</translation>
+    </message>
+    <message>
+        <source>Input to air: with the transition given, else the input's own, else the default transition</source>
+        <translation>Кіріс эфирге: берілген ауысумен, әйтпесе кірістің өз ауысуымен, әйтпесе әдепкі ауысумен</translation>
+    </message>
+    <message>
+        <source>&lt;cut|fade|merge|stinger1|stinger2&gt; [ms]</source>
+        <translation>&lt;cut|fade|merge|stinger1|stinger2&gt; [мс]</translation>
+    </message>
+    <message>
+        <source>Default transition: how inputs go to air when the action does not say (tile double click, «input to air»)</source>
+        <translation>Әдепкі ауысу: әрекет өзі айтпаса, кірістер эфирге қалай шығады (тақтайшаны қос шерту, «кіріс эфирге»)</translation>
+    </message>
+    <message>
+        <source>Default transition</source>
+        <translation>Әдепкі ауысу</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -2347,6 +2399,18 @@ Master stream</source>
     <message>
         <source>Colour… (graded)</source>
         <translation>Түс… (түзетілген)</translation>
+    </message>
+    <message>
+        <source>Click on the picture — straight to air (its own or the default transition)</source>
+        <translation>Суретті шерту — бірден эфирге (кірістің өз ауысуымен не әдепкі бойынша)</translation>
+    </message>
+    <message>
+        <source>Click — to Preview; double click on the picture — to air (its own or the default transition)</source>
+        <translation>Шерту — Preview-ге; суретті қос шерту — эфирге (кірістің өз ауысуымен не әдепкі бойынша)</translation>
+    </message>
+    <message>
+        <source>One click on the picture — straight to air</source>
+        <translation>Суретті бір шерту — бірден эфирге</translation>
     </message>
 </context>
 <context>
@@ -3650,6 +3714,10 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
         <source>Inputs with «Automix»: on every transition the sound of the outgoing input fades out and the incoming one fades in over the transition time; on a CUT over this short time (30–50 ms: no click, no cut).</source>
         <translation>«Автомиксі» бар кірістер: әр өтуде кетіп бара жатқан кірістің дыбысы біркелкі кетеді, келетіннің дыбысы өту уақытында келеді; CUT кезінде — осы қысқа уақытта (30–50 мс: шыртылсыз, үзіліссіз).</translation>
     </message>
+    <message>
+        <source>Default transition</source>
+        <translation>Әдепкі ауысу</translation>
+    </message>
 </context>
 <context>
     <name>Sound</name>
@@ -4416,6 +4484,10 @@ Cut point %3 ms, sound %4</source>
     <message>
         <source>One more moment before zero with its own actions (e.g. 60 s and 10 s)</source>
         <translation>Нөлге дейінгі тағы бір сәт, өз әрекеттерімен (мысалы, 60 с және 10 с)</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Әдепкі</translation>
     </message>
 </context>
 <context>
@@ -5810,6 +5882,61 @@ On air the clip continues from where it stands</source>
     <message>
         <source>no LUT</source>
         <translation>LUT жоқ</translation>
+    </message>
+</context>
+<context>
+    <name>Take</name>
+    <message>
+        <source>Stinger 1</source>
+        <translation>Stinger 1</translation>
+    </message>
+    <message>
+        <source>Stinger 2</source>
+        <translation>Stinger 2</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Әдепкі</translation>
+    </message>
+    <message>
+        <source>To air by default:</source>
+        <translation>Әдепкі бойынша эфирге:</translation>
+    </message>
+    <message>
+        <source>How an input goes to air when the action does not say: a double click on a tile picture, the hot keys «input to air», OSC / MIDI, triggers «go to air» with «default». An input may have its own (tile menu → «To air for this input»).</source>
+        <translation>Әрекет өзі айтпаса, кіріс эфирге қалай шығады: тақтайша суретін қос шерту, «кіріс эфирге» жылдам пернелері, OSC / MIDI, «әдепкі» бар «эфирге» триггерлері. Кірістің өз ауысуы болуы мүмкін (тақтайша мәзірі → «Осы кіріс үшін эфирге»).</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>Duration of the default FADE / MERGE</source>
+        <translation>Әдепкі FADE / MERGE ұзақтығы</translation>
+    </message>
+    <message>
+        <source>To air for this input: %1</source>
+        <translation>Осы кіріс үшін эфирге: %1</translation>
+    </message>
+    <message>
+        <source>Default (%1)</source>
+        <translation>Әдепкі (%1)</translation>
+    </message>
+    <message>
+        <source>Duration: %1 ms…</source>
+        <translation>Ұзақтығы: %1 мс…</translation>
+    </message>
+    <message>
+        <source>Duration: as by default…</source>
+        <translation>Ұзақтығы: әдепкідей…</translation>
+    </message>
+    <message>
+        <source>To air for this input</source>
+        <translation>Осы кіріс үшін эфирге</translation>
+    </message>
+    <message>
+        <source>Duration, ms (0 — as by default):</source>
+        <translation>Ұзақтығы, мс (0 — әдепкідей):</translation>
     </message>
 </context>
 </TS>

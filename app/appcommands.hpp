@@ -251,8 +251,20 @@ inline void RegisterCommands(const Context &c)
 			return false;
 		if (i == sw->Program() && !sw->Transitioning() && !sw->PendingRequests())
 			return true; /* already on air (a second click on its picture): preview stays as it is */
-		sw->SetPreview(i);
-		sw->Cut();
+		/* program <input> [default|cut|fade|merge|stinger1|stinger2] [ms]: own transition > the input's > default */
+		myobs::Switcher::TakeSpec own;
+		own.kind = myobs::Switcher::TakeKindFromName(QString::fromStdString(myobs::ArgText(a, 1)).trimmed().toLower().toStdString());
+		own.ms = (uint32_t)std::clamp(myobs::ArgInt(a, 2, 0), 0, 60000);
+		return sw->Take(i, own);
+	});
+	/* transition/default <cut|fade|merge|stinger1|stinger2> [ms]: «Переход по умолчанию» */
+	bus.Register("transition/default", [sw](const CommandArgs &a) {
+		myobs::Switcher::TakeSpec s;
+		s.kind = myobs::Switcher::TakeKindFromName(QString::fromStdString(myobs::ArgText(a, 0)).trimmed().toLower().toStdString());
+		if (s.kind == myobs::Switcher::TakeKind::Default)
+			return false;
+		s.ms = (uint32_t)std::clamp(myobs::ArgInt(a, 1, (int)sw->DefaultTake().ms), 0, 60000);
+		takeui::SaveDefault(sw, s);
 		return true;
 	});
 	bus.Register("program/fade", [sw, fadeMs](const CommandArgs &a) {

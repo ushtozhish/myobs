@@ -26,6 +26,7 @@
 #endif
 
 #include <QAbstractSpinBox>
+#include <QActionGroup>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -922,6 +923,24 @@ public:
 		for (int k = 0; k < 2; k++) {
 			stinger_[k] = air->addAction("");
 			connect(stinger_[k], &QAction::triggered, this, [k]() { myobs::Commands().Run("stinger", {k + 1}); });
+		}
+		{ /* «Переход по умолчанию»: how inputs go to air when the action does not say (take_ui.hpp) */
+			QMenu *def = air->addMenu(TR("Settings", "Default transition"));
+			auto *g = new QActionGroup(def);
+			const std::pair<const char *, QString> kinds[] = {{"cut", "CUT"}, {"fade", "FADE"}, {"merge", "MERGE"},
+									    {"stinger1", TR("Menu", "Stinger 1")}, {"stinger2", TR("Menu", "Stinger 2")}};
+			for (const auto &[id, title] : kinds) {
+				QAction *a = def->addAction(title);
+				a->setCheckable(true);
+				a->setData(QString(id));
+				g->addAction(a);
+				connect(a, &QAction::triggered, this, [id]() { myobs::Commands().RunLine(std::string("transition/default ") + id); });
+			}
+			connect(def, &QMenu::aboutToShow, this, [def]() {
+				const QString cur = proj::Store().value("switcher/takeKind", "cut").toString();
+				for (QAction *a : def->actions())
+					a->setChecked(a->data().toString() == cur);
+			});
 		}
 		air->addSeparator();
 		record_ = air->addAction("");
