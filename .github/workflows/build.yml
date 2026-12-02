@@ -90,7 +90,7 @@ jobs:
           if ($lines | Where-Object { $_ -match 'demo check FAIL' }) { throw 'demo checks failed' }
 
       - name: Publish screenshots to the screenshots branch
-        if: github.ref == 'refs/heads/main'
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         shell: pwsh
         run: |
