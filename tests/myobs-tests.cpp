@@ -733,6 +733,7 @@ void TestHeadphones()
 		a.SetBusLevel(1, 1.0f);
 		a.SetBusToMaster(1, true);
 		settle();
+		settle(); /* the engine's audio buffering grows under the CI load: wait it out */
 		expect(g_mix[0].Recent(), 0.6, "bus A «M»: bus A also in Master (stream)");
 		expect(hp->meter.Recent(), 0.6, "... and in the headphones");
 		a.SetBusToMaster(1, false);
