@@ -28,6 +28,7 @@ extern "C" {
 #include <util/platform.h>
 
 #include "plugins.hpp"
+#include "crashreport.hpp"
 
 #include <algorithm>
 #include <array>
@@ -36,6 +37,7 @@ extern "C" {
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <map>
@@ -4492,69 +4494,93 @@ void TestPlugins()
 #include "io-tests.hpp" /* SRT output / input loopback, NDI output (frame path, loopback when the runtime is there) */
 #include "callformat-tests.hpp" /* calls: the guest's format (crop / fit, turned phone), return picture and sound */
 
+/* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
+struct NamedTest {
+	const char *name;
+	void (*run)();
+};
+
+bool Listed(const char *env, const char *name)
+{
+	const char *v = std::getenv(env);
+	if (!v || !*v)
+		return false;
+	const std::string list = std::string(",") + v + ",";
+	return list.find(std::string(",") + name + ",") != std::string::npos;
+}
+
 } // namespace
 
 int main()
 {
+	crashreport::Install();
 	base_set_log_handler(LogHandler, nullptr);
 	std::setvbuf(stdout, nullptr, _IONBF, 0); /* a crash loses no line: the last step is always in the log */
 	std::printf("MyOBS tests\n");
 	TestColorMath(); /* CPU only */
 	TestInteractMapping(); /* CPU only */
 	TestNdiFramePath(); /* CPU only */
+	static const NamedTest tests[] = {
+		{"Pipeline", TestPipeline},
+		{"Plugins", TestPlugins},
+		{"Switcher", TestSwitcher},
+		{"Merge", TestMerge},
+		{"Stinger", TestStinger},
+		{"RemoveInput", TestRemoveInput},
+		{"FitMode", TestFitMode},
+		{"callfmt", callfmt::Run},
+		{"Audio", TestAudio},
+		{"Routing", TestRouting},
+		{"Mixer", TestMixer},
+		{"MixMinus", TestMixMinus},
+		{"Triggers", TestTriggers},
+		{"Headphones", TestHeadphones},
+		{"AutomixFades", TestAutomixFades},
+		{"TriggerFader", TestTriggerFader},
+		{"VideoEnded", TestVideoEnded},
+		{"Screens", TestScreens},
+		{"Overlays", TestOverlays},
+		{"OverlaySound", TestOverlaySound},
+		{"Multiview", TestMultiview},
+		{"mvtest", mvtest::Run},
+		{"Recording", TestRecording},
+		{"InputRecording", TestInputRecording},
+		{"Streaming", TestStreaming},
+		{"SrtOutput", TestSrtOutput},
+		{"SrtLoopback", TestSrtLoopback},
+		{"NdiLoopback", TestNdiLoopback},
+		{"ClipLoop", TestClipLoop},
+		{"ClipModes", TestClipModes},
+		{"ScreenBuses", TestScreenBuses},
+		{"FxDsp", TestFxDsp},
+		{"SoundFx", TestSoundFx},
+		{"ClipEffects", TestClipEffects},
+		{"ClipChaos", TestClipChaos},
+		{"GuestFeed", TestGuestFeed},
+		{"Browser", TestBrowser},
+		{"BrowserInteract", TestBrowserInteract},
+		{"ColorGpu", TestColorGpu},
+		{"ColorLutLive", TestColorLutLive},
+		{"ColorFuzz", TestColorFuzz},
+		{"Layers", TestLayers},
+		{"MergeLayers", TestMergeLayers},
+		{"BaseTransform", TestBaseTransform},
+		{"Titles", TestTitles},
+		{"TitleBackground", TestTitleBackground},
+		{"Timers", TestTimers},
+		{"trig", trig::Run},
+		{"midie", midie::Run},
+	};
+	const char *only = std::getenv("MYOBS_TESTS");
 	if (StartEngine()) {
-		TestPipeline();
-		TestPlugins();
-		TestSwitcher();
-		TestMerge();
-		TestStinger();
-		TestRemoveInput();
-		TestFitMode();
-		/* the call format and return early: a crash of a later test must not hide them */
-		std::printf("  -- call format and return\n");
-		callfmt::Run();
-		TestAudio();
-		TestRouting();
-		TestMixer();
-		TestMixMinus();
-		TestTriggers();
-		TestHeadphones();
-		TestAutomixFades();
-		TestTriggerFader();
-		TestVideoEnded();
-		TestScreens();
-		TestOverlays();
-		TestOverlaySound();
-		TestMultiview();
-		mvtest::Run(); /* the interactive multiview: clicks, T-bar, MIDI desk */
-		TestRecording();
-		TestInputRecording();
-		TestStreaming();
-		TestSrtOutput();
-		TestSrtLoopback();
-		TestNdiLoopback();
-		TestClipLoop();
-		TestClipModes();
-		TestScreenBuses();
-		TestFxDsp();
-		TestSoundFx();
-		TestClipEffects();
-		TestClipChaos();
-		std::printf("  -- guest feed\n");
-		TestGuestFeed();
-		TestBrowser();
-		TestBrowserInteract();
-		TestColorGpu();
-		TestColorLutLive();
-		TestColorFuzz();
-		TestLayers();
-		TestMergeLayers();
-		TestBaseTransform();
-		TestTitles();
-		TestTitleBackground();
-		TestTimers();
-		trig::Run();
-		midie::Run();
+		crashreport::Install(); /* again: a module of the engine may have put its own filter in place */
+		for (const NamedTest &t : tests) {
+			const bool base = &t - tests < 2; /* the pipeline and the plugins: every other test needs them */
+			if (!base && ((only && *only && !Listed("MYOBS_TESTS", t.name)) || Listed("MYOBS_TESTS_SKIP", t.name)))
+				continue;
+			std::printf("  -- %s\n", t.name);
+			t.run();
+		}
 	} else {
 		Check(false, "engine start");
 	}
