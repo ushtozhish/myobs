@@ -26,6 +26,7 @@
 #include "theme.hpp"
 #include "clip_demo.hpp"
 #include "i18n.hpp"
+#include "crashdump.hpp"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -73,6 +74,7 @@ namespace {
 
 /* ---- log to file ---- */
 
+std::wstring g_crashDir, g_logFile;
 FILE *g_log = nullptr;
 std::mutex g_logMutex;
 
@@ -96,6 +98,11 @@ void OpenLog()
 	const QString path = dir + "/myobs-" + QDateTime::currentDateTime().toString("yyyy-MM-dd_HH-mm-ss") + ".txt";
 	g_log = _wfopen(reinterpret_cast<const wchar_t *>(path.utf16()), L"w");
 	base_set_log_handler(LogHandler, nullptr);
+	/* a crash writes a minidump and this log into %LOCALAPPDATA%\MyOBS\crashes (crashdump.hpp) */
+	const QString crashes = QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/MyOBS/crashes");
+	g_crashDir = crashes.toStdWString();
+	g_logFile = QDir::toNativeSeparators(path).toStdWString();
+	crashdump::Install(g_crashDir, g_logFile);
 }
 
 const char *kStyle = R"(
@@ -2203,6 +2210,7 @@ int main(int argc, char *argv[])
 		obs_data_release(priv);
 	}
 	myobs::LoadPlugins();
+	crashdump::Install(g_crashDir, g_logFile); /* ours again, whatever a module put in place */
 	myobs::RegisterTitleSource(); /* «Титр» / «Таймер» inputs (after the text modules) */
 	myobs::RegisterZoomSource();  /* «Zoom» inputs (the bridge program: bridges/zoom) */
 	obs_log_loaded_modules();

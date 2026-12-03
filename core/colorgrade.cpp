@@ -96,7 +96,8 @@ bool KeyIs(const std::string &a, const char *b)
 /* a 1D table of n entries (RGB) over [lo, hi] per channel, linear between the entries */
 float Table1D(const float *data, int n, float lo, float hi, int c, float x)
 {
-	const float u = std::clamp((x - lo) / (hi - lo), 0.0f, 1.0f) * (float)(n - 1);
+	const float q = (x - lo) / (hi - lo);
+	const float u = (std::isfinite(q) ? std::clamp(q, 0.0f, 1.0f) : 0.0f) * (float)(n - 1);
 	const int i0 = std::min((int)u, n - 2);
 	const float f = u - (float)i0;
 	return data[(size_t)i0 * 3 + c] * (1.0f - f) + data[(size_t)(i0 + 1) * 3 + c] * f;
@@ -390,46 +391,85 @@ GradeParams MakeParams(const Grade &g, const CubeLut *lut)
 	return p;
 }
 
+namespace {
+/* A curve ready to evaluate: the points cleaned up and the slopes of the monotone cubic (Fritsch-Carlson:
+ * no overshoot between the points). Any points the operator can make are fine: unsorted, several at
+ * the same x (one point, their mean y), at 0 / 1, steep; values that are not numbers are dropped. */
+struct Spline {
+	std::vector<CurvePoint> pts;
+	std::vector<float> m;
+	bool identity = true; /* fewer than two points given: y = x */
+
+	explicit Spline(const std::vector<CurvePoint> &in)
+	{
+		if (in.size() < 2)
+			return;
+		identity = false;
+		std::vector<CurvePoint> raw;
+		raw.reserve(in.size());
+		for (const CurvePoint &p : in)
+			if (std::isfinite(p.x) && std::isfinite(p.y))
+				raw.push_back({std::clamp(p.x, 0.0f, 1.0f), std::clamp(p.y, 0.0f, 1.0f)});
+		std::sort(raw.begin(), raw.end(), [](const CurvePoint &a, const CurvePoint &b) { return a.x < b.x; });
+		for (size_t i = 0; i < raw.size();) {
+			size_t j = i;
+			float sy = 0.0f;
+			while (j < raw.size() && raw[j].x - raw[i].x < 1e-4f)
+				sy += raw[j++].y;
+			pts.push_back({raw[i].x, sy / (float)(j - i)});
+			i = j;
+		}
+		const size_t n = pts.size();
+		if (n < 2)
+			return;
+		std::vector<float> d(n - 1);
+		m.assign(n, 0.0f);
+		for (size_t i = 0; i + 1 < n; i++)
+			d[i] = (pts[i + 1].y - pts[i].y) / std::max(1e-4f, pts[i + 1].x - pts[i].x);
+		m[0] = d[0];
+		m[n - 1] = d[n - 2];
+		for (size_t i = 1; i + 1 < n; i++)
+			m[i] = d[i - 1] * d[i] <= 0.0f ? 0.0f : (d[i - 1] + d[i]) / 2.0f;
+		for (size_t i = 0; i + 1 < n; i++) {
+			if (d[i] == 0.0f) {
+				m[i] = m[i + 1] = 0.0f;
+				continue;
+			}
+			const float a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+			if (h > 9.0f) {
+				const float t = 3.0f / std::sqrt(h);
+				m[i] = t * a * d[i];
+				m[i + 1] = t * b * d[i];
+			}
+		}
+	}
+
+	float operator()(float x) const
+	{
+		if (!std::isfinite(x))
+			x = 0.0f;
+		if (identity || pts.empty())
+			return x;
+		const size_t n = pts.size();
+		if (n == 1 || x <= pts[0].x)
+			return pts[0].y;
+		if (x >= pts[n - 1].x)
+			return pts[n - 1].y;
+		size_t i = 0;
+		while (i + 2 < n && x > pts[i + 1].x)
+			i++;
+		const float h = std::max(1e-4f, pts[i + 1].x - pts[i].x), t = std::clamp((x - pts[i].x) / h, 0.0f, 1.0f);
+		const float t2 = t * t, t3 = t2 * t;
+		const float v = (2 * t3 - 3 * t2 + 1) * pts[i].y + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * pts[i + 1].y +
+				(t3 - t2) * h * m[i + 1];
+		return std::isfinite(v) ? v : pts[i].y;
+	}
+};
+} // namespace
+
 float CurveValue(const std::vector<CurvePoint> &in, float x)
 {
-	if (in.size() < 2)
-		return x;
-	std::vector<CurvePoint> pts = in;
-	std::sort(pts.begin(), pts.end(), [](const CurvePoint &a, const CurvePoint &b) { return a.x < b.x; });
-	const size_t n = pts.size();
-	if (x <= pts[0].x)
-		return pts[0].y;
-	if (x >= pts[n - 1].x)
-		return pts[n - 1].y;
-	/* monotone cubic (Fritsch-Carlson): no overshoot between the points */
-	std::vector<float> d(n - 1), m(n);
-	for (size_t i = 0; i + 1 < n; i++) {
-		const float dx = std::max(1e-6f, pts[i + 1].x - pts[i].x);
-		d[i] = (pts[i + 1].y - pts[i].y) / dx;
-	}
-	m[0] = d[0];
-	m[n - 1] = d[n - 2];
-	for (size_t i = 1; i + 1 < n; i++)
-		m[i] = d[i - 1] * d[i] <= 0.0f ? 0.0f : (d[i - 1] + d[i]) / 2.0f;
-	for (size_t i = 0; i + 1 < n; i++) {
-		if (d[i] == 0.0f) {
-			m[i] = m[i + 1] = 0.0f;
-			continue;
-		}
-		const float a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
-		if (h > 9.0f) {
-			const float t = 3.0f / std::sqrt(h);
-			m[i] = t * a * d[i];
-			m[i + 1] = t * b * d[i];
-		}
-	}
-	size_t i = 0;
-	while (i + 2 < n && x > pts[i + 1].x)
-		i++;
-	const float h = std::max(1e-6f, pts[i + 1].x - pts[i].x), t = (x - pts[i].x) / h;
-	const float t2 = t * t, t3 = t2 * t;
-	return (2 * t3 - 3 * t2 + 1) * pts[i].y + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * pts[i + 1].y +
-	       (t3 - t2) * h * m[i + 1];
+	return Spline(in)(x);
 }
 
 std::vector<float> BakeCurves(const Grade &g)
@@ -439,12 +479,12 @@ std::vector<float> BakeCurves(const Grade &g)
 		any = any || !CurveIdentity(c);
 	if (!any)
 		return {};
+	const Spline master(g.curves[0]), ch[3] = {Spline(g.curves[1]), Spline(g.curves[2]), Spline(g.curves[3])};
 	std::vector<float> t((size_t)kCurveSize * 3);
 	for (int i = 0; i < kCurveSize; i++) {
-		const float x = (float)i / (kCurveSize - 1);
-		const float m = CurveValue(g.curves[0], x);
+		const float m = std::clamp(master((float)i / (kCurveSize - 1)), 0.0f, 1.0f);
 		for (int c = 0; c < 3; c++)
-			t[(size_t)i * 3 + c] = CurveValue(g.curves[1 + c], std::clamp(m, 0.0f, 1.0f));
+			t[(size_t)i * 3 + c] = std::clamp(ch[c](m), 0.0f, 1.0f);
 	}
 	return t;
 }
@@ -453,7 +493,8 @@ namespace {
 /* linear interpolation in a table of n entries over 0..1 (as the shader does it with point samples) */
 inline void TableIndex(float v, int n, int &i0, float &f)
 {
-	const float p = std::clamp(v, 0.0f, 1.0f) * (float)(n - 1);
+	/* NaN would make a negative index: it reads the first entry */
+	const float p = (std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 0.0f) * (float)(n - 1);
 	i0 = std::min((int)std::floor(p), n - 2);
 	f = p - (float)i0;
 }
@@ -461,6 +502,10 @@ inline void TableIndex(float v, int n, int &i0, float &f)
 
 void LutLookup(const CubeLut &lut, const float in[3], float out[3])
 {
+	if (!lut.Valid()) {
+		std::memcpy(out, in, sizeof(float) * 3);
+		return;
+	}
 	const int n = lut.size;
 	float u[3];
 	for (int c = 0; c < 3; c++)

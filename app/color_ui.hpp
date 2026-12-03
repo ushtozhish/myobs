@@ -344,13 +344,17 @@ public:
 	}
 	void Set(const std::array<std::vector<myobs::CurvePoint>, 4> &c)
 	{
+		if (drag_ >= 0 && (QApplication::mouseButtons() & Qt::LeftButton))
+			return; /* never under the operator's hand: the point being dragged keeps its index */
+		drag_ = -1;
 		curves_ = c;
 		update();
 	}
 	const std::array<std::vector<myobs::CurvePoint>, 4> &Get() const { return curves_; }
 	void SetChannel(int ch)
 	{
-		ch_ = ch;
+		ch_ = std::clamp(ch, 0, 3);
+		drag_ = -1;
 		update();
 	}
 	int Channel() const { return ch_; }
@@ -456,17 +460,30 @@ protected:
 		if (drag_ < 0 || !(e->buttons() & Qt::LeftButton))
 			return;
 		auto &pts = Pts();
+		if (drag_ >= (int)pts.size()) { /* the curve changed under the drag (another channel, a command) */
+			drag_ = -1;
+			return;
+		}
 		myobs::CurvePoint p = ToC(e->position());
-		if (drag_ == 0)
+		if (!std::isfinite(p.x) || !std::isfinite(p.y))
+			return;
+		if (drag_ == 0) {
 			p.x = 0.0f;
-		else if (drag_ == (int)pts.size() - 1)
+		} else if (drag_ == (int)pts.size() - 1) {
 			p.x = 1.0f;
-		else
-			p.x = std::clamp(p.x, pts[drag_ - 1].x + 0.01f, pts[drag_ + 1].x - 0.01f);
+		} else { /* between its neighbours (never past them; neighbours closer than 0.02: the middle) */
+			const float lo = pts[drag_ - 1].x + 0.01f, hi = pts[drag_ + 1].x - 0.01f;
+			p.x = lo <= hi ? std::clamp(p.x, lo, hi) : (pts[drag_ - 1].x + pts[drag_ + 1].x) / 2.0f;
+		}
 		pts[drag_] = p;
 		Emit();
 	}
 	void mouseReleaseEvent(QMouseEvent *) override { drag_ = -1; }
+	void leaveEvent(QEvent *) override
+	{
+		if (!(QApplication::mouseButtons() & Qt::LeftButton))
+			drag_ = -1;
+	}
 
 private:
 	void Emit()

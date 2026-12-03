@@ -542,6 +542,125 @@ void TestColorLutLive()
 		os_unlink(f.path.c_str());
 }
 
+/* random curve points as a hand makes them: duplicates, points at 0 / 1, steep, unsorted */
+std::vector<myobs::CurvePoint> RandomCurve(std::mt19937 &rng)
+{
+	std::uniform_real_distribution<float> u(0.0f, 1.0f);
+	std::vector<myobs::CurvePoint> pts;
+	const int n = (int)(rng() % 9);
+	for (int k = 0; k < n; k++) {
+		myobs::CurvePoint p{u(rng), u(rng)};
+		switch (rng() % 7) {
+		case 0: p.x = 0.0f; break;
+		case 1: p.x = 1.0f; break;
+		case 2: if (!pts.empty()) p.x = pts.back().x; break;                 /* the same x */
+		case 3: if (!pts.empty()) p.x = pts.back().x + 1e-6f; break;         /* steep */
+		case 4: p.y = (float)(rng() % 2); break;
+		default: break;
+		}
+		pts.push_back(p);
+	}
+	return pts;
+}
+
+/* the operator's crash while dragging a curve on contrasty material: thousands of random curves through
+ * the CPU maths (finite, inside 0..1), then random curves / LUTs / intensities set from one thread while
+ * another draws the input (like the panel's preview and scopes) for several seconds */
+void TestColorFuzz()
+{
+	std::mt19937 rng(20261203);
+	int notFinite = 0, outside = 0;
+	for (int it = 0; it < 3000; it++) {
+		myobs::Grade g;
+		for (auto &c : g.curves)
+			c = RandomCurve(rng);
+		const std::vector<float> t = myobs::BakeCurves(g);
+		for (float v : t) {
+			notFinite += !std::isfinite(v);
+			outside += v < 0.0f || v > 1.0f;
+		}
+		for (int k = 0; k < 20; k++) {
+			const float x = (float)(rng() % 1000) / 700.0f - 0.2f;
+			for (const auto &c : g.curves)
+				notFinite += !std::isfinite(myobs::CurveValue(c, x));
+		}
+	}
+	Check(notFinite == 0 && outside == 0, "colour fuzz: 3000 random curves (duplicates, ends, steep) - every value finite, inside 0..1 (" +
+						      std::to_string(notFinite) + " / " + std::to_string(outside) + ")");
+
+	RegisterSwatch();
+	obs_data_t *s = obs_data_create();
+	obs_data_set_int(s, "mode", 0);
+	obs_source_t *src = obs_source_create_private("myobs_test_swatch", "fuzz swatch", s);
+	obs_data_release(s);
+	char *exe = os_get_executable_path_ptr("");
+	const std::string dir = exe ? exe : "";
+	bfree(exe);
+	const std::string luts[3] = {dir + "fuzz-33.cube", dir + "fuzz-1d.cube", dir + "fuzz-bad.cube"};
+	const std::string texts[3] = {MakeCubeText(33, true), MakeCubeText(256, false), "LUT_3D_SIZE 9\n1 2\n"};
+	for (int i = 0; i < 3; i++)
+		os_quick_write_utf8_file(luts[i].c_str(), texts[i].c_str(), texts[i].size(), false);
+
+	std::atomic<bool> run{true};
+	std::atomic<int> frames{0}, empty{0};
+	std::thread drawer([&]() {
+		while (run) {
+			uint32_t stride = 0;
+			const std::vector<uint8_t> px = ReadSource(src, 96, 54, stride);
+			frames++;
+			empty += px.empty();
+		}
+	});
+	std::uniform_real_distribution<float> u(0.0f, 1.0f);
+	int changes = 0;
+	double slowest = 0.0;
+	const uint64_t end = os_gettime_ns() + 6000000000ULL;
+	while (os_gettime_ns() < end) {
+		myobs::Grade g;
+		for (auto &c : g.curves)
+			c = RandomCurve(rng);
+		g.contrast = 0.5f + 2.5f * u(rng); /* contrasty */
+		g.gain.master = 0.5f + 1.5f * u(rng);
+		g.lutPath = rng() % 4 ? luts[rng() % 3] : std::string();
+		g.lutAmount = u(rng);
+		if (rng() % 20 == 0)
+			g.exposure = std::numeric_limits<float>::quiet_NaN(); /* a damaged preset */
+		const uint64_t t0 = os_gettime_ns();
+		myobs::SetInputGrade(src, g);
+		(void)myobs::InputGradeLutState(src);
+		(void)myobs::InputGradeLutError(src);
+		slowest = std::max(slowest, (os_gettime_ns() - t0) / 1e6);
+		changes++;
+		std::this_thread::sleep_for(std::chrono::milliseconds(rng() % 12));
+	}
+	run = false;
+	drawer.join();
+	std::printf("  colour fuzz: %d changes, %d frames drawn meanwhile, slowest change %.1f ms\n", changes, frames.load(), slowest);
+	Check(frames > 20 && empty == 0, "colour fuzz: the picture kept being drawn during random curve / LUT / intensity changes (" +
+						 std::to_string(frames.load()) + " frames)");
+	Check(slowest < 50.0, "colour fuzz: no change blocked the caller (" + std::to_string((int)slowest) + " ms)");
+
+	/* NaN in the settings never reaches the picture: the grade falls back to the control's rest value */
+	myobs::Grade nan;
+	nan.exposure = std::numeric_limits<float>::quiet_NaN();
+	nan.gain.master = std::numeric_limits<float>::infinity();
+	myobs::SetInputGrade(src, nan);
+	WaitGradeLut(src);
+	Check(GradeWorst(src, myobs::Grade(), nullptr) <= 1, "colour fuzz: NaN / infinity in a grade - the input shows untouched, not black");
+	/* and after all that the filter grades exactly again */
+	myobs::Grade g;
+	g.curves[0] = {{0, 0.05f}, {0.3f, 0.2f}, {0.3f, 0.25f}, {0.7f, 0.85f}, {1, 0.95f}};
+	g.contrast = 1.3f;
+	myobs::SetInputGrade(src, g);
+	WaitGradeLut(src);
+	myobs::Grade expect = g; /* the filter merges points at the same x - so does the CPU maths */
+	const int worst = GradeWorst(src, expect, nullptr);
+	Check(worst <= 3, "colour fuzz: afterwards the grade = CPU reference (worst " + std::to_string(worst) + ")");
+	obs_source_release(src);
+	for (const std::string &l : luts)
+		os_unlink(l.c_str());
+}
+
 void TestColorGpu()
 {
 	RegisterSwatch();

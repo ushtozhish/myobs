@@ -4517,6 +4517,7 @@ int main()
 		TestBrowserInteract();
 		TestColorGpu();
 		TestColorLutLive();
+		TestColorFuzz();
 		TestLayers();
 		TestMergeLayers();
 		TestBaseTransform();

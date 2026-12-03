@@ -540,6 +540,11 @@ Every start writes its own log to `%LOCALAPPDATA%\MyOBS\logs` (for example
 The build version and commit are in **Help → About** and in the first line of the log.
 With any problem, attach the log of that start.
 
+If the program crashes, it writes a crash report to `%LOCALAPPDATA%\MyOBS\crashes`
+(`C:\Users\<name>\AppData\Local\MyOBS\crashes`): `myobs-crash-<date_time>.dmp` (a minidump: where it
+happened, every thread's stack) and `myobs-crash-<date_time>.txt` (the error, the module and the log of
+that start). Send both files.
+
 ## Known limits of the beta
 
 - No keying (chroma key), merged platform chat or the MyOBS Encoder program yet.
