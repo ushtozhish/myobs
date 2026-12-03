@@ -1494,6 +1494,13 @@ public:
 				ShowAnalytics();
 				QTimer::singleShot(1000, this, [=, this]() {
 					if (analytics_) {
+						/* the «Outputs» part of the table in sight (streams, SRT, NDI) */
+						if (auto *table = analytics_->findChild<QTableWidget *>()) {
+							const QList<QTableWidgetItem *> hits = table->findItems("NDI", Qt::MatchContains);
+							if (!hits.isEmpty())
+								table->scrollToItem(hits.front(), QAbstractItemView::PositionAtCenter);
+						}
+						QApplication::processEvents();
 						analytics_->grab().save(dir + "/42_analytics_outputs.png");
 						const QString text = analytics_->Text();
 						blog(LOG_INFO, "demo screenshot 42_analytics_outputs.png");
