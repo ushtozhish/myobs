@@ -2,7 +2,10 @@
  * «Stinger 1 / 2», each with its own file, cut point and sound (right button or ⚙ → settings).
  * Everything runs through the commands «merge [ms]» and «stinger <1|2>» (core/commands.hpp), like
  * hot keys, OSC and triggers. Settings are kept in the project:
- *   switcher/mergeMs, stinger/<n>/file, stinger/<n>/cutMs, stinger/<n>/audio.
+ *   switcher/mergeMs, switcher/mergeEasing, switcher/mergeRest, switcher/mergeReorder, switcher/tbarMerge,
+ *   stinger/<n>/file, stinger/<n>/cutMs, stinger/<n>/audio.
+ * MERGE (like vMix): the inputs that are in both Program and Preview (the input itself or as a layer)
+ * move / zoom from where they are to where they will be, the rest fades (core/program.hpp).
  * A stinger file is decoded once in the background when it is chosen or the project opens
  * (core/stinger.hpp): the button shows «loading…» until it is ready, then the transition starts at
  * once on the next frame tick. */
@@ -19,6 +22,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QCursor>
 #include <QDir>
 #include <QDialog>
@@ -83,6 +87,32 @@ inline void SaveStingerSettings(int slot, const StingerSettings &s)
 inline int MergeMs()
 {
 	return std::clamp(proj::Store().value("switcher/mergeMs", 1000).toInt(), 40, 10000);
+}
+
+/* MERGE settings of the project (⚙): easing, what the rest does, z-order; the T-bar can move a MERGE */
+inline myobs::MergeOptions LoadMergeOptions()
+{
+	myobs::MergeOptions o;
+	myobs::MergeEasingFromName(proj::Store().value("switcher/mergeEasing", "inout").toString().toStdString(), o.easing);
+	myobs::MergeUnmatchedFromName(proj::Store().value("switcher/mergeRest", "fade").toString().toStdString(), o.unmatched);
+	o.reorderFirst = proj::Store().value("switcher/mergeReorder", false).toBool();
+	return o;
+}
+
+inline void LoadMergeSettings(myobs::Switcher *sw)
+{
+	sw->SetMergeOptions(LoadMergeOptions());
+	sw->SetTBarTransition(proj::Store().value("switcher/tbarMerge", false).toBool() ? myobs::MixTransition::Merge
+										       : myobs::MixTransition::Fade);
+}
+
+inline void SaveMergeSettings(myobs::Switcher *sw, const myobs::MergeOptions &o, bool tbarMerge)
+{
+	proj::Store().setValue("switcher/mergeEasing", QString::fromUtf8(myobs::MergeEasingName(o.easing)));
+	proj::Store().setValue("switcher/mergeRest", QString::fromUtf8(myobs::MergeUnmatchedName(o.unmatched)));
+	proj::Store().setValue("switcher/mergeReorder", o.reorderFirst);
+	proj::Store().setValue("switcher/tbarMerge", tbarMerge);
+	LoadMergeSettings(sw);
 }
 
 /* Decodes the stinger files in the background and hands them to the switcher (UI thread). */
@@ -211,13 +241,62 @@ private:
 	std::array<int, myobs::kStingerSlots> generation_ = {};
 };
 
-/* the settings of both stingers; true on OK (the files are loaded again if they changed) */
-inline bool StingerDialog(QWidget *parent, int focusSlot = 0)
+/* transition settings: MERGE and both stingers; true on OK (stinger files are loaded again if they changed) */
+inline bool StingerDialog(QWidget *parent, myobs::Switcher *sw, int focusSlot = 0)
 {
 	QDialog d(parent);
-	d.setWindowTitle(TR("Transitions", "Stingers"));
+	d.setObjectName("transitionSettings");
+	d.setWindowTitle(TR("Transitions", "Transition settings"));
 	d.setMinimumWidth(560);
 	auto *root = new QVBoxLayout(&d);
+	/* MERGE */
+	auto *mbox = new QGroupBox("MERGE", &d);
+	auto *mform = new QFormLayout(mbox);
+	mform->setRowWrapPolicy(QFormLayout::WrapLongRows);
+	auto *mintro = new QLabel(TR("Transitions",
+				     "Like vMix Merge: what is in both Program and Preview (the same input - itself or as a "
+				     "layer) moves and zooms from its place to its new place; the rest fades. Example: a "
+				     "2-up with A and B → A full screen: A grows out of its box, B and the background fade "
+				     "out; and back. Nothing in common: a FADE."),
+				  mbox);
+	mintro->setWordWrap(true);
+	mform->addRow(mintro);
+	const myobs::MergeOptions mo = LoadMergeOptions();
+	auto *mms = new QSpinBox(mbox);
+	mms->setRange(40, 10000);
+	mms->setSingleStep(100);
+	mms->setSuffix(TR("Transitions", " ms"));
+	mms->setValue(MergeMs());
+	mform->addRow(TR("Transitions", "Duration"), mms);
+	auto *easing = new QComboBox(mbox);
+	easing->setObjectName("mergeEasing");
+	easing->addItem(TR("Transitions", "Linear"), (int)myobs::MergeEasing::Linear);
+	easing->addItem(TR("Transitions", "Smooth start and end (ease-in-out)"), (int)myobs::MergeEasing::EaseInOut);
+	easing->addItem(TR("Transitions", "Soft landing (ease-out)"), (int)myobs::MergeEasing::EaseOut);
+	easing->addItem(TR("Transitions", "Overshoot (goes a little past and settles)"), (int)myobs::MergeEasing::Overshoot);
+	easing->setCurrentIndex(std::max(0, easing->findData((int)mo.easing)));
+	mform->addRow(TR("Transitions", "Easing"), easing);
+	auto *rest = new QComboBox(mbox);
+	rest->setObjectName("mergeRest");
+	rest->addItem(TR("Transitions", "Fade with the move"), (int)myobs::MergeUnmatched::Fade);
+	rest->addItem(TR("Transitions", "Cut at the start"), (int)myobs::MergeUnmatched::Cut);
+	rest->addItem(TR("Transitions", "Dissolve after the move"), (int)myobs::MergeUnmatched::After);
+	rest->setCurrentIndex(std::max(0, rest->findData((int)mo.unmatched)));
+	mform->addRow(TR("Transitions", "Not in both pictures"), rest);
+	auto *reorder = new QCheckBox(TR("Transitions", "Reorder layers first (Preview's z-order from the start)"), mbox);
+	reorder->setChecked(mo.reorderFirst);
+	reorder->setToolTip(TR("Transitions", "Off: the elements keep Program's order until the end; the one that grows is "
+					     "drawn on top during the move either way"));
+	mform->addRow(QString(), reorder);
+	auto *tbar = new QCheckBox(TR("Transitions", "The T-bar moves a MERGE (else a FADE)"), mbox);
+	tbar->setChecked(proj::Store().value("switcher/tbarMerge", false).toBool());
+	mform->addRow(QString(), tbar);
+	auto *mhint = new QLabel(TR("Transitions", "Hot keys, MIDI, OSC: «merge 800 overshoot cut reorder» - the words given "
+						   "override these settings for that binding."),
+				 mbox);
+	mhint->setWordWrap(true);
+	mform->addRow(mhint);
+	root->addWidget(mbox);
 	auto *intro = new QLabel(TR("Transitions",
 				    "A stinger is a short video with transparency played over the switch. The CUT under "
 				    "it happens exactly at the cut point (ms from its start, frame-exact). Files: MOV "
@@ -288,6 +367,12 @@ inline bool StingerDialog(QWidget *parent, int focusSlot = 0)
 	root->addWidget(bb);
 	if (d.exec() != QDialog::Accepted)
 		return false;
+	proj::Store().setValue("switcher/mergeMs", mms->value());
+	myobs::MergeOptions no;
+	no.easing = (myobs::MergeEasing)easing->currentData().toInt();
+	no.unmatched = (myobs::MergeUnmatched)rest->currentData().toInt();
+	no.reorderFirst = reorder->isChecked();
+	SaveMergeSettings(sw, no, tbar->isChecked());
 	for (int slot = 0; slot < myobs::kStingerSlots; slot++) {
 		StingerSettings s;
 		s.file = rows[slot].file->text().trimmed();
@@ -318,8 +403,10 @@ public:
 		row->setSpacing(6);
 		auto *merge = new QPushButton("MERGE", this);
 		merge->setObjectName("merge");
-		merge->setToolTip(TR("Transitions", "Merge: Preview to air, the pictures blend with a zoom and a move "
-						    "(frame-exact, like FADE)"));
+		merge->setToolTip(TR("Transitions", "MERGE: Preview to air; what is in both pictures moves and zooms to its new "
+						    "place, the rest fades (like vMix Merge). Right click or ⚙: settings."));
+		merge->setContextMenuPolicy(Qt::CustomContextMenu);
+		connect(merge, &QPushButton::customContextMenuRequested, this, [this]() { Settings(0); });
 		mergeMs_ = new QSpinBox(this);
 		mergeMs_->setRange(40, 10000);
 		mergeMs_->setSingleStep(100);
@@ -344,8 +431,9 @@ public:
 			stingers_[slot] = b;
 		}
 		auto *gear = new QPushButton(QString::fromUtf8("⚙"), this);
-		gear->setToolTip(TR("Transitions", "Stinger settings: files, cut points, sound"));
-		connect(gear, &QPushButton::clicked, this, [this]() { StingerDialog(this); });
+		gear->setObjectName("transitionsGear");
+		gear->setToolTip(TR("Transitions", "Transition settings: MERGE (easing, the rest, z-order), stingers (files, cut points, sound)"));
+		connect(gear, &QPushButton::clicked, this, [this]() { Settings(0); });
 		row->addWidget(gear);
 		/* no T-bar in the window (the operator does not use one): a manual FADE comes from a MIDI fader or
 		 * the command «tbar» (hot keys, OSC) only */
@@ -393,6 +481,13 @@ public:
 		}
 	}
 
+	/* ⚙: MERGE and stinger settings (the MERGE length next to the button follows) */
+	void Settings(int focusSlot)
+	{
+		if (StingerDialog(this, sw_, focusSlot))
+			SetMergeValue(MergeMs());
+	}
+
 private:
 	void Menu(int slot)
 	{
@@ -404,7 +499,7 @@ private:
 		if (chosen == run)
 			myobs::Commands().Run("stinger", {slot + 1});
 		else if (chosen == settings)
-			StingerDialog(this, slot);
+			Settings(slot);
 	}
 
 	myobs::Switcher *sw_;

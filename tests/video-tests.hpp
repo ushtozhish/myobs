@@ -592,3 +592,271 @@ void TestLayers()
 	obs_source_release(green);
 	obs_source_release(white);
 }
+
+/* ---- MERGE (vMix-like): matching inputs move between Program and Preview, the rest fades ---- */
+
+void TestMergeLayers()
+{
+	using myobs::MergeEasing;
+	RegisterSwatch();
+	auto at = [](const std::vector<uint8_t> &px, uint32_t stride, int x, int y) {
+		const uint8_t *p = &px[(size_t)y * stride + (size_t)x * 4];
+		return std::array<int, 3>{p[0], p[1], p[2]};
+	};
+	/* CPU: easing curves */
+	bool easeOk = true;
+	for (MergeEasing e : {MergeEasing::Linear, MergeEasing::EaseInOut, MergeEasing::EaseOut, MergeEasing::Overshoot})
+		easeOk = easeOk && std::fabs(myobs::MergeEase(e, 0.0f)) < 1e-4f && std::fabs(myobs::MergeEase(e, 1.0f) - 1.0f) < 1e-4f;
+	Check(easeOk && myobs::MergeEase(MergeEasing::Overshoot, 0.8f) > 1.02f && myobs::MergeEase(MergeEasing::EaseInOut, 0.25f) < 0.1f &&
+		      myobs::MergeEase(MergeEasing::EaseOut, 0.25f) > 0.5f,
+	      "merge: easing curves (linear, ease-in-out, ease-out, overshoot past 1) start at 0 and end at 1");
+
+	obs_source_t *bg = MakeRect(0, 0, kW, kH, 0x0000FF); /* the 2-up's own picture: blue */
+	obs_source_t *a = MakeRect(0, 0, kW, kH, 0xFF0000);  /* A: red */
+	obs_source_t *b = MakeRect(0, 0, kW, kH, 0x00FF00);  /* B: green */
+	obs_source_t *c = MakeRect(0, 0, kW, kH, 0xFFFFFF);  /* C: white, in no other input */
+	{
+		myobs::Switcher sw;
+		sw.AddInput(bg, "2-up");
+		sw.AddInput(a, "A");
+		sw.AddInput(b, "B");
+		sw.AddInput(c, "C");
+		for (int i = 0; i < 100 && sw.Program() != 0; i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		/* the 2-up: A in the left box, B in the right one (40 %): A = 44.8..300.8 x 108..252 */
+		myobs::LayerSpec la;
+		la.input = a;
+		la.transition = myobs::LayerSpec::Transition::Cut;
+		la.scaleX = la.scaleY = 0.4f;
+		la.x = kW * 0.27f;
+		la.y = kH * 0.5f;
+		myobs::LayerSpec lb = la;
+		lb.input = b;
+		lb.x = kW * 0.73f;
+		Check(sw.SetLayer(0, 0, la) && sw.SetLayer(0, 1, lb), "merge: a 2-up input (A and B as layers in two boxes)");
+		std::this_thread::sleep_for(std::chrono::milliseconds(150));
+
+		/* the elements and the plan (CPU) */
+		const auto e2 = sw.MergeElements(0), eA = sw.MergeElements(1);
+		Check(e2.size() == 3 && eA.size() == 1 && e2[0].source == bg && e2[1].source == a && e2[2].source == b &&
+			      std::fabs(e2[1].sx - 0.4f) < 1e-4f && std::fabs(e2[1].cx - kW * 0.27f) < 0.01f && eA[0].source == a &&
+			      std::fabs(eA[0].sx - 1.0f) < 1e-4f,
+		      "merge: elements of the 2-up = its own picture, A and B with their boxes; of A = A full frame");
+		const myobs::MergePlan fwdPlan = myobs::BuildMergePlan(e2, eA, myobs::MergeOptions());
+		Check(fwdPlan.anyMatch && fwdPlan.items.size() == 3 && fwdPlan.items[0].a == 0 && fwdPlan.items[0].b < 0 &&
+			      fwdPlan.items[1].a == 2 && fwdPlan.items[1].b < 0 && fwdPlan.items[2].a == 1 && fwdPlan.items[2].b == 0,
+		      "merge plan 2-up -> A: A matched, background and B fade out under it, A (growing) on top");
+		const myobs::MergePlan backPlan = myobs::BuildMergePlan(eA, e2, myobs::MergeOptions());
+		Check(backPlan.anyMatch && backPlan.items.size() == 3 && backPlan.items[0].b == 0 && backPlan.items[0].a < 0 &&
+			      backPlan.items[1].a == 0 && backPlan.items[1].b == 1 && backPlan.items[2].b == 2 && backPlan.items[2].a < 0,
+		      "merge plan A -> 2-up: the background comes in under A, B over it in its box");
+		Check(!myobs::BuildMergePlan(e2, sw.MergeElements(3), myobs::MergeOptions()).anyMatch, "merge plan: nothing in common = no match (FADE)");
+
+		/* the picture at 25 / 50 / 75 % (T-bar moving a MERGE: the level holds still for the reading) */
+		uint32_t stride = 0;
+		auto program = [&]() {
+			obs_source_t *o = obs_get_output_source(0);
+			auto px = ReadSource(o, kW, kH, stride);
+			obs_source_release(o);
+			return px;
+		};
+		auto level = [&](float pos) {
+			sw.SetTBar(pos);
+			std::this_thread::sleep_for(std::chrono::milliseconds(150));
+			return program();
+		};
+		struct Box {
+			int l = -1, r = -1, t = -1, b = -1;
+			int W() const { return r - l + 1; }
+		};
+		auto isA = [](std::array<int, 3> p) { return p[0] > 200 && p[1] < 70 && p[2] < 70; };
+		auto box = [&](const std::vector<uint8_t> &px) {
+			Box bx;
+			if (px.empty())
+				return bx;
+			for (int x = 0; x < (int)kW; x++)
+				if (isA(at(px, stride, x, kH / 2))) {
+					if (bx.l < 0)
+						bx.l = x;
+					bx.r = x;
+				}
+			for (int y = 0; y < (int)kH; y++)
+				if (isA(at(px, stride, 200, y))) {
+					if (bx.t < 0)
+						bx.t = y;
+					bx.b = y;
+				}
+			return bx;
+		};
+		auto describe = [](const Box &x) {
+			return std::to_string(x.l) + ".." + std::to_string(x.r) + " x " + std::to_string(x.t) + ".." + std::to_string(x.b);
+		};
+		const float levels[3] = {0.25f, 0.5f, 0.75f};
+		sw.SetPreview(1);
+		sw.SetTBarTransition(myobs::MixTransition::Merge);
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		Box fwd[3];
+		int green[3] = {}, blue[3] = {};
+		bool widthOk = true;
+		std::string seen;
+		for (int i = 0; i < 3; i++) {
+			const auto px = level(levels[i]);
+			fwd[i] = box(px);
+			if (!px.empty()) {
+				green[i] = at(px, stride, 567, kH / 2)[1]; /* inside B's box, right of A all the way to 75 % ... */
+				blue[i] = at(px, stride, 630, 10)[2];     /* the 2-up's own picture in the corner */
+			}
+			const float e = myobs::MergeEase(MergeEasing::EaseInOut, levels[i]);
+			widthOk = widthOk && std::abs(fwd[i].W() - (256.0f + 384.0f * e)) <= 4.0f;
+			seen += " " + describe(fwd[i]);
+		}
+		const bool grows = fwd[0].l > fwd[1].l && fwd[1].l > fwd[2].l && fwd[0].r < fwd[1].r && fwd[1].r < fwd[2].r &&
+				   fwd[0].t > fwd[1].t && fwd[1].t > fwd[2].t && fwd[0].b < fwd[1].b && fwd[1].b < fwd[2].b && fwd[0].l > 40 && fwd[0].l < 60;
+		Check(grows && widthOk, "merge 2-up -> A: A's rectangle grows monotonically out of its box to the full frame (25/50/75 %:" + seen + ")");
+		Check(green[0] > 20 && green[0] < 250 && green[1] < green[0] && green[1] > 5 && blue[0] > blue[1] && blue[1] > blue[2],
+		      "merge 2-up -> A: B and the background fade out (B " + std::to_string(green[0]) + " > " + std::to_string(green[1]) +
+			      ", background " + std::to_string(blue[0]) + " > " + std::to_string(blue[1]) + " > " + std::to_string(blue[2]) + ")");
+		sw.SetTBar(1.0f);
+		for (int i = 0; i < 100 && sw.Transitioning(); i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		auto same = [&](const std::vector<uint8_t> &x, const std::vector<uint8_t> &y) {
+			int worst = x.empty() || x.size() != y.size() ? 255 : 0;
+			for (size_t k = 0; worst < 255 && k < x.size(); k++)
+				worst = std::max(worst, std::abs((int)x[k] - (int)y[k]));
+			return worst;
+		};
+		{
+			const auto out = program();
+			uint32_t s2 = 0;
+			const auto want = ReadSource(sw.InputScene(1), kW, kH, s2);
+			const int worst = same(out, want);
+			Check(sw.Program() == 1 && sw.Preview() == 0 && worst <= 1,
+			      "merge 2-up -> A: the end frame is the Preview input exactly (worst " + std::to_string(worst) + ")");
+		}
+
+		/* back: A full -> the 2-up (the bar rests at the other end now) */
+		Box back[3];
+		seen.clear();
+		widthOk = true;
+		int greenBack[3] = {};
+		for (int i = 0; i < 3; i++) {
+			const auto px = level(1.0f - levels[i]);
+			back[i] = box(px);
+			if (!px.empty())
+				greenBack[i] = at(px, stride, 567, kH / 2)[1];
+			const float e = myobs::MergeEase(MergeEasing::EaseInOut, levels[i]);
+			widthOk = widthOk && std::abs(back[i].W() - (640.0f - 384.0f * e)) <= 4.0f;
+			seen += " " + describe(back[i]);
+		}
+		const bool shrinks = back[0].l < back[1].l && back[1].l < back[2].l && back[0].r > back[1].r && back[1].r > back[2].r &&
+				     back[0].t < back[1].t && back[1].t < back[2].t;
+		Check(shrinks && widthOk, "merge A -> 2-up: A zooms back into its box (25/50/75 %:" + seen + ")");
+		Check(greenBack[2] > greenBack[1] && greenBack[2] > 20, "merge A -> 2-up: B fades in (" + std::to_string(greenBack[1]) + " < " +
+										  std::to_string(greenBack[2]) + ")");
+		sw.SetTBar(0.0f);
+		for (int i = 0; i < 100 && sw.Transitioning(); i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		{
+			const auto out = program();
+			uint32_t s2 = 0;
+			const auto want = ReadSource(sw.InputScene(0), kW, kH, s2);
+			const int worst = same(out, want);
+			Check(sw.Program() == 0 && worst <= 1, "merge A -> 2-up: the end frame is the 2-up exactly (worst " + std::to_string(worst) + ")");
+		}
+
+		/* nothing in common (2-up -> C): MERGE = FADE */
+		sw.SetPreview(3);
+		std::this_thread::sleep_for(std::chrono::milliseconds(80));
+		const auto mergeMid = level(0.5f);
+		level(0.0f); /* back at rest: cancelled */
+		sw.SetTBarTransition(myobs::MixTransition::Fade);
+		const auto fadeMid = level(0.5f);
+		level(0.0f);
+		const int worst = same(mergeMid, fadeMid);
+		Check(sw.Program() == 0 && !mergeMid.empty() && worst <= 2 && at(mergeMid, stride, 600, 20)[0] > 60,
+		      "merge without a match looks exactly like a FADE (worst " + std::to_string(worst) + ")");
+
+		/* options: «cut» - the rest is gone at once; the move goes on */
+		myobs::MergeOptions o;
+		o.unmatched = myobs::MergeUnmatched::Cut;
+		sw.SetMergeOptions(o);
+		sw.SetPreview(1);
+		sw.SetTBarTransition(myobs::MixTransition::Merge);
+		std::this_thread::sleep_for(std::chrono::milliseconds(80));
+		const auto cutMid = level(0.25f);
+		Check(!cutMid.empty() && at(cutMid, stride, 567, kH / 2)[1] < 8 && at(cutMid, stride, 630, 10)[2] < 8 && box(cutMid).l < 45,
+		      "merge «non-matching: cut»: B and the background gone at once, A moving");
+		level(0.0f);
+		sw.SetMergeOptions(myobs::MergeOptions());
+		sw.SetTBarTransition(myobs::MixTransition::Fade);
+	}
+	obs_source_release(bg);
+	obs_source_release(a);
+	obs_source_release(b);
+	obs_source_release(c);
+
+	/* frame-coded inputs in a 2-up, automatic MERGE on the switcher tick: exactly 15 frames for 500 ms,
+	 * the 2-up's own code before, A's code clean after */
+	{
+		std::lock_guard<std::mutex> lock(g_mutex);
+		g_codes.clear();
+	}
+	obs_source_t *in[3] = {MakeInput(3), MakeInput(1), MakeInput(2)};
+	uint64_t startFrame = 0, endFrame = 0;
+	std::mutex m;
+	{
+		myobs::Switcher sw;
+		sw.SetEventCallback([&](const myobs::Switcher::Event &e) {
+			std::lock_guard<std::mutex> lock(m);
+			if (e.kind == myobs::Switcher::Event::Kind::FadeStart)
+				startFrame = e.frame;
+			if (e.kind == myobs::Switcher::Event::Kind::FadeEnd)
+				endFrame = e.frame;
+		});
+		sw.AddInput(in[0], "2-up");
+		sw.AddInput(in[1], "A");
+		sw.AddInput(in[2], "B");
+		myobs::LayerSpec la;
+		la.input = in[1];
+		la.transition = myobs::LayerSpec::Transition::Cut;
+		la.scaleX = la.scaleY = 0.4f;
+		la.x = kW * 0.27f;
+		la.y = kH * 0.6f;
+		myobs::LayerSpec lb = la;
+		lb.input = in[2];
+		lb.x = kW * 0.73f;
+		sw.SetLayer(0, 0, la);
+		sw.SetLayer(0, 1, lb);
+		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		video_scale_info conv = {};
+		conv.format = VIDEO_FORMAT_I420;
+		conv.width = kW;
+		conv.height = kH;
+		conv.range = VIDEO_RANGE_PARTIAL;
+		conv.colorspace = VIDEO_CS_709;
+		obs_add_raw_video_callback(&conv, OnFrame, nullptr);
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		sw.SetPreview(1);
+		myobs::MergeOptions o;
+		o.easing = MergeEasing::Overshoot;
+		sw.Merge(500, o);
+		for (int i = 0; i < 300 && (sw.PendingRequests() || sw.Transitioning() || !endFrame); i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		std::this_thread::sleep_for(std::chrono::milliseconds(400));
+		obs_remove_raw_video_callback(OnFrame, nullptr);
+		Check(sw.Program() == 1 && sw.Preview() == 0, "merge (frame-coded 2-up): A on air, the 2-up to Preview");
+	}
+	for (obs_source_t *s : in)
+		obs_source_release(s);
+	std::vector<int> codes;
+	{
+		std::lock_guard<std::mutex> lock(g_mutex);
+		codes = g_codes;
+	}
+	Check(endFrame - startFrame == 15, "merge (frame-coded 2-up): 500 ms at 30 fps takes exactly 15 frames (" +
+						   std::to_string(endFrame - startFrame) + ")");
+	Check(codes.size() > 10 && (codes.front() >> 12) == 3 && (codes.back() >> 12) == 1,
+	      "merge (frame-coded 2-up): the 2-up before, A clean after (" + std::to_string(codes.size()) + " clean frames)");
+}

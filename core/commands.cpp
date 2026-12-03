@@ -72,6 +72,9 @@ const char *const kSec = QT_TRANSLATE_NOOP("Commands", "over, s");
 const char *const kDb = QT_TRANSLATE_NOOP("Commands", "level, dB");
 const char *const kState = QT_TRANSLATE_NOOP("Commands", "on / off / toggle");
 const char *const kClip = QT_TRANSLATE_NOOP("Commands", "clip input (or preview / program)");
+const char *const kEasing = QT_TRANSLATE_NOOP("Commands", "easing");
+const char *const kUnmatched = QT_TRANSLATE_NOOP("Commands", "the rest (not in both)");
+const char *const kOrder = QT_TRANSLATE_NOOP("Commands", "z-order");
 const char *const kTime = QT_TRANSLATE_NOOP("Commands", "time: s, m:s, m:s:frames or f<frame>");
 } // namespace
 
@@ -102,8 +105,11 @@ const std::vector<CommandDef> &CommandCatalog()
 		{"cut", "", QT_TRANSLATE_NOOP("Commands", "CUT: Preview to air"), "cut", "transitions", "CUT", {}},
 		{"fade", QT_TRANSLATE_NOOP("Commands", "[ms]"), QT_TRANSLATE_NOOP("Commands", "FADE: Preview to air with a transition (no number — the duration from the window)"), "fade 1500",
 		 "transitions", "FADE", {N(kMs, T::Ms, true, 1, 60000, 500)}},
-		{"merge", "[ms]", "MERGE: Preview to air with the Merge transition (no number: the length set next to the button)",
-		 "merge 1000", "transitions", "MERGE", {N(kMs, T::Ms, true, 1, 60000, 1000)}},
+		{"merge", QT_TRANSLATE_NOOP("Commands", "[ms] [linear|inout|out|overshoot] [fade|cut|after] [keep|reorder]"),
+		 QT_TRANSLATE_NOOP("Commands", "MERGE: Preview to air; what is in both pictures moves to its new place, the rest fades (no number: the length next to the button; easing, what the rest does and the z-order: from the MERGE settings unless given)"),
+		 "merge 1000 overshoot", "transitions", "MERGE",
+		 {N(kMs, T::Ms, true, 1, 60000, 1000), C(kEasing, {"linear", "inout", "out", "overshoot"}, true),
+		  C(kUnmatched, {"fade", "cut", "after"}, true), C(kOrder, {"keep", "reorder"}, true)}},
 		{"tbar", QT_TRANSLATE_NOOP("Commands", "<0–100>"),
 		 QT_TRANSLATE_NOOP("Commands", "T-bar: manual transition by a fader (0 — Program, 100 — Preview on air; at the end the transition is done, the bar goes back the other way next time)"),
 		 "tbar 50", "transitions", QT_TRANSLATE_NOOP("Commands", "T-bar position"),
@@ -121,8 +127,11 @@ const std::vector<CommandDef> &CommandCatalog()
 		 {C(QT_TRANSLATE_NOOP("Commands", "transition"), {"cut", "fade", "merge", "stinger1", "stinger2"}), N(kMs, T::Ms, true, 1, 60000, 500)}},
 		{"program/fade", QT_TRANSLATE_NOOP("Commands", "<input> [ms]"), QT_TRANSLATE_NOOP("Commands", "Input to air with a FADE transition"), "program/fade 3 1000",
 		 "transitions", QT_TRANSLATE_NOOP("Commands", "Input to air (FADE)"), {P(kInput, T::Input), N(kMs, T::Ms, true, 1, 60000, 500)}},
-		{"program/merge", "<input> [ms]", "Input to air with the Merge transition", "program/merge 3 1000",
-		 "transitions", QT_TRANSLATE_NOOP("Commands", "Input to air (MERGE)"), {P(kInput, T::Input), N(kMs, T::Ms, true, 1, 60000, 1000)}},
+		{"program/merge", QT_TRANSLATE_NOOP("Commands", "<input> [ms] [linear|inout|out|overshoot] [fade|cut|after] [keep|reorder]"),
+		 QT_TRANSLATE_NOOP("Commands", "Input to air with the MERGE transition"), "program/merge 3 1000",
+		 "transitions", QT_TRANSLATE_NOOP("Commands", "Input to air (MERGE)"),
+		 {P(kInput, T::Input), N(kMs, T::Ms, true, 1, 60000, 1000), C(kEasing, {"linear", "inout", "out", "overshoot"}, true),
+		  C(kUnmatched, {"fade", "cut", "after"}, true), C(kOrder, {"keep", "reorder"}, true)}},
 		{"preview", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Input to Preview (a number from 1 or a name)"), "preview 3",
 		 "inputs", QT_TRANSLATE_NOOP("Commands", "Input to Preview"), {P(kInput, T::Input)}},
 		{"browser/refresh", "<input>", "Browser input: load its page again (without the cache)", "browser/refresh 5",

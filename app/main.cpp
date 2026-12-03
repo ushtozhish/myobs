@@ -902,24 +902,71 @@ public:
 					[this, shot, grabModal, browser]() {
 						shot("18_stinger.png");
 						grabModal("18b_stinger_settings.png", 600);
-						transui::StingerDialog(this);
+						transui::StingerDialog(this, switcher_.get());
 						WaitFor([this]() { return !switcher_->Transitioning(); }, browser, 30000);
 					},
 					30000);
 			}, 30000);
 		};
-		QTimer::singleShot(21300, this, [this, shot, idle, stinger]() {
+		QTimer::singleShot(21300, this, [this, shot, idle, stinger, dir]() {
 			if (analytics_)
 				analytics_->close();
 			inputs_->SelectTab("0");
 			transui::StingerLoader::Get().SetClip(0, DemoStingerClip(), 500, false);
-			WaitFor(idle, [this, shot, stinger]() {
-				switcher_->SetPreview(2);
-				myobs::Commands().Run("merge", {800});
-				/* the middle of the Merge */
-				WaitFor([this]() { return switcher_->FadeLevel() >= 0.4f; }, [shot, stinger]() {
-					shot("17_merge.png");
-					stinger();
+			/* MERGE like vMix: Camera 3 becomes a 2-up (Camera 1 in the left box, Camera 2 in the right one,
+			 * as layers); 2-up -> Camera 1 full: Camera 1 grows out of its box, Camera 2 and the
+			 * background fade; then back. Screenshots in the middle of both, the program picture also big. */
+			WaitFor(idle, [this, shot, stinger, dir]() {
+				obs_video_info ovi = {};
+				obs_get_video_info(&ovi);
+				const float W = (float)ovi.base_width, H = (float)ovi.base_height;
+				auto find = [this](const QString &name) {
+					for (int i = 0; i < switcher_->InputCount(); i++)
+						if (QString::fromStdString(switcher_->InputName(i)) == name)
+							return i;
+					return -1;
+				};
+				const int cam1 = std::max(0, find(TR("Demo", "Camera 1"))), cam2 = std::max(0, find(TR("Demo", "Camera 2")));
+				const int host = std::max(0, find(TR("Demo", "Camera 3")));
+				myobs::LayerSpec l, r;
+				l.input = switcher_->InputSource(cam1);
+				l.transition = r.transition = myobs::LayerSpec::Transition::Cut;
+				l.scaleX = l.scaleY = r.scaleX = r.scaleY = 0.46f;
+				l.x = W * 0.26f;
+				r.x = W * 0.74f;
+				l.y = r.y = H * 0.5f;
+				r.input = switcher_->InputSource(cam2);
+				const bool twoUp = switcher_->SetLayer(host, 0, l) && switcher_->SetLayer(host, 1, r);
+				blog(twoUp ? LOG_INFO : LOG_WARNING, "demo check %s: merge: Camera 3 is a 2-up of Camera 1 and Camera 2",
+				     twoUp ? "OK" : "FAIL");
+				switcher_->SetPreview(host);
+				switcher_->Cut();
+				auto big = [this, dir](const QString &name) {
+					obs_video_info v = {};
+					obs_get_video_info(&v);
+					demo::Capture(nullptr, v.base_width / 2, v.base_height / 2).save(dir + "/" + name);
+					blog(LOG_INFO, "demo screenshot %s", name.toUtf8().constData());
+				};
+				auto idle2 = [this]() { return !switcher_->Transitioning() && !switcher_->PendingRequests(); };
+				WaitFor([this, idle2, host]() { return idle2() && switcher_->Program() == host; }, [this, shot, stinger, big, idle2, cam1, host]() {
+					switcher_->SetPreview(cam1);
+					myobs::Commands().Run("merge", {1600});
+					WaitFor([this]() { return switcher_->FadeLevel() >= 0.5f; }, [this, shot, stinger, big, idle2, host]() {
+						big("17a_merge_program.png");
+						shot("17_merge.png");
+						/* back: Camera 1 full -> the 2-up (Camera 3 went to Preview) */
+						WaitFor(idle2, [this, stinger, big, host]() {
+							myobs::Commands().Run("merge", {1600});
+							WaitFor([this]() { return switcher_->FadeLevel() >= 0.5f; }, [this, stinger, big, host]() {
+								big("17b_merge_back_program.png");
+								WaitFor([this]() { return !switcher_->Transitioning(); }, [this, stinger, host]() {
+									switcher_->ClearLayer(host, 0);
+									switcher_->ClearLayer(host, 1);
+									stinger();
+								}, 30000);
+							}, 30000);
+						}, 30000);
+					}, 30000);
 				}, 30000);
 			}, 30000);
 		});

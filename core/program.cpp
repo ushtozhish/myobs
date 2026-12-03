@@ -3,6 +3,7 @@
 
 #include <graphics/graphics.h>
 #include <graphics/vec4.h>
+#include <graphics/math-defs.h>
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,7 @@ uniform float4x4 ViewProj;
 uniform texture2d tex_a;
 uniform texture2d tex_b;
 uniform float fade_val;
+uniform float4 uv_rect;
 
 sampler_state textureSampler {
 	Filter    = Linear;
@@ -42,24 +44,11 @@ float4 PSFade(VertData v_in) : TARGET
 	return lerp(a, b, fade_val);
 }
 
-/* Merge: A pushes in (zoom up to 1.12) and drifts left, B settles from a zoom 1.12 drifting in from
- * the right; the blend follows an eased curve, bright parts of B come through first and dark parts
- * of A hold longest (vMix-like merge of the elements). t = 0 is exactly A, t = 1 exactly B. */
-float4 PSMerge(VertData v_in) : TARGET
+/* Merge: one element - a part (uv_rect) of an input's content texture on a quad, with an opacity */
+float4 PSElement(VertData v_in) : TARGET
 {
-	float t = saturate(fade_val);
-	float p = t * t * (3.0 - 2.0 * t);
-	float2 c = float2(0.5, 0.5);
-	float sa = 1.0 + 0.12 * p;
-	float sb = 1.12 - 0.12 * p;
-	float2 uva = (v_in.uv - c) / sa + c + float2(0.025 * p, 0.0);
-	float2 uvb = (v_in.uv - c) / sb + c - float2(0.025 * (1.0 - p), 0.0);
-	float4 a = tex_a.Sample(textureSampler, uva);
-	float4 b = tex_b.Sample(textureSampler, uvb);
-	float la = dot(a.rgb, float3(0.2126, 0.7152, 0.0722));
-	float lb = dot(b.rgb, float3(0.2126, 0.7152, 0.0722));
-	float w = saturate(p + (lb - la) * 0.6 * sin(3.14159265 * p));
-	return lerp(a, b, w);
+	float2 uv = lerp(uv_rect.xy, uv_rect.zw, v_in.uv);
+	return tex_a.Sample(textureSampler, uv) * fade_val;
 }
 
 float4 PSOpacity(VertData v_in) : TARGET
@@ -76,12 +65,12 @@ technique Fade
 	}
 }
 
-technique Merge
+technique Element
 {
 	pass
 	{
 		vertex_shader = VSDefault(v_in);
-		pixel_shader  = PSMerge(v_in);
+		pixel_shader  = PSElement(v_in);
 	}
 }
 
@@ -168,6 +157,187 @@ bool RenderInto(gs_texrender_t *tr, obs_source_t *scene, uint32_t w, uint32_t h)
 
 } // namespace
 
+/* ---- MERGE: plan and geometry (CPU) ---- */
+
+const char *MergeEasingName(MergeEasing e)
+{
+	switch (e) {
+	case MergeEasing::Linear:
+		return "linear";
+	case MergeEasing::EaseOut:
+		return "out";
+	case MergeEasing::Overshoot:
+		return "overshoot";
+	default:
+		return "inout";
+	}
+}
+
+const char *MergeUnmatchedName(MergeUnmatched u)
+{
+	return u == MergeUnmatched::Cut ? "cut" : u == MergeUnmatched::After ? "after" : "fade";
+}
+
+bool MergeEasingFromName(const std::string &n, MergeEasing &out)
+{
+	for (MergeEasing e : {MergeEasing::Linear, MergeEasing::EaseInOut, MergeEasing::EaseOut, MergeEasing::Overshoot})
+		if (n == MergeEasingName(e)) {
+			out = e;
+			return true;
+		}
+	return false;
+}
+
+bool MergeUnmatchedFromName(const std::string &n, MergeUnmatched &out)
+{
+	for (MergeUnmatched u : {MergeUnmatched::Fade, MergeUnmatched::Cut, MergeUnmatched::After})
+		if (n == MergeUnmatchedName(u)) {
+			out = u;
+			return true;
+		}
+	return false;
+}
+
+float MergeEase(MergeEasing e, float t)
+{
+	t = std::clamp(t, 0.0f, 1.0f);
+	switch (e) {
+	case MergeEasing::Linear:
+		return t;
+	case MergeEasing::EaseOut: { /* cubic: fast start, soft landing */
+		const float u = 1.0f - t;
+		return 1.0f - u * u * u;
+	}
+	case MergeEasing::Overshoot: { /* «back» ease-out: goes ~10 % past the target and settles */
+		const float c1 = 1.70158f, c3 = c1 + 1.0f, u = t - 1.0f;
+		return 1.0f + c3 * u * u * u + c1 * u * u;
+	}
+	default: /* cubic ease-in-out */
+		return t < 0.5f ? 4.0f * t * t * t : 1.0f - std::pow(-2.0f * t + 2.0f, 3.0f) / 2.0f;
+	}
+}
+
+float MergeElement::Area() const
+{
+	const float cw = std::max(0.0f, w - cropL - cropR), ch = std::max(0.0f, h - cropT - cropB);
+	return std::fabs(sx * cw) * std::fabs(sy * ch);
+}
+
+MergePlan BuildMergePlan(const std::vector<MergeElement> &a, const std::vector<MergeElement> &b, const MergeOptions &o)
+{
+	MergePlan plan;
+	/* matching: the same input; the n-th occurrence in A with the n-th in B */
+	std::vector<int> pairOfA(a.size(), -1), pairOfB(b.size(), -1);
+	for (size_t i = 0; i < a.size(); i++)
+		for (size_t j = 0; j < b.size(); j++)
+			if (pairOfB[j] < 0 && a[i].source && a[i].source == b[j].source) {
+				pairOfA[i] = (int)j;
+				pairOfB[j] = (int)i;
+				plan.anyMatch = true;
+				break;
+			}
+	/* the matched ones in Program's (or Preview's) order */
+	std::vector<MergeItem> matched;
+	if (!o.reorderFirst) {
+		for (size_t i = 0; i < a.size(); i++)
+			if (pairOfA[i] >= 0)
+				matched.push_back({(int)i, pairOfA[i]});
+	} else {
+		for (size_t j = 0; j < b.size(); j++)
+			if (pairOfB[j] >= 0)
+				matched.push_back({pairOfB[j], (int)j});
+	}
+	/* elements of one picture only: above the matched one below them in their own picture (-1 = bottom) */
+	auto anchorA = [&](size_t i) {
+		for (int k = (int)i - 1; k >= 0; k--)
+			if (pairOfA[k] >= 0)
+				return k;
+		return -1;
+	};
+	auto anchorB = [&](size_t j) {
+		for (int k = (int)j - 1; k >= 0; k--)
+			if (pairOfB[k] >= 0)
+				return pairOfB[k]; /* as an index of A */
+		return -1;
+	};
+	auto gap = [&](int anchor) {
+		for (size_t i = 0; i < a.size(); i++)
+			if (pairOfA[i] < 0 && anchorA(i) == anchor)
+				plan.items.push_back({(int)i, -1});
+		for (size_t j = 0; j < b.size(); j++)
+			if (pairOfB[j] < 0 && anchorB(j) == anchor)
+				plan.items.push_back({-1, (int)j});
+	};
+	gap(-1);
+	for (const MergeItem &m : matched) {
+		plan.items.push_back(m);
+		gap(m.a);
+	}
+	/* a matched element that grows goes above every leaving element (keeps its place among the rest) */
+	int lastLeaving = -1;
+	for (size_t k = 0; k < plan.items.size(); k++)
+		if (plan.items[k].b < 0)
+			lastLeaving = (int)k;
+	std::vector<MergeItem> lifted, rest;
+	for (size_t k = 0; k < plan.items.size(); k++) {
+		const MergeItem &it = plan.items[k];
+		const bool grows = it.a >= 0 && it.b >= 0 && b[it.b].Area() > a[it.a].Area() * 1.001f;
+		if (grows && (int)k < lastLeaving)
+			lifted.push_back(it);
+		else
+			rest.push_back(it);
+	}
+	if (!lifted.empty()) {
+		int at = 0; /* right after the last leaving element in `rest` */
+		for (size_t k = 0; k < rest.size(); k++)
+			if (rest[k].b < 0)
+				at = (int)k + 1;
+		rest.insert(rest.begin() + at, lifted.begin(), lifted.end());
+		plan.items = std::move(rest);
+	}
+	return plan;
+}
+
+MergeElement MergeItemAt(const MergePlan &plan, size_t i, const std::vector<MergeElement> &a, const std::vector<MergeElement> &b,
+			 const MergeOptions &o, float t)
+{
+	const MergeItem &it = plan.items[i];
+	t = std::clamp(t, 0.0f, 1.0f);
+	constexpr float kMovePart = 0.6f; /* «dissolve after move»: the move, then the dissolve */
+	if (it.a >= 0 && it.b >= 0) {
+		const float m = o.unmatched == MergeUnmatched::After ? std::min(1.0f, t / kMovePart) : t;
+		const float e = MergeEase(o.easing, m);
+		const MergeElement &x = a[it.a], &y = b[it.b];
+		auto mix = [e](float p, float q) { return p + (q - p) * e; };
+		MergeElement r = x;
+		r.cx = mix(x.cx, y.cx);
+		r.cy = mix(x.cy, y.cy);
+		r.sx = mix(x.sx, y.sx);
+		r.sy = mix(x.sy, y.sy);
+		r.rot = mix(x.rot, y.rot);
+		r.cropL = std::max(0.0f, mix(x.cropL, y.cropL));
+		r.cropT = std::max(0.0f, mix(x.cropT, y.cropT));
+		r.cropR = std::max(0.0f, mix(x.cropR, y.cropR));
+		r.cropB = std::max(0.0f, mix(x.cropB, y.cropB));
+		r.opacity = std::clamp(mix(x.opacity, y.opacity), 0.0f, 1.0f);
+		return r;
+	}
+	float in; /* how far the arriving elements are in (the leaving ones: 1 - in) */
+	switch (o.unmatched) {
+	case MergeUnmatched::Cut:
+		in = 1.0f;
+		break;
+	case MergeUnmatched::After:
+		in = std::clamp((t - kMovePart) / (1.0f - kMovePart), 0.0f, 1.0f);
+		break;
+	default:
+		in = t;
+	}
+	MergeElement r = it.a >= 0 ? a[it.a] : b[it.b];
+	r.opacity *= it.a >= 0 ? 1.0f - in : in;
+	return r;
+}
+
 ProgramMix::ProgramMix()
 {
 	Register();
@@ -195,7 +365,11 @@ ProgramMix::~ProgramMix()
 		gs_texture_destroy(stingerTex_);
 	if (effect_)
 		gs_effect_destroy(effect_);
+	for (Content &c : content_)
+		gs_texrender_destroy(c.tr);
+	content_.clear();
 	obs_leave_graphics();
+	ClearMerge();
 	Deactivate(a_);
 	Deactivate(b_);
 	obs_source_release(a_);
@@ -234,6 +408,7 @@ void ProgramMix::SetA(obs_source_t *scene)
 
 void ProgramMix::Cut(obs_source_t *scene)
 {
+	ClearMerge();
 	if (b_) { /* cut during a fade (not used by the switcher, which queues it) */
 		Deactivate(b_);
 		obs_source_release(b_);
@@ -244,6 +419,7 @@ void ProgramMix::Cut(obs_source_t *scene)
 
 void ProgramMix::StartFade(obs_source_t *scene, uint32_t frames, MixTransition kind)
 {
+	ClearMerge();
 	kind_ = kind;
 	if (!a_ || scene == a_ || frames == 0) {
 		Cut(scene);
@@ -267,6 +443,7 @@ bool ProgramMix::Advance()
 	if (t_ < 1.0f - 1e-4f)
 		return false;
 	/* fade done: B becomes A (B is already active; drop the old A) */
+	ClearMerge();
 	obs_source_t *old = a_;
 	a_ = b_;
 	b_ = nullptr;
@@ -278,6 +455,7 @@ bool ProgramMix::Advance()
 
 void ProgramMix::StartManual(obs_source_t *scene, MixTransition kind)
 {
+	ClearMerge();
 	kind_ = kind;
 	if (!a_ || scene == a_)
 		return;
@@ -301,6 +479,7 @@ void ProgramMix::FinishFade()
 {
 	if (!b_)
 		return;
+	ClearMerge();
 	obs_source_t *old = a_;
 	a_ = b_;
 	b_ = nullptr;
@@ -316,6 +495,7 @@ void ProgramMix::CancelFade()
 {
 	if (!b_)
 		return;
+	ClearMerge();
 	Deactivate(b_);
 	obs_source_release(b_);
 	b_ = nullptr;
@@ -327,6 +507,138 @@ void ProgramMix::SetRemaining(uint32_t frames)
 {
 	if (b_)
 		step_ = frames ? (1.0f - t_) / (float)frames : 1.0f;
+}
+
+/* ---- merge ---- */
+
+void ProgramMix::SetMergeElements(std::vector<MergeElement> a, std::vector<MergeElement> b, const MergeOptions &o)
+{
+	ClearMerge();
+	if (!b_ || kind_ != MixTransition::Merge)
+		return;
+	ma_ = std::move(a);
+	mb_ = std::move(b);
+	for (MergeElement &e : ma_)
+		e.source = obs_source_get_ref(e.source);
+	for (MergeElement &e : mb_)
+		e.source = obs_source_get_ref(e.source);
+	mopt_ = o;
+	plan_ = BuildMergePlan(ma_, mb_, mopt_);
+}
+
+void ProgramMix::ClearMerge()
+{
+	for (MergeElement &e : ma_)
+		obs_source_release(e.source);
+	for (MergeElement &e : mb_)
+		obs_source_release(e.source);
+	ma_.clear();
+	mb_.clear();
+	plan_ = MergePlan();
+}
+
+/* the merge frame at t_: every input of the plan drawn once into a canvas texture as in its own scene
+ * (its fit), then every element as a part of that texture on a moved / scaled / turned quad */
+bool ProgramMix::RenderMerge(uint32_t w, uint32_t h)
+{
+	if (!plan_.anyMatch)
+		return false;
+	/* content textures: one per input in the plan; drop those no longer used */
+	std::vector<obs_source_t *> used;
+	auto use = [&](const MergeElement &e) {
+		if (e.source && std::find(used.begin(), used.end(), e.source) == used.end())
+			used.push_back(e.source);
+	};
+	for (const MergeElement &e : ma_)
+		use(e);
+	for (const MergeElement &e : mb_)
+		use(e);
+	for (size_t k = 0; k < content_.size();)
+		if (std::find(used.begin(), used.end(), content_[k].source) == used.end()) {
+			gs_texrender_destroy(content_[k].tr);
+			content_.erase(content_.begin() + (long)k);
+		} else {
+			k++;
+		}
+	std::vector<std::pair<obs_source_t *, gs_texture_t *>> tex;
+	for (obs_source_t *src : used) {
+		auto it = std::find_if(content_.begin(), content_.end(), [src](const Content &c) { return c.source == src; });
+		if (it == content_.end()) {
+			content_.push_back({src, gs_texrender_create(GS_RGBA, GS_ZS_NONE)});
+			it = content_.end() - 1;
+		}
+		int fit = 0;
+		for (const MergeElement &e : ma_)
+			if (e.source == src)
+				fit = e.fit;
+		for (const MergeElement &e : mb_)
+			if (e.source == src)
+				fit = e.fit;
+		if (!it->tr)
+			continue;
+		gs_texrender_reset(it->tr);
+		if (!gs_texrender_begin(it->tr, w, h))
+			continue;
+		vec4 clear;
+		vec4_zero(&clear);
+		gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+		gs_ortho(0.0f, (float)w, 0.0f, (float)h, -100.0f, 100.0f);
+		const float sw = (float)obs_source_get_width(src), sh = (float)obs_source_get_height(src);
+		if (sw > 0.0f && sh > 0.0f) {
+			/* the input in its frame like Switcher's ApplyFitTo: fit (inner), fill (outer, cropped by the
+			 * frame), stretch */
+			float kx = (float)w / sw, ky = (float)h / sh;
+			if (fit == 0)
+				kx = ky = std::min(kx, ky);
+			else if (fit == 1)
+				kx = ky = std::max(kx, ky);
+			gs_blend_state_push();
+			gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+			gs_matrix_push();
+			gs_matrix_translate3f(((float)w - sw * kx) * 0.5f, ((float)h - sh * ky) * 0.5f, 0.0f);
+			gs_matrix_scale3f(kx, ky, 1.0f);
+			obs_source_video_render(src);
+			gs_matrix_pop();
+			gs_blend_state_pop();
+		}
+		gs_texrender_end(it->tr);
+		if (gs_texture_t *t = gs_texrender_get_texture(it->tr))
+			tex.push_back({src, t});
+	}
+	const bool previous = gs_framebuffer_srgb_enabled();
+	gs_enable_framebuffer_srgb(true);
+	gs_blend_state_push();
+	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+	gs_eparam_t *pTex = gs_effect_get_param_by_name(effect_, "tex_a");
+	gs_eparam_t *pAlpha = gs_effect_get_param_by_name(effect_, "fade_val");
+	gs_eparam_t *pRect = gs_effect_get_param_by_name(effect_, "uv_rect");
+	for (size_t i = 0; i < plan_.items.size(); i++) {
+		const MergeElement e = MergeItemAt(plan_, i, ma_, mb_, mopt_, t_);
+		if (e.opacity <= 0.002f || e.w <= 0.0f || e.h <= 0.0f)
+			continue;
+		auto found = std::find_if(tex.begin(), tex.end(), [&e](const auto &p) { return p.first == e.source; });
+		if (found == tex.end())
+			continue;
+		const float cw = e.w - e.cropL - e.cropR, ch = e.h - e.cropT - e.cropB;
+		if (cw <= 0.5f || ch <= 0.5f)
+			continue;
+		vec4 rect;
+		vec4_set(&rect, e.cropL / e.w, e.cropT / e.h, (e.w - e.cropR) / e.w, (e.h - e.cropB) / e.h);
+		gs_effect_set_texture_srgb(pTex, found->second);
+		gs_effect_set_float(pAlpha, e.opacity);
+		gs_effect_set_vec4(pRect, &rect);
+		gs_matrix_push();
+		gs_matrix_translate3f(e.cx, e.cy, 0.0f);
+		gs_matrix_rotaa4f(0.0f, 0.0f, 1.0f, RAD(e.rot));
+		gs_matrix_scale3f(e.sx * cw, e.sy * ch, 1.0f);
+		gs_matrix_translate3f(-0.5f, -0.5f, 0.0f);
+		while (gs_effect_loop(effect_, "Element"))
+			gs_draw_sprite(found->second, 0, 1, 1);
+		gs_matrix_pop();
+	}
+	gs_blend_state_pop();
+	gs_enable_framebuffer_srgb(previous);
+	return true;
 }
 
 /* ---- stinger ---- */
@@ -558,6 +870,8 @@ void ProgramMix::RenderBase()
 		obs_source_video_render(t_ < 0.5f ? (a_ ? a_ : b_) : b_);
 		return;
 	}
+	if (kind_ == MixTransition::Merge && RenderMerge(w, h))
+		return;
 	if (a_)
 		RenderInto(texA_, a_, w, h);
 	RenderInto(texB_, b_, w, h);
@@ -574,7 +888,7 @@ void ProgramMix::RenderBase()
 	gs_effect_set_float(gs_effect_get_param_by_name(effect_, "fade_val"), t_);
 	gs_blend_state_push();
 	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
-	while (gs_effect_loop(effect_, kind_ == MixTransition::Merge ? "Merge" : "Fade"))
+	while (gs_effect_loop(effect_, "Fade")) /* also a MERGE without anything in common (like vMix) */
 		gs_draw_sprite(ta, 0, w, h);
 	gs_blend_state_pop();
 	gs_enable_framebuffer_srgb(previous);

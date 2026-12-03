@@ -7248,4 +7248,110 @@ Add these bindings (a control already bound gets the preset&apos;s function)?</s
         <translation>Шерту — барлық сандары бар «Аналитика».</translation>
     </message>
 </context>
+<context>
+    <name>Transitions</name>
+    <message>
+        <source>Transition settings</source>
+        <translation>Ауысу баптаулары</translation>
+    </message>
+    <message>
+        <source>Like vMix Merge: what is in both Program and Preview (the same input - itself or as a layer) moves and zooms from its place to its new place; the rest fades. Example: a 2-up with A and B → A full screen: A grows out of its box, B and the background fade out; and back. Nothing in common: a FADE.</source>
+        <translation>vMix-тегі Merge сияқты: Бағдарламада да, Превьюде де бар нәрсе (сол кіріс — өзі немесе қабат ретінде) өз орнынан жаңа орнына жылжып, үлкейеді не кішірейеді; қалғаны біртіндеп ауысады. Мысал: A және B бар 2-up → A толық экранға: A өз терезесінен өсіп шығады, B мен фон біртіндеп жоғалады; кері де солай. Ортақ ештеңе болмаса — қарапайым FADE.</translation>
+    </message>
+    <message>
+        <source>Duration</source>
+        <translation>Ұзақтығы</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Сызықтық</translation>
+    </message>
+    <message>
+        <source>Smooth start and end (ease-in-out)</source>
+        <translation>Баяу бастап, баяу аяқтау (ease-in-out)</translation>
+    </message>
+    <message>
+        <source>Soft landing (ease-out)</source>
+        <translation>Жұмсақ тоқтау (ease-out)</translation>
+    </message>
+    <message>
+        <source>Overshoot (goes a little past and settles)</source>
+        <translation>Асыра (сәл асып, орнына қонады)</translation>
+    </message>
+    <message>
+        <source>Easing</source>
+        <translation>Қозғалыс қисығы</translation>
+    </message>
+    <message>
+        <source>Fade with the move</source>
+        <translation>Қозғалыспен бірге біртіндеп</translation>
+    </message>
+    <message>
+        <source>Cut at the start</source>
+        <translation>Басында бірден</translation>
+    </message>
+    <message>
+        <source>Dissolve after the move</source>
+        <translation>Қозғалыстан кейін біртіндеп</translation>
+    </message>
+    <message>
+        <source>Not in both pictures</source>
+        <translation>Екі суретте де жоқ нәрсе</translation>
+    </message>
+    <message>
+        <source>Reorder layers first (Preview's z-order from the start)</source>
+        <translation>Алдымен қабаттарды ауыстыру (басынан Превью реті)</translation>
+    </message>
+    <message>
+        <source>Off: the elements keep Program's order until the end; the one that grows is drawn on top during the move either way</source>
+        <translation>Өшірулі: элементтер соңына дейін Бағдарлама ретін сақтайды; өсіп жатқан элемент қозғалыс кезінде әрқашан үстінде салынады</translation>
+    </message>
+    <message>
+        <source>The T-bar moves a MERGE (else a FADE)</source>
+        <translation>T-бар MERGE жасайды (әйтпесе FADE)</translation>
+    </message>
+    <message>
+        <source>Hot keys, MIDI, OSC: «merge 800 overshoot cut reorder» - the words given override these settings for that binding.</source>
+        <translation>Жылдам пернелер, MIDI, OSC: «merge 800 overshoot cut reorder» — берілген сөздер осы байланыс үшін бұл баптауларды ауыстырады.</translation>
+    </message>
+    <message>
+        <source>MERGE: Preview to air; what is in both pictures moves and zooms to its new place, the rest fades (like vMix Merge). Right click or ⚙: settings.</source>
+        <translation>MERGE: Превью эфирге; екі суретте де бар нәрсе жаңа орнына жылжып, масштабталады, қалғаны біртіндеп ауысады (vMix-тегі Merge сияқты). Оң шерту немесе ⚙ — баптаулар.</translation>
+    </message>
+    <message>
+        <source>Transition settings: MERGE (easing, the rest, z-order), stingers (files, cut points, sound)</source>
+        <translation>Ауысу баптаулары: MERGE (қисық, қалғаны, қабат реті), стингерлер (файлдар, кесу нүктелері, дыбыс)</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>[ms] [linear|inout|out|overshoot] [fade|cut|after] [keep|reorder]</source>
+        <translation>[мс] [linear|inout|out|overshoot] [fade|cut|after] [keep|reorder]</translation>
+    </message>
+    <message>
+        <source>MERGE: Preview to air; what is in both pictures moves to its new place, the rest fades (no number: the length next to the button; easing, what the rest does and the z-order: from the MERGE settings unless given)</source>
+        <translation>MERGE: Превью эфирге; екі суретте де бар нәрсе жаңа орнына жылжиды, қалғаны біртіндеп ауысады (сансыз — ұзақтық түйменің жанынан; қисық, қалғанының әрекеті және қабат реті — берілмесе, MERGE баптауларынан)</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; [ms] [linear|inout|out|overshoot] [fade|cut|after] [keep|reorder]</source>
+        <translation>&lt;кіріс&gt; [мс] [linear|inout|out|overshoot] [fade|cut|after] [keep|reorder]</translation>
+    </message>
+    <message>
+        <source>Input to air with the MERGE transition</source>
+        <translation>Кіріс эфирге MERGE ауысуымен</translation>
+    </message>
+    <message>
+        <source>easing</source>
+        <translation>қисық</translation>
+    </message>
+    <message>
+        <source>the rest (not in both)</source>
+        <translation>қалғаны (екеуінде де жоқ)</translation>
+    </message>
+    <message>
+        <source>z-order</source>
+        <translation>қабат реті</translation>
+    </message>
+</context>
 </TS>

@@ -16,6 +16,8 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace myobs {
 
@@ -23,10 +25,57 @@ struct StingerClip;
 
 constexpr int kOverlayChannels = 4;
 enum class OverlayTransition { Cut = 0, Fade = 1, Slide = 2 };
-// Program transitions between A and B: Fade = crossfade; Merge = crossfade with a zoom / move morph
-// (vMix «Merge»-like: the outgoing picture pushes in and slides away while the incoming one settles
-// from a zoom, bright parts of the incoming picture come through first).
+// Program transitions between A and B: Fade = crossfade; Merge = vMix «Merge»: the elements that are
+// in both pictures (the same input, as the input itself or as a layer) move / zoom / crop / turn from
+// where they are on Program to where they are on Preview; the rest crossfades. Nothing in common: a FADE.
 enum class MixTransition { Fade = 0, Merge = 1 };
+
+// MERGE settings (transition settings ⚙, or per command / hot key / MIDI binding).
+enum class MergeEasing { Linear = 0, EaseInOut = 1, EaseOut = 2, Overshoot = 3 };
+// what the elements in only one picture do: crossfade over the whole merge, cut at its start (the old
+// ones gone, the new ones there), or dissolve after the move (the move takes the first 60 %)
+enum class MergeUnmatched { Fade = 0, Cut = 1, After = 2 };
+struct MergeOptions {
+	MergeEasing easing = MergeEasing::EaseInOut;
+	MergeUnmatched unmatched = MergeUnmatched::Fade;
+	bool reorderFirst = false; // the matched elements take the Preview's z-order at once (else Program's)
+};
+const char *MergeEasingName(MergeEasing e);         // "linear" | "inout" | "out" | "overshoot"
+const char *MergeUnmatchedName(MergeUnmatched u);   // "fade" | "cut" | "after"
+bool MergeEasingFromName(const std::string &n, MergeEasing &out);
+bool MergeUnmatchedFromName(const std::string &n, MergeUnmatched &out);
+float MergeEase(MergeEasing e, float t); // t 0..1 -> eased (overshoot goes past 1 and back)
+
+// One visible element of an input's picture: an input drawn as in its own scene (its fit), placed in the
+// canvas. Geometry in canvas pixels: the centre of its visible (cropped) part, scale, rotation (degrees,
+// clockwise) around that centre, crop of its content (content = w x h, the canvas), opacity.
+struct MergeElement {
+	obs_source_t *source = nullptr; // the input itself: identity and content (not referenced here)
+	int fit = 0;                    // 0 fit, 1 fill, 2 stretch (Switcher::kFitKey)
+	float w = 0.0f, h = 0.0f;       // content size (the canvas)
+	float cx = 0.0f, cy = 0.0f;
+	float sx = 1.0f, sy = 1.0f;
+	float rot = 0.0f;
+	float cropL = 0.0f, cropT = 0.0f, cropR = 0.0f, cropB = 0.0f;
+	float opacity = 1.0f;
+	float Area() const; // visible area in canvas px
+};
+// The merge plan (CPU, testable): which element of A matches which of B (the same input; the n-th
+// occurrence with the n-th), and the drawing order. a / b = index in the lists, -1 = only in the other.
+struct MergeItem {
+	int a = -1, b = -1;
+};
+struct MergePlan {
+	std::vector<MergeItem> items; // bottom first
+	bool anyMatch = false;
+};
+// Order: the matched elements in Program's order (Preview's with reorderFirst); an element only in one
+// picture lies right above the matched one below it there (leaving ones under arriving ones); a matched
+// element that grows is lifted above every leaving element (it is drawn on top during the move).
+MergePlan BuildMergePlan(const std::vector<MergeElement> &a, const std::vector<MergeElement> &b, const MergeOptions &o);
+// Where every item is at level t (0..1): geometry and opacity (opacity 0 = not drawn).
+MergeElement MergeItemAt(const MergePlan &plan, size_t i, const std::vector<MergeElement> &a, const std::vector<MergeElement> &b,
+			 const MergeOptions &o, float t);
 
 class ProgramMix {
 public:
@@ -38,6 +87,10 @@ public:
 	void StartFade(obs_source_t *scene, uint32_t frames, MixTransition kind = MixTransition::Fade);
 	bool Advance(); // once per frame; true when a running fade has just finished (B is now A)
 	bool Fading() const { return b_ != nullptr; }
+	// MERGE: the elements of both pictures, right after StartFade / StartManual with Merge (sources are
+	// referenced while the merge runs). Without a match the merge draws as a FADE.
+	void SetMergeElements(std::vector<MergeElement> a, std::vector<MergeElement> b, const MergeOptions &o);
+	bool MergeMatched() const { return b_ && kind_ == MixTransition::Merge && plan_.anyMatch; }
 	// Manual transition (T-bar): B comes in and stays at the level set (0..1) until FinishFade (B becomes
 	// A) or CancelFade (B goes away, A stays). SetRemaining: a manual one finishes by itself over N frames.
 	void StartManual(obs_source_t *scene, MixTransition kind = MixTransition::Fade);
@@ -84,6 +137,8 @@ private:
 	bool EnsureGraphics();
 
 	void SetA(obs_source_t *scene);
+	void ClearMerge();
+	bool RenderMerge(uint32_t w, uint32_t h);
 	void Activate(obs_source_t *scene);
 	void Deactivate(obs_source_t *scene);
 
@@ -104,6 +159,15 @@ private:
 	gs_texrender_t *texA_ = nullptr;
 	gs_texrender_t *texB_ = nullptr;
 	gs_effect_t *effect_ = nullptr;
+	/* merge */
+	std::vector<MergeElement> ma_, mb_; // sources referenced
+	MergeOptions mopt_;
+	MergePlan plan_;
+	struct Content {
+		obs_source_t *source;
+		gs_texrender_t *tr;
+	};
+	std::vector<Content> content_; // a texture per input drawn by the merge (graphics thread)
 };
 
 } // namespace myobs

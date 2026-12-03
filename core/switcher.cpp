@@ -780,6 +780,116 @@ void Switcher::Merge(uint32_t ms)
 	PushOnAirLocked({Request::Kind::Merge, -1, ms});
 }
 
+void Switcher::Merge(uint32_t ms, const MergeOptions &own)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	PushOnAirLocked({Request::Kind::Merge, -1, ms, true, own});
+}
+
+void Switcher::SetMergeOptions(const MergeOptions &o)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	mergeDefaults_ = o;
+}
+
+MergeOptions Switcher::MergeDefaults() const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return mergeDefaults_;
+}
+
+std::vector<MergeElement> Switcher::MergeElements(int index) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return MergeElementsLocked(index);
+}
+
+namespace {
+/* where an input's scene lies in the canvas: p (scene px) -> t + R(rot) S (p - c0); crop and opacity of
+ * the layer item that holds it */
+struct MergeFrame {
+	float tx, ty, sx, sy, rot, c0x, c0y, cl, ct, cr, cb, op;
+	void Map(float px, float py, float &ox, float &oy) const
+	{
+		const float dx = (px - c0x) * sx, dy = (py - c0y) * sy;
+		const float r = rot * 3.14159265358979f / 180.0f;
+		ox = tx + dx * std::cos(r) - dy * std::sin(r);
+		oy = ty + dx * std::sin(r) + dy * std::cos(r);
+	}
+};
+
+int FitOf(obs_source_t *source)
+{
+	obs_data_t *s = obs_source_get_settings(source);
+	const std::string fit = s ? obs_data_get_string(s, Switcher::kFitKey) : "";
+	obs_data_release(s);
+	return fit == "fill" ? 1 : fit == "stretch" ? 2 : 0;
+}
+} // namespace
+
+/* mutex held: the input itself, then its visible layers in z-order (a layer's own layers right after it,
+ * their transforms composed with the layer's; a crop of the outer layer is not applied to them) */
+std::vector<MergeElement> Switcher::MergeElementsLocked(int index) const
+{
+	std::vector<MergeElement> out;
+	obs_video_info ovi = {};
+	if (!obs_get_video_info(&ovi) || !ovi.base_width || !ovi.base_height)
+		return out;
+	const float W = (float)ovi.base_width, H = (float)ovi.base_height;
+	std::function<void(int, const MergeFrame &, int)> walk = [&](int i, const MergeFrame &f, int depth) {
+		if (i < 0 || i >= (int)sources_.size() || depth > 8)
+			return;
+		MergeElement e;
+		e.source = sources_[i];
+		e.fit = FitOf(sources_[i]);
+		e.w = W;
+		e.h = H;
+		e.cx = f.tx;
+		e.cy = f.ty;
+		e.sx = f.sx;
+		e.sy = f.sy;
+		e.rot = f.rot;
+		e.cropL = f.cl;
+		e.cropT = f.ct;
+		e.cropR = f.cr;
+		e.cropB = f.cb;
+		e.opacity = f.op;
+		out.push_back(e);
+		if (i >= (int)layers_.size())
+			return;
+		for (const LayerSlot &s : layers_[i]) { /* slot order = z-order (ReorderLayersLocked) */
+			if (!s.spec.input || !s.src)
+				continue;
+			const float alpha = LayerSourceAlpha(s.src);
+			if (alpha <= 0.002f)
+				continue;
+			const LayerSpec &p = s.spec;
+			MergeFrame g;
+			f.Map(p.x < 0 ? W / 2.0f : p.x, p.y < 0 ? H / 2.0f : p.y, g.tx, g.ty);
+			g.sx = f.sx * p.scaleX;
+			g.sy = f.sy * p.scaleY;
+			g.rot = f.rot + p.rotation;
+			g.cl = (float)std::max(0, p.cropL);
+			g.ct = (float)std::max(0, p.cropT);
+			g.cr = (float)std::max(0, p.cropR);
+			g.cb = (float)std::max(0, p.cropB);
+			g.c0x = g.cl + (W - g.cl - g.cr) / 2.0f;
+			g.c0y = g.ct + (H - g.ct - g.cb) / 2.0f;
+			g.op = f.op * alpha;
+			walk(IndexOf(p.input), g, depth + 1);
+		}
+	};
+	const MergeFrame top = {W / 2.0f, H / 2.0f, 1.0f, 1.0f, 0.0f, W / 2.0f, H / 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+	walk(index, top, 0);
+	return out;
+}
+
+/* engine thread, mutex held: the merge plan of Program `from` -> `to` */
+void Switcher::StartMergeLocked(int from, int to, const MergeOptions &o)
+{
+	mix_->SetMergeElements(MergeElementsLocked(from), MergeElementsLocked(to), o);
+}
+
 void Switcher::SetTBar(float pos)
 {
 	tbarWant_ = pos < 0.0f ? 0.0f : pos > 1.0f ? 1.0f : pos;
@@ -819,7 +929,10 @@ void Switcher::TBarMove(float pos)
 		const int target = preview_;
 		if (target < 0 || target >= (int)scenes_.size() || program_ < 0 || target == program_)
 			return;
-		mix_->StartManual(obs_scene_get_source(scenes_[target]), MixTransition::Fade);
+		const MixTransition kind = TBarTransition();
+		mix_->StartManual(obs_scene_get_source(scenes_[target]), kind);
+		if (kind == MixTransition::Merge)
+			StartMergeLocked(program_, target, mergeDefaults_);
 		manual_ = true;
 		transitioning_ = true;
 		fadeTarget_ = target;
@@ -1091,6 +1204,8 @@ void Switcher::Tick()
 			Emit(Event::Kind::Cut);
 		} else {
 			mix_->StartFade(scene, frames, r.kind == Request::Kind::Merge ? MixTransition::Merge : MixTransition::Fade);
+			if (r.kind == Request::Kind::Merge)
+				StartMergeLocked(program_, target, r.ownMerge ? r.merge : mergeDefaults_);
 			fadeTarget_ = target;
 			transitioning_ = true;
 			/* AFV sound crossfades with the picture */

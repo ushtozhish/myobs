@@ -7258,4 +7258,110 @@ Add these bindings (a control already bound gets the preset&apos;s function)?</s
         <translation>Щелчок — «Аналитика» со всеми цифрами.</translation>
     </message>
 </context>
+<context>
+    <name>Transitions</name>
+    <message>
+        <source>Transition settings</source>
+        <translation>Настройки переходов</translation>
+    </message>
+    <message>
+        <source>Like vMix Merge: what is in both Program and Preview (the same input - itself or as a layer) moves and zooms from its place to its new place; the rest fades. Example: a 2-up with A and B → A full screen: A grows out of its box, B and the background fade out; and back. Nothing in common: a FADE.</source>
+        <translation>Как Merge в vMix: то, что есть и в Программе, и в Превью (тот же вход — сам или слоем), едет и масштабируется со своего места на новое; остальное растворяется. Пример: 2-up с A и B → A на весь экран: A вырастает из своего окна, B и фон уходят наплывом; и обратно. Общего нет — обычный FADE.</translation>
+    </message>
+    <message>
+        <source>Duration</source>
+        <translation>Длительность</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Линейно</translation>
+    </message>
+    <message>
+        <source>Smooth start and end (ease-in-out)</source>
+        <translation>Плавный старт и финиш (ease-in-out)</translation>
+    </message>
+    <message>
+        <source>Soft landing (ease-out)</source>
+        <translation>Мягкая посадка (ease-out)</translation>
+    </message>
+    <message>
+        <source>Overshoot (goes a little past and settles)</source>
+        <translation>С перелётом (чуть проскакивает и встаёт на место)</translation>
+    </message>
+    <message>
+        <source>Easing</source>
+        <translation>Кривая движения</translation>
+    </message>
+    <message>
+        <source>Fade with the move</source>
+        <translation>Наплыв вместе с движением</translation>
+    </message>
+    <message>
+        <source>Cut at the start</source>
+        <translation>Резко в начале</translation>
+    </message>
+    <message>
+        <source>Dissolve after the move</source>
+        <translation>Наплыв после движения</translation>
+    </message>
+    <message>
+        <source>Not in both pictures</source>
+        <translation>Чего нет в обеих картинках</translation>
+    </message>
+    <message>
+        <source>Reorder layers first (Preview's z-order from the start)</source>
+        <translation>Сначала переставить слои (порядок Превью с самого начала)</translation>
+    </message>
+    <message>
+        <source>Off: the elements keep Program's order until the end; the one that grows is drawn on top during the move either way</source>
+        <translation>Выключено: элементы держат порядок Программы до конца; растущий элемент в любом случае рисуется сверху во время движения</translation>
+    </message>
+    <message>
+        <source>The T-bar moves a MERGE (else a FADE)</source>
+        <translation>Т-бар делает MERGE (иначе FADE)</translation>
+    </message>
+    <message>
+        <source>Hot keys, MIDI, OSC: «merge 800 overshoot cut reorder» - the words given override these settings for that binding.</source>
+        <translation>Горячие клавиши, MIDI, OSC: «merge 800 overshoot cut reorder» — указанные слова заменяют эти настройки для этой привязки.</translation>
+    </message>
+    <message>
+        <source>MERGE: Preview to air; what is in both pictures moves and zooms to its new place, the rest fades (like vMix Merge). Right click or ⚙: settings.</source>
+        <translation>MERGE: Превью в эфир; то, что есть в обеих картинках, едет и масштабируется на новое место, остальное растворяется (как Merge в vMix). Правый клик или ⚙ — настройки.</translation>
+    </message>
+    <message>
+        <source>Transition settings: MERGE (easing, the rest, z-order), stingers (files, cut points, sound)</source>
+        <translation>Настройки переходов: MERGE (кривая, остальное, порядок слоёв), стингеры (файлы, точки реза, звук)</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>[ms] [linear|inout|out|overshoot] [fade|cut|after] [keep|reorder]</source>
+        <translation>[мс] [linear|inout|out|overshoot] [fade|cut|after] [keep|reorder]</translation>
+    </message>
+    <message>
+        <source>MERGE: Preview to air; what is in both pictures moves to its new place, the rest fades (no number: the length next to the button; easing, what the rest does and the z-order: from the MERGE settings unless given)</source>
+        <translation>MERGE: Превью в эфир; то, что есть в обеих картинках, едет на новое место, остальное растворяется (без числа — длительность рядом с кнопкой; кривая, поведение остального и порядок слоёв — из настроек MERGE, если не указаны)</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; [ms] [linear|inout|out|overshoot] [fade|cut|after] [keep|reorder]</source>
+        <translation>&lt;вход&gt; [мс] [linear|inout|out|overshoot] [fade|cut|after] [keep|reorder]</translation>
+    </message>
+    <message>
+        <source>Input to air with the MERGE transition</source>
+        <translation>Вход в эфир переходом MERGE</translation>
+    </message>
+    <message>
+        <source>easing</source>
+        <translation>кривая</translation>
+    </message>
+    <message>
+        <source>the rest (not in both)</source>
+        <translation>остальное (чего нет в обеих)</translation>
+    </message>
+    <message>
+        <source>z-order</source>
+        <translation>порядок слоёв</translation>
+    </message>
+</context>
 </TS>

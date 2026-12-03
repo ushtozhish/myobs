@@ -4,7 +4,8 @@
 // source (ProgramMix, our own CUT / FADE). UI calls (Cut, Fade, SetPreview) only enqueue requests; they are executed in the engine's
 // tick, before the frame is rendered, one request per frame. A click during a running fade is kept in
 // the queue and executed when the fade ends - never lost, never mixed into the running transition.
-// Merge is a FADE with a zoom / move morph (program.hpp). A stinger (stinger.hpp) plays its frames
+// Merge (vMix «Merge», program.hpp): the elements in both pictures move to their new places, the rest
+// crossfades; nothing in common = FADE. A stinger (stinger.hpp) plays its frames
 // over the program, one per tick; the CUT under it happens on the tick of its cut point.
 #pragma once
 
@@ -153,7 +154,16 @@ public:
 	void SetPreview(int index);
 	void Cut();
 	void Fade(uint32_t ms = 500);
-	void Merge(uint32_t ms = 1000);
+	void Merge(uint32_t ms = 1000);                         // with the MERGE settings (SetMergeOptions)
+	void Merge(uint32_t ms, const MergeOptions &own);       // with its own (command / hot key / MIDI)
+	void SetMergeOptions(const MergeOptions &o);
+	MergeOptions MergeDefaults() const;
+	// The visible elements of an input's picture for MERGE: the input itself, then its visible layers
+	// (layers of layers flattened, transforms composed), bottom first. Any thread.
+	std::vector<MergeElement> MergeElements(int index) const;
+	// T-bar: which transition the bar moves (FADE, or MERGE with the MERGE settings)
+	void SetTBarTransition(MixTransition k) { tbarKind_ = (int)k; }
+	MixTransition TBarTransition() const { return (MixTransition)tbarKind_.load(); }
 	void Stinger(int slot); // slot 0..kStingerSlots-1; a slot without a clip does a CUT
 	// T-bar: a manual FADE by a fader (like vMix). pos 0..1 = where the bar is (any thread). Moving the bar
 	// away from the end it rests at starts a FADE of Preview at that level; at the other end the transition
@@ -190,6 +200,8 @@ private:
 		enum class Kind { Preview, Cut, Fade, Merge, Stinger } kind;
 		int index;
 		uint32_t ms;
+		bool ownMerge = false; // Merge: `merge` given by the caller, else the MERGE settings
+		MergeOptions merge{};
 	};
 	struct OverlayRequest {
 		enum class Kind { Show, Hide, Toggle, SetInput } kind;
@@ -257,6 +269,10 @@ private:
 	void FireTriggers(int oldProgram, int newProgram);
 	void RunAction(const TriggerAction &a, obs_source_t *self);
 	int IndexOf(obs_source_t *s) const;
+	std::vector<MergeElement> MergeElementsLocked(int index) const;
+	void StartMergeLocked(int from, int to, const MergeOptions &o); // after StartFade / StartManual (Merge)
+	MergeOptions mergeDefaults_;
+	std::atomic<int> tbarKind_{0};
 	struct LayerSlot {
 		LayerSpec spec;
 		obs_source_t *src = nullptr;      // our layer source (referenced)

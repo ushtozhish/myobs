@@ -208,18 +208,38 @@ inline void RegisterCommands(const Context &c)
 		sw->Fade((uint32_t)std::clamp(ms, 1, 60000));
 		return true;
 	});
-	/* merge [ms]: without a number the length set next to the MERGE button */
-	bus.Register("merge", [sw](const CommandArgs &a) {
-		sw->Merge((uint32_t)std::clamp(myobs::ArgInt(a, 0, transui::MergeMs()), 1, 60000));
+	/* merge [ms] [linear|inout|out|overshoot] [fade|cut|after] [keep|reorder]: without a number the length
+	 * set next to the MERGE button; the words in any order, what is not given comes from the MERGE settings */
+	auto merge = [sw](const CommandArgs &a, size_t from) {
+		int ms = transui::MergeMs();
+		myobs::MergeOptions o = sw->MergeDefaults();
+		bool own = false;
+		for (size_t k = from; k < a.size(); k++) {
+			const std::string w = QString::fromStdString(a[k].text).trimmed().toLower().toStdString();
+			if (myobs::ArgInt(a, k, -1) > 0)
+				ms = myobs::ArgInt(a, k, ms);
+			else if (myobs::MergeEasingFromName(w, o.easing) || myobs::MergeUnmatchedFromName(w, o.unmatched))
+				own = true;
+			else if (w == "reorder" || w == "keep") {
+				o.reorderFirst = w == "reorder";
+				own = true;
+			} else if (!w.empty())
+				return false;
+		}
+		ms = std::clamp(ms, 1, 60000);
+		if (own)
+			sw->Merge((uint32_t)ms, o);
+		else
+			sw->Merge((uint32_t)ms);
 		return true;
-	});
-	bus.Register("program/merge", [sw](const CommandArgs &a) {
+	};
+	bus.Register("merge", [merge](const CommandArgs &a) { return merge(a, 0); });
+	bus.Register("program/merge", [sw, merge](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		if (i < 0)
 			return false;
 		sw->SetPreview(i);
-		sw->Merge((uint32_t)std::clamp(myobs::ArgInt(a, 1, transui::MergeMs()), 1, 60000));
-		return true;
+		return merge(a, 1);
 	});
 	/* stinger <1|2> [input]: preview (or the input) to air under the stinger; no file = CUT */
 	bus.Register("stinger", [sw](const CommandArgs &a) {

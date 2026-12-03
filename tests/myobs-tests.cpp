@@ -3934,6 +3934,7 @@ int main()
 		TestBrowserInteract();
 		TestColorGpu();
 		TestLayers();
+		TestMergeLayers();
 		TestTitles();
 		TestTimers();
 		midie::Run();

@@ -115,9 +115,20 @@ Each input is in one tab or in none.
 ## Switching
 
 - **CUT** — Preview to air at once. **FADE** — a dissolve, the duration in the field next to it (ms).
-- **MERGE** — a dissolve with motion: the outgoing picture zooms and moves away, the new one comes out
-  of the zoom, the bright parts of the new picture show first (like Merge in vMix). The duration is in
-  the field next to the button. Runs frame by frame, like FADE.
+- **MERGE** — like Merge in vMix: a smart transition that animates what Program and Preview have in
+  common. An element matches when the same input is in both pictures — as the input itself or as a
+  layer. Matching elements move, zoom, crop, turn and change opacity from where they are on Program to
+  where they are on Preview; everything else crossfades. Example: Program = a 2-up (input A in the left
+  box, B in the right), Preview = A full screen → MERGE: A grows out of its box to the full frame while B
+  and the background fade out; MERGE again back to the 2-up → A zooms back into its box and B fades in.
+  Nothing in common → MERGE is a FADE. The element that grows is drawn on top during the move; overlays
+  stay over it; Automix sound follows like FADE. Rendered on the GPU frame by frame on the switch tick;
+  the last frame is exactly the Preview input. The duration is in the field next to the button;
+  **⚙ / right click on MERGE** — the settings: easing (linear, ease-in-out, ease-out, overshoot), what
+  the elements that are not in both pictures do (fade with the move / cut at the start / dissolve after
+  the move), «reorder layers first» (Preview's z-order from the start), and «the T-bar moves a MERGE».
+  Hot keys, MIDI, OSC and triggers use the command `merge [ms] [easing] [rest] [keep|reorder]`, e.g.
+  `merge 800 overshoot cut` — the words given override the settings for that binding.
 - **Manual transition (T-bar)** — there is no slider in the window: a MIDI fader (see «MIDI
   controllers») or the command `tbar <0–100>` (hot keys, OSC) moves it — a FADE at your speed; back to
   where it was — the transition is cancelled.
@@ -404,8 +415,8 @@ name in quotes. Buttons, hotkeys, triggers and OSC call the same commands.
 | `preview` | `<input>` | Input to Preview |
 | `program` | `<input>` | Input straight to air (CUT) |
 | `program/fade` | `<input> [ms]` | Input to air with a FADE transition |
-| `merge` | `[ms]` | MERGE (no number — the duration from the window) |
-| `program/merge` | `<input> [ms]` | Input to air with a MERGE transition |
+| `merge` | `[ms] [linear\|inout\|out\|overshoot] [fade\|cut\|after] [keep\|reorder]` | MERGE (no number — the duration from the window; the words override the MERGE settings) |
+| `program/merge` | `<input> [ms] [easing] [rest] [order]` | Input to air with a MERGE transition |
 | `stinger` | `<1\|2> [input]` | Preview (or the input) to air with stinger 1 or 2 |
 | `browser/refresh` | `<input>` | Browser: load the page again |
 | `browser/interact` | `<input>` | Browser: open the «Interact» window of its page |

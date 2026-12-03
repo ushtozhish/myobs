@@ -720,6 +720,7 @@ public:
 		bar->addWidget(transBar_);
 		bar->addSpacing(18);
 		takeui::LoadDefault(sw_); /* «Переход по умолчанию» of the project */
+		transui::LoadMergeSettings(sw_); /* MERGE: easing, the rest, z-order, T-bar */
 		takeBar_ = new takeui::DefaultBar(sw_, this);
 		bar->addWidget(takeBar_);
 		bar->addSpacing(18);
@@ -947,6 +948,7 @@ public:
 		screens_->Restore();
 		overlaysui::LoadSettings(sw_); /* channel transitions and contents (nothing comes on air) */
 		takeui::LoadDefault(sw_);
+		transui::LoadMergeSettings(sw_);
 		/* trigger «Экран: показать» comes from the engine thread */
 		sw_->SetScreenHandler([this](const std::string &screen, int index) {
 			const QString id = QString::fromStdString(screen);
