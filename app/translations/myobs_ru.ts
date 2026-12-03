@@ -5132,6 +5132,10 @@ Cut point %3 ms, sound %4</source>
         <translation>Титр · Анна</translation>
     </message>
     <message>
+        <source>Title · chat</source>
+        <translation>Титр · чат</translation>
+    </message>
+    <message>
         <source>Countdown · start</source>
         <translation>Отсчёт · начало</translation>
     </message>

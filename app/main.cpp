@@ -596,22 +596,24 @@ public:
 					multiview_->Engine()->SetHover(shown[2]);
 				w->ControlBar()->Bar()->MoveTo(0.45f);
 			}
+			/* the window's shot and the bar back at its rest in this same step (separate timers could run in the
+			 * other order on a slow machine and leave a manual transition at 45 % that held the whole show) */
+			QTimer::singleShot(1000, this, [this, dir]() {
+				if (mvui::Window *w = multiview_->WindowWidget()) {
+					QApplication::processEvents();
+					demo::Shot(w, {{w->Display(), mvui::Source()}}, false, nullptr).save(dir + "/15_multiview_window.png");
+					blog(LOG_INFO, "demo screenshot 15_multiview_window.png");
+					w->ControlBar()->Bar()->MoveTo(0.0f); /* back to its rest: the manual transition is cancelled */
+					multiview_->Engine()->SetHover(myobs::Multiview::kNone);
+					w->close();
+				} else {
+					blog(LOG_WARNING, "demo screenshot 15_multiview_window.png: no multiview window");
+				}
+				switcher_->SetTBar(switcher_->TBarRest()); /* whatever happened to the window: no manual transition left */
+			});
 			blog(LOG_INFO, "demo screenshot 14_screen_multiview.png");
 		});
-		QTimer::singleShot(18600, this, [this, dir]() {
-			if (mvui::Window *w = multiview_->WindowWidget()) {
-				QApplication::processEvents();
-				demo::Shot(w, {{w->Display(), mvui::Source()}}, false, nullptr).save(dir + "/15_multiview_window.png");
-				w->ControlBar()->Bar()->MoveTo(0.0f); /* back to its rest: the manual transition is cancelled */
-				multiview_->Engine()->SetHover(myobs::Multiview::kNone);
-				w->close();
-			} else {
-				blog(LOG_WARNING, "demo: the multiview window is not there for 15_multiview_window.png");
-			}
-			/* whatever happened to the window: the bar at its rest, no manual transition left for the show after */
-			switcher_->SetTBar(switcher_->TBarRest());
-			ShowAnalytics();
-		});
+		QTimer::singleShot(18600, this, [this]() { ShowAnalytics(); });
 		QTimer::singleShot(21200, this, [this, dir]() {
 			if (analytics_) {
 				analytics_->Update();
@@ -1070,6 +1072,7 @@ public:
 				const bool twoUp = switcher_->SetLayer(host, 0, l) && switcher_->SetLayer(host, 1, r);
 				blog(twoUp ? LOG_INFO : LOG_WARNING, "demo check %s: merge: Camera 3 is a 2-up of Camera 1 and Camera 2",
 				     twoUp ? "OK" : "FAIL");
+				switcher_->SetTBar(switcher_->TBarRest()); /* no manual transition holds the switching below */
 				switcher_->SetPreview(host);
 				switcher_->Cut();
 				auto big = [this, dir](const QString &name) {
@@ -1599,6 +1602,12 @@ public:
 						for (int i = 0; i < switcher_->InputCount() && title < 0; i++)
 							if (myobs::IsTitle(switcher_->InputSource(i)))
 								title = i;
+						if (title < 0) { /* the titles part of the show did not run: a title of its own */
+							OBSDataAutoRelease ts = obs_data_create();
+							myobs::ApplyTitleTemplate(ts, "lower_modern");
+							inputs_->AddDemoInput("title", TR("Demo", "Title · chat"), myobs::kTitleSourceId, ts, false);
+							title = switcher_->InputCount() - 1;
+						}
 						blog(LOG_INFO, "demo zoom: title input %d, %d chat line(s), program %d", title,
 						     (int)z::Client::Get().Chat().size(), switcher_->Program());
 						check(title >= 0 && myobs::Commands().Run("zoom/chat", {title + 1}), "zoom: the chat message goes into a title");
