@@ -23,6 +23,8 @@
 - An audio file keeps playing when the multiview opens (tested on and off air).
 - Checked on every build: the main window at 1920×1080 and 1920×1200 at 100 / 125 % and 4K at 150 %, every
   text fits; a crash or hang of a test prints where it happened.
+- Triggers: the command of an action is never cut (the text wraps), the function list shows whole names; the
+  screens strip, the multiview TAKE button and the call link read better; translations completed.
 
 ### What's new in 0.10
 
