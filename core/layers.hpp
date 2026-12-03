@@ -38,7 +38,23 @@ struct LayerSpec {
 	bool sound = true;             // its sound goes with the host input
 	enum class Transition { Cut = 0, Fade = 1 } transition = Transition::Fade;
 	uint32_t ms = 300;             // fade length
+	bool flipH = false, flipV = false; // mirror (the base picture only, Switcher::SetBase)
+	// the base picture: no move, scale, turn, crop or mirror (opacity apart)
+	bool IsIdentityTransform() const
+	{
+		return x < 0 && y < 0 && scaleX == 1.0f && scaleY == 1.0f && rotation == 0.0f && !cropL && !cropT && !cropR && !cropB &&
+		       !flipH && !flipV;
+	}
 };
+
+// The base picture of an input (the input itself, under its layers) can be transformed like a layer:
+// position, scale, rotation, crop (canvas px of the picture as fitted by «Картинка в кадре»: fit / fill /
+// stretch first, the transform on top), opacity and mirror H / V. Its opacity is a filter of ours on the
+// input source («myobs_base_opacity»), added only while < 100 %.
+constexpr const char *kBaseOpacityFilterId = "myobs_base_opacity";
+void RegisterBaseOpacityFilter();
+obs_source_t *CreateBaseOpacityFilter();
+void BaseOpacitySet(obs_source_t *filter, float opacity);
 
 void RegisterLayerSource(); // once, after obs_startup (Switcher does it)
 

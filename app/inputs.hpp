@@ -2637,8 +2637,8 @@ private:
 			o["volume"] = (double)obs_source_get_volume(in.source);
 			o["routes"] = (int)in.routes;
 			o["triggers"] = triggersui::ToJson(sw_->Triggers(i), refs);
-			if (sw_->LayerCount(i))
-				o["layers"] = layersui::ToJson(sw_, i);
+			if (const QJsonArray layers = layersui::ToJson(sw_, i); !layers.isEmpty()) /* layers and the base transform */
+				o["layers"] = layers;
 			const QJsonObject grade = colorui::ToJson(in.source);
 			if (!grade.isEmpty())
 				o["grade"] = grade;

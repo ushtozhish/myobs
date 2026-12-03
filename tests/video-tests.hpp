@@ -1066,3 +1066,132 @@ void TestMergeLayers()
 	Check(codes.size() > 10 && (codes.front() >> 12) == 3 && (codes.back() >> 12) == 1,
 	      "merge (frame-coded 2-up): the 2-up before, A clean after (" + std::to_string(codes.size()) + " clean frames)");
 }
+
+/* ---- the base picture's transform (an input's own picture under its layers) ---- */
+
+void TestBaseTransform()
+{
+	RegisterSwatch();
+	auto at = [](const std::vector<uint8_t> &px, uint32_t stride, int x, int y) {
+		const uint8_t *p = &px[(size_t)y * stride + (size_t)x * 4];
+		return std::array<int, 4>{p[0], p[1], p[2], p[3]};
+	};
+	auto red = [](std::array<int, 4> c) { return c[0] > 200 && c[1] < 60 && c[2] < 60; };
+	auto empty = [](std::array<int, 4> c) { return c[0] < 30 && c[1] < 30 && c[2] < 30; };
+	obs_source_t *full = MakeRect(0, 0, kW, kH, 0xFF0000);          /* red full frame */
+	obs_source_t *corner = MakeRect(0, 0, 100, 100, 0xFF0000, true); /* red square top left, transparent around */
+	obs_source_t *blue = MakeRect(0, 0, kW, kH, 0x0000FF);
+	{
+		myobs::Switcher sw;
+		sw.AddInput(full, "Full");
+		sw.AddInput(corner, "Corner");
+		sw.AddInput(blue, "Blue");
+		for (int i = 0; i < 100 && sw.Program() != 0; i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		uint32_t stride = 0;
+		auto read = [&](int i) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(150));
+			return ReadSource(sw.InputScene(i), kW, kH, stride);
+		};
+		myobs::LayerSpec b;
+		b.scaleX = b.scaleY = 0.5f;
+		b.x = 160.0f;
+		b.y = 90.0f;
+		Check(sw.SetBase(0, b), "base: transform set");
+		auto px = read(0);
+		Check(!px.empty() && red(at(px, stride, 160, 90)) && red(at(px, stride, 10, 10)) && empty(at(px, stride, 330, 190)) &&
+			      empty(at(px, stride, 500, 300)),
+		      "base: scale 50 % moved to the top left quarter");
+		b = myobs::LayerSpec();
+		b.cropL = 320; /* the left half cut away; the rest stays centred: 160..480 */
+		sw.SetBase(0, b);
+		px = read(0);
+		Check(red(at(px, stride, 200, 180)) && red(at(px, stride, 470, 180)) && empty(at(px, stride, 100, 180)) && empty(at(px, stride, 560, 180)),
+		      "base: crop (left half) keeps the rest centred");
+		b = myobs::LayerSpec();
+		b.flipH = true;
+		sw.SetBase(1, b);
+		px = read(1);
+		Check(red(at(px, stride, kW - 50, 50)) && empty(at(px, stride, 50, 50)), "base: mirror left-right");
+		b.flipH = false;
+		b.flipV = true;
+		sw.SetBase(1, b);
+		px = read(1);
+		Check(red(at(px, stride, 50, kH - 50)) && empty(at(px, stride, 50, 50)), "base: mirror upside down");
+		b.flipV = false;
+		b.rotation = 180.0f;
+		sw.SetBase(1, b);
+		px = read(1);
+		Check(red(at(px, stride, kW - 50, kH - 50)) && empty(at(px, stride, 50, 50)), "base: rotation 180°");
+		b = myobs::LayerSpec();
+		b.opacity = 0.5f;
+		sw.SetBase(1, b);
+		px = read(1);
+		const auto half = at(px, stride, 50, 50);
+		Check(half[0] > 60 && half[0] < 230 && half[3] > 60 && half[3] < 200,
+		      "base: opacity 50 % (" + std::to_string(half[0]) + ", alpha " + std::to_string(half[3]) + ")");
+		sw.SetBase(1, myobs::LayerSpec());
+		px = read(1);
+		Check(red(at(px, stride, 50, 50)) && at(px, stride, 50, 50)[3] > 250 && empty(at(px, stride, kW - 50, 50)),
+		      "base: back to the plain picture (opacity filter gone, no transform)");
+		/* the fit applies first: «stretch» still fills the frame under a transform */
+		{
+			obs_data_t *s = obs_source_get_settings(full);
+			obs_data_set_string(s, myobs::Switcher::kFitKey, "stretch");
+			obs_source_update(full, s);
+			obs_data_release(s);
+		}
+		b = myobs::LayerSpec();
+		b.scaleX = b.scaleY = 0.5f;
+		b.x = 160.0f;
+		b.y = 90.0f;
+		sw.ApplyFit(0);
+		sw.SetBase(0, b);
+		px = read(0);
+		Check(red(at(px, stride, 160, 90)) && empty(at(px, stride, 330, 190)), "base: transform on top of the fit mode");
+
+		/* MERGE treats the base like a layer: Full (base 50 % top left) -> Blue holding Full as a layer
+		 * scaled 2x so that quarter fills the frame: the red rectangle grows from 320x180 to the frame */
+		myobs::LayerSpec l;
+		l.input = full;
+		l.transition = myobs::LayerSpec::Transition::Cut;
+		l.scaleX = l.scaleY = 2.0f;
+		l.x = 640.0f;
+		l.y = 360.0f;
+		Check(sw.SetLayer(2, 0, l), "base + merge: Blue shows Full as a layer (2x)");
+		const auto e0 = sw.MergeElements(0), e2 = sw.MergeElements(2);
+		Check(e0.size() == 1 && std::fabs(e0[0].cx - 160.0f) < 0.01f && std::fabs(e0[0].sx - 0.5f) < 1e-4f && e2.size() == 2 &&
+			      e2[1].source == full && std::fabs(e2[1].cx - 320.0f) < 0.01f && std::fabs(e2[1].sx - 1.0f) < 1e-4f,
+		      "base + merge: the base transform is in the elements (composed with the layer's)");
+		std::this_thread::sleep_for(std::chrono::milliseconds(150));
+		px = read(2);
+		Check(red(at(px, stride, 20, 20)) && red(at(px, stride, kW - 20, kH - 20)), "base + merge: the layer shows the base quarter full frame");
+		sw.SetPreview(2);
+		sw.SetTBarTransition(myobs::MixTransition::Merge);
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		sw.SetTBar(0.5f);
+		std::this_thread::sleep_for(std::chrono::milliseconds(150));
+		obs_source_t *o = obs_get_output_source(0);
+		px = ReadSource(o, kW, kH, stride);
+		obs_source_release(o);
+		int l0 = -1, r0 = -1;
+		for (int x = 0; x < (int)kW && !px.empty(); x++)
+			if (red(at(px, stride, x, 100))) {
+				if (l0 < 0)
+					l0 = x;
+				r0 = x;
+			}
+		const float e = myobs::MergeEase(myobs::MergeEasing::EaseInOut, 0.5f);
+		const float want = 320.0f + 320.0f * e;
+		Check(l0 >= 0 && l0 <= 2 && std::abs((r0 - l0 + 1) - want) <= 5.0f,
+		      "base + merge: halfway the base grows from its quarter (" + std::to_string(l0) + ".." + std::to_string(r0) + ")");
+		sw.SetTBar(1.0f);
+		for (int i = 0; i < 100 && sw.Transitioning(); i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		sw.SetTBarTransition(myobs::MixTransition::Fade);
+		Check(sw.Program() == 2, "base + merge: Blue on air at the end");
+	}
+	obs_source_release(full);
+	obs_source_release(corner);
+	obs_source_release(blue);
+}

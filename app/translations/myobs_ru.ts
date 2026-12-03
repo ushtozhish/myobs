@@ -7408,4 +7408,47 @@ Add these bindings (a control already bound gets the preset&apos;s function)?</s
         <translation>порядок слоёв</translation>
     </message>
 </context>
+<context>
+    <name>Layers</name>
+    <message>
+        <source>Base</source>
+        <translation>Основа</translation>
+    </message>
+    <message>
+        <source>The input's own picture under all layers: move, scale, crop, rotate, mirror it like a layer («Picture in the frame» fit / fill / stretch applies first)</source>
+        <translation>Собственная картинка входа под всеми слоями: двигайте, масштабируйте, обрезайте, поворачивайте, отражайте как слой (сначала применяется «Картинка в кадре»: вписать / заполнить / растянуть)</translation>
+    </message>
+    <message>
+        <source>⇆ Mirror</source>
+        <translation>⇆ Зеркало</translation>
+    </message>
+    <message>
+        <source>⇅ Mirror</source>
+        <translation>⇅ Зеркало</translation>
+    </message>
+    <message>
+        <source>Mirror left-right (the base picture)</source>
+        <translation>Отразить слева направо (основа)</translation>
+    </message>
+    <message>
+        <source>Mirror upside down (the base picture)</source>
+        <translation>Отразить сверху вниз (основа)</translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation>Зеркало</translation>
+    </message>
+    <message>
+        <source>Base · %1</source>
+        <translation>Основа · %1</translation>
+    </message>
+    <message>
+        <source>%1 (the input itself)</source>
+        <translation>%1 (сам вход)</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Base&lt;/b&gt; · %1 — the input's own picture: «Picture in the frame» (fit / fill / stretch) first, this on top</source>
+        <translation>&lt;b&gt;Основа&lt;/b&gt; · %1 — собственная картинка входа: сначала «Картинка в кадре» (вписать / заполнить / растянуть), поверх — это</translation>
+    </message>
+</context>
 </TS>

@@ -1101,7 +1101,17 @@ public:
 		check(bypassed && !myobs::InputGrade(switcher_->InputSource(cam2)).bypass, "colour: command «color … bypass» on / off");
 		inputs_->SelectTab("0");
 		myobs::Commands().Run("preview", {cam1 + 1});
+		/* the base picture of Camera 1 transformed too (smaller, moved, turned a little): its row selected */
+		myobs::LayerSpec base;
+		base.scaleX = base.scaleY = 0.82f;
+		base.x = ovi.base_width * 0.46f;
+		base.y = ovi.base_height * 0.47f;
+		base.rotation = -3.0f;
+		const bool baseSet = switcher_->SetBase(cam1, base);
+		check(baseSet && std::fabs(switcher_->Base(cam1).scaleX - 0.82f) < 1e-4f, "layers: the base picture of Camera 1 transformed");
 		inputs_->OpenLayers(cam1);
+		if (auto *lw = static_cast<layersui::LayersWindow *>(inputs_->LayersWin()))
+			lw->SelectBase();
 		QTimer::singleShot(2500, this, [this, dir, done, cam1, cam2, check]() {
 			if (QWidget *w = inputs_->LayersWin()) {
 				w->grab().save(dir + "/30_layers.png");
@@ -1131,9 +1141,13 @@ public:
 					blog(LOG_INFO, "demo screenshot 32_layers_color_main.png");
 					inputs_->SaveState();
 					const QJsonArray list = QJsonDocument::fromJson(proj::Store().value("inputs/list").toByteArray()).array();
-					const bool layers = cam1 < list.size() && list[cam1].toObject()["layers"].toArray().size() == 2;
+					const QJsonArray saved = cam1 < list.size() ? list[cam1].toObject()["layers"].toArray() : QJsonArray();
+					int savedLayers = 0, savedBase = 0;
+					for (const auto &v : saved)
+						(v.toObject()["base"].toBool() ? savedBase : savedLayers)++;
+					const bool layers = savedLayers == 2 && savedBase == 1;
 					const bool grade = cam2 < list.size() && list[cam2].toObject()["grade"].toObject()["saturation"].toDouble() > 1.19;
-					check(layers, "project: layers of an input");
+					check(layers, "project: layers of an input and its base transform");
 					check(grade, "project: colour grade of an input");
 					done();
 				});

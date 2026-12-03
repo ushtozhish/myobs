@@ -115,6 +115,11 @@ public:
 	bool MoveLayer(int index, int from, int to); // swaps two slots (z-order)
 	float LayerAlpha(int index, int slot) const; // opacity applied now (fades included)
 	bool CanBeLayer(int host, int layerInput) const; // not itself, not an input that contains the host
+	// The base picture of an input (the input itself under its layers), transformed like a layer (layers.hpp:
+	// x / y / scale / rotation / crop / opacity / flipH / flipV; input, visible, sound and transition unused).
+	// The fit («Картинка в кадре») applies first. Any thread.
+	bool SetBase(int index, const LayerSpec &spec);
+	LayerSpec Base(int index) const;
 
 	// Triggers of an input (see triggers.hpp); replaced as a whole.
 	void SetTriggers(int index, std::vector<Trigger> triggers);
@@ -286,6 +291,14 @@ private:
 	void UpdateSoundFollowersLocked(uint32_t rampMs);
 	bool LayerVisibleLocked(int index, int slot, int op); // op 0 off, 1 on, 2 toggle
 	void DropLayersOfLocked(int index);
+	struct BaseState {
+		LayerSpec spec;
+		obs_source_t *opacity = nullptr; // our filter on the input source while opacity < 1 (referenced)
+		uint32_t w = 0, h = 0;           // the source size the transform was computed for
+	};
+	std::vector<BaseState> base_; // per input
+	void ApplyBaseLocked(int index);
+	void CheckBaseSizesLocked(); // tick: a source changed its size -> the base transform again
 	std::vector<obs_scene_t *> scenes_;
 	std::vector<std::string> names_;
 	mutable std::mutex mutex_;

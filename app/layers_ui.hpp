@@ -6,7 +6,9 @@
  * round handle above = rotation (Shift = 15° steps), mouse wheel = zoom, arrows = 1 px (Shift = 10).
  * Snapping to the frame's edges, centre and the safe areas (90 % action, 80 % title); Alt = no
  * snapping. Right: the same as numbers (centre X / Y, width / height %, rotation, crop, opacity,
- * transition when switched). Undo / redo (Ctrl+Z / Ctrl+Y). Every change goes on air live. */
+ * transition when switched). Undo / redo (Ctrl+Z / Ctrl+Y). Every change goes on air live.
+ * The bottom row «Base» is the input's own picture (under all layers): the same tools plus mirror H / V;
+ * the fit («Картинка в кадре»: fit / fill / stretch) applies first, this transform on top. */
 #pragma once
 
 #include "i18n.hpp"
@@ -49,8 +51,18 @@
 namespace layersui {
 
 using Spec = myobs::LayerSpec;
-using Specs = std::array<Spec, myobs::kMaxLayers>;
+constexpr int kBase = myobs::kMaxLayers; /* the «Base» row: the input's own picture */
+using Specs = std::array<Spec, myobs::kMaxLayers + 1>; /* layers, then the base */
 constexpr double kPi = 3.14159265358979323846;
+
+inline Spec Get(myobs::Switcher *sw, int host, int slot)
+{
+	return slot == kBase ? sw->Base(host) : sw->Layer(host, slot);
+}
+inline bool Put(myobs::Switcher *sw, int host, int slot, const Spec &s)
+{
+	return slot == kBase ? sw->SetBase(host, s) : sw->SetLayer(host, slot, s);
+}
 
 inline QSizeF CanvasSize()
 {
@@ -151,7 +163,7 @@ protected:
 	QPointF ToWidget(QPointF p) const { return PicRect().topLeft() + p * Scale(); }
 	QPointF ToCanvas(QPointF w) const { return (w - PicRect().topLeft()) / Scale(); }
 
-	Spec SpecOf(int slot) const { return sw_->Layer(host_, slot); }
+	Spec SpecOf(int slot) const { return Get(sw_, host_, slot); }
 
 	void paintEvent(QPaintEvent *) override
 	{
@@ -180,8 +192,8 @@ protected:
 			g.drawRect(pic.adjusted(pic.width() * m, pic.height() * m, -pic.width() * m, -pic.height() * m));
 		g.drawLine(QPointF(pic.center().x() - 8, pic.center().y()), QPointF(pic.center().x() + 8, pic.center().y()));
 		g.drawLine(QPointF(pic.center().x(), pic.center().y() - 8), QPointF(pic.center().x(), pic.center().y() + 8));
-		/* every layer's frame; the selected one with handles */
-		for (int s = 0; s < myobs::kMaxLayers; s++) {
+		/* every layer's frame (the base too); the selected one with handles */
+		for (int s = 0; s <= kBase; s++) {
 			const Spec sp = SpecOf(s);
 			if (!sp.input || s == selected_)
 				continue;
@@ -205,7 +217,7 @@ protected:
 			const QString name = QString::fromStdString(sw_->InputName(IndexOf(sel.input)));
 			const QPointF tl = ToWidget(b.ToWorld(QPointF(-b.hw, -b.hh)));
 			g.drawText(QRectF(tl + QPointF(4, 2), QSizeF(260, 18)), Qt::AlignLeft | Qt::AlignTop,
-				   TR("Layers", "Layer %1 · %2").arg(selected_ + 1).arg(name));
+				   selected_ == kBase ? TR("Layers", "Base · %1").arg(name) : TR("Layers", "Layer %1 · %2").arg(selected_ + 1).arg(name));
 		}
 		/* snap guides of the running drag */
 		g.setPen(QPen(QColor("#e040fb"), 1));
@@ -237,8 +249,9 @@ protected:
 			if (mode_ == Mode::None && b.Contains(ToCanvas(m)))
 				mode_ = Mode::Move;
 		}
-		if (mode_ == Mode::None) { /* pick the top layer under the mouse */
-			for (int s = myobs::kMaxLayers - 1; s >= 0; s--) {
+		if (mode_ == Mode::None) { /* pick the top layer under the mouse (the base last) */
+			for (int k = 0; k <= kBase; k++) {
+				const int s = k < myobs::kMaxLayers ? myobs::kMaxLayers - 1 - k : kBase;
 				const Spec sp = SpecOf(s);
 				if (sp.input && sp.visible && Box::Of(sp).Contains(ToCanvas(m))) {
 					selected_ = s;
@@ -561,13 +574,28 @@ public:
 			connect(r.up, &QPushButton::clicked, this, [this, s]() { Move(s, s + 1); });
 			connect(r.down, &QPushButton::clicked, this, [this, s]() { Move(s, s - 1); });
 		}
-		grid->setRowStretch(myobs::kMaxLayers + 1, 1);
+		/* the base: the input's own picture, under every layer */
+		basePick_ = new QPushButton(TR("Layers", "Base"), slotsBox);
+		basePick_->setObjectName("layersBase");
+		basePick_->setCheckable(true);
+		basePick_->setToolTip(TR("Layers", "The input's own picture under all layers: move, scale, crop, rotate, mirror it like a layer "
+						     "(«Picture in the frame» fit / fill / stretch applies first)"));
+		baseName_ = new QLabel(slotsBox);
+		baseName_->setWordWrap(true);
+		auto *baseOn = new QCheckBox(slotsBox);
+		baseOn->setChecked(true);
+		baseOn->setEnabled(false);
+		grid->addWidget(basePick_, myobs::kMaxLayers + 1, 0);
+		grid->addWidget(baseOn, myobs::kMaxLayers + 1, 1, Qt::AlignCenter);
+		grid->addWidget(baseName_, myobs::kMaxLayers + 1, 2, 1, 4);
+		connect(basePick_, &QPushButton::clicked, this, [this]() { Select(kBase); });
+		grid->setRowStretch(myobs::kMaxLayers + 2, 1);
 		mid->addWidget(slotsBox);
 
 		canvas_ = new LayerCanvas(sw_, this);
 		canvas_->beginEdit = [this]() { Snapshot(); };
 		canvas_->changed = [this](int slot, const Spec &s) {
-			sw_->SetLayer(host(), slot, s);
+			Put(sw_, host(), slot, s);
 			FillFields();
 			Changed();
 		};
@@ -605,6 +633,17 @@ public:
 		cropR_ = spin(0, cv.width(), 1, 0, TR("Layers", " px"));
 		cropB_ = spin(0, cv.height(), 1, 0, TR("Layers", " px"));
 		opacity_ = spin(0, 100, 5, 0, " %");
+		flipH_ = new QPushButton(TR("Layers", "⇆ Mirror"), fieldsBox);
+		flipV_ = new QPushButton(TR("Layers", "⇅ Mirror"), fieldsBox);
+		for (QPushButton *b : {flipH_, flipV_}) {
+			b->setCheckable(true);
+			connect(b, &QPushButton::toggled, this, [this]() { FieldsChanged(); });
+		}
+		flipH_->setToolTip(TR("Layers", "Mirror left-right (the base picture)"));
+		flipV_->setToolTip(TR("Layers", "Mirror upside down (the base picture)"));
+		auto *flips = new QHBoxLayout();
+		flips->addWidget(flipH_);
+		flips->addWidget(flipV_);
 		trans_ = new QComboBox(fieldsBox);
 		trans_->addItem("CUT", (int)Spec::Transition::Cut);
 		trans_->addItem("FADE", (int)Spec::Transition::Fade);
@@ -627,12 +666,13 @@ public:
 		form->addRow(TR("Layers", "Crop right"), cropR_);
 		form->addRow(TR("Layers", "Crop bottom"), cropB_);
 		form->addRow(TR("Layers", "Opacity"), opacity_);
+		form->addRow(TR("Layers", "Mirror"), flips);
 		form->addRow(TR("Layers", "Transition"), trans_);
 		form->addRow(TR("Layers", "Duration"), ms_);
 		auto *full = new QPushButton(TR("Layers", "Full frame"), fieldsBox);
 		full->setToolTip(TR("Layers", "Position, size, rotation and crop back to the whole frame"));
 		connect(full, &QPushButton::clicked, this, [this]() {
-			Spec s = sw_->Layer(host(), canvas_->Selected());
+			Spec s = Get(sw_, host(), canvas_->Selected());
 			if (!s.input)
 				return;
 			Snapshot();
@@ -642,18 +682,19 @@ public:
 			s.scaleX = s.scaleY = 1.0f;
 			s.rotation = 0.0f;
 			s.cropL = s.cropT = s.cropR = s.cropB = 0;
-			sw_->SetLayer(host(), canvas_->Selected(), s);
+			s.flipH = s.flipV = false;
+			Put(sw_, host(), canvas_->Selected(), s);
 			FillFields();
 			Changed();
 		});
 		auto *centre = new QPushButton(TR("Layers", "To the centre"), fieldsBox);
 		connect(centre, &QPushButton::clicked, this, [this]() {
-			Spec s = sw_->Layer(host(), canvas_->Selected());
+			Spec s = Get(sw_, host(), canvas_->Selected());
 			if (!s.input)
 				return;
 			Snapshot();
 			s.x = s.y = -1.0f;
-			sw_->SetLayer(host(), canvas_->Selected(), s);
+			Put(sw_, host(), canvas_->Selected(), s);
 			FillFields();
 			Changed();
 		});
@@ -707,7 +748,7 @@ public:
 		canvas_->SetHost(host());
 		undo_.clear();
 		redo_.clear();
-		int first = 0;
+		int first = kBase; /* no layers: the base picture */
 		for (int s = 0; s < myobs::kMaxLayers; s++)
 			if (sw_->Layer(host(), s).input) {
 				first = s;
@@ -721,6 +762,7 @@ public:
 	}
 
 	int host() const { return host_->currentData().toInt(); }
+	void SelectBase() { Select(kBase); }
 
 private:
 	struct Row {
@@ -734,8 +776,8 @@ private:
 	Specs Current() const
 	{
 		Specs s;
-		for (int i = 0; i < myobs::kMaxLayers; i++)
-			s[i] = sw_->Layer(host(), i);
+		for (int i = 0; i <= kBase; i++)
+			s[i] = Get(sw_, host(), i);
 		return s;
 	}
 	/* before a change: the state goes on the undo stack (one entry per burst of changes) */
@@ -760,8 +802,8 @@ private:
 		to.push_back(Current());
 		const Specs s = from.back();
 		from.pop_back();
-		for (int i = 0; i < myobs::kMaxLayers; i++)
-			sw_->SetLayer(host(), i, s[i]);
+		for (int i = 0; i <= kBase; i++)
+			Put(sw_, host(), i, s[i]);
 		FillAll();
 		Changed();
 	}
@@ -804,8 +846,9 @@ private:
 	QString StateSignature() const
 	{
 		QString s = QString::number(host()) + "|" + QString::number(canvas_->Selected()) + "|";
-		for (int i = 0; i < myobs::kMaxLayers; i++) {
-			const Spec sp = sw_->Layer(host(), i);
+		for (int i = 0; i <= kBase; i++) {
+			const Spec sp = Get(sw_, host(), i);
+			s += QString("%1,%2,%3,%4,%5,%6,%7,%8,%9,").arg(sp.cropL).arg(sp.cropT).arg(sp.cropR).arg(sp.cropB).arg((int)sp.flipH).arg((int)sp.flipV).arg(0).arg(0).arg(0);
 			s += QString("%1,%2,%3,%4,%5,%6,%7,%8,%9;")
 				     .arg((quintptr)sp.input)
 				     .arg((int)sp.visible)
@@ -856,6 +899,8 @@ private:
 			r.down->setEnabled(s > 0);
 			r.pick->setChecked(s == canvas_->Selected());
 		}
+		basePick_->setChecked(canvas_->Selected() == kBase);
+		baseName_->setText(TR("Layers", "%1 (the input itself)").arg(QString::fromStdString(sw_->InputName(host()))));
 		filling_ = false;
 		FillFields();
 		UpdateUndo();
@@ -866,13 +911,22 @@ private:
 	{
 		filling_ = true;
 		const int s = canvas_->Selected();
-		const Spec sp = sw_->Layer(host(), s);
+		const Spec sp = Get(sw_, host(), s);
 		const Box b = Box::Of(sp);
-		const bool has = sp.input != nullptr;
-		selTitle_->setText(has ? TR("Layers", "<b>Layer %1</b> · %2").arg(s + 1).arg(QString::fromStdString(sw_->InputName(IndexOf(sp.input))))
-				       : TR("Layers", "<b>Layer %1</b> · empty — choose an input on the left").arg(s + 1));
+		const bool has = sp.input != nullptr, base = s == kBase;
+		if (base)
+			selTitle_->setText(TR("Layers", "<b>Base</b> · %1 — the input's own picture: «Picture in the frame» (fit / fill / stretch) first, "
+							"this on top").arg(QString::fromStdString(sw_->InputName(host()))));
+		else
+			selTitle_->setText(has ? TR("Layers", "<b>Layer %1</b> · %2").arg(s + 1).arg(QString::fromStdString(sw_->InputName(IndexOf(sp.input))))
+					       : TR("Layers", "<b>Layer %1</b> · empty — choose an input on the left").arg(s + 1));
 		for (QWidget *w : std::initializer_list<QWidget *>{x_, y_, w_, h_, lock_, rot_, cropL_, cropT_, cropR_, cropB_, opacity_, trans_, ms_})
 			w->setEnabled(has);
+		trans_->setEnabled(has && !base);
+		flipH_->setEnabled(base);
+		flipV_->setEnabled(base);
+		flipH_->setChecked(sp.flipH);
+		flipV_->setChecked(sp.flipV);
 		x_->setValue(b.c.x());
 		y_->setValue(b.c.y());
 		w_->setValue(sp.scaleX * 100.0);
@@ -885,7 +939,7 @@ private:
 		opacity_->setValue(sp.opacity * 100.0);
 		trans_->setCurrentIndex(std::max(0, trans_->findData((int)sp.transition)));
 		ms_->setValue((int)sp.ms);
-		ms_->setEnabled(has && sp.transition == Spec::Transition::Fade);
+		ms_->setEnabled(has && !base && sp.transition == Spec::Transition::Fade);
 		filling_ = false;
 	}
 	void FieldsChanged()
@@ -893,7 +947,7 @@ private:
 		if (filling_)
 			return;
 		const int slot = canvas_->Selected();
-		Spec s = sw_->Layer(host(), slot);
+		Spec s = Get(sw_, host(), slot);
 		if (!s.input)
 			return;
 		Snapshot();
@@ -917,7 +971,11 @@ private:
 		s.opacity = (float)(opacity_->value() / 100.0);
 		s.transition = (Spec::Transition)trans_->currentData().toInt();
 		s.ms = (uint32_t)ms_->value();
-		sw_->SetLayer(host(), slot, s);
+		if (slot == kBase) {
+			s.flipH = flipH_->isChecked();
+			s.flipV = flipV_->isChecked();
+		}
+		Put(sw_, host(), slot, s);
 		FillFields();
 		Changed();
 	}
@@ -926,6 +984,7 @@ private:
 		canvas_->SetSelected(s);
 		for (int i = 0; i < myobs::kMaxLayers; i++)
 			rows_[i].pick->setChecked(i == s);
+		basePick_->setChecked(s == kBase);
 		FillFields();
 	}
 	void InputChosen(int slot)
@@ -971,6 +1030,8 @@ private:
 	QDoubleSpinBox *x_ = nullptr, *y_ = nullptr, *w_ = nullptr, *h_ = nullptr, *rot_ = nullptr;
 	QDoubleSpinBox *cropL_ = nullptr, *cropT_ = nullptr, *cropR_ = nullptr, *cropB_ = nullptr, *opacity_ = nullptr;
 	QCheckBox *lock_ = nullptr;
+	QPushButton *flipH_ = nullptr, *flipV_ = nullptr, *basePick_ = nullptr;
+	QLabel *baseName_ = nullptr;
 	QComboBox *trans_ = nullptr;
 	QSpinBox *ms_ = nullptr;
 	std::vector<Specs> undo_, redo_;
@@ -1008,6 +1069,21 @@ inline QJsonArray ToJson(myobs::Switcher *sw, int index)
 		o["ms"] = (int)sp.ms;
 		arr.append(o);
 	}
+	const Spec b = sw->Base(index); /* the base picture's transform */
+	if (!b.IsIdentityTransform() || b.opacity < 0.999f) {
+		QJsonObject o;
+		o["base"] = true;
+		o["x"] = b.x;
+		o["y"] = b.y;
+		o["scaleX"] = b.scaleX;
+		o["scaleY"] = b.scaleY;
+		o["rotation"] = b.rotation;
+		o["crop"] = QJsonArray{b.cropL, b.cropT, b.cropR, b.cropB};
+		o["opacity"] = b.opacity;
+		o["flipH"] = b.flipH;
+		o["flipV"] = b.flipV;
+		arr.append(o);
+	}
 	return arr;
 }
 
@@ -1016,6 +1092,26 @@ inline void FromJson(myobs::Switcher *sw, int index, const QJsonArray &arr, cons
 {
 	for (const auto &v : arr) {
 		const QJsonObject o = v.toObject();
+		if (o["base"].toBool()) {
+			Spec b;
+			b.x = (float)o["x"].toDouble(-1);
+			b.y = (float)o["y"].toDouble(-1);
+			b.scaleX = (float)o["scaleX"].toDouble(1);
+			b.scaleY = (float)o["scaleY"].toDouble(1);
+			b.rotation = (float)o["rotation"].toDouble(0);
+			const QJsonArray c = o["crop"].toArray();
+			if (c.size() == 4) {
+				b.cropL = c[0].toInt();
+				b.cropT = c[1].toInt();
+				b.cropR = c[2].toInt();
+				b.cropB = c[3].toInt();
+			}
+			b.opacity = (float)o["opacity"].toDouble(1);
+			b.flipH = o["flipH"].toBool();
+			b.flipV = o["flipV"].toBool();
+			sw->SetBase(index, b);
+			continue;
+		}
 		const int slot = o["slot"].toInt(-1), at = o["input"].toInt(-1);
 		if (slot < 0 || slot >= myobs::kMaxLayers || at < 0 || at >= (int)sources.size() || !sources[at])
 			continue;

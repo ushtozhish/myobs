@@ -31,6 +31,12 @@ Switcher::~Switcher()
 		for (LayerSlot &s : slots)
 			obs_source_release(s.src);
 	layers_.clear();
+	for (size_t i = 0; i < base_.size(); i++) /* our opacity filters leave the input sources */
+		if (base_[i].opacity) {
+			obs_source_filter_remove(sources_[i], base_[i].opacity);
+			obs_source_release(base_[i].opacity);
+		}
+	base_.clear();
 	for (obs_scene_t *s : scenes_) {
 		obs_source_dec_showing(obs_scene_get_source(s));
 		obs_scene_release(s);
@@ -40,7 +46,9 @@ Switcher::~Switcher()
 // How an input's picture lies in the frame (its own settings "myobs_fit", input properties):
 // "fit" - whole picture, bands where the format differs (default); "fill" - fills the frame, the rest
 // cropped; "stretch" - fills the frame out of proportion.
-static void ApplyFitTo(obs_sceneitem_t *item, obs_source_t *source)
+// With a base transform (Switcher::SetBase) the fitted picture is moved / scaled / turned / cropped / mirrored
+// on top: the item gets the exact size (STRETCH bounds of the visible part, mirrored by the scale's sign).
+static void ApplyFitTo(obs_sceneitem_t *item, obs_source_t *source, const LayerSpec *base = nullptr)
 {
 	obs_video_info ovi = {};
 	if (!item || !obs_get_video_info(&ovi))
@@ -50,6 +58,56 @@ static void ApplyFitTo(obs_sceneitem_t *item, obs_source_t *source)
 	obs_data_release(s);
 	obs_transform_info t = {};
 	obs_sceneitem_get_info2(item, &t);
+	const float W = (float)ovi.base_width, H = (float)ovi.base_height;
+	const float sw = (float)obs_source_get_width(source), sh = (float)obs_source_get_height(source);
+	if (base && !base->IsIdentityTransform() && sw > 0.0f && sh > 0.0f) {
+		float kx = W / sw, ky = H / sh;
+		if (fit == "fill")
+			kx = ky = std::max(kx, ky);
+		else if (fit != "stretch")
+			kx = ky = std::min(kx, ky);
+		const float ox = (W - sw * kx) / 2.0f, oy = (H - sh * ky) / 2.0f;
+		const float cl = (float)std::max(0, base->cropL), ct = (float)std::max(0, base->cropT);
+		const float cr = (float)std::max(0, base->cropR), cb = (float)std::max(0, base->cropB);
+		/* the visible part (canvas px): the crop region, the picture, the frame (fill) */
+		const float l = std::max({cl, ox, 0.0f}), r = std::min({W - cr, ox + sw * kx, W});
+		const float tp = std::max({ct, oy, 0.0f}), bt = std::min({H - cb, oy + sh * ky, H});
+		obs_sceneitem_set_visible(item, r - l >= 0.5f && bt - tp >= 0.5f);
+		if (r - l < 0.5f || bt - tp < 0.5f)
+			return;
+		obs_sceneitem_crop crop = {(int)std::lround((l - ox) / kx), (int)std::lround((tp - oy) / ky),
+					   (int)std::lround((ox + sw * kx - r) / kx), (int)std::lround((oy + sh * ky - bt) / ky)};
+		crop.left = std::max(0, crop.left);
+		crop.top = std::max(0, crop.top);
+		crop.right = std::max(0, crop.right);
+		crop.bottom = std::max(0, crop.bottom);
+		obs_sceneitem_set_crop(item, &crop);
+		const float fx = base->flipH ? -1.0f : 1.0f, fy = base->flipV ? -1.0f : 1.0f;
+		const float ccx = cl + (W - cl - cr) / 2.0f, ccy = ct + (H - ct - cb) / 2.0f; /* the layer's centre point */
+		const float dx = ((l + r) / 2.0f - ccx) * base->scaleX * fx, dy = ((tp + bt) / 2.0f - ccy) * base->scaleY * fy;
+		const float a = base->rotation * 3.14159265358979f / 180.0f;
+		const float cx = base->x < 0 ? W / 2.0f : base->x, cy = base->y < 0 ? H / 2.0f : base->y;
+		t.pos.x = cx + dx * std::cos(a) - dy * std::sin(a);
+		t.pos.y = cy + dx * std::sin(a) + dy * std::cos(a);
+		t.rot = base->rotation;
+		t.alignment = OBS_ALIGN_CENTER;
+		t.bounds_type = OBS_BOUNDS_STRETCH;
+		t.bounds_alignment = OBS_ALIGN_CENTER;
+		t.bounds.x = std::max(1.0f, std::fabs(base->scaleX) * (r - l));
+		t.bounds.y = std::max(1.0f, std::fabs(base->scaleY) * (bt - tp));
+		t.scale.x = fx;
+		t.scale.y = fy;
+		t.crop_to_bounds = false;
+		obs_sceneitem_set_info2(item, &t);
+		obs_sceneitem_set_bounds_crop(item, false);
+		return;
+	}
+	obs_sceneitem_set_visible(item, true);
+	obs_sceneitem_crop none = {0, 0, 0, 0};
+	obs_sceneitem_set_crop(item, &none);
+	t.rot = 0.0f;
+	t.scale.x = t.scale.y = 1.0f;
+	t.alignment = OBS_ALIGN_LEFT | OBS_ALIGN_TOP;
 	t.bounds_type = fit == "fill" ? OBS_BOUNDS_SCALE_OUTER : fit == "stretch" ? OBS_BOUNDS_STRETCH : OBS_BOUNDS_SCALE_INNER;
 	t.bounds_alignment = OBS_ALIGN_CENTER;
 	t.bounds.x = (float)ovi.base_width;
@@ -85,7 +143,90 @@ void Switcher::ApplyFit(int index)
 			return true;
 		},
 		&f);
-	ApplyFitTo(f.item, source);
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (index < (int)base_.size()) {
+		base_[index].w = (uint32_t)obs_source_get_width(source);
+		base_[index].h = (uint32_t)obs_source_get_height(source);
+		ApplyFitTo(f.item, source, &base_[index].spec);
+	} else {
+		ApplyFitTo(f.item, source);
+	}
+}
+
+static obs_sceneitem_t *BaseItem(obs_scene_t *scene, obs_source_t *source)
+{
+	struct Find {
+		obs_source_t *source;
+		obs_sceneitem_t *item;
+	} f = {source, nullptr};
+	obs_scene_enum_items(
+		scene,
+		[](obs_scene_t *, obs_sceneitem_t *it, void *p) {
+			auto *f = static_cast<Find *>(p);
+			if (obs_sceneitem_get_source(it) == f->source) {
+				f->item = it;
+				return false;
+			}
+			return true;
+		},
+		&f);
+	return f.item;
+}
+
+/* mutex held */
+void Switcher::ApplyBaseLocked(int index)
+{
+	if (index < 0 || index >= (int)base_.size())
+		return;
+	BaseState &b = base_[index];
+	obs_source_t *src = sources_[index];
+	b.w = (uint32_t)obs_source_get_width(src);
+	b.h = (uint32_t)obs_source_get_height(src);
+	ApplyFitTo(BaseItem(scenes_[index], src), src, &b.spec);
+	const float op = std::clamp(b.spec.opacity, 0.0f, 1.0f);
+	if (op < 0.999f && !b.opacity) {
+		b.opacity = CreateBaseOpacityFilter();
+		if (b.opacity)
+			obs_source_filter_add(src, b.opacity);
+	}
+	if (b.opacity)
+		BaseOpacitySet(b.opacity, op);
+	if (op >= 0.999f && b.opacity) {
+		obs_source_filter_remove(src, b.opacity);
+		obs_source_release(b.opacity);
+		b.opacity = nullptr;
+	}
+}
+
+/* engine thread, mutex held: a transformed base follows its source's size (a camera that starts later) */
+void Switcher::CheckBaseSizesLocked()
+{
+	for (int i = 0; i < (int)base_.size(); i++)
+		if (!base_[i].spec.IsIdentityTransform() &&
+		    (base_[i].w != obs_source_get_width(sources_[i]) || base_[i].h != obs_source_get_height(sources_[i])))
+			ApplyBaseLocked(i);
+}
+
+bool Switcher::SetBase(int index, const LayerSpec &spec)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (index < 0 || index >= (int)base_.size())
+		return false;
+	LayerSpec s = spec;
+	s.input = sources_[index];
+	s.visible = true;
+	s.opacity = std::clamp(s.opacity, 0.0f, 1.0f);
+	base_[index].spec = s;
+	ApplyBaseLocked(index);
+	return true;
+}
+
+LayerSpec Switcher::Base(int index) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (index < 0 || index >= (int)base_.size())
+		return LayerSpec();
+	return base_[index].spec;
 }
 
 Switcher::TakeSpec Switcher::ResolveTake(TakeSpec own, TakeSpec input, TakeSpec global)
@@ -222,6 +363,8 @@ int Switcher::AddInput(obs_source_t *source, const std::string &name)
 	sources_.push_back(source);
 	triggers_.emplace_back();
 	layers_.emplace_back();
+	base_.emplace_back();
+	base_.back().spec.input = source;
 	bus_->Add(source, 0x1, true); /* only Мастер-стрим; other buses are switched on by hand */
 	const int index = (int)scenes_.size() - 1;
 	if (index == 0) {
@@ -242,6 +385,11 @@ bool Switcher::RemoveInput(int index)
 	obs_scene_t *scene = scenes_[index];
 	DropLayersOfLocked(index); /* its layers and every layer showing it */
 	layers_.erase(layers_.begin() + index);
+	if (base_[index].opacity) {
+		obs_source_filter_remove(sources_[index], base_[index].opacity);
+		obs_source_release(base_[index].opacity);
+	}
+	base_.erase(base_.begin() + index);
 	bus_->Remove(sources_[index]);
 	scenes_.erase(scenes_.begin() + index);
 	names_.erase(names_.begin() + index);
@@ -853,7 +1001,19 @@ std::vector<MergeElement> Switcher::MergeElementsLocked(int index) const
 		e.cropT = f.ct;
 		e.cropR = f.cr;
 		e.cropB = f.cb;
-		e.opacity = f.op;
+		e.opacity = f.op; /* the base opacity is in the picture (its filter) */
+		if (i < (int)base_.size() && !base_[i].spec.IsIdentityTransform()) {
+			/* the base picture's own transform, inside the frame it lies in (its crop replaces the outer one) */
+			const LayerSpec &p = base_[i].spec;
+			f.Map(p.x < 0 ? W / 2.0f : p.x, p.y < 0 ? H / 2.0f : p.y, e.cx, e.cy);
+			e.sx = f.sx * p.scaleX * (p.flipH ? -1.0f : 1.0f);
+			e.sy = f.sy * p.scaleY * (p.flipV ? -1.0f : 1.0f);
+			e.rot = f.rot + p.rotation;
+			e.cropL = (float)std::max(0, p.cropL);
+			e.cropT = (float)std::max(0, p.cropT);
+			e.cropR = (float)std::max(0, p.cropR);
+			e.cropB = (float)std::max(0, p.cropB);
+		}
 		out.push_back(e);
 		if (i >= (int)layers_.size())
 			return;
@@ -1071,6 +1231,7 @@ void Switcher::Tick()
 {
 	std::lock_guard<std::mutex> lock(mutex_);
 	frame_++;
+	CheckBaseSizesLocked();
 	CheckMediaEnded();
 	CheckTimers();
 	if (!scheduled_.empty()) {

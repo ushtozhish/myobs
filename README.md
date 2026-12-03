@@ -277,6 +277,11 @@ everywhere: Preview, Program, tiles, multiview, screens, recordings.
   snapping. Undo / redo: Ctrl+Z / Ctrl+Y.
 - Right: the same as numbers — centre X / Y, width / height %, rotation, crop on each side, opacity,
   transition when the layer is switched (CUT or FADE with its length).
+- **Base** (the bottom row): the input's own picture under all its layers, with the same tools — move,
+  size, crop, rotation, opacity, plus mirror ⇆ / ⇅, handles on the picture, snapping, numbers, undo,
+  «Full frame» to reset. «Picture in the frame» (fit / fill / stretch) applies first, this transform on
+  top. Saved in the project; the composed input goes everywhere (Preview, Program, tiles, multiview,
+  recordings) and MERGE moves the base like any layer.
 - An input cannot be a layer of itself or of an input it is already shown in (no loops).
 - Command `layer <input> <1–10> on | off | toggle | set <input> | clear`; trigger action **«Layer»**.
 

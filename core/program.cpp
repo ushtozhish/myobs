@@ -622,15 +622,21 @@ bool ProgramMix::RenderMerge(uint32_t w, uint32_t h)
 		const float cw = e.w - e.cropL - e.cropR, ch = e.h - e.cropT - e.cropB;
 		if (cw <= 0.5f || ch <= 0.5f)
 			continue;
+		/* a mirrored element (negative scale): the texture read the other way round */
+		float u0 = e.cropL / e.w, u1 = (e.w - e.cropR) / e.w, v0 = e.cropT / e.h, v1 = (e.h - e.cropB) / e.h;
+		if (e.sx < 0.0f)
+			std::swap(u0, u1);
+		if (e.sy < 0.0f)
+			std::swap(v0, v1);
 		vec4 rect;
-		vec4_set(&rect, e.cropL / e.w, e.cropT / e.h, (e.w - e.cropR) / e.w, (e.h - e.cropB) / e.h);
+		vec4_set(&rect, u0, v0, u1, v1);
 		gs_effect_set_texture_srgb(pTex, found->second);
 		gs_effect_set_float(pAlpha, e.opacity);
 		gs_effect_set_vec4(pRect, &rect);
 		gs_matrix_push();
 		gs_matrix_translate3f(e.cx, e.cy, 0.0f);
 		gs_matrix_rotaa4f(0.0f, 0.0f, 1.0f, RAD(e.rot));
-		gs_matrix_scale3f(e.sx * cw, e.sy * ch, 1.0f);
+		gs_matrix_scale3f(std::fabs(e.sx) * cw, std::fabs(e.sy) * ch, 1.0f);
 		gs_matrix_translate3f(-0.5f, -0.5f, 0.0f);
 		while (gs_effect_loop(effect_, "Element"))
 			gs_draw_sprite(found->second, 0, 1, 1);

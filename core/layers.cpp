@@ -6,6 +6,7 @@
 #include <graphics/vec4.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <mutex>
@@ -187,6 +188,75 @@ enum gs_color_space LayerSpace(void *data, size_t, const enum gs_color_space *)
 }
 
 } // namespace
+
+/* ---------------- the base picture's opacity: a filter ---------------- */
+
+namespace {
+struct BaseOpacity {
+	obs_source_t *self = nullptr;
+	std::atomic<float> opacity{1.0f};
+	gs_effect_t *effect = nullptr;
+};
+} // namespace
+
+void RegisterBaseOpacityFilter()
+{
+	static bool done = false;
+	if (done)
+		return;
+	done = true;
+	obs_source_info info = {};
+	info.id = kBaseOpacityFilterId;
+	info.type = OBS_SOURCE_TYPE_FILTER;
+	info.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_SRGB | OBS_SOURCE_CAP_DISABLED;
+	info.get_name = [](void *) { return "MyOBS base opacity"; };
+	info.create = [](obs_data_t *, obs_source_t *source) -> void * {
+		auto *d = new BaseOpacity();
+		d->self = source;
+		obs_enter_graphics();
+		char *err = nullptr;
+		d->effect = gs_effect_create(kLayerEffect, "myobs_base_opacity.effect", &err);
+		bfree(err);
+		obs_leave_graphics();
+		return d;
+	};
+	info.destroy = [](void *data) {
+		auto *d = static_cast<BaseOpacity *>(data);
+		obs_enter_graphics();
+		if (d->effect)
+			gs_effect_destroy(d->effect);
+		obs_leave_graphics();
+		delete d;
+	};
+	info.video_render = [](void *data, gs_effect_t *) {
+		auto *d = static_cast<BaseOpacity *>(data);
+		const float a = d->opacity.load();
+		if (a >= 0.999f || !d->effect) {
+			obs_source_skip_video_filter(d->self);
+			return;
+		}
+		if (!obs_source_process_filter_begin(d->self, GS_RGBA, OBS_ALLOW_DIRECT_RENDERING))
+			return;
+		gs_effect_set_float(gs_effect_get_param_by_name(d->effect, "opacity"), std::max(0.0f, a));
+		gs_blend_state_push();
+		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+		obs_source_process_filter_end(d->self, d->effect, 0, 0);
+		gs_blend_state_pop();
+	};
+	obs_register_source(&info);
+}
+
+obs_source_t *CreateBaseOpacityFilter()
+{
+	RegisterBaseOpacityFilter();
+	return obs_source_create_private(kBaseOpacityFilterId, "MyOBS base opacity", nullptr);
+}
+
+void BaseOpacitySet(obs_source_t *filter, float opacity)
+{
+	if (auto *d = filter ? static_cast<BaseOpacity *>(obs_obj_get_data(filter)) : nullptr)
+		d->opacity = std::clamp(opacity, 0.0f, 1.0f);
+}
 
 void RegisterLayerSource()
 {

@@ -7398,4 +7398,47 @@ Add these bindings (a control already bound gets the preset&apos;s function)?</s
         <translation>қабат реті</translation>
     </message>
 </context>
+<context>
+    <name>Layers</name>
+    <message>
+        <source>Base</source>
+        <translation>Негіз</translation>
+    </message>
+    <message>
+        <source>The input's own picture under all layers: move, scale, crop, rotate, mirror it like a layer («Picture in the frame» fit / fill / stretch applies first)</source>
+        <translation>Кірістің барлық қабаттардың астындағы өз суреті: оны қабат сияқты жылжытыңыз, масштабтаңыз, кесіңіз, бұрыңыз, айналаңыз (алдымен «Кадрдағы сурет»: сыйғызу / толтыру / созу)</translation>
+    </message>
+    <message>
+        <source>⇆ Mirror</source>
+        <translation>⇆ Айна</translation>
+    </message>
+    <message>
+        <source>⇅ Mirror</source>
+        <translation>⇅ Айна</translation>
+    </message>
+    <message>
+        <source>Mirror left-right (the base picture)</source>
+        <translation>Солдан оңға айналау (негіз)</translation>
+    </message>
+    <message>
+        <source>Mirror upside down (the base picture)</source>
+        <translation>Жоғарыдан төменге айналау (негіз)</translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation>Айна</translation>
+    </message>
+    <message>
+        <source>Base · %1</source>
+        <translation>Негіз · %1</translation>
+    </message>
+    <message>
+        <source>%1 (the input itself)</source>
+        <translation>%1 (кірістің өзі)</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Base&lt;/b&gt; · %1 — the input's own picture: «Picture in the frame» (fit / fill / stretch) first, this on top</source>
+        <translation>&lt;b&gt;Негіз&lt;/b&gt; · %1 — кірістің өз суреті: алдымен «Кадрдағы сурет» (сыйғызу / толтыру / созу), үстінен — осы</translation>
+    </message>
+</context>
 </TS>

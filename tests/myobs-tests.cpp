@@ -3936,6 +3936,7 @@ int main()
 		TestColorLutLive();
 		TestLayers();
 		TestMergeLayers();
+		TestBaseTransform();
 		TestTitles();
 		TestTimers();
 		midie::Run();
