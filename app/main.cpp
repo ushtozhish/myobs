@@ -1496,9 +1496,9 @@ public:
 					if (analytics_) {
 						/* the «Outputs» part of the table in sight (streams, SRT, NDI) */
 						if (auto *table = analytics_->findChild<QTableWidget *>()) {
-							const QList<QTableWidgetItem *> hits = table->findItems("NDI", Qt::MatchContains);
+							const QList<QTableWidgetItem *> hits = table->findItems("SRT", Qt::MatchContains);
 							if (!hits.isEmpty())
-								table->scrollToItem(hits.front(), QAbstractItemView::PositionAtCenter);
+								table->scrollToItem(hits.back(), QAbstractItemView::PositionAtCenter);
 						}
 						QApplication::processEvents();
 						analytics_->grab().save(dir + "/42_analytics_outputs.png");
