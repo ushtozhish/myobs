@@ -1550,6 +1550,34 @@ Return feed to the guest: %7</source>
         <source>Trigger editor</source>
         <translation>Редактор триггеров</translation>
     </message>
+    <message>
+        <source>Show control (OSC)</source>
+        <translation>Управление шоу (OSC)</translation>
+    </message>
+    <message>
+        <source>&lt;target&gt; &lt;address&gt; [arguments…]</source>
+        <translation>&lt;цель&gt; &lt;адрес&gt; [аргументы…]</translation>
+    </message>
+    <message>
+        <source>Send an OSC message to a show-control target (Resolume, QLab, a lighting desk, Companion): target = its name in Settings → OSC, its number or host:port; arguments: 5, 0.5, text, true / false, or typed i:5 f:1 s:text</source>
+        <translation>Отправить OSC-сообщение цели управления шоу (Resolume, QLab, световой пульт, Companion): цель = её имя в Настройки → OSC, её номер или хост:порт; аргументы: 5, 0.5, текст, true / false или с типом i:5 f:1 s:текст</translation>
+    </message>
+    <message>
+        <source>Send OSC</source>
+        <translation>Отправить OSC</translation>
+    </message>
+    <message>
+        <source>target</source>
+        <translation>цель</translation>
+    </message>
+    <message>
+        <source>OSC address</source>
+        <translation>адрес OSC</translation>
+    </message>
+    <message>
+        <source>arguments (separated by spaces)</source>
+        <translation>аргументы (через пробел)</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -1644,6 +1672,50 @@ Return feed to the guest: %7</source>
     <message>
         <source>press «Apply»</source>
         <translation>нажмите «Применить»</translation>
+    </message>
+    <message>
+        <source>OSC targets (show control: Resolume, QLab, lighting desks, Companion)</source>
+        <translation>Цели OSC (управление шоу: Resolume, QLab, световые пульты, Companion)</translation>
+    </message>
+    <message>
+        <source>The command «osc/send &lt;target&gt; &lt;address&gt; [arguments]» sends to them — from hot keys, MIDI, triggers, buttons. Example: when an input goes on air → osc/send Resolume /composition/columns/3/connect 1.</source>
+        <translation>Команда «osc/send &lt;цель&gt; &lt;адрес&gt; [аргументы]» отправляет им — из горячих клавиш, MIDI, триггеров, кнопок. Пример: когда вход уходит в эфир → osc/send Resolume /composition/columns/3/connect 1.</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Host / IP</source>
+        <translation>Хост / IP</translation>
+    </message>
+    <message>
+        <source>+ Target</source>
+        <translation>+ Цель</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Тест</translation>
+    </message>
+    <message>
+        <source>Sends /myobs/test 1 to the selected target</source>
+        <translation>Отправляет /myobs/test 1 выбранной цели</translation>
+    </message>
+    <message>
+        <source>Sent /myobs/test 1 to %1:%2</source>
+        <translation>Отправлено /myobs/test 1 на %1:%2</translation>
+    </message>
+    <message>
+        <source>Could not send to %1:%2 (check the host)</source>
+        <translation>Не удалось отправить на %1:%2 (проверьте хост)</translation>
+    </message>
+    <message>
+        <source>OSC monitor (sent → and received ←)</source>
+        <translation>Монитор OSC (отправлено → и получено ←)</translation>
     </message>
 </context>
 <context>
@@ -2794,6 +2866,38 @@ Master stream</source>
     <message>
         <source>Paste triggers</source>
         <translation>Вставить триггеры</translation>
+    </message>
+    <message>
+        <source>On air: send OSC…</source>
+        <translation>При выходе в эфир: отправить OSC…</translation>
+    </message>
+    <message>
+        <source>Show control: when this input goes on air, an OSC message goes to a target (Resolume, QLab, a lighting desk)</source>
+        <translation>Управление шоу: когда этот вход уходит в эфир, OSC-сообщение уходит цели (Resolume, QLab, световой пульт)</translation>
+    </message>
+    <message>
+        <source>On air: send OSC — %1</source>
+        <translation>При выходе в эфир: отправить OSC — %1</translation>
+    </message>
+    <message>
+        <source>A target of Settings → OSC (its name) or host:port</source>
+        <translation>Цель из Настройки → OSC (её имя) или хост:порт</translation>
+    </message>
+    <message>
+        <source>5  0.5  text  true  (typed: i:5 f:1 s:text)</source>
+        <translation>5  0.5  текст  true  (с типом: i:5 f:1 s:текст)</translation>
+    </message>
+    <message>
+        <source>Target</source>
+        <translation>Цель</translation>
+    </message>
+    <message>
+        <source>OSC address</source>
+        <translation>Адрес OSC</translation>
+    </message>
+    <message>
+        <source>Arguments</source>
+        <translation>Аргументы</translation>
     </message>
 </context>
 <context>

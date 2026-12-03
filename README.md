@@ -472,6 +472,17 @@ Any MIDI controller can run the show: **File → MIDI controllers…** (Settings
 sending the state back (tally: `/myobs/tally/program n`, `/myobs/tally/preview n`,
 `/myobs/record/state 1|0`). The «Try a command» field and the full list are there too.
 
+### OSC out — show control (Resolume, QLab, lighting desks, Companion)
+
+- **Settings → OSC → OSC targets**: a list of targets (name, host / IP, UDP port) with **Test**
+  (sends `/myobs/test 1`).
+- Command **`osc/send <target> <address> [arguments…]`** (category «Show control (OSC)»): target = its name,
+  its number or `host:port`; arguments `5` (int), `0.5` (float), `text`, `true` / `false`, or typed
+  `i:5 f:1 s:text`. From hot keys, MIDI, buttons and triggers, e.g. a trigger «PTS goes on air» →
+  `osc/send Resolume /composition/columns/3/connect 1`.
+- Tile menu **«On air: send OSC…»** adds such a trigger in one step.
+- **OSC monitor** on the same page: every message sent (→) and received (←) with its time.
+
 A command address: `/myobs/` + name, for example `/myobs/fade 1500`. An input is a number from 1 or a
 name in quotes. Buttons, hotkeys, triggers and OSC call the same commands.
 

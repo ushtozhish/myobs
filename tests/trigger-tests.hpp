@@ -335,8 +335,53 @@ void TestOffAirAudio()
 	std::filesystem::remove(wav);
 }
 
+/* show control: a trigger with osc/send fires when the input goes on air */
+void TestOscTrigger()
+{
+	std::mutex mu;
+	std::vector<std::string> got;
+	::myobs::OscServer listener;
+	uint16_t port = 0;
+	for (uint16_t p = 18200; p < 18250 && !port; p++)
+		if (listener.Start(p, [&](const ::myobs::OscMessage &m, const std::string &) {
+			    std::lock_guard<std::mutex> lock(mu);
+			    got.push_back(::myobs::OscToText(m));
+		    }))
+			port = p;
+	Check(port != 0, "osc trigger: a local UDP socket listens");
+	if (!port)
+		return;
+	obs_source_t *in[2] = {MakeInput(1), MakeInput(2)};
+	{
+		::myobs::Switcher sw;
+		sw.AddInput(in[0], "Camera");
+		sw.AddInput(in[1], "PTS");
+		::myobs::RegisterOscCommands();
+		sw.SetCommandHandler([](const std::string &line, uint64_t) { ::myobs::Commands().RunLine(line); });
+		sw.SetTriggers(1, {{::myobs::TriggerEvent::OnAir,
+				    {Cmd("osc/send", {"127.0.0.1:" + std::to_string(port), "/composition/columns/3/connect", "1"}, 0.0)}}});
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		Check(got.empty(), "osc trigger: nothing sent before");
+		sw.SetPreview(1);
+		sw.Cut();
+		Wait([&]() {
+			std::lock_guard<std::mutex> lock(mu);
+			return !got.empty();
+		}, 2000);
+		std::lock_guard<std::mutex> lock(mu);
+		Check(got.size() == 1 && got[0] == "/composition/columns/3/connect 1",
+		      "osc trigger: «goes on air» sends /composition/columns/3/connect 1 (" + (got.empty() ? std::string("nothing") : got[0]) + ")");
+		sw.SetCommandHandler(nullptr);
+		::myobs::Commands().Unregister("osc/send");
+	}
+	listener.Stop();
+	for (obs_source_t *s : in)
+		obs_source_release(s);
+}
+
 inline void Run()
 {
+	TestOscTrigger();
 	TestCommandOrder();
 	TestCommandProject();
 	TestOverlaysOff();

@@ -11,6 +11,7 @@
 #include <util/platform.h>
 
 #include "commands.hpp"
+#include "osc.hpp"
 #include "inputs.hpp"
 #include "overlays_ui.hpp"
 #include "soundstate.hpp"
@@ -781,6 +782,8 @@ inline void RegisterCommands(const Context &c)
 	});
 	/* media/play|pause|stop|restart|toggle <input> (off air), overlay/off [all|1–4] */
 	myobs::RegisterMediaCommands(sw);
+	/* osc/send <target> <address> [args…] (show control, core/osc.hpp) */
+	myobs::RegisterOscCommands();
 	/* titles and timers (titles_ui.hpp) */
 	bus.Register("timer", [sw](const CommandArgs &a) { return titlesui::TimerCommand(sw, FindInput(sw, a, 0), a); });
 	bus.Register("title", [sw](const CommandArgs &a) { return titlesui::TitleCommand(sw, FindInput(sw, a, 0), a); });

@@ -1550,6 +1550,34 @@ Return feed to the guest: %7</source>
         <source>Trigger editor</source>
         <translation>Триггер редакторы</translation>
     </message>
+    <message>
+        <source>Show control (OSC)</source>
+        <translation>Шоуды басқару (OSC)</translation>
+    </message>
+    <message>
+        <source>&lt;target&gt; &lt;address&gt; [arguments…]</source>
+        <translation>&lt;мақсат&gt; &lt;мекенжай&gt; [аргументтер…]</translation>
+    </message>
+    <message>
+        <source>Send an OSC message to a show-control target (Resolume, QLab, a lighting desk, Companion): target = its name in Settings → OSC, its number or host:port; arguments: 5, 0.5, text, true / false, or typed i:5 f:1 s:text</source>
+        <translation>Шоуды басқару мақсатына OSC хабарын жіберу (Resolume, QLab, жарық пульті, Companion): мақсат = Баптаулар → OSC ішіндегі аты, нөмірі немесе хост:порт; аргументтер: 5, 0.5, мәтін, true / false немесе түрімен i:5 f:1 s:мәтін</translation>
+    </message>
+    <message>
+        <source>Send OSC</source>
+        <translation>OSC жіберу</translation>
+    </message>
+    <message>
+        <source>target</source>
+        <translation>мақсат</translation>
+    </message>
+    <message>
+        <source>OSC address</source>
+        <translation>OSC мекенжайы</translation>
+    </message>
+    <message>
+        <source>arguments (separated by spaces)</source>
+        <translation>аргументтер (бос орынмен)</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -1644,6 +1672,50 @@ Return feed to the guest: %7</source>
     <message>
         <source>press «Apply»</source>
         <translation>«Қолдану» түймесін басыңыз</translation>
+    </message>
+    <message>
+        <source>OSC targets (show control: Resolume, QLab, lighting desks, Companion)</source>
+        <translation>OSC мақсаттары (шоуды басқару: Resolume, QLab, жарық пульттері, Companion)</translation>
+    </message>
+    <message>
+        <source>The command «osc/send &lt;target&gt; &lt;address&gt; [arguments]» sends to them — from hot keys, MIDI, triggers, buttons. Example: when an input goes on air → osc/send Resolume /composition/columns/3/connect 1.</source>
+        <translation>«osc/send &lt;мақсат&gt; &lt;мекенжай&gt; [аргументтер]» командасы оларға жібереді — ыстық пернелерден, MIDI-ден, триггерлерден, батырмалардан. Мысал: кіріс эфирге шыққанда → osc/send Resolume /composition/columns/3/connect 1.</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Аты</translation>
+    </message>
+    <message>
+        <source>Host / IP</source>
+        <translation>Хост / IP</translation>
+    </message>
+    <message>
+        <source>+ Target</source>
+        <translation>+ Мақсат</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Тест</translation>
+    </message>
+    <message>
+        <source>Sends /myobs/test 1 to the selected target</source>
+        <translation>Таңдалған мақсатқа /myobs/test 1 жібереді</translation>
+    </message>
+    <message>
+        <source>Sent /myobs/test 1 to %1:%2</source>
+        <translation>/myobs/test 1 %1:%2 мекенжайына жіберілді</translation>
+    </message>
+    <message>
+        <source>Could not send to %1:%2 (check the host)</source>
+        <translation>%1:%2 мекенжайына жіберу мүмкін болмады (хостты тексеріңіз)</translation>
+    </message>
+    <message>
+        <source>OSC monitor (sent → and received ←)</source>
+        <translation>OSC мониторы (жіберілді → және алынды ←)</translation>
     </message>
 </context>
 <context>
@@ -2794,6 +2866,38 @@ Master stream</source>
     <message>
         <source>Paste triggers</source>
         <translation>Триггерлерді қою</translation>
+    </message>
+    <message>
+        <source>On air: send OSC…</source>
+        <translation>Эфирге шыққанда: OSC жіберу…</translation>
+    </message>
+    <message>
+        <source>Show control: when this input goes on air, an OSC message goes to a target (Resolume, QLab, a lighting desk)</source>
+        <translation>Шоуды басқару: бұл кіріс эфирге шыққанда OSC хабары мақсатқа кетеді (Resolume, QLab, жарық пульті)</translation>
+    </message>
+    <message>
+        <source>On air: send OSC — %1</source>
+        <translation>Эфирге шыққанда: OSC жіберу — %1</translation>
+    </message>
+    <message>
+        <source>A target of Settings → OSC (its name) or host:port</source>
+        <translation>Баптаулар → OSC мақсаты (аты) немесе хост:порт</translation>
+    </message>
+    <message>
+        <source>5  0.5  text  true  (typed: i:5 f:1 s:text)</source>
+        <translation>5  0.5  мәтін  true  (түрімен: i:5 f:1 s:мәтін)</translation>
+    </message>
+    <message>
+        <source>Target</source>
+        <translation>Мақсат</translation>
+    </message>
+    <message>
+        <source>OSC address</source>
+        <translation>OSC мекенжайы</translation>
+    </message>
+    <message>
+        <source>Arguments</source>
+        <translation>Аргументтер</translation>
     </message>
 </context>
 <context>

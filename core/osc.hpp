@@ -3,7 +3,8 @@
 //
 // Incoming: messages and bundles; argument types i f d h s S T F N I (blobs are skipped).
 // /myobs/<command> args -> CommandBus (commands.hpp); the program runs them on its UI thread.
-// Outgoing (feedback, tests): messages with i f s arguments.
+// Outgoing: feedback, and «osc/send <target> <address> [args…]» (show control: Resolume, QLab, lighting
+// desks, Companion) to the OSC targets of Settings → OSC; arguments typed i f s T F.
 #pragma once
 
 #include "commands.hpp"
@@ -20,7 +21,33 @@ namespace myobs {
 struct OscMessage {
 	std::string address;
 	CommandArgs args;
+	// type tag per argument ('i' int32, 'f' float32, 's' string, 'T' / 'F' bool); empty or shorter: from
+	// the value (whole numbers 'i', others 'f', text 's'). ParseOsc fills it with the received tags.
+	std::string types;
 };
+
+// «osc/send» arguments as typed: "i:5" int, "f:0.5" float, "s:text" string, "true" / "false" (also T / F)
+// bool, a plain number (whole: int, else float), other text: string. False for a bad "i:" / "f:" value.
+bool OscArgsFromWords(const std::vector<std::string> &words, OscMessage &m);
+// "/address 1 0.5 \"text\" true" (the monitor)
+std::string OscToText(const OscMessage &m);
+
+// OSC targets (Settings → OSC): name -> host and UDP port. «osc/send» takes a name or "host:port".
+struct OscTarget {
+	std::string name, host;
+	uint16_t port = 0;
+};
+void SetOscTargets(std::vector<OscTarget> targets);
+std::vector<OscTarget> OscTargets();
+bool ResolveOscTarget(const std::string &nameOrHostPort, std::string &host, uint16_t &port);
+
+// The OSC monitor: the last messages sent (out) and received, «12:00:01.250 → 192.168.1.5:7000 /a 1».
+void OscLogAdd(bool out, const std::string &peer, const OscMessage &m);
+std::vector<std::string> OscLogRecent(size_t max = 200);
+uint64_t OscLogCount(); // grows with every entry (the monitor redraws when it changes)
+
+// Registers «osc/send» on the command bus (the program and the tests).
+void RegisterOscCommands();
 
 // One UDP packet -> messages (a bundle gives all of its messages). False if malformed.
 bool ParseOsc(const uint8_t *data, size_t size, std::vector<OscMessage> &out);

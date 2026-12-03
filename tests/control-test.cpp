@@ -244,6 +244,54 @@ void TestOscParser()
 	Check(!myobs::ParseOsc(junk, sizeof(junk), out), "osc: packet without '/' refused");
 }
 
+/* OSC out (show control): «osc/send» to a target, typed arguments, read back by a local UDP socket */
+void TestOscSend()
+{
+	std::mutex mu;
+	std::vector<myobs::OscMessage> got;
+	myobs::OscServer listener;
+	uint16_t port = 0;
+	for (uint16_t p = 18100; p < 18150 && !port; p++)
+		if (listener.Start(p, [&](const myobs::OscMessage &m, const std::string &) {
+			    std::lock_guard<std::mutex> lock(mu);
+			    got.push_back(m);
+		    }))
+			port = p;
+	Check(port != 0, "osc send: a local UDP socket listens");
+	if (!port)
+		return;
+	myobs::SetOscTargets({{"Resolume", "127.0.0.1", port}});
+	myobs::RegisterOscCommands();
+	const bool ok1 = myobs::Commands().RunLine("osc/send Resolume /composition/columns/3/connect 1");
+	const bool ok2 = myobs::Commands().RunLine("osc/send 127.0.0.1:" + std::to_string(port) + " /cue/go \"i:7 f:2 0.25 true false hello\" \"s:two words\"");
+	const bool bad = !myobs::Commands().RunLine("osc/send Nobody /x 1") && !myobs::Commands().RunLine("osc/send Resolume noslash 1");
+	for (int i = 0; i < 100; i++) {
+		{
+			std::lock_guard<std::mutex> lock(mu);
+			if (got.size() >= 2)
+				break;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	}
+	listener.Stop();
+	std::lock_guard<std::mutex> lock(mu);
+	Check(ok1 && ok2 && bad, "osc send: the command sends to a target by name and by host:port; unknown target / bad address refused");
+	bool first = got.size() >= 1 && got[0].address == "/composition/columns/3/connect" && got[0].args.size() == 1 && got[0].types == "i" &&
+		     got[0].args[0].number == 1.0;
+	bool second = got.size() >= 2 && got[1].address == "/cue/go" && got[1].types == "iffTFss" && got[1].args.size() == 7 &&
+		      got[1].args[0].number == 7.0 && got[1].args[1].number == 2.0 && std::fabs(got[1].args[2].number - 0.25) < 1e-6 &&
+		      got[1].args[5].text == "hello" && got[1].args[6].text == "two words";
+	if (got.size() >= 2)
+		std::printf("   received: %s | %s (types %s)\n", myobs::OscToText(got[0]).c_str(), myobs::OscToText(got[1]).c_str(), got[1].types.c_str());
+	Check(first, "osc send: address and an int argument arrive");
+	Check(second, "osc send: typed arguments arrive (int, float, float, true, false, string, string with spaces)");
+	bool logged = false;
+	for (const std::string &l : myobs::OscLogRecent())
+		logged = logged || l.find("/cue/go") != std::string::npos;
+	Check(logged, "osc send: the monitor lists the messages");
+	myobs::Commands().Unregister("osc/send");
+}
+
 void TestOscServer()
 {
 	myobs::CommandBus bus;
@@ -334,6 +382,7 @@ int main()
 	TestCommands();
 	TestOscParser();
 	TestOscServer();
+	TestOscSend();
 	midit::Run();
 	std::printf(g_failed ? "control tests: %d FAILED\n" : "control tests: all passed\n", g_failed);
 	return g_failed ? 1 : 0;

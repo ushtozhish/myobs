@@ -2,8 +2,16 @@
 #include "messages.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <ctime>
+#include <deque>
+#include <mutex>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -94,7 +102,21 @@ bool ParseMessage(const uint8_t *data, size_t size, OscMessage &m)
 	std::string tags;
 	if (!ReadString(data, size, p, tags) || tags.empty() || tags[0] != ',')
 		return false;
+	m.types.clear();
 	for (size_t t = 1; t < tags.size(); t++) {
+		const size_t before = m.args.size();
+		struct TagOf { /* the received tag of each argument (after the switch) */
+			OscMessage &m;
+			size_t before;
+			char tag;
+			~TagOf()
+			{
+				if (m.args.size() > before) {
+					m.types.resize(before, '?');
+					m.types += tag == 'S' ? 's' : tag == 'h' ? 'i' : tag == 'd' ? 'f' : tag;
+				}
+			}
+		} tagOf{m, before, tags[t]};
 		switch (tags[t]) {
 		case 'i':
 			if (p + 4 > size)
@@ -199,8 +221,12 @@ std::vector<uint8_t> EncodeOsc(const OscMessage &m)
 	std::vector<uint8_t> out;
 	PutString(out, m.address);
 	std::string tags = ",";
-	for (const CommandArg &a : m.args) {
-		if (!a.isNumber)
+	for (size_t k = 0; k < m.args.size(); k++) {
+		const CommandArg &a = m.args[k];
+		const char want = k < m.types.size() ? m.types[k] : 0;
+		if (want == 'i' || want == 'f' || want == 's' || want == 'T' || want == 'F')
+			tags += want;
+		else if (!a.isNumber)
 			tags += 's';
 		else if (std::fabs(a.number - std::round(a.number)) < 1e-9 && std::fabs(a.number) < 2147483647.0)
 			tags += 'i';
@@ -210,7 +236,9 @@ std::vector<uint8_t> EncodeOsc(const OscMessage &m)
 	PutString(out, tags);
 	for (size_t i = 0; i < m.args.size(); i++) {
 		const CommandArg &a = m.args[i];
-		if (tags[i + 1] == 's') {
+		if (tags[i + 1] == 'T' || tags[i + 1] == 'F') {
+			/* no data */
+		} else if (tags[i + 1] == 's') {
 			PutString(out, a.text);
 		} else if (tags[i + 1] == 'i') {
 			Put32(out, (uint32_t)(int32_t)std::lround(a.number));
@@ -318,6 +346,7 @@ void OscServer::Loop()
 		inet_ntop(AF_INET, &from.sin_addr, ip, sizeof(ip));
 		for (const OscMessage &m : msgs) {
 			received_++;
+			OscLogAdd(false, ip, m);
 			if (callback_)
 				callback_(m, ip);
 		}
@@ -344,10 +373,205 @@ bool OscServer::Send(const std::string &host, uint16_t port, const OscMessage &m
 		const std::vector<uint8_t> data = EncodeOsc(m);
 		ok = sendto(s, (const char *)data.data(), (int)data.size(), 0, res->ai_addr, (SockLen)res->ai_addrlen) ==
 		     (int)data.size();
+		if (m.address.rfind("/myobs/tally/", 0) != 0 && m.address != "/myobs/record/state") /* not the feedback */
+			OscLogAdd(true, host + ":" + std::to_string(port) + (ok ? "" : " (not sent)"), m);
 		CloseSock((uintptr_t)s);
 	}
 	freeaddrinfo(res);
 	return ok;
+}
+
+/* ---- typed arguments, targets, monitor, «osc/send» ---- */
+
+bool OscArgsFromWords(const std::vector<std::string> &words, OscMessage &m)
+{
+	for (const std::string &w : words) {
+		if (w.empty())
+			continue;
+		auto number = [](const std::string &t, double &v) {
+			char *end = nullptr;
+			v = std::strtod(t.c_str(), &end);
+			return end != t.c_str() && *end == 0;
+		};
+		double v = 0.0;
+		std::string low;
+		for (char c : w)
+			low += (char)std::tolower((unsigned char)c);
+		if (w.size() > 2 && w[1] == ':' && (w[0] == 'i' || w[0] == 'f' || w[0] == 's')) {
+			const std::string rest = w.substr(2);
+			if (w[0] == 's') {
+				m.args.emplace_back(rest);
+			} else {
+				if (!number(rest, v))
+					return false;
+				m.args.emplace_back(v);
+			}
+			m.types.resize(m.args.size() - 1, '?');
+			m.types += w[0];
+		} else if (low == "true" || low == "t" || low == "false" || low == "f") {
+			const bool on = low == "true" || low == "t";
+			m.args.emplace_back(on ? 1.0 : 0.0);
+			m.types.resize(m.args.size() - 1, '?');
+			m.types += on ? 'T' : 'F';
+		} else if (number(w, v)) {
+			m.args.emplace_back(v);
+		} else {
+			m.args.emplace_back(w);
+		}
+	}
+	return true;
+}
+
+std::string OscToText(const OscMessage &m)
+{
+	std::string t = m.address;
+	for (size_t i = 0; i < m.args.size(); i++) {
+		const char ty = i < m.types.size() ? m.types[i] : 0;
+		if (ty == 'T' || ty == 'F')
+			t += ty == 'T' ? " true" : " false";
+		else if (ty == 's' || !m.args[i].isNumber)
+			t += " \"" + m.args[i].text + "\"";
+		else if (ty == 'f' && std::fabs(m.args[i].number - std::round(m.args[i].number)) < 1e-9)
+			t += " " + m.args[i].text + ".0";
+		else
+			t += " " + m.args[i].text;
+	}
+	return t;
+}
+
+namespace {
+std::mutex &OscMutex()
+{
+	static std::mutex m;
+	return m;
+}
+std::vector<OscTarget> &TargetList()
+{
+	static std::vector<OscTarget> t;
+	return t;
+}
+std::deque<std::string> &LogLines()
+{
+	static std::deque<std::string> l;
+	return l;
+}
+std::atomic<uint64_t> g_oscLogCount{0};
+} // namespace
+
+void SetOscTargets(std::vector<OscTarget> targets)
+{
+	std::lock_guard<std::mutex> lock(OscMutex());
+	TargetList() = std::move(targets);
+}
+
+std::vector<OscTarget> OscTargets()
+{
+	std::lock_guard<std::mutex> lock(OscMutex());
+	return TargetList();
+}
+
+bool ResolveOscTarget(const std::string &what, std::string &host, uint16_t &port)
+{
+	{
+		std::lock_guard<std::mutex> lock(OscMutex());
+		for (const OscTarget &t : TargetList())
+			if (t.name == what) {
+				host = t.host;
+				port = t.port;
+				return !host.empty() && port;
+			}
+		bool number = !what.empty();
+		for (char c : what)
+			number = number && c >= '0' && c <= '9';
+		if (number) { /* the target's number from 1 */
+			const size_t n = (size_t)std::atoi(what.c_str());
+			if (n >= 1 && n <= TargetList().size()) {
+				host = TargetList()[n - 1].host;
+				port = TargetList()[n - 1].port;
+				return !host.empty() && port;
+			}
+		}
+	}
+	const size_t colon = what.rfind(':');
+	if (colon == std::string::npos || colon == 0)
+		return false;
+	const int p = std::atoi(what.c_str() + colon + 1);
+	if (p < 1 || p > 65535)
+		return false;
+	host = what.substr(0, colon);
+	port = (uint16_t)p;
+	return true;
+}
+
+void OscLogAdd(bool out, const std::string &peer, const OscMessage &m)
+{
+	const auto now = std::chrono::system_clock::now();
+	const std::time_t tt = std::chrono::system_clock::to_time_t(now);
+	const int ms = (int)(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000);
+	std::tm tm = {};
+#ifdef _WIN32
+	localtime_s(&tm, &tt);
+#else
+	localtime_r(&tt, &tm);
+#endif
+	char stamp[32];
+	std::snprintf(stamp, sizeof(stamp), "%02d:%02d:%02d.%03d", tm.tm_hour, tm.tm_min, tm.tm_sec, ms);
+	std::string line = std::string(stamp) + (out ? "  \xE2\x86\x92 " : "  \xE2\x86\x90 ") + peer + "  " + OscToText(m);
+	std::lock_guard<std::mutex> lock(OscMutex());
+	LogLines().push_back(std::move(line));
+	while (LogLines().size() > 500)
+		LogLines().pop_front();
+	g_oscLogCount++;
+}
+
+std::vector<std::string> OscLogRecent(size_t max)
+{
+	std::lock_guard<std::mutex> lock(OscMutex());
+	const auto &l = LogLines();
+	const size_t from = l.size() > max ? l.size() - max : 0;
+	return std::vector<std::string>(l.begin() + (long)from, l.end());
+}
+
+uint64_t OscLogCount()
+{
+	return g_oscLogCount.load();
+}
+
+void RegisterOscCommands()
+{
+	/* osc/send <target> <address> [args…]: an argument given with spaces (one field of the picker) is
+	 * split into words */
+	Commands().Register("osc/send", [](const CommandArgs &a) {
+		std::string host;
+		uint16_t port = 0;
+		if (a.size() < 2 || !ResolveOscTarget(a[0].text, host, port))
+			return false;
+		OscMessage m;
+		m.address = a[1].text;
+		if (m.address.empty() || m.address[0] != '/')
+			return false;
+		std::vector<std::string> words;
+		for (size_t i = 2; i < a.size(); i++) {
+			const std::string &t = a[i].text;
+			if (t.rfind("s:", 0) == 0) { /* a string keeps its spaces */
+				words.push_back(t);
+				continue;
+			}
+			size_t p = 0;
+			while (p < t.size()) {
+				const size_t q = t.find(' ', p);
+				const std::string w = t.substr(p, q == std::string::npos ? std::string::npos : q - p);
+				if (!w.empty())
+					words.push_back(w);
+				if (q == std::string::npos)
+					break;
+				p = q + 1;
+			}
+		}
+		if (!OscArgsFromWords(words, m))
+			return false;
+		return OscServer::Send(host, port, m);
+	});
 }
 
 } // namespace myobs

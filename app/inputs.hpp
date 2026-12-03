@@ -26,6 +26,7 @@
 #include "calls_ui.hpp"
 #include "zoom_ui.hpp"
 #include "switcher.hpp"
+#include "osc.hpp"
 #include "thumbs.hpp"
 #include "recorder.hpp"
 #include "streams.hpp"
@@ -1990,6 +1991,8 @@ private:
 			ovOne[ch]->setCheckable(true);
 			ovOne[ch]->setChecked(ovMask & (1u << ch));
 		}
+		QAction *oscOnAir = menu.addAction(TR("Inputs", "On air: send OSC…"));
+		oscOnAir->setToolTip(TR("Inputs", "Show control: when this input goes on air, an OSC message goes to a target (Resolume, QLab, a lighting desk)"));
 		QAction *trigCopy = menu.addAction(TR("Inputs", "Copy triggers"));
 		trigCopy->setEnabled(!sw_->Triggers(index).empty());
 		QAction *trigPaste = menu.addAction(TR("Inputs", "Paste triggers"));
@@ -2078,6 +2081,10 @@ private:
 			triggersui::SetOnAirOverlayMask(t, m);
 			sw_->SetTriggers(index, t);
 			SaveInputs();
+			return;
+		}
+		if (chosen == oscOnAir) {
+			AddOscOnAir(index);
 			return;
 		}
 		if (chosen == trigCopy) {
@@ -2511,6 +2518,50 @@ private:
 							   .arg(sc->size().height() * sc->devicePixelRatio())});
 		}
 		return out;
+	}
+
+	/* tile menu «On air: send OSC…»: a command action osc/send in «goes on air» */
+	void AddOscOnAir(int index)
+	{
+		QDialog d(this);
+		d.setWindowTitle(TR("Inputs", "On air: send OSC — %1").arg(inputs_[index].name));
+		auto *f = new QFormLayout(&d);
+		auto *target = new QComboBox(&d);
+		target->setEditable(true);
+		for (const myobs::OscTarget &t : myobs::OscTargets())
+			target->addItem(QString::fromStdString(t.name));
+		if (!target->count())
+			target->setEditText("127.0.0.1:7000");
+		target->setToolTip(TR("Inputs", "A target of Settings → OSC (its name) or host:port"));
+		auto *address = new QLineEdit("/composition/columns/1/connect", &d);
+		auto *args = new QLineEdit("1", &d);
+		args->setPlaceholderText(TR("Inputs", "5  0.5  text  true  (typed: i:5 f:1 s:text)"));
+		f->addRow(TR("Inputs", "Target"), target);
+		f->addRow(TR("Inputs", "OSC address"), address);
+		f->addRow(TR("Inputs", "Arguments"), args);
+		auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
+		f->addRow(bb);
+		connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+		connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+		d.resize(520, 0);
+		if (d.exec() != QDialog::Accepted || address->text().trimmed().isEmpty())
+			return;
+		myobs::TriggerAction a;
+		a.kind = myobs::TriggerAction::Kind::Command;
+		a.command = "osc/send";
+		a.values = {target->currentText().trimmed().toStdString(), address->text().trimmed().toStdString(), args->text().trimmed().toStdString()};
+		a.valueInputs = {nullptr, nullptr, nullptr};
+		std::vector<myobs::Trigger> t = sw_->Triggers(index);
+		bool added = false;
+		for (myobs::Trigger &tr : t)
+			if (tr.event == myobs::TriggerEvent::OnAir && !added) {
+				tr.actions.push_back(a);
+				added = true;
+			}
+		if (!added)
+			t.push_back({myobs::TriggerEvent::OnAir, {a}});
+		sw_->SetTriggers(index, t);
+		SaveInputs();
 	}
 
 	triggersui::Options TriggerOptions(int index) const

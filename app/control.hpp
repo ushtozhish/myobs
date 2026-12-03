@@ -18,6 +18,12 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QHeaderView>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QPlainTextEdit>
+#include <QTableWidget>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -37,6 +43,30 @@
 namespace control {
 
 /* ---- OSC ---- */
+
+/* OSC targets for «osc/send» (show control: Resolume, QLab, lighting desks, Companion); this computer */
+inline std::vector<myobs::OscTarget> LoadOscTargets()
+{
+	std::vector<myobs::OscTarget> out;
+	for (const auto &v : QJsonDocument::fromJson(QSettings().value("control/oscTargets").toByteArray()).array()) {
+		const QJsonObject o = v.toObject();
+		myobs::OscTarget t;
+		t.name = o["name"].toString().trimmed().toStdString();
+		t.host = o["host"].toString().trimmed().toStdString();
+		t.port = (uint16_t)std::clamp(o["port"].toInt(7000), 1, 65535);
+		if (!t.name.empty() || !t.host.empty())
+			out.push_back(t);
+	}
+	return out;
+}
+inline void SaveOscTargets(const std::vector<myobs::OscTarget> &targets)
+{
+	QJsonArray arr;
+	for (const myobs::OscTarget &t : targets)
+		arr.append(QJsonObject{{"name", QString::fromStdString(t.name)}, {"host", QString::fromStdString(t.host)}, {"port", (int)t.port}});
+	QSettings().setValue("control/oscTargets", QJsonDocument(arr).toJson(QJsonDocument::Compact));
+	myobs::SetOscTargets(targets);
+}
 
 struct OscSettings {
 	bool enabled = true;
@@ -87,6 +117,7 @@ public:
 	void Apply()
 	{
 		settings_ = OscSettings::Load();
+		myobs::SetOscTargets(LoadOscTargets());
 		server_.Stop();
 		status_.clear();
 		if (settings_.enabled) {
@@ -216,6 +247,62 @@ public:
 		f->addRow(Note(TR("Control", "Sent: /myobs/tally/program n, /myobs/tally/preview n (input number, 0 — none), /myobs/record/state 1|0 — on every change and once a second.")));
 		v->addLayout(f);
 
+		/* OSC out: targets for «osc/send» (show control) */
+		v->addWidget(new QLabel(QString("<b>%1</b>").arg(TR("Control", "OSC targets (show control: Resolume, QLab, lighting desks, Companion)")), this));
+		v->addWidget(Note(TR("Control", "The command «osc/send <target> <address> [arguments]» sends to them — from hot keys, MIDI, triggers, buttons. Example: when an input goes on air → osc/send Resolume /composition/columns/3/connect 1.")));
+		targets_ = new QTableWidget(0, 3, this);
+		targets_->setObjectName("oscTargets");
+		targets_->setHorizontalHeaderLabels({TR("Control", "Name"), TR("Control", "Host / IP"), TR("Control", "UDP port")});
+		targets_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+		targets_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+		targets_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+		targets_->verticalHeader()->setVisible(false);
+		targets_->setMinimumHeight(130);
+		for (const myobs::OscTarget &t : LoadOscTargets())
+			AddTargetRow(QString::fromStdString(t.name), QString::fromStdString(t.host), t.port);
+		v->addWidget(targets_);
+		auto *trow = new QHBoxLayout();
+		auto *add = new QPushButton(TR("Control", "+ Target"), this);
+		auto *del = new QPushButton(TR("Control", "Delete"), this);
+		auto *test = new QPushButton(TR("Control", "Test"), this);
+		test->setToolTip(TR("Control", "Sends /myobs/test 1 to the selected target"));
+		for (QPushButton *b : {add, del, test}) {
+			b->setAutoDefault(false);
+			trow->addWidget(b);
+		}
+		trow->addStretch(1);
+		v->addLayout(trow);
+		testResult_ = Note("");
+		v->addWidget(testResult_);
+		connect(add, &QPushButton::clicked, this, [this]() { AddTargetRow("Resolume", "127.0.0.1", 7000); });
+		connect(del, &QPushButton::clicked, this, [this]() {
+			if (targets_->currentRow() >= 0)
+				targets_->removeRow(targets_->currentRow());
+		});
+		connect(test, &QPushButton::clicked, this, [this]() {
+			const int r = std::max(0, targets_->currentRow());
+			const std::vector<myobs::OscTarget> t = Targets();
+			if (r >= (int)t.size())
+				return;
+			const bool ok = myobs::OscServer::Send(t[r].host, t[r].port, {"/myobs/test", {myobs::CommandArg(1)}});
+			testResult_->setText(ok ? TR("Control", "Sent /myobs/test 1 to %1:%2").arg(QString::fromStdString(t[r].host)).arg(t[r].port)
+					       : TR("Control", "Could not send to %1:%2 (check the host)").arg(QString::fromStdString(t[r].host)).arg(t[r].port));
+		});
+
+		/* monitor of OSC sent and received */
+		v->addWidget(new QLabel(QString("<b>%1</b>").arg(TR("Control", "OSC monitor (sent → and received ←)")), this));
+		monitor_ = new QPlainTextEdit(this);
+		monitor_->setObjectName("oscMonitor");
+		monitor_->setReadOnly(true);
+		monitor_->setMinimumHeight(140);
+		monitor_->setLineWrapMode(QPlainTextEdit::NoWrap);
+		v->addWidget(monitor_);
+		auto *timer = new QTimer(this);
+		timer->setInterval(300);
+		connect(timer, &QTimer::timeout, this, [this]() { RefreshMonitor(); });
+		timer->start();
+		RefreshMonitor();
+
 		/* try a command right here */
 		auto *tryRow = new QHBoxLayout();
 		tryLine_ = new QLineEdit(this);
@@ -274,6 +361,7 @@ public:
 		o.feedback = feedback_->isChecked();
 		o.feedbackHost = host_->text().trimmed();
 		o.feedbackPort = feedbackPort_->value();
+		SaveOscTargets(Targets());
 		const OscSettings old = OscSettings::Load();
 		o.Save();
 		if (o.enabled != old.enabled || o.port != old.port || o.feedback != old.feedback ||
@@ -283,6 +371,46 @@ public:
 	}
 
 private:
+	void AddTargetRow(const QString &name, const QString &host, int port)
+	{
+		const int r = targets_->rowCount();
+		targets_->insertRow(r);
+		targets_->setItem(r, 0, new QTableWidgetItem(name));
+		targets_->setItem(r, 1, new QTableWidgetItem(host));
+		auto *p = new QSpinBox(targets_);
+		p->setRange(1, 65535);
+		p->setValue(port);
+		targets_->setCellWidget(r, 2, p);
+	}
+
+	std::vector<myobs::OscTarget> Targets() const
+	{
+		std::vector<myobs::OscTarget> out;
+		for (int r = 0; r < targets_->rowCount(); r++) {
+			myobs::OscTarget t;
+			t.name = targets_->item(r, 0) ? targets_->item(r, 0)->text().trimmed().toStdString() : std::string();
+			t.host = targets_->item(r, 1) ? targets_->item(r, 1)->text().trimmed().toStdString() : std::string();
+			auto *p = qobject_cast<QSpinBox *>(targets_->cellWidget(r, 2));
+			t.port = (uint16_t)(p ? p->value() : 7000);
+			if (!t.name.empty() || !t.host.empty())
+				out.push_back(t);
+		}
+		return out;
+	}
+
+	void RefreshMonitor()
+	{
+		const uint64_t n = myobs::OscLogCount();
+		if (n == shownLog_)
+			return;
+		shownLog_ = n;
+		QStringList lines;
+		for (const std::string &l : myobs::OscLogRecent(200))
+			lines << QString::fromStdString(l);
+		monitor_->setPlainText(lines.join('\n'));
+		monitor_->moveCursor(QTextCursor::End);
+	}
+
 	QLabel *Note(const QString &text)
 	{
 		auto *l = new QLabel(text, this);
@@ -324,7 +452,10 @@ private:
 	QCheckBox *enabled_ = nullptr, *feedback_ = nullptr;
 	QSpinBox *port_ = nullptr, *feedbackPort_ = nullptr;
 	QLineEdit *host_ = nullptr, *tryLine_ = nullptr;
-	QLabel *status_ = nullptr, *tryResult_ = nullptr;
+	QLabel *status_ = nullptr, *tryResult_ = nullptr, *testResult_ = nullptr;
+	QTableWidget *targets_ = nullptr;
+	QPlainTextEdit *monitor_ = nullptr;
+	uint64_t shownLog_ = ~0ull;
 };
 
 } // namespace control

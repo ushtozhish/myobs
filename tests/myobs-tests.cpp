@@ -67,6 +67,7 @@ extern "C" {
 #include "commands.hpp"
 #include "projectdata.hpp"
 #include "triggers.hpp"
+#include "osc.hpp"
 #include "midi.hpp"
 
 namespace {
