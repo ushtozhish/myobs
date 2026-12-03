@@ -1549,6 +1549,42 @@ Return feed to the guest: %7</source>
 <context>
     <name>Core</name>
     <message>
+        <source>DOMAIN_MAX / INPUT_RANGE must be above the minimum</source>
+        <translation>DOMAIN_MAX / INPUT_RANGE минимумнан үлкен болуы керек</translation>
+    </message>
+    <message>
+        <source>the LUT must have %1 entries, the file has %2</source>
+        <translation>LUT-та %1 мән жолы болуы керек, файлда %2</translation>
+    </message>
+    <message>
+        <source>LUT size %1 is not supported (3D: 2..129, 1D: 2..65536)</source>
+        <translation>LUT өлшемі %1 қолдау көрсетілмейді (3D: 2..129, 1D: 2..65536)</translation>
+    </message>
+    <message>
+        <source>no LUT_1D_SIZE or LUT_3D_SIZE line: not a .cube LUT</source>
+        <translation>LUT_1D_SIZE не LUT_3D_SIZE жолы жоқ: бұл .cube LUT емес</translation>
+    </message>
+    <message>
+        <source>line %1: a value is not a number</source>
+        <translation>%1-жол: мән сан емес</translation>
+    </message>
+    <message>
+        <source>line %1 is not understood: «%2»</source>
+        <translation>%1-жол түсініксіз: «%2»</translation>
+    </message>
+    <message>
+        <source>not a text .cube file</source>
+        <translation>бұл мәтіндік .cube файлы емес</translation>
+    </message>
+    <message>
+        <source>the file is too large for a LUT (%1 MB)</source>
+        <translation>файл LUT үшін тым үлкен (%1 МБ)</translation>
+    </message>
+    <message>
+        <source>cannot open the file %1</source>
+        <translation>%1 файлын ашу мүмкін емес</translation>
+    </message>
+    <message>
         <source>port %1 is used by another program</source>
         <translation>%1 порты басқа бағдарламамен бос емес</translation>
     </message>
@@ -5866,6 +5902,14 @@ On air the clip continues from where it stands</source>
 </context>
 <context>
     <name>Color</name>
+    <message>
+        <source>LUT not applied: %1</source>
+        <translation>LUT қолданылмады: %1</translation>
+    </message>
+    <message>
+        <source>LUT: reading the file…</source>
+        <translation>LUT: файл оқылуда…</translation>
+    </message>
     <message>
         <source>Drag the puck toward a colour (Shift: fine), the bar below is the master. Double click: reset.</source>
         <translation>Нүктені түске қарай сүйреңіз (Shift: дәл), төмендегі жолақ — мастер. Қос шерту: қалпына келтіру.</translation>

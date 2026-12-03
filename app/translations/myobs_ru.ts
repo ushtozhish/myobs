@@ -1549,6 +1549,42 @@ Return feed to the guest: %7</source>
 <context>
     <name>Core</name>
     <message>
+        <source>DOMAIN_MAX / INPUT_RANGE must be above the minimum</source>
+        <translation>DOMAIN_MAX / INPUT_RANGE должен быть больше минимума</translation>
+    </message>
+    <message>
+        <source>the LUT must have %1 entries, the file has %2</source>
+        <translation>в LUT должно быть %1 строк значений, в файле %2</translation>
+    </message>
+    <message>
+        <source>LUT size %1 is not supported (3D: 2..129, 1D: 2..65536)</source>
+        <translation>размер LUT %1 не поддерживается (3D: 2..129, 1D: 2..65536)</translation>
+    </message>
+    <message>
+        <source>no LUT_1D_SIZE or LUT_3D_SIZE line: not a .cube LUT</source>
+        <translation>нет строки LUT_1D_SIZE или LUT_3D_SIZE: это не LUT .cube</translation>
+    </message>
+    <message>
+        <source>line %1: a value is not a number</source>
+        <translation>строка %1: значение — не число</translation>
+    </message>
+    <message>
+        <source>line %1 is not understood: «%2»</source>
+        <translation>строка %1 не распознана: «%2»</translation>
+    </message>
+    <message>
+        <source>not a text .cube file</source>
+        <translation>это не текстовый файл .cube</translation>
+    </message>
+    <message>
+        <source>the file is too large for a LUT (%1 MB)</source>
+        <translation>файл слишком большой для LUT (%1 МБ)</translation>
+    </message>
+    <message>
+        <source>cannot open the file %1</source>
+        <translation>не удаётся открыть файл %1</translation>
+    </message>
+    <message>
         <source>port %1 is used by another program</source>
         <translation>порт %1 занят другой программой</translation>
     </message>
@@ -5866,6 +5902,14 @@ On air the clip continues from where it stands</source>
 </context>
 <context>
     <name>Color</name>
+    <message>
+        <source>LUT not applied: %1</source>
+        <translation>LUT не применён: %1</translation>
+    </message>
+    <message>
+        <source>LUT: reading the file…</source>
+        <translation>LUT: читаю файл…</translation>
+    </message>
     <message>
         <source>Drag the puck toward a colour (Shift: fine), the bar below is the master. Double click: reset.</source>
         <translation>Тяните точку к цвету (Shift: точно), полоса ниже — мастер. Двойной щелчок: сброс.</translation>

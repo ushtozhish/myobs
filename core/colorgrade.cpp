@@ -1,15 +1,22 @@
 #include "colorgrade.hpp"
 
+#include "messages.hpp"
+
 #include <graphics/graphics.h>
 #include <util/platform.h>
 
+#include <sys/stat.h>
+
 #include <algorithm>
+#include <cctype>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <fstream>
+#include <limits>
+#include <map>
 #include <mutex>
-#include <sstream>
+#include <thread>
 
 namespace myobs {
 
@@ -45,83 +52,281 @@ bool Grade::IsIdentity() const
 
 /* ---- .cube ---- */
 
+namespace {
+
+inline bool IsBlank(char c)
+{
+	return c == ' ' || c == '\t' || c == '\f' || c == '\v';
+}
+
+/* one number at p (locale-free; "+1", "1e-05", "-0"); p moves past it */
+bool ReadNumber(const char *&p, const char *end, float &v)
+{
+	while (p < end && IsBlank(*p))
+		p++;
+	if (p < end && *p == '+')
+		p++;
+	const auto r = std::from_chars(p, end, v);
+	if (r.ec == std::errc::result_out_of_range) {
+		/* below the float range (1e-50): zero; above it: refused below as not finite */
+		bool tiny = false;
+		for (const char *q = p; q < r.ptr; q++)
+			if ((*q == 'e' || *q == 'E') && q + 1 < r.ptr && q[1] == '-')
+				tiny = true;
+		v = tiny ? 0.0f : std::numeric_limits<float>::infinity();
+		p = r.ptr;
+		return true;
+	}
+	if (r.ec != std::errc())
+		return false;
+	p = r.ptr;
+	return true;
+}
+
+bool KeyIs(const std::string &a, const char *b)
+{
+	if (a.size() != std::strlen(b))
+		return false;
+	for (size_t i = 0; i < a.size(); i++)
+		if (std::toupper((unsigned char)a[i]) != b[i])
+			return false;
+	return true;
+}
+
+/* a 1D table of n entries (RGB) over [lo, hi] per channel, linear between the entries */
+float Table1D(const float *data, int n, float lo, float hi, int c, float x)
+{
+	const float u = std::clamp((x - lo) / (hi - lo), 0.0f, 1.0f) * (float)(n - 1);
+	const int i0 = std::min((int)u, n - 2);
+	const float f = u - (float)i0;
+	return data[(size_t)i0 * 3 + c] * (1.0f - f) + data[(size_t)(i0 + 1) * 3 + c] * f;
+}
+
+} // namespace
+
 bool ParseCube(const std::string &text, CubeLut &lut, std::string *error)
 {
 	lut = CubeLut();
-	std::istringstream in(text);
-	std::string line;
-	int size1 = 0, size3 = 0;
 	auto fail = [error](const std::string &e) {
 		if (error)
 			*error = e;
 		return false;
 	};
-	while (std::getline(in, line)) {
-		if (!line.empty() && line.back() == '\r')
-			line.pop_back();
-		const size_t first = line.find_first_not_of(" \t");
-		if (first == std::string::npos || line[first] == '#')
-			continue;
-		std::istringstream ls(line.substr(first));
-		std::string key;
-		ls >> key;
-		if (key == "TITLE") {
-			const size_t q1 = line.find('"'), q2 = line.rfind('"');
-			if (q1 != std::string::npos && q2 > q1)
-				lut.title = line.substr(q1 + 1, q2 - q1 - 1);
-		} else if (key == "LUT_1D_SIZE") {
-			ls >> size1;
-		} else if (key == "LUT_3D_SIZE") {
-			ls >> size3;
-		} else if (key == "DOMAIN_MIN") {
-			ls >> lut.domainMin[0] >> lut.domainMin[1] >> lut.domainMin[2];
-		} else if (key == "DOMAIN_MAX") {
-			ls >> lut.domainMax[0] >> lut.domainMax[1] >> lut.domainMax[2];
-		} else if (key == "LUT_1D_INPUT_RANGE" || key == "LUT_3D_INPUT_RANGE") {
-			float a = 0, b = 1;
-			ls >> a >> b;
-			for (int c = 0; c < 3; c++) {
-				lut.domainMin[c] = a;
-				lut.domainMax[c] = b;
+	if (text.find('\0') != std::string::npos)
+		return fail(kMsgLutNotText);
+	const char *p = text.data(), *const end = p + text.size();
+	if (end - p >= 3 && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF)
+		p += 3; /* UTF-8 BOM */
+	int size1 = 0, size3 = 0;
+	float dom[3][2] = {{0, 1}, {0, 1}, {0, 1}}; /* DOMAIN_MIN / MAX (Adobe) */
+	float range1[2] = {0, 1}, range3[2] = {0, 1};
+	bool hasDomain = false, hasRange1 = false, hasRange3 = false;
+	std::vector<float> data;
+	size_t expect = 0; /* entries the sizes ask for (0 = not known yet) */
+	int lineNo = 0;
+	while (p < end) {
+		/* one line: \n, \r\n or \r (old Mac) */
+		const char *eol = p;
+		while (eol < end && *eol != '\n' && *eol != '\r')
+			eol++;
+		const char *ls = p, *le = eol;
+		p = eol;
+		if (p < end)
+			p += (*p == '\r' && p + 1 < end && p[1] == '\n') ? 2 : 1;
+		lineNo++;
+		/* comments: whole line or after the values */
+		for (const char *q = ls; q < le; q++)
+			if (*q == '#') {
+				le = q;
+				break;
 			}
-		} else if ((key[0] >= '0' && key[0] <= '9') || key[0] == '-' || key[0] == '+' || key[0] == '.') {
+		while (ls < le && IsBlank(*ls))
+			ls++;
+		while (le > ls && IsBlank(le[-1]))
+			le--;
+		if (ls == le)
+			continue;
+		const char c0 = *ls;
+		if ((c0 >= '0' && c0 <= '9') || c0 == '-' || c0 == '+' || c0 == '.') {
 			float v[3];
-			std::istringstream vs(line.substr(first));
-			if (!(vs >> v[0] >> v[1] >> v[2]))
-				return fail("bad data line: " + line);
-			lut.data.insert(lut.data.end(), v, v + 3);
+			const char *q = ls;
+			bool ok = ReadNumber(q, le, v[0]) && ReadNumber(q, le, v[1]) && ReadNumber(q, le, v[2]);
+			while (ok && q < le && IsBlank(*q))
+				q++;
+			if (!ok || q != le)
+				return fail(Fill(kMsgLutBadLine, std::to_string(lineNo), std::string(ls, (size_t)std::min<ptrdiff_t>(le - ls, 60))));
+			if (!std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2]))
+				return fail(Fill(kMsgLutNotFinite, std::to_string(lineNo)));
+			if (!expect && (size1 || size3)) {
+				/* the sizes come before the data; both = a 1D shaper, then the 3D table (Resolve) */
+				if ((size3 && (size3 < 2 || size3 > kMaxLut3d)) || (size1 && (size1 < 2 || size1 > kMaxLut1d)))
+					return fail(Fill(kMsgLutSize, std::to_string(size3 ? size3 : size1)));
+				expect = (size_t)size1 + (size_t)size3 * size3 * size3;
+				data.reserve(expect * 3);
+			}
+			if (!expect && data.size() / 3 > (size_t)kMaxLut3d * kMaxLut3d * kMaxLut3d + kMaxLut1d)
+				return fail(kMsgLutNoSize);
+			if (expect && data.size() / 3 >= expect)
+				return fail(Fill(kMsgLutCount, std::to_string(expect), std::to_string(expect + 1) + "+"));
+			data.insert(data.end(), v, v + 3);
+			continue;
+		}
+		/* a keyword line */
+		const char *ke = ls;
+		while (ke < le && !IsBlank(*ke))
+			ke++;
+		const std::string key(ls, ke);
+		const char *q = ke;
+		auto nums = [&](float *out, int n) {
+			for (int i = 0; i < n; i++)
+				if (!ReadNumber(q, le, out[i]) || !std::isfinite(out[i]))
+					return false;
+			return true;
+		};
+		auto size = [&](int &s) {
+			float f = 0;
+			if (!nums(&f, 1) || f != std::floor(f) || f < 0 || f > 1e6f)
+				return false;
+			s = (int)f;
+			return true;
+		};
+		if (KeyIs(key, "TITLE")) {
+			const std::string rest(ke, le);
+			const size_t q1 = rest.find('"'), q2 = rest.rfind('"');
+			lut.title = q1 != std::string::npos && q2 > q1 ? rest.substr(q1 + 1, q2 - q1 - 1) : rest.substr(std::min(rest.size(), rest.find_first_not_of(" \t")));
+		} else if (KeyIs(key, "LUT_1D_SIZE")) {
+			if (!size(size1))
+				return fail(Fill(kMsgLutBadLine, std::to_string(lineNo), std::string(ls, le)));
+		} else if (KeyIs(key, "LUT_3D_SIZE")) {
+			if (!size(size3))
+				return fail(Fill(kMsgLutBadLine, std::to_string(lineNo), std::string(ls, le)));
+		} else if (KeyIs(key, "DOMAIN_MIN") || KeyIs(key, "DOMAIN_MAX")) {
+			float v[3];
+			if (!nums(v, 3))
+				return fail(Fill(kMsgLutBadLine, std::to_string(lineNo), std::string(ls, le)));
+			const int k = KeyIs(key, "DOMAIN_MIN") ? 0 : 1;
+			for (int c = 0; c < 3; c++)
+				dom[c][k] = v[c];
+			hasDomain = true;
+		} else if (KeyIs(key, "LUT_1D_INPUT_RANGE") || KeyIs(key, "LUT_3D_INPUT_RANGE")) {
+			float v[2];
+			if (!nums(v, 2))
+				return fail(Fill(kMsgLutBadLine, std::to_string(lineNo), std::string(ls, le)));
+			float *r = KeyIs(key, "LUT_1D_INPUT_RANGE") ? range1 : range3;
+			r[0] = v[0];
+			r[1] = v[1];
+			(r == range1 ? hasRange1 : hasRange3) = true;
 		} else {
-			/* unknown keywords are skipped (other tools add their own) */
+			/* other keywords are skipped (LUT_IN_VIDEO_RANGE, tools' own lines) */
 		}
 	}
-	if (size3 > 0) {
+	if (!size1 && !size3)
+		return fail(kMsgLutNoSize);
+	if ((size3 && (size3 < 2 || size3 > kMaxLut3d)) || (size1 && (size1 < 2 || size1 > kMaxLut1d)))
+		return fail(Fill(kMsgLutSize, std::to_string(size3 ? size3 : size1)));
+	const size_t want = (size_t)size1 + (size_t)size3 * size3 * size3;
+	if (data.size() != want * 3)
+		return fail(Fill(kMsgLutCount, std::to_string(want), std::to_string(data.size() / 3)));
+	/* the input range of each table: DOMAIN_MIN / MAX (Adobe) or LUT_xD_INPUT_RANGE (Resolve) */
+	float d1[3][2], d3[3][2];
+	for (int c = 0; c < 3; c++) {
+		d1[c][0] = hasRange1 ? range1[0] : hasDomain ? dom[c][0] : 0.0f;
+		d1[c][1] = hasRange1 ? range1[1] : hasDomain ? dom[c][1] : 1.0f;
+		d3[c][0] = hasRange3 ? range3[0] : hasDomain && !size1 ? dom[c][0] : (!size1 && hasRange1) ? range1[0] : 0.0f;
+		d3[c][1] = hasRange3 ? range3[1] : hasDomain && !size1 ? dom[c][1] : (!size1 && hasRange1) ? range1[1] : 1.0f;
+		if (!(d1[c][1] > d1[c][0]) || !(d3[c][1] > d3[c][0]))
+			return fail(kMsgLutDomain);
+	}
+	if (size3 && !size1) {
 		lut.is3d = true;
 		lut.size = size3;
+		lut.data = std::move(data);
+		for (int c = 0; c < 3; c++) {
+			lut.domainMin[c] = d3[c][0];
+			lut.domainMax[c] = d3[c][1];
+		}
+	} else if (size1 && !size3) {
+		lut.is3d = false;
+		for (int c = 0; c < 3; c++) {
+			lut.domainMin[c] = d1[c][0];
+			lut.domainMax[c] = d1[c][1];
+		}
+		if (size1 <= kGpuLut1d) {
+			lut.size = size1;
+			lut.data = std::move(data);
+		} else { /* a long 1D table (4096..65536): resampled to what the GPU table holds */
+			lut.size = kGpuLut1d;
+			lut.data.resize((size_t)kGpuLut1d * 3);
+			for (int i = 0; i < kGpuLut1d; i++)
+				for (int c = 0; c < 3; c++) {
+					const float x = d1[c][0] + (d1[c][1] - d1[c][0]) * (float)i / (float)(kGpuLut1d - 1);
+					lut.data[(size_t)i * 3 + c] = Table1D(data.data(), size1, d1[c][0], d1[c][1], c, x);
+				}
+		}
 	} else {
-		lut.size = size1;
+		/* shaper + 3D (Resolve): baked into one 3D table over the shaper's input range */
+		CubeLut cube;
+		cube.is3d = true;
+		cube.size = size3;
+		cube.data.assign(data.begin() + (ptrdiff_t)size1 * 3, data.end());
+		for (int c = 0; c < 3; c++) {
+			cube.domainMin[c] = d3[c][0];
+			cube.domainMax[c] = d3[c][1];
+		}
+		const int m = std::clamp(size3, 33, 65);
+		lut.is3d = true;
+		lut.size = m;
+		lut.data.resize((size_t)m * m * m * 3);
+		for (int b = 0; b < m; b++)
+			for (int g = 0; g < m; g++)
+				for (int r = 0; r < m; r++) {
+					const int idx[3] = {r, g, b};
+					float in[3], out[3];
+					for (int c = 0; c < 3; c++) {
+						const float x = d1[c][0] + (d1[c][1] - d1[c][0]) * (float)idx[c] / (float)(m - 1);
+						in[c] = Table1D(data.data(), size1, d1[c][0], d1[c][1], c, x);
+					}
+					LutLookup(cube, in, out);
+					std::memcpy(&lut.data[(((size_t)b * m + g) * m + r) * 3], out, sizeof(out));
+				}
+		for (int c = 0; c < 3; c++) {
+			lut.domainMin[c] = d1[c][0];
+			lut.domainMax[c] = d1[c][1];
+		}
 	}
-	if (lut.size < 2 || lut.size > 256)
-		return fail("no LUT_1D_SIZE / LUT_3D_SIZE (2..256)");
-	const size_t want = (size_t)(lut.is3d ? lut.size * lut.size * lut.size : lut.size) * 3;
-	if (lut.data.size() != want)
-		return fail("expected " + std::to_string(want / 3) + " entries, found " + std::to_string(lut.data.size() / 3));
-	for (int c = 0; c < 3; c++)
-		if (!(lut.domainMax[c] > lut.domainMin[c]))
-			return fail("DOMAIN_MAX must be above DOMAIN_MIN");
 	return true;
 }
 
 bool LoadCube(const std::string &path, CubeLut &lut, std::string *error)
 {
-	char *text = os_quick_read_utf8_file(path.c_str());
-	if (!text) {
+	lut = CubeLut();
+	const int64_t bytes = os_get_file_size(path.c_str());
+	if (bytes > (int64_t)kMaxLutFileBytes) {
 		if (error)
-			*error = "cannot read " + path;
+			*error = Fill(kMsgLutTooLarge, std::to_string(bytes / (1024 * 1024)));
 		return false;
 	}
-	const bool ok = ParseCube(text, lut, error);
-	bfree(text);
-	return ok;
+	FILE *f = os_fopen(path.c_str(), "rb");
+	if (!f) {
+		if (error)
+			*error = Fill(kMsgLutCannotRead, path);
+		return false;
+	}
+	std::string text;
+	char buf[1 << 16];
+	size_t n;
+	while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) {
+		text.append(buf, n);
+		if (text.size() > kMaxLutFileBytes)
+			break;
+	}
+	std::fclose(f);
+	if (text.size() > kMaxLutFileBytes) {
+		if (error)
+			*error = Fill(kMsgLutTooLarge, std::to_string(text.size() / (1024 * 1024)));
+		return false;
+	}
+	return ParseCube(text, lut, error);
 }
 
 /* ---- maths ---- */
@@ -572,108 +777,233 @@ technique Draw
 }
 )";
 
+/* LUT files are read and checked on a worker thread, never on the window thread (the panel stays
+ * responsive) nor on the graphics thread (the picture never waits for a disk or a 65³ parse). A file
+ * read once is shared by every input that uses it; picking the same file again re-reads it when it
+ * changed on disk. */
+class LutCache {
+public:
+	struct Result {
+		LutState state = LutState::None;
+		std::shared_ptr<const CubeLut> lut;
+		std::string error;
+		uint64_t serial = 0; /* changes with every new reading of the file */
+	};
+
+	static LutCache &Get()
+	{
+		static LutCache *c = new LutCache(); /* never destroyed: workers may still run at exit */
+		return *c;
+	}
+
+	/* start reading the file when it is not known yet; recheck: when it was read before, read it again
+	 * if it changed on disk (checked on the worker) */
+	void Request(const std::string &path, bool recheck)
+	{
+		if (path.empty())
+			return;
+		std::lock_guard<std::mutex> lock(m_);
+		Entry &e = map_[path];
+		if (e.loading || (e.serial && !recheck))
+			return;
+		e.loading = true;
+		const int64_t known = e.stamp;
+		std::thread([this, path, known]() { Load(path, known); }).detach();
+	}
+
+	Result Peek(const std::string &path)
+	{
+		Result r;
+		if (path.empty())
+			return r;
+		std::lock_guard<std::mutex> lock(m_);
+		auto it = map_.find(path);
+		if (it == map_.end() || (!it->second.serial && it->second.loading)) {
+			r.state = LutState::Loading;
+			return r;
+		}
+		const Entry &e = it->second;
+		r.lut = e.lut;
+		r.error = e.error;
+		r.serial = e.serial;
+		r.state = e.lut ? LutState::Ready : LutState::Error;
+		return r;
+	}
+
+	bool Busy(const std::string &path)
+	{
+		std::lock_guard<std::mutex> lock(m_);
+		auto it = map_.find(path);
+		return it != map_.end() && it->second.loading;
+	}
+
+private:
+	struct Entry {
+		std::shared_ptr<const CubeLut> lut;
+		std::string error;
+		int64_t stamp = 0; /* size and modification time of the file read */
+		uint64_t serial = 0;
+		bool loading = false;
+	};
+
+	static int64_t Stamp(const std::string &path)
+	{
+		struct stat st = {};
+		if (os_stat(path.c_str(), &st) != 0)
+			return -1;
+		return (int64_t)st.st_mtime * 1000003LL + (int64_t)st.st_size;
+	}
+
+	void Load(const std::string &path, int64_t known)
+	{
+		const int64_t stamp = Stamp(path);
+		if (known && stamp == known) { /* unchanged since the last reading */
+			std::lock_guard<std::mutex> lock(m_);
+			map_[path].loading = false;
+			return;
+		}
+		const uint64_t t0 = os_gettime_ns();
+		auto lut = std::make_shared<CubeLut>();
+		std::string err;
+		bool ok = false;
+		try {
+			ok = LoadCube(path, *lut, &err);
+		} catch (const std::exception &x) { /* out of memory and the like: a bad file, not a crash */
+			err = x.what();
+		}
+		if (ok)
+			blog(LOG_INFO, "[MyOBS Color] LUT %s: %s %d, read in %.0f ms", path.c_str(), lut->is3d ? "3D" : "1D", lut->size,
+			     (os_gettime_ns() - t0) / 1e6);
+		else
+			blog(LOG_WARNING, "[MyOBS Color] LUT %s: %s", path.c_str(), err.c_str());
+		std::lock_guard<std::mutex> lock(m_);
+		Entry &e = map_[path];
+		e.lut = ok ? std::shared_ptr<const CubeLut>(std::move(lut)) : nullptr;
+		e.error = ok ? std::string() : err;
+		e.stamp = stamp;
+		e.serial = ++serial_;
+		e.loading = false;
+	}
+
+	std::mutex m_;
+	std::map<std::string, Entry> map_;
+	uint64_t serial_ = 0;
+};
+
 struct GradeFilter {
 	obs_source_t *self = nullptr;
+	/* settings side (Update, any thread) <-> drawing side: held only to copy, never while drawing,
+	 * reading a file or creating a texture */
 	std::mutex m;
 	Grade grade;
 	GradeParams params = {};
 	std::vector<float> curves;
-	std::shared_ptr<CubeLut> lut;
-	std::string lutFile; // loaded from
-	std::string lutError;
-	bool dirty = true; // textures to rebuild (graphics thread)
+	uint64_t curvesSerial = 1;
+	std::string lutPath;
+	/* graphics thread only (Render, Destroy) */
 	gs_effect_t *effect = nullptr;
+	bool effectFailed = false;
 	gs_texture_t *curveTex = nullptr, *lut1 = nullptr, *lut3 = nullptr;
+	uint64_t curveTexSerial = 0;
+	std::shared_ptr<const CubeLut> lutShown; /* the LUT on the GPU */
+	std::string lutShownPath;
+	uint64_t lutShownSerial = 0;
 };
 
-void DestroyTextures(GradeFilter *f)
+void DestroyLutTextures(GradeFilter *f)
 {
-	if (f->curveTex)
-		gs_texture_destroy(f->curveTex);
 	if (f->lut1)
 		gs_texture_destroy(f->lut1);
 	if (f->lut3)
 		gs_voltexture_destroy(f->lut3);
-	f->curveTex = f->lut1 = f->lut3 = nullptr;
+	f->lut1 = f->lut3 = nullptr;
 }
 
-/* graphics thread, f->m held */
-void BuildTextures(GradeFilter *f)
+/* graphics thread: the LUT as a float texture (3D: R fastest, as in the file) */
+bool UploadLut(GradeFilter *f, const CubeLut &l)
 {
-	DestroyTextures(f);
-	if (!f->curves.empty()) {
-		std::vector<float> rgba((size_t)kCurveSize * 4);
-		for (int i = 0; i < kCurveSize; i++) {
-			for (int c = 0; c < 3; c++)
-				rgba[(size_t)i * 4 + c] = f->curves[(size_t)i * 3 + c];
-			rgba[(size_t)i * 4 + 3] = 1.0f;
-		}
-		const uint8_t *data = reinterpret_cast<const uint8_t *>(rgba.data());
-		f->curveTex = gs_texture_create(kCurveSize, 1, GS_RGBA32F, 1, &data, 0);
+	const size_t n = l.is3d ? (size_t)l.size * l.size * l.size : (size_t)l.size;
+	std::vector<float> rgba(n * 4);
+	for (size_t i = 0; i < n; i++) {
+		for (int c = 0; c < 3; c++)
+			rgba[i * 4 + c] = l.data[i * 3 + c];
+		rgba[i * 4 + 3] = 1.0f;
 	}
-	if (f->lut && f->lut->Valid()) {
-		const CubeLut &l = *f->lut;
-		const size_t n = l.is3d ? (size_t)l.size * l.size * l.size : (size_t)l.size;
-		std::vector<float> rgba(n * 4);
-		for (size_t i = 0; i < n; i++) {
-			for (int c = 0; c < 3; c++)
-				rgba[i * 4 + c] = l.data[i * 3 + c];
-			rgba[i * 4 + 3] = 1.0f;
-		}
-		const uint8_t *data = reinterpret_cast<const uint8_t *>(rgba.data());
-		if (l.is3d)
-			f->lut3 = gs_voltexture_create((uint32_t)l.size, (uint32_t)l.size, (uint32_t)l.size, GS_RGBA32F, 1, &data, 0);
-		else
-			f->lut1 = gs_texture_create((uint32_t)l.size, 1, GS_RGBA32F, 1, &data, 0);
+	const uint8_t *data = reinterpret_cast<const uint8_t *>(rgba.data());
+	gs_texture_t *t1 = nullptr, *t3 = nullptr;
+	if (l.is3d)
+		t3 = gs_voltexture_create((uint32_t)l.size, (uint32_t)l.size, (uint32_t)l.size, GS_RGBA32F, 1, &data, 0);
+	else
+		t1 = gs_texture_create((uint32_t)l.size, 1, GS_RGBA32F, 1, &data, 0);
+	if (!t1 && !t3) {
+		blog(LOG_WARNING, "[MyOBS Color] LUT %s %d: the GPU texture could not be created", l.is3d ? "3D" : "1D", l.size);
+		return false;
 	}
-	f->dirty = false;
+	DestroyLutTextures(f); /* the old one only once the new one is there */
+	f->lut1 = t1;
+	f->lut3 = t3;
+	return true;
 }
 
+float Finite(float v, float fallback)
+{
+	return std::isfinite(v) ? v : fallback;
+}
+
+/* NaN / infinity from a damaged project or preset never reaches the shader */
+void Sanitize(Grade &g)
+{
+	for (GradeWheel *w : {&g.lift, &g.gamma, &g.gain, &g.offset}) {
+		w->x = std::clamp(Finite(w->x, 0.0f), -1.0f, 1.0f);
+		w->y = std::clamp(Finite(w->y, 0.0f), -1.0f, 1.0f);
+		w->master = std::clamp(Finite(w->master, w == &g.gain ? 1.0f : 0.0f), -10.0f, 10.0f);
+	}
+	g.contrast = std::clamp(Finite(g.contrast, 1.0f), 0.0f, 10.0f);
+	g.pivot = std::clamp(Finite(g.pivot, 0.435f), 0.0f, 1.0f);
+	g.saturation = std::clamp(Finite(g.saturation, 1.0f), 0.0f, 10.0f);
+	g.hue = std::clamp(Finite(g.hue, 0.0f), -360.0f, 360.0f);
+	g.temperature = std::clamp(Finite(g.temperature, 0.0f), -100.0f, 100.0f);
+	g.tint = std::clamp(Finite(g.tint, 0.0f), -100.0f, 100.0f);
+	g.exposure = std::clamp(Finite(g.exposure, 0.0f), -10.0f, 10.0f);
+	g.lutAmount = std::clamp(Finite(g.lutAmount, 1.0f), 0.0f, 1.0f);
+	for (auto &c : g.curves)
+		for (CurvePoint &p : c) {
+			p.x = std::clamp(Finite(p.x, 0.0f), 0.0f, 1.0f);
+			p.y = std::clamp(Finite(p.y, 0.0f), 0.0f, 1.0f);
+		}
+}
+
+/* Any thread (libobs: the graphics thread's tick for a video filter, the caller's on create). Cheap:
+ * never reads a file - a new LUT path only asks the worker for it. */
 void Update(void *data, obs_data_t *settings)
 {
 	auto *f = static_cast<GradeFilter *>(data);
 	Grade g = GradeFromData(settings);
-	std::shared_ptr<CubeLut> lut;
-	std::string err;
+	Sanitize(g);
+	GradeParams params = MakeParams(g, nullptr); /* the LUT's kind is decided when drawing */
+	std::vector<float> curves = BakeCurves(g);
+	bool newPath;
 	{
 		std::lock_guard<std::mutex> lock(f->m);
-		if (g.lutPath == f->lutFile)
-			lut = f->lut;
-		err = f->lutError;
+		newPath = g.lutPath != f->lutPath;
+		const bool curvesChanged = curves != f->curves;
+		f->lutPath = g.lutPath;
+		f->grade = std::move(g);
+		f->params = params;
+		if (curvesChanged) {
+			f->curves = std::move(curves);
+			f->curvesSerial++;
+		}
 	}
-	if (g.lutPath.empty()) {
-		lut.reset();
-		err.clear();
-	} else if (!lut && (err.empty() || g.lutPath != f->lutFile)) {
-		auto l = std::make_shared<CubeLut>();
-		err.clear();
-		if (LoadCube(g.lutPath, *l, &err))
-			lut = l;
-		else
-			blog(LOG_WARNING, "[MyOBS Color] LUT %s: %s", g.lutPath.c_str(), err.c_str());
-	}
-	std::lock_guard<std::mutex> lock(f->m);
-	f->lutFile = g.lutPath;
-	f->lutError = err;
-	f->lut = lut;
-	f->grade = g;
-	f->params = MakeParams(g, lut.get());
-	f->curves = BakeCurves(g);
-	f->dirty = true;
+	if (newPath)
+		LutCache::Get().Request(f->lutPath, true);
 }
 
 void *Create(obs_data_t *settings, obs_source_t *source)
 {
 	auto *f = new GradeFilter();
 	f->self = source;
-	obs_enter_graphics();
-	char *err = nullptr;
-	f->effect = gs_effect_create(kEffect, "myobs_color_grade.effect", &err);
-	if (!f->effect)
-		blog(LOG_ERROR, "[MyOBS Color] shader: %s", err ? err : "?");
-	bfree(err);
-	obs_leave_graphics();
-	Update(f, settings);
+	Update(f, settings); /* the shader is built when first drawn (graphics thread) */
 	return f;
 }
 
@@ -681,7 +1011,9 @@ void Destroy(void *data)
 {
 	auto *f = static_cast<GradeFilter *>(data);
 	obs_enter_graphics();
-	DestroyTextures(f);
+	DestroyLutTextures(f);
+	if (f->curveTex)
+		gs_texture_destroy(f->curveTex);
 	if (f->effect)
 		gs_effect_destroy(f->effect);
 	obs_leave_graphics();
@@ -695,16 +1027,82 @@ void SetVec3(gs_effect_t *e, const char *name, const float *v)
 	gs_effect_set_vec3(gs_effect_get_param_by_name(e, name), &x);
 }
 
+/* graphics thread (inside the graphics context) */
 void Render(void *data, gs_effect_t *)
 {
 	auto *f = static_cast<GradeFilter *>(data);
-	std::lock_guard<std::mutex> lock(f->m);
-	if (!f->effect || f->grade.IsIdentity()) {
+	GradeParams p;
+	std::string lutPath;
+	bool identity;
+	std::vector<float> curves;
+	uint64_t curvesSerial;
+	{
+		std::lock_guard<std::mutex> lock(f->m);
+		identity = f->grade.IsIdentity();
+		p = f->params;
+		lutPath = f->lutPath;
+		curvesSerial = f->curvesSerial;
+		if (curvesSerial != f->curveTexSerial)
+			curves = f->curves;
+	}
+	if (!f->effect && !f->effectFailed) {
+		char *err = nullptr;
+		f->effect = gs_effect_create(kEffect, "myobs_color_grade.effect", &err);
+		if (!f->effect) {
+			f->effectFailed = true;
+			blog(LOG_ERROR, "[MyOBS Color] shader: %s", err ? err : "?");
+		}
+		bfree(err);
+	}
+	if (!f->effect || identity) {
 		obs_source_skip_video_filter(f->self);
 		return;
 	}
-	if (f->dirty)
-		BuildTextures(f);
+	/* curves: a new table only when they changed (not on every intensity move) */
+	if (curvesSerial != f->curveTexSerial) {
+		if (f->curveTex)
+			gs_texture_destroy(f->curveTex);
+		f->curveTex = nullptr;
+		if (curves.size() == (size_t)kCurveSize * 3) {
+			std::vector<float> rgba((size_t)kCurveSize * 4);
+			for (int i = 0; i < kCurveSize; i++) {
+				for (int c = 0; c < 3; c++)
+					rgba[(size_t)i * 4 + c] = curves[(size_t)i * 3 + c];
+				rgba[(size_t)i * 4 + 3] = 1.0f;
+			}
+			const uint8_t *td = reinterpret_cast<const uint8_t *>(rgba.data());
+			f->curveTex = gs_texture_create(kCurveSize, 1, GS_RGBA32F, 1, &td, 0);
+		}
+		f->curveTexSerial = curvesSerial;
+	}
+	/* LUT: what the worker has read for the path (while a new file is read the previous LUT stays) */
+	if (lutPath.empty()) {
+		if (f->lutShown)
+			DestroyLutTextures(f);
+		f->lutShown.reset();
+		f->lutShownPath.clear();
+		f->lutShownSerial = 0;
+	} else {
+		const LutCache::Result r = LutCache::Get().Peek(lutPath);
+		if (r.state == LutState::Ready && (lutPath != f->lutShownPath || r.serial != f->lutShownSerial)) {
+			if (UploadLut(f, *r.lut))
+				f->lutShown = r.lut;
+			else
+				f->lutShown.reset();
+			f->lutShownPath = lutPath;
+			f->lutShownSerial = r.serial;
+		} else if (r.state == LutState::Error && f->lutShownPath != lutPath) {
+			DestroyLutTextures(f); /* a file that cannot be used: no LUT (the panel says why) */
+			f->lutShown.reset();
+			f->lutShownPath = lutPath;
+			f->lutShownSerial = r.serial;
+		}
+	}
+	const CubeLut *lut = f->lutShown.get();
+	int kind = lut && p.lutAmount > 0.0f ? (lut->is3d ? 2 : 1) : 0;
+	if ((kind == 2 && !f->lut3) || (kind == 1 && !f->lut1))
+		kind = 0;
+
 	const enum gs_color_space spaces[] = {GS_CS_SRGB, GS_CS_SRGB_16F, GS_CS_709_EXTENDED};
 	const enum gs_color_space space = obs_source_get_color_space(obs_filter_get_target(f->self), 3, spaces);
 	/* 16-bit float in between: the input is not rounded to 8 bits before the grade */
@@ -713,7 +1111,6 @@ void Render(void *data, gs_effect_t *)
 							      OBS_NO_DIRECT_RENDERING))
 		return;
 	gs_effect_t *e = f->effect;
-	const GradeParams &p = f->params;
 	SetVec3(e, "wb", p.wb);
 	SetVec3(e, "offs", p.offset);
 	SetVec3(e, "lift", p.lift);
@@ -725,23 +1122,20 @@ void Render(void *data, gs_effect_t *)
 	SetVec3(e, "hue0", p.hue);
 	SetVec3(e, "hue1", p.hue + 3);
 	SetVec3(e, "hue2", p.hue + 6);
-	const bool curves = p.curves && f->curveTex;
-	gs_effect_set_float(gs_effect_get_param_by_name(e, "use_curves"), curves ? 1.0f : 0.0f);
+	const bool useCurves = p.curves && f->curveTex;
+	gs_effect_set_float(gs_effect_get_param_by_name(e, "use_curves"), useCurves ? 1.0f : 0.0f);
 	gs_effect_set_texture(gs_effect_get_param_by_name(e, "curve_tex"), f->curveTex);
-	int kind = p.lutKind;
-	if ((kind == 2 && !f->lut3) || (kind == 1 && !f->lut1))
-		kind = 0;
 	gs_effect_set_float(gs_effect_get_param_by_name(e, "lut_kind"), (float)kind);
 	gs_effect_set_texture(gs_effect_get_param_by_name(e, "lut1d"), f->lut1);
 	gs_effect_set_texture(gs_effect_get_param_by_name(e, "lut3d"), f->lut3);
 	gs_effect_set_float(gs_effect_get_param_by_name(e, "lut_amount"), p.lutAmount);
 	float dmin[3] = {0, 0, 0}, dscale[3] = {1, 1, 1};
-	if (f->lut)
+	if (lut)
 		for (int c = 0; c < 3; c++) {
-			dmin[c] = f->lut->domainMin[c];
-			dscale[c] = 1.0f / (f->lut->domainMax[c] - f->lut->domainMin[c]);
+			dmin[c] = lut->domainMin[c];
+			dscale[c] = 1.0f / (lut->domainMax[c] - lut->domainMin[c]);
 		}
-	gs_effect_set_float(gs_effect_get_param_by_name(e, "lut_size"), f->lut ? (float)f->lut->size : 2.0f);
+	gs_effect_set_float(gs_effect_get_param_by_name(e, "lut_size"), lut ? (float)lut->size : 2.0f);
 	SetVec3(e, "dom_min", dmin);
 	SetVec3(e, "dom_scale", dscale);
 	gs_blend_state_push();
@@ -835,19 +1229,38 @@ void SetInputGradeBypass(obs_source_t *input, bool bypass)
 	SetInputGrade(input, g);
 }
 
-std::string InputGradeLutError(obs_source_t *input)
+namespace {
+/* the LUT path of the input's grade filter ("" = none / no filter) */
+std::string FilterLutPath(obs_source_t *input)
 {
 	obs_source_t *f = input ? FindFilter(input) : nullptr;
 	if (!f)
 		return "";
 	auto *gf = static_cast<GradeFilter *>(obs_obj_get_data(f));
-	std::string err;
+	std::string path;
 	if (gf) {
 		std::lock_guard<std::mutex> lock(gf->m);
-		err = gf->lutError;
+		path = gf->lutPath;
 	}
 	obs_source_release(f);
-	return err;
+	return path;
+}
+} // namespace
+
+std::string InputGradeLutError(obs_source_t *input)
+{
+	const LutCache::Result r = LutCache::Get().Peek(FilterLutPath(input));
+	return r.state == LutState::Error ? r.error : std::string();
+}
+
+LutState InputGradeLutState(obs_source_t *input)
+{
+	const std::string path = FilterLutPath(input);
+	if (path.empty())
+		return LutState::None;
+	if (LutCache::Get().Busy(path))
+		return LutState::Loading;
+	return LutCache::Get().Peek(path).state;
 }
 
 } // namespace myobs

@@ -197,6 +197,96 @@ std::string MakeCubeText(int n, bool is3d)
 	return t;
 }
 
+/* the same LUT as another tool writes it: line ends, BOM, comments after the values, keywords in any order */
+std::string CubeVariant(const std::string &base, const char *nl, bool bom, bool tailComments)
+{
+	std::string out = bom ? "\xEF\xBB\xBF" : "";
+	out += "# Created by DaVinci Resolve\nLUT_IN_VIDEO_RANGE\n";
+	size_t a = 0;
+	while (a < base.size()) {
+		size_t b = base.find('\n', a);
+		if (b == std::string::npos)
+			b = base.size();
+		std::string line = base.substr(a, b - a);
+		if (tailComments && !line.empty() && (line[0] >= '0' && line[0] <= '9'))
+			line += "   # entry";
+		out += line + nl;
+		a = b + 1;
+	}
+	return out;
+}
+
+/* .cube files as real tools write them, and refused files with a clear reason */
+void TestCubeVariants()
+{
+	std::string err;
+	for (int n : {17, 33, 65}) {
+		const std::string base = MakeCubeText(n, true);
+		myobs::CubeLut ref;
+		myobs::ParseCube(base, ref, &err);
+		struct V {
+			const char *what, *nl;
+			bool bom, comments;
+		};
+		for (const V &v : {V{"LF", "\n", false, false}, V{"CRLF + BOM (Windows)", "\r\n", true, false}, V{"CR (old Mac)", "\r", false, false},
+				   V{"comments after the values", "\r\n", false, true}}) {
+			myobs::CubeLut l;
+			err.clear();
+			const uint64_t t0 = os_gettime_ns();
+			const bool ok = myobs::ParseCube(CubeVariant(base, v.nl, v.bom, v.comments), l, &err);
+			const double ms = (os_gettime_ns() - t0) / 1e6;
+			Check(ok && l.is3d && l.size == n && l.data == ref.data && l.title == "MyOBS test",
+			      "cube: 3D " + std::to_string(n) + "³ " + v.what + " (" + std::to_string((int)ms) + " ms) " + err);
+		}
+	}
+	{ /* Resolve: a 1D shaper over 0..2 then a 3D table over 0..1 (here: shaper x/2, 3D = identity) */
+		std::string t = "TITLE \"shaper\"\nLUT_1D_SIZE 5\nLUT_1D_INPUT_RANGE 0.0 2.0\nLUT_3D_SIZE 3\nLUT_3D_INPUT_RANGE 0.0 1.0\n";
+		for (int i = 0; i < 5; i++)
+			t += std::to_string(i / 4.0) + " " + std::to_string(i / 4.0) + " " + std::to_string(i / 4.0) + "\n";
+		for (int b = 0; b < 3; b++)
+			for (int g = 0; g < 3; g++)
+				for (int r = 0; r < 3; r++)
+					t += std::to_string(r / 2.0) + " " + std::to_string(g / 2.0) + " " + std::to_string(b / 2.0) + "\n";
+		myobs::CubeLut l;
+		const bool ok = myobs::ParseCube(t, l, &err);
+		float in[3] = {1.0f, 0.5f, 2.0f}, o[3] = {0, 0, 0};
+		if (ok)
+			myobs::LutLookup(l, in, o);
+		Check(ok && l.is3d && Near(l.domainMax[0], 2.0f) && Near(o[0], 0.5f, 1e-3f) && Near(o[1], 0.25f, 1e-3f) && Near(o[2], 1.0f, 1e-3f),
+		      "cube: Resolve shaper + 3D baked into one 3D table over the shaper's range " + err);
+	}
+	{ /* a long 1D table (65536): resampled for the GPU, same curve */
+		std::string t = "LUT_1D_SIZE 65536\n";
+		char line[64];
+		for (int i = 0; i < 65536; i++) {
+			const double x = i / 65535.0;
+			std::snprintf(line, sizeof(line), "%.7f %.7f %.7f\n", x * x, std::sqrt(x), 1.0 - x);
+			t += line;
+		}
+		myobs::CubeLut l;
+		const bool ok = myobs::ParseCube(t, l, &err);
+		float in[3] = {0.3f, 0.3f, 0.3f}, o[3] = {0, 0, 0};
+		if (ok)
+			myobs::LutLookup(l, in, o);
+		Check(ok && !l.is3d && l.size == myobs::kGpuLut1d && Near(o[0], 0.09f, 1e-4f) && Near(o[1], std::sqrt(0.3f), 1e-3f),
+		      "cube: 1D 65536 entries read (resampled to the GPU table) " + err);
+	}
+	struct Bad {
+		const char *text, *what, *says;
+	};
+	for (const Bad &b : {Bad{"LUT_3D_SIZE 2\n0 0 0\n1 1 1\n", "entries missing", "must have 8"},
+			     Bad{"LUT_1D_SIZE 2\n0 0 0\n1 x 1\n", "a broken value line", "line 3"},
+			     Bad{"LUT_1D_SIZE 2\n0 0 nan\n1 1 1\n", "NaN", "not a number"},
+			     Bad{"LUT_3D_SIZE 300\n", "3D size 300", "300"},
+			     Bad{"just some text\n", "not a LUT", "LUT_3D_SIZE"},
+			     Bad{"LUT_1D_SIZE 2\nDOMAIN_MIN 1 1 1\nDOMAIN_MAX 0 0 0\n0 0 0\n1 1 1\n", "inverted domain", "DOMAIN_MAX"}}) {
+		myobs::CubeLut l;
+		err.clear();
+		const bool ok = myobs::ParseCube(b.text, l, &err);
+		Check(!ok && err.find(b.says) != std::string::npos, std::string("cube: refused with a reason - ") + b.what + ": «" + err + "»");
+	}
+}
+
 void TestColorMath()
 {
 	using myobs::Grade;
@@ -320,6 +410,7 @@ void TestColorMath()
 		myobs::CubeLut bad;
 		Check(!myobs::ParseCube("LUT_3D_SIZE 2\n0 0 0\n1 1 1\n", bad, &err), "cube: a LUT with missing entries is refused");
 	}
+	TestCubeVariants();
 	{
 		Grade g;
 		g.lift = {0.2f, -0.3f, 0.05f};
@@ -335,6 +426,121 @@ void TestColorMath()
 }
 
 /* ---- GPU against the CPU reference ---- */
+
+/* the filter has taken the settings (next engine tick) and its LUT file is read (worker thread) */
+void WaitGradeLut(obs_source_t *src)
+{
+	std::this_thread::sleep_for(std::chrono::milliseconds(250));
+	for (int i = 0; i < 200 && myobs::InputGradeLutState(src) == myobs::LutState::Loading; i++)
+		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+}
+
+/* worst difference (0..255) between the filter's picture and the CPU reference over the 144 colours */
+int GradeWorst(obs_source_t *src, const myobs::Grade &g, const myobs::CubeLut *lut, int *cellsOut = nullptr)
+{
+	uint32_t stride = 0;
+	const std::vector<uint8_t> px = ReadSource(src, kW, kH, stride);
+	const myobs::GradeParams p = myobs::MakeParams(g, lut);
+	const std::vector<float> curves = myobs::BakeCurves(g);
+	int worst = 0, cells = 0;
+	for (int i = 0; i < (int)(kW / kSwatchCell) * (int)(kH / kSwatchCell) && !px.empty(); i++) {
+		const int cx = (i % (kW / kSwatchCell)) * kSwatchCell + kSwatchCell / 2;
+		const int cy = (i / (kW / kSwatchCell)) * kSwatchCell + kSwatchCell / 2;
+		uint8_t in8[3];
+		SwatchColor(i, in8);
+		float v[3];
+		for (int k = 0; k < 3; k++)
+			v[k] = myobs::SrgbDecode(in8[k] / 255.0f);
+		myobs::ApplyGrade(p, lut, curves, v);
+		for (int k = 0; k < 3; k++) {
+			const int want = (int)std::lround(std::clamp(myobs::SrgbEncode(v[k]), 0.0f, 1.0f) * 255.0f);
+			worst = std::max(worst, std::abs(want - (int)px[(size_t)cy * stride + (size_t)cx * 4 + k]));
+		}
+		cells++;
+	}
+	if (cellsOut)
+		*cellsOut = cells;
+	return px.empty() ? 999 : worst;
+}
+
+/* LUTs while the picture runs (the operator's freeze in 0.10): real-world .cube files (17³, 33³, 65³,
+ * 1D, Resolve shaper, CRLF), rapid changes of the LUT and its intensity; every call returns at once,
+ * the picture never waits, a bad file is refused with its reason and the grade goes on. */
+void TestColorLutLive()
+{
+	RegisterSwatch();
+	obs_data_t *s = obs_data_create();
+	obs_data_set_int(s, "mode", 0);
+	obs_source_t *src = obs_source_create_private("myobs_test_swatch", "lut swatch", s);
+	obs_data_release(s);
+	char *exe = os_get_executable_path_ptr("");
+	const std::string dir = exe ? exe : "";
+	bfree(exe);
+	struct File {
+		std::string path, text;
+	};
+	std::vector<File> files = {{dir + "live-17.cube", CubeVariant(MakeCubeText(17, true), "\r\n", true, false)},
+				   {dir + "live-33.cube", CubeVariant(MakeCubeText(33, true), "\n", false, true)},
+				   {dir + "live-65.cube", CubeVariant(MakeCubeText(65, true), "\r\n", false, false)},
+				   {dir + "live-1d.cube", MakeCubeText(1024, false)},
+				   {dir + "live-bad.cube", "LUT_3D_SIZE 17\n0 0 0\n"}};
+	for (const File &f : files)
+		os_quick_write_utf8_file(f.path.c_str(), f.text.c_str(), f.text.size(), false);
+
+	myobs::Grade g;
+	g.gain.master = 1.05f;
+	double slowestCall = 0.0, slowestFrame = 0.0;
+	const uint64_t start = os_gettime_ns();
+	for (int i = 0; i < 60; i++) {
+		g.lutPath = files[(size_t)(i * 7 % 5)].path;
+		g.lutAmount = 0.2f + 0.8f * (float)((i * 13) % 10) / 9.0f;
+		const uint64_t t0 = os_gettime_ns();
+		myobs::SetInputGrade(src, g); /* what the panel does on every slider step */
+		(void)myobs::InputGradeLutError(src);
+		(void)myobs::InputGradeLutState(src);
+		const uint64_t t1 = os_gettime_ns();
+		uint32_t stride = 0;
+		const std::vector<uint8_t> px = ReadSource(src, 64, 36, stride); /* a frame, like the panel's preview */
+		const uint64_t t2 = os_gettime_ns();
+		slowestCall = std::max(slowestCall, (t1 - t0) / 1e6);
+		slowestFrame = std::max(slowestFrame, (t2 - t1) / 1e6);
+		std::this_thread::sleep_for(std::chrono::milliseconds(i % 3 == 0 ? 0 : 20));
+	}
+	std::printf("  colour LUT live: 60 changes in %.0f ms, slowest call %.1f ms, slowest frame %.1f ms\n",
+		    (os_gettime_ns() - start) / 1e6, slowestCall, slowestFrame);
+	Check(slowestCall < 50.0, "colour LUT live: changing the LUT / intensity never blocks the caller (" + std::to_string((int)slowestCall) + " ms)");
+	Check(slowestFrame < 1000.0, "colour LUT live: drawing never waits for a LUT file (" + std::to_string((int)slowestFrame) + " ms)");
+
+	for (size_t k = 0; k < files.size(); k++) {
+		g.lutPath = files[k].path;
+		g.lutAmount = 0.6f;
+		myobs::SetInputGrade(src, g);
+		WaitGradeLut(src);
+		myobs::CubeLut lut;
+		std::string err;
+		const bool ok = myobs::LoadCube(files[k].path, lut, &err);
+		const std::string name = files[k].path.substr(dir.size());
+		if (!ok) {
+			Check(myobs::InputGradeLutState(src) == myobs::LutState::Error && !myobs::InputGradeLutError(src).empty(),
+			      "colour LUT live: " + name + " refused with a reason: «" + myobs::InputGradeLutError(src) + "»");
+			const int worst = GradeWorst(src, g, nullptr);
+			Check(worst <= 3, "colour LUT live: with a refused LUT the rest of the grade still works (worst " + std::to_string(worst) + ")");
+			continue;
+		}
+		Check(myobs::InputGradeLutState(src) == myobs::LutState::Ready, "colour LUT live: " + name + " read");
+		int cells = 0;
+		const int worst = GradeWorst(src, g, &lut, &cells);
+		Check(cells == 144 && worst <= 3, "colour LUT live: " + name + " at 60 % graded = CPU reference (worst " + std::to_string(worst) + ")");
+	}
+	/* back to no LUT at once */
+	g.lutPath.clear();
+	myobs::SetInputGrade(src, g);
+	WaitGradeLut(src);
+	Check(myobs::InputGradeLutState(src) == myobs::LutState::None && GradeWorst(src, g, nullptr) <= 3, "colour LUT live: LUT removed - the grade without it");
+	obs_source_release(src);
+	for (const File &f : files)
+		os_unlink(f.path.c_str());
+}
 
 void TestColorGpu()
 {
@@ -392,7 +598,7 @@ void TestColorGpu()
 	}
 	for (Case &c : cases) {
 		myobs::SetInputGrade(src, c.g);
-		std::this_thread::sleep_for(std::chrono::milliseconds(200)); /* a filter takes new settings on the next tick */
+		WaitGradeLut(src); /* a filter takes new settings on the next tick; the LUT is read on a worker */
 		myobs::CubeLut lut;
 		const bool hasLut = !c.g.lutPath.empty() && myobs::LoadCube(c.g.lutPath, lut);
 		Check(myobs::InputGradeLutError(src).empty(), std::string("colour GPU: ") + c.name + ": LUT read by the filter");

@@ -63,6 +63,13 @@ struct Grade {
 };
 
 // A .cube LUT (Adobe / Resolve format): 1D or 3D, values in data (R G B per entry; 3D with R fastest).
+// Read: TITLE, LUT_1D_SIZE / LUT_3D_SIZE, DOMAIN_MIN / MAX, LUT_1D / 3D_INPUT_RANGE, comments (also after
+// the values), LF / CRLF / CR line ends, a UTF-8 BOM; other keywords are skipped. A Resolve «shaper»
+// file (a 1D table followed by a 3D one) is baked into one 3D table (33..65) over the shaper's range;
+// a 1D table longer than kGpuLut1d is resampled to it (what the GPU table holds). Values must be
+// finite numbers; the error says which line is wrong.
+constexpr int kMaxLut3d = 129, kMaxLut1d = 65536, kGpuLut1d = 4096;
+constexpr size_t kMaxLutFileBytes = 256u * 1024u * 1024u;
 struct CubeLut {
 	bool is3d = false;
 	int size = 0;
@@ -116,7 +123,11 @@ void SetInputGrade(obs_source_t *input, const Grade &g);
 Grade InputGrade(obs_source_t *input);
 bool HasInputGrade(obs_source_t *input);
 void SetInputGradeBypass(obs_source_t *input, bool bypass);
-// the LUT file of the grade could not be read: its error ("" = fine / none)
+// LUT files are read on a worker thread (never the window or the graphics thread); until the new file
+// is read the previous LUT stays on the picture. The file of the grade could not be used: its error
+// ("" = fine / none / still reading; core/messages.hpp templates, translated by the program).
 std::string InputGradeLutError(obs_source_t *input);
+enum class LutState { None, Loading, Ready, Error };
+LutState InputGradeLutState(obs_source_t *input);
 
 } // namespace myobs

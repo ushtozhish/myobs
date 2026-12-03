@@ -893,8 +893,14 @@ public:
 				grade_ = myobs::InputGrade(Source());
 				Fill();
 			}
-			const QString err = QString::fromStdString(myobs::InputGradeLutError(Source()));
-			error_->setText(err.isEmpty() ? QString() : TR("Color", "LUT: %1").arg(err));
+			/* the LUT is read on a worker thread: «reading…» meanwhile, then the reason a file is refused */
+			const myobs::LutState lut = myobs::InputGradeLutState(Source());
+			const QString err = lut == myobs::LutState::Error ? i18n::TrCore(myobs::InputGradeLutError(Source())) : QString();
+			const QString text = lut == myobs::LutState::Loading ? TR("Color", "LUT: reading the file…")
+					     : err.isEmpty()			  ? QString()
+										  : TR("Color", "LUT not applied: %1").arg(err);
+			if (error_->text() != text)
+				error_->setText(text);
 		});
 		timer->start();
 		editing_.setSingleShot(true);

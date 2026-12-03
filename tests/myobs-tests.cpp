@@ -3933,6 +3933,7 @@ int main()
 		TestBrowser();
 		TestBrowserInteract();
 		TestColorGpu();
+		TestColorLutLive();
 		TestLayers();
 		TestMergeLayers();
 		TestTitles();
