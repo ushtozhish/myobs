@@ -1756,6 +1756,7 @@ public:
 			}
 			demoui::CornerClicks(this, buttons, check);
 			DemoDialogs(dir);
+			DemoScreenStrip(dir, tag, check);
 			const QImage after = demoui::RealShot(this);
 			if (!after.isNull())
 				after.save(dir + "/" + tag + "_real_after_clicks.png");
@@ -1763,6 +1764,55 @@ public:
 			QTimer::singleShot(300, this, []() { QApplication::quit(); });
 		});
 		QTimer::singleShot(60000, this, []() { QApplication::quit(); });
+	}
+
+	/* the strip «Экраны» at this scale: S1 goes to monitor 1 (on CI the monitor of the MyOBS window): a note of
+	 * ONE line (the strip keeps its height), the question «show over the window?», the screen's menu with its
+	 * monitor (number as in Windows, name, resolution, «MyOBS main window»); dpi<percent>_screens_*.png */
+	void DemoScreenStrip(const QString &dir, const QString &tag, const std::function<void(bool, const QString &)> &check)
+	{
+		screensui::Strip *strip = inputs_->ScreenStrip();
+		ScreenOutputs *out = inputs_->Screens();
+		if (!strip || !out) {
+			check(false, "screens strip: made");
+			return;
+		}
+		const int h0 = strip->height();
+		const auto plan = out->Plan(0);
+		const auto *m1 = out->Routing().ByNumber(1);
+		check(m1 != nullptr, QString("screens strip: monitor 1 found by its Windows number (%1)").arg(m1 ? QString::fromStdString(m1->id) : QString("-")));
+		check(plan.number == 1 && plan.monitor == (m1 ? m1->id : std::string()), "screens strip: S1 goes to monitor 1");
+		check(out->Routing().MonitorOf(1).empty() || out->Routing().MonitorOf(1) != out->Routing().MonitorOf(0), "screens strip: S2 never on the monitor of S1");
+		myobs::Commands().Run("screen/send", {1});
+		QApplication::processEvents();
+		QApplication::processEvents();
+		const bool mainMonitor = m1 && m1->mainWindow;
+		check(!mainMonitor || !strip->NoteText().isEmpty(), "screens strip: S1 on the monitor of the MyOBS window -> a note");
+		check(strip->height() <= h0 + 1, QString("screens strip: the note keeps the strip one line high (%1 -> %2 px)").arg(h0).arg(strip->height()));
+		strip->grab().save(dir + "/" + tag + "_screens_strip.png");
+		blog(LOG_INFO, "demo screenshot %s_screens_strip.png: note «%s»", tag.toUtf8().constData(), strip->NoteText().toUtf8().constData());
+		if (plan.what == ScreenOutputs::SendPlan::What::AskMain) { /* the question of the first click, answered «No» */
+			QTimer::singleShot(500, strip, [strip, dir, tag]() {
+				if (QMessageBox *b = strip->AskBox()) {
+					b->grab().save(dir + "/" + tag + "_screens_ask.png");
+					blog(LOG_INFO, "demo screenshot %s_screens_ask.png", tag.toUtf8().constData());
+					for (QAbstractButton *x : b->buttons())
+						if (b->buttonRole(x) == QMessageBox::RejectRole)
+							x->click();
+				}
+			});
+			strip->AskMainWindow(0, plan);
+			check(out->Plan(0).what == ScreenOutputs::SendPlan::What::MainNever, "screens strip: «No» remembered for the monitor of the MyOBS window");
+			out->SetMainPolicy(QString::fromStdString(plan.monitor), ScreenOutputs::MainPolicy::Ask);
+		}
+		QTimer::singleShot(500, strip, [dir, tag]() {
+			if (QWidget *menu = QApplication::activePopupWidget()) {
+				menu->grab().save(dir + "/" + tag + "_screens_menu.png");
+				blog(LOG_INFO, "demo screenshot %s_screens_menu.png", tag.toUtf8().constData());
+				menu->close();
+			}
+		});
+		strip->Menu(0);
 	}
 
 	/* --demo-screenshots <folder> --demo-vertical: the same program in a 9:16 project on a 1080x1920

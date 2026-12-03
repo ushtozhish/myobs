@@ -6,9 +6,15 @@
  * Screen buses («Своё переключение экрана», core/screenfeeds.hpp ScreenBuses): monitor N can show
  * screen bus N - a program channel of its own with CUT / FADE / MERGE: «Send Preview to screen N»
  * (strip «Экраны» in the main window, Alt+1..4, commands screen/send, screen/fade, screen/black,
- * screen/sound) switches the LED wall without touching the program. A send switches that monitor to its
- * bus, except the monitor of the MyOBS window (it is never covered by itself): there the bus runs and is
- * seen on the strip and in the multiview. */
+ * screen/sound) switches the LED wall without touching the program.
+ *
+ * Monitors are numbered as Windows numbers them (\\.\DISPLAYn, core/screenmap.hpp), never by Qt's list
+ * order. Screen S n goes to monitor n unless the operator chose another one («S1 → monitor 2», right click on
+ * the strip); a monitor shows only its own bus. On the monitor of the MyOBS window a bus is shown only when
+ * the operator says so: asked once at the first click (remembered per monitor) or «Show on the monitor of the
+ * MyOBS window» in the screen's menu; otherwise the bus runs and is seen on the strip and in the multiview.
+ * Output windows belong to a monitor's device name: a monitor unplugged takes its window away (nothing jumps
+ * to another monitor) and gets it back when it returns. */
 #pragma once
 
 #include "i18n.hpp"
@@ -20,6 +26,7 @@
 #include "display.hpp"
 #include "multiview_ui.hpp"
 #include "screenfeeds.hpp"
+#include "screenmap.hpp"
 #include "switcher.hpp"
 
 #include <QActionGroup>
@@ -43,10 +50,12 @@
 
 #include <QInputDialog>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QHBoxLayout>
 #include <QStyle>
 
+#include <cmath>
 #include <functional>
 #include <map>
 #include <memory>
@@ -165,6 +174,11 @@ public:
 		timer_ = new QTimer();
 		QObject::connect(timer_, &QTimer::timeout, [this]() { Refresh(); });
 		timer_->start(250);
+		/* monitors come, go, change order or the primary: windows stay with their device names */
+		QObject::connect(qGuiApp, &QGuiApplication::screenAdded, timer_, [this](QScreen *sc) { MonitorAdded(sc->name()); });
+		QObject::connect(qGuiApp, &QGuiApplication::screenRemoved, timer_, [this](QScreen *sc) { MonitorRemoved(sc->name()); });
+		QObject::connect(qGuiApp, &QGuiApplication::primaryScreenChanged, timer_, [this](QScreen *) { UpdateMonitors(); });
+		LoadRouting();
 	}
 
 	~ScreenOutputs()
@@ -209,23 +223,64 @@ public:
 		QScreen *p = QGuiApplication::primaryScreen();
 		return p ? p->name() : QString();
 	}
-	/* monitor n (from 0) exists and is not the MyOBS window's: a send shows the bus there */
-	static QString MonitorOf(int n)
+	/* ---- monitors (numbers as in Windows, core/screenmap.hpp) ---- */
+	using Monitor = myobs::screenmap::Monitor;
+	using SendPlan = myobs::screenmap::SendPlan;
+	using MainPolicy = myobs::screenmap::MainPolicy;
+	const myobs::screenmap::Routing &Routing() const { return routing_; }
+
+	/* «Monitor 2: DELL U2720Q 3840×2160 — MyOBS main window» (menu, tooltips, the «Screens» window) */
+	static QString MonitorLabel(const Monitor &m, bool withMain = true)
 	{
-		const auto screens = QGuiApplication::screens();
-		return n >= 0 && n < screens.size() ? screens[n]->name() : QString();
+		QString s = TR("Screens", "Monitor %1: %2 %3×%4").arg(m.number).arg(QString::fromStdString(m.model)).arg(m.width).arg(m.height);
+		if (withMain && m.mainWindow)
+			s += TR("Screens", " — MyOBS main window");
+		return s;
 	}
-	bool MonitorShowsBus(int n) const
-	{
-		const QString id = MonitorOf(n);
-		auto it = chosen_.find(id);
-		return !id.isEmpty() && it != chosen_.end() && it->second.first == Kind::Bus;
-	}
+	/* the monitor bus n (from 0) goes to ("" = none now) */
+	QString MonitorOf(int n) const { return QString::fromStdString(routing_.MonitorOf(n)); }
+	/* bus n is on its monitor now (that monitor shows exactly bus n) */
+	bool MonitorShowsBus(int n) const { return routing_.Shows(n); }
+	SendPlan Plan(int n) const { return routing_.Plan(n); }
 	void ShowBusOnMonitor(int n, bool on)
 	{
 		const QString id = MonitorOf(n);
 		if (!id.isEmpty())
 			Set(id, on ? Kind::Bus : Kind::Off, on ? n : -1);
+	}
+	/* explicit monitor of bus n: a device name, "-" = none, "" = by default (monitor n + 1) */
+	void SetTarget(int n, const QString &id)
+	{
+		if (n < 0 || n >= myobs::ScreenBuses::kMax)
+			return;
+		proj::Store().setValue(QString("screenbus/%1/monitor").arg(n + 1), id);
+		routing_.SetTarget(n, id.toStdString());
+		SyncShown();
+	}
+	/* a bus on the monitor of the MyOBS window: ask / show / never (saved per monitor) */
+	void SetMainPolicy(const QString &id, MainPolicy p)
+	{
+		proj::Store().setValue("screens/" + id + "/overwindow", (int)p);
+		routing_.SetPolicy(id.toStdString(), p);
+	}
+
+	/* the short note for a send that shows nothing on a monitor (one line in the strip) */
+	QString PlanNote(int n, const SendPlan &p) const
+	{
+		using W = SendPlan::What;
+		switch (p.what) {
+		case W::AskMain:
+		case W::MainNever:
+			return TR("Screens", "S%1: monitor %2 has the MyOBS window — not shown (right click → show there)").arg(n + 1).arg(p.number);
+		case W::NoMonitor:
+			return TR("Screens", "S%1: no monitor %1 — the screen runs (strip, multiview)").arg(n + 1);
+		case W::Disconnected:
+			return TR("Screens", "S%1: its monitor is not connected — the screen runs (strip, multiview)").arg(n + 1);
+		case W::Taken:
+			return TR("Screens", "S%1: monitor %2 shows S%3 (chosen) — the screen runs (strip, multiview)").arg(n + 1).arg(p.number).arg(p.takenBy + 1);
+		default:
+			return {};
+		}
 	}
 
 	/* «Send to screen n» (n from 0): input -1 = Preview. Messages for the window go to `note`. */
@@ -237,13 +292,13 @@ public:
 		if (r == myobs::ScreenBuses::SendResult::BadScreen || r == myobs::ScreenBuses::SendResult::BadInput)
 			return r;
 		SetBusSetting(n, "input", input);
-		const QString id = MonitorOf(n);
-		if (!id.isEmpty() && !MonitorShowsBus(n)) {
-			if (id != MainScreenName())
-				Set(id, Kind::Bus, n);
-			else if (note)
-				*note = TR("Screens", "S%1 is the monitor of the MyOBS window: the screen runs (strip, multiview); show it there in «Screens» if you really want").arg(n + 1);
-		}
+		UpdateMonitors();
+		const SendPlan p = routing_.Send(n);
+		if (p.what == SendPlan::What::Show)
+			Set(QString::fromStdString(p.monitor), Kind::Bus, n);
+		if (note)
+			*note = PlanNote(n, p);
+		blog(LOG_INFO, "[MyOBS Screens] send S%d -> %s (monitor %d, %d)", n + 1, p.monitor.c_str(), p.number, (int)p.what);
 		if (r == myobs::ScreenBuses::SendResult::RestartsProgram && note)
 			*note = TR("Screens", "«%1» is on the program: «from the start» restarted it there too (one playback). Use «from where it is» to keep the program running.")
 					.arg(QString::fromStdString(sw_->InputName(input)));
@@ -270,9 +325,13 @@ public:
 	void Set(const QString &screenId, Kind kind, int index = -1, bool save = true)
 	{
 		QScreen *screen = Find(screenId);
+		if (kind == Kind::Bus) /* a monitor shows only its own bus (an old binding becomes it) */
+			index = routing_.SetShown(screenId.toStdString(), index);
 		if ((kind == Kind::Input && !sw_->InputScene(index)) || (kind == Kind::Multiview && !mvui::Source()) ||
 		    (kind == Kind::Bus && !buses_->Source(index)))
 			kind = Kind::Off;
+		if (kind != Kind::Bus)
+			routing_.SetShown(screenId.toStdString(), -1);
 		feeds_.Show(screenId.toStdString(), kind, kind == Kind::Input ? sw_->InputScene(index) : nullptr);
 		chosen_[screenId] = {kind, index};
 		windows_.erase(screenId);
@@ -300,23 +359,20 @@ public:
 
 	void Restore()
 	{
-		for (QScreen *sc : QGuiApplication::screens()) {
-			const QString v = proj::Store().value("screens/" + sc->name()).toString();
-			int index = -1;
-			const Kind kind = Decode(v, index);
-			if (kind != Kind::Off)
-				Set(sc->name(), kind, index, false);
-		}
+		LoadRouting();
+		for (QScreen *sc : QGuiApplication::screens())
+			RestoreMonitor(sc->name());
 	}
 
-	/* command «screen <n> <what>»: n = monitor number from 1 (as in the «Экраны» window);
-	 * what = off | program | preview | multiview | input number from 1 (or the input's index via inputIndex) */
+	/* command «screen <n> <what>»: n = monitor number from 1 (as in Windows and the «Экраны» window);
+	 * what = off | program | preview | multiview | bus | input number from 1 (or the input's index via inputIndex) */
 	bool SetByNumber(int n, const QString &what, int inputIndex = -1)
 	{
-		const auto screens = QGuiApplication::screens();
-		if (n < 1 || n > screens.size())
+		UpdateMonitors();
+		const Monitor *m = routing_.ByNumber(n);
+		if (!m)
 			return false;
-		const QString id = screens[n - 1]->name();
+		const QString id = QString::fromStdString(m->id);
 		const QString w = what.trimmed().toLower();
 		if (w == "off" || w == "0" || w == TR("Screens", "off") || w == QString::fromUtf8("выкл"))
 			Set(id, Kind::Off);
@@ -328,8 +384,12 @@ public:
 			Set(id, Kind::Preview);
 		else if (w == "multiview" || w == TR("Screens", "multiview") || w == QString::fromUtf8("мультивью"))
 			Set(id, Kind::Multiview);
-		else if (w == "bus" || w == QString::fromUtf8("шина"))
-			Set(id, Kind::Bus, n - 1);
+		else if (w == "bus" || w == QString::fromUtf8("шина")) {
+			const int bus = routing_.BusOf(m->id);
+			if (bus < 0)
+				return false;
+			Set(id, Kind::Bus, bus);
+		}
 		else if (inputIndex >= 0 && sw_->InputScene(inputIndex))
 			Set(id, Kind::Input, inputIndex);
 		else
@@ -370,10 +430,11 @@ public:
 	/* commands screen/ontop, screen/cursor: n = monitor number from 1; state on | off | toggle (empty) */
 	bool SetOptionByNumber(int n, const QString &state, bool ontop)
 	{
-		const auto screens = QGuiApplication::screens();
-		if (n < 1 || n > screens.size())
+		UpdateMonitors();
+		const Monitor *m = routing_.ByNumber(n);
+		if (!m)
 			return false;
-		const QString id = screens[n - 1]->name();
+		const QString id = QString::fromStdString(m->id);
 		const bool cur = ontop ? OnTop(id) : !HideCursor(id);
 		const QString s = state.trimmed().toLower();
 		const bool on = s == "on" || s == "1" ? true : s == "off" || s == "0" ? false : !cur;
@@ -424,32 +485,29 @@ public:
 		auto *grid = new QGridLayout();
 		root->addLayout(grid);
 		const QStringList names = names_();
-		const auto screens = QGuiApplication::screens();
-		QScreen *mine = parent && parent->window() ? parent->window()->screen() : nullptr;
-		for (int i = 0; i < screens.size(); i++) {
-			QScreen *sc = screens[i];
-			QString title = TR("Screens", "Screen %1: %2 (%3×%4)")
-						.arg(i + 1)
-						.arg(sc->model().isEmpty() ? sc->name() : sc->model())
-						.arg((int)(sc->size().width() * sc->devicePixelRatio()))
-						.arg((int)(sc->size().height() * sc->devicePixelRatio()));
-			if (sc == mine)
-				title += TR("Screens", "  — the MyOBS window is here");
-			grid->addWidget(new QLabel(title, &d), i, 0);
+		UpdateMonitors();
+		const std::vector<Monitor> monitors = routing_.Monitors(); /* by number, as in Windows */
+		for (int i = 0; i < (int)monitors.size(); i++) {
+			const Monitor &m = monitors[i];
+			auto *label = new QLabel(MonitorLabel(m), &d);
+			label->setToolTip(QString::fromStdString(m.id));
+			label->setWordWrap(true);
+			grid->addWidget(label, i, 0);
 			auto *combo = new QComboBox(&d);
 			combo->addItem(TR("Screens", "Off"), "off");
 			combo->addItem(TR("Screens", "Program (on air)"), "program");
 			combo->addItem(TR("Screens", "Program without overlays"), "programclean");
 			combo->addItem("Preview", "preview");
 			combo->addItem(TR("Screens", "Multiview (Program, Preview and all inputs)"), "multiview");
-			if (i < myobs::ScreenBuses::kMax)
-				combo->addItem(TR("Screens", "Own switching: screen S%1 (strip «Screens», Alt+%1)").arg(i + 1), QString("bus:%1").arg(i));
+			const int bus = routing_.BusOf(m.id);
+			if (bus >= 0)
+				combo->addItem(TR("Screens", "Own switching: screen S%1 (strip «Screens», Alt+%1)").arg(bus + 1), QString("bus:%1").arg(bus));
 			for (int k = 0; k < names.size(); k++)
 				combo->addItem(names[k], QString("input:%1").arg(k));
-			auto it = chosen_.find(sc->name());
+			const QString id = QString::fromStdString(m.id);
+			auto it = chosen_.find(id);
 			if (it != chosen_.end())
 				combo->setCurrentIndex(std::max(0, combo->findData(Encode(it->second.first, it->second.second))));
-			const QString id = sc->name();
 			QObject::connect(combo, &QComboBox::currentIndexChanged, &d, [this, combo, id]() {
 				int index = -1;
 				const Kind kind = Decode(combo->currentData().toString(), index);
@@ -476,7 +534,7 @@ public:
 		auto *bb = new QDialogButtonBox(QDialogButtonBox::Close, &d);
 		QObject::connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
 		root->addWidget(bb);
-		d.resize(860, 120 + 40 * (int)screens.size());
+		d.resize(860, 120 + 40 * (int)monitors.size());
 		d.exec();
 	}
 
@@ -528,9 +586,100 @@ private:
 		return nullptr;
 	}
 
+	/* the project's explicit monitors of the buses and the answers for the MyOBS monitor */
+	void LoadRouting()
+	{
+		for (int n = 0; n < myobs::ScreenBuses::kMax; n++)
+			routing_.SetTarget(n, proj::Store().value(QString("screenbus/%1/monitor").arg(n + 1)).toString().toStdString());
+		UpdateMonitors(true);
+		for (const Monitor &m : routing_.Monitors()) {
+			const int p = proj::Store().value(QString::fromStdString("screens/" + m.id + "/overwindow"), 0).toInt();
+			routing_.SetPolicy(m.id, (MainPolicy)std::clamp(p, 0, 2));
+		}
+	}
+
+	/* the connected monitors into the routing (when the list or the main window's monitor changed) */
+	void UpdateMonitors(bool force = false)
+	{
+		const QString main = MainScreenName();
+		QStringList sig{main};
+		std::vector<Monitor> list;
+		for (QScreen *sc : QGuiApplication::screens()) {
+			Monitor m;
+			m.id = sc->name().toStdString();
+			const QString model = !sc->model().isEmpty() ? sc->model() : !sc->manufacturer().isEmpty() ? sc->manufacturer() : sc->name();
+			m.model = model.toStdString();
+			m.width = (int)std::lround(sc->size().width() * sc->devicePixelRatio());
+			m.height = (int)std::lround(sc->size().height() * sc->devicePixelRatio());
+			m.mainWindow = sc->name() == main;
+			sig << sc->name() + QString("@%1x%2").arg(m.width).arg(m.height);
+			list.push_back(std::move(m));
+		}
+		if (!force && sig == monitorsSig_)
+			return;
+		monitorsSig_ = sig;
+		routing_.SetMonitors(std::move(list));
+		for (const Monitor &m : routing_.Monitors()) /* a monitor seen for the first time: its saved answer */
+			if (routing_.Policy(m.id) == MainPolicy::Ask) {
+				const int p = proj::Store().value(QString::fromStdString("screens/" + m.id + "/overwindow"), 0).toInt();
+				routing_.SetPolicy(m.id, (MainPolicy)std::clamp(p, 0, 2));
+			}
+		SyncShown();
+	}
+
+	/* monitors in screen-bus mode show the bus the routing gives them now (after a choice or a change) */
+	void SyncShown()
+	{
+		const std::map<QString, std::pair<Kind, int>> chosen = chosen_;
+		for (const auto &[id, c] : chosen) {
+			if (c.first != Kind::Bus || !Find(id))
+				continue;
+			const int want = routing_.Shown(id.toStdString());
+			if (want != c.second)
+				Set(id, want < 0 ? Kind::Off : Kind::Bus, want);
+		}
+	}
+
+	/* what the project keeps for a monitor comes back on it (start, a monitor plugged in) */
+	void RestoreMonitor(const QString &id)
+	{
+		const QString v = proj::Store().value("screens/" + id).toString();
+		int index = -1;
+		const Kind kind = Decode(v, index);
+		if (kind == Kind::Off)
+			return;
+		Set(id, kind, index, false);
+		auto it = chosen_.find(id);
+		if (kind == Kind::Bus && it != chosen_.end() && Encode(it->second.first, it->second.second) != v) {
+			blog(LOG_INFO, "[MyOBS Screens] %s: old binding %s corrected to %s", id.toUtf8().constData(), v.toUtf8().constData(),
+			     Encode(it->second.first, it->second.second).toUtf8().constData());
+			proj::Store().setValue("screens/" + id, Encode(it->second.first, it->second.second));
+		}
+	}
+
+	/* a monitor plugged in: what it showed (still chosen) or what the project keeps comes back */
+	void MonitorAdded(const QString &id)
+	{
+		UpdateMonitors(true);
+		auto it = chosen_.find(id);
+		if (it != chosen_.end() && it->second.first != Kind::Off)
+			Set(id, it->second.first, it->second.second, false);
+		else
+			RestoreMonitor(id);
+		blog(LOG_INFO, "[MyOBS Screens] monitor %s connected", id.toUtf8().constData());
+	}
+	/* a monitor unplugged: its window goes (Qt would move it onto another monitor); the choice stays */
+	void MonitorRemoved(const QString &id)
+	{
+		windows_.erase(id);
+		blog(LOG_INFO, "[MyOBS Screens] monitor %s disconnected: its output waits for it", id.toUtf8().constData());
+		QTimer::singleShot(0, timer_, [this]() { UpdateMonitors(true); }); /* Qt's list without it */
+	}
+
 	/* keeps displays bound to their windows; Preview screens follow the preview */
 	void Refresh()
 	{
+		UpdateMonitors(); /* the MyOBS window moved to another monitor, a resolution changed */
 		for (auto &[id, w] : windows_) {
 			if (chosen_[id].first == Kind::Preview)
 				w->Display()->SetSource(sw_->InputScene(sw_->Preview()));
@@ -544,6 +693,8 @@ private:
 	std::unique_ptr<myobs::ScreenBuses> buses_;
 	std::map<QString, std::unique_ptr<ScreenWindow>> windows_;
 	std::map<QString, std::pair<Kind, int>> chosen_;
+	myobs::screenmap::Routing routing_{myobs::ScreenBuses::kMax};
+	QStringList monitorsSig_;
 	QTimer *timer_ = nullptr;
 };
 
@@ -596,33 +747,73 @@ public:
 		auto *title = new QLabel(TR("Screens", "Screens"), this);
 		title->setObjectName("scrTitle");
 		row->addWidget(title);
-		const int n = std::clamp((int)QGuiApplication::screens().size(), 4, myobs::ScreenBuses::kMax);
+		const int monitors = std::max((int)QGuiApplication::screens().size(), out_->Routing().MaxNumber());
+		const int n = std::clamp(monitors, 4, myobs::ScreenBuses::kMax);
 		for (int i = 0; i < n; i++) {
 			auto *b = new QPushButton(this);
 			b->setObjectName("scrBus");
 			b->setContextMenuPolicy(Qt::CustomContextMenu);
-			connect(b, &QPushButton::clicked, this, [i]() { myobs::Commands().Run("screen/send", {i + 1}); });
+			connect(b, &QPushButton::clicked, this, [this, i]() { Click(i); });
 			connect(b, &QPushButton::customContextMenuRequested, this, [this, i]() { Menu(i); });
 			row->addWidget(b);
 			buttons_.push_back(b);
 		}
 		note_ = new QLabel(this);
 		note_->setObjectName("scrNote");
-		note_->setWordWrap(true);
-		note_->setMaximumWidth(420);
+		note_->setWordWrap(false); /* one line: the strip never grows (the whole text in the tooltip) */
+		note_->setFixedWidth(380);
 		note_->hide();
 		row->addWidget(note_);
 		Refresh();
 	}
 
-	/* a warning under the strip for a few seconds (restart on the program, the MyOBS monitor) */
+	/* a warning beside the buttons for a few seconds (restart on the program, the MyOBS monitor): one line,
+	 * elided to the room there is, the whole text in the tooltip */
 	void Note(const QString &text)
 	{
-		note_->setText(text);
+		noteText_ = text;
 		note_->setToolTip(text);
 		note_->setVisible(!text.isEmpty());
+		ElideNote();
 		noteUntil_ = QDateTime::currentMSecsSinceEpoch() + 7000;
 	}
+	QString NoteText() const { return note_->isVisible() ? noteText_ : QString(); }
+
+	/* a click on S n: on the monitor of the MyOBS window not decided yet - asked once, then sent */
+	void Click(int i) { SendAsking(i, {i + 1}); }
+	void SendAsking(int i, const myobs::CommandArgs &args)
+	{
+		const auto plan = out_->Plan(i);
+		if (plan.what == ScreenOutputs::SendPlan::What::AskMain && AskMainWindow(i, plan) == 1)
+			out_->ShowBusOnMonitor(i, true); /* this time only */
+		myobs::Commands().Run("screen/send", args);
+	}
+
+	/* «Monitor 1 is the screen of the MyOBS window. Show over it?» - 0 no, 1 yes this time, 2 remembered */
+	int AskMainWindow(int i, const ScreenOutputs::SendPlan &plan)
+	{
+		QMessageBox box(this);
+		box.setIcon(QMessageBox::Question);
+		box.setWindowTitle(TR("Screens", "Screen S%1").arg(i + 1));
+		box.setText(TR("Screens", "Monitor %1 is the screen of the MyOBS window. Show S%2 over it?").arg(plan.number).arg(i + 1));
+		box.setInformativeText(TR("Screens", "The picture covers MyOBS on that monitor (Esc turns all screens off). «No»: S%1 runs in the strip and the multiview.").arg(i + 1));
+		QPushButton *over = box.addButton(TR("Screens", "Show over the window"), QMessageBox::AcceptRole);
+		box.addButton(TR("Screens", "No"), QMessageBox::RejectRole);
+		auto *remember = new QCheckBox(TR("Screens", "Remember for this monitor"), &box);
+		remember->setChecked(true);
+		box.setCheckBox(remember);
+		box.setDefaultButton(over);
+		askBox_ = &box;
+		box.exec();
+		askBox_ = nullptr;
+		const bool yes = box.clickedButton() == over;
+		if (remember->isChecked()) {
+			out_->SetMainPolicy(QString::fromStdString(plan.monitor), yes ? ScreenOutputs::MainPolicy::Show : ScreenOutputs::MainPolicy::Never);
+			return yes ? 2 : 0;
+		}
+		return yes ? 1 : 0;
+	}
+	QMessageBox *AskBox() const { return askBox_; } /* demo screenshot of the question */
 
 	/* window timer: names, lights, the multiview tiles, what the project keeps */
 	void Refresh()
@@ -630,7 +821,6 @@ public:
 		myobs::ScreenBuses *bus = out_->Buses();
 		if (!bus)
 			return;
-		const auto monitors = QGuiApplication::screens();
 		std::vector<obs_source_t *> mvSources;
 		QStringList mvNames;
 		const bool mv = ShowInMultiview();
@@ -638,13 +828,10 @@ public:
 			QPushButton *b = buttons_[i];
 			const int input = bus->Input(i);
 			const QString full = input >= 0 ? QString::fromStdString(sw_->InputName(input)) : TR("Screens", "black");
-			const QString shown = QString("S%1 · %2").arg(i + 1).arg(b->fontMetrics().elidedText(full, Qt::ElideMiddle, 130));
+			const QString shown = QString("%1 · %2").arg(BusTitle(i)).arg(b->fontMetrics().elidedText(full, Qt::ElideMiddle, 130));
 			if (b->text() != shown)
 				b->setText(shown);
-			QString where = i < monitors.size()
-						? (out_->MonitorShowsBus(i) ? TR("Screens", "on monitor %1 (%2)").arg(i + 1).arg(monitors[i]->name())
-									    : TR("Screens", "monitor %1 shows something else (right click → show on the monitor)").arg(i + 1))
-						: TR("Screens", "no monitor %1 — the screen runs (multiview)").arg(i + 1);
+			const QString where = Where(i);
 			const QString tip = TR("Screens", "Screen S%1: %2\n%3\nClick — Preview to this screen: %4 %5 ms, %6; sound: %7.\nRight click — an input, transition, start of the clip, sound, black.\nThe program does not change.")
 						    .arg(i + 1)
 						    .arg(full)
@@ -666,6 +853,42 @@ public:
 			h->SetScreenTiles(mvSources, mvNames);
 		if (note_->isVisible() && QDateTime::currentMSecsSinceEpoch() > noteUntil_)
 			note_->hide();
+		ElideNote();
+	}
+
+	/* «S1», or «S1 → monitor 2» / «S1 → no monitor» when the operator chose its monitor */
+	QString BusTitle(int i) const
+	{
+		const auto &r = out_->Routing();
+		if (!r.Explicit(i))
+			return QString("S%1").arg(i + 1);
+		const std::string t = r.Target(i);
+		const auto *m = r.Find(t);
+		if (t == myobs::screenmap::Routing::kNone)
+			return TR("Screens", "S%1 → no monitor").arg(i + 1);
+		return m ? TR("Screens", "S%1 → monitor %2").arg(i + 1).arg(m->number) : TR("Screens", "S%1 → monitor (not connected)").arg(i + 1);
+	}
+
+	/* where screen i is seen: its monitor (name, resolution, the MyOBS window) or why it is on none */
+	QString Where(int i, bool hints = true) const
+	{
+		using W = ScreenOutputs::SendPlan::What;
+		const auto plan = out_->Plan(i);
+		const auto *m = out_->Routing().Find(plan.monitor);
+		const QString label = m ? ScreenOutputs::MonitorLabel(*m) : QString();
+		if (m && out_->MonitorShowsBus(i))
+			return TR("Screens", "Shown on %1").arg(label);
+		switch (plan.what) {
+		case W::AskMain:
+		case W::MainNever:
+			return hints ? TR("Screens", "%1: not shown there (right click → «Show on the monitor of the MyOBS window»)").arg(label)
+				     : TR("Screens", "%1: not shown there").arg(label);
+		case W::Show:
+			return hints ? TR("Screens", "%1 shows something else (a click shows the screen there)").arg(label)
+				     : TR("Screens", "%1 shows something else").arg(label);
+		default:
+			return out_->PlanNote(i, plan);
+		}
 	}
 
 	static bool ShowInMultiview() { return proj::Store().value("screenbus/multiview", true).toBool(); }
@@ -675,6 +898,8 @@ public:
 		myobs::ScreenBuses *bus = out_->Buses();
 		QMenu menu(this);
 		menu.addSection(TR("Screens", "Screen S%1").arg(i + 1));
+		QAction *whereAct = menu.addAction(Where(i, false)); /* its monitor: number, name, resolution, the MyOBS window */
+		whereAct->setEnabled(false);
 		const int pv = sw_->Preview();
 		QAction *sendPv = menu.addAction(TR("Screens", "Preview to the screen (%1)").arg(pv >= 0 ? QString::fromStdString(sw_->InputName(pv)) : QString("—")));
 		sendPv->setEnabled(pv >= 0);
@@ -718,11 +943,50 @@ public:
 			soundActs.push_back({a, b});
 		}
 		menu.addSeparator();
+		/* its monitor: by default the one with its number (as in Windows), or any other one */
+		const auto &routing = out_->Routing();
+		const auto plan = out_->Plan(i);
+		const auto *target = routing.Find(plan.monitor);
+		QMenu *monMenu = menu.addMenu(TR("Screens", "Monitor: %1")
+						      .arg(target ? ScreenOutputs::MonitorLabel(*target, false)
+								  : routing.Target(i) == myobs::screenmap::Routing::kNone ? TR("Screens", "none (strip and multiview)")
+														       : TR("Screens", "none now")));
+		auto *monGroup = new QActionGroup(monMenu);
+		std::vector<std::pair<QAction *, QString>> monActs;
+		auto addMon = [&](const QString &text, const QString &id, bool checked) {
+			QAction *a = monMenu->addAction(text);
+			a->setCheckable(true);
+			a->setChecked(checked);
+			monGroup->addAction(a);
+			monActs.push_back({a, id});
+		};
+		const auto *def = routing.ByNumber(i + 1);
+		addMon(def ? TR("Screens", "By default: %1").arg(ScreenOutputs::MonitorLabel(*def)) : TR("Screens", "By default: monitor %1 (not connected)").arg(i + 1),
+		       QString(), !routing.Explicit(i));
+		monMenu->addSeparator();
+		for (const auto &m : routing.Monitors()) {
+			if (def && m.id == def->id)
+				continue;
+			QString text = ScreenOutputs::MonitorLabel(m);
+			const int other = routing.BusOf(m.id);
+			if (other >= 0 && other != i)
+				text += TR("Screens", " (now S%1)").arg(other + 1);
+			addMon(text, QString::fromStdString(m.id), routing.Explicit(i) && routing.Target(i) == m.id);
+		}
+		addMon(TR("Screens", "No monitor (strip and multiview)"), QString(myobs::screenmap::Routing::kNone),
+		       routing.Target(i) == myobs::screenmap::Routing::kNone);
 		QAction *monitor = nullptr;
-		if (i < QGuiApplication::screens().size()) {
-			monitor = menu.addAction(TR("Screens", "Show on monitor %1").arg(i + 1));
+		QAction *overWindow = nullptr;
+		if (target) {
+			monitor = menu.addAction(TR("Screens", "Show on monitor %1").arg(target->number));
 			monitor->setCheckable(true);
 			monitor->setChecked(out_->MonitorShowsBus(i));
+			if (target->mainWindow) { /* the operator's own choice, seen in the menu */
+				overWindow = menu.addAction(TR("Screens", "Show on the monitor of the MyOBS window"));
+				overWindow->setCheckable(true);
+				overWindow->setChecked(routing.Policy(target->id) == ScreenOutputs::MainPolicy::Show);
+				overWindow->setToolTip(TR("Screens", "Monitor %1 has the MyOBS window: a send covers it (Esc turns all screens off)").arg(target->number));
+			}
 		}
 		QAction *mv = menu.addAction(TR("Screens", "Screens in the multiview"));
 		mv->setCheckable(true);
@@ -732,7 +996,7 @@ public:
 		if (!got)
 			return;
 		if (got == sendPv)
-			myobs::Commands().Run("screen/send", {i + 1, "preview"});
+			SendAsking(i, {i + 1, "preview"});
 		else if (got == black)
 			myobs::Commands().Run("screen/black", {i + 1, (int)ScreenOutputs::DefaultMs(i)});
 		else if (got == clear)
@@ -747,12 +1011,19 @@ public:
 			proj::Store().setValue("screenbus/multiview", mv->isChecked());
 		} else if (got == monitor) {
 			out_->ShowBusOnMonitor(i, monitor->isChecked());
+		} else if (got == overWindow && target) {
+			const QString id = QString::fromStdString(target->id);
+			out_->SetMainPolicy(id, overWindow->isChecked() ? ScreenOutputs::MainPolicy::Show : ScreenOutputs::MainPolicy::Never);
+			out_->ShowBusOnMonitor(i, overWindow->isChecked());
 		} else if (got == dialog) {
 			out_->Dialog(window());
 		}
 		for (auto &[a, k] : inputActs)
 			if (got == a)
-				myobs::Commands().Run("screen/send", {i + 1, k + 1});
+				SendAsking(i, {i + 1, k + 1});
+		for (auto &[a, id] : monActs)
+			if (got == a)
+				out_->SetTarget(i, id);
 		for (auto &[a, t] : trActs)
 			if (got == a)
 				ScreenOutputs::SetBusSetting(i, "transition", t);
@@ -770,9 +1041,25 @@ public:
 private:
 	ScreenOutputs *out_;
 	myobs::Switcher *sw_;
+	void ElideNote()
+	{
+		if (!note_->isVisible())
+			return;
+		const QString e = note_->fontMetrics().elidedText(noteText_, Qt::ElideRight, note_->width() - 4);
+		if (note_->text() != e)
+			note_->setText(e);
+	}
+	void resizeEvent(QResizeEvent *e) override
+	{
+		QWidget::resizeEvent(e);
+		ElideNote();
+	}
+
 	std::vector<QPushButton *> buttons_;
 	QLabel *note_ = nullptr;
+	QString noteText_;
 	qint64 noteUntil_ = 0;
+	QMessageBox *askBox_ = nullptr;
 };
 
 } // namespace screensui

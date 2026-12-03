@@ -7,6 +7,7 @@
 #include "midi.hpp"
 #include "osc.hpp"
 #include "projectdata.hpp"
+#include "screenmap.hpp"
 #include "switcher.hpp"
 
 #include <chrono>
@@ -373,6 +374,7 @@ void TestOscServer()
 }
 
 #include "midi-unit.hpp" /* MIDI control: parser, mapping, soft takeover, feedback, hot plug */
+#include "screenmap-unit.hpp" /* which monitor shows which screen bus (numbers as in Windows) */
 
 } // namespace
 
@@ -384,6 +386,7 @@ int main()
 	TestOscServer();
 	TestOscSend();
 	midit::Run();
+	TestScreenMap();
 	std::printf(g_failed ? "control tests: %d FAILED\n" : "control tests: all passed\n", g_failed);
 	return g_failed ? 1 : 0;
 }

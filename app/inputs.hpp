@@ -2601,16 +2601,17 @@ private:
 	/* screens for «Экран: показать» and screen outputs: (id, title) */
 	static std::vector<std::pair<QString, QString>> ScreenList()
 	{
-		std::vector<std::pair<QString, QString>> out;
-		const auto screens = QGuiApplication::screens();
-		for (int i = 0; i < screens.size(); i++) {
-			QScreen *sc = screens[i];
-			out.push_back({sc->name(), TR("Inputs", "Screen %1: %2 (%3×%4)")
-							   .arg(i + 1)
-							   .arg(sc->model().isEmpty() ? sc->name() : sc->model())
-							   .arg(sc->size().width() * sc->devicePixelRatio())
-							   .arg(sc->size().height() * sc->devicePixelRatio())});
-		}
+		std::vector<std::pair<QString, QString>> out; /* numbered as in Windows, like the strip «Экраны» */
+		std::vector<myobs::screenmap::Monitor> list;
+		const QString main = ScreenOutputs::MainScreenName();
+		for (QScreen *sc : QGuiApplication::screens())
+			list.push_back({sc->name().toStdString(), (sc->model().isEmpty() ? sc->name() : sc->model()).toStdString(),
+					(int)std::lround(sc->size().width() * sc->devicePixelRatio()),
+					(int)std::lround(sc->size().height() * sc->devicePixelRatio()), sc->name() == main});
+		myobs::screenmap::Routing r;
+		r.SetMonitors(std::move(list));
+		for (const auto &m : r.Monitors())
+			out.push_back({QString::fromStdString(m.id), ScreenOutputs::MonitorLabel(m)});
 		return out;
 	}
 

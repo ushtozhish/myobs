@@ -8470,6 +8470,118 @@ The program does not change.</source>
         <source>Transition duration, ms:</source>
         <translation>Длительность перехода, мс:</translation>
     </message>
+    <message>
+        <source>Monitor %1: %2 %3×%4</source>
+        <translation>Монитор %1: %2 %3×%4</translation>
+    </message>
+    <message>
+        <source> — MyOBS main window</source>
+        <translation> — главное окно MyOBS</translation>
+    </message>
+    <message>
+        <source>S%1: monitor %2 has the MyOBS window — not shown (right click → show there)</source>
+        <translation>S%1: на мониторе %2 окно MyOBS — не выведено (ПКМ → показать там)</translation>
+    </message>
+    <message>
+        <source>S%1: no monitor %1 — the screen runs (strip, multiview)</source>
+        <translation>S%1: монитора %1 нет — экран работает (полоса, мультивью)</translation>
+    </message>
+    <message>
+        <source>S%1: its monitor is not connected — the screen runs (strip, multiview)</source>
+        <translation>S%1: его монитор не подключён — экран работает (полоса, мультивью)</translation>
+    </message>
+    <message>
+        <source>S%1: monitor %2 shows S%3 (chosen) — the screen runs (strip, multiview)</source>
+        <translation>S%1: монитор %2 отдан S%3 — экран работает (полоса, мультивью)</translation>
+    </message>
+    <message>
+        <source>Monitor %1 is the screen of the MyOBS window. Show S%2 over it?</source>
+        <translation>Монитор %1 — это экран окна MyOBS. Вывести S%2 поверх?</translation>
+    </message>
+    <message>
+        <source>The picture covers MyOBS on that monitor (Esc turns all screens off). «No»: S%1 runs in the strip and the multiview.</source>
+        <translation>Картинка закроет MyOBS на этом мониторе (Esc выключает все экраны). «Нет»: S%1 работает в полосе и мультивью.</translation>
+    </message>
+    <message>
+        <source>Show over the window</source>
+        <translation>Вывести поверх</translation>
+    </message>
+    <message>
+        <source>No</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Remember for this monitor</source>
+        <translation>Запомнить для этого монитора</translation>
+    </message>
+    <message>
+        <source>S%1 → no monitor</source>
+        <translation>S%1 → без монитора</translation>
+    </message>
+    <message>
+        <source>S%1 → monitor %2</source>
+        <translation>S%1 → монитор %2</translation>
+    </message>
+    <message>
+        <source>S%1 → monitor (not connected)</source>
+        <translation>S%1 → монитор (не подключён)</translation>
+    </message>
+    <message>
+        <source>Shown on %1</source>
+        <translation>Выводится: %1</translation>
+    </message>
+    <message>
+        <source>%1: not shown there (right click → «Show on the monitor of the MyOBS window»)</source>
+        <translation>%1: не выводится (ПКМ → «Показывать на мониторе окна MyOBS»)</translation>
+    </message>
+    <message>
+        <source>%1: not shown there</source>
+        <translation>%1: не выводится</translation>
+    </message>
+    <message>
+        <source>%1 shows something else (a click shows the screen there)</source>
+        <translation>%1 показывает другое (клик выведет экран туда)</translation>
+    </message>
+    <message>
+        <source>%1 shows something else</source>
+        <translation>%1 показывает другое</translation>
+    </message>
+    <message>
+        <source>Monitor: %1</source>
+        <translation>Монитор: %1</translation>
+    </message>
+    <message>
+        <source>none (strip and multiview)</source>
+        <translation>нет (полоса и мультивью)</translation>
+    </message>
+    <message>
+        <source>none now</source>
+        <translation>сейчас нет</translation>
+    </message>
+    <message>
+        <source>By default: %1</source>
+        <translation>По умолчанию: %1</translation>
+    </message>
+    <message>
+        <source>By default: monitor %1 (not connected)</source>
+        <translation>По умолчанию: монитор %1 (не подключён)</translation>
+    </message>
+    <message>
+        <source> (now S%1)</source>
+        <translation> (сейчас S%1)</translation>
+    </message>
+    <message>
+        <source>No monitor (strip and multiview)</source>
+        <translation>Без монитора (полоса и мультивью)</translation>
+    </message>
+    <message>
+        <source>Show on the monitor of the MyOBS window</source>
+        <translation>Показывать на мониторе окна MyOBS</translation>
+    </message>
+    <message>
+        <source>Monitor %1 has the MyOBS window: a send covers it (Esc turns all screens off)</source>
+        <translation>На мониторе %1 окно MyOBS: отправка закроет его (Esc выключает все экраны)</translation>
+    </message>
 </context>
 <context>
     <name>Inputs</name>

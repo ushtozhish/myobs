@@ -95,7 +95,9 @@ Screens: full-screen outputs on any monitor/LED: Program, Program without overla
 Esc turns all off. Controlled by triggers.
 Screen buses (core/screenfeeds.* ScreenBuses, app/screens.hpp ScreenOutputs + screensui::Strip): every screen N has its
 own switcher (Send/Black queued, executed in the engine tick; CUT / FADE / MERGE = eased fade on the GPU; source
-`myobs_screen_bus`). Monitor N shows bus N (Kind::Bus). ONE playback: a screen keeps the input active, so program /
+`myobs_screen_bus`). Monitor N shows bus N (Kind::Bus); monitor numbers = Windows \\.\DISPLAYn, never Qt list
+order; which monitor shows which bus = core/screenmap.hpp Routing (explicit «S1 → monitor 2», one bus per monitor, old
+bindings corrected, MyOBS-window monitor asked once; tests/screenmap-unit.hpp in control-test). ONE playback: a screen keeps the input active, so program /
 overlay never restart or pause it; Restart on a program-visible clip -> SendResult::RestartsProgram (strip warns).
 Sound: AudioBus::SetScreenSound(input, busMask, rampMs) - into the screen's bus without automix, max() with routes.
 Commands screen/send|fade|black|sound; Alt+1..4. Tests: tests/screenbus-tests.hpp. Multiview: SetExtraTiles.

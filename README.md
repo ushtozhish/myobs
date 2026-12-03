@@ -380,8 +380,16 @@ monitors) showing what is on it, blue when it shows something:
 - **One playback**: a clip on a screen is the same playback as on the program. Taking it to air or into an
   overlay shows exactly the frame the screen shows — no restart, no pause; taking it off air, it plays on on the
   screen. «From the start» while the clip is visible on the program restarts it there too — the strip warns.
-- A send switches that monitor to the screen's own switching (not the monitor of the MyOBS window — there the
-  screen runs and is seen on the strip and in the multiview). Tiles show a blue **«S2»** badge when the input is on
+- **Monitors are numbered as in Windows** (`\\.\DISPLAY1`, 2 … — the numbers of «Identify» in the Windows display
+  settings), not by the order Qt lists them: screen **S1 goes to monitor 1, S2 to monitor 2**, and so on. A monitor
+  shows only its own screen; an old binding from an earlier project is corrected when it is loaded. Right click →
+  **«Monitor: …»** sends a screen to any other monitor (the strip then says **«S1 → monitor 2»**) or to none; the
+  menu and the tooltip show the monitor's name, resolution and «MyOBS main window».
+- A send switches that monitor to the screen's own switching. On the **monitor of the MyOBS window** the first
+  click asks «Monitor 1 is the screen of the MyOBS window. Show S1 over it?» (remembered for the monitor); the
+  menu item **«Show on the monitor of the MyOBS window»** changes it at any time. Otherwise the screen runs and
+  is seen on the strip (a one-line note) and in the multiview. A monitor unplugged takes its output with it —
+  nothing jumps onto another monitor — and gets it back when it returns. Tiles show a blue **«S2»** badge when the input is on
   a screen; the multiview shows the screens after the inputs (blue frames).
 - Commands (category «Screens»; hot keys, MIDI, OSC, triggers): `screen/send <screen> [input|preview]
   [cut|fade|merge] [ms] [restart|continue|offair]`, `screen/fade <screen> <ms>`, `screen/black <screen> [ms]`,
