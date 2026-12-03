@@ -8673,4 +8673,564 @@ The program does not change.</source>
         <translation>— выбрать —</translation>
     </message>
 </context>
+<context>
+    <name>Outputs</name>
+    <message>
+        <source>Preview</source>
+        <translation>Preview</translation>
+    </message>
+    <message>
+        <source>Program without overlays</source>
+        <translation>Программа без оверлеев</translation>
+    </message>
+    <message>
+        <source>Multiview</source>
+        <translation>Мультивью</translation>
+    </message>
+    <message>
+        <source>Screen %1</source>
+        <translation>Экран %1</translation>
+    </message>
+    <message>
+        <source>Input «%1»</source>
+        <translation>Вход «%1»</translation>
+    </message>
+    <message>
+        <source>Program</source>
+        <translation>Программа</translation>
+    </message>
+    <message>
+        <source>no NDI output «%1»</source>
+        <translation>нет NDI-выхода «%1»</translation>
+    </message>
+    <message>
+        <source>the input «%1» is not in the project</source>
+        <translation>входа «%1» нет в проекте</translation>
+    </message>
+    <message>
+        <source>the multiview is not made yet</source>
+        <translation>мультивью ещё не создано</translation>
+    </message>
+    <message>
+        <source>stopped</source>
+        <translation>остановлен</translation>
+    </message>
+    <message>
+        <source>● sending, receivers: %1</source>
+        <translation>● идёт, приёмников: %1</translation>
+    </message>
+    <message>
+        <source>, on PROGRAM</source>
+        <translation>, в PROGRAM</translation>
+    </message>
+    <message>
+        <source>, on PREVIEW</source>
+        <translation>, в PREVIEW</translation>
+    </message>
+    <message>
+        <source>, %1 fps, %2 ms per frame</source>
+        <translation>, %1 к/с, %2 мс на кадр</translation>
+    </message>
+    <message>
+        <source>, own render</source>
+        <translation>, свой рендер</translation>
+    </message>
+    <message>
+        <source>● live, %1 kbps, lost frames %2, congestion %3%</source>
+        <translation>● в эфире, %1 кбит/с, потеряно кадров %2, загрузка сети %3%</translation>
+    </message>
+    <message>
+        <source>waiting for the receiver to call in…</source>
+        <translation>ждём подключения приёмника…</translation>
+    </message>
+    <message>
+        <source>connecting…</source>
+        <translation>подключение…</translation>
+    </message>
+    <message>
+        <source>reconnect %1 in %2 s</source>
+        <translation>переподключение %1 через %2 с</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;NDI outputs&lt;/b&gt;</source>
+        <translation>&lt;b&gt;NDI-выходы&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Each output is an NDI source on the network (vMix, OBS, Resolume, NDI Studio Monitor, an NDI decoder see it as «COMPUTER (name)»): the program, Preview, the program without overlays, the multiview, a screen or one input, with one sound bus. Needs the NDI Runtime (NDI Tools) on this computer. Several outputs run at once, next to the recording and the streams; every picture other than Program is rendered separately (more load on the graphics card).</source>
+        <translation>Каждый выход — NDI-источник в сети (vMix, OBS, Resolume, NDI Studio Monitor, NDI-декодер видят его как «КОМПЬЮТЕР (имя)»): программа, Preview, программа без оверлеев, мультивью, экран или один вход, со звуком одной шины. Нужен NDI Runtime (NDI Tools) на этом компьютере. Несколько выходов работают одновременно, вместе с записью и стримами; каждая картинка, кроме Программы, рендерится отдельно (больше нагрузка на видеокарту).</translation>
+    </message>
+    <message>
+        <source>+ NDI output</source>
+        <translation>+ NDI-выход</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;SRT outputs&lt;/b&gt;</source>
+        <translation>&lt;b&gt;SRT-выходы&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>The program as MPEG-TS over SRT to your own server, a receiver or another studio: caller or listener, latency, passphrase, stream id. They are the «SRT (own server)» platforms of the «Stream» tab (one encoder with the recording and the other platforms); here they start and stop on their own.</source>
+        <translation>Программа как MPEG-TS по SRT на свой сервер, приёмник или в другую студию: caller или listener, задержка, пароль, stream id. Это платформы «SRT (свой сервер)» со вкладки «Стрим» (один кодер с записью и другими платформами); здесь они запускаются и останавливаются по отдельности.</translation>
+    </message>
+    <message>
+        <source>+ SRT output</source>
+        <translation>+ SRT-выход</translation>
+    </message>
+    <message>
+        <source>A new «SRT (own server)» platform in the «Stream» tab</source>
+        <translation>Новая платформа «SRT (свой сервер)» на вкладке «Стрим»</translation>
+    </message>
+    <message>
+        <source>With the program</source>
+        <translation>С программой</translation>
+    </message>
+    <message>
+        <source>Starts when MyOBS starts</source>
+        <translation>Запускается при старте MyOBS</translation>
+    </message>
+    <message>
+        <source>NDI name, e.g. MyOBS Program</source>
+        <translation>NDI-имя, например MyOBS Program</translation>
+    </message>
+    <message>
+        <source>Receivers see «COMPUTER (name)»</source>
+        <translation>Приёмники видят «КОМПЬЮТЕР (имя)»</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>Картинка</translation>
+    </message>
+    <message>
+        <source>Input «%1» (not in this project)</source>
+        <translation>Вход «%1» (нет в этом проекте)</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Звук</translation>
+    </message>
+    <message>
+        <source>No sound</source>
+        <translation>Без звука</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Запустить</translation>
+    </message>
+    <message>
+        <source>No SRT outputs. «+ SRT output» adds one (it is saved with the «Stream» tab).</source>
+        <translation>SRT-выходов нет. «+ SRT-выход» добавит (сохраняется вместе с вкладкой «Стрим»).</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Остановить</translation>
+    </message>
+    <message>
+        <source>from %1</source>
+        <translation>от %1</translation>
+    </message>
+    <message>
+        <source>%1 kbps</source>
+        <translation>%1 кбит/с</translation>
+    </message>
+    <message>
+        <source>RTT %1 ms, latency %2 ms, lost %3, recovered %4, dropped %5</source>
+        <translation>RTT %1 мс, задержка %2 мс, потеряно %3, восстановлено %4, выброшено %5</translation>
+    </message>
+    <message>
+        <source>%1 %2×%3, %4 fps, %5 decoding</source>
+        <translation>%1 %2×%3, %4 к/с, декодирование: %5</translation>
+    </message>
+    <message>
+        <source>GPU</source>
+        <translation>видеокарта</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>процессор</translation>
+    </message>
+    <message>
+        <source>sound %1</source>
+        <translation>звук %1</translation>
+    </message>
+    <message>
+        <source>reconnects %1</source>
+        <translation>переподключений %1</translation>
+    </message>
+    <message>
+        <source>last error: %1</source>
+        <translation>последняя ошибка: %1</translation>
+    </message>
+    <message>
+        <source> · RTT %1 ms</source>
+        <translation> · RTT %1 мс</translation>
+    </message>
+    <message>
+        <source> · lost %1</source>
+        <translation> · потеряно %1</translation>
+    </message>
+    <message>
+        <source>waiting for the sender :%1</source>
+        <translation>ждём отправителя :%1</translation>
+    </message>
+    <message>
+        <source>reconnecting (%1)</source>
+        <translation>переподключение (%1)</translation>
+    </message>
+    <message>
+        <source>starting…</source>
+        <translation>запуск…</translation>
+    </message>
+    <message>
+        <source>no address</source>
+        <translation>нет адреса</translation>
+    </message>
+</context>
+<context>
+    <name>Stream</name>
+    <message>
+        <source>SRT (own server)</source>
+        <translation>SRT (свой сервер)</translation>
+    </message>
+    <message>
+        <source>SRT to your own server, a receiver or another studio (vMix, OBS, an SRT gateway, a decoder). Caller: MyOBS calls the address. Listener: MyOBS waits on the port and the receiver calls srt://&lt;this computer&apos;s IP&gt;:&lt;port&gt;. Latency about 3–4 × RTT; the passphrase (10–79 characters) and the stream id must match the receiver&apos;s.</source>
+        <translation>SRT на свой сервер, приёмник или в другую студию (vMix, OBS, SRT-шлюз, декодер). Caller: MyOBS звонит по адресу. Listener: MyOBS ждёт на порту, а приёмник подключается к srt://&lt;IP этого компьютера&gt;:&lt;порт&gt;. Задержка примерно 3–4 × RTT; пароль (10–79 символов) и stream id должны совпадать с приёмником.</translation>
+    </message>
+    <message>
+        <source>SRT output</source>
+        <translation>SRT-выход</translation>
+    </message>
+    <message>
+        <source>%1: the SRT passphrase must be 10–79 characters</source>
+        <translation>%1: пароль SRT — от 10 до 79 символов</translation>
+    </message>
+    <message>
+        <source>%1: no receiver address</source>
+        <translation>%1: нет адреса приёмника</translation>
+    </message>
+    <message>
+        <source>Caller — MyOBS calls the receiver / server</source>
+        <translation>Caller — MyOBS подключается к приёмнику / серверу</translation>
+    </message>
+    <message>
+        <source>Listener — MyOBS waits, the receiver calls in</source>
+        <translation>Listener — MyOBS ждёт, приёмник подключается сам</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Режим</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Адрес</translation>
+    </message>
+    <message>
+        <source>Port</source>
+        <translation>Порт</translation>
+    </message>
+    <message>
+        <source>Latency</source>
+        <translation>Задержка</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>Key length</source>
+        <translation>Длина ключа</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Автоматически</translation>
+    </message>
+    <message>
+        <source>Stream ID</source>
+        <translation>Stream ID</translation>
+    </message>
+    <message>
+        <source>streamid (if the receiver asks for one)</source>
+        <translation>streamid (если приёмник его требует)</translation>
+    </message>
+    <message>
+        <source>Local address</source>
+        <translation>Локальный адрес</translation>
+    </message>
+    <message>
+        <source>empty — all network cards</source>
+        <translation>пусто — все сетевые карты</translation>
+    </message>
+    <message>
+        <source>receiver or server: IP or name</source>
+        <translation>приёмник или сервер: IP или имя</translation>
+    </message>
+    <message>
+        <source>Passphrase</source>
+        <translation>Пароль</translation>
+    </message>
+    <message>
+        <source>10–79 characters; empty — no encryption</source>
+        <translation>10–79 символов; пусто — без шифрования</translation>
+    </message>
+    <message>
+        <source>: the SRT passphrase must be 10–79 characters</source>
+        <translation>: пароль SRT — от 10 до 79 символов</translation>
+    </message>
+    <message>
+        <source>: no receiver address</source>
+        <translation>: нет адреса приёмника</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#e0b31e&apos;&gt;waiting for the receiver to call in…&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#e0b31e&apos;&gt;ждём подключения приёмника…&lt;/span&gt;</translation>
+    </message>
+</context>
+<context>
+    <name>Inputs</name>
+    <message>
+        <source>SRT stream from an encoder, a phone (Larix), vMix / OBS or a server: listener or caller, latency, passphrase; reconnects by itself</source>
+        <translation>SRT-поток с энкодера, телефона (Larix), vMix / OBS или сервера: listener или caller, задержка, пароль; переподключается сам</translation>
+    </message>
+    <message>
+        <source>A network stream by its address: RTMP, RTSP (IP cameras), HLS, UDP, HTTP, SRT; reconnects by itself</source>
+        <translation>Сетевой поток по адресу: RTMP, RTSP (IP-камеры), HLS, UDP, HTTP, SRT; переподключается сам</translation>
+    </message>
+    <message>
+        <source>Network stream</source>
+        <translation>Сетевой поток</translation>
+    </message>
+    <message>
+        <source>Reconnect</source>
+        <translation>Переподключить</translation>
+    </message>
+    <message>
+        <source>NDI out (this input as an NDI source)</source>
+        <translation>NDI-выход (этот вход как NDI-источник)</translation>
+    </message>
+    <message>
+        <source>NDI out did not start: %1</source>
+        <translation>NDI-выход не запустился: %1</translation>
+    </message>
+</context>
+<context>
+    <name>Analytics</name>
+    <message>
+        <source> (listener)</source>
+        <translation> (listener)</translation>
+    </message>
+    <message>
+        <source>%1×%2 %3; our time per frame %4 ms (max %5 ms)</source>
+        <translation>%1×%2 %3; наше время на кадр %4 мс (макс. %5 мс)</translation>
+    </message>
+    <message>
+        <source>; rendered separately (one more picture on the graphics card per frame)</source>
+        <translation>; рендерится отдельно (ещё одна картинка на видеокарте каждый кадр)</translation>
+    </message>
+    <message>
+        <source>; the program picture itself (no extra render)</source>
+        <translation>; сама картинка программы (без лишнего рендера)</translation>
+    </message>
+    <message>
+        <source>NDI: </source>
+        <translation>NDI: </translation>
+    </message>
+    <message>
+        <source>stopped</source>
+        <translation>остановлен</translation>
+    </message>
+    <message>
+        <source>network: </source>
+        <translation>сеть: </translation>
+    </message>
+</context>
+<context>
+    <name>Settings</name>
+    <message>
+        <source>NDI / SRT outputs</source>
+        <translation>NDI / SRT выходы</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>Outputs</source>
+        <translation>Выходы</translation>
+    </message>
+    <message>
+        <source>[name]</source>
+        <translation>[имя]</translation>
+    </message>
+    <message>
+        <source>NDI output: start (one by its name, or all)</source>
+        <translation>NDI-выход: запустить (один по имени или все)</translation>
+    </message>
+    <message>
+        <source>NDI: start</source>
+        <translation>NDI: запустить</translation>
+    </message>
+    <message>
+        <source>NDI output</source>
+        <translation>NDI-выход</translation>
+    </message>
+    <message>
+        <source>NDI output: stop (one by its name, or all)</source>
+        <translation>NDI-выход: остановить (один по имени или все)</translation>
+    </message>
+    <message>
+        <source>NDI: stop</source>
+        <translation>NDI: остановить</translation>
+    </message>
+    <message>
+        <source>SRT output: start (one by its name, or all SRT outputs)</source>
+        <translation>SRT-выход: запустить (один по имени или все SRT-выходы)</translation>
+    </message>
+    <message>
+        <source>SRT: start</source>
+        <translation>SRT: запустить</translation>
+    </message>
+    <message>
+        <source>SRT output</source>
+        <translation>SRT-выход</translation>
+    </message>
+    <message>
+        <source>SRT output: stop (one by its name, or all SRT outputs)</source>
+        <translation>SRT-выход: остановить (один по имени или все SRT-выходы)</translation>
+    </message>
+    <message>
+        <source>SRT: stop</source>
+        <translation>SRT: остановить</translation>
+    </message>
+    <message>
+        <source>Network input (SRT / URL): drop the connection and connect again</source>
+        <translation>Сетевой вход (SRT / URL): разорвать соединение и подключиться заново</translation>
+    </message>
+    <message>
+        <source>Input: reconnect</source>
+        <translation>Вход: переподключить</translation>
+    </message>
+</context>
+<context>
+    <name>Plugins</name>
+    <message>
+        <source>Local address (empty — all network cards)</source>
+        <translation>Локальный адрес (пусто — все сетевые карты)</translation>
+    </message>
+    <message>
+        <source>Server address</source>
+        <translation>Адрес сервера</translation>
+    </message>
+    <message>
+        <source>Protocol</source>
+        <translation>Протокол</translation>
+    </message>
+    <message>
+        <source>Address (RTMP, RTSP, HLS, UDP, HTTP, SRT)</source>
+        <translation>Адрес (RTMP, RTSP, HLS, UDP, HTTP, SRT)</translation>
+    </message>
+    <message>
+        <source>SRT mode</source>
+        <translation>Режим SRT</translation>
+    </message>
+    <message>
+        <source>Listener — MyOBS waits, the sender calls in</source>
+        <translation>Listener — MyOBS ждёт, отправитель подключается сам</translation>
+    </message>
+    <message>
+        <source>Caller — MyOBS calls the sender / server</source>
+        <translation>Caller — MyOBS подключается к отправителю / серверу</translation>
+    </message>
+    <message>
+        <source>Port</source>
+        <translation>Порт</translation>
+    </message>
+    <message>
+        <source>Latency, ms</source>
+        <translation>Задержка, мс</translation>
+    </message>
+    <message>
+        <source>SRT buffer for repairing lost packets: about 3–4 times the round trip (RTT). Local network 60–120 ms, internet 200–1000 ms.</source>
+        <translation>Буфер SRT для восстановления потерянных пакетов: примерно 3–4 RTT. Локальная сеть 60–120 мс, интернет 200–1000 мс.</translation>
+    </message>
+    <message>
+        <source>Passphrase (10–79 characters, empty — no encryption)</source>
+        <translation>Пароль (10–79 символов, пусто — без шифрования)</translation>
+    </message>
+    <message>
+        <source>Encryption key length</source>
+        <translation>Длина ключа шифрования</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Автоматически</translation>
+    </message>
+    <message>
+        <source>Stream ID (streamid)</source>
+        <translation>Stream ID (streamid)</translation>
+    </message>
+    <message>
+        <source>Listener: give the sender (Larix, vMix, OBS, an encoder) the address srt://&lt;this computer&apos;s IP&gt;:&lt;port&gt;. Caller: MyOBS connects to srt://&lt;server&gt;:&lt;port&gt;. The input reconnects by itself.</source>
+        <translation>Listener: дайте отправителю (Larix, vMix, OBS, энкодер) адрес srt://&lt;IP этого компьютера&gt;:&lt;порт&gt;. Caller: MyOBS подключается к srt://&lt;сервер&gt;:&lt;порт&gt;. Вход переподключается сам.</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Адрес</translation>
+    </message>
+    <message>
+        <source>Examples: rtmp://server/app/key, rtsp://camera:554/stream, https://…/index.m3u8, udp://@:5000, srt://host:port?latency=200000. The input reconnects by itself.</source>
+        <translation>Примеры: rtmp://server/app/key, rtsp://camera:554/stream, https://…/index.m3u8, udp://@:5000, srt://host:port?latency=200000. Вход переподключается сам.</translation>
+    </message>
+    <message>
+        <source>Decode on the graphics card (D3D11VA)</source>
+        <translation>Декодировать на видеокарте (D3D11VA)</translation>
+    </message>
+    <message>
+        <source>Network stream (SRT / URL)</source>
+        <translation>Сетевой поток (SRT / URL)</translation>
+    </message>
+    <message>
+        <source>the NDI output module is not loaded</source>
+        <translation>модуль NDI-выхода не загружен</translation>
+    </message>
+    <message>
+        <source>another NDI output already has this name</source>
+        <translation>другой NDI-выход уже носит это имя</translation>
+    </message>
+    <message>
+        <source>no such input</source>
+        <translation>нет такого входа</translation>
+    </message>
+    <message>
+        <source>the NDI output could not be created</source>
+        <translation>NDI-выход не удалось создать</translation>
+    </message>
+    <message>
+        <source>the NDI output did not start</source>
+        <translation>NDI-выход не запустился</translation>
+    </message>
+    <message>
+        <source>the sender stopped</source>
+        <translation>отправитель остановился</translation>
+    </message>
+    <message>
+        <source>no picture or sound in the stream</source>
+        <translation>в потоке нет ни картинки, ни звука</translation>
+    </message>
+    <message>
+        <source>no address</source>
+        <translation>нет адреса</translation>
+    </message>
+    <message>
+        <source>the passphrase must be 10 to 79 characters</source>
+        <translation>пароль должен быть от 10 до 79 символов</translation>
+    </message>
+</context>
+<context>
+    <name>Demo</name>
+    <message>
+        <source>SRT · studio B</source>
+        <translation>SRT · студия B</translation>
+    </message>
+</context>
 </TS>

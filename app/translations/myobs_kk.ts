@@ -8663,4 +8663,564 @@ The program does not change.</source>
         <translation>— таңдау —</translation>
     </message>
 </context>
+<context>
+    <name>Outputs</name>
+    <message>
+        <source>Preview</source>
+        <translation>Preview</translation>
+    </message>
+    <message>
+        <source>Program without overlays</source>
+        <translation>Оверлейсіз бағдарлама</translation>
+    </message>
+    <message>
+        <source>Multiview</source>
+        <translation>Мультивью</translation>
+    </message>
+    <message>
+        <source>Screen %1</source>
+        <translation>%1-экран</translation>
+    </message>
+    <message>
+        <source>Input «%1»</source>
+        <translation>«%1» кірісі</translation>
+    </message>
+    <message>
+        <source>Program</source>
+        <translation>Бағдарлама</translation>
+    </message>
+    <message>
+        <source>no NDI output «%1»</source>
+        <translation>«%1» NDI шығысы жоқ</translation>
+    </message>
+    <message>
+        <source>the input «%1» is not in the project</source>
+        <translation>«%1» кірісі жобада жоқ</translation>
+    </message>
+    <message>
+        <source>the multiview is not made yet</source>
+        <translation>мультивью әлі жасалмаған</translation>
+    </message>
+    <message>
+        <source>stopped</source>
+        <translation>тоқтатылған</translation>
+    </message>
+    <message>
+        <source>● sending, receivers: %1</source>
+        <translation>● жіберілуде, қабылдағыштар: %1</translation>
+    </message>
+    <message>
+        <source>, on PROGRAM</source>
+        <translation>, PROGRAM-да</translation>
+    </message>
+    <message>
+        <source>, on PREVIEW</source>
+        <translation>, PREVIEW-де</translation>
+    </message>
+    <message>
+        <source>, %1 fps, %2 ms per frame</source>
+        <translation>, %1 кадр/с, кадрға %2 мс</translation>
+    </message>
+    <message>
+        <source>, own render</source>
+        <translation>, жеке рендер</translation>
+    </message>
+    <message>
+        <source>● live, %1 kbps, lost frames %2, congestion %3%</source>
+        <translation>● эфирде, %1 кбит/с, жоғалған кадрлар %2, желі жүктемесі %3%</translation>
+    </message>
+    <message>
+        <source>waiting for the receiver to call in…</source>
+        <translation>қабылдағыштың қосылуын күтеміз…</translation>
+    </message>
+    <message>
+        <source>connecting…</source>
+        <translation>қосылуда…</translation>
+    </message>
+    <message>
+        <source>reconnect %1 in %2 s</source>
+        <translation>%2 с кейін %1-қайта қосылу</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;NDI outputs&lt;/b&gt;</source>
+        <translation>&lt;b&gt;NDI шығыстары&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Each output is an NDI source on the network (vMix, OBS, Resolume, NDI Studio Monitor, an NDI decoder see it as «COMPUTER (name)»): the program, Preview, the program without overlays, the multiview, a screen or one input, with one sound bus. Needs the NDI Runtime (NDI Tools) on this computer. Several outputs run at once, next to the recording and the streams; every picture other than Program is rendered separately (more load on the graphics card).</source>
+        <translation>Әр шығыс — желідегі NDI көзі (vMix, OBS, Resolume, NDI Studio Monitor, NDI декодері оны «КОМПЬЮТЕР (атауы)» деп көреді): бағдарлама, Preview, оверлейсіз бағдарлама, мультивью, экран немесе бір кіріс, бір шинаның дыбысымен. Осы компьютерде NDI Runtime (NDI Tools) қажет. Бірнеше шығыс жазбамен және стримдермен бірге қатар жұмыс істейді; Бағдарламадан басқа әр сурет бөлек рендерленеді (видеокартаға жүктеме көбірек).</translation>
+    </message>
+    <message>
+        <source>+ NDI output</source>
+        <translation>+ NDI шығысы</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;SRT outputs&lt;/b&gt;</source>
+        <translation>&lt;b&gt;SRT шығыстары&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>The program as MPEG-TS over SRT to your own server, a receiver or another studio: caller or listener, latency, passphrase, stream id. They are the «SRT (own server)» platforms of the «Stream» tab (one encoder with the recording and the other platforms); here they start and stop on their own.</source>
+        <translation>Бағдарлама SRT арқылы MPEG-TS ретінде өз серверіңізге, қабылдағышқа немесе басқа студияға: caller не listener, кідіріс, құпия сөз, stream id. Бұлар «Стрим» қойындысындағы «SRT (өз сервер)» платформалары (жазбамен және басқа платформалармен бір кодер); мұнда әрқайсысы бөлек іске қосылып, тоқтатылады.</translation>
+    </message>
+    <message>
+        <source>+ SRT output</source>
+        <translation>+ SRT шығысы</translation>
+    </message>
+    <message>
+        <source>A new «SRT (own server)» platform in the «Stream» tab</source>
+        <translation>«Стрим» қойындысында жаңа «SRT (өз сервер)» платформасы</translation>
+    </message>
+    <message>
+        <source>With the program</source>
+        <translation>Бағдарламамен бірге</translation>
+    </message>
+    <message>
+        <source>Starts when MyOBS starts</source>
+        <translation>MyOBS іске қосылғанда басталады</translation>
+    </message>
+    <message>
+        <source>NDI name, e.g. MyOBS Program</source>
+        <translation>NDI атауы, мысалы MyOBS Program</translation>
+    </message>
+    <message>
+        <source>Receivers see «COMPUTER (name)»</source>
+        <translation>Қабылдағыштар «КОМПЬЮТЕР (атауы)» деп көреді</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>Сурет</translation>
+    </message>
+    <message>
+        <source>Input «%1» (not in this project)</source>
+        <translation>«%1» кірісі (бұл жобада жоқ)</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Дыбыс</translation>
+    </message>
+    <message>
+        <source>No sound</source>
+        <translation>Дыбыссыз</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Бастау</translation>
+    </message>
+    <message>
+        <source>No SRT outputs. «+ SRT output» adds one (it is saved with the «Stream» tab).</source>
+        <translation>SRT шығыстары жоқ. «+ SRT шығысы» қосады («Стрим» қойындысымен бірге сақталады).</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Тоқтату</translation>
+    </message>
+    <message>
+        <source>from %1</source>
+        <translation>%1 көзінен</translation>
+    </message>
+    <message>
+        <source>%1 kbps</source>
+        <translation>%1 кбит/с</translation>
+    </message>
+    <message>
+        <source>RTT %1 ms, latency %2 ms, lost %3, recovered %4, dropped %5</source>
+        <translation>RTT %1 мс, кідіріс %2 мс, жоғалған %3, қалпына келген %4, тасталған %5</translation>
+    </message>
+    <message>
+        <source>%1 %2×%3, %4 fps, %5 decoding</source>
+        <translation>%1 %2×%3, %4 кадр/с, декодтау: %5</translation>
+    </message>
+    <message>
+        <source>GPU</source>
+        <translation>видеокарта</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>процессор</translation>
+    </message>
+    <message>
+        <source>sound %1</source>
+        <translation>дыбыс %1</translation>
+    </message>
+    <message>
+        <source>reconnects %1</source>
+        <translation>қайта қосылу %1</translation>
+    </message>
+    <message>
+        <source>last error: %1</source>
+        <translation>соңғы қате: %1</translation>
+    </message>
+    <message>
+        <source> · RTT %1 ms</source>
+        <translation> · RTT %1 мс</translation>
+    </message>
+    <message>
+        <source> · lost %1</source>
+        <translation> · жоғалған %1</translation>
+    </message>
+    <message>
+        <source>waiting for the sender :%1</source>
+        <translation>жіберушіні күтеміз :%1</translation>
+    </message>
+    <message>
+        <source>reconnecting (%1)</source>
+        <translation>қайта қосылу (%1)</translation>
+    </message>
+    <message>
+        <source>starting…</source>
+        <translation>басталуда…</translation>
+    </message>
+    <message>
+        <source>no address</source>
+        <translation>мекенжай жоқ</translation>
+    </message>
+</context>
+<context>
+    <name>Stream</name>
+    <message>
+        <source>SRT (own server)</source>
+        <translation>SRT (өз сервер)</translation>
+    </message>
+    <message>
+        <source>SRT to your own server, a receiver or another studio (vMix, OBS, an SRT gateway, a decoder). Caller: MyOBS calls the address. Listener: MyOBS waits on the port and the receiver calls srt://&lt;this computer&apos;s IP&gt;:&lt;port&gt;. Latency about 3–4 × RTT; the passphrase (10–79 characters) and the stream id must match the receiver&apos;s.</source>
+        <translation>Өз серверіңізге, қабылдағышқа немесе басқа студияға SRT (vMix, OBS, SRT шлюзі, декодер). Caller: MyOBS мекенжайға қосылады. Listener: MyOBS портта күтеді, ал қабылдағыш srt://&lt;осы компьютердің IP&gt;:&lt;порт&gt; мекенжайына қосылады. Кідіріс шамамен 3–4 × RTT; құпия сөз (10–79 таңба) мен stream id қабылдағышпен сәйкес болуы керек.</translation>
+    </message>
+    <message>
+        <source>SRT output</source>
+        <translation>SRT шығысы</translation>
+    </message>
+    <message>
+        <source>%1: the SRT passphrase must be 10–79 characters</source>
+        <translation>%1: SRT құпия сөзі 10–79 таңба болуы керек</translation>
+    </message>
+    <message>
+        <source>%1: no receiver address</source>
+        <translation>%1: қабылдағыш мекенжайы жоқ</translation>
+    </message>
+    <message>
+        <source>Caller — MyOBS calls the receiver / server</source>
+        <translation>Caller — MyOBS қабылдағышқа / серверге қосылады</translation>
+    </message>
+    <message>
+        <source>Listener — MyOBS waits, the receiver calls in</source>
+        <translation>Listener — MyOBS күтеді, қабылдағыш өзі қосылады</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Режим</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Мекенжай</translation>
+    </message>
+    <message>
+        <source>Port</source>
+        <translation>Порт</translation>
+    </message>
+    <message>
+        <source>Latency</source>
+        <translation>Кідіріс</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>Key length</source>
+        <translation>Кілт ұзындығы</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Автоматты</translation>
+    </message>
+    <message>
+        <source>Stream ID</source>
+        <translation>Stream ID</translation>
+    </message>
+    <message>
+        <source>streamid (if the receiver asks for one)</source>
+        <translation>streamid (қабылдағыш талап етсе)</translation>
+    </message>
+    <message>
+        <source>Local address</source>
+        <translation>Жергілікті мекенжай</translation>
+    </message>
+    <message>
+        <source>empty — all network cards</source>
+        <translation>бос — барлық желі карталары</translation>
+    </message>
+    <message>
+        <source>receiver or server: IP or name</source>
+        <translation>қабылдағыш не сервер: IP не атауы</translation>
+    </message>
+    <message>
+        <source>Passphrase</source>
+        <translation>Құпия сөз</translation>
+    </message>
+    <message>
+        <source>10–79 characters; empty — no encryption</source>
+        <translation>10–79 таңба; бос — шифрлаусыз</translation>
+    </message>
+    <message>
+        <source>: the SRT passphrase must be 10–79 characters</source>
+        <translation>: SRT құпия сөзі 10–79 таңба болуы керек</translation>
+    </message>
+    <message>
+        <source>: no receiver address</source>
+        <translation>: қабылдағыш мекенжайы жоқ</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&apos;color:#e0b31e&apos;&gt;waiting for the receiver to call in…&lt;/span&gt;</source>
+        <translation>&lt;span style=&apos;color:#e0b31e&apos;&gt;қабылдағыштың қосылуын күтеміз…&lt;/span&gt;</translation>
+    </message>
+</context>
+<context>
+    <name>Inputs</name>
+    <message>
+        <source>SRT stream from an encoder, a phone (Larix), vMix / OBS or a server: listener or caller, latency, passphrase; reconnects by itself</source>
+        <translation>Энкодерден, телефоннан (Larix), vMix / OBS не серверден SRT ағыны: listener не caller, кідіріс, құпия сөз; өзі қайта қосылады</translation>
+    </message>
+    <message>
+        <source>A network stream by its address: RTMP, RTSP (IP cameras), HLS, UDP, HTTP, SRT; reconnects by itself</source>
+        <translation>Мекенжай бойынша желі ағыны: RTMP, RTSP (IP камералар), HLS, UDP, HTTP, SRT; өзі қайта қосылады</translation>
+    </message>
+    <message>
+        <source>Network stream</source>
+        <translation>Желі ағыны</translation>
+    </message>
+    <message>
+        <source>Reconnect</source>
+        <translation>Қайта қосу</translation>
+    </message>
+    <message>
+        <source>NDI out (this input as an NDI source)</source>
+        <translation>NDI шығысы (бұл кіріс NDI көзі ретінде)</translation>
+    </message>
+    <message>
+        <source>NDI out did not start: %1</source>
+        <translation>NDI шығысы басталмады: %1</translation>
+    </message>
+</context>
+<context>
+    <name>Analytics</name>
+    <message>
+        <source> (listener)</source>
+        <translation> (listener)</translation>
+    </message>
+    <message>
+        <source>%1×%2 %3; our time per frame %4 ms (max %5 ms)</source>
+        <translation>%1×%2 %3; кадрға біздің уақыт %4 мс (ең көбі %5 мс)</translation>
+    </message>
+    <message>
+        <source>; rendered separately (one more picture on the graphics card per frame)</source>
+        <translation>; бөлек рендерленеді (әр кадрда видеокартада тағы бір сурет)</translation>
+    </message>
+    <message>
+        <source>; the program picture itself (no extra render)</source>
+        <translation>; бағдарламаның өз суреті (қосымша рендерсіз)</translation>
+    </message>
+    <message>
+        <source>NDI: </source>
+        <translation>NDI: </translation>
+    </message>
+    <message>
+        <source>stopped</source>
+        <translation>тоқтатылған</translation>
+    </message>
+    <message>
+        <source>network: </source>
+        <translation>желі: </translation>
+    </message>
+</context>
+<context>
+    <name>Settings</name>
+    <message>
+        <source>NDI / SRT outputs</source>
+        <translation>NDI / SRT шығыстары</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>Outputs</source>
+        <translation>Шығыстар</translation>
+    </message>
+    <message>
+        <source>[name]</source>
+        <translation>[атауы]</translation>
+    </message>
+    <message>
+        <source>NDI output: start (one by its name, or all)</source>
+        <translation>NDI шығысы: бастау (біреуін атауы бойынша немесе барлығын)</translation>
+    </message>
+    <message>
+        <source>NDI: start</source>
+        <translation>NDI: бастау</translation>
+    </message>
+    <message>
+        <source>NDI output</source>
+        <translation>NDI шығысы</translation>
+    </message>
+    <message>
+        <source>NDI output: stop (one by its name, or all)</source>
+        <translation>NDI шығысы: тоқтату (біреуін атауы бойынша немесе барлығын)</translation>
+    </message>
+    <message>
+        <source>NDI: stop</source>
+        <translation>NDI: тоқтату</translation>
+    </message>
+    <message>
+        <source>SRT output: start (one by its name, or all SRT outputs)</source>
+        <translation>SRT шығысы: бастау (біреуін атауы бойынша немесе барлық SRT шығыстарын)</translation>
+    </message>
+    <message>
+        <source>SRT: start</source>
+        <translation>SRT: бастау</translation>
+    </message>
+    <message>
+        <source>SRT output</source>
+        <translation>SRT шығысы</translation>
+    </message>
+    <message>
+        <source>SRT output: stop (one by its name, or all SRT outputs)</source>
+        <translation>SRT шығысы: тоқтату (біреуін атауы бойынша немесе барлық SRT шығыстарын)</translation>
+    </message>
+    <message>
+        <source>SRT: stop</source>
+        <translation>SRT: тоқтату</translation>
+    </message>
+    <message>
+        <source>Network input (SRT / URL): drop the connection and connect again</source>
+        <translation>Желі кірісі (SRT / URL): байланысты үзіп, қайта қосылу</translation>
+    </message>
+    <message>
+        <source>Input: reconnect</source>
+        <translation>Кіріс: қайта қосу</translation>
+    </message>
+</context>
+<context>
+    <name>Plugins</name>
+    <message>
+        <source>Local address (empty — all network cards)</source>
+        <translation>Жергілікті мекенжай (бос — барлық желі карталары)</translation>
+    </message>
+    <message>
+        <source>Server address</source>
+        <translation>Сервер мекенжайы</translation>
+    </message>
+    <message>
+        <source>Protocol</source>
+        <translation>Протокол</translation>
+    </message>
+    <message>
+        <source>Address (RTMP, RTSP, HLS, UDP, HTTP, SRT)</source>
+        <translation>Мекенжай (RTMP, RTSP, HLS, UDP, HTTP, SRT)</translation>
+    </message>
+    <message>
+        <source>SRT mode</source>
+        <translation>SRT режимі</translation>
+    </message>
+    <message>
+        <source>Listener — MyOBS waits, the sender calls in</source>
+        <translation>Listener — MyOBS күтеді, жіберуші өзі қосылады</translation>
+    </message>
+    <message>
+        <source>Caller — MyOBS calls the sender / server</source>
+        <translation>Caller — MyOBS жіберушіге / серверге қосылады</translation>
+    </message>
+    <message>
+        <source>Port</source>
+        <translation>Порт</translation>
+    </message>
+    <message>
+        <source>Latency, ms</source>
+        <translation>Кідіріс, мс</translation>
+    </message>
+    <message>
+        <source>SRT buffer for repairing lost packets: about 3–4 times the round trip (RTT). Local network 60–120 ms, internet 200–1000 ms.</source>
+        <translation>Жоғалған пакеттерді қалпына келтіруге арналған SRT буфері: шамамен 3–4 RTT. Жергілікті желі 60–120 мс, интернет 200–1000 мс.</translation>
+    </message>
+    <message>
+        <source>Passphrase (10–79 characters, empty — no encryption)</source>
+        <translation>Құпия сөз (10–79 таңба, бос — шифрлаусыз)</translation>
+    </message>
+    <message>
+        <source>Encryption key length</source>
+        <translation>Шифрлау кілтінің ұзындығы</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Автоматты</translation>
+    </message>
+    <message>
+        <source>Stream ID (streamid)</source>
+        <translation>Stream ID (streamid)</translation>
+    </message>
+    <message>
+        <source>Listener: give the sender (Larix, vMix, OBS, an encoder) the address srt://&lt;this computer&apos;s IP&gt;:&lt;port&gt;. Caller: MyOBS connects to srt://&lt;server&gt;:&lt;port&gt;. The input reconnects by itself.</source>
+        <translation>Listener: жіберушіге (Larix, vMix, OBS, энкодер) srt://&lt;осы компьютердің IP&gt;:&lt;порт&gt; мекенжайын беріңіз. Caller: MyOBS srt://&lt;сервер&gt;:&lt;порт&gt; мекенжайына қосылады. Кіріс өзі қайта қосылады.</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Мекенжай</translation>
+    </message>
+    <message>
+        <source>Examples: rtmp://server/app/key, rtsp://camera:554/stream, https://…/index.m3u8, udp://@:5000, srt://host:port?latency=200000. The input reconnects by itself.</source>
+        <translation>Мысалдар: rtmp://server/app/key, rtsp://camera:554/stream, https://…/index.m3u8, udp://@:5000, srt://host:port?latency=200000. Кіріс өзі қайта қосылады.</translation>
+    </message>
+    <message>
+        <source>Decode on the graphics card (D3D11VA)</source>
+        <translation>Видеокартада декодтау (D3D11VA)</translation>
+    </message>
+    <message>
+        <source>Network stream (SRT / URL)</source>
+        <translation>Желі ағыны (SRT / URL)</translation>
+    </message>
+    <message>
+        <source>the NDI output module is not loaded</source>
+        <translation>NDI шығыс модулі жүктелмеген</translation>
+    </message>
+    <message>
+        <source>another NDI output already has this name</source>
+        <translation>басқа NDI шығысында бұл атау бар</translation>
+    </message>
+    <message>
+        <source>no such input</source>
+        <translation>мұндай кіріс жоқ</translation>
+    </message>
+    <message>
+        <source>the NDI output could not be created</source>
+        <translation>NDI шығысын жасау мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>the NDI output did not start</source>
+        <translation>NDI шығысы басталмады</translation>
+    </message>
+    <message>
+        <source>the sender stopped</source>
+        <translation>жіберуші тоқтады</translation>
+    </message>
+    <message>
+        <source>no picture or sound in the stream</source>
+        <translation>ағында сурет те, дыбыс та жоқ</translation>
+    </message>
+    <message>
+        <source>no address</source>
+        <translation>мекенжай жоқ</translation>
+    </message>
+    <message>
+        <source>the passphrase must be 10 to 79 characters</source>
+        <translation>құпия сөз 10–79 таңба болуы керек</translation>
+    </message>
+</context>
+<context>
+    <name>Demo</name>
+    <message>
+        <source>SRT · studio B</source>
+        <translation>SRT · B студиясы</translation>
+    </message>
+</context>
 </TS>

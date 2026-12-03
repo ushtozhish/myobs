@@ -74,6 +74,8 @@ inline const std::vector<Preset> &Presets()
 		 QT_TRANSLATE_NOOP("Stream", "VK Video → «Create a stream» → «Streaming software»: URL and key.")},
 		{"twitch", "Twitch", "rtmp://live.twitch.tv/app", "rtmp://live.twitch.tv/app",
 		 QT_TRANSLATE_NOOP("Stream", "Twitch: «Creator Dashboard» → «Settings» → «Stream» → «Primary Stream key».")},
+		{"srt", QT_TRANSLATE_NOOP("Stream", "SRT (own server)"), "", "",
+		 QT_TRANSLATE_NOOP("Stream", "SRT to your own server, a receiver or another studio (vMix, OBS, an SRT gateway, a decoder). Caller: MyOBS calls the address. Listener: MyOBS waits on the port and the receiver calls srt://<this computer's IP>:<port>. Latency about 3–4 × RTT; the passphrase (10–79 characters) and the stream id must match the receiver's.")},
 		{"custom", QT_TRANSLATE_NOOP("Stream", "Custom server"), "", QT_TRANSLATE_NOOP("Stream", "rtmp://…, rtmps://… or srt://host:port"),
 		 QT_TRANSLATE_NOOP("Stream", "RTMP / RTMPS: address and key. SRT: address srt://host:port (parameters can be added to the address: ?streamid=…&passphrase=…); the «Key» field for SRT is the streamid.")},
 	};
@@ -98,7 +100,40 @@ struct PlatformCfg {
 	QString key;    // from «streamKeys/<id>», not from the platform list
 	bool enabled = true; // part of «● Эфир»
 	int bus = 0;
+	/* SRT (own server): the key field holds the passphrase */
+	QString srtMode = "caller"; // caller | listener
+	QString srtHost;            // caller: the receiver / server; listener: local address (empty = all)
+	int srtPort = 9000;
+	int srtLatency = 200;       // ms
+	int srtKeyLen = 0;          // 0 = automatic, 16 / 24 / 32
+	QString srtStreamId;
+	bool autostart = false;     // starts with the program («NDI / SRT выходы»)
+
+	bool IsSrt() const { return preset == "srt"; }
 };
+
+/* the address of an «SRT (own server)» platform: mode, latency (µs, as the SRT output reads it), key length */
+inline QString SrtUrl(const PlatformCfg &p)
+{
+	const bool listener = p.srtMode == "listener";
+	QString host = p.srtHost.trimmed();
+	if (listener && host.isEmpty())
+		host = "0.0.0.0";
+	if (host.contains(':') && !host.startsWith('['))
+		host = "[" + host + "]"; /* IPv6 */
+	QString url = QString("srt://%1:%2?mode=%3&latency=%4").arg(host).arg(p.srtPort).arg(listener ? "listener" : "caller").arg(qint64(p.srtLatency) * 1000);
+	if (p.srtKeyLen == 16 || p.srtKeyLen == 24 || p.srtKeyLen == 32)
+		url += QString("&pbkeylen=%1").arg(p.srtKeyLen);
+	return url;
+}
+
+/* what the «Стрим» window shows under the name */
+inline QString AddressText(const PlatformCfg &p)
+{
+	if (p.IsSrt())
+		return p.srtMode == "listener" ? QString("SRT listener :%1").arg(p.srtPort) : QString("SRT %1:%2").arg(p.srtHost).arg(p.srtPort);
+	return QUrl(p.server).host();
+}
 
 inline std::vector<PlatformCfg> LoadPlatforms()
 {
@@ -117,6 +152,14 @@ inline std::vector<PlatformCfg> LoadPlatforms()
 		p.enabled = o["enabled"].toBool(true);
 		p.bus = std::clamp(o["bus"].toInt(0), 0, 2);
 		p.key = s.value("streamKeys/" + p.id).toString();
+		const QJsonObject srt = o["srt"].toObject();
+		p.srtMode = srt["mode"].toString("caller") == "listener" ? "listener" : "caller";
+		p.srtHost = srt["host"].toString();
+		p.srtPort = std::clamp(srt["port"].toInt(9000), 1, 65535);
+		p.srtLatency = std::clamp(srt["latency"].toInt(200), 20, 8000);
+		p.srtKeyLen = srt["keylen"].toInt(0);
+		p.srtStreamId = srt["streamid"].toString();
+		p.autostart = o["autostart"].toBool(false);
 		out.push_back(p);
 	}
 	return out;
@@ -135,6 +178,18 @@ inline void SavePlatforms(const std::vector<PlatformCfg> &list)
 		o["server"] = p.server;
 		o["enabled"] = p.enabled;
 		o["bus"] = p.bus;
+		if (p.IsSrt()) {
+			QJsonObject srt;
+			srt["mode"] = p.srtMode;
+			srt["host"] = p.srtHost;
+			srt["port"] = p.srtPort;
+			srt["latency"] = p.srtLatency;
+			srt["keylen"] = p.srtKeyLen;
+			srt["streamid"] = p.srtStreamId;
+			o["srt"] = srt;
+		}
+		if (p.autostart)
+			o["autostart"] = true;
 		arr.append(o);
 		s.setValue("streamKeys/" + p.id, p.key);
 		ids << p.id;
@@ -161,6 +216,11 @@ inline myobs::StreamTarget Target(const PlatformCfg &p)
 	t.server = p.server.trimmed().toStdString();
 	t.key = p.key.trimmed().toStdString();
 	t.audioBus = (uint32_t)p.bus;
+	if (p.IsSrt()) { /* the stream id as the key, the passphrase in its own field */
+		t.server = SrtUrl(p).toStdString();
+		t.key = p.srtStreamId.trimmed().toStdString();
+		t.passphrase = p.key.trimmed().toStdString();
+	}
 	return t;
 }
 
@@ -334,6 +394,7 @@ public:
 		s.setValue("stream/preset", preset_->currentData().toString());
 		s.setValue("stream/audioKbps", audioKbps_->currentData().toInt());
 		std::vector<PlatformCfg> list;
+		const std::vector<PlatformCfg> saved = LoadPlatforms();
 		for (const Card &c : cardList_) {
 			if (!c.frame)
 				continue;
@@ -345,9 +406,46 @@ public:
 			p.key = c.key->text().trimmed();
 			p.enabled = c.enabled->isChecked();
 			p.bus = c.bus->currentIndex();
+			p.srtMode = c.srtMode->currentData().toString();
+			p.srtHost = c.srtHost->text().trimmed();
+			p.srtPort = c.srtPort->value();
+			p.srtLatency = c.srtLatency->value();
+			p.srtKeyLen = c.srtKeyLen->currentData().toInt();
+			p.srtStreamId = c.srtStreamId->text().trimmed();
+			p.autostart = c.autostart; /* «with the program» is set on «NDI / SRT выходы» */
+			for (const PlatformCfg &was : saved)
+				if (was.id == p.id)
+					p.autostart = was.autostart;
 			list.push_back(p);
 		}
 		SavePlatforms(list);
+	}
+
+	/* «NDI / SRT выходы» → «+ SRT output»: a new SRT card here */
+	void AddSrt()
+	{
+		PlatformCfg c;
+		c.id = NewPlatformId();
+		c.preset = "srt";
+		c.name = TR("Stream", "SRT output");
+		c.enabled = false;
+		AddCard(c);
+	}
+
+	/* the SRT cards' passphrase length (10–79) and port: what is wrong, empty when all is right */
+	QString Problems() const
+	{
+		QStringList out;
+		for (const Card &c : cardList_) {
+			if (!c.frame || c.preset->currentData().toString() != "srt")
+				continue;
+			const int n = c.key->text().trimmed().size();
+			if (n && (n < 10 || n > 79))
+				out << TR("Stream", "%1: the SRT passphrase must be 10–79 characters").arg(c.name->text());
+			if (c.srtMode->currentData().toString() == "caller" && c.srtHost->text().trimmed().isEmpty())
+				out << TR("Stream", "%1: no receiver address").arg(c.name->text());
+		}
+		return out.join("\n");
 	}
 
 private:
@@ -357,8 +455,13 @@ private:
 		QCheckBox *enabled = nullptr;
 		QComboBox *preset = nullptr, *bus = nullptr;
 		QLineEdit *name = nullptr, *server = nullptr, *key = nullptr;
-		QLabel *hint = nullptr;
+		QLabel *hint = nullptr, *serverLabel = nullptr, *keyLabel = nullptr;
 		QString lastPreset;
+		QWidget *srtBox = nullptr;
+		QComboBox *srtMode = nullptr, *srtKeyLen = nullptr;
+		QLineEdit *srtHost = nullptr, *srtStreamId = nullptr;
+		QSpinBox *srtPort = nullptr, *srtLatency = nullptr;
+		bool autostart = false;
 	};
 
 	static QLabel *NoteLabel(const QString &text, QWidget *parent)
@@ -456,11 +559,65 @@ private:
 		top->addWidget(remove);
 		g->addLayout(top, 0, 0, 1, 3);
 
-		g->addWidget(new QLabel(TR("Stream", "Server"), frame), 1, 0);
+		c.serverLabel = new QLabel(TR("Stream", "Server"), frame);
+		g->addWidget(c.serverLabel, 1, 0);
 		c.server = new QLineEdit(p.server, frame);
 		g->addWidget(c.server, 1, 1, 1, 2);
 
-		g->addWidget(new QLabel(TR("Stream", "Key"), frame), 2, 0);
+		/* SRT (own server): mode, address, port, latency, key length, stream id */
+		c.srtBox = new QWidget(frame);
+		auto *sg = new QGridLayout(c.srtBox);
+		sg->setContentsMargins(0, 0, 0, 0);
+		sg->setColumnStretch(1, 1);
+		c.srtMode = new QComboBox(c.srtBox);
+		c.srtMode->addItem(TR("Stream", "Caller — MyOBS calls the receiver / server"), "caller");
+		c.srtMode->addItem(TR("Stream", "Listener — MyOBS waits, the receiver calls in"), "listener");
+		c.srtMode->setCurrentIndex(std::max(0, c.srtMode->findData(p.srtMode)));
+		Narrow(c.srtMode);
+		sg->addWidget(new QLabel(TR("Stream", "Mode"), c.srtBox), 0, 0);
+		sg->addWidget(c.srtMode, 0, 1, 1, 3);
+		auto *hostLabel = new QLabel(TR("Stream", "Address"), c.srtBox);
+		sg->addWidget(hostLabel, 1, 0);
+		c.srtHost = new QLineEdit(p.srtHost, c.srtBox);
+		sg->addWidget(c.srtHost, 1, 1);
+		sg->addWidget(new QLabel(TR("Stream", "Port"), c.srtBox), 1, 2);
+		c.srtPort = new QSpinBox(c.srtBox);
+		c.srtPort->setRange(1, 65535);
+		c.srtPort->setValue(p.srtPort);
+		sg->addWidget(c.srtPort, 1, 3);
+		sg->addWidget(new QLabel(TR("Stream", "Latency"), c.srtBox), 2, 0);
+		c.srtLatency = new QSpinBox(c.srtBox);
+		c.srtLatency->setRange(20, 8000);
+		c.srtLatency->setSingleStep(20);
+		c.srtLatency->setSuffix(TR("Stream", " ms"));
+		c.srtLatency->setValue(p.srtLatency);
+		sg->addWidget(c.srtLatency, 2, 1);
+		sg->addWidget(new QLabel(TR("Stream", "Key length"), c.srtBox), 2, 2);
+		c.srtKeyLen = new QComboBox(c.srtBox);
+		c.srtKeyLen->addItem(TR("Stream", "Automatic"), 0);
+		c.srtKeyLen->addItem("AES-128", 16);
+		c.srtKeyLen->addItem("AES-192", 24);
+		c.srtKeyLen->addItem("AES-256", 32);
+		c.srtKeyLen->setCurrentIndex(std::max(0, c.srtKeyLen->findData(p.srtKeyLen)));
+		sg->addWidget(c.srtKeyLen, 2, 3);
+		sg->addWidget(new QLabel(TR("Stream", "Stream ID"), c.srtBox), 3, 0);
+		c.srtStreamId = new QLineEdit(p.srtStreamId, c.srtBox);
+		c.srtStreamId->setPlaceholderText(TR("Stream", "streamid (if the receiver asks for one)"));
+		sg->addWidget(c.srtStreamId, 3, 1, 1, 3);
+		QComboBox *modeBox = c.srtMode;
+		QLineEdit *hostEdit = c.srtHost;
+		auto modeText = [modeBox, hostEdit, hostLabel]() {
+			const bool listener = modeBox->currentData().toString() == "listener";
+			hostLabel->setText(listener ? TR("Stream", "Local address") : TR("Stream", "Address"));
+			hostEdit->setPlaceholderText(listener ? TR("Stream", "empty — all network cards") : TR("Stream", "receiver or server: IP or name"));
+		};
+		modeText();
+		connect(c.srtMode, &QComboBox::currentIndexChanged, frame, modeText);
+		g->addWidget(c.srtBox, 5, 0, 1, 3);
+		c.autostart = p.autostart;
+
+		c.keyLabel = new QLabel(TR("Stream", "Key"), frame);
+		g->addWidget(c.keyLabel, 2, 0);
 		c.key = new QLineEdit(p.key, frame);
 		c.key->setEchoMode(QLineEdit::Password);
 		c.key->setPlaceholderText(TR("Stream", "stream key"));
@@ -516,6 +673,12 @@ private:
 		}
 		c.server->setPlaceholderText(TR("Stream", now.placeholder));
 		c.hint->setText(TR("Stream", now.hint));
+		const bool srt = id == "srt";
+		c.srtBox->setVisible(srt);
+		c.serverLabel->setVisible(!srt);
+		c.server->setVisible(!srt);
+		c.keyLabel->setText(srt ? TR("Stream", "Passphrase") : TR("Stream", "Key"));
+		c.key->setPlaceholderText(srt ? TR("Stream", "10–79 characters; empty — no encryption") : TR("Stream", "stream key"));
 	}
 
 	QCheckBox *useRecord_ = nullptr;
@@ -694,11 +857,21 @@ private:
 	bool Start(const PlatformCfg &p, QStringList &errors)
 	{
 		const QString name = p.name.isEmpty() ? TR("Stream", FindPreset(p.preset).name) : p.name;
-		if (p.server.trimmed().isEmpty()) {
+		if (p.IsSrt()) {
+			const int n = p.key.trimmed().size();
+			if (n && (n < 10 || n > 79)) {
+				errors << name + TR("Stream", ": the SRT passphrase must be 10–79 characters");
+				return false;
+			}
+			if (p.srtMode != "listener" && p.srtHost.trimmed().isEmpty()) {
+				errors << name + TR("Stream", ": no receiver address");
+				return false;
+			}
+		} else if (p.server.trimmed().isEmpty()) {
 			errors << name + TR("Stream", ": no server address");
 			return false;
 		}
-		if (p.key.trimmed().isEmpty() && !p.server.startsWith("srt://") && !p.server.startsWith("rist://")) {
+		if (p.key.trimmed().isEmpty() && !p.IsSrt() && !p.server.startsWith("srt://") && !p.server.startsWith("rist://")) {
 			errors << name + TR("Stream", ": no stream key");
 			return false;
 		}
@@ -770,7 +943,7 @@ private:
 		for (const PlatformCfg &p : list) {
 			Row row;
 			row.id = p.id;
-			const QString host = QUrl(p.server).host();
+			const QString host = AddressText(p);
 			row.name = new QLabel(QString("<b>%1</b><br><span style='color:#8a8f97'>%2%3</span>")
 						      .arg((p.name.isEmpty() ? TR("Stream", FindPreset(p.preset).name) : p.name).toHtmlEscaped(),
 							   host.isEmpty() ? TR("Stream", "no address") : host.toHtmlEscaped(),
@@ -871,6 +1044,10 @@ private:
 				text = TR("Stream", "<span style='color:#3ec46d'><b>● live</b></span> ") + Hms(s->liveSec);
 				break;
 			case myobs::StreamState::Connecting:
+				if (s->listener) {
+					text = TR("Stream", "<span style='color:#e0b31e'>waiting for the receiver to call in…</span>");
+					break;
+				}
 				text = s->reconnects ? TR("Stream", "<span style='color:#e0b31e'>connecting… (attempt %1)</span>").arg(s->reconnects + 1)
 						     : TR("Stream", "<span style='color:#e0b31e'>connecting…</span>");
 				break;

@@ -15,6 +15,7 @@
 
 #include "calls.hpp"
 #include "multiview_ui.hpp"
+#include "outputs_ui.hpp"
 #include "perfmon.hpp"
 #include "recorder.hpp"
 #include "streamer.hpp"
@@ -155,6 +156,7 @@ struct Feeds {
 	myobs::Switcher *sw = nullptr;
 	std::function<const myobs::Recorder *()> recorder;
 	std::function<std::vector<myobs::StreamStatus>()> streams;
+	std::function<std::vector<myobs::NdiOutputStatus>()> ndi; // NDI outputs (outputs_ui.hpp)
 	std::function<const SysLoad *()> sys; // sampled by the main window twice a second
 	std::function<const perfmon::Monitor *()> perf; // warnings and the cost of every input (same rate)
 	std::function<QString(int)> inputType; // «Камера», «Клип», ...
@@ -423,8 +425,26 @@ private:
 			detail += TR("Analytics", "encoder ") + EncoderName(s.encoder) + (s.sharedVideo ? TR("Analytics", " (shared)") : "");
 			if (!s.error.empty() && s.state != myobs::StreamState::Live)
 				detail += TR("Analytics", "; error: ") + i18n::TrCore(s.error);
+			if (!s.protocol.empty())
+				detail = QString::fromStdString(s.protocol) + (s.listener ? TR("Analytics", " (listener)") : QString()) + "; " + detail;
 			Add(TR("Analytics", "Stream: ") + QString::fromStdString(s.name), state, s.total ? QString::number(s.total) : "—",
 			    s.total ? Missed(s.dropped, s.total) : "—", detail, color);
+		}
+		/* NDI outputs: receivers, tally, rate and what each costs */
+		const std::vector<myobs::NdiOutputStatus> nst = f_.ndi ? f_.ndi() : std::vector<myobs::NdiOutputStatus>();
+		for (const myobs::NdiOutputStatus &n : nst) {
+			QColor color;
+			const QString state = outputsui::NdiStateText(n, &color);
+			QString detail = TR("Analytics", "%1×%2 %3; our time per frame %4 ms (max %5 ms)")
+						 .arg(n.width)
+						 .arg(n.height)
+						 .arg(QString::fromStdString(n.format))
+						 .arg(n.costMs, 0, 'f', 2)
+						 .arg(n.maxMs, 0, 'f', 2);
+			detail += n.ownRender ? TR("Analytics", "; rendered separately (one more picture on the graphics card per frame)")
+					      : TR("Analytics", "; the program picture itself (no extra render)");
+			Add(TR("Analytics", "NDI: ") + QString::fromStdString(n.name), n.running ? TR("Analytics", "running") : TR("Analytics", "stopped"),
+			    QString::number(n.fps, 'f', 1) + " fps", "—", state + "; " + detail, color);
 		}
 	}
 
@@ -476,6 +496,14 @@ private:
 					}
 				}
 				calldata_free(&cd);
+				if (outputsui::IsNet(src)) { /* «+ SRT» / «+ URL»: the connection's numbers */
+					const QJsonObject o = outputsui::NetStats(src);
+					detail << TR("Analytics", "network: ") + outputsui::NetDetail(o);
+					if (o["state"].toString() != "live")
+						color = Bad();
+					else if (o["dropped"].toInt() > 0 || o["since_data_s"].toDouble() > 1.0)
+						color = Warn();
+				}
 				if (myobs::Calls::IsCall(src)) {
 					const myobs::CallStatus cs = myobs::Calls::Status(src);
 					if (cs.known) {

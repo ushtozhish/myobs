@@ -69,6 +69,19 @@ extern "C" {
 #include "triggers.hpp"
 #include "osc.hpp"
 #include "midi.hpp"
+#include "ndiout.hpp"
+#include "../plugins/myobs-ndi/ndi-frame.hpp"
+
+#ifdef MYOBS_TEST_SRT
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#endif
+#include <srt/srt.h>
+#endif
 
 namespace {
 
@@ -4475,6 +4488,7 @@ void TestPlugins()
 #include "trigger-tests.hpp" /* triggers: command actions, events, project, overlays off, off-air audio */
 #include "screenbus-tests.hpp" /* screen buses: own switching per screen, one playback with the program */
 #include "browser-tests.hpp" /* the browser input's «Взаимодействие»: mapping, click / key / wheel reach the page */
+#include "io-tests.hpp" /* SRT output / input loopback, NDI output (frame path, loopback when the runtime is there) */
 
 } // namespace
 
@@ -4484,6 +4498,7 @@ int main()
 	std::printf("MyOBS tests\n");
 	TestColorMath(); /* CPU only */
 	TestInteractMapping(); /* CPU only */
+	TestNdiFramePath(); /* CPU only */
 	if (StartEngine()) {
 		TestPipeline();
 		TestPlugins();
@@ -4509,6 +4524,9 @@ int main()
 		TestRecording();
 		TestInputRecording();
 		TestStreaming();
+		TestSrtOutput();
+		TestSrtLoopback();
+		TestNdiLoopback();
 		TestClipLoop();
 		TestClipModes();
 		TestScreenBuses();

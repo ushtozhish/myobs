@@ -864,8 +864,8 @@ protected:
 private:
 	static int Category(const QString &type)
 	{
-		if (type == "camera" || type == "decklink" || type == "ndi")
-			return Cameras;
+		if (type == "camera" || type == "decklink" || type == "ndi" || type == "srt" || type == "url")
+			return Cameras; /* network feeds are sources like cameras (filter «Камеры») */
 		if (type == "mic")
 			return Mics;
 		if (type == "call")

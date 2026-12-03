@@ -1,6 +1,12 @@
 add_executable(myobs-tests myobs-tests.cpp)
 target_link_libraries(myobs-tests PRIVATE myobs-core OBS::libobs FFmpeg::avformat FFmpeg::avcodec FFmpeg::avutil FFmpeg::swscale)
 install(TARGETS myobs-tests RUNTIME DESTINATION ${MYOBS_BIN_DIR})
+# SRT tests: a libsrt listener receives our SRT output (libsrt of the OBS deps)
+if(MYOBS_SRT_LIBRARY AND MYOBS_SRT_INCLUDE_DIR)
+  target_compile_definitions(myobs-tests PRIVATE MYOBS_TEST_SRT)
+  target_include_directories(myobs-tests PRIVATE "${MYOBS_SRT_INCLUDE_DIR}")
+  target_link_libraries(myobs-tests PRIVATE "${MYOBS_SRT_LIBRARY}")
+endif()
 
 # clock-drift buffer between the engine and audio devices (no engine needed)
 add_executable(myobs-drift-test drift-test.cpp)

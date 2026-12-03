@@ -21,6 +21,7 @@
 #include "control.hpp"
 #include "recorder.hpp"
 #include "streams.hpp"
+#include "outputs_ui.hpp"
 #include "devices.hpp"
 #ifdef _WIN32
 #include "gpu.hpp"
@@ -296,6 +297,12 @@ public:
 		tabs_->addTab(Page(AudioPage(), this), TR("Settings", "Sound"));
 		tabs_->addTab(Page(HotkeysPage(), this), TR("Settings", "Hotkeys"));
 		tabs_->addTab(Page(MidiPage(), this), "MIDI");
+		outputsPage_ = new outputsui::OutputsPage(this);
+		outputsPage_->addSrt = [this]() { /* a new SRT card in «Стрим», shown there */
+			streamPage_->AddSrt();
+			tabs_->setCurrentIndex(TabStream);
+		};
+		outputsTab_ = tabs_->addTab(Page(outputsPage_, this), TR("Settings", "NDI / SRT outputs"));
 		control_ = new control::ControlPage(this);
 		controlTab_ = tabs_->addTab(Page(control_, this), "OSC");
 		interfaceTab_ = tabs_->addTab(Page(InterfacePage(), this), TR("Settings", "Interface"));
@@ -346,6 +353,8 @@ public:
 	hotkeys::HotkeysPage *Hotkeys() const { return hotkeysPage_; }
 	void ShowControl() { tabs_->setCurrentIndex(controlTab_); } /* «OSC»: commands, OSC */
 	void ShowInterface() { tabs_->setCurrentIndex(interfaceTab_); } /* language */
+	void ShowOutputs() { tabs_->setCurrentIndex(outputsTab_); } /* «NDI / SRT выходы» */
+	outputsui::OutputsPage *Outputs() const { return outputsPage_; }
 	enum Tab { TabVideo = 0, TabRecord = 1, TabStream = 2, TabAudio = 3, TabHotkeys = 4, TabMidi = 5 };
 	midiui::MidiPage *Midi() const { return midiPage_; }
 
@@ -795,6 +804,7 @@ private:
 				tracks |= 1u << b;
 		s.setValue("record/tracks", (int)(tracks ? tracks : 1u));
 		streamPage_->Save();
+		outputsPage_->Save(); /* after «Стрим»: «with the program» of the SRT outputs */
 		if (language_)
 			i18n::Save(language_->currentData().toString());
 
@@ -845,6 +855,8 @@ private:
 	QString savedPreset_;
 	QComboBox *rate48_ = nullptr;
 	appstreams::StreamSettingsPage *streamPage_ = nullptr;
+	outputsui::OutputsPage *outputsPage_ = nullptr;
+	int outputsTab_ = 0;
 	QComboBox *pflDevice_ = nullptr;
 	QComboBox *hpSource_ = nullptr, *soloMode_ = nullptr;
 	QSpinBox *cutRamp_ = nullptr;

@@ -217,6 +217,7 @@ public:
 		multiview_ = std::make_unique<mvui::Host>(switcher_.get()); /* before the inputs: screens may show it */
 		inputs_ = new InputsPanel(switcher_.get(), left);
 		leftLayout->addWidget(inputs_, 4);
+		SetupOutputs(); /* NDI and SRT outputs, network inputs (outputs_ui.hpp) */
 		/* «Управлять страницей прямо на мониторе PREVIEW»: Ctrl + mouse there goes to the page of a browser
 		 * input in Preview (an option of the browser's «Взаимодействие» window) */
 		new browserui::PreviewControlFilter(preview_, [this](obs_source_t **scene) -> obs_source_t * {
@@ -283,6 +284,9 @@ public:
 		program_->DestroyDisplay();
 		delete mixer_; /* uses the inputs */
 		mixer_ = nullptr;
+		outputsui::NdiPtr() = nullptr; /* NDI outputs end before the inputs and screens they show */
+		ndi_.reset();
+		outputsui::Ctx() = {};
 		delete inputs_;
 		multiview_.reset(); /* its window and screens are gone; the switcher is still there */
 		Thumbs::Get().Stop();
@@ -616,9 +620,11 @@ public:
 			/* the layers and colour windows last, then the checks */
 			DemoLayersColor(dir, [this, dir]() {
 				DemoScreens(dir, [this, dir]() {
-					DemoZoom(dir, [this]() {
-						DemoChecks();
-						QApplication::quit();
+					DemoZoom(dir, [this, dir]() {
+						DemoOutputs(dir, [this]() {
+							DemoChecks();
+							QApplication::quit();
+						});
 					});
 				});
 			});
@@ -1341,6 +1347,117 @@ public:
 		});
 	}
 
+	/* NDI / SRT outputs and the «+ SRT» input: an SRT output (listener, port 19500) sends the program,
+	 * an SRT input calls it and shows it with its numbers on the tile; NDI outputs on the settings page
+	 * (on CI without the NDI runtime they say so); screenshots 40_srt_input.png, 41_outputs.png,
+	 * 42_analytics_outputs.png and checks */
+	void DemoOutputs(const QString &dir, std::function<void()> done)
+	{
+		auto check = [](bool ok, const QString &what) {
+			blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: %s", ok ? "OK" : "FAIL", what.toUtf8().constData());
+		};
+		/* NDI: Program (with the program), Preview without sound, screen 2 with bus A */
+		std::vector<outputsui::NdiCfg> ndi;
+		outputsui::NdiCfg a;
+		a.id = "demo-ndi-pgm";
+		a.name = "MyOBS Program";
+		a.autostart = true;
+		ndi.push_back(a);
+		outputsui::NdiCfg b;
+		b.id = "demo-ndi-pvw";
+		b.name = "MyOBS Preview";
+		b.feed = "preview";
+		b.bus = -1;
+		ndi.push_back(b);
+		outputsui::NdiCfg c;
+		c.id = "demo-ndi-s2";
+		c.name = "MyOBS Screen 2";
+		c.feed = "bus";
+		c.index = 1;
+		c.bus = 1;
+		ndi.push_back(c);
+		outputsui::SaveNdi(ndi);
+		const bool ndiOn = myobs::Commands().Run("ndi/start", {"MyOBS Program"});
+		blog(LOG_INFO, "demo NDI: output type %s, «MyOBS Program» %s %s", myobs::NdiOutputs::Available() ? "registered" : "NOT REGISTERED",
+		     ndiOn ? "sending" : "not started:", ndiOn ? "" : ndi_->LastError("demo-ndi-pgm").toUtf8().constData());
+		check(myobs::NdiOutputs::Available(), "NDI output module loaded (myobs_ndi_output)");
+		/* SRT: an «SRT (own server)» platform listening on 19500, not part of «● Эфир» */
+		std::vector<appstreams::PlatformCfg> platforms = appstreams::LoadPlatforms();
+		std::erase_if(platforms, [](const appstreams::PlatformCfg &p) { return p.id == "demo-srt"; });
+		appstreams::PlatformCfg srt;
+		srt.id = "demo-srt";
+		srt.preset = "srt";
+		srt.name = TR("Demo", "SRT · studio B");
+		srt.srtMode = "listener";
+		srt.srtPort = 19500;
+		srt.srtLatency = 120;
+		srt.srtStreamId = "studio";
+		srt.key = "demo-srt-passphrase";
+		srt.enabled = false;
+		srt.autostart = true;
+		platforms.push_back(srt);
+		appstreams::SavePlatforms(platforms);
+		const bool srtOn = myobs::Commands().Run("srt/start", {"demo-srt"});
+		check(srtOn, "command «srt/start» starts the SRT output");
+		/* the «+ SRT» input calls it */
+		OBSDataAutoRelease s = obs_data_create();
+		obs_data_set_string(s, "proto", "srt");
+		obs_data_set_string(s, "mode", "caller");
+		obs_data_set_string(s, "host", "127.0.0.1");
+		obs_data_set_int(s, "port", 19500);
+		obs_data_set_int(s, "latency", 120);
+		obs_data_set_string(s, "passphrase", "demo-srt-passphrase");
+		obs_data_set_string(s, "streamid", "studio");
+		inputs_->AddDemoInput("srt", TR("Demo", "SRT · studio B"), "myobs_net", s, true);
+		const int index = switcher_->InputCount() - 1;
+		obs_source_t *in = switcher_->InputSource(index);
+		WaitFor([in]() {
+			const QJsonObject o = outputsui::NetStats(in);
+			return o["state"].toString() == "live" && o["frames"].toInt() > 60;
+		}, [=, this]() {
+			const QJsonObject o = outputsui::NetStats(in);
+			blog(LOG_INFO, "demo SRT input: %s", outputsui::NetDetail(o).toUtf8().constData());
+			check(o["state"].toString() == "live" && o["frames"].toInt() > 60 && o["audio_frames"].toInt() > 30,
+			      "SRT input receives the program from the SRT output (picture and sound)");
+			check(myobs::Commands().Run("input/reconnect", {index + 1}), "command «input/reconnect» reaches the SRT input");
+			inputs_->SelectTab("0");
+			inputs_->ScrollToInput(index);
+			QTimer::singleShot(2500, this, [=, this]() { /* connected again, fresh numbers on the tile */
+				QApplication::processEvents();
+				RefreshSwitch();
+				auto targets = inputs_->ThumbTargets();
+				const size_t thumbs = targets.size();
+				targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+				demo::Shot(this, targets, true, program_, thumbs).save(dir + "/40_srt_input.png");
+				blog(LOG_INFO, "demo screenshot 40_srt_input.png");
+				{
+					appsettings::SettingsDialog d(this, hooks_, hotkeys_);
+					d.ShowOutputs();
+					d.resize(780, 760);
+					d.show();
+					demoui::Wait(1200); /* the page's state refresh (twice a second) */
+					d.grab().save(dir + "/41_outputs.png");
+					blog(LOG_INFO, "demo screenshot 41_outputs.png");
+					check(d.Outputs() && d.Outputs()->NdiCardCount() == 3, "«NDI / SRT outputs» page lists the three NDI outputs");
+					d.close();
+				}
+				ShowAnalytics();
+				QTimer::singleShot(1200, this, [=, this]() {
+					if (analytics_) {
+						analytics_->grab().save(dir + "/42_analytics_outputs.png");
+						const QString text = analytics_->Text();
+						blog(LOG_INFO, "demo screenshot 42_analytics_outputs.png");
+						check(text.contains("SRT"), "«Analytics» shows the SRT output and the SRT input's numbers");
+						analytics_->hide();
+					}
+					myobs::Commands().Run("srt/stop", {"demo-srt"});
+					myobs::Commands().Run("ndi/stop");
+					done();
+				});
+			});
+		}, 12000);
+	}
+
 	/* Zoom with the test meeting (the mock bridge, no Zoom needed): three participants as inputs (by
 	 * name, by name, first free), the return feed, a trigger on «active speaker», chat into a title, the
 	 * Zoom window; screenshots 27_zoom_inputs.png, 28_zoom_window.png and checks */
@@ -1767,6 +1884,26 @@ private:
 		root->addLayout(row);
 	}
 
+	/* «NDI / SRT выходы» and the network inputs: what they see of the program, their commands, autostart */
+	void SetupOutputs()
+	{
+		outputsui::Context &c = outputsui::Ctx();
+		c.sw = switcher_.get();
+		c.streams = [this]() { return inputs_ ? inputs_->Streams() : nullptr; };
+		c.buses = [this]() { return inputs_ && inputs_->Screens() ? inputs_->Screens()->Buses() : nullptr; };
+		c.multiview = []() { return mvui::Source(); };
+		c.inputNames = [this]() {
+			QStringList names;
+			for (int i = 0; i < switcher_->InputCount(); i++)
+				names << QString::fromStdString(switcher_->InputName(i));
+			return names;
+		};
+		ndi_ = std::make_unique<outputsui::NdiControl>();
+		outputsui::NdiPtr() = ndi_.get();
+		/* after the project's inputs are there (NDI of an input finds it by name) */
+		QTimer::singleShot(1500, this, []() { outputsui::Autostart(); });
+	}
+
 	void ShowAnalytics()
 	{
 		if (!analytics_) {
@@ -1774,11 +1911,12 @@ private:
 			f.sw = switcher_.get();
 			f.recorder = [this]() { return &inputs_->RecorderState(); };
 			f.streams = [this]() { return inputs_->Streams() ? inputs_->Streams()->StatusList() : std::vector<myobs::StreamStatus>(); };
+			f.ndi = []() { return outputsui::Ndi() ? outputsui::Ndi()->Status() : std::vector<myobs::NdiOutputStatus>(); };
 			f.sys = [this]() { return &sys_; };
 			f.perf = [this]() { return &perf_; };
 			f.inputType = [this](int i) { return InputsPanel::TypeName(inputs_->InputType(i)); };
 			f.liveInput = [this](int i) {
-				static const QStringList live = {"camera", "decklink", "ndi", "call", "clip"};
+				static const QStringList live = {"camera", "decklink", "ndi", "srt", "url", "call", "clip"};
 				return live.contains(inputs_->InputType(i));
 			};
 			f.gpuName = gpu_;
@@ -1807,6 +1945,11 @@ private:
 		};
 		/* MIDI controllers (midi_app.hpp): T-bar, Learn and monitor commands, the ports, the feedback */
 		midiapp::RegisterCommands(switcher_.get());
+		/* «Выходы»: ndi/start|stop, srt/start|stop, input/reconnect (outputs_ui.hpp) */
+		outputsui::RegisterCommands([this](const myobs::CommandArgs &a, size_t i) -> obs_source_t * {
+			const int index = control::FindInput(switcher_.get(), a, i);
+			return index >= 0 ? switcher_->InputSource(index) : nullptr;
+		});
 		midiui::Install(this, appsettings::kDialogStyle);
 		midiapp::Controller::Get().Start(switcher_.get(), [this]() { return inputs_->Recording(); },
 						 [this]() { return inputs_->Streams() && inputs_->Streams()->AnyOn(); });
@@ -2039,6 +2182,7 @@ private:
 	std::unique_ptr<mvui::Host> multiview_;
 	std::unique_ptr<analytics::Dialog> analytics_;
 	InputsPanel *inputs_ = nullptr;
+	std::unique_ptr<outputsui::NdiControl> ndi_; /* NDI outputs (outputs_ui.hpp) */
 	QSplitter *splitter_ = nullptr;
 	mixerui::MixerPanel *mixer_ = nullptr;
 	int shownPreview_ = -2;

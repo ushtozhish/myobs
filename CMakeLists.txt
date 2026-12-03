@@ -16,6 +16,11 @@ find_package(libobs REQUIRED)
 find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 find_package(FFmpeg REQUIRED COMPONENTS avcodec avformat avutil swscale swresample)
 
+# libsrt of the OBS prebuilt deps (SRT input with statistics, SRT tests); optional
+find_path(MYOBS_SRT_INCLUDE_DIR srt/srt.h)
+find_library(MYOBS_SRT_LIBRARY NAMES srt srt_static libsrt)
+message(STATUS "libsrt: ${MYOBS_SRT_LIBRARY} (${MYOBS_SRT_INCLUDE_DIR})")
+
 # Same folder layout as OBS, so libobs finds its data and plugins next to the program.
 set(MYOBS_BIN_DIR bin/64bit)
 set(MYOBS_PLUGIN_DIR obs-plugins/64bit)
@@ -25,6 +30,7 @@ add_subdirectory(core)
 add_subdirectory(bridges/zoom)
 add_subdirectory(plugins/myobs-clip)
 add_subdirectory(plugins/myobs-ndi)
+add_subdirectory(plugins/myobs-net)
 
 # Calls (VDO.Ninja, GPL-3.0): built when the patched libdatachannel and Mbed TLS are prepared.
 if(MYOBS_LIBDATACHANNEL_DIR AND MYOBS_MBEDTLS_DIR)

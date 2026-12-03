@@ -1,7 +1,8 @@
 // Streaming: one picture, many platforms at once.
 //
 // Every platform is its own OBS output (rtmp_output for RTMP/RTMPS, ffmpeg_mpegts_muxer for
-// SRT/RIST) with its own service (server + key). The encoders come from the shared pool
+// SRT/RIST: MPEG-TS, caller or listener, latency / passphrase / streamid in the address) with its own
+// service (server + key). The encoders come from the shared pool
 // (encoders.hpp): all platforms with the same settings use one video encoder and one AAC encoder
 // per bus, and a recording with the same settings uses them too.
 //
@@ -31,6 +32,7 @@ struct StreamTarget {
 	std::string server; // rtmp://..., rtmps://..., srt://host:port?streamid=..., rist://...
 	std::string key;    // stream key (RTMP); SRT/RIST: stream id (may also be in the URL)
 	uint32_t audioBus = 0; // which bus goes to this platform (0 = Мастер-стрим)
+	std::string passphrase; // SRT: encryption passphrase (10-79 characters; not in the address, never logged)
 };
 
 struct StreamSettings {
@@ -57,6 +59,8 @@ struct StreamStatus {
 	uint64_t bytes = 0;
 	bool sharedVideo = false;  // the video encoder is shared (with another platform or the recording)
 	std::string encoder;       // video encoder id
+	std::string protocol;      // RTMP, SRT, RIST
+	bool listener = false;     // SRT listener: «Connecting» = waiting for a receiver to call in
 	std::string error;         // last error of this platform
 };
 

@@ -30,6 +30,7 @@
 #include "thumbs.hpp"
 #include "recorder.hpp"
 #include "streams.hpp"
+#include "outputs_ui.hpp"
 #include "appconfig.hpp"
 #include "screens.hpp"
 #include "soundstate.hpp"
@@ -850,6 +851,12 @@ public:
 		connect(addDeckLink, &QPushButton::clicked, this, [this]() { AddDevice("decklink", "DeckLink"); });
 		auto *addNdi = new QPushButton("+ NDI", this);
 		connect(addNdi, &QPushButton::clicked, this, [this]() { AddDevice("ndi", "NDI"); });
+		auto *addSrt = new QPushButton("+ SRT", this);
+		addSrt->setToolTip(TR("Inputs", "SRT stream from an encoder, a phone (Larix), vMix / OBS or a server: listener or caller, latency, passphrase; reconnects by itself"));
+		connect(addSrt, &QPushButton::clicked, this, [this]() { AddDevice("srt", "SRT"); });
+		auto *addUrl = new QPushButton("+ URL", this);
+		addUrl->setToolTip(TR("Inputs", "A network stream by its address: RTMP, RTSP (IP cameras), HLS, UDP, HTTP, SRT; reconnects by itself"));
+		connect(addUrl, &QPushButton::clicked, this, [this]() { AddDevice("url", "URL"); });
 		auto *addCall = new QPushButton(TR("Inputs", "+ Call"), this);
 		addCall->setToolTip(TR("Inputs", "Direct call (VDO.Ninja): the guest joins with a link from a browser or phone"));
 		connect(addCall, &QPushButton::clicked, this, [this]() { AddDevice("call", TR("Inputs", "Call")); });
@@ -887,6 +894,8 @@ public:
 		bar->addWidget(addCamera);
 		bar->addWidget(addDeckLink);
 		bar->addWidget(addNdi);
+		bar->addWidget(addSrt);
+		bar->addWidget(addUrl);
 		bar->addWidget(addCall);
 		bar->addWidget(addZoom);
 		bar->addWidget(addBrowser);
@@ -909,7 +918,7 @@ public:
 		addMic->setToolTip(TR("Inputs", "Microphone or sound card line input (sound only)"));
 		connect(addMic, &QPushButton::clicked, this, [this]() { AddDevice("mic", TR("Inputs", "Microphone")); });
 		bar->addWidget(addMic);
-		addButtons_ = {addClip, addImage, addColor, addCamera, addDeckLink, addNdi, addCall, addZoom, addBrowser, addTitle, addTimer, addAudio, addMic};
+		addButtons_ = {addClip, addImage, addColor, addCamera, addDeckLink, addNdi, addSrt, addUrl, addCall, addZoom, addBrowser, addTitle, addTimer, addAudio, addMic};
 		for (QPushButton *b : addButtons_)
 			b->setProperty("available", b != addZoom || zoomui::BridgeAvailable());
 		bar->addSpacing(18);
@@ -1508,6 +1517,8 @@ private:
 		       : type == "camera"   ? TR("Inputs", "Camera")
 		       : type == "decklink" ? "DeckLink"
 		       : type == "ndi"      ? "NDI"
+		       : type == "srt"      ? "SRT"
+		       : type == "url"      ? "URL"
 		       : type == "call"     ? TR("Inputs", "Call")
 		       : type == "zoom"     ? QString("Zoom")
 		       : type == "mic"      ? TR("Inputs", "Microphone")
@@ -1525,6 +1536,7 @@ private:
 		       : type == "camera"   ? "dshow_input"
 		       : type == "decklink" ? "decklink-input"
 		       : type == "ndi"      ? "myobs_ndi"
+		       : type == "srt" || type == "url" ? "myobs_net"
 		       : type == "call"     ? "vdoninja_source"
 		       : type == "zoom"     ? myobs::kZoomSourceId
 		       : type == "mic"      ? "wasapi_input_capture"
@@ -1705,6 +1717,13 @@ private:
 			obs_data_set_string(s, "stream_id", myobs::Calls::NewStreamId().c_str());
 			obs_data_set_bool(s, "use_native_receiver", true); /* calls use their own receiver */
 		}
+		if (type == "srt") { /* a listener on its own port: 9000, 9001, … (the sender calls in) */
+			obs_data_set_string(s, "proto", "srt");
+			obs_data_set_string(s, "mode", "listener");
+			obs_data_set_int(s, "port", 8999 + n);
+		}
+		if (type == "url")
+			obs_data_set_string(s, "proto", "url");
 		if (type == "browser") { /* the canvas size and rate, sound through the mixer, keeps running */
 			obs_video_info ovi = {};
 			obs_get_video_info(&ovi);
@@ -2061,6 +2080,16 @@ private:
 			browserInteract = menu.addAction(TR("Browser", "Interact with the page… (Alt + double click)"));
 			browserRefresh = menu.addAction(TR("Inputs", "Refresh the page"));
 		}
+		QAction *netReconnect = nullptr;
+		if (outputsui::IsNet(inputs_[index].source)) {
+			menu.addSection(TR("Inputs", "Network stream"));
+			netReconnect = menu.addAction(TR("Inputs", "Reconnect"));
+			netReconnect->setToolTip(outputsui::NetDetail(outputsui::NetStats(inputs_[index].source)));
+		}
+		QAction *ndiOut = menu.addAction(TR("Inputs", "NDI out (this input as an NDI source)"));
+		ndiOut->setCheckable(true);
+		ndiOut->setChecked(outputsui::Ndi() && outputsui::Ndi()->InputOn(inputs_[index].name));
+		ndiOut->setEnabled(outputsui::Ndi() != nullptr);
 		menu.addSeparator();
 		takeui::InputMenu take;
 		take.Build(&menu, inputs_[index].source, sw_, index);
@@ -2109,6 +2138,16 @@ private:
 		}
 		if (take.Handle(chosen, this)) {
 			ScheduleSave(); /* kept in the input's settings */
+			return;
+		}
+		if (netReconnect && chosen == netReconnect) {
+			myobs::Commands().Run("input/reconnect", {index + 1});
+			return;
+		}
+		if (chosen == ndiOut) {
+			QString e;
+			if (outputsui::Ndi() && !outputsui::Ndi()->ToggleInput(inputs_[index].name, &e))
+				QMessageBox::warning(this, "MyOBS", TR("Inputs", "NDI out did not start: %1").arg(e));
 			return;
 		}
 		if (chosen == protect) {
@@ -2195,6 +2234,13 @@ private:
 				tiles_[t]->SetStatus(text, color, tip);
 				continue;
 			}
+			if ((in.type == "srt" || in.type == "url") && outputsui::IsNet(in.source)) { /* bitrate, RTT, state */
+				QString tip;
+				QColor color;
+				const QString text = outputsui::NetStatusText(in.source, &tip, &color);
+				tiles_[t]->SetStatus(text, color, tip);
+				continue;
+			}
 			if (in.type != "call" || !myobs::Calls::IsCall(in.source))
 				continue;
 			QString tip;
@@ -2219,6 +2265,8 @@ private:
 				.trimmed();
 		if (!ok || name.isEmpty())
 			return;
+		if (outputsui::Ndi()) /* its own NDI output follows the name */
+			outputsui::Ndi()->RenameInput(inputs_[index].name, name);
 		inputs_[index].name = name;
 		obs_source_set_name(inputs_[index].source, name.toUtf8().constData());
 		RebuildTiles();

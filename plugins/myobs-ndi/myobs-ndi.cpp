@@ -27,6 +27,8 @@
 
 OBS_DECLARE_MODULE()
 
+void MyobsRegisterNdiOutput(const NDIlib_v6 *lib); /* ndi-output.cpp */
+
 namespace {
 
 const NDIlib_v6 *g_ndi = nullptr;
@@ -288,6 +290,7 @@ bool obs_module_load(void)
 	info.get_properties = [](void *) { return GetProperties(); };
 	info.icon_type = OBS_ICON_TYPE_CAMERA;
 	obs_register_source(&info);
+	MyobsRegisterNdiOutput(g_ndi); /* «NDI out»: Program, Preview, screens, inputs as NDI sources */
 	return true;
 }
 

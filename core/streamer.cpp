@@ -157,7 +157,10 @@ bool Streamer::Start(const StreamTarget &t)
 	const bool ts = IsMpegTs(t.server);
 
 	VideoEncoderParams vp = settings_.video;
-	vp.repeatHeaders = ts;
+	/* MPEG-TS (SRT / RIST) shares the encoder of RTMP and the recording: FFmpeg's TS muxer puts the
+	 * sequence headers (SPS / PPS, HEVC VPS) in front of every key frame itself, so a receiver that joins
+	 * late starts at the next key frame (checked by the SRT test: headers at every key frame) */
+	vp.repeatHeaders = false;
 	ResolvedVideo used;
 	p->video = AcquireVideoEncoder(vp, ("MyOBS stream video " + t.name).c_str(), &used, &p->sharedVideo);
 	p->encoderId = used.id;
@@ -176,7 +179,10 @@ bool Streamer::Start(const StreamTarget &t)
 	obs_data_t *ss = obs_data_create();
 	obs_data_set_string(ss, "server", t.server.c_str());
 	obs_data_set_string(ss, "key", t.key.c_str());
-	obs_data_set_bool(ss, "use_auth", false);
+	/* SRT: the stream id is the key, the passphrase goes as the service password (rtmp_custom gives it to
+	 * the MPEG-TS output as the SRT passphrase) */
+	obs_data_set_bool(ss, "use_auth", ts && !t.passphrase.empty());
+	obs_data_set_string(ss, "password", ts ? t.passphrase.c_str() : "");
 	p->service = obs_service_create("rtmp_custom", ("MyOBS service " + t.name).c_str(), ss, nullptr);
 	obs_data_release(ss);
 	if (!p->service) {
@@ -200,7 +206,9 @@ bool Streamer::Start(const StreamTarget &t)
 	signal_handler_connect(sh, "start", OnStart, p.get());
 	signal_handler_connect(sh, "stop", OnStop, p.get());
 
-	blog(LOG_INFO, "[MyOBS] stream «%s»: %s via %s, video %s%s, audio bus %u", t.name.c_str(), t.server.c_str(),
+	/* the address without its parameters in the log (SRT passphrase) */
+	const std::string shown = t.server.substr(0, t.server.find('?'));
+	blog(LOG_INFO, "[MyOBS] stream «%s»: %s via %s, video %s%s, audio bus %u", t.name.c_str(), shown.c_str(),
 	     type, used.Key().c_str(), p->sharedVideo ? " (shared encoder)" : "", t.audioBus);
 	Connect(*p);
 	platforms_.push_back(std::move(p));
@@ -384,6 +392,8 @@ std::vector<StreamStatus> Streamer::Status()
 		s.reconnects = p.reconnects;
 		s.error = p.error;
 		s.encoder = p.encoderId;
+		s.protocol = IsMpegTs(p.target.server) ? (p.target.server.rfind("srt://", 0) == 0 ? "SRT" : "RIST") : "RTMP";
+		s.listener = p.target.server.find("mode=listener") != std::string::npos;
 		s.sharedVideo = p.sharedVideo;
 		if (s.state == StreamState::Waiting)
 			s.retryInSec = std::max<int64_t>(0, p.retryAtMs - now) / 1000.0;

@@ -402,9 +402,36 @@ Where to get the address and the key:
 | Telegram | Channel or group → «Live stream» → «Start with…» → «Server URL» and «Stream key» |
 | Instagram | Instagram on a computer: «Create» → «Live» → «Stream URL» and «Stream key» (the key is for one broadcast) |
 | TikTok | TikTok LIVE Center / LIVE Studio: «Server URL» and «Stream Key» (not every account has a key) |
+| SRT (own server) | caller / listener, latency, passphrase, stream id — see «Network inputs and NDI / SRT outputs» |
 | Custom server | RTMP, RTMPS or SRT (`srt://host:port`, the «Key» field is the streamid) |
 
 Also in the list: Facebook, VK Video, Twitch. Keys are kept only on this computer.
+
+## Network inputs and NDI / SRT outputs
+
+**«+ SRT»** adds an SRT input: *listener* (MyOBS waits on a port, 9000 for the first input — give the
+sender `srt://<this computer's IP>:9000`) or *caller* (MyOBS calls `srt://server:port`), latency in ms,
+passphrase (10–79 characters) and key length, stream id. **«+ URL»** takes any network address: RTMP, RTSP
+(IP cameras), HLS (`.m3u8`), UDP, HTTP, SRT. H.264 / HEVC is decoded on the graphics card (D3D11VA) when it
+can, AAC / Opus sound goes to the mixer. The input reconnects by itself and keeps the last picture meanwhile;
+its tile shows the bitrate and RTT (tooltip: lost / recovered / dropped packets, SRT latency, decoder), the
+same numbers are in «Analytics». Right click → «Reconnect» (command `input/reconnect <input>`).
+
+**Settings → «NDI / SRT outputs»**:
+
+- **NDI outputs** — the program, Preview, the program without overlays, the multiview, any screen or one
+  input as an NDI source on the network (receivers see «COMPUTER (name)»), with one sound bus (or none).
+  Start / Stop for each, «With the program» starts it with MyOBS. Any input also has «NDI out» in its tile
+  menu. Needs the NDI Runtime (NDI Tools) installed. Program goes out as the engine renders it; every other
+  picture is rendered once more (graphics card load), «Analytics» shows each output's receivers, tally,
+  frame rate and its cost per frame.
+- **SRT outputs** — «SRT (own server)» platforms of the «Stream» tab: caller or listener, latency,
+  passphrase, stream id; MPEG-TS with the same encoder as the recording and the other platforms (headers at
+  every key frame), each reconnects by itself.
+
+Recording, many platforms, several NDI outputs and SRT outputs run at the same time. Commands (category
+«Outputs»): `ndi/start [name]`, `ndi/stop [name]`, `srt/start [name]`, `srt/stop [name]`,
+`input/reconnect <input>`.
 
 ## Hotkeys
 
