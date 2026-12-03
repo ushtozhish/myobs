@@ -438,13 +438,6 @@ protected:
 			p.setBrush(handle_ == Output || hoverHandle_ == Output ? QColor(Qt::white) : oc);
 			p.drawPolygon(QPolygonF({QPointF(o.x() - 7, o.y()), QPointF(o.x() + 6, o.y() - 7), QPointF(o.x() + 6, o.y() + 7)}));
 			p.setBrush(Qt::NoBrush);
-			const QString ot = TR("Sound", "Out %1 dB").arg(audioui::DbText(p_->eqOutput));
-			const int tw = fontMetrics().horizontalAdvance(ot);
-			const double ty = std::clamp(o.y() - 9.0, r.top() + 2.0, r.bottom() - fontMetrics().height() - 2.0);
-			const QRectF tb(o.x() - 12 - tw - 6, ty, tw + 6, fontMetrics().height());
-			p.fillRect(tb, QColor(14, 15, 20, 200));
-			p.setPen(oc);
-			p.drawText(tb, Qt::AlignCenter, ot);
 		}
 		/* the selected band's handles: width (Q) or slope */
 		if (sel_ >= 0 && sel_ < p_->bands) {
@@ -485,7 +478,7 @@ protected:
 			if (!IsCut(b.type) || b.slope == 12)
 				t += "  Q " + QString::number(b.q, 'f', 2);
 			const QPointF c = PointOf(sel_);
-			const int w = fontMetrics().horizontalAdvance(t) + 14, h = fontMetrics().height() + 6;
+			const int w = p.fontMetrics().horizontalAdvance(t) + 16, h = p.fontMetrics().height() + 6; /* the bold font it is drawn with */
 			const double gap = IsCut(b.type) ? 22.0 : 8.0; /* above the slope triangle */
 			QRectF box(c.x() - w / 2.0, c.y() - kDot - h - gap, w, h);
 			if (box.top() < r.top() + 2)
@@ -496,6 +489,17 @@ protected:
 			p.drawRect(box);
 			p.setPen(QColor("#e4e6ea"));
 			p.drawText(box, Qt::AlignCenter, t);
+		}
+		{ /* the output gain's value: last, on top of everything, in the top right corner */
+			p.setFont(font());
+			const QString ot = TR("Sound", "Out %1 dB").arg(audioui::DbText(p_->eqOutput));
+			const int tw = fontMetrics().horizontalAdvance(ot);
+			const QRectF tb(r.right() - 16 - tw - 10, r.top() + 3, tw + 10, fontMetrics().height() + 4);
+			p.fillRect(tb, QColor(14, 15, 20));
+			p.setPen(QColor("#3a3f47"));
+			p.drawRect(tb);
+			p.setPen(eqOn ? QColor(194, 255, 56) : QColor(150, 155, 165));
+			p.drawText(tb, Qt::AlignCenter, ot);
 		}
 		p.setClipping(false);
 		if (p_->bands == 0) {
