@@ -5,6 +5,8 @@
  * A frame-coded clip goes to screen 1 while the studio input stays on the program; the program output
  * and the screen's picture (read through a view of its own, frame by frame) are checked:
  *   - the program frames are never touched (studio only, every frame clean);
+ * The screen is read on the graphics thread after every engine frame (OnRendered), the program through
+ * its raw output; both carry the engine frame time, so frames of the same tick are compared.
  *   - FADE from black: blended frames over the fade length, brightness rising monotonically;
  *   - «restart» starts the clip at frame 0, «continue» goes on from where it paused;
  *   - the clip's sound goes only to the screen's bus (B), Master keeps the studio only;
@@ -52,6 +54,55 @@ void OnLogFrame(void *param, video_data *frame)
 	}
 	std::lock_guard<std::mutex> lock(log->m);
 	log->f.push_back({frame->timestamp, code, clean, y13});
+}
+
+/* the screen's picture, read on the graphics thread after every engine frame (a view's raw output needs an
+ * encoder: libobs does not export its raw hook) - RGBA: black 0, white 255 */
+struct ScreenReader {
+	obs_source_t *source = nullptr;
+	FrameLog *log = nullptr;
+	gs_texrender_t *tr = nullptr;
+	gs_stagesurf_t *stage = nullptr;
+};
+void OnRendered(void *param)
+{
+	auto *r = static_cast<ScreenReader *>(param);
+	if (!r->tr)
+		r->tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+	if (!r->stage)
+		r->stage = gs_stagesurface_create(kW, kH, GS_RGBA);
+	if (!r->tr || !r->stage)
+		return;
+	gs_texrender_reset(r->tr);
+	if (!gs_texrender_begin(r->tr, kW, kH))
+		return;
+	vec4 clear;
+	vec4_zero(&clear);
+	gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+	gs_ortho(0.0f, (float)kW, 0.0f, (float)kH, -100.0f, 100.0f);
+	obs_source_video_render(r->source);
+	gs_texrender_end(r->tr);
+	gs_stage_texture(r->stage, gs_texrender_get_texture(r->tr));
+	uint8_t *data = nullptr;
+	uint32_t linesize = 0;
+	if (!gs_stagesurface_map(r->stage, &data, &linesize))
+		return;
+	const int y = kH / 18;
+	int code = 0, y13 = 0;
+	bool clean = true;
+	for (int b = 0; b < 16; b++) {
+		const int x = (2 * b + 1) * (int)kW / 32;
+		const uint8_t v = data[(size_t)y * linesize + (size_t)x * 4 + 1]; /* green */
+		if (b == 13)
+			y13 = v;
+		if (v > 127)
+			code |= 1 << b;
+		if (v > 50 && v < 205)
+			clean = false;
+	}
+	gs_stagesurface_unmap(r->stage);
+	std::lock_guard<std::mutex> lock(r->log->m);
+	r->log->f.push_back({obs_get_video_frame_time(), code, clean, y13});
 }
 
 struct AbsMeter {
@@ -149,14 +200,10 @@ void TestScreenBuses()
 		{
 			myobs::ScreenBuses buses(&sw);
 			buses.SetSoundBus(0, 2); /* the hall PA on bus B */
-			obs_video_info ovi = {};
-			obs_get_video_info(&ovi);
-			obs_view_t *view = obs_view_create();
-			obs_view_set_source(view, 0, buses.Source(0));
-			video_t *video = obs_view_add2(view, &ovi);
-			Check(video != nullptr, "screen buses: the screen's picture renders in a view");
-			if (video)
-				video_output_connect(video, &conv, OnLogFrame, &scr);
+			ScreenReader reader;
+			reader.source = buses.Source(0);
+			reader.log = &scr;
+			obs_add_main_rendered_callback(OnRendered, &reader);
 			obs_add_raw_video_callback(&conv, OnLogFrame, &prog);
 			wait(600);
 
@@ -173,7 +220,7 @@ void TestScreenBuses()
 				int prevY = -1;
 				for (size_t i = 0; i < fs.size(); i++) {
 					const auto &f = fs[i];
-					if (clipFrame(f) < 0 && f.y13 > 20 && f.y13 < 231) { /* between black (16) and white (235) */
+					if (clipFrame(f) < 0 && f.y13 > 8 && f.y13 < 247) { /* between black and white */
 						blended++;
 						if (prevY >= 0 && f.y13 + 3 < prevY)
 							down++;
@@ -349,11 +396,13 @@ void TestScreenBuses()
 			wait(300);
 
 			obs_remove_raw_video_callback(OnLogFrame, &prog);
-			if (video)
-				video_output_disconnect(video, OnLogFrame, &scr);
-			obs_view_remove(view);
-			obs_view_set_source(view, 0, nullptr);
-			obs_view_destroy(view);
+			obs_remove_main_rendered_callback(OnRendered, &reader);
+			obs_enter_graphics();
+			if (reader.tr)
+				gs_texrender_destroy(reader.tr);
+			if (reader.stage)
+				gs_stagesurface_destroy(reader.stage);
+			obs_leave_graphics();
 		}
 		wait(200);
 		Check(!obs_source_active(clip) || sw.Program() == 1, "screen buses: the clip is released when the screens are gone");
