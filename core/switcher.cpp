@@ -1496,8 +1496,20 @@ void Switcher::TickLocked()
 	}
 	{
 		const float want = tbarWant_.exchange(-1.0f);
-		if (want >= 0.0f)
+		if (want >= 0.0f) {
+			/* a Preview chosen before the bar moved is what the bar takes (and the former Program comes back to
+			 * Preview at the end, as after TAKE): Preview requests waiting at the front run first */
+			if (!manual_ && !transitioning_)
+				while (!queue_.empty() && queue_.front().kind == Request::Kind::Preview) {
+					const Request r = queue_.front();
+					queue_.pop_front();
+					if (r.index >= 0 && r.index < (int)scenes_.size()) {
+						preview_ = r.index;
+						Emit(Event::Kind::Preview);
+					}
+				}
 			TBarMove(want);
+		}
 	}
 	if (manual_) {
 		/* a switching request finishes the manual transition; Preview waits for it */

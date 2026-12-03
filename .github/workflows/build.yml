@@ -65,17 +65,26 @@ jobs:
         run: |
           $out = Join-Path $PWD 'screenshots'
           $exe = Join-Path $PWD 'runtime/bin/64bit/myobs.exe'
+          $cdb = @("${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          # a demo that does not end in time: every thread's stack into the log (a hang shows where it waits), then killed
+          function Wait-Demo($p, $ms, $name) {
+            if ($p.WaitForExit($ms)) { Write-Host "$name demo finished, exit code $($p.ExitCode)"; return }
+            Write-Host "$name demo timed out"
+            Add-Content -Path (Join-Path $env:RUNNER_TEMP 'demo-timeouts.txt') -Value $name
+            if ($cdb) { & $cdb -p $p.Id -y "$(Split-Path $exe);srv*" -lines -c '~*kn 30; qd' 2>&1 | Select-Object -Last 600 | ForEach-Object { Write-Host $_ } }
+            $p.Kill()
+          }
           $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$out`"" -WorkingDirectory (Split-Path $exe) -PassThru
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host 'demo timed out' }
+          Wait-Demo $p 240000 'main'
           # the same program in a 9:16 project (portrait 1080x1920): v*_9x16.png
           $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$out`"", '--demo-vertical' -WorkingDirectory (Split-Path $exe) -PassThru
-          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host 'vertical demo timed out' }
+          Wait-Demo $p 120000 'vertical'
           # the same show in English and in Kazakh (texts of other lengths): en/*.png, kk/*.png
           foreach ($lang in 'en', 'kk') {
             $dir = Join-Path $out $lang
             New-Item -ItemType Directory -Force -Path $dir | Out-Null
             $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$dir`"", '--lang', $lang -WorkingDirectory (Split-Path $exe) -PassThru
-            if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "$lang demo timed out" }
+            Wait-Demo $p 240000 $lang
           }
           # the interface at 150 % and 125 % (the operator's 4K monitor is at 150 %): dpi150_*.png, dpi125_*.png -
           # as Qt draws it and as Windows really shows it, the monitors' native windows checked against their
@@ -83,7 +92,7 @@ jobs:
           foreach ($scale in '1.5', '1.25') {
             $env:QT_SCALE_FACTOR = $scale
             $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$out`"", '--demo-dpi' -WorkingDirectory (Split-Path $exe) -PassThru
-            if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "demo at $scale timed out" }
+            Wait-Demo $p 150000 "dpi $scale"
           }
           Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
           Get-ChildItem $out -Recurse -Filter *.png -ErrorAction SilentlyContinue | Format-Table FullName, Length
@@ -101,6 +110,9 @@ jobs:
           $lines | ForEach-Object { Write-Host $_ }
           if (-not ($lines | Where-Object { $_ -match 'demo check OK' })) { throw 'the demo did not run its checks' }
           if ($lines | Where-Object { $_ -match 'demo check FAIL' }) { throw 'demo checks failed' }
+          # every demo run must reach its end (a run killed by its timeout skipped its checks)
+          $to = Join-Path $env:RUNNER_TEMP 'demo-timeouts.txt'
+          if (Test-Path $to) { throw "demo runs timed out: $((Get-Content $to) -join ', ')" }
 
       - name: Private Zoom build (only with the Zoom SDK secrets; into the private SDK repository, never public)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && hashFiles('runtime/bin/64bit/zoom/myobs-zoom-bridge.exe') != '' }}
@@ -141,6 +153,15 @@ jobs:
           git commit -q -m "Screenshots of ${{ github.sha }}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots
 
+      - name: Upload the logs of the demo runs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-logs
+          path: ~/AppData/Local/MyOBS/logs/
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -177,7 +198,7 @@ jobs:
           Орнату: MyOBS-Setup.zip — ашып, MyOBS-Setup.exe іске қосыңыз («Бастау» мәзірінде белгіше, жою — «Қолданбалар» арқылы). Орнатусыз: MyOBS-test-build.zip — ашып, bin/64bit/myobs.exe іске қосыңыз.
           Интерфейс: ағылшын, орыс, қазақ тілдері (Баптаулар → Интерфейс).
           "@
-          gh release create test-build @files --prerelease --target ${{ github.sha }} --title "MyOBS 0.10 (beta) — test build / тестовая сборка / тестілік құрастыру" --notes $notes
+          gh release create test-build @files --prerelease --target ${{ github.sha }} --title "MyOBS 0.11 (beta) — test build / тестовая сборка / тестілік құрастыру" --notes $notes
 
       - name: Upload MyOBS
         if: always()

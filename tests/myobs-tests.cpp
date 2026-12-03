@@ -3759,19 +3759,25 @@ void TestGuestFeed()
 		b.guestBus = myobs::kGuestBusNone;
 		sw.SetTriggers(0, {t, myobs::Trigger{myobs::TriggerEvent::OffAir, {b}}});
 		sw.Audio().SetBusToSink(0, sink, true);
+		/* the triggers run on an engine tick: wait for the handler (called after the feed was applied), not a time */
+		auto waitHandled = [&](int n) {
+			for (int i = 0; i < 1000 && handled.load() < n; i++)
+				std::this_thread::sleep_for(std::chrono::milliseconds(5));
+			return handled.load() >= n;
+		};
 		sw.FireInputTriggers(0, myobs::TriggerEvent::OnAir);
-		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		const bool first = waitHandled(1);
 		myobs::CallReturn r = calls.Return(call);
 		std::printf("  guest feed: handled %d, picture %s, video %d\n", handled.load(),
 			    myobs::Calls::ReturnVideoName(r.source).c_str(), (int)r.video);
-		Check(handled == 1 && r.source == myobs::ReturnVideo::Preview && r.video,
+		Check(first && handled == 1 && r.source == myobs::ReturnVideo::Preview && r.video,
 		      "guest feed: trigger sets the return picture (preview)");
 		Check(!sw.Audio().BusToSink(0, sink) && sw.Audio().BusToSink(1, sink) && calls.ReturnBuses(call) == 0x2,
 		      "guest feed: trigger sets the return sound (only bus A)");
 		sw.FireInputTriggers(0, myobs::TriggerEvent::OffAir);
-		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		const bool second = waitHandled(2);
 		r = calls.Return(call);
-		Check(r.source == myobs::ReturnVideo::Input && r.input == cam && calls.ReturnBuses(call) == 0,
+		Check(second && r.source == myobs::ReturnVideo::Input && r.input == cam && calls.ReturnBuses(call) == 0,
 		      "guest feed: second trigger - one input, no sound");
 		Check(obs_source_active(cam), "guest feed: the input sent to the guest (not on air) is kept running");
 		/* what the return picture draws: the resolver gives the input; the program by default */

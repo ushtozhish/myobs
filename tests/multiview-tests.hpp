@@ -253,10 +253,14 @@ void Run()
 				mid = true;
 		}
 		feed({0xBA, 9, (uint8_t)to});
-		const bool swept = WaitFor([&]() { return !sw.ManualTransition() && !sw.Transitioning() && sw.Program() == 1; });
+		/* as after TAKE (vMix): the former Program (input 1) is in Preview, and stays there */
+		const bool swept = WaitFor([&]() { return !sw.ManualTransition() && !sw.Transitioning() && sw.Program() == 1 && sw.Preview() == 0; });
+		std::this_thread::sleep_for(std::chrono::milliseconds(150));
+		const bool stays = sw.Program() == 1 && sw.Preview() == 0 && !sw.PendingRequests();
 		std::printf("  MIDI T-bar sweep %d -> %d: mid-way seen %d, program %d, preview %d, manual %d, transitioning %d, bar %.3f rest %.0f\n", from, to,
 			    (int)mid, sw.Program(), sw.Preview(), (int)sw.ManualTransition(), (int)sw.Transitioning(), sw.TBar(), sw.TBarRest());
-		Check(mid && swept, "multiview MIDI: a CC sweep on the T-bar fader (soft takeover) runs a manual FADE and completes it");
+		Check(mid && swept && stays,
+		      "multiview MIDI: a CC sweep on the T-bar fader (soft takeover) runs a manual FADE and completes it, the former Program in Preview");
 		/* motor fader / LED ring: follows the on-screen T-bar */
 		bus.RunLine("tbar 30");
 		WaitFor([&]() { return std::fabs(sw.TBar() - 0.3f) < 0.001f; });
