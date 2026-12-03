@@ -4,6 +4,7 @@
  * CPU: whole machine (GetSystemTimes) and MyOBS itself (libobs os_cpu_usage_info).
  * GPU: 3D engine utilization of the render GPU, from the Windows "GPU Engine" counters (PDH,
  *      the same numbers Task Manager shows), summed over all processes; video encoder (NVENC) apart.
+ *      Every graphics card also apart, with its name (3D, video encoder, video decoder): «Аналитика».
  * pdh.dll is loaded at run time: no extra link libraries. */
 #pragma once
 
@@ -16,6 +17,9 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
+
+#include "hwadapter.hpp" /* the graphics cards by name (DXGI), to name the PDH counters' adapters */
 
 #ifdef _WIN32
 #include <windows.h>
@@ -62,9 +66,18 @@ public:
 		myobsCpu = myobsCpu_.load();
 		gpu = gpu_.load();
 		encoder = encoder_.load();
+		std::lock_guard<std::mutex> lock(gpusMutex_);
+		gpus = gpus_;
 	}
 
+	/* one graphics card: its name and its engines' load, percent (-1 unknown) */
+	struct Gpu {
+		std::string name;
+		double d3 = -1.0, encode = -1.0, decode = -1.0;
+	};
+
 	double cpu = -1.0, myobsCpu = -1.0, gpu = -1.0, encoder = -1.0;
+	std::vector<Gpu> gpus;
 
 private:
 	std::thread thread_;
@@ -72,6 +85,8 @@ private:
 	std::condition_variable wake_;
 	bool quit_ = false;
 	std::atomic<double> cpu_{-1.0}, myobsCpu_{-1.0}, gpu_{-1.0}, encoder_{-1.0};
+	std::mutex gpusMutex_;
+	std::vector<Gpu> gpus_;
 
 	/* the measuring thread */
 	void Init()
@@ -88,6 +103,7 @@ private:
 			if (open_ && add_ && collect_ && array_ && close_ && open_(nullptr, 0, &query_) == ERROR_SUCCESS) {
 				add_(query_, L"\\GPU Engine(*engtype_3D)\\Utilization Percentage", 0, &gpu3d_);
 				add_(query_, L"\\GPU Engine(*engtype_VideoEncode)\\Utilization Percentage", 0, &gpuEnc_);
+				add_(query_, L"\\GPU Engine(*engtype_VideoDecode)\\Utilization Percentage", 0, &gpuDec_);
 				collect_(query_);
 			}
 		}
@@ -122,8 +138,26 @@ private:
 			lastTotal_ = total;
 		}
 		if (query_ && collect_(query_) == ERROR_SUCCESS) {
-			gpu_ = MaxPerAdapter(gpu3d_);
-			encoder_ = MaxPerAdapter(gpuEnc_);
+			std::vector<std::pair<std::wstring, double>> d3, enc, dec;
+			gpu_ = MaxPerAdapter(gpu3d_, &d3);
+			encoder_ = MaxPerAdapter(gpuEnc_, &enc);
+			MaxPerAdapter(gpuDec_, &dec);
+			if (adapters_.empty())
+				adapters_ = myobs::hw::Adapters();
+			std::vector<Gpu> list;
+			for (const myobs::hw::Adapter &a : adapters_) {
+				wchar_t key[64];
+				swprintf(key, 64, L"luid_0x%08X_0x%08X", (unsigned)a.luidHigh, (unsigned)a.luidLow);
+				auto find = [&key](const std::vector<std::pair<std::wstring, double>> &v) {
+					for (const auto &x : v)
+						if (_wcsicmp(x.first.c_str(), key) == 0)
+							return std::min(100.0, x.second);
+					return 0.0;
+				};
+				list.push_back({a.name, find(d3), find(enc), find(dec)});
+			}
+			std::lock_guard<std::mutex> lock(gpusMutex_);
+			gpus_ = std::move(list);
 		}
 #endif
 	}
@@ -140,7 +174,7 @@ private:
 
 	/* instances are "pid_N_luid_0x..._0x..._phys_0_eng_M_engtype_3D": sum per adapter (luid), take the
 	 * busiest adapter (the render GPU) */
-	double MaxPerAdapter(PDH_HCOUNTER c)
+	double MaxPerAdapter(PDH_HCOUNTER c, std::vector<std::pair<std::wstring, double>> *perAdapter = nullptr)
 	{
 		if (!c)
 			return -1.0;
@@ -172,6 +206,8 @@ private:
 		double best = 0.0;
 		for (auto &s : sums)
 			best = std::max(best, s.second);
+		if (perAdapter)
+			*perAdapter = sums;
 		return std::min(100.0, best);
 	}
 
@@ -182,7 +218,8 @@ private:
 	ArrayFn array_ = nullptr;
 	CloseFn close_ = nullptr;
 	PDH_HQUERY query_ = nullptr;
-	PDH_HCOUNTER gpu3d_ = nullptr, gpuEnc_ = nullptr;
+	PDH_HCOUNTER gpu3d_ = nullptr, gpuEnc_ = nullptr, gpuDec_ = nullptr;
+	std::vector<myobs::hw::Adapter> adapters_;
 	ULONGLONG lastIdle_ = 0, lastTotal_ = 0;
 #endif
 };

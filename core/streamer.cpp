@@ -161,6 +161,7 @@ bool Streamer::Start(const StreamTarget &t)
 	 * sequence headers (SPS / PPS, HEVC VPS) in front of every key frame itself, so a receiver that joins
 	 * late starts at the next key frame (checked by the SRT test: headers at every key frame) */
 	vp.repeatHeaders = false;
+	vp.video = t.video; /* an own picture (Preview, an input, …): its own encoder */
 	ResolvedVideo used;
 	p->video = AcquireVideoEncoder(vp, ("MyOBS stream video " + t.name).c_str(), &used, &p->sharedVideo);
 	p->encoderId = used.id;

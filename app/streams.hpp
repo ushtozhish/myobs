@@ -76,8 +76,8 @@ inline const std::vector<Preset> &Presets()
 		 QT_TRANSLATE_NOOP("Stream", "Twitch: «Creator Dashboard» → «Settings» → «Stream» → «Primary Stream key».")},
 		{"srt", QT_TRANSLATE_NOOP("Stream", "SRT (own server)"), "", "",
 		 QT_TRANSLATE_NOOP("Stream", "SRT to your own server, a receiver or another studio (vMix, OBS, an SRT gateway, a decoder). Caller: MyOBS calls the address. Listener: MyOBS waits on the port and the receiver calls srt://<this computer's IP>:<port>. Latency about 3–4 × RTT; the passphrase (10–79 characters) and the stream id must match the receiver's.")},
-		{"custom", QT_TRANSLATE_NOOP("Stream", "Custom server"), "", QT_TRANSLATE_NOOP("Stream", "rtmp://…, rtmps://… or srt://host:port"),
-		 QT_TRANSLATE_NOOP("Stream", "RTMP / RTMPS: address and key. SRT: address srt://host:port (parameters can be added to the address: ?streamid=…&passphrase=…); the «Key» field for SRT is the streamid.")},
+		{"custom", QT_TRANSLATE_NOOP("Stream", "Custom server"), "", QT_TRANSLATE_NOOP("Stream", "rtmp://… or rtmps://…"),
+		 QT_TRANSLATE_NOOP("Stream", "RTMP / RTMPS: address and key. SRT outputs are in Settings → «NDI / SRT outputs».")},
 	};
 	return list;
 }
@@ -368,6 +368,8 @@ public:
 		add->setAutoDefault(false);
 		auto *menu = new QMenu(add);
 		for (const Preset &p : Presets()) {
+			if (std::string(p.id) == "srt")
+				continue; /* SRT outputs: «NDI / SRT выходы» (each with its own picture) */
 			const QString id = p.id;
 			menu->addAction(TR("Stream", p.name), this, [this, id]() {
 				PlatformCfg c;
@@ -425,17 +427,6 @@ public:
 			list.push_back(p);
 		}
 		SavePlatforms(list);
-	}
-
-	/* «NDI / SRT выходы» → «+ SRT output»: a new SRT card here */
-	void AddSrt()
-	{
-		PlatformCfg c;
-		c.id = NewPlatformId();
-		c.preset = "srt";
-		c.name = TR("Stream", "SRT output");
-		c.enabled = false;
-		AddCard(c);
 	}
 
 	/* the SRT cards' passphrase length (10–79) and port: what is wrong, empty when all is right */
@@ -551,7 +542,8 @@ private:
 		c.enabled->setToolTip(TR("Stream", "Start with the «● Live» button"));
 		c.preset = new QComboBox(frame);
 		for (const Preset &pr : Presets())
-			c.preset->addItem(TR("Stream", pr.name), QString::fromUtf8(pr.id));
+			if (std::string(pr.id) != "srt" || p.preset == "srt") /* SRT: «NDI / SRT выходы» */
+				c.preset->addItem(TR("Stream", pr.name), QString::fromUtf8(pr.id));
 		c.preset->setCurrentIndex(std::max(0, c.preset->findData(p.preset)));
 		c.lastPreset = p.preset;
 		c.name = new QLineEdit(p.name, frame);

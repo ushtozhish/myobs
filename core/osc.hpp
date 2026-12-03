@@ -32,11 +32,38 @@ bool OscArgsFromWords(const std::vector<std::string> &words, OscMessage &m);
 // "/address 1 0.5 \"text\" true" (the monitor)
 std::string OscToText(const OscMessage &m);
 
-// OSC targets (Settings → OSC): name -> host and UDP port. «osc/send» takes a name or "host:port".
+// OSC devices (Settings → OSC, formerly «targets»): name -> computer (IP) and UDP port. «osc/send» takes a
+// name or "host:port". kind: the preset it was made from (OscDevicePresets id, "" = other).
 struct OscTarget {
 	std::string name, host;
 	uint16_t port = 0;
+	std::string kind;
 };
+
+// The value of «Send OSC» as the operator picks it: no value, whole number, fraction, text, on / off; Words =
+// several values separated by spaces (older lines). OscValueWord gives the word of the command line
+// ("", "i:5", "f:0.5", "s:text", "true" / "false"); ParseOscValue reads one back.
+enum class OscValueType { None, Int, Float, Text, OnOff, Words };
+std::string OscValueWord(OscValueType type, const std::string &value);
+OscValueType ParseOscValue(const std::string &word, std::string &value);
+
+// Device presets with their default port and example commands (checked against the makers' documentation):
+// Resolume Arena (OSC input 7000), QLab (53000), Bitfocus Companion (12321), ETC Eos (the UDP RX port set on the
+// desk; ETC suggests 8000).
+struct OscExample {
+	const char *address;
+	OscValueType type;
+	const char *value;
+	const char *what; // QT_TRANSLATE_NOOP("Core", …)
+};
+struct OscDevicePreset {
+	const char *id, *name;
+	uint16_t port;
+	const char *hint; // QT_TRANSLATE_NOOP("Core", …): where to switch OSC on in that program
+	std::vector<OscExample> examples;
+};
+const std::vector<OscDevicePreset> &OscDevicePresets();
+const OscDevicePreset *FindOscDevicePreset(const std::string &id);
 void SetOscTargets(std::vector<OscTarget> targets);
 std::vector<OscTarget> OscTargets();
 bool ResolveOscTarget(const std::string &nameOrHostPort, std::string &host, uint16_t &port);

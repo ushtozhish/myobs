@@ -215,6 +215,7 @@ target_include_directories(
   PRIVATE
     "${VDONINJA_LIBDATACHANNEL_SOURCE}/include"
     src
+    "${CMAKE_SOURCE_DIR}/plugins/common"
 )
 
 target_link_libraries(

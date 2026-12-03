@@ -44,6 +44,8 @@ struct NdiOutputStatus {
 	bool ownRender = false;     // rendered in a view of its own (all feeds but Program)
 	int width = 0, height = 0;
 	std::string format, error;
+	bool avMeasured = false;      // sound against picture (time codes), after 2 s with sound
+	double avOffsetMs = 0, avDriftMs = 0, avMaxDriftMs = 0;
 };
 
 class NdiOutputs {
@@ -74,6 +76,26 @@ private:
 	std::vector<std::unique_ptr<Out>> outs_;
 	std::shared_ptr<Resolver> resolver_;
 	std::string error_;
+};
+
+// The picture of a feed rendered in a view of its own (an extra video mix at the project size and rate, NV12
+// BT.709 limited range): what an SRT output encodes when it sends Preview, the clean program, the multiview, a
+// screen or one input. Program needs none (the engine's main mix). Release in any thread after every encoder
+// of Video() let go of it (StreamTarget::hold).
+class FeedView {
+public:
+	FeedView();
+	~FeedView();
+	FeedView(const FeedView &) = delete;
+	FeedView &operator=(const FeedView &) = delete;
+
+	bool Make(NdiOutputs::Resolver resolver, NdiFeed feed, int index, const std::string &name, std::string &error);
+	video_t *Video() const { return video_; }
+
+private:
+	struct Impl;
+	std::unique_ptr<Impl> impl_;
+	video_t *video_ = nullptr;
 };
 
 } // namespace myobs

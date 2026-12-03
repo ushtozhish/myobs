@@ -74,6 +74,7 @@ extern "C" {
 #include "midi.hpp"
 #include "ndiout.hpp"
 #include "../plugins/myobs-ndi/ndi-frame.hpp"
+#include "../plugins/common/hwadapter.hpp"
 
 #ifdef MYOBS_TEST_SRT
 #ifdef _WIN32
@@ -4600,9 +4601,11 @@ int main()
 	TestColorMath(); /* CPU only */
 	TestInteractMapping(); /* CPU only */
 	TestNdiFramePath(); /* CPU only */
+	TestNdiAvSync(); /* CPU only: 10 minutes of engine time simulated */
 	static const NamedTest tests[] = {
 		{"Pipeline", TestPipeline},
 		{"Plugins", TestPlugins},
+		{"HwAdapters", TestHwAdapters},
 		{"Switcher", TestSwitcher},
 		{"Merge", TestMerge},
 		{"Stinger", TestStinger},

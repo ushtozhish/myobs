@@ -38,6 +38,8 @@ extern "C" {
 #include "vdoninja-utils.h"
 #include "vdoninja-video-color.h"
 
+#include "hwadapter.hpp" // MyOBS: which graphics card decodes
+
 namespace vdoninja
 {
 
@@ -249,7 +251,7 @@ enum AVPixelFormat choosePreferredHardwarePixelFormat(AVCodecContext *context, c
 }
 
 bool configureVideoHardwareDecoder(AVCodecContext *decoderContext, const AVCodec *codec, int &pixelFormat,
-                                   std::string &deviceName, bool isVP9)
+                                   std::string &deviceName, bool isVP9, int decodeOn)
 {
 #if defined(_WIN32)
 	// MyOBS: VP9 too (phones send VP9; FFmpeg's vp9 decoder has a D3D11VA hwaccel on every GPU of the
@@ -280,7 +282,10 @@ bool configureVideoHardwareDecoder(AVCodecContext *decoderContext, const AVCodec
 		}
 
 		AVBufferRef *deviceContext = nullptr;
-		const int createResult = av_hwdevice_ctx_create(&deviceContext, deviceType, nullptr, nullptr, 0);
+		// MyOBS: D3D11VA on the chosen graphics card (its DXGI number; auto = the card that draws the program)
+		const std::string device = deviceType == AV_HWDEVICE_TYPE_D3D11VA ? myobs::hw::DeviceString(decodeOn) : std::string();
+		const int createResult =
+		    av_hwdevice_ctx_create(&deviceContext, deviceType, device.empty() ? nullptr : device.c_str(), nullptr, 0);
 		if (createResult < 0) {
 			logWarning("Failed to create %s hardware decode device: %s", hardwareDeviceTypeName(deviceType),
 			           ffmpegErrorString(createResult).c_str());
@@ -290,6 +295,8 @@ bool configureVideoHardwareDecoder(AVCodecContext *decoderContext, const AVCodec
 		decoderContext->hw_device_ctx = deviceContext;
 		pixelFormat = matchingConfig->pix_fmt;
 		deviceName = hardwareDeviceTypeName(deviceType);
+		if (const std::string card = myobs::hw::AdapterName(myobs::hw::Resolve(decodeOn)); !card.empty())
+			deviceName += " on " + card;
 		decoderContext->get_format = choosePreferredHardwarePixelFormat;
 		decoderContext->opaque = &pixelFormat;
 
@@ -301,6 +308,7 @@ bool configureVideoHardwareDecoder(AVCodecContext *decoderContext, const AVCodec
 	UNUSED_PARAMETER(pixelFormat);
 	UNUSED_PARAMETER(deviceName);
 	UNUSED_PARAMETER(isVP9);
+	UNUSED_PARAMETER(decodeOn);
 #endif
 
 	return false;
@@ -735,6 +743,7 @@ static obs_properties_t *vdoninja_source_properties(void *)
 	obs_property_text_set_info_type(iceHelp, OBS_TEXT_INFO_NORMAL);
 	obs_property_text_set_info_word_wrap(iceHelp, true);
 	obs_properties_add_bool(advanced, "force_turn", tr("ForceTURN", "Force TURN Relay"));
+	myobs::hw::AddProperty(advanced); // MyOBS: which graphics card decodes the guest's video
 	obs_properties_add_group(props, "advanced", tr("AdvancedSettings", "Advanced Settings"), OBS_GROUP_NORMAL,
 	                         advanced);
 	setNativeOnlyPropertiesVisible(props, false);
@@ -765,6 +774,7 @@ static void vdoninja_source_defaults(obs_data_t *settings)
 	obs_data_set_default_bool(settings, "enable_data_channel", true);
 	obs_data_set_default_bool(settings, "auto_reconnect", true);
 	obs_data_set_default_bool(settings, "force_turn", false);
+	obs_data_set_default_int(settings, myobs::hw::kSetting, myobs::hw::kAuto);
 	obs_data_set_default_int(settings, "width", 1920);
 	obs_data_set_default_int(settings, "height", 1080);
 }
@@ -1229,6 +1239,7 @@ void VDONinjaSource::loadSettings(obs_data_t *settings)
 	settings_.enableDataChannel = obs_data_get_bool(settings, "enable_data_channel");
 	settings_.autoReconnect = obs_data_get_bool(settings, "auto_reconnect");
 	settings_.forceTurn = obs_data_get_bool(settings, "force_turn");
+	myobsDecodeOn_.store(myobs::hw::Choice(settings)); // the next decoder opens on it
 	settings_.callQuality = obs_data_has_user_value(settings, "myobs_call_quality")
 	                            ? std::clamp(static_cast<int>(obs_data_get_int(settings, "myobs_call_quality")), 0,
 	                                         kCallQualityCount - 1)
@@ -4300,9 +4311,9 @@ bool VDONinjaSource::initializeVideoDecoder()
 		if (!loggedAlphaSoftwareDecodeMode_.exchange(true, std::memory_order_relaxed)) {
 			logInfo("VP9 alpha track active; using software decode for compositable primary frames");
 		}
-	} else if (!videoHwDecodeDisabled_) {
-		videoHwDecodeConfigured_ =
-		    configureVideoHardwareDecoder(videoDecoder_, codec, videoHwPixelFormat_, videoHwDeviceName_, isVP9);
+	} else if (!videoHwDecodeDisabled_ && myobsDecodeOn_.load() != myobs::hw::kCpu) {
+		videoHwDecodeConfigured_ = configureVideoHardwareDecoder(videoDecoder_, codec, videoHwPixelFormat_,
+		                                                         videoHwDeviceName_, isVP9, myobsDecodeOn_.load());
 	}
 	if (!videoHwDecodeConfigured_) {
 		// Frame threading buffers future pictures before emitting the current one.

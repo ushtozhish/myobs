@@ -47,6 +47,108 @@ void TestNdiFramePath()
 	Check(myobs::ndiframe::Timecode(1'000'000'000ULL, 5) == 10'000'005, "NDI frame path: time code in 100 ns units with the time-of-day offset");
 }
 
+/* ---- NDI: sound and picture by one clock (10 minutes of engine time, simulated, no NDI needed) ----
+ * The engine as libobs runs it: frames every frame_time (1e9 * den / num, truncated) with a frame now and
+ * then rendered late (its time stamp skips one frame), sound packets of 1024 samples whose time stamps advance
+ * by audio_frames_to_ns (truncated), both handed to the output with a jitter of their own (0–15 ms) in time
+ * order. The NDI output turns both into time codes with Timecode(): the meter must see sound and picture
+ * within one frame of each other after 10 minutes, without any build-up. The control: picture time codes
+ * synthesized from when frames were sent and sound counted in samples of a sound card 0.02 % slow - the
+ * meter must see that drift (it would show in «Аналитика»). */
+inline void SimulateNdiAv(bool oneClock, myobs::ndiframe::AvSyncMeter &meter)
+{
+	const uint64_t num = 30000, den = 1001, rate = 48000, chunk = 1024;
+	const uint64_t frameNs = 1'000'000'000ULL * den / num;
+	const uint64_t chunkNs = chunk * 1'000'000'000ULL / rate;
+	const uint64_t t0 = 5'000'000'000ULL, minutes = 10;
+	const uint64_t endNs = t0 + minutes * 60ULL * 1'000'000'000ULL;
+	const int64_t offset = 17'000'000'000'000'000LL; /* the time of day, 100 ns */
+	uint32_t rnd = 12345;
+	auto jitter = [&rnd]() {
+		rnd = rnd * 1664525u + 1013904223u;
+		return (uint64_t)((rnd >> 8) % 15'000'000u); /* 0–15 ms */
+	};
+	uint64_t vts = t0, ats = t0 - 40'000'000ULL; /* sound 40 ms behind (the engine's sound buffering) */
+	uint64_t frameNo = 0, samples = 0;
+	const double cardRate = 48000.0 * 0.9998; /* the control: a sound card 0.02 % slow */
+	while (vts < endNs || ats < endNs) {
+		const uint64_t vSend = vts + jitter(), aSend = ats + jitter();
+		if (vSend <= aSend && vts < endNs) {
+			const int64_t tc = oneClock ? myobs::ndiframe::Timecode(vts, offset) : (int64_t)(vSend / 100) + offset;
+			meter.Video(tc, (int64_t)(10'000'000ULL * den / num));
+			frameNo++;
+			vts += frameNs * ((frameNo % 997) == 0 ? 2 : 1); /* now and then a frame rendered late: skipped */
+		} else {
+			int64_t tc;
+			if (oneClock) {
+				tc = myobs::ndiframe::Timecode(ats, offset);
+			} else { /* sound counted in samples from the start (the card's own clock) */
+				tc = (int64_t)(t0 / 100) - 400'000 + (int64_t)((double)samples * 10'000'000.0 / rate) + offset;
+			}
+			meter.Audio(tc, (uint32_t)chunk, (uint32_t)rate);
+			samples += chunk;
+			ats = oneClock ? ats + chunkNs : t0 - 40'000'000ULL + (uint64_t)((double)samples * 1e9 / cardRate);
+		}
+	}
+}
+
+void TestNdiAvSync()
+{
+	myobs::ndiframe::AvSyncMeter good, bad;
+	SimulateNdiAv(true, good);
+	SimulateNdiAv(false, bad);
+	const double frameMs = 1000.0 * 1001.0 / 30000.0;
+	std::printf("   NDI A/V over 10 min: one clock - offset %.2f ms, drift %.3f ms (max %.3f ms); synthesized picture + counted "
+		    "sound - drift %.1f ms\n",
+		    good.OffsetMs(), good.DriftMs(), good.MaxDriftMs(), bad.MaxDriftMs());
+	Check(good.Measured() && std::fabs(good.MaxDriftMs()) < frameMs && std::fabs(good.DriftMs()) < 2.0,
+	      "NDI sound and picture: 10 minutes, time codes of one clock - apart by less than one frame, nothing builds up");
+	Check(std::fabs(good.OffsetMs()) < frameMs, "NDI sound and picture: what is sent together carries time codes within one frame");
+	Check(bad.Measured() && std::fabs(bad.MaxDriftMs()) > frameMs,
+	      "NDI sound and picture: the meter sees the drift of a synthesized picture time code against counted sound");
+}
+
+/* ---- «Decode video on»: the graphics cards, Auto, the processor, the choice kept in the settings ---- */
+void TestHwAdapters()
+{
+	namespace hw = myobs::hw;
+	const std::vector<hw::Adapter> all = hw::Adapters(true), real = hw::Adapters();
+	std::string names;
+	for (const hw::Adapter &a : all)
+		names += (names.empty() ? "" : "; ") + std::to_string(a.index) + " " + a.name;
+	std::printf("   graphics cards (DXGI): %s; draws on #%d\n", names.empty() ? "none" : names.c_str(), hw::RenderAdapter());
+#ifdef _WIN32
+	Check(!all.empty(), "decode on: DXGI lists the graphics cards (" + names + ")");
+#endif
+	/* Auto = the card that draws (libobs' adapter), the processor = none, a card = its number */
+	Check(hw::Resolve(hw::kAuto) == hw::RenderAdapter() && hw::Resolve(hw::kCpu) == -1 && hw::Resolve(1) == 1 &&
+		      hw::DeviceString(hw::kAuto) == std::to_string(hw::RenderAdapter()) && hw::DeviceString(hw::kCpu).empty() &&
+		      !hw::CrossesCards(hw::kAuto) && !hw::CrossesCards(hw::kCpu),
+	      "decode on: Auto decodes on the card that draws (no copy between cards), the processor needs no card");
+	/* the choice in a source's settings (the project keeps them), and the older check box */
+	obs_data_t *s = obs_data_create();
+	Check(hw::Choice(s) == hw::kAuto, "decode on: nothing set = Auto");
+	obs_data_set_bool(s, "hw_decode", false);
+	Check(hw::Choice(s) == hw::kCpu, "decode on: an older «decode on the graphics card» switched off = the processor");
+	obs_data_set_int(s, hw::kSetting, 1);
+	obs_data_t *back = obs_data_create_from_json(obs_data_get_json(s));
+	Check(back && hw::Choice(back) == 1, "decode on: the chosen card is kept through the project's JSON");
+	obs_data_release(back);
+	obs_data_release(s);
+	/* the inputs offer the choice: SRT / URL and clips */
+	for (const char *id : {"myobs_net", "myobs_clip"}) {
+		if (!obs_source_get_display_name(id))
+			continue;
+		obs_properties_t *props = obs_get_source_properties(id);
+		obs_property_t *p = props ? obs_properties_get(props, hw::kSetting) : nullptr;
+		const size_t n = p ? obs_property_list_item_count(p) : 0;
+		Check(p && n == 2 + real.size() && obs_property_list_item_int(p, 0) == hw::kAuto && obs_property_list_item_int(p, 1) == hw::kCpu,
+		      std::string("decode on: ") + id + " offers Auto, the processor and every graphics card (" + std::to_string(n) + " items)");
+		Check(!props || !obs_properties_get(props, "hw_decode"), std::string("decode on: ") + id + " has no technical «D3D11VA» check box any more");
+		obs_properties_destroy(props);
+	}
+}
+
 /* ---- MPEG-TS parsing (what an SRT receiver gets) ---- */
 struct TsReport {
 	int packets = 0, syncLost = 0;

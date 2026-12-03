@@ -33,6 +33,8 @@ struct StreamTarget {
 	std::string key;    // stream key (RTMP); SRT/RIST: stream id (may also be in the URL)
 	uint32_t audioBus = 0; // which bus goes to this platform (0 = Мастер-стрим)
 	std::string passphrase; // SRT: encryption passphrase (10-79 characters; not in the address, never logged)
+	video_t *video = nullptr;   // the picture to send: nullptr = the program; else an own view (SRT outputs)
+	std::shared_ptr<void> hold; // kept until the output and its encoders are released (the view of `video`)
 };
 
 struct StreamSettings {

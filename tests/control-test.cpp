@@ -245,6 +245,55 @@ void TestOscParser()
 	Check(!myobs::ParseOsc(junk, sizeof(junk), out), "osc: packet without '/' refused");
 }
 
+/* «Send OSC» in plain words: the value types round trip through the command line, the device presets have the
+ * documented ports and addresses, a line of the form (device by IP:port, command, value) arrives typed */
+void TestOscForm()
+{
+	using T = myobs::OscValueType;
+	struct Case {
+		T type;
+		std::string value, word;
+	} cases[] = {{T::None, "", ""}, {T::Int, "5", "i:5"}, {T::Float, "0.5", "f:0.5"}, {T::Text, "two words", "s:two words"},
+		     {T::OnOff, "on", "true"}, {T::OnOff, "off", "false"}, {T::Words, "1 0.5", "1 0.5"}};
+	bool round = true;
+	for (const Case &c : cases) {
+		const std::string w = myobs::OscValueWord(c.type, c.value);
+		std::string back;
+		const T t = myobs::ParseOscValue(w, back);
+		const std::string want = c.type == T::OnOff ? w : c.value;
+		if (w != c.word || t != c.type || back != want) {
+			round = false;
+			std::printf("   value %d «%s»: word «%s», back %d «%s»\n", (int)c.type, c.value.c_str(), w.c_str(), (int)t, back.c_str());
+		}
+	}
+	std::string v;
+	round = round && myobs::ParseOscValue("1", v) == T::Int && myobs::ParseOscValue("0.25", v) == T::Float &&
+		myobs::ParseOscValue("hello", v) == T::Text && myobs::ParseOscValue("T", v) == T::OnOff;
+	Check(round, "osc form: value types (none, number, fraction, text, on/off, several) round trip through the command line");
+	const myobs::OscDevicePreset *res = myobs::FindOscDevicePreset("resolume"), *qlab = myobs::FindOscDevicePreset("qlab"),
+				     *comp = myobs::FindOscDevicePreset("companion");
+	Check(res && res->port == 7000 && std::string(res->examples[0].address) == "/composition/layers/1/clips/1/connect" &&
+		      std::string(res->examples[1].address) == "/composition/layers/1/video/opacity" && res->examples[1].type == T::Float,
+	      "osc form: Resolume Arena preset - port 7000, clip connect 1, layer opacity 0.5");
+	Check(qlab && qlab->port == 53000 && std::string(qlab->examples[0].address) == "/go" && qlab->examples[0].type == T::None,
+	      "osc form: QLab preset - port 53000, /go without a value");
+	Check(comp && comp->port == 12321 && std::string(comp->examples[0].address).rfind("/location/", 0) == 0,
+	      "osc form: Companion preset - port 12321, /location/<page>/<row>/<column>/press");
+	bool addresses = true;
+	for (const myobs::OscDevicePreset &p : myobs::OscDevicePresets())
+		for (const myobs::OscExample &e : p.examples)
+			addresses = addresses && e.address[0] == '/' && std::string(e.address).find(' ') == std::string::npos;
+	Check(addresses, "osc form: every example command is an OSC address");
+	/* the line the form builds */
+	const std::string line = myobs::FormatCommandLine("osc/send", {"127.0.0.1:7000", "/composition/layers/1/video/opacity",
+								       myobs::OscValueWord(T::Float, "0.5")});
+	std::string name;
+	myobs::CommandArgs args;
+	myobs::CommandBus::Parse(line, name, args);
+	Check(name == "osc/send" && args.size() == 3 && args[0].text == "127.0.0.1:7000" && args[2].text == "f:0.5",
+	      "osc form: the line «" + line + "» parses back to device, command and value");
+}
+
 /* OSC out (show control): «osc/send» to a target, typed arguments, read back by a local UDP socket */
 void TestOscSend()
 {
@@ -385,6 +434,7 @@ int main()
 	TestOscParser();
 	TestOscServer();
 	TestOscSend();
+	TestOscForm();
 	midit::Run();
 	TestScreenMap();
 	std::printf(g_failed ? "control tests: %d FAILED\n" : "control tests: all passed\n", g_failed);

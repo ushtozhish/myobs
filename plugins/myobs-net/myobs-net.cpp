@@ -55,6 +55,8 @@ extern "C" {
 #include <string>
 #include <thread>
 
+#include "hwadapter.hpp"
+
 OBS_DECLARE_MODULE()
 
 /* libsrt's logging_api.h redefines LOG_INFO / LOG_WARNING with syslog numbers: the engine's own levels */
@@ -98,7 +100,7 @@ struct Config {
 	int pbkeylen = 0;          // 0 = by the sender / default
 	std::string streamid;
 	std::string url;           // proto url
-	bool hwDecode = true;
+	int decodeOn = -1; /* hwadapter.hpp: -1 auto, -2 processor, N = graphics card */
 
 	bool IsSrt() const { return proto == "srt"; }
 	std::string Describe() const
@@ -155,9 +157,12 @@ bool ParseSrtUrl(const std::string &url, Config &c)
 		const std::string k = kv.substr(0, eq), v = eq == std::string::npos ? "" : unescape(kv.substr(eq + 1));
 		if (k == "mode")
 			c.mode = v == "listener" || v == "server" ? "listener" : "caller";
-		else if (k == "latency")
-			c.latencyMs = std::max(20, (int)(std::atoll(v.c_str()) / 1000)); /* FFmpeg / OBS style: µs */
-		else if (k == "passphrase")
+		else if (k == "latency") {
+			/* vMix / Larix / srt-live-transmit write milliseconds (latency=200), FFmpeg / OBS microseconds
+			 * (latency=200000): a value under 10000 is milliseconds */
+			const long long l = std::atoll(v.c_str());
+			c.latencyMs = std::clamp((int)(l < 10000 ? l : l / 1000), 20, 8000);
+		} else if (k == "passphrase")
 			c.passphrase = v;
 		else if (k == "pbkeylen")
 			c.pbkeylen = std::atoi(v.c_str());
@@ -206,7 +211,7 @@ public:
 		c.pbkeylen = (int)obs_data_get_int(s, "pbkeylen");
 		c.streamid = obs_data_get_string(s, "streamid");
 		c.url = obs_data_get_string(s, "url");
-		c.hwDecode = obs_data_get_bool(s, "hw_decode");
+		c.decodeOn = myobs::hw::Choice(s);
 		if (c.proto != "url")
 			c.proto = "srt";
 		if (c.mode != "caller")
@@ -238,23 +243,24 @@ public:
 	{
 		std::lock_guard<std::mutex> lock(statsMutex_);
 		const double sinceData = lastDataNs_ ? (NowNs() - lastDataNs_) / 1e9 : -1.0;
-		char buf[1536];
+		char buf[2048];
 		std::snprintf(buf, sizeof(buf),
 			      "{\"state\":\"%s\",\"proto\":\"%s\",\"target\":\"%s\",\"kbps\":%.0f,\"rtt_ms\":%.1f,"
 			      "\"lost\":%lld,\"recovered\":%lld,\"dropped\":%lld,\"latency_ms\":%d,\"reconnects\":%d,"
 			      "\"video\":\"%s\",\"hw\":%s,\"width\":%d,\"height\":%d,\"fps\":%.2f,\"frames\":%lld,"
-			      "\"audio\":\"%s\",\"audio_frames\":%lld,\"since_data_s\":%.2f,\"error\":\"%s\",\"peer\":\"%s\"}",
+			      "\"audio\":\"%s\",\"audio_frames\":%lld,\"since_data_s\":%.2f,\"error\":\"%s\",\"peer\":\"%s\",\"gpu\":\"%s\"}",
 			      state_.c_str(), stats_.proto.c_str(), JsonEscape(stats_.target).c_str(), stats_.kbps, stats_.rttMs,
 			      (long long)stats_.lost, (long long)stats_.recovered, (long long)stats_.dropped, stats_.latencyMs,
 			      reconnects_, JsonEscape(stats_.video).c_str(), stats_.hw ? "true" : "false", stats_.width,
 			      stats_.height, stats_.fps, (long long)stats_.frames, JsonEscape(stats_.audio).c_str(),
-			      (long long)stats_.audioFrames, sinceData, JsonEscape(error_).c_str(), JsonEscape(stats_.peer).c_str());
+			      (long long)stats_.audioFrames, sinceData, JsonEscape(error_).c_str(), JsonEscape(stats_.peer).c_str(),
+			      JsonEscape(stats_.gpu).c_str());
 		return buf;
 	}
 
 private:
 	struct Stats {
-		std::string proto, target, video, audio, peer;
+		std::string proto, target, video, audio, peer, gpu; /* gpu: the card that decodes */
 		bool hw = false;
 		double kbps = 0, rttMs = 0, fps = 0;
 		long long lost = 0, recovered = 0, dropped = 0, frames = 0, audioFrames = 0;
@@ -680,7 +686,7 @@ private:
 		int ai = av_find_best_stream(fmt, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
 		blog(kLogInfo, "[MyOBS net] '%s': %u stream(s) found, video #%d, sound #%d", obs_source_get_name(source_),
 		     fmt->nb_streams, vi, ai);
-		AVCodecContext *vdec = vi >= 0 ? OpenVideo(fmt->streams[vi], c.hwDecode) : nullptr;
+		AVCodecContext *vdec = vi >= 0 ? OpenVideo(fmt->streams[vi], c.decodeOn != myobs::hw::kCpu, c.decodeOn) : nullptr;
 		AVCodecContext *adec = ai >= 0 ? OpenAudio(fmt->streams[ai]) : nullptr;
 		{
 			std::lock_guard<std::mutex> lock(statsMutex_);
@@ -712,7 +718,7 @@ private:
 					AVStream *st = fmt->streams[pkt->stream_index];
 					if (!vdec && st->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && st->codecpar->codec_id != AV_CODEC_ID_NONE) {
 						vi = pkt->stream_index;
-						vdec = OpenVideo(st, c.hwDecode);
+						vdec = OpenVideo(st, c.decodeOn != myobs::hw::kCpu, c.decodeOn);
 						std::lock_guard<std::mutex> lock(statsMutex_);
 						if (vdec)
 							stats_.video = std::string(avcodec_get_name(vdec->codec_id));
@@ -740,7 +746,7 @@ private:
 						blog(kLogWarning, "[MyOBS net] '%s': hardware decoding failed, CPU decoding",
 						     obs_source_get_name(source_));
 						avcodec_free_context(&vdec);
-						vdec = OpenVideo(fmt->streams[vi], false);
+						vdec = OpenVideo(fmt->streams[vi], false, myobs::hw::kCpu);
 						if (vdec)
 							avcodec_send_packet(vdec, pkt);
 					}
@@ -817,7 +823,7 @@ private:
 		return fmts[0];
 	}
 
-	AVCodecContext *OpenVideo(AVStream *st, bool hw)
+	AVCodecContext *OpenVideo(AVStream *st, bool hw, int decodeOn)
 	{
 		const AVCodec *codec = avcodec_find_decoder(st->codecpar->codec_id);
 		if (!codec)
@@ -839,7 +845,10 @@ private:
 					supported = true;
 			}
 			AVBufferRef *dev = nullptr;
-			if (supported && av_hwdevice_ctx_create(&dev, AV_HWDEVICE_TYPE_D3D11VA, nullptr, nullptr, 0) == 0) {
+			/* on the chosen graphics card (its DXGI number; auto = the card that draws the program) */
+			const std::string device = myobs::hw::DeviceString(decodeOn);
+			if (supported &&
+			    av_hwdevice_ctx_create(&dev, AV_HWDEVICE_TYPE_D3D11VA, device.empty() ? nullptr : device.c_str(), nullptr, 0) == 0) {
 				ctx->hw_device_ctx = dev;
 				ctx->get_format = &NetInput::PickHw;
 				hwActive_ = true;
@@ -847,6 +856,7 @@ private:
 		}
 #else
 		(void)hw;
+		(void)decodeOn;
 #endif
 		if (!hwActive_) {
 			ctx->thread_count = 4;
@@ -855,12 +865,13 @@ private:
 		if (avcodec_open2(ctx, codec, nullptr) < 0) {
 			avcodec_free_context(&ctx);
 			if (hwActive_)
-				return OpenVideo(st, false);
+				return OpenVideo(st, false, myobs::hw::kCpu);
 			return nullptr;
 		}
 		{
 			std::lock_guard<std::mutex> lock(statsMutex_);
 			stats_.hw = hwActive_;
+			stats_.gpu = hwActive_ ? myobs::hw::AdapterName(myobs::hw::Resolve(decodeOn)) : std::string();
 		}
 		return ctx;
 	}
@@ -1131,15 +1142,16 @@ obs_properties_t *Properties(void *)
 	obs_property_list_add_int(kl, "AES-128", 16);
 	obs_property_list_add_int(kl, "AES-192", 24);
 	obs_property_list_add_int(kl, "AES-256", 32);
-	obs_properties_add_text(props, "streamid", QT_TRANSLATE_NOOP("Plugins", "Stream ID (streamid)"), OBS_TEXT_DEFAULT);
+	obs_property_t *sid = obs_properties_add_text(props, "streamid", QT_TRANSLATE_NOOP("Plugins", "Stream ID"), OBS_TEXT_DEFAULT);
+	obs_property_set_long_description(sid, QT_TRANSLATE_NOOP("Plugins", "SRT streamid: a name a server sorts streams by; usually empty. The sender must have the same."));
 	obs_properties_add_text(props, "srt_info",
 				QT_TRANSLATE_NOOP("Plugins", "Listener: give the sender (Larix, vMix, OBS, an encoder) the address srt://<this computer's IP>:<port>. Caller: MyOBS connects to srt://<server>:<port>. The input reconnects by itself."),
 				OBS_TEXT_INFO);
 	obs_properties_add_text(props, "url", QT_TRANSLATE_NOOP("Plugins", "Address"), OBS_TEXT_DEFAULT);
 	obs_properties_add_text(props, "url_info",
-				QT_TRANSLATE_NOOP("Plugins", "Examples: rtmp://server/app/key, rtsp://camera:554/stream, https://…/index.m3u8, udp://@:5000, srt://host:port?latency=200000. The input reconnects by itself."),
+				QT_TRANSLATE_NOOP("Plugins", "Examples: rtmp://server/app/key, rtsp://camera:554/stream, https://…/index.m3u8, udp://@:5000, srt://host:port?mode=caller&latency=200. The input reconnects by itself."),
 				OBS_TEXT_INFO);
-	obs_properties_add_bool(props, "hw_decode", QT_TRANSLATE_NOOP("Plugins", "Decode on the graphics card (D3D11VA)"));
+	myobs::hw::AddProperty(props);
 	return props;
 }
 
@@ -1166,6 +1178,7 @@ bool obs_module_load(void)
 		obs_data_set_default_int(s, "latency", 200);
 		obs_data_set_default_int(s, "pbkeylen", 0);
 		obs_data_set_default_bool(s, "hw_decode", true);
+		obs_data_set_default_int(s, myobs::hw::kSetting, myobs::hw::kAuto);
 	};
 	info.get_properties = Properties;
 	info.icon_type = OBS_ICON_TYPE_MEDIA;

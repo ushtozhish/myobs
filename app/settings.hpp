@@ -22,6 +22,7 @@
 #include "recorder.hpp"
 #include "streams.hpp"
 #include "outputs_ui.hpp"
+#include "hwadapter.hpp"
 #include "devices.hpp"
 #ifdef _WIN32
 #include "gpu.hpp"
@@ -298,10 +299,6 @@ public:
 		tabs_->addTab(Page(HotkeysPage(), this), TR("Settings", "Hotkeys"));
 		tabs_->addTab(Page(MidiPage(), this), "MIDI");
 		outputsPage_ = new outputsui::OutputsPage(this);
-		outputsPage_->addSrt = [this]() { /* a new SRT card in «Стрим», shown there */
-			streamPage_->AddSrt();
-			tabs_->setCurrentIndex(TabStream);
-		};
 		outputsTab_ = tabs_->addTab(Page(outputsPage_, this), TR("Settings", "NDI / SRT outputs"));
 		control_ = new control::ControlPage(this);
 		controlTab_ = tabs_->addTab(Page(control_, this), "OSC");
@@ -452,6 +449,17 @@ private:
 		gpu_->setCurrentIndex(std::max(0, gpu_->findData(savedGpu)));
 		connect(gpu_, &QComboBox::currentIndexChanged, this, [this]() { UpdateRestartNote(); });
 		f->addRow(TR("Settings", "Render GPU"), gpu_);
+		{ /* which card draws now (libobs' adapter) and every card of the computer */
+			const int now = myobs::hw::RenderAdapter();
+			QStringList cards;
+			for (const myobs::hw::Adapter &a : myobs::hw::Adapters())
+				cards << QString::fromStdString(a.name) + (a.index == now ? TR("Settings", " — draws the program now") : QString());
+			auto *drawing = Note(TR("Settings", "Graphics cards: %1. Which card decodes video: in the properties of SRT / URL inputs, clips and calls («Decode video on»).")
+						     .arg(cards.isEmpty() ? QString::fromStdString(myobs::hw::AdapterName(now)) : cards.join("; ")),
+					     w);
+			drawing->setObjectName("renderGpuNow");
+			f->addRow(drawing);
+		}
 		f->addRow(Note(TR("Settings", "Rendering always runs on a discrete GPU; the integrated one is not in the list."), w));
 		f->addRow(Note(TR("Settings", "The project format and the GPU apply after the program restarts: the engine does not change the format while recording, calls, NDI or screen outputs run."),
 			       w));

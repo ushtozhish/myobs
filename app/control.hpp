@@ -15,6 +15,7 @@
 
 #include "commands.hpp"
 #include "osc.hpp"
+#include "osc_ui.hpp"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -25,6 +26,8 @@
 #include <QPlainTextEdit>
 #include <QTableWidget>
 #include <QFormLayout>
+#include <QComboBox>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -54,6 +57,7 @@ inline std::vector<myobs::OscTarget> LoadOscTargets()
 		t.name = o["name"].toString().trimmed().toStdString();
 		t.host = o["host"].toString().trimmed().toStdString();
 		t.port = (uint16_t)std::clamp(o["port"].toInt(7000), 1, 65535);
+		t.kind = o["kind"].toString().toStdString();
 		if (!t.name.empty() || !t.host.empty())
 			out.push_back(t);
 	}
@@ -63,7 +67,10 @@ inline void SaveOscTargets(const std::vector<myobs::OscTarget> &targets)
 {
 	QJsonArray arr;
 	for (const myobs::OscTarget &t : targets)
-		arr.append(QJsonObject{{"name", QString::fromStdString(t.name)}, {"host", QString::fromStdString(t.host)}, {"port", (int)t.port}});
+		arr.append(QJsonObject{{"name", QString::fromStdString(t.name)},
+				       {"host", QString::fromStdString(t.host)},
+				       {"port", (int)t.port},
+				       {"kind", QString::fromStdString(t.kind)}});
 	QSettings().setValue("control/oscTargets", QJsonDocument(arr).toJson(QJsonDocument::Compact));
 	myobs::SetOscTargets(targets);
 }
@@ -247,47 +254,65 @@ public:
 		f->addRow(Note(TR("Control", "Sent: /myobs/tally/program n, /myobs/tally/preview n (input number, 0 — none), /myobs/record/state 1|0 — on every change and once a second.")));
 		v->addLayout(f);
 
-		/* OSC out: targets for «osc/send» (show control) */
-		v->addWidget(new QLabel(QString("<b>%1</b>").arg(TR("Control", "OSC targets (show control: Resolume, QLab, lighting desks, Companion)")), this));
-		v->addWidget(Note(TR("Control", "The command «osc/send <target> <address> [arguments]» sends to them — from hot keys, MIDI, triggers, buttons. Example: when an input goes on air → osc/send Resolume /composition/columns/3/connect 1.")));
-		targets_ = new QTableWidget(0, 3, this);
+		/* OSC out: devices for «Send OSC» (show control) */
+		v->addWidget(new QLabel(QString("<b>%1</b>").arg(TR("Control", "Devices to send OSC to (Resolume, QLab, Companion, a lighting desk)")), this));
+		v->addWidget(Note(TR("Control", "A device = a name, the computer it runs on (IP; 127.0.0.1 — this computer) and its OSC port. Triggers, hot keys and MIDI send to it with «Send OSC»: command (OSC address) and value.")));
+		targets_ = new QTableWidget(0, 4, this);
 		targets_->setObjectName("oscTargets");
-		targets_->setHorizontalHeaderLabels({TR("Control", "Name"), TR("Control", "Host / IP"), TR("Control", "UDP port")});
+		targets_->setHorizontalHeaderLabels({TR("Control", "Name"), TR("Control", "Computer (IP)"), TR("Control", "Port"), TR("Control", "Program")});
 		targets_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
 		targets_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
 		targets_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+		targets_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
 		targets_->verticalHeader()->setVisible(false);
 		targets_->setMinimumHeight(130);
 		for (const myobs::OscTarget &t : LoadOscTargets())
-			AddTargetRow(QString::fromStdString(t.name), QString::fromStdString(t.host), t.port);
+			AddTargetRow(QString::fromStdString(t.name), QString::fromStdString(t.host), t.port, QString::fromStdString(t.kind));
 		v->addWidget(targets_);
 		auto *trow = new QHBoxLayout();
-		auto *add = new QPushButton(TR("Control", "+ Target"), this);
-		auto *del = new QPushButton(TR("Control", "Delete"), this);
-		auto *test = new QPushButton(TR("Control", "Test"), this);
-		test->setToolTip(TR("Control", "Sends /myobs/test 1 to the selected target"));
-		for (QPushButton *b : {add, del, test}) {
+		auto *flow = new QWidget(this);
+		auto *fl = new QGridLayout(flow);
+		fl->setContentsMargins(0, 0, 0, 0);
+		int col = 0;
+		for (const myobs::OscDevicePreset &p : myobs::OscDevicePresets()) {
+			auto *b = new QPushButton(QString("+ %1").arg(QString::fromUtf8(p.name)), flow);
 			b->setAutoDefault(false);
-			trow->addWidget(b);
+			b->setToolTip(oscui::PresetExamples(p));
+			const std::string id = p.id;
+			connect(b, &QPushButton::clicked, this, [this, id]() {
+				const myobs::OscDevicePreset *p = myobs::FindOscDevicePreset(id);
+				if (p)
+					AddTargetRow(UniqueTargetName(QString::fromUtf8(p->name)), "127.0.0.1", p->port, QString::fromUtf8(p->id));
+				Saved();
+			});
+			fl->addWidget(b, col / 3, col % 3);
+			col++;
 		}
+		auto *add = new QPushButton(TR("Control", "+ Other"), flow);
+		add->setAutoDefault(false);
+		fl->addWidget(add, col / 3, col % 3);
+		col++;
+		auto *del = new QPushButton(TR("Control", "Delete"), flow);
+		del->setAutoDefault(false);
+		fl->addWidget(del, col / 3, col % 3);
+		trow->addWidget(flow);
 		trow->addStretch(1);
 		v->addLayout(trow);
-		testResult_ = Note("");
-		v->addWidget(testResult_);
-		connect(add, &QPushButton::clicked, this, [this]() { AddTargetRow("Resolume", "127.0.0.1", 7000); });
+		connect(add, &QPushButton::clicked, this, [this]() {
+			AddTargetRow(UniqueTargetName(TR("Control", "Device")), "127.0.0.1", 9000, QString());
+			Saved();
+		});
 		connect(del, &QPushButton::clicked, this, [this]() {
 			if (targets_->currentRow() >= 0)
 				targets_->removeRow(targets_->currentRow());
+			Saved();
 		});
-		connect(test, &QPushButton::clicked, this, [this]() {
-			const int r = std::max(0, targets_->currentRow());
-			const std::vector<myobs::OscTarget> t = Targets();
-			if (r >= (int)t.size())
-				return;
-			const bool ok = myobs::OscServer::Send(t[r].host, t[r].port, {"/myobs/test", {myobs::CommandArg(1)}});
-			testResult_->setText(ok ? TR("Control", "Sent /myobs/test 1 to %1:%2").arg(QString::fromStdString(t[r].host)).arg(t[r].port)
-					       : TR("Control", "Could not send to %1:%2 (check the host)").arg(QString::fromStdString(t[r].host)).arg(t[r].port));
-		});
+		connect(targets_, &QTableWidget::itemChanged, this, [this]() { Saved(); });
+
+		/* try a message: the same form as the trigger action, with «Send now» and the monitor */
+		v->addWidget(new QLabel(QString("<b>%1</b>").arg(TR("Control", "Try: send an OSC command now")), this));
+		sendForm_ = new oscui::SendForm(this, false);
+		v->addWidget(sendForm_);
 
 		/* monitor of OSC sent and received */
 		v->addWidget(new QLabel(QString("<b>%1</b>").arg(TR("Control", "OSC monitor (sent → and received ←)")), this));
@@ -353,6 +378,9 @@ public:
 		UpdateStatus();
 	}
 
+	/* closed: the devices as saved (an edit not applied is dropped) */
+	~ControlPage() override { myobs::SetOscTargets(LoadOscTargets()); }
+
 	void Save()
 	{
 		OscSettings o;
@@ -371,16 +399,47 @@ public:
 	}
 
 private:
-	void AddTargetRow(const QString &name, const QString &host, int port)
+	void AddTargetRow(const QString &name, const QString &host, int port, const QString &kind)
 	{
+		targets_->blockSignals(true);
 		const int r = targets_->rowCount();
 		targets_->insertRow(r);
 		targets_->setItem(r, 0, new QTableWidgetItem(name));
-		targets_->setItem(r, 1, new QTableWidgetItem(host));
+		auto *h = new QTableWidgetItem(host);
+		h->setToolTip(TR("Control", "127.0.0.1 — this same computer; another computer: its IP, for example 192.168.1.20"));
+		targets_->setItem(r, 1, h);
 		auto *p = new QSpinBox(targets_);
 		p->setRange(1, 65535);
 		p->setValue(port);
+		connect(p, &QSpinBox::valueChanged, this, [this]() { Saved(); });
 		targets_->setCellWidget(r, 2, p);
+		auto *k = new QComboBox(targets_);
+		k->addItem(TR("Control", "other"), QString());
+		for (const myobs::OscDevicePreset &pr : myobs::OscDevicePresets())
+			k->addItem(QString::fromUtf8(pr.name), QString::fromUtf8(pr.id));
+		k->setCurrentIndex(std::max(0, k->findData(kind)));
+		connect(k, &QComboBox::currentIndexChanged, this, [this]() { Saved(); });
+		targets_->setCellWidget(r, 3, k);
+		targets_->blockSignals(false);
+	}
+
+	QString UniqueTargetName(const QString &base) const
+	{
+		QStringList names;
+		for (const myobs::OscTarget &t : Targets())
+			names << QString::fromStdString(t.name);
+		QString n = base;
+		for (int i = 2; names.contains(n); i++)
+			n = QString("%1 %2").arg(base).arg(i);
+		return n;
+	}
+
+	/* a device added, changed or deleted: the «Send OSC» forms offer it at once (saved with «Apply» / OK) */
+	void Saved()
+	{
+		myobs::SetOscTargets(Targets());
+		if (sendForm_)
+			sendForm_->FillDevices();
 	}
 
 	std::vector<myobs::OscTarget> Targets() const
@@ -392,6 +451,8 @@ private:
 			t.host = targets_->item(r, 1) ? targets_->item(r, 1)->text().trimmed().toStdString() : std::string();
 			auto *p = qobject_cast<QSpinBox *>(targets_->cellWidget(r, 2));
 			t.port = (uint16_t)(p ? p->value() : 7000);
+			auto *k = qobject_cast<QComboBox *>(targets_->cellWidget(r, 3));
+			t.kind = k ? k->currentData().toString().toStdString() : std::string();
 			if (!t.name.empty() || !t.host.empty())
 				out.push_back(t);
 		}
@@ -452,7 +513,8 @@ private:
 	QCheckBox *enabled_ = nullptr, *feedback_ = nullptr;
 	QSpinBox *port_ = nullptr, *feedbackPort_ = nullptr;
 	QLineEdit *host_ = nullptr, *tryLine_ = nullptr;
-	QLabel *status_ = nullptr, *tryResult_ = nullptr, *testResult_ = nullptr;
+	QLabel *status_ = nullptr, *tryResult_ = nullptr;
+	oscui::SendForm *sendForm_ = nullptr;
 	QTableWidget *targets_ = nullptr;
 	QPlainTextEdit *monitor_ = nullptr;
 	uint64_t shownLog_ = ~0ull;

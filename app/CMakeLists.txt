@@ -1,6 +1,7 @@
 add_executable(myobs WIN32 main.cpp gpu.hpp display.hpp inputs.hpp thumbs.hpp demo.hpp props.hpp triggers_ui.hpp screens.hpp monitors.hpp overlays_ui.hpp
   appconfig.hpp settings.hpp streams.hpp audiowidgets.hpp mixer.hpp transitions_ui.hpp i18n.hpp theme.hpp titles_ui.hpp zoom_ui.hpp)
 target_link_libraries(myobs PRIVATE myobs-core OBS::libobs Qt6::Widgets Qt6::Network FFmpeg::avformat FFmpeg::avcodec FFmpeg::avutil)
+target_include_directories(myobs PRIVATE ${CMAKE_SOURCE_DIR}/plugins/common) # hwadapter.hpp: «Decode video on»
 # main.cpp includes the whole interface (header-only widgets): too many sections for the default object format
 if(MSVC)
   target_compile_options(myobs PRIVATE /bigobj)
@@ -33,7 +34,7 @@ target_compile_definitions(myobs PRIVATE MYOBS_VERSION="${PROJECT_VERSION}" MYOB
 # Linguist tools), or lupdate with the same options by hand.
 set(MYOBS_TS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/translations/myobs_ru.ts ${CMAKE_CURRENT_SOURCE_DIR}/translations/myobs_kk.ts)
 file(GLOB MYOBS_TR_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/*.hpp ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
-     ${CMAKE_SOURCE_DIR}/core/*.hpp ${CMAKE_SOURCE_DIR}/core/*.cpp ${CMAKE_SOURCE_DIR}/plugins/*/*.cpp)
+     ${CMAKE_SOURCE_DIR}/core/*.hpp ${CMAKE_SOURCE_DIR}/core/*.cpp ${CMAKE_SOURCE_DIR}/plugins/*/*.cpp ${CMAKE_SOURCE_DIR}/plugins/*/*.hpp)
 find_package(Qt6 QUIET COMPONENTS LinguistTools)
 if(TARGET Qt6::lrelease)
   qt_add_translations(myobs TS_FILES ${MYOBS_TS_FILES} SOURCES ${MYOBS_TR_SOURCES} RESOURCE_PREFIX "/i18n"

@@ -7,7 +7,8 @@
  * NV12 / I420 / UYVY / BGRA go out as they are (BT.709, limited range for YUV, as NDI expects),
  * other formats are converted to NV12. Frames are sent asynchronously (NDI compresses on its own
  * threads) from two alternating buffers, at the project frame rate, with a time code of the time of
- * day shared by picture and sound. Receivers' tally (program / preview) and the number of receivers
+ * day shared by picture and sound: both from the engine's own time stamps (one clock, os_gettime_ns), so they
+ * never drift apart; ndiframe::AvSyncMeter measures it for «Аналитика». Receivers' tally (program / preview) and the number of receivers
  * are read through the procedure "get_ndi_stats". */
 
 #ifndef QT_TRANSLATE_NOOP
@@ -39,7 +40,8 @@ public:
 		Update(settings);
 		proc_handler_add(obs_output_get_proc_handler(output),
 				 "void get_ndi_stats(out int connections, out bool program, out bool preview, out int frames, "
-				 "out int audio_frames, out int avg_us, out int max_us, out int width, out int height, out string format)",
+				 "out int audio_frames, out int avg_us, out int max_us, out int width, out int height, out string format, "
+				 "out bool av_measured, out int av_offset_us, out int av_drift_us, out int av_max_drift_us)",
 				 &NdiOutput::ProcStats, this);
 	}
 
@@ -118,6 +120,7 @@ public:
 			}
 			frames_ = 0;
 			audioFrames_ = 0;
+			sync_.Reset();
 			costSumNs_ = 0;
 			costMaxNs_ = 0;
 			costCount_ = 0;
@@ -151,6 +154,7 @@ public:
 		f.picture_aspect_ratio = 0.0f; /* square pixels */
 		f.frame_format_type = NDIlib_frame_format_type_progressive;
 		f.timecode = myobs::ndiframe::Timecode(frame->timestamp, tcOffset_);
+		sync_.Video(f.timecode, fpsNum_ ? (int64_t)10'000'000 * fpsDen_ / fpsNum_ : 0);
 		std::vector<uint8_t> &buf = buffers_[next_];
 		switch (format_) {
 		case VIDEO_FORMAT_NV12:
@@ -198,7 +202,8 @@ public:
 		a.sample_rate = 48000;
 		a.no_channels = 2;
 		a.no_samples = (int)frames->frames;
-		a.timecode = myobs::ndiframe::Timecode(frames->timestamp, tcOffset_);
+		a.timecode = myobs::ndiframe::Timecode(frames->timestamp, tcOffset_); /* the same clock as the picture */
+		sync_.Audio(a.timecode, frames->frames, 48000);
 		a.channel_stride_in_bytes = myobs::ndiframe::PackPlanarFloat(frames->data, 2, frames->frames, audioBuf_);
 		a.p_data = audioBuf_.data();
 		g_lib->send_send_audio_v2(send_, &a);
@@ -236,6 +241,10 @@ private:
 		calldata_set_int(cd, "width", self->width_);
 		calldata_set_int(cd, "height", self->height_);
 		calldata_set_string(cd, "format", get_video_format_name(self->format_));
+		calldata_set_bool(cd, "av_measured", self->audio_ && self->sync_.Measured());
+		calldata_set_int(cd, "av_offset_us", (long long)(self->sync_.OffsetMs() * 1000.0));
+		calldata_set_int(cd, "av_drift_us", (long long)(self->sync_.DriftMs() * 1000.0));
+		calldata_set_int(cd, "av_max_drift_us", (long long)(self->sync_.MaxDriftMs() * 1000.0));
 		/* the cost is over the last reading */
 		self->costSumNs_ = 0;
 		self->costCount_ = 0;
@@ -254,6 +263,7 @@ private:
 	std::vector<uint8_t> buffers_[2];
 	int next_ = 0;
 	std::vector<float> audioBuf_;
+	myobs::ndiframe::AvSyncMeter sync_; /* «Аналитика»: sound against picture by their time codes */
 	uint64_t frames_ = 0, audioFrames_ = 0, costSumNs_ = 0, costMaxNs_ = 0, costCount_ = 0;
 };
 

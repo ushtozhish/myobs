@@ -119,12 +119,13 @@ Overlays: 4 overlay channels (like vMix): content, transition, show/hide; input 
 Outputs
 - Recorder: program + separate inputs; settings window (codec NVENC/AMF/QSV/x264, CBR/VBR/CQP, bitrate, keyframe,
   container MKV/MP4/MOV, tracks). Crash-safe (MKV).
-- Streaming: one encoder to many platforms (RTMP/RTMPS/SRT), each reconnects separately; platforms YouTube,
+- Streaming: one encoder to many platforms (RTMP/RTMPS), each reconnects separately; platforms YouTube,
   Telegram (RTMP key), Instagram, TikTok, custom. Status per platform (bitrate, dropped, reconnecting) in the UI.
+  SRT outputs are in «NDI / SRT выходы» (see «Outputs» below).
 - Multiview output (program, preview, inputs) for a screen.
 
 Control: command bus — every action is a named command; buttons, hotkeys (settings tab), OSC (UDP, configurable port)
-and triggers call the same commands.
+and triggers call the same commands. OSC out to show control: «Отправить OSC» (see «OSC out» below).
 
 Project: Файл → Новый / Открыть / Сохранить / Сохранить как (JSON project file with inputs, tabs, routing, triggers,
 screens, overlays, outputs). Autosave and restore of the last project on start.
@@ -202,6 +203,42 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
 - Help text once, short, translated (RU/EN/KK). Strict style: no rounded corners, no gradients, buttons never cut.
 - CI demo (100 / 125 / 150 %) opens the main dialogs (a new call, properties of every input type, audio settings,
   a title, settings), checks every control is in sight («demo check») and saves dpi<scale>_dlg_*.png.
+
+## Labels (rule for EVERY label of the program)
+- A label never cuts its text: it wraps by words and its row grows to the height of the text, at any scale.
+  QFormLayout gives a wrapped QLabel only the field's height («Картинка в / кадре» was cut): row labels are
+  `WrapLabel` (app/props.hpp `RowLabel`: natural width up to ~24 characters, then wraps; sizeHint = the
+  height for its width). The label column stays reasonable (no 300 px column for one long label).
+- CI demo checks it in every dialog it opens: `CutLabels(window)` (props.hpp) — every visible word-wrapped
+  label's height >= heightForWidth(width) at 100 / 125 / 150 %.
+- Words for the operator, abbreviations only in the tool tip: «Декодировать видео на: Авто / процессоре /
+  NVIDIA …» (tip: D3D11VA), «Stream ID» (tip: streamid). Every field that takes an address shows a grey
+  placeholder and a line «Пример: …» with the whole value, every sign included.
+
+## Decode on a graphics card (plugins/common/hwadapter.hpp)
+- Setting `decode_on` of SRT / URL inputs (myobs-net), clips (myobs-clip) and calls (obs-vdoninja): -1 Auto =
+  the card that draws (obs_video_info.adapter), -2 the processor, N = DXGI adapter number (= FFmpeg's D3D11VA
+  device string). Older `hw_decode = false` = the processor. Every hardware frame goes to system memory
+  (av_hwframe_transfer_data), so another card than the drawing one is correct (one line warns of the copy).
+  The properties window adds the drawing card's name to «Авто». Analytics: every GPU apart (3D, encoder,
+  decoder; app/sysload.hpp). Test: myobs-tests «HwAdapters».
+
+## OSC out («Отправить OSC», app/osc_ui.hpp SendForm, core/osc.hpp)
+- Fields: Устройство (saved, Settings → OSC «Устройства»; or by hand), Компьютер (IP) (127.0.0.1 default),
+  Порт, Команда (OSC-адрес), Значение (none / int / float / text / on-off). The line stays
+  `osc/send <device | IP:port> <address> [i:1|f:0.5|s:text|true|false]`. Presets `OscDevicePresets()`
+  (Resolume 7000, QLab 53000, Companion 12321, ETC Eos 8000 suggested) with examples checked against the makers'
+  documentation; add a device only with a documented port and address syntax. «Отправить сейчас» + monitor.
+
+## Outputs (app/outputs_ui.hpp «NDI / SRT выходы»)
+- NDI and SRT outputs share one tab; each chooses its picture (program, preview, clean, multiview, screen,
+  input) and sound bus. SRT outputs: `SrtControl` (own myobs::Streamer, own `myobs::FeedView` + encoder for a
+  picture other than Program; `StreamTarget::hold` keeps the view until the encoder is released). QSettings
+  «outputs/srt», passphrases «outputs/srtKeys/<id>». SRT is not offered in «Стрим»; old SRT platforms are moved
+  once (`LoadSrt`). Latency in an srt:// address: < 10000 = ms, else µs (FFmpeg / OBS).
+- NDI picture and sound time codes come from the engine's own time stamps (one clock); `ndiframe::AvSyncMeter`
+  feeds «Аналитика». Never NDIlib_send_timecode_synthesize for one stream and a sample count for the other.
+  Test: myobs-tests «NDI sound and picture» (10 min simulated, < 1 frame, no build-up).
 
 ## Engineering rules
 - Repo /home/claude/myobs, remote GitHub ushtozhish/myobs, branch main. Several agents work in parallel:

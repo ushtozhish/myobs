@@ -67,6 +67,8 @@ extern "C" {
 #include <thread>
 #include <vector>
 
+#include "hwadapter.hpp"
+
 OBS_DECLARE_MODULE()
 
 namespace {
@@ -707,12 +709,15 @@ public:
 		const int mode = (int)obs_data_get_int(settings, "play_mode");
 		const int64_t in = obs_data_get_int(settings, "in_frame");
 		const int64_t out = obs_data_get_int(settings, "out_frame");
+		const int decodeOn = myobs::hw::Choice(settings);
 		{
 			std::lock_guard<std::mutex> lock(play_);
 			offair_ = offair;
 		}
 		SetRange(in, out, mode, loop);
-		if (path != path_) {
+		const bool decoderChanged = decodeOn != decodeOn_;
+		decodeOn_ = decodeOn;
+		if (path != path_ || (decoderChanged && !path_.empty() && thread_.joinable())) {
 			Close();
 			path_ = path;
 			{
@@ -1482,8 +1487,10 @@ private:
 			return false;
 
 		hw_ = false;
-		if (st->codecpar->codec_id == AV_CODEC_ID_H264 || st->codecpar->codec_id == AV_CODEC_ID_HEVC) {
-			if (av_hwdevice_ctx_create(&hwDevice_, AV_HWDEVICE_TYPE_D3D11VA, nullptr, nullptr, 0) == 0) {
+		if ((st->codecpar->codec_id == AV_CODEC_ID_H264 || st->codecpar->codec_id == AV_CODEC_ID_HEVC) && decodeOn_ != myobs::hw::kCpu) {
+			/* on the chosen graphics card (auto: the one that draws the program) */
+			const std::string device = myobs::hw::DeviceString(decodeOn_);
+			if (av_hwdevice_ctx_create(&hwDevice_, AV_HWDEVICE_TYPE_D3D11VA, device.empty() ? nullptr : device.c_str(), nullptr, 0) == 0) {
 				ctx_->hw_device_ctx = av_buffer_ref(hwDevice_);
 				ctx_->get_format = PickHwFormat;
 				hw_ = true;
@@ -1911,6 +1918,7 @@ private:
 	SwsContext *sws_ = nullptr;
 	int stream_ = -1;
 	bool hw_ = false;
+	int decodeOn_ = myobs::hw::kAuto; /* hwadapter.hpp: the card that decodes */
 	bool eof_ = false;
 	bool draining_ = false;
 	AVRational rate_ = {0, 1};
@@ -1945,6 +1953,7 @@ void Defaults(obs_data_t *settings)
 	obs_data_set_default_int(settings, "play_mode", kForward);
 	obs_data_set_default_int(settings, "in_frame", 0);
 	obs_data_set_default_int(settings, "out_frame", -1);
+	obs_data_set_default_int(settings, myobs::hw::kSetting, myobs::hw::kAuto);
 }
 
 obs_properties_t *Properties(void *)
@@ -1963,6 +1972,7 @@ obs_properties_t *Properties(void *)
 	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "Reverse"), kReverse);
 	obs_properties_add_int(props, "in_frame", QT_TRANSLATE_NOOP("Plugins", "In point (frame)"), 0, 100000000, 1);
 	obs_properties_add_int(props, "out_frame", QT_TRANSLATE_NOOP("Plugins", "Out point (frame, -1 = end)"), -1, 100000000, 1);
+	myobs::hw::AddProperty(props);
 	return props;
 }
 

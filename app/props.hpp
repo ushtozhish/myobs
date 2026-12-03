@@ -8,7 +8,16 @@
 
 #include <obs.hpp>
 
+#include "hwadapter.hpp"
+#include "osc.hpp" /* LocalIPv4: this computer's address for the sender */
+
+#include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
+#include <QEvent>
+#include <QFontMetrics>
+#include <QGuiApplication>
+#include <QSettings>
 #include <functional>
 #include <QComboBox>
 #include <QDialog>
@@ -40,14 +49,73 @@ inline QComboBox *FitCombo(QWidget *parent, obs_data_t *settings)
 	return fit;
 }
 
-/* a label of a settings row: wraps (never widens the window past the screen) */
+/* «Decode video on» for windows of their own (the clip's): Auto (the card that draws), the processor, every card */
+inline QComboBox *DecodeOnCombo(QWidget *parent, obs_data_t *settings)
+{
+	auto *c = new QComboBox(parent);
+	c->setObjectName("decodeOn");
+	const std::string drawing = myobs::hw::AdapterName(myobs::hw::RenderAdapter());
+	c->addItem(TR("Plugins", "Auto — the graphics card that draws the program") + (drawing.empty() ? QString() : " (" + QString::fromStdString(drawing) + ")"),
+		   myobs::hw::kAuto);
+	c->addItem(TR("Plugins", "Processor (CPU)"), myobs::hw::kCpu);
+	for (const myobs::hw::Adapter &a : myobs::hw::Adapters())
+		c->addItem(QString::fromStdString(a.name), a.index);
+	c->setCurrentIndex(std::max(0, c->findData(myobs::hw::Choice(settings))));
+	c->setToolTip(TR("Plugins", "Hardware decoding (D3D11VA) on the chosen graphics card: less load on the processor. Another card than the one that draws the program copies every frame through memory."));
+	return c;
+}
+
+/* A label that wraps at a fixed width and asks for the height of all its lines (QFormLayout gave a
+ * wrapped label only the field's height: «Картинка в / кадре», «Stream ID / (streamid)» were cut).
+ * DEV_BRIEF «Labels»: a label never cuts its text - it wraps and its row grows. */
+class WrapLabel : public QLabel {
+public:
+	WrapLabel(const QString &text, int width, QWidget *parent) : QLabel(text, parent)
+	{
+		setWordWrap(true);
+		setFixedWidth(std::max(16, width));
+		setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+		setAlignment(Qt::AlignLeft | Qt::AlignTop);
+	}
+	QSize sizeHint() const override { return {width(), heightForWidth(width())}; }
+	QSize minimumSizeHint() const override { return sizeHint(); }
+
+protected:
+	void changeEvent(QEvent *e) override
+	{
+		QLabel::changeEvent(e);
+		if (e->type() == QEvent::FontChange || e->type() == QEvent::StyleChange)
+			updateGeometry(); /* another scale: the height is asked again */
+	}
+};
+
+/* a label of a settings row: its natural width up to ~24 characters, longer texts wrap onto more lines
+ * (never widens the window past the screen, never cut) */
 inline QLabel *RowLabel(const QString &text, QWidget *parent)
 {
-	auto *l = new QLabel(text, parent);
-	l->setWordWrap(true);
-	l->setMaximumWidth(280);
-	l->setMinimumWidth(std::min(160, l->sizeHint().width()));
-	return l;
+	QFontMetrics fm(parent ? parent->font() : QApplication::font());
+	int natural = 0;
+	for (const QString &line : text.split('\n'))
+		natural = std::max(natural, fm.horizontalAdvance(line));
+	const int cap = fm.averageCharWidth() * 24;
+	return new WrapLabel(text, std::min(natural + 4, cap), parent);
+}
+
+/* every wrapped label of a window shows all of its text (demo check at 100 / 125 / 150 %): its height is at
+ * least what its text needs at its width */
+inline QStringList CutLabels(QWidget *top)
+{
+	QStringList out;
+	for (QLabel *l : top->findChildren<QLabel *>()) {
+		if (!l->isVisibleTo(top) || l->text().isEmpty() || l->width() <= 0)
+			continue;
+		if (l->wordWrap()) {
+			const int need = l->heightForWidth(l->width());
+			if (need > l->height() + 1)
+				out << QString("«%1» %2×%3 needs %4 px").arg(l->text().left(40)).arg(l->width()).arg(l->height()).arg(need);
+		}
+	}
+	return out;
 }
 
 class PropertiesDialog : public QDialog {
@@ -200,6 +268,8 @@ private:
 		obs_source_update(source_, original_);
 		if (onChanged_)
 			onChanged_();
+		if (auto *a = host_->findChild<QLabel *>("senderAddress")) /* port, latency, passphrase typed: the address follows */
+			a->setText(SenderAddress(true));
 		if (obs_property_modified(p, original_))
 			QTimer::singleShot(0, this, [this]() { Build(); });
 	}
@@ -314,7 +384,13 @@ private:
 			const size_t n = obs_property_list_item_count(p);
 			int current = -1;
 			for (size_t i = 0; i < n; i++) {
-				const QString text = i18n::TrCore(QString::fromUtf8(obs_property_list_item_name(p, i)), "Plugins");
+				QString text = i18n::TrCore(QString::fromUtf8(obs_property_list_item_name(p, i)), "Plugins");
+				if (fmt == OBS_COMBO_FORMAT_INT && QString::fromUtf8(name) == myobs::hw::kSetting &&
+				    obs_property_list_item_int(p, i) == myobs::hw::kAuto) { /* «Auto (NVIDIA …)»: which card that is */
+					const std::string card = myobs::hw::AdapterName(myobs::hw::RenderAdapter());
+					if (!card.empty())
+						text += " (" + QString::fromStdString(card) + ")";
+				}
 				if (fmt == OBS_COMBO_FORMAT_INT) {
 					const long long v = obs_property_list_item_int(p, i);
 					c->addItem(text, QVariant::fromValue(v));
@@ -381,6 +457,124 @@ private:
 		if (!tip.isEmpty())
 			w->setToolTip(tip);
 		form->addRow(RowLabel(label, host_), w);
+		AddHints(form, QString::fromUtf8(name), w);
+	}
+
+	/* a grey line under a field: «Пример: …» */
+	QLabel *Example(const QString &text)
+	{
+		auto *l = new QLabel(text, host_);
+		l->setObjectName("fieldExample");
+		l->setWordWrap(true);
+		l->setTextInteractionFlags(Qt::TextSelectableByMouse);
+		l->setStyleSheet("color: #8a8f97;");
+		return l;
+	}
+
+	QString Str(const char *key) const { return QString::fromUtf8(obs_data_get_string(original_, key)); }
+
+	/* the address the other side types in (SRT input): listener - the sender calls this computer; caller - the
+	 * sender waits. shown: the passphrase hidden */
+	QString SenderAddress(bool shown) const
+	{
+		const bool listener = Str("mode") != "caller";
+		const int port = (int)obs_data_get_int(original_, "port");
+		const int latency = (int)obs_data_get_int(original_, "latency");
+		QString url;
+		if (listener) {
+			QString ip = Str("host").trimmed();
+			if (ip.isEmpty()) {
+				const std::vector<std::string> ips = myobs::LocalIPv4();
+				ip = ips.empty() ? QString("127.0.0.1") : QString::fromStdString(ips.front());
+			}
+			url = QString("srt://%1:%2?mode=caller&latency=%3").arg(ip).arg(port).arg(latency);
+		} else {
+			url = QString("srt://:%1?mode=listener&latency=%2").arg(port).arg(latency);
+		}
+		const QString pass = Str("passphrase");
+		if (!pass.isEmpty())
+			url += "&passphrase=" + (shown ? QString(pass.size(), QChar(0x2022)) : pass);
+		if (!Str("streamid").isEmpty())
+			url += "&streamid=" + Str("streamid");
+		return url;
+	}
+
+	/* hints of fields: grey examples (placeholder and «Пример:» with the whole address), «decode on» */
+	void AddHints(QFormLayout *form, const QString &name, QWidget *w)
+	{
+		if (name == myobs::hw::kSetting) {
+			auto *c = qobject_cast<QComboBox *>(w);
+			QLabel *note = Example(TR("Properties", "Another graphics card than the one that draws the program: every frame is copied through memory (a little more load)."));
+			note->setObjectName("decodeCrossNote");
+			form->addRow("", note);
+			auto update = [c, note]() {
+				note->setVisible(c && myobs::hw::CrossesCards(c->currentData().toInt()));
+			};
+			update();
+			if (c)
+				connect(c, &QComboBox::currentIndexChanged, note, update);
+			return;
+		}
+		if (QString::fromUtf8(obs_source_get_unversioned_id(source_)) != "myobs_net")
+			return;
+		const bool listener = Str("mode") != "caller";
+		auto *edit = qobject_cast<QLineEdit *>(w);
+		auto example = [&](const QString &placeholder, const QString &text) {
+			if (edit && !placeholder.isEmpty())
+				edit->setPlaceholderText(placeholder);
+			form->addRow("", Example(TR("Properties", "Example: ") + text));
+		};
+		if (name == "host") {
+			if (listener)
+				example(TR("Properties", "empty — all network cards"),
+					TR("Properties", "empty; or 192.168.1.10 — only this network card"));
+			else
+				example("192.168.1.50", TR("Properties", "192.168.1.50 or srt.example.com (without srt:// and the port)"));
+		} else if (name == "port") {
+			example("", TR("Properties", "9000 — the sender uses the same port"));
+		} else if (name == "latency") {
+			example("", TR("Properties", "200 (one building: 80–120, internet: 500–1000); the same on both sides"));
+		} else if (name == "passphrase") {
+			example(TR("Properties", "for example: MyShowSecret2026"),
+				TR("Properties", "MyShowSecret2026 — the sender adds &passphrase=MyShowSecret2026"));
+		} else if (name == "streamid") {
+			example(TR("Properties", "usually empty"), TR("Properties", "live/cam1 — the sender adds &streamid=live/cam1"));
+			/* the whole address for the other side, with every sign, and how to type it there */
+			auto *box = new QWidget(host_);
+			auto *v = new QVBoxLayout(box);
+			v->setContentsMargins(0, 4, 0, 0);
+			auto *title = new QLabel(listener ? TR("Properties", "<b>Address for the sender</b> (it calls this computer):")
+							  : TR("Properties", "<b>The sender waits</b> (listener) — its settings:"),
+						 box);
+			title->setWordWrap(true);
+			v->addWidget(title);
+			auto *addr = new QLabel(SenderAddress(true), box);
+			addr->setObjectName("senderAddress");
+			addr->setWordWrap(true);
+			addr->setTextInteractionFlags(Qt::TextSelectableByMouse);
+			addr->setStyleSheet("font-family: Consolas, monospace;");
+			v->addWidget(addr);
+			auto *copy = new QPushButton(TR("Properties", "Copy the address for the sender"), box);
+			copy->setObjectName("copySenderAddress");
+			copy->setAutoDefault(false);
+			copy->setToolTip(TR("Properties", "With this computer's IP, the port, the latency, the passphrase and the stream id"));
+			auto *row = new QHBoxLayout();
+			row->addWidget(copy);
+			row->addStretch(1);
+			v->addLayout(row);
+			connect(copy, &QPushButton::clicked, this, [this, copy]() {
+				QGuiApplication::clipboard()->setText(SenderAddress(false));
+				copy->setText(TR("Properties", "Copied ✓"));
+				QTimer::singleShot(1500, copy, [copy]() { copy->setText(TR("Properties", "Copy the address for the sender")); });
+			});
+			v->addWidget(Example(listener ? TR("Properties", "vMix: Output → SRT, Type Caller, Hostname = this computer's IP, Port, Latency (ms), Passphrase. Larix: Connections → New, URL srt://IP:9000, Mode Caller. OBS: Settings → Stream → Custom, Server srt://IP:9000?mode=caller&latency=200000 (OBS counts latency in microseconds).")
+						      : TR("Properties", "vMix: Output → SRT, Type Listener, Port. OBS: Server srt://:9000?mode=listener&latency=200000. MyOBS calls the address and port above.")));
+			v->addWidget(Example(TR("Properties", "To this same computer: SRT output of MyOBS (Settings → NDI / SRT outputs) — Caller, address 127.0.0.1, port 9000; this input — Listener, port 9000.")));
+			form->addRow(box);
+		} else if (name == "url") {
+			example("srt://192.168.1.50:9000?mode=caller&latency=200",
+				TR("Properties", "srt://192.168.1.50:9000?mode=caller&latency=200 · srt://:9000?mode=listener · srt://192.168.1.50:9000?mode=caller&latency=200&passphrase=MyShowSecret2026&streamid=live/cam1 · rtmp://server/app/key · rtsp://192.168.1.60:554/stream1"));
+		}
 	}
 
 	obs_source_t *source_;

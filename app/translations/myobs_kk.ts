@@ -55,6 +55,18 @@
 <context>
     <name>Analytics</name>
     <message>
+        <source>; sound against picture %1 ms, drift since the start %2 ms (max %3 ms)</source>
+        <translation>; дыбыс суретке қатысты %1 мс, басынан бергі ауытқу %2 мс (ең көбі %3 мс)</translation>
+    </message>
+    <message>
+        <source>3D %1, video encoder %2, video decoder %3</source>
+        <translation>3D %1, бейне кодері %2, бейне декодері %3</translation>
+    </message>
+    <message>
+        <source> (draws the program)</source>
+        <translation> (бағдарламаны салады)</translation>
+    </message>
+    <message>
         <source>Analytics — MyOBS</source>
         <translation>Аналитика — MyOBS</translation>
     </message>
@@ -784,6 +796,26 @@ Return feed to the guest: %7</source>
 </context>
 <context>
     <name>Commands</name>
+    <message>
+        <source>value</source>
+        <translation>мән</translation>
+    </message>
+    <message>
+        <source>device or IP:port</source>
+        <translation>құрылғы немесе IP:порт</translation>
+    </message>
+    <message>
+        <source>command (OSC address)</source>
+        <translation>команда (OSC мекенжайы)</translation>
+    </message>
+    <message>
+        <source>Send an OSC command to another program (Resolume, QLab, Companion, a lighting desk). Example: Resolume, 127.0.0.1 port 7000, /composition/layers/1/clips/1/connect, value 1.</source>
+        <translation>Басқа бағдарламаға OSC командасын жіберу (Resolume, QLab, Companion, жарық пульті). Мысал: Resolume, 127.0.0.1 порт 7000, /composition/layers/1/clips/1/connect, мәні 1.</translation>
+    </message>
+    <message>
+        <source>&lt;device | IP:port&gt; &lt;command&gt; [value]</source>
+        <translation>&lt;құрылғы | IP:порт&gt; &lt;команда&gt; [мән]</translation>
+    </message>
     <message>
         <source>&lt;M|A|B…&gt; &lt;dB&gt;</source>
         <translation>&lt;M|A|B…&gt; &lt;дБ&gt;</translation>
@@ -1708,6 +1740,42 @@ Return feed to the guest: %7</source>
 <context>
     <name>Control</name>
     <message>
+        <source>other</source>
+        <translation>басқа</translation>
+    </message>
+    <message>
+        <source>Try: send an OSC command now</source>
+        <translation>Тексеру: OSC командасын қазір жіберу</translation>
+    </message>
+    <message>
+        <source>Program</source>
+        <translation>Бағдарлама</translation>
+    </message>
+    <message>
+        <source>Devices to send OSC to (Resolume, QLab, Companion, a lighting desk)</source>
+        <translation>OSC жіберілетін құрылғылар (Resolume, QLab, Companion, жарық пульті)</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>Құрылғы</translation>
+    </message>
+    <message>
+        <source>Computer (IP)</source>
+        <translation>Компьютер (IP)</translation>
+    </message>
+    <message>
+        <source>A device = a name, the computer it runs on (IP; 127.0.0.1 — this computer) and its OSC port. Triggers, hot keys and MIDI send to it with «Send OSC»: command (OSC address) and value.</source>
+        <translation>Құрылғы = атауы, ол жұмыс істейтін компьютер (IP; 127.0.0.1 — осы компьютер) және оның OSC порты. Триггерлер, жылдам пернелер және MIDI оған «OSC жіберу» арқылы команда (OSC мекенжайы) мен мән жібереді.</translation>
+    </message>
+    <message>
+        <source>127.0.0.1 — this same computer; another computer: its IP, for example 192.168.1.20</source>
+        <translation>127.0.0.1 — осы компьютер; басқа компьютер — оның IP мекенжайы, мысалы 192.168.1.20</translation>
+    </message>
+    <message>
+        <source>+ Other</source>
+        <translation>+ Басқа</translation>
+    </message>
+    <message>
         <source>Every action is a command: buttons, hotkeys, triggers and a network controller (OSC) call the same commands. The OSC address of a command: /myobs/ + name, for example /myobs/fade 1500.</source>
         <translation>Әр әрекет — команда: түймелер, жылдам пернелер, триггерлер және желідегі пульт (OSC) бірдей командаларды шақырады. Команданың OSC мекенжайы: /myobs/ + атауы, мысалы /myobs/fade 1500.</translation>
     </message>
@@ -1846,6 +1914,58 @@ Return feed to the guest: %7</source>
 </context>
 <context>
     <name>Core</name>
+    <message>
+        <source>stop everything</source>
+        <translation>бәрін тоқтату</translation>
+    </message>
+    <message>
+        <source>start cue number 1</source>
+        <translation>1-нөмірлі кьюды іске қосу</translation>
+    </message>
+    <message>
+        <source>start column 1</source>
+        <translation>1-бағанды іске қосу</translation>
+    </message>
+    <message>
+        <source>start clip 1 of layer 1</source>
+        <translation>1-қабаттың 1-клипін іске қосу</translation>
+    </message>
+    <message>
+        <source>press the button: page 1, row 0, column 0</source>
+        <translation>батырманы басу: 1-бет, 0-қатар, 0-баған</translation>
+    </message>
+    <message>
+        <source>opacity of layer 1: 0.5 = 50 %</source>
+        <translation>1-қабаттың мөлдірлігі: 0.5 = 50 %</translation>
+    </message>
+    <message>
+        <source>older address (page 1, button 1): switch on «deprecated OSC» in Companion</source>
+        <translation>ескі мекенжай (1-бет, 1-батырма): Companion-да «ескірген OSC» (deprecated) қосыңыз</translation>
+    </message>
+    <message>
+        <source>fire cue 1</source>
+        <translation>1-кьюды іске қосу</translation>
+    </message>
+    <message>
+        <source>QLab listens on UDP port 53000 (Workspace Settings → Network).</source>
+        <translation>QLab UDP 53000 портында қабылдайды (Workspace Settings → Network).</translation>
+    </message>
+    <message>
+        <source>On the Eos desk: Setup → System → Show Control → OSC: OSC RX on, UDP RX port (ETC suggests 8000).</source>
+        <translation>Eos пультінде: Setup → System → Show Control → OSC: OSC RX қосыңыз, UDP RX порты (ETC 8000 ұсынады).</translation>
+    </message>
+    <message>
+        <source>In Resolume: Preferences → OSC → OSC Input on, port 7000. The address of any button: Shortcuts → Edit OSC, click it.</source>
+        <translation>Resolume-да: Preferences → OSC → OSC Input қосыңыз, порт 7000. Кез келген батырманың мекенжайы: Shortcuts → Edit OSC, оны басыңыз.</translation>
+    </message>
+    <message>
+        <source>In Companion's settings: OSC listener on, port 12321. A button = page / row / column.</source>
+        <translation>Companion баптауларында: OSC қабылдауды (OSC listener) қосыңыз, порт 12321. Батырма = бет / қатар / баған.</translation>
+    </message>
+    <message>
+        <source>GO — the next cue</source>
+        <translation>GO — келесі кью</translation>
+    </message>
     <message>
         <source>DOMAIN_MAX / INPUT_RANGE must be above the minimum</source>
         <translation>DOMAIN_MAX / INPUT_RANGE минимумнан үлкен болуы керек</translation>
@@ -2093,6 +2213,10 @@ Return feed to the guest: %7</source>
 </context>
 <context>
     <name>Demo</name>
+    <message>
+        <source>SRT · Preview to the director</source>
+        <translation>SRT · Preview режиссерге</translation>
+    </message>
     <message>
         <source>Camera 1</source>
         <translation>Камера 1</translation>
@@ -3615,6 +3739,34 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
 <context>
     <name>Plugins</name>
     <message>
+        <source>Stream ID</source>
+        <translation>Stream ID</translation>
+    </message>
+    <message>
+        <source>SRT streamid: a name a server sorts streams by; usually empty. The sender must have the same.</source>
+        <translation>SRT streamid: сервер ағындарды ажырататын атау; әдетте бос. Жіберушіде дәл осындай болуы керек.</translation>
+    </message>
+    <message>
+        <source>Processor (CPU)</source>
+        <translation>Процессорда (CPU)</translation>
+    </message>
+    <message>
+        <source>Hardware decoding (D3D11VA) on the chosen graphics card: less load on the processor. Another card than the one that draws the program copies every frame through memory.</source>
+        <translation>Таңдалған бейнекартада аппараттық декодтау (D3D11VA): процессорға жүктеме аз. Бағдарламаны салатын бейнекарта болмаса, әр кадр жады арқылы көшіріледі.</translation>
+    </message>
+    <message>
+        <source>Examples: rtmp://server/app/key, rtsp://camera:554/stream, https://…/index.m3u8, udp://@:5000, srt://host:port?mode=caller&amp;latency=200. The input reconnects by itself.</source>
+        <translation>Мысалдар: rtmp://server/app/key, rtsp://camera:554/stream, https://…/index.m3u8, udp://@:5000, srt://host:port?mode=caller&amp;latency=200. Кіріс өзі қайта қосылады.</translation>
+    </message>
+    <message>
+        <source>Decode video on</source>
+        <translation>Бейнені декодтау</translation>
+    </message>
+    <message>
+        <source>Auto — the graphics card that draws the program</source>
+        <translation>Авто — бағдарламаны салатын бейнекарта</translation>
+    </message>
+    <message>
         <source>the file did not open</source>
         <translation>файл ашылмады</translation>
     </message>
@@ -3871,6 +4023,86 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
 <context>
     <name>Properties</name>
     <message>
+        <source>vMix: Output → SRT, Type Listener, Port. OBS: Server srt://:9000?mode=listener&amp;latency=200000. MyOBS calls the address and port above.</source>
+        <translation>vMix: Output → SRT, Type Listener, Port. OBS: Сервер srt://:9000?mode=listener&amp;latency=200000. MyOBS жоғарыдағы мекенжай мен портқа қосылады.</translation>
+    </message>
+    <message>
+        <source>vMix: Output → SRT, Type Caller, Hostname = this computer's IP, Port, Latency (ms), Passphrase. Larix: Connections → New, URL srt://IP:9000, Mode Caller. OBS: Settings → Stream → Custom, Server srt://IP:9000?mode=caller&amp;latency=200000 (OBS counts latency in microseconds).</source>
+        <translation>vMix: Output → SRT, Type Caller, Hostname = осы компьютердің IP, Port, Latency (мс), Passphrase. Larix: Connections → New, URL srt://IP:9000, Mode Caller. OBS: Баптаулар → Тарату → Өзіндік, Сервер srt://IP:9000?mode=caller&amp;latency=200000 (OBS-та кідіріс микросекундпен).</translation>
+    </message>
+    <message>
+        <source>usually empty</source>
+        <translation>әдетте бос</translation>
+    </message>
+    <message>
+        <source>srt://192.168.1.50:9000?mode=caller&amp;latency=200 · srt://:9000?mode=listener · srt://192.168.1.50:9000?mode=caller&amp;latency=200&amp;passphrase=MyShowSecret2026&amp;streamid=live/cam1 · rtmp://server/app/key · rtsp://192.168.1.60:554/stream1</source>
+        <translation>srt://192.168.1.50:9000?mode=caller&amp;latency=200 · srt://:9000?mode=listener · srt://192.168.1.50:9000?mode=caller&amp;latency=200&amp;passphrase=MyShowSecret2026&amp;streamid=live/cam1 · rtmp://server/app/key · rtsp://192.168.1.60:554/stream1</translation>
+    </message>
+    <message>
+        <source>live/cam1 — the sender adds &amp;streamid=live/cam1</source>
+        <translation>live/cam1 — жіберуші &amp;streamid=live/cam1 қосады</translation>
+    </message>
+    <message>
+        <source>for example: MyShowSecret2026</source>
+        <translation>мысалы: MyShowSecret2026</translation>
+    </message>
+    <message>
+        <source>empty; or 192.168.1.10 — only this network card</source>
+        <translation>бос; немесе 192.168.1.10 — тек осы желі картасы</translation>
+    </message>
+    <message>
+        <source>empty — all network cards</source>
+        <translation>бос — барлық желі карталары</translation>
+    </message>
+    <message>
+        <source>With this computer's IP, the port, the latency, the passphrase and the stream id</source>
+        <translation>Осы компьютердің IP мекенжайымен, портпен, кідіріспен, құпиясөзбен және stream id-мен</translation>
+    </message>
+    <message>
+        <source>To this same computer: SRT output of MyOBS (Settings → NDI / SRT outputs) — Caller, address 127.0.0.1, port 9000; this input — Listener, port 9000.</source>
+        <translation>Осы компьютердің өзіне: MyOBS SRT шығысы (Баптаулар → NDI / SRT шығыстары) — Caller, мекенжай 127.0.0.1, порт 9000; бұл кіріс — Listener, порт 9000.</translation>
+    </message>
+    <message>
+        <source>MyShowSecret2026 — the sender adds &amp;passphrase=MyShowSecret2026</source>
+        <translation>MyShowSecret2026 — жіберуші &amp;passphrase=MyShowSecret2026 қосады</translation>
+    </message>
+    <message>
+        <source>Example: </source>
+        <translation>Мысал: </translation>
+    </message>
+    <message>
+        <source>Copy the address for the sender</source>
+        <translation>Жіберушіге мекенжайды көшіру</translation>
+    </message>
+    <message>
+        <source>Copied ✓</source>
+        <translation>Көшірілді ✓</translation>
+    </message>
+    <message>
+        <source>Another graphics card than the one that draws the program: every frame is copied through memory (a little more load).</source>
+        <translation>Бағдарламаны салатын бейнекарта емес: әр кадр жады арқылы көшіріледі (жүктеме сәл көбірек).</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;The sender waits&lt;/b&gt; (listener) — its settings:</source>
+        <translation>&lt;b&gt;Жіберуші күтеді&lt;/b&gt; (listener) — оның баптаулары:</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Address for the sender&lt;/b&gt; (it calls this computer):</source>
+        <translation>&lt;b&gt;Жіберушіге мекенжай&lt;/b&gt; (ол осы компьютерге қосылады):</translation>
+    </message>
+    <message>
+        <source>9000 — the sender uses the same port</source>
+        <translation>9000 — жіберушіде де сол порт</translation>
+    </message>
+    <message>
+        <source>200 (one building: 80–120, internet: 500–1000); the same on both sides</source>
+        <translation>200 (бір ғимаратта: 80–120, интернет: 500–1000); екі жақта бірдей</translation>
+    </message>
+    <message>
+        <source>192.168.1.50 or srt.example.com (without srt:// and the port)</source>
+        <translation>192.168.1.50 немесе srt.example.com (srt:// және портсыз)</translation>
+    </message>
+    <message>
         <source>Advanced</source>
         <translation>Қосымша</translation>
     </message>
@@ -3980,6 +4212,14 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
 </context>
 <context>
     <name>Settings</name>
+    <message>
+        <source>Graphics cards: %1. Which card decodes video: in the properties of SRT / URL inputs, clips and calls («Decode video on»).</source>
+        <translation>Бейнекарталар: %1. Бейнені қай карта декодтайды — SRT / URL кірістерінің, клиптердің және қоңыраулардың қасиеттерінде («Бейнені декодтау»).</translation>
+    </message>
+    <message>
+        <source> — draws the program now</source>
+        <translation> — қазір бағдарламаны салады</translation>
+    </message>
     <message>
         <source>1920×1080  25 fps (1080p25)</source>
         <translation>1920×1080  25 кадр/с (1080p25)</translation>
@@ -4586,6 +4826,14 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
 </context>
 <context>
     <name>Stream</name>
+    <message>
+        <source>rtmp://… or rtmps://…</source>
+        <translation>rtmp://… немесе rtmps://…</translation>
+    </message>
+    <message>
+        <source>RTMP / RTMPS: address and key. SRT outputs are in Settings → «NDI / SRT outputs».</source>
+        <translation>RTMP / RTMPS: мекенжай және кілт. SRT шығыстары — Баптаулар → «NDI / SRT шығыстары».</translation>
+    </message>
     <message>
         <source>YouTube Studio → «Create» → «Go live» → «Stream key». The RTMPS address is already filled in.</source>
         <translation>YouTube Studio → «Жасау» → «Трансляцияны бастау» → «Трансляция кілті». RTMPS мекенжайы жазылып қойған.</translation>
@@ -8968,6 +9216,130 @@ The program does not change.</source>
 <context>
     <name>Outputs</name>
     <message>
+        <source>the passphrase must be 10–79 characters</source>
+        <translation>құпиясөз 10–79 таңба болуы керек</translation>
+    </message>
+    <message>
+        <source>no receiver address (Caller calls it)</source>
+        <translation>қабылдағыш мекенжайы жоқ (Caller соған қосылады)</translation>
+    </message>
+    <message>
+        <source>no SRT output «%1»</source>
+        <translation>«%1» SRT шығысы жоқ</translation>
+    </message>
+    <message>
+        <source>live/studio — for a server that sorts streams by id</source>
+        <translation>live/studio — ағындарды id бойынша ажырататын сервер үшін</translation>
+    </message>
+    <message>
+        <source>With this computer's IP, the port, the latency, the passphrase and the stream id</source>
+        <translation>Осы компьютердің IP мекенжайымен, портпен, кідіріспен, құпиясөзбен және stream id-мен</translation>
+    </message>
+    <message>
+        <source>To this same computer: this output Caller, address 127.0.0.1, port 9000; the input «+ SRT» Listener, port 9000. vMix: Add Input → Stream → SRT (Listener, port). OBS: Media Source, srt://:9000?mode=listener. Larix Player / a decoder: the address above.</source>
+        <translation>Осы компьютердің өзіне: бұл шығыс — Caller, мекенжай 127.0.0.1, порт 9000; «+ SRT» кірісі — Listener, порт 9000. vMix: Add Input → Stream → SRT (Listener, порт). OBS: Медиа көзі, srt://:9000?mode=listener. Larix Player / декодер: жоғарыдағы мекенжай.</translation>
+    </message>
+    <message>
+        <source>Stream ID</source>
+        <translation>Stream ID</translation>
+    </message>
+    <message>
+        <source>SRT output</source>
+        <translation>SRT шығысы</translation>
+    </message>
+    <message>
+        <source>Receivers see «COMPUTER (name)». Needs the NDI Runtime (NDI Tools) on this computer.</source>
+        <translation>Қабылдағыштар «КОМПЬЮТЕР (атауы)» деп көреді. Осы компьютерде NDI Runtime (NDI Tools) керек.</translation>
+    </message>
+    <message>
+        <source>Receiver address</source>
+        <translation>Қабылдағыш мекенжайы</translation>
+    </message>
+    <message>
+        <source>Port</source>
+        <translation>Порт</translation>
+    </message>
+    <message>
+        <source>Passphrase (10–79 characters, empty — no encryption)</source>
+        <translation>Құпиясөз (10–79 таңба, бос — шифрлаусыз)</translation>
+    </message>
+    <message>
+        <source>Name, e.g. SRT studio B</source>
+        <translation>Атауы, мысалы SRT Б студиясы</translation>
+    </message>
+    <message>
+        <source>MyShowSecret2026 — the receiver has the same: &amp;passphrase=MyShowSecret2026</source>
+        <translation>MyShowSecret2026 — қабылдағышта да осындай: &amp;passphrase=MyShowSecret2026</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Режим</translation>
+    </message>
+    <message>
+        <source>Local address</source>
+        <translation>Жергілікті мекенжай</translation>
+    </message>
+    <message>
+        <source>Listener — MyOBS waits, the receiver calls in</source>
+        <translation>Listener — MyOBS күтеді, қабылдағыш өзі қосылады</translation>
+    </message>
+    <message>
+        <source>Latency</source>
+        <translation>Кідіріс</translation>
+    </message>
+    <message>
+        <source>For you and for the commands srt/start, srt/stop</source>
+        <translation>Сізге және srt/start, srt/stop командаларына</translation>
+    </message>
+    <message>
+        <source>Every output sends its own picture — the program, Preview, the program without overlays, the multiview, a screen or one input — with one sound bus. NDI: a source on the network for vMix, OBS, Resolume, NDI Studio Monitor. SRT: MPEG-TS to a receiver, a server or another studio. Every picture other than Program is rendered separately (more load on the graphics card).</source>
+        <translation>Әр шығыс өз суретін жібереді — бағдарламаны, Preview, оверлейсіз бағдарламаны, мультивьюді, экранды немесе бір кірісті — бір дыбыс шинасымен. NDI: желідегі vMix, OBS, Resolume, NDI Studio Monitor үшін көз. SRT: қабылдағышқа, серверге немесе басқа студияға MPEG-TS. Бағдарламадан басқа кез келген сурет бөлек салынады (бейнекартаға жүктеме көбірек).</translation>
+    </message>
+    <message>
+        <source>Encryption key length</source>
+        <translation>Шифрлау кілтінің ұзындығы</translation>
+    </message>
+    <message>
+        <source>Copy the address for the receiver</source>
+        <translation>Қабылдағышқа мекенжайды көшіру</translation>
+    </message>
+    <message>
+        <source>Caller: MyOBS calls the receiver at its address and port. Listener: MyOBS waits on the port, the receiver calls this computer. The encoder settings are those of «Stream».</source>
+        <translation>Caller: MyOBS қабылдағышқа оның мекенжайы мен порты бойынша қосылады. Listener: MyOBS портта күтеді, қабылдағыш осы компьютерге қосылады. Кодтау баптаулары — «Стрим» қойындысынан.</translation>
+    </message>
+    <message>
+        <source>Caller — MyOBS calls the receiver</source>
+        <translation>Caller — MyOBS қабылдағышқа қосылады</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Автоматты</translation>
+    </message>
+    <message>
+        <source>About 3–4 × the round trip (RTT); the same on both sides</source>
+        <translation>Шамамен 3–4 × жауап уақыты (RTT); екі жақта бірдей</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;The receiver waits&lt;/b&gt; (Listener):</source>
+        <translation>&lt;b&gt;Қабылдағыш күтеді&lt;/b&gt; (Listener):</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;The receiver calls this computer&lt;/b&gt; (Caller):</source>
+        <translation>&lt;b&gt;Қабылдағыш осы компьютерге қосылады&lt;/b&gt; (Caller):</translation>
+    </message>
+    <message>
+        <source>9000 — the receiver uses the same port</source>
+        <translation>9000 — қабылдағышта да сол порт</translation>
+    </message>
+    <message>
+        <source>192.168.1.50 — the receiver's computer; 127.0.0.1 — this same computer</source>
+        <translation>192.168.1.50 — қабылдағыш компьютері; 127.0.0.1 — осы компьютер</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
         <source>Preview</source>
         <translation>Preview</translation>
     </message>
@@ -9566,6 +9938,117 @@ The program does not change.</source>
     <message>
         <source>%1 kHz</source>
         <translation>%1 кГц</translation>
+    </message>
+</context>
+<context>
+    <name>Osc</name>
+    <message>
+        <source>— by hand (computer and port below) —</source>
+        <translation>— қолмен (компьютер мен порт төменде) —</translation>
+    </message>
+    <message>
+        <source>text</source>
+        <translation>мәтін</translation>
+    </message>
+    <message>
+        <source>several values (separated by spaces)</source>
+        <translation>бірнеше мән (бос орын арқылы)</translation>
+    </message>
+    <message>
+        <source>port</source>
+        <translation>порт</translation>
+    </message>
+    <message>
+        <source>on / off</source>
+        <translation>қос / өшір</translation>
+    </message>
+    <message>
+        <source>on (true)</source>
+        <translation>қос (true)</translation>
+    </message>
+    <message>
+        <source>off (false)</source>
+        <translation>өшір (false)</translation>
+    </message>
+    <message>
+        <source>number (1, 2, 3…)</source>
+        <translation>сан (1, 2, 3…)</translation>
+    </message>
+    <message>
+        <source>no value</source>
+        <translation>мәнсіз</translation>
+    </message>
+    <message>
+        <source>fraction (0.5)</source>
+        <translation>бөлшек (0.5)</translation>
+    </message>
+    <message>
+        <source>What to do there: the OSC address, it begins with /. The list has examples for the chosen device.</source>
+        <translation>Онда не істеу керек: OSC мекенжайы, / белгісінен басталады. Тізімде таңдалған құрылғыға мысалдар бар.</translation>
+    </message>
+    <message>
+        <source>Value</source>
+        <translation>Мән</translation>
+    </message>
+    <message>
+        <source>The command must begin with /</source>
+        <translation>Команда / белгісінен басталуы керек</translation>
+    </message>
+    <message>
+        <source>Sent → and received ← messages appear here</source>
+        <translation>Мұнда жіберілген → және алынған ← хабарлар шығады</translation>
+    </message>
+    <message>
+        <source>Sent to %1:%2</source>
+        <translation>%1:%2 мекенжайына жіберілді</translation>
+    </message>
+    <message>
+        <source>Send now</source>
+        <translation>Қазір жіберу</translation>
+    </message>
+    <message>
+        <source>Port</source>
+        <translation>Порт</translation>
+    </message>
+    <message>
+        <source>Not sent to %1:%2 (check the computer's address)</source>
+        <translation>%1:%2 мекенжайына жіберілмеді (компьютер мекенжайын тексеріңіз)</translation>
+    </message>
+    <message>
+        <source>No such device</source>
+        <translation>Мұндай құрылғы жоқ</translation>
+    </message>
+    <message>
+        <source>Example: Resolume — 127.0.0.1, port 7000, /composition/layers/1/clips/1/connect, number 1. QLab — port 53000, /go, no value. Companion — port 12321, /location/1/0/0/press.</source>
+        <translation>Мысал: Resolume — 127.0.0.1, порт 7000, /composition/layers/1/clips/1/connect, сан 1. QLab — порт 53000, /go, мәнсіз. Companion — порт 12321, /location/1/0/0/press.</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>Құрылғы</translation>
+    </message>
+    <message>
+        <source>Computer (IP)</source>
+        <translation>Компьютер (IP)</translation>
+    </message>
+    <message>
+        <source>Command (OSC address)</source>
+        <translation>Команда (OSC мекенжайы)</translation>
+    </message>
+    <message>
+        <source>A test: sends this message at once</source>
+        <translation>Тексеру: бұл хабарды бірден жібереді</translation>
+    </message>
+    <message>
+        <source>A device saved in Settings → OSC, or «by hand»: the computer and port below</source>
+        <translation>«Баптаулар → OSC» ішіндегі құрылғы немесе «қолмен»: төмендегі компьютер мен порт</translation>
+    </message>
+    <message>
+        <source>127.0.0.1 — this same computer; another computer: its IP, for example 192.168.1.20</source>
+        <translation>127.0.0.1 — осы компьютер; басқа компьютер — оның IP мекенжайы, мысалы 192.168.1.20</translation>
+    </message>
+    <message>
+        <source>%1: port %2. Example: %3 %4 — %5. %6</source>
+        <translation>%1: порт %2. Мысал: %3 %4 — %5. %6</translation>
     </message>
 </context>
 </TS>

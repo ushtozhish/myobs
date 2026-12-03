@@ -16,6 +16,7 @@
 #include "audiowidgets.hpp"
 #include "commands.hpp"
 #include "devices.hpp"
+#include "osc_ui.hpp"
 
 #include <QAbstractItemView>
 #include <QCheckBox>
@@ -534,6 +535,24 @@ private:
 		const myobs::CommandDef *d = myobs::FindCommandDef(Current().toStdString());
 		description_->setText(d ? TR("Commands", d->title.c_str()) : QString());
 		if (!d) {
+			Changed();
+			return;
+		}
+		if (d->name == "osc/send" && d->params.size() == 3) { /* «Send OSC»: device, computer, port, command, value */
+			auto *form = new oscui::SendForm(paramsHost_);
+			form->SetValues(values);
+			for (size_t i = 0; i < 3; i++) {
+				Field f;
+				f.param = &d->params[i];
+				f.value = [form, i]() { return form->Values()[i]; };
+				fields_.push_back(f);
+			}
+			form->onChanged = [this]() {
+				if (live_)
+					Changed();
+			};
+			params_->addRow(form);
+			valueParam_ = -1;
 			Changed();
 			return;
 		}

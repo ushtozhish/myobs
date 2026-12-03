@@ -509,6 +509,7 @@ private:
 	int videoHwPixelFormat_ = -1;
 	bool videoHwDecodeConfigured_ = false;
 	bool videoHwDecodeDisabled_ = false;
+	std::atomic<int> myobsDecodeOn_{-1}; // MyOBS: «Decode video on» (plugins/common/hwadapter.hpp)
 	bool videoHwStatusLogged_ = false;
 	std::string videoHwDeviceName_;
 	std::atomic<bool> alphaTrackActive_{false};

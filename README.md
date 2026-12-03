@@ -457,8 +457,10 @@ Where to get the address and the key:
 | Telegram | Channel or group → «Live stream» → «Start with…» → «Server URL» and «Stream key» |
 | Instagram | Instagram on a computer: «Create» → «Live» → «Stream URL» and «Stream key» (the key is for one broadcast) |
 | TikTok | TikTok LIVE Center / LIVE Studio: «Server URL» and «Stream Key» (not every account has a key) |
-| SRT (own server) | caller / listener, latency, passphrase, stream id — see «Network inputs and NDI / SRT outputs» |
-| Custom server | RTMP, RTMPS or SRT (`srt://host:port`, the «Key» field is the streamid) |
+| Custom server | RTMP or RTMPS: address and key |
+
+SRT is not in «Stream» any more: SRT outputs are in Settings → «NDI / SRT outputs» (older SRT platforms moved
+there by themselves).
 
 Also in the list: Facebook, VK Video, Twitch. Keys are kept only on this computer.
 
@@ -466,9 +468,17 @@ Also in the list: Facebook, VK Video, Twitch. Keys are kept only on this compute
 
 **«+ SRT»** adds an SRT input: *listener* (MyOBS waits on a port, 9000 for the first input — give the
 sender `srt://<this computer's IP>:9000`) or *caller* (MyOBS calls `srt://server:port`), latency in ms,
-passphrase (10–79 characters) and key length, stream id. **«+ URL»** takes any network address: RTMP, RTSP
-(IP cameras), HLS (`.m3u8`), UDP, HTTP, SRT. H.264 / HEVC is decoded on the graphics card (D3D11VA) when it
-can, AAC / Opus sound goes to the mixer. The input reconnects by itself and keeps the last picture meanwhile;
+passphrase (10–79 characters) and key length, stream id. Every field shows a grey example, and under it a line
+«Example:» with the whole address, every sign included: caller `srt://192.168.1.50:9000?mode=caller&latency=200`,
+listener `srt://:9000?mode=listener`, with a passphrase `…&passphrase=MyShowSecret2026`, to this same computer:
+the SRT output Caller to `127.0.0.1:9000`, the input Listener on 9000; how to type it in vMix, Larix and OBS
+(OBS counts latency in microseconds: `latency=200000`). **«Copy the address for the sender»** puts the full
+address with this computer's IP on the clipboard. In an `srt://` address MyOBS reads `latency` as milliseconds
+up to 9999 and as microseconds above. **«+ URL»** takes any network address: RTMP, RTSP (IP cameras), HLS
+(`.m3u8`), UDP, HTTP, SRT. **«Decode video on»**: Auto (the graphics card that draws the program, its name in
+brackets), the processor, or any graphics card of the computer by name (NVIDIA, AMD / Intel integrated); a card
+other than the drawing one copies every frame through memory (the window says so). The same choice is in the
+properties of clips and calls. AAC / Opus sound goes to the mixer. The input reconnects by itself and keeps the last picture meanwhile;
 its tile shows the bitrate and RTT (tooltip: lost / recovered / dropped packets, SRT latency, decoder), the
 same numbers are in «Analytics». Right click → «Reconnect» (command `input/reconnect <input>`).
 
@@ -480,9 +490,16 @@ same numbers are in «Analytics». Right click → «Reconnect» (command `input
   menu. Needs the NDI Runtime (NDI Tools) installed. Program goes out as the engine renders it; every other
   picture is rendered once more (graphics card load), «Analytics» shows each output's receivers, tally,
   frame rate and its cost per frame.
-- **SRT outputs** — «SRT (own server)» platforms of the «Stream» tab: caller or listener, latency,
-  passphrase, stream id; MPEG-TS with the same encoder as the recording and the other platforms (headers at
-  every key frame), each reconnects by itself.
+- **SRT outputs** — on the same tab, with the same choice of picture (program, Preview, program without
+  overlays, multiview, a screen, one input) and sound bus as NDI: caller or listener, address, port, latency,
+  passphrase, key length, stream id, each field with an example; the receiver's full address (with this
+  computer's IP) and **«Copy the address for the receiver»**. MPEG-TS (headers at every key frame) with the
+  encoder settings of «Stream»; Program shares the encoder of the recording, any other picture is rendered and
+  encoded on its own. Each reconnects by itself; «With the program» starts it with MyOBS. The «SRT (own server)»
+  platforms of older versions (and custom `srt://` addresses) moved here with all their settings.
+- **NDI sound and picture** carry time codes of one clock (the engine's frame and sound time stamps), so they
+  do not drift apart on long shows; «Analytics» shows sound against picture and its drift since the start
+  (a test runs 10 minutes of engine time: less than one frame, no build-up).
 
 Recording, many platforms, several NDI outputs and SRT outputs run at the same time. Commands (category
 «Outputs»): `ndi/start [name]`, `ndi/stop [name]`, `srt/start [name]`, `srt/stop [name]`,
@@ -556,13 +573,17 @@ sending the state back (tally: `/myobs/tally/program n`, `/myobs/tally/preview n
 
 ### OSC out — show control (Resolume, QLab, lighting desks, Companion)
 
-- **Settings → OSC → OSC targets**: a list of targets (name, host / IP, UDP port) with **Test**
-  (sends `/myobs/test 1`).
-- Command **`osc/send <target> <address> [arguments…]`** (category «Show control (OSC)»): target = its name,
-  its number or `host:port`; arguments `5` (int), `0.5` (float), `text`, `true` / `false`, or typed
-  `i:5 f:1 s:text`. From hot keys, MIDI, buttons and triggers, e.g. a trigger «PTS goes on air» →
-  `osc/send Resolume /composition/columns/3/connect 1`.
-- Tile menu **«On air: send OSC…»** adds such a trigger in one step.
+- **Settings → OSC → Devices**: name, **Computer (IP)** (127.0.0.1 — this computer), **Port**, program.
+  Buttons «+ Resolume Arena» (port 7000), «+ QLab» (53000), «+ Bitfocus Companion» (12321), «+ ETC Eos» (the
+  UDP RX port set on the desk; ETC suggests 8000), «+ Other».
+- **«Send OSC»** (trigger action, hot key, MIDI, tile menu «On air: send OSC…») in plain fields: **Device**
+  (a saved one or by hand), **Computer (IP)**, **Port**, **Command (OSC address)** with examples of the
+  device in the list, **Value**: no value / number / fraction / text / on-off. Examples:
+  Resolume `/composition/layers/1/clips/1/connect` 1, `/composition/layers/1/video/opacity` 0.5;
+  QLab `/go`, `/cue/1/start`; Companion `/location/1/0/0/press` (older `/press/bank/1/1` when «deprecated OSC»
+  is on in Companion); Eos `/eos/cue/1/fire`. **«Send now»** sends it at once, a small monitor under it shows
+  what went out and what came in. Command line: `osc/send <device | IP:port> <command> [value]`, value typed
+  `i:1`, `f:0.5`, `s:text`, `true` / `false`.
 - **OSC monitor** on the same page: every message sent (→) and received (←) with its time.
 
 A command address: `/myobs/` + name, for example `/myobs/fade 1500`. An input is a number from 1 or a

@@ -1,5 +1,5 @@
-/* «NDI / SRT выходы»: NDI outputs (Program, Preview, clean program, multiview, a screen, any input as
- * an NDI source with a sound bus), the SRT outputs (SRT platforms of «Стрим»), their settings page,
+/* «NDI / SRT выходы»: NDI and SRT outputs, each with its own picture (Program, Preview, clean program,
+ * multiview, a screen, any input) and a sound bus, their settings page (one tab, cards),
  * start / stop of each, autostart with the program, the commands of the category «Выходы»
  * (ndi/start|stop, srt/start|stop, input/reconnect), and the network inputs «+ SRT» / «+ URL»
  * (state on the tile, numbers in «Аналитика»).
@@ -13,11 +13,17 @@
 
 #include "commands.hpp"
 #include "ndiout.hpp"
+#include "osc.hpp" /* LocalIPv4 */
 #include "screenfeeds.hpp"
 #include "streams.hpp"
 #include "switcher.hpp"
 
 #include <QCheckBox>
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QSpinBox>
+#include <QUrl>
+#include <QUrlQuery>
 #include <QColor>
 #include <QComboBox>
 #include <QFrame>
@@ -323,43 +329,381 @@ inline QString NdiStateText(const myobs::NdiOutputStatus &s, QColor *color = nul
 	return t;
 }
 
-/* ---- SRT outputs (SRT platforms of «Стрим») ---- */
+/* ---- SRT outputs: each its own picture (like NDI), sound bus, caller / listener ----
+ *
+ * Kept on this computer (QSettings «outputs/srt», passphrases «outputs/srtKeys/<id>»). They used to be the
+ * «SRT (own server)» platforms of «Стрим»: those move here once (feed: program). Program shares the
+ * encoder of the recording / stream when its settings match; any other picture is rendered in a view of its
+ * own (myobs::FeedView) with its own encoder. Encoder settings: those of «Стрим». */
 
-inline std::vector<appstreams::PlatformCfg> SrtPlatforms()
+struct SrtCfg {
+	QString id;
+	QString name = "SRT";
+	QString feed = "program"; // as NdiCfg: program | preview | clean | multiview | bus | input
+	int index = 0;
+	QString input;
+	int bus = 0; // 0 Master, 1 A, 2 B
+	QString mode = "caller"; // caller | listener
+	QString host;            // caller: the receiver; listener: local address (empty = all network cards)
+	int port = 9000;
+	int latency = 200; // ms
+	int keyLen = 0;    // 0 auto, 16 / 24 / 32
+	QString streamId;
+	QString passphrase;
+	bool autostart = false;
+};
+
+/* the address MyOBS's SRT output opens (FFmpeg / OBS SRT: latency in microseconds) */
+inline QString SrtOutputUrl(const SrtCfg &c)
 {
-	std::vector<appstreams::PlatformCfg> out;
-	for (const appstreams::PlatformCfg &p : appstreams::LoadPlatforms())
-		if (p.IsSrt() || p.server.startsWith("srt://"))
-			out.push_back(p);
+	appstreams::PlatformCfg p;
+	p.srtMode = c.mode;
+	p.srtHost = c.host;
+	p.srtPort = c.port;
+	p.srtLatency = c.latency;
+	p.srtKeyLen = c.keyLen;
+	return appstreams::SrtUrl(p);
+}
+
+/* the address the receiver types (vMix, OBS, Larix, a decoder, «+ SRT» of MyOBS): with every sign */
+inline QString SrtReceiverAddress(const SrtCfg &c, bool hidePassphrase, const QString &thisIp)
+{
+	QString url = c.mode == "listener" ? QString("srt://%1:%2?mode=caller&latency=%3").arg(thisIp).arg(c.port).arg(c.latency)
+					   : QString("srt://:%1?mode=listener&latency=%2").arg(c.port).arg(c.latency);
+	if (!c.passphrase.isEmpty())
+		url += "&passphrase=" + (hidePassphrase ? QString(c.passphrase.size(), QChar(0x2022)) : c.passphrase);
+	if (!c.streamId.isEmpty())
+		url += "&streamid=" + c.streamId;
+	return url;
+}
+
+inline QString ThisComputerIp()
+{
+	const std::vector<std::string> ips = myobs::LocalIPv4();
+	return ips.empty() ? QString("127.0.0.1") : QString::fromStdString(ips.front());
+}
+
+inline SrtCfg SrtFromJson(const QJsonObject &o)
+{
+	SrtCfg c;
+	c.id = o["id"].toString();
+	c.name = o["name"].toString("SRT");
+	c.feed = o["feed"].toString("program");
+	c.index = o["index"].toInt(0);
+	c.input = o["input"].toString();
+	c.bus = std::clamp(o["bus"].toInt(0), 0, 2);
+	c.mode = o["mode"].toString("caller") == "listener" ? "listener" : "caller";
+	c.host = o["host"].toString();
+	c.port = std::clamp(o["port"].toInt(9000), 1, 65535);
+	c.latency = std::clamp(o["latency"].toInt(200), 20, 8000);
+	c.keyLen = o["keylen"].toInt(0);
+	c.streamId = o["streamid"].toString();
+	c.autostart = o["autostart"].toBool(false);
+	return c;
+}
+
+inline QJsonObject SrtToJson(const SrtCfg &c)
+{
+	QJsonObject o;
+	o["id"] = c.id;
+	o["name"] = c.name;
+	o["feed"] = c.feed;
+	o["index"] = c.index;
+	if (!c.input.isEmpty())
+		o["input"] = c.input;
+	o["bus"] = c.bus;
+	o["mode"] = c.mode;
+	o["host"] = c.host;
+	o["port"] = c.port;
+	o["latency"] = c.latency;
+	o["keylen"] = c.keyLen;
+	o["streamid"] = c.streamId;
+	o["autostart"] = c.autostart;
+	return o;
+}
+
+inline void SaveSrt(const std::vector<SrtCfg> &list)
+{
+	QSettings s;
+	QJsonArray arr;
+	QStringList ids;
+	for (const SrtCfg &c : list) {
+		arr.append(SrtToJson(c));
+		s.setValue("outputs/srtKeys/" + c.id, c.passphrase);
+		ids << c.id;
+	}
+	s.setValue("outputs/srt", QJsonDocument(arr).toJson(QJsonDocument::Compact));
+	s.beginGroup("outputs/srtKeys");
+	for (const QString &k : s.childKeys())
+		if (!ids.contains(k))
+			s.remove(k);
+	s.endGroup();
+}
+
+/* an «SRT (own server)» platform or a custom srt://… platform of «Стрим» as an SRT output (feed: program) */
+inline bool SrtFromPlatform(const appstreams::PlatformCfg &p, SrtCfg &c)
+{
+	c.id = p.id;
+	c.name = p.name.isEmpty() ? QString("SRT") : p.name;
+	c.bus = p.bus;
+	c.autostart = p.autostart;
+	if (p.IsSrt()) {
+		c.mode = p.srtMode;
+		c.host = p.srtHost;
+		c.port = p.srtPort;
+		c.latency = p.srtLatency;
+		c.keyLen = p.srtKeyLen;
+		c.streamId = p.srtStreamId;
+		c.passphrase = p.key;
+		return true;
+	}
+	if (!p.server.trimmed().startsWith("srt://"))
+		return false;
+	const QUrl u(p.server.trimmed());
+	const QUrlQuery q(u);
+	c.mode = q.queryItemValue("mode") == "listener" ? "listener" : "caller";
+	c.host = u.host() == "0.0.0.0" ? QString() : u.host();
+	c.port = u.port(9000);
+	if (q.hasQueryItem("latency")) {
+		const qint64 l = q.queryItemValue("latency").toLongLong();
+		c.latency = std::clamp((int)(l < 10000 ? l : l / 1000), 20, 8000); /* ms, or FFmpeg's µs */
+	}
+	c.keyLen = q.queryItemValue("pbkeylen").toInt();
+	c.streamId = q.hasQueryItem("streamid") ? q.queryItemValue("streamid") : p.key.trimmed();
+	c.passphrase = q.queryItemValue("passphrase");
+	return true;
+}
+
+/* the SRT outputs; the first time, the SRT platforms of «Стрим» move here (and leave «Стрим») */
+inline std::vector<SrtCfg> LoadSrt()
+{
+	QSettings s;
+	std::vector<SrtCfg> out;
+	if (!s.contains("outputs/srt")) {
+		std::vector<appstreams::PlatformCfg> rest;
+		for (const appstreams::PlatformCfg &p : appstreams::LoadPlatforms()) {
+			SrtCfg c;
+			if (SrtFromPlatform(p, c))
+				out.push_back(c);
+			else
+				rest.push_back(p);
+		}
+		SaveSrt(out); /* also when there were none: done once */
+		if (!out.empty()) {
+			appstreams::SavePlatforms(rest);
+			blog(LOG_INFO, "[MyOBS] %d SRT platform(s) of «Stream» moved to «NDI / SRT outputs»", (int)out.size());
+		}
+		return out;
+	}
+	for (const QJsonValue &v : QJsonDocument::fromJson(s.value("outputs/srt").toByteArray()).array()) {
+		SrtCfg c = SrtFromJson(v.toObject());
+		if (c.id.isEmpty())
+			continue;
+		c.passphrase = s.value("outputs/srtKeys/" + c.id).toString();
+		out.push_back(c);
+	}
 	return out;
+}
+
+/* the address, the key length and the passphrase: what is wrong, empty when all is right */
+inline QString SrtProblem(const SrtCfg &c)
+{
+	const int n = (int)c.passphrase.size();
+	if (n && (n < 10 || n > 79))
+		return TR("Outputs", "the passphrase must be 10–79 characters");
+	if (c.mode == "caller" && c.host.trimmed().isEmpty())
+		return TR("Outputs", "no receiver address (Caller calls it)");
+	return {};
+}
+
+inline QString FeedKey(const QString &feed, int index, const QString &input)
+{
+	return feed == "bus" ? QString("bus:%1").arg(index) : feed == "input" ? "input:" + input : feed;
+}
+
+inline void FeedFromKey(const QString &key, QString &feed, int &index, QString &input)
+{
+	if (key.startsWith("bus:")) {
+		feed = "bus";
+		index = key.mid(4).toInt();
+	} else if (key.startsWith("input:")) {
+		feed = "input";
+		input = key.mid(6);
+	} else {
+		feed = key;
+	}
+}
+
+/* «Picture»: the same list for NDI and SRT outputs */
+inline void FillFeeds(QComboBox *c, const QString &feed, int index, const QString &input)
+{
+	c->addItem(TR("Outputs", "Program"), "program");
+	c->addItem(TR("Outputs", "Preview"), "preview");
+	c->addItem(TR("Outputs", "Program without overlays"), "clean");
+	c->addItem(TR("Outputs", "Multiview"), "multiview");
+	for (int i = 0; i < myobs::ScreenBuses::kMax; i++)
+		c->addItem(TR("Outputs", "Screen %1").arg(i + 1), QString("bus:%1").arg(i));
+	const QStringList inputs = Ctx().inputNames ? Ctx().inputNames() : QStringList();
+	for (const QString &n : inputs)
+		c->addItem(TR("Outputs", "Input «%1»").arg(n), "input:" + n);
+	if (feed == "input" && !inputs.contains(input))
+		c->addItem(TR("Outputs", "Input «%1» (not in this project)").arg(input), "input:" + input);
+	c->setCurrentIndex(std::max(0, c->findData(FeedKey(feed, index, input))));
+}
+
+class SrtControl {
+public:
+	SrtControl()
+	{
+		streamer_.SetRetryPolicy(2000, 1.5, 15000);
+		(void)LoadSrt(); /* moves the SRT platforms of «Стрим» here once */
+	}
+	~SrtControl() { streamer_.StopAll(); }
+
+	bool Start(const QString &idOrName, QString *error = nullptr)
+	{
+		for (const SrtCfg &c : LoadSrt())
+			if (c.id == idOrName || c.name.compare(idOrName, Qt::CaseInsensitive) == 0)
+				return StartCfg(c, error);
+		if (error)
+			*error = TR("Outputs", "no SRT output «%1»").arg(idOrName);
+		return false;
+	}
+
+	bool StartCfg(const SrtCfg &c, QString *error = nullptr)
+	{
+		auto fail = [&](const QString &e) {
+			errors_[c.id] = e;
+			if (error)
+				*error = e;
+			return false;
+		};
+		if (streamer_.IsOn(c.id.toStdString()))
+			return true;
+		if (const QString p = SrtProblem(c); !p.isEmpty())
+			return fail(p);
+		myobs::StreamTarget t;
+		t.id = c.id.toStdString();
+		t.name = (c.name.isEmpty() ? QString("SRT") : c.name).toStdString();
+		t.server = SrtOutputUrl(c).toStdString();
+		t.key = c.streamId.trimmed().toStdString();
+		t.passphrase = c.passphrase.trimmed().toStdString();
+		t.audioBus = (uint32_t)std::clamp(c.bus, 0, 2);
+		const myobs::NdiFeed feed = myobs::NdiFeedFromKey(c.feed.toStdString());
+		if (feed != myobs::NdiFeed::Program) {
+			int index = c.index;
+			if (feed == myobs::NdiFeed::Input) {
+				const QStringList names = Ctx().inputNames ? Ctx().inputNames() : QStringList();
+				index = (int)names.indexOf(c.input);
+				if (index < 0)
+					return fail(TR("Outputs", "the input «%1» is not in the project").arg(c.input));
+			}
+			if (feed == myobs::NdiFeed::Multiview && !(Ctx().multiview && Ctx().multiview()))
+				return fail(TR("Outputs", "the multiview is not made yet"));
+			auto view = std::make_shared<myobs::FeedView>();
+			std::string e;
+			if (!view->Make(Resolver(), feed, index, t.name, e))
+				return fail(i18n::TrCore(e, "Plugins"));
+			t.video = view->Video();
+			t.hold = view; /* released after the output and its encoders */
+		}
+		streamer_.SetSettings(appstreams::LoadStreamSettings());
+		if (!streamer_.Start(t))
+			return fail(i18n::TrCore(streamer_.Error()));
+		errors_.erase(c.id);
+		return true;
+	}
+
+	void Stop(const QString &idOrName)
+	{
+		for (const SrtCfg &c : LoadSrt())
+			if (c.id == idOrName || c.name.compare(idOrName, Qt::CaseInsensitive) == 0)
+				streamer_.Stop(c.id.toStdString());
+		streamer_.Stop(idOrName.toStdString());
+	}
+	void StopAll() { streamer_.StopAll(); }
+	bool IsOn(const QString &id) const { return streamer_.IsOn(id.toStdString()); }
+	bool AnyOn() const { return streamer_.AnyOn(); }
+	QString LastError(const QString &id) const
+	{
+		auto it = errors_.find(id);
+		return it == errors_.end() ? QString() : it->second;
+	}
+	std::vector<myobs::StreamStatus> Status() { return streamer_.Status(); }
+
+	QStringList StartAutostart()
+	{
+		QStringList errors;
+		for (const SrtCfg &c : LoadSrt())
+			if (c.autostart) {
+				QString e;
+				if (!StartCfg(c, &e))
+					errors << c.name + ": " + e;
+			}
+		return errors;
+	}
+
+	/* the picture of a feed (render thread): as the NDI outputs see it */
+	static myobs::NdiOutputs::Resolver Resolver()
+	{
+		return [](myobs::NdiFeed f, int index) -> obs_source_t * {
+			Context &c = Ctx();
+			switch (f) {
+			case myobs::NdiFeed::Preview:
+				return c.sw ? c.sw->InputScene(c.sw->Preview()) : nullptr;
+			case myobs::NdiFeed::Clean:
+				return c.sw ? c.sw->CleanProgram() : nullptr;
+			case myobs::NdiFeed::Multiview:
+				return c.multiview ? c.multiview() : nullptr;
+			case myobs::NdiFeed::Bus: {
+				myobs::ScreenBuses *b = c.buses ? c.buses() : nullptr;
+				return b ? b->Source(index) : nullptr;
+			}
+			case myobs::NdiFeed::Input:
+				return c.sw ? c.sw->InputScene(index) : nullptr;
+			default:
+				return nullptr;
+			}
+		};
+	}
+
+private:
+	myobs::Streamer streamer_;
+	std::map<QString, QString> errors_;
+};
+
+inline SrtControl *&SrtPtr()
+{
+	static SrtControl *p = nullptr;
+	return p;
+}
+
+inline SrtControl *Srt()
+{
+	return SrtPtr();
 }
 
 inline bool StartSrt(const QString &idOrName)
 {
-	appstreams::StreamControl *st = Ctx().streams ? Ctx().streams() : nullptr;
-	if (!st)
+	if (!Srt())
 		return false;
-	bool any = false;
-	for (const appstreams::PlatformCfg &p : SrtPlatforms())
-		if (idOrName.isEmpty() || p.id == idOrName || p.name.compare(idOrName, Qt::CaseInsensitive) == 0) {
-			st->StartOne(p.id);
-			any = true;
-		}
-	return any;
+	if (!idOrName.isEmpty())
+		return Srt()->Start(idOrName);
+	bool ok = true;
+	for (const SrtCfg &c : LoadSrt())
+		ok = Srt()->StartCfg(c) && ok;
+	return ok;
 }
 
 inline bool StopSrt(const QString &idOrName)
 {
-	appstreams::StreamControl *st = Ctx().streams ? Ctx().streams() : nullptr;
-	if (!st)
+	if (!Srt())
 		return false;
-	bool any = false;
-	for (const appstreams::PlatformCfg &p : SrtPlatforms())
-		if (idOrName.isEmpty() || p.id == idOrName || p.name.compare(idOrName, Qt::CaseInsensitive) == 0) {
-			st->StopOne(p.id);
-			any = true;
-		}
-	return any;
+	if (idOrName.isEmpty())
+		Srt()->StopAll();
+	else
+		Srt()->Stop(idOrName);
+	return true;
 }
 
 inline const myobs::StreamStatus *FindStream(const std::vector<myobs::StreamStatus> &st, const QString &id)
@@ -405,21 +749,34 @@ inline QString SrtStateText(const myobs::StreamStatus *s, QColor *color = nullpt
 
 class OutputsPage : public QWidget {
 public:
-	std::function<void()> addSrt; // «+ SRT output»: a new SRT card in «Стрим» (the settings window)
-
 	explicit OutputsPage(QWidget *parent) : QWidget(parent)
 	{
 		auto *v = new QVBoxLayout(this);
-		v->addWidget(new QLabel(TR("Outputs", "<b>NDI outputs</b>"), this));
-		v->addWidget(Note(TR("Outputs", "Each output is an NDI source on the network (vMix, OBS, Resolume, NDI Studio Monitor, an NDI decoder see it as «COMPUTER (name)»): the program, Preview, the program without overlays, the multiview, a screen or one input, with one sound bus. Needs the NDI Runtime (NDI Tools) on this computer. Several outputs run at once, next to the recording and the streams; every picture other than Program is rendered separately (more load on the graphics card)."),
+		v->addWidget(Note(TR("Outputs", "Every output sends its own picture — the program, Preview, the program without overlays, the multiview, a screen or one input — with one sound bus. NDI: a source on the network for vMix, OBS, Resolume, NDI Studio Monitor. SRT: MPEG-TS to a receiver, a server or another studio. Every picture other than Program is rendered separately (more load on the graphics card)."),
 				  this));
+		v->addWidget(new QLabel(TR("Outputs", "<b>NDI outputs</b>"), this));
+		v->addWidget(Note(TR("Outputs", "Receivers see «COMPUTER (name)». Needs the NDI Runtime (NDI Tools) on this computer."), this));
 		ndiHost_ = new QWidget(this);
 		ndiCards_ = new QVBoxLayout(ndiHost_);
 		ndiCards_->setContentsMargins(0, 0, 0, 0);
 		ndiCards_->setSpacing(8);
 		v->addWidget(ndiHost_);
+
+		auto *line = new QFrame(this);
+		line->setFrameShape(QFrame::HLine);
+		line->setStyleSheet("color: #33373e;");
+		v->addWidget(new QLabel(TR("Outputs", "<b>SRT outputs</b>"), this));
+		v->addWidget(Note(TR("Outputs", "Caller: MyOBS calls the receiver at its address and port. Listener: MyOBS waits on the port, the receiver calls this computer. The encoder settings are those of «Stream»."),
+				  this));
+		srtHost_ = new QWidget(this);
+		srtCards_ = new QVBoxLayout(srtHost_);
+		srtCards_->setContentsMargins(0, 0, 0, 0);
+		srtCards_->setSpacing(8);
+		v->addWidget(srtHost_);
+
 		auto *addRow = new QHBoxLayout();
 		auto *addNdi = new QPushButton(TR("Outputs", "+ NDI output"), this);
+		addNdi->setObjectName("addNdiOutput");
 		addNdi->setAutoDefault(false);
 		connect(addNdi, &QPushButton::clicked, this, [this]() {
 			NdiCfg c;
@@ -427,38 +784,27 @@ public:
 			c.name = UniqueName("MyOBS Program");
 			AddNdiCard(c);
 		});
+		auto *addSrt = new QPushButton(TR("Outputs", "+ SRT output"), this);
+		addSrt->setObjectName("addSrtOutput");
+		addSrt->setAutoDefault(false);
+		connect(addSrt, &QPushButton::clicked, this, [this]() {
+			SrtCfg c;
+			c.id = NewId();
+			c.name = TR("Outputs", "SRT output");
+			c.mode = "caller";
+			c.host = "127.0.0.1";
+			AddSrtCard(c);
+		});
 		addRow->addWidget(addNdi);
+		addRow->addWidget(addSrt);
 		addRow->addStretch(1);
 		v->addLayout(addRow);
-
-		auto *line = new QFrame(this);
-		line->setFrameShape(QFrame::HLine);
-		line->setStyleSheet("color: #33373e;");
-		v->addWidget(line);
-		v->addWidget(new QLabel(TR("Outputs", "<b>SRT outputs</b>"), this));
-		v->addWidget(Note(TR("Outputs", "The program as MPEG-TS over SRT to your own server, a receiver or another studio: caller or listener, latency, passphrase, stream id. They are the «SRT (own server)» platforms of the «Stream» tab (one encoder with the recording and the other platforms); here they start and stop on their own."),
-				  this));
-		srtHost_ = new QWidget(this);
-		srtRows_ = new QGridLayout(srtHost_);
-		srtRows_->setContentsMargins(0, 0, 0, 0);
-		srtRows_->setColumnStretch(1, 1);
-		v->addWidget(srtHost_);
-		auto *srtRow = new QHBoxLayout();
-		auto *addSrtBtn = new QPushButton(TR("Outputs", "+ SRT output"), this);
-		addSrtBtn->setAutoDefault(false);
-		addSrtBtn->setToolTip(TR("Outputs", "A new «SRT (own server)» platform in the «Stream» tab"));
-		connect(addSrtBtn, &QPushButton::clicked, this, [this]() {
-			if (addSrt)
-				addSrt();
-		});
-		srtRow->addWidget(addSrtBtn);
-		srtRow->addStretch(1);
-		v->addLayout(srtRow);
 		v->addStretch(1);
 
 		for (const NdiCfg &c : LoadNdi())
 			AddNdiCard(c);
-		BuildSrtRows();
+		for (const SrtCfg &c : LoadSrt())
+			AddSrtCard(c);
 		auto *timer = new QTimer(this);
 		connect(timer, &QTimer::timeout, this, [this]() { RefreshState(); });
 		timer->start(500);
@@ -468,19 +814,20 @@ public:
 	void Save()
 	{
 		SaveNdi(CurrentNdi());
-		/* «with the program» of the SRT outputs: into the platform list as it is saved now */
-		std::vector<appstreams::PlatformCfg> list = appstreams::LoadPlatforms();
-		for (appstreams::PlatformCfg &p : list)
-			for (const SrtRow &r : srtList_)
-				if (r.id == p.id)
-					p.autostart = r.autostart->isChecked();
-		appstreams::SavePlatforms(list);
+		SaveSrt(CurrentSrt());
 	}
 
 	int NdiCardCount() const
 	{
 		int n = 0;
 		for (const NdiCard &c : ndiList_)
+			n += c.frame ? 1 : 0;
+		return n;
+	}
+	int SrtCardCount() const
+	{
+		int n = 0;
+		for (const SrtCard &c : srtList_)
 			n += c.frame ? 1 : 0;
 		return n;
 	}
@@ -495,10 +842,14 @@ private:
 		QPushButton *button = nullptr;
 		QLabel *state = nullptr;
 	};
-	struct SrtRow {
+	struct SrtCard {
 		QString id;
+		QPointer<QFrame> frame;
 		QCheckBox *autostart = nullptr;
-		QLabel *state = nullptr;
+		QLineEdit *name = nullptr, *host = nullptr, *passphrase = nullptr, *streamId = nullptr;
+		QComboBox *feed = nullptr, *bus = nullptr, *mode = nullptr, *keyLen = nullptr;
+		QSpinBox *port = nullptr, *latency = nullptr;
+		QLabel *hostLabel = nullptr, *hostExample = nullptr, *address = nullptr, *state = nullptr;
 		QPushButton *button = nullptr;
 	};
 
@@ -507,6 +858,22 @@ private:
 		auto *l = new QLabel(text, parent);
 		l->setWordWrap(true);
 		l->setObjectName("settingsNote");
+		return l;
+	}
+	static QLabel *Example(const QString &text, QWidget *parent)
+	{
+		auto *l = new QLabel(text, parent);
+		l->setWordWrap(true);
+		l->setObjectName("fieldExample");
+		l->setTextInteractionFlags(Qt::TextSelectableByMouse);
+		l->setStyleSheet("color: #8a8f97;");
+		return l;
+	}
+	static QLabel *RowText(const QString &text, QWidget *parent)
+	{
+		auto *l = new QLabel(text, parent);
+		l->setWordWrap(true);
+		l->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
 		return l;
 	}
 
@@ -531,16 +898,7 @@ private:
 			NdiCfg n;
 			n.id = c.id;
 			n.name = c.name->text().trimmed();
-			const QString f = c.feed->currentData().toString(); /* program, …, bus:2, input:<name> */
-			if (f.startsWith("bus:")) {
-				n.feed = "bus";
-				n.index = f.mid(4).toInt();
-			} else if (f.startsWith("input:")) {
-				n.feed = "input";
-				n.input = f.mid(6);
-			} else {
-				n.feed = f;
-			}
+			FeedFromKey(c.feed->currentData().toString(), n.feed, n.index, n.input);
 			n.bus = c.bus->currentData().toInt();
 			n.autostart = c.autostart->isChecked();
 			for (const NdiCfg &old : LoadNdi())
@@ -551,16 +909,51 @@ private:
 		return list;
 	}
 
+	SrtCfg CardCfg(const SrtCard &c) const
+	{
+		SrtCfg n;
+		n.id = c.id;
+		n.name = c.name->text().trimmed();
+		FeedFromKey(c.feed->currentData().toString(), n.feed, n.index, n.input);
+		n.bus = c.bus->currentData().toInt();
+		n.mode = c.mode->currentData().toString();
+		n.host = c.host->text().trimmed();
+		n.port = c.port->value();
+		n.latency = c.latency->value();
+		n.keyLen = c.keyLen->currentData().toInt();
+		n.streamId = c.streamId->text().trimmed();
+		n.passphrase = c.passphrase->text().trimmed();
+		n.autostart = c.autostart->isChecked();
+		return n;
+	}
+
+	std::vector<SrtCfg> CurrentSrt() const
+	{
+		std::vector<SrtCfg> list;
+		for (const SrtCard &c : srtList_)
+			if (c.frame)
+				list.push_back(CardCfg(c));
+		return list;
+	}
+
+	/* the top row of a card: «with the program», the name, Delete */
+	QFrame *CardFrame(QWidget *host, const char *objectName, QGridLayout *&g)
+	{
+		auto *frame = new QFrame(host);
+		frame->setObjectName(objectName);
+		frame->setStyleSheet(QString("QFrame#%1 { border: 1px solid #33373e; background: #202328; }").arg(objectName));
+		g = new QGridLayout(frame);
+		g->setColumnStretch(1, 1);
+		return frame;
+	}
+
 	void AddNdiCard(const NdiCfg &cfg)
 	{
 		NdiCard c;
 		c.id = cfg.id;
-		auto *frame = new QFrame(ndiHost_);
-		frame->setObjectName("ndiCard");
-		frame->setStyleSheet("QFrame#ndiCard { border: 1px solid #33373e; background: #202328; }");
+		QGridLayout *g = nullptr;
+		QFrame *frame = CardFrame(ndiHost_, "ndiCard", g);
 		c.frame = frame;
-		auto *g = new QGridLayout(frame);
-		g->setColumnStretch(1, 1);
 		c.autostart = new QCheckBox(TR("Outputs", "With the program"), frame);
 		c.autostart->setToolTip(TR("Outputs", "Starts when MyOBS starts"));
 		c.autostart->setChecked(cfg.autostart);
@@ -570,32 +963,21 @@ private:
 		auto *remove = new QPushButton(TR("Outputs", "Delete"), frame);
 		remove->setAutoDefault(false);
 		auto *top = new QHBoxLayout();
+		top->addWidget(new QLabel("<b>NDI</b>", frame));
 		top->addWidget(c.autostart);
 		top->addWidget(c.name, 1);
 		top->addWidget(remove);
 		g->addLayout(top, 0, 0, 1, 3);
 
-		g->addWidget(new QLabel(TR("Outputs", "Picture"), frame), 1, 0);
+		g->addWidget(RowText(TR("Outputs", "Picture"), frame), 1, 0);
 		c.feed = new QComboBox(frame);
 		c.feed->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
 		c.feed->setMinimumContentsLength(14);
 		c.feed->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-		c.feed->addItem(TR("Outputs", "Program"), "program");
-		c.feed->addItem(TR("Outputs", "Preview"), "preview");
-		c.feed->addItem(TR("Outputs", "Program without overlays"), "clean");
-		c.feed->addItem(TR("Outputs", "Multiview"), "multiview");
-		for (int i = 0; i < myobs::ScreenBuses::kMax; i++)
-			c.feed->addItem(TR("Outputs", "Screen %1").arg(i + 1), QString("bus:%1").arg(i));
-		const QStringList inputs = Ctx().inputNames ? Ctx().inputNames() : QStringList();
-		for (const QString &n : inputs)
-			c.feed->addItem(TR("Outputs", "Input «%1»").arg(n), "input:" + n);
-		if (cfg.feed == "input" && !inputs.contains(cfg.input))
-			c.feed->addItem(TR("Outputs", "Input «%1» (not in this project)").arg(cfg.input), "input:" + cfg.input);
-		const QString key = cfg.feed == "bus" ? QString("bus:%1").arg(cfg.index) : cfg.feed == "input" ? "input:" + cfg.input : cfg.feed;
-		c.feed->setCurrentIndex(std::max(0, c.feed->findData(key)));
+		FillFeeds(c.feed, cfg.feed, cfg.index, cfg.input);
 		g->addWidget(c.feed, 1, 1, 1, 2);
 
-		g->addWidget(new QLabel(TR("Outputs", "Sound"), frame), 2, 0);
+		g->addWidget(RowText(TR("Outputs", "Sound"), frame), 2, 0);
 		c.bus = new QComboBox(frame);
 		for (int b = 0; b < 3; b++)
 			c.bus->addItem(TR("Stream", appstreams::kBusNames[b]), b);
@@ -641,44 +1023,180 @@ private:
 		ndiCards_->addWidget(frame);
 	}
 
-	void BuildSrtRows()
+	void AddSrtCard(const SrtCfg &cfg)
 	{
-		int r = 0;
-		for (const appstreams::PlatformCfg &p : SrtPlatforms()) {
-			SrtRow row;
-			row.id = p.id;
-			auto *name = new QLabel(QString("<b>%1</b><br><span style='color:#8a8f97'>%2</span>")
-							.arg(p.name.toHtmlEscaped(), appstreams::AddressText(p).toHtmlEscaped()),
-						srtHost_);
-			name->setWordWrap(true);
-			row.autostart = new QCheckBox(TR("Outputs", "With the program"), srtHost_);
-			row.autostart->setChecked(p.autostart);
-			row.state = new QLabel(srtHost_);
-			row.state->setWordWrap(true);
-			row.button = new QPushButton(TR("Outputs", "Start"), srtHost_);
-			row.button->setAutoDefault(false);
-			const QString id = p.id;
-			connect(row.button, &QPushButton::clicked, this, [this, id]() {
-				appstreams::StreamControl *st = Ctx().streams ? Ctx().streams() : nullptr;
-				if (!st)
-					return;
-				if (FindStream(st->StatusList(), id))
-					st->StopOne(id);
-				else
-					st->StartOne(id);
-				RefreshState();
-			});
-			srtRows_->addWidget(name, r, 0);
-			srtRows_->addWidget(row.state, r, 1);
-			srtRows_->addWidget(row.autostart, r, 2);
-			srtRows_->addWidget(row.button, r, 3);
-			srtList_.push_back(row);
+		SrtCard c;
+		c.id = cfg.id;
+		QGridLayout *g = nullptr;
+		QFrame *frame = CardFrame(srtHost_, "srtCard", g);
+		c.frame = frame;
+		c.autostart = new QCheckBox(TR("Outputs", "With the program"), frame);
+		c.autostart->setToolTip(TR("Outputs", "Starts when MyOBS starts"));
+		c.autostart->setChecked(cfg.autostart);
+		c.name = new QLineEdit(cfg.name, frame);
+		c.name->setPlaceholderText(TR("Outputs", "Name, e.g. SRT studio B"));
+		c.name->setToolTip(TR("Outputs", "For you and for the commands srt/start, srt/stop"));
+		auto *remove = new QPushButton(TR("Outputs", "Delete"), frame);
+		remove->setAutoDefault(false);
+		auto *top = new QHBoxLayout();
+		top->addWidget(new QLabel("<b>SRT</b>", frame));
+		top->addWidget(c.autostart);
+		top->addWidget(c.name, 1);
+		top->addWidget(remove);
+		g->addLayout(top, 0, 0, 1, 3);
+		int r = 1;
+		auto row = [&](const QString &label, QWidget *w) {
+			g->addWidget(RowText(label, frame), r, 0);
+			g->addWidget(w, r, 1, 1, 2);
 			r++;
-		}
-		if (srtList_.empty()) {
-			auto *none = Note(TR("Outputs", "No SRT outputs. «+ SRT output» adds one (it is saved with the «Stream» tab)."), srtHost_);
-			srtRows_->addWidget(none, 0, 0, 1, 4);
-		}
+		};
+		auto example = [&](QLabel *l) {
+			g->addWidget(l, r, 1, 1, 2);
+			r++;
+		};
+
+		c.feed = new QComboBox(frame);
+		c.feed->setObjectName("srtFeed");
+		c.feed->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+		c.feed->setMinimumContentsLength(14);
+		c.feed->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+		FillFeeds(c.feed, cfg.feed, cfg.index, cfg.input);
+		row(TR("Outputs", "Picture"), c.feed);
+		c.bus = new QComboBox(frame);
+		for (int b = 0; b < 3; b++)
+			c.bus->addItem(TR("Stream", appstreams::kBusNames[b]), b);
+		c.bus->setCurrentIndex(std::max(0, c.bus->findData(cfg.bus)));
+		row(TR("Outputs", "Sound"), c.bus);
+
+		c.mode = new QComboBox(frame);
+		c.mode->setObjectName("srtMode");
+		c.mode->addItem(TR("Outputs", "Caller — MyOBS calls the receiver"), "caller");
+		c.mode->addItem(TR("Outputs", "Listener — MyOBS waits, the receiver calls in"), "listener");
+		c.mode->setCurrentIndex(std::max(0, c.mode->findData(cfg.mode)));
+		c.mode->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+		c.mode->setMinimumContentsLength(14);
+		row(TR("Outputs", "Mode"), c.mode);
+
+		c.host = new QLineEdit(cfg.host, frame);
+		c.host->setObjectName("srtHost");
+		c.hostLabel = RowText(QString(), frame);
+		g->addWidget(c.hostLabel, r, 0);
+		g->addWidget(c.host, r, 1, 1, 2);
+		r++;
+		c.hostExample = Example(QString(), frame);
+		example(c.hostExample);
+
+		c.port = new QSpinBox(frame);
+		c.port->setRange(1, 65535);
+		c.port->setValue(cfg.port);
+		row(TR("Outputs", "Port"), c.port);
+		example(Example(TR("Properties", "Example: ") + TR("Outputs", "9000 — the receiver uses the same port"), frame));
+
+		c.latency = new QSpinBox(frame);
+		c.latency->setRange(20, 8000);
+		c.latency->setSingleStep(10);
+		c.latency->setSuffix(TR("Outputs", " ms"));
+		c.latency->setValue(cfg.latency);
+		c.latency->setToolTip(TR("Outputs", "About 3–4 × the round trip (RTT); the same on both sides"));
+		row(TR("Outputs", "Latency"), c.latency);
+		example(Example(TR("Properties", "Example: ") + TR("Properties", "200 (one building: 80–120, internet: 500–1000); the same on both sides"), frame));
+
+		c.passphrase = new QLineEdit(cfg.passphrase, frame);
+		c.passphrase->setEchoMode(QLineEdit::Password);
+		c.passphrase->setPlaceholderText(TR("Properties", "for example: MyShowSecret2026"));
+		row(TR("Outputs", "Passphrase (10–79 characters, empty — no encryption)"), c.passphrase);
+		example(Example(TR("Properties", "Example: ") + TR("Outputs", "MyShowSecret2026 — the receiver has the same: &passphrase=MyShowSecret2026"), frame));
+		c.keyLen = new QComboBox(frame);
+		c.keyLen->addItem(TR("Outputs", "Automatic"), 0);
+		c.keyLen->addItem("AES-128", 16);
+		c.keyLen->addItem("AES-192", 24);
+		c.keyLen->addItem("AES-256", 32);
+		c.keyLen->setCurrentIndex(std::max(0, c.keyLen->findData(cfg.keyLen)));
+		row(TR("Outputs", "Encryption key length"), c.keyLen);
+		c.streamId = new QLineEdit(cfg.streamId, frame);
+		c.streamId->setPlaceholderText(TR("Properties", "usually empty"));
+		row(TR("Outputs", "Stream ID"), c.streamId);
+		example(Example(TR("Properties", "Example: ") + TR("Outputs", "live/studio — for a server that sorts streams by id"), frame));
+
+		/* the whole address for the receiver, with every sign, and how to type it there */
+		c.address = new QLabel(frame);
+		c.address->setObjectName("srtReceiverAddress");
+		c.address->setWordWrap(true);
+		c.address->setTextInteractionFlags(Qt::TextSelectableByMouse);
+		g->addWidget(c.address, r, 0, 1, 3);
+		r++;
+		auto *copy = new QPushButton(TR("Outputs", "Copy the address for the receiver"), frame);
+		copy->setObjectName("copyReceiverAddress");
+		copy->setAutoDefault(false);
+		copy->setToolTip(TR("Outputs", "With this computer's IP, the port, the latency, the passphrase and the stream id"));
+		c.button = new QPushButton(TR("Outputs", "Start"), frame);
+		c.button->setAutoDefault(false);
+		auto *buttons = new QHBoxLayout();
+		buttons->addWidget(copy);
+		buttons->addStretch(1);
+		buttons->addWidget(c.button);
+		g->addLayout(buttons, r, 0, 1, 3);
+		r++;
+		g->addWidget(Example(TR("Outputs", "To this same computer: this output Caller, address 127.0.0.1, port 9000; the input «+ SRT» Listener, port 9000. vMix: Add Input → Stream → SRT (Listener, port). OBS: Media Source, srt://:9000?mode=listener. Larix Player / a decoder: the address above."),
+				     frame),
+			     r, 0, 1, 3);
+		r++;
+		c.state = new QLabel(frame);
+		c.state->setWordWrap(true);
+		g->addWidget(c.state, r, 0, 1, 3);
+
+		const size_t index = srtList_.size();
+		srtList_.push_back(c);
+		auto update = [this, index]() { UpdateSrtCard(srtList_[index]); };
+		connect(c.mode, &QComboBox::currentIndexChanged, this, update);
+		connect(c.host, &QLineEdit::textChanged, this, update);
+		connect(c.port, &QSpinBox::valueChanged, this, update);
+		connect(c.latency, &QSpinBox::valueChanged, this, update);
+		connect(c.passphrase, &QLineEdit::textChanged, this, update);
+		connect(c.streamId, &QLineEdit::textChanged, this, update);
+		UpdateSrtCard(srtList_[index]);
+		connect(copy, &QPushButton::clicked, this, [this, index, copy]() {
+			QGuiApplication::clipboard()->setText(SrtReceiverAddress(CardCfg(srtList_[index]), false, ThisComputerIp()));
+			copy->setText(TR("Properties", "Copied ✓"));
+			QTimer::singleShot(1500, copy, [copy]() { copy->setText(TR("Outputs", "Copy the address for the receiver")); });
+		});
+		connect(remove, &QPushButton::clicked, this, [this, index]() {
+			SrtCard &card = srtList_[index];
+			if (Srt())
+				Srt()->Stop(card.id);
+			if (card.frame)
+				card.frame->deleteLater();
+			card.frame = nullptr;
+			SaveSrt(CurrentSrt());
+		});
+		connect(c.button, &QPushButton::clicked, this, [this, index]() {
+			SrtCard &card = srtList_[index];
+			if (!Srt())
+				return;
+			if (Srt()->IsOn(card.id)) {
+				Srt()->Stop(card.id);
+			} else {
+				SaveSrt(CurrentSrt()); /* starts what is on the card */
+				Srt()->StartCfg(CardCfg(card));
+			}
+			RefreshState();
+		});
+		srtCards_->addWidget(frame);
+	}
+
+	void UpdateSrtCard(SrtCard &c)
+	{
+		const bool listener = c.mode->currentData().toString() == "listener";
+		c.hostLabel->setText(listener ? TR("Outputs", "Local address") : TR("Outputs", "Receiver address"));
+		c.host->setPlaceholderText(listener ? TR("Properties", "empty — all network cards") : QString("192.168.1.50"));
+		c.hostExample->setText(TR("Properties", "Example: ") +
+				       (listener ? TR("Properties", "empty; or 192.168.1.10 — only this network card")
+						 : TR("Outputs", "192.168.1.50 — the receiver's computer; 127.0.0.1 — this same computer")));
+		const SrtCfg cfg = CardCfg(c);
+		c.address->setText(QString("%1<br><span style='font-family: Consolas, monospace'>%2</span>")
+					   .arg(listener ? TR("Outputs", "<b>The receiver calls this computer</b> (Caller):")
+							 : TR("Outputs", "<b>The receiver waits</b> (Listener):"),
+						SrtReceiverAddress(cfg, true, ThisComputerIp()).toHtmlEscaped()));
 	}
 
 	void RefreshState()
@@ -706,22 +1224,30 @@ private:
 			c.state->setText(QString("<span style='color:%1'>%2</span>").arg(color.name(), text.toHtmlEscaped()));
 			c.button->setText(s ? TR("Outputs", "Stop") : TR("Outputs", "Start"));
 		}
-		appstreams::StreamControl *st = Ctx().streams ? Ctx().streams() : nullptr;
-		const std::vector<myobs::StreamStatus> sst = st ? st->StatusList() : std::vector<myobs::StreamStatus>();
-		for (SrtRow &r : srtList_) {
-			const myobs::StreamStatus *s = FindStream(sst, r.id);
+		const std::vector<myobs::StreamStatus> sst = Srt() ? Srt()->Status() : std::vector<myobs::StreamStatus>();
+		for (SrtCard &c : srtList_) {
+			if (!c.frame)
+				continue;
+			const myobs::StreamStatus *s = FindStream(sst, c.id);
 			QColor color;
-			const QString text = SrtStateText(s, &color);
-			r.state->setText(QString("<span style='color:%1'>%2</span>").arg(color.name(), text.toHtmlEscaped()));
-			r.button->setText(s ? TR("Outputs", "Stop") : TR("Outputs", "Start"));
+			QString text = SrtStateText(s, &color);
+			if (!s) {
+				const QString e = Srt() ? Srt()->LastError(c.id) : QString();
+				const QString problem = SrtProblem(CardCfg(c));
+				if (!problem.isEmpty() || !e.isEmpty()) {
+					text += ": " + (problem.isEmpty() ? e : problem);
+					color = QColor("#e0312b");
+				}
+			}
+			c.state->setText(QString("<span style='color:%1'>%2</span>").arg(color.name(), text.toHtmlEscaped()));
+			c.button->setText(s ? TR("Outputs", "Stop") : TR("Outputs", "Start"));
 		}
 	}
 
 	QWidget *ndiHost_ = nullptr, *srtHost_ = nullptr;
-	QVBoxLayout *ndiCards_ = nullptr;
-	QGridLayout *srtRows_ = nullptr;
+	QVBoxLayout *ndiCards_ = nullptr, *srtCards_ = nullptr;
 	std::vector<NdiCard> ndiList_;
-	std::vector<SrtRow> srtList_;
+	std::vector<SrtCard> srtList_;
 };
 
 /* ---- network inputs («+ SRT», «+ URL») ---- */
@@ -777,7 +1303,7 @@ inline QString NetDetail(const QJsonObject &o)
 			     .arg(o["width"].toInt())
 			     .arg(o["height"].toInt())
 			     .arg(o["fps"].toDouble(), 0, 'f', 1)
-			     .arg(o["hw"].toBool() ? TR("Outputs", "GPU") : TR("Outputs", "CPU"));
+			     .arg(o["hw"].toBool() ? (o["gpu"].toString().isEmpty() ? TR("Outputs", "GPU") : o["gpu"].toString()) : TR("Outputs", "CPU"));
 	if (!o["audio"].toString().isEmpty())
 		d << TR("Outputs", "sound %1").arg(o["audio"].toString().toUpper());
 	if (o["reconnects"].toInt())
@@ -861,6 +1387,11 @@ inline void Autostart()
 		const QStringList errors = Ndi()->StartAutostart();
 		for (const QString &e : errors)
 			blog(LOG_WARNING, "[MyOBS] NDI autostart: %s", e.toUtf8().constData());
+	}
+	if (Srt()) {
+		const QStringList errors = Srt()->StartAutostart();
+		for (const QString &e : errors)
+			blog(LOG_WARNING, "[MyOBS] SRT autostart: %s", e.toUtf8().constData());
 	}
 	appstreams::StreamControl *st = Ctx().streams ? Ctx().streams() : nullptr;
 	if (st)

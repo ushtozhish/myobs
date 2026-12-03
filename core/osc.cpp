@@ -503,6 +503,89 @@ bool ResolveOscTarget(const std::string &what, std::string &host, uint16_t &port
 	return true;
 }
 
+std::string OscValueWord(OscValueType type, const std::string &value)
+{
+	switch (type) {
+	case OscValueType::None:
+		return std::string();
+	case OscValueType::Int:
+		return "i:" + (value.empty() ? std::string("1") : value);
+	case OscValueType::Float:
+		return "f:" + (value.empty() ? std::string("0") : value);
+	case OscValueType::Text:
+		return "s:" + value;
+	case OscValueType::OnOff: {
+		std::string low;
+		for (char c : value)
+			low += (char)std::tolower((unsigned char)c);
+		return low == "false" || low == "off" || low == "0" || low == "f" ? "false" : "true";
+	}
+	case OscValueType::Words:
+		return value;
+	}
+	return value;
+}
+
+OscValueType ParseOscValue(const std::string &word, std::string &value)
+{
+	value.clear();
+	if (word.empty())
+		return OscValueType::None;
+	if (word.size() >= 2 && word[1] == ':' && (word[0] == 'i' || word[0] == 'f' || word[0] == 's')) {
+		value = word.substr(2);
+		return word[0] == 'i' ? OscValueType::Int : word[0] == 'f' ? OscValueType::Float : OscValueType::Text;
+	}
+	std::string low;
+	for (char c : word)
+		low += (char)std::tolower((unsigned char)c);
+	if (low == "true" || low == "t" || low == "false" || low == "f") {
+		value = low == "true" || low == "t" ? "true" : "false";
+		return OscValueType::OnOff;
+	}
+	if (word.find(' ') != std::string::npos) {
+		value = word;
+		return OscValueType::Words;
+	}
+	char *end = nullptr;
+	const double v = std::strtod(word.c_str(), &end);
+	value = word;
+	if (end != word.c_str() && *end == 0)
+		return std::fabs(v - std::round(v)) < 1e-12 && word.find('.') == std::string::npos ? OscValueType::Int : OscValueType::Float;
+	return OscValueType::Text;
+}
+
+const std::vector<OscDevicePreset> &OscDevicePresets()
+{
+	using T = OscValueType;
+	static const std::vector<OscDevicePreset> list = {
+		{"resolume", "Resolume Arena", 7000,
+		 QT_TRANSLATE_NOOP("Core", "In Resolume: Preferences → OSC → OSC Input on, port 7000. The address of any button: Shortcuts → Edit OSC, click it."),
+		 {{"/composition/layers/1/clips/1/connect", T::Int, "1", QT_TRANSLATE_NOOP("Core", "start clip 1 of layer 1")},
+		  {"/composition/layers/1/video/opacity", T::Float, "0.5", QT_TRANSLATE_NOOP("Core", "opacity of layer 1: 0.5 = 50 %")},
+		  {"/composition/columns/1/connect", T::Int, "1", QT_TRANSLATE_NOOP("Core", "start column 1")}}},
+		{"qlab", "QLab", 53000, QT_TRANSLATE_NOOP("Core", "QLab listens on UDP port 53000 (Workspace Settings → Network)."),
+		 {{"/go", T::None, "", QT_TRANSLATE_NOOP("Core", "GO — the next cue")},
+		  {"/cue/1/start", T::None, "", QT_TRANSLATE_NOOP("Core", "start cue number 1")},
+		  {"/stop", T::None, "", QT_TRANSLATE_NOOP("Core", "stop everything")}}},
+		{"companion", "Bitfocus Companion", 12321,
+		 QT_TRANSLATE_NOOP("Core", "In Companion's settings: OSC listener on, port 12321. A button = page / row / column."),
+		 {{"/location/1/0/0/press", T::None, "", QT_TRANSLATE_NOOP("Core", "press the button: page 1, row 0, column 0")},
+		  {"/press/bank/1/1", T::None, "", QT_TRANSLATE_NOOP("Core", "older address (page 1, button 1): switch on «deprecated OSC» in Companion")}}},
+		{"eos", "ETC Eos", 8000,
+		 QT_TRANSLATE_NOOP("Core", "On the Eos desk: Setup → System → Show Control → OSC: OSC RX on, UDP RX port (ETC suggests 8000)."),
+		 {{"/eos/cue/1/fire", T::None, "", QT_TRANSLATE_NOOP("Core", "fire cue 1")}}},
+	};
+	return list;
+}
+
+const OscDevicePreset *FindOscDevicePreset(const std::string &id)
+{
+	for (const OscDevicePreset &p : OscDevicePresets())
+		if (id == p.id)
+			return &p;
+	return nullptr;
+}
+
 void OscLogAdd(bool out, const std::string &peer, const OscMessage &m)
 {
 	const auto now = std::chrono::system_clock::now();

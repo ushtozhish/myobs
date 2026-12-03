@@ -322,8 +322,19 @@ private:
 		if (sys) {
 			Add(TR("Analytics", "CPU"), Pct(sys->cpu), "", "", "MyOBS: " + Pct(sys->myobsCpu),
 			    sys->cpu > 90 ? Bad() : sys->cpu > 75 ? Warn() : QColor());
-			Add(TR("Analytics", "GPU: ") + f_.gpuName, Pct(sys->gpu), "", "", TR("Analytics", "video encoder (NVENC/AMF/QSV): ") + Pct(sys->encoder),
-			    sys->gpu > 90 ? Bad() : sys->gpu > 75 ? Warn() : QColor());
+			if (sys->gpus.size() > 1 || (sys->gpus.size() == 1 && !sys->gpus[0].name.empty())) {
+				/* every graphics card apart, with its name: which one draws, which one decodes */
+				for (const SysLoad::Gpu &g : sys->gpus) {
+					const QString name = QString::fromStdString(g.name);
+					const bool draws = !f_.gpuName.isEmpty() && name == f_.gpuName;
+					Add(TR("Analytics", "GPU: ") + name + (draws ? TR("Analytics", " (draws the program)") : QString()), Pct(g.d3), "", "",
+					    TR("Analytics", "3D %1, video encoder %2, video decoder %3").arg(Pct(g.d3), Pct(g.encode), Pct(g.decode)),
+					    g.d3 > 90 ? Bad() : g.d3 > 75 ? Warn() : QColor());
+				}
+			} else {
+				Add(TR("Analytics", "GPU: ") + f_.gpuName, Pct(sys->gpu), "", "", TR("Analytics", "video encoder (NVENC/AMF/QSV): ") + Pct(sys->encoder),
+				    sys->gpu > 90 ? Bad() : sys->gpu > 75 ? Warn() : QColor());
+			}
 		}
 		{ /* the UI thread: buttons and hot keys answer only when it is free */
 			const uiwatch::Stats &ui = uiwatch::Watchdog::Get().GetStats();
@@ -443,6 +454,14 @@ private:
 						 .arg(n.maxMs, 0, 'f', 2);
 			detail += n.ownRender ? TR("Analytics", "; rendered separately (one more picture on the graphics card per frame)")
 					      : TR("Analytics", "; the program picture itself (no extra render)");
+			if (n.avMeasured) { /* sound against picture by their time codes: one clock, so no drift */
+				detail += TR("Analytics", "; sound against picture %1 ms, drift since the start %2 ms (max %3 ms)")
+						  .arg(n.avOffsetMs, 0, 'f', 1)
+						  .arg(n.avDriftMs, 0, 'f', 1)
+						  .arg(n.avMaxDriftMs, 0, 'f', 1);
+				if (std::fabs(n.avMaxDriftMs) > 1000.0 / std::max(1.0, n.fps > 0 ? n.fps : 25.0))
+					color = Warn();
+			}
 			Add(TR("Analytics", "NDI: ") + QString::fromStdString(n.name), n.running ? TR("Analytics", "running") : TR("Analytics", "stopped"),
 			    QString::number(n.fps, 'f', 1) + " fps", "—", state + "; " + detail, color);
 		}

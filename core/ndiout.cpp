@@ -314,6 +314,10 @@ std::vector<NdiOutputStatus> NdiOutputs::Status()
 				s.maxMs = calldata_int(&cd, "max_us") / 1000.0;
 				s.width = (int)calldata_int(&cd, "width");
 				s.height = (int)calldata_int(&cd, "height");
+				s.avMeasured = calldata_bool(&cd, "av_measured");
+				s.avOffsetMs = calldata_int(&cd, "av_offset_us") / 1000.0;
+				s.avDriftMs = calldata_int(&cd, "av_drift_us") / 1000.0;
+				s.avMaxDriftMs = calldata_int(&cd, "av_max_drift_us") / 1000.0;
 				const char *f = calldata_string(&cd, "format");
 				s.format = f ? f : "";
 				const int64_t frames = calldata_int(&cd, "frames");
@@ -333,6 +337,73 @@ std::vector<NdiOutputStatus> NdiOutputs::Status()
 		list.push_back(s);
 	}
 	return list;
+}
+
+struct FeedView::Impl {
+	std::shared_ptr<NdiOutputs::Resolver> resolver;
+	FeedLink link;
+	obs_source_t *feed = nullptr;
+	obs_view_t *view = nullptr;
+};
+
+FeedView::FeedView() = default;
+
+bool FeedView::Make(NdiOutputs::Resolver resolver, NdiFeed feed, int index, const std::string &name, std::string &error)
+{
+	impl_ = std::make_unique<Impl>();
+	impl_->resolver = std::make_shared<NdiOutputs::Resolver>(std::move(resolver));
+	impl_->link.resolver = impl_->resolver;
+	impl_->link.feed = feed;
+	impl_->link.index = index;
+	RegisterFeedSource();
+	if (feed == NdiFeed::Input) {
+		obs_source_t *src = *impl_->resolver ? (*impl_->resolver)(feed, index) : nullptr;
+		if (!src) {
+			error = "no such input";
+			return false;
+		}
+		impl_->link.fixed = obs_source_get_ref(src);
+		obs_source_inc_active(impl_->link.fixed); /* the input runs (clips play, cameras open) like on a screen */
+	}
+	obs_data_t *s = obs_data_create();
+	obs_data_set_int(s, "link", (long long)(uintptr_t)&impl_->link);
+	impl_->feed = obs_source_create_private("myobs_ndi_feed", ("MyOBS feed " + name).c_str(), s);
+	obs_data_release(s);
+	obs_video_info ovi = {};
+	if (!impl_->feed || !obs_get_video_info(&ovi)) {
+		error = "the picture of the output could not be made";
+		return false;
+	}
+	ovi.output_format = VIDEO_FORMAT_NV12;
+	ovi.colorspace = VIDEO_CS_709;
+	ovi.range = VIDEO_RANGE_PARTIAL;
+	ovi.output_width = ovi.base_width;
+	ovi.output_height = ovi.base_height;
+	impl_->view = obs_view_create();
+	obs_view_set_source(impl_->view, 0, impl_->feed);
+	video_ = obs_view_add2(impl_->view, &ovi);
+	if (!video_) {
+		error = "the picture of the output (view) did not start";
+		return false;
+	}
+	return true;
+}
+
+FeedView::~FeedView()
+{
+	if (!impl_)
+		return;
+	if (impl_->view) {
+		obs_view_remove(impl_->view);
+		obs_view_set_source(impl_->view, 0, nullptr);
+		obs_view_destroy(impl_->view);
+	}
+	if (impl_->feed)
+		obs_source_release(impl_->feed);
+	if (impl_->link.fixed) {
+		obs_source_dec_active(impl_->link.fixed);
+		obs_source_release(impl_->link.fixed);
+	}
 }
 
 } // namespace myobs

@@ -291,6 +291,8 @@ public:
 		mixer_ = nullptr;
 		outputsui::NdiPtr() = nullptr; /* NDI outputs end before the inputs and screens they show */
 		ndi_.reset();
+		outputsui::SrtPtr() = nullptr; /* the SRT outputs too (their own pictures show inputs and screens) */
+		srt_.reset();
 		outputsui::Ctx() = {};
 		delete inputs_;
 		multiview_.reset(); /* its window and screens are gone; the switcher is still there */
@@ -362,6 +364,27 @@ public:
 				blog(LOG_INFO, "demo screenshot 6c_hotkey_take.png (%s)", line.toUtf8().constData());
 				blog(line == "program 1 fade 800" ? LOG_INFO : LOG_WARNING, "demo check %s: hot key dialog builds «program 1 fade 800» (%s)",
 				     line == "program 1 fade 800" ? "OK" : "FAIL", line.toUtf8().constData());
+				/* «Send OSC» in plain fields: Resolume on this computer, start clip 1 of layer 1; «Send now» */
+				control::SaveOscTargets({{"Resolume", "127.0.0.1", 7000, "resolume"}});
+				hotkeys::BindingDialog *osc = hk->DemoDialog("osc/send", QKeySequence(Qt::Key_F9), "show",
+									     {"Resolume", "/composition/layers/1/clips/1/connect", "i:1"});
+				osc->show();
+				QApplication::processEvents();
+				const uint64_t before = myobs::OscLogCount();
+				if (auto *send = osc->findChild<QPushButton *>("oscSendNow"))
+					send->click();
+				demoui::Wait(400);
+				osc->grab().save(dir + "/6j_osc_send.png");
+				const QString oscLine = osc->Result().line;
+				const QStringList oscCut = CutLabels(osc);
+				const bool oscOk = oscLine == "osc/send Resolume /composition/layers/1/clips/1/connect i:1" && myobs::OscLogCount() > before &&
+						   osc->findChild<QComboBox *>("oscDevice") && osc->findChild<QComboBox *>("oscValueType");
+				osc->close();
+				blog(LOG_INFO, "demo screenshot 6j_osc_send.png (%s)", oscLine.toUtf8().constData());
+				blog(oscOk ? LOG_INFO : LOG_WARNING, "demo check %s: «Send OSC» - device, computer, port, command, value; the line «%s»; «Send now» sent it",
+				     oscOk ? "OK" : "FAIL", oscLine.toUtf8().constData());
+				blog(oscCut.isEmpty() ? LOG_INFO : LOG_WARNING, "demo check %s: «Send OSC» dialog: no label cut%s", oscCut.isEmpty() ? "OK" : "FAIL",
+				     oscCut.isEmpty() ? "" : (": " + oscCut.join("; ")).toUtf8().constData());
 			}
 			if (midiui::MidiPage *mp = d.Midi()) { /* MIDI: two controllers, the X-Touch Mini preset, the dialog, the shared table */
 				auto &midi = midiapp::Controller::Get();
@@ -413,6 +436,14 @@ public:
 			d.ShowControl();
 			QApplication::processEvents();
 			d.grab().save(dir + "/6b_settings_control.png");
+			if (auto *form = d.findChild<QWidget *>("oscSendForm")) { /* the devices and «Try: send an OSC command now» */
+				for (QScrollArea *area : d.findChildren<QScrollArea *>())
+					if (area->isVisible() && area->widget() && area->widget()->isAncestorOf(form))
+						area->ensureWidgetVisible(form, 0, 40);
+				QApplication::processEvents();
+				d.grab().save(dir + "/6b2_settings_osc_devices.png");
+				blog(LOG_INFO, "demo screenshot 6b2_settings_osc_devices.png");
+			}
 			d.ShowInterface();
 			QApplication::processEvents();
 			d.grab().save(dir + "/6d_settings_interface.png");
@@ -1258,6 +1289,10 @@ public:
 			blog(LOG_INFO, "demo dialog %s at %s: %dx%d", name.toUtf8().constData(), tag.toUtf8().constData(), d->width(), d->height());
 			check(bad.isEmpty(), QString("window «%1» at %2 opens with every setting in sight%3")
 						     .arg(name, tag, bad.isEmpty() ? QString() : ": " + bad.mid(0, 6).join("; ")));
+			/* DEV_BRIEF «Labels»: a wrapped label is as tall as its text at its width (sizeHint vs geometry) */
+			const QStringList cut = CutLabels(d);
+			check(cut.isEmpty(), QString("window «%1» at %2: no label cut, every wrapped label has the height of its text%3")
+						     .arg(name, tag, cut.isEmpty() ? QString() : ": " + cut.mid(0, 6).join("; ")));
 			d->grab().save(dir + "/" + tag + "_dlg_" + name + ".png");
 		};
 		for (auto &[name, d] : inputs_->DemoDialogs()) {
@@ -1516,23 +1551,55 @@ public:
 		blog(LOG_INFO, "demo NDI: output type %s, «MyOBS Program» %s %s", myobs::NdiOutputs::Available() ? "registered" : "NOT REGISTERED",
 		     ndiOn ? "sending" : "not started:", ndiOn ? "" : ndi_->LastError("demo-ndi-pgm").toUtf8().constData());
 		check(myobs::NdiOutputs::Available(), "NDI output module loaded (myobs_ndi_output)");
-		/* SRT: an «SRT (own server)» platform listening on 19500, not part of «● Эфир» */
-		std::vector<appstreams::PlatformCfg> platforms = appstreams::LoadPlatforms();
-		std::erase_if(platforms, [](const appstreams::PlatformCfg &p) { return p.id == "demo-srt"; });
-		appstreams::PlatformCfg srt;
+		/* SRT: an SRT output (NDI / SRT outputs) that calls the «+ SRT» input below, with the program; a second one
+		 * sends Preview to the same computer (its own picture and encoder), not started */
+		std::vector<outputsui::SrtCfg> srts;
+		outputsui::SrtCfg srt;
 		srt.id = "demo-srt";
-		srt.preset = "srt";
 		srt.name = TR("Demo", "SRT · studio B");
-		srt.srtMode = "caller"; /* calls the «+ SRT» input below, which listens */
-		srt.srtHost = "127.0.0.1";
-		srt.srtPort = 19500;
-		srt.srtLatency = 120;
-		srt.srtStreamId = "studio";
-		srt.key = "demo-srt-passphrase";
-		srt.enabled = false;
+		srt.mode = "caller"; /* calls the «+ SRT» input below, which listens */
+		srt.host = "127.0.0.1";
+		srt.port = 19500;
+		srt.latency = 120;
+		srt.streamId = "studio";
+		srt.passphrase = "demo-srt-passphrase";
 		srt.autostart = true;
-		platforms.push_back(srt);
-		appstreams::SavePlatforms(platforms);
+		srts.push_back(srt);
+		outputsui::SrtCfg pvw;
+		pvw.id = "demo-srt-pvw";
+		pvw.name = TR("Demo", "SRT · Preview to the director");
+		pvw.feed = "preview";
+		pvw.mode = "listener";
+		pvw.port = 19600;
+		pvw.bus = 1;
+		srts.push_back(pvw);
+		outputsui::SaveSrt(srts);
+		{ /* older settings: an «SRT (own server)» platform and a custom srt://… address of «Стрим» become SRT outputs */
+			appstreams::PlatformCfg own;
+			own.id = "old1";
+			own.preset = "srt";
+			own.name = "Old SRT";
+			own.srtMode = "listener";
+			own.srtPort = 9100;
+			own.srtLatency = 300;
+			own.key = "passphrase-123";
+			appstreams::PlatformCfg custom;
+			custom.id = "old2";
+			custom.preset = "custom";
+			custom.server = "srt://192.168.1.50:9000?mode=caller&latency=200000&passphrase=abcdefghij&streamid=live/cam1";
+			outputsui::SrtCfg a, b, c;
+			const bool okA = outputsui::SrtFromPlatform(own, a), okB = outputsui::SrtFromPlatform(custom, b);
+			appstreams::PlatformCfg rtmp;
+			rtmp.server = "rtmp://live.twitch.tv/app";
+			const bool notRtmp = !outputsui::SrtFromPlatform(rtmp, c);
+			check(okA && a.mode == "listener" && a.port == 9100 && a.latency == 300 && a.passphrase == "passphrase-123" && a.feed == "program" &&
+				      okB && b.mode == "caller" && b.host == "192.168.1.50" && b.port == 9000 && b.latency == 200 && b.passphrase == "abcdefghij" &&
+				      b.streamId == "live/cam1" && notRtmp,
+			      "SRT platforms of «Stream» (own server, custom srt://…) move to SRT outputs with all their settings; RTMP stays");
+			check(outputsui::SrtReceiverAddress(a, false, "192.168.1.10") == "srt://192.168.1.10:9100?mode=caller&latency=300&passphrase=passphrase-123" &&
+				      outputsui::SrtReceiverAddress(b, true, "x") == QString("srt://:9000?mode=listener&latency=200&passphrase=%1&streamid=live/cam1").arg(QString(10, QChar(0x2022))),
+			      "SRT output: the receiver's address with every sign (this computer's IP, port, latency, passphrase, stream id)");
+		}
 		/* the «+ SRT» input listens on 19500, the SRT output calls it */
 		OBSDataAutoRelease s = obs_data_create();
 		obs_data_set_string(s, "proto", "srt");
@@ -1573,6 +1640,20 @@ public:
 					d.grab().save(dir + "/41_outputs.png");
 					blog(LOG_INFO, "demo screenshot 41_outputs.png");
 					check(d.Outputs() && d.Outputs()->NdiCardCount() == 3, "«NDI / SRT outputs» page lists the three NDI outputs");
+					check(d.Outputs() && d.Outputs()->SrtCardCount() == 2, "«NDI / SRT outputs» page lists the two SRT outputs (program, Preview)");
+					const std::vector<appstreams::PlatformCfg> platforms = appstreams::LoadPlatforms();
+					check(std::none_of(platforms.begin(), platforms.end(), [](const appstreams::PlatformCfg &p) { return p.IsSrt(); }),
+					      "«Stream» has no SRT platform (SRT outputs are in «NDI / SRT outputs»)");
+					/* the page scrolled to the SRT cards: their fields, examples and the receiver's address */
+					if (auto *card = d.findChild<QFrame *>("srtCard"))
+						for (QScrollArea *area : d.findChildren<QScrollArea *>())
+							if (area->isVisible() && area->widget() && area->widget()->isAncestorOf(card))
+								area->ensureWidgetVisible(card, 0, 0);
+					QApplication::processEvents();
+					d.grab().save(dir + "/41b_outputs_srt.png");
+					blog(LOG_INFO, "demo screenshot 41b_outputs_srt.png");
+					const QStringList cut = CutLabels(&d);
+					check(cut.isEmpty(), "«NDI / SRT outputs»: no label cut" + (cut.isEmpty() ? QString() : ": " + cut.mid(0, 4).join("; ")));
 					d.close();
 				}
 				ShowAnalytics();
@@ -2445,6 +2526,8 @@ private:
 		};
 		ndi_ = std::make_unique<outputsui::NdiControl>();
 		outputsui::NdiPtr() = ndi_.get();
+		srt_ = std::make_unique<outputsui::SrtControl>(); /* moves the SRT platforms of «Стрим» here once */
+		outputsui::SrtPtr() = srt_.get();
 		/* after the project's inputs are there (NDI of an input finds it by name) */
 		QTimer::singleShot(1500, this, []() { outputsui::Autostart(); });
 	}
@@ -2455,7 +2538,13 @@ private:
 			analytics::Feeds f;
 			f.sw = switcher_.get();
 			f.recorder = [this]() { return &inputs_->RecorderState(); };
-			f.streams = [this]() { return inputs_->Streams() ? inputs_->Streams()->StatusList() : std::vector<myobs::StreamStatus>(); };
+			f.streams = [this]() {
+				std::vector<myobs::StreamStatus> all = inputs_->Streams() ? inputs_->Streams()->StatusList() : std::vector<myobs::StreamStatus>();
+				if (outputsui::Srt()) /* the SRT outputs of «NDI / SRT выходы» */
+					for (const myobs::StreamStatus &st : outputsui::Srt()->Status())
+						all.push_back(st);
+				return all;
+			};
 			f.ndi = []() { return outputsui::Ndi() ? outputsui::Ndi()->Status() : std::vector<myobs::NdiOutputStatus>(); };
 			f.sys = [this]() { return &sys_; };
 			f.perf = [this]() { return &perf_; };
@@ -2816,6 +2905,7 @@ private:
 	std::unique_ptr<analytics::Dialog> analytics_;
 	InputsPanel *inputs_ = nullptr;
 	std::unique_ptr<outputsui::NdiControl> ndi_; /* NDI outputs (outputs_ui.hpp) */
+	std::unique_ptr<outputsui::SrtControl> srt_; /* SRT outputs (outputs_ui.hpp) */
 	QSplitter *splitter_ = nullptr;
 	mixerui::MixerPanel *mixer_ = nullptr;
 	int shownPreview_ = -2;

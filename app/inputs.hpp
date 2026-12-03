@@ -27,6 +27,7 @@
 #include "zoom_ui.hpp"
 #include "switcher.hpp"
 #include "osc.hpp"
+#include "osc_ui.hpp"
 #include "thumbs.hpp"
 #include "recorder.hpp"
 #include "streams.hpp"
@@ -2737,6 +2738,18 @@ private:
 		}
 		QComboBox *fit = FitCombo(&d, s); /* fit / fill / stretch in the frame (props.hpp) */
 		f->addRow(TR("Properties", "Picture in the frame"), fit);
+		QComboBox *decodeOn = nullptr;
+		if (in.type == "clip") { /* which graphics card decodes the clip (H.264 / HEVC) */
+			decodeOn = DecodeOnCombo(&d, s);
+			f->addRow(RowLabel(TR("Plugins", "Decode video on"), &d), decodeOn);
+			auto *cross = new QLabel(TR("Properties", "Another graphics card than the one that draws the program: every frame is copied through memory (a little more load)."), &d);
+			cross->setWordWrap(true);
+			cross->setStyleSheet("color: #8a8f97;");
+			f->addRow("", cross);
+			auto update = [decodeOn, cross]() { cross->setVisible(myobs::hw::CrossesCards(decodeOn->currentData().toInt())); };
+			update();
+			connect(decodeOn, &QComboBox::currentIndexChanged, cross, update);
+		}
 		auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
 		f->addRow(bb);
 		connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
@@ -2747,6 +2760,8 @@ private:
 		obs_data_set_string(s, "file", file->text().toUtf8().constData());
 		if (offair)
 			obs_data_set_int(s, "offair", offair->currentData().toInt());
+		if (decodeOn)
+			obs_data_set_int(s, myobs::hw::kSetting, decodeOn->currentData().toInt());
 		if (playMode) {
 			int mode = 0;
 			bool loopOn = false;
@@ -2928,31 +2943,21 @@ private:
 	{
 		QDialog d(this);
 		d.setWindowTitle(TR("Inputs", "On air: send OSC — %1").arg(inputs_[index].name));
-		auto *f = new QFormLayout(&d);
-		auto *target = new QComboBox(&d);
-		target->setEditable(true);
-		for (const myobs::OscTarget &t : myobs::OscTargets())
-			target->addItem(QString::fromStdString(t.name));
-		if (!target->count())
-			target->setEditText("127.0.0.1:7000");
-		target->setToolTip(TR("Inputs", "A target of Settings → OSC (its name) or host:port"));
-		auto *address = new QLineEdit("/composition/columns/1/connect", &d);
-		auto *args = new QLineEdit("1", &d);
-		args->setPlaceholderText(TR("Inputs", "5  0.5  text  true  (typed: i:5 f:1 s:text)"));
-		f->addRow(TR("Inputs", "Target"), target);
-		f->addRow(TR("Inputs", "OSC address"), address);
-		f->addRow(TR("Inputs", "Arguments"), args);
+		auto *v = new QVBoxLayout(&d);
+		auto *form = new oscui::SendForm(&d);
+		form->SetValues({"127.0.0.1:7000", "/composition/layers/1/clips/1/connect", "i:1"});
+		v->addWidget(form);
 		auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
-		f->addRow(bb);
+		v->addWidget(bb);
 		connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
 		connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
-		d.resize(520, 0);
-		if (d.exec() != QDialog::Accepted || address->text().trimmed().isEmpty())
+		d.resize(620, 0);
+		if (d.exec() != QDialog::Accepted || form->Values()[1].empty())
 			return;
 		myobs::TriggerAction a;
 		a.kind = myobs::TriggerAction::Kind::Command;
 		a.command = "osc/send";
-		a.values = {target->currentText().trimmed().toStdString(), address->text().trimmed().toStdString(), args->text().trimmed().toStdString()};
+		a.values = form->Values();
 		a.valueInputs = {nullptr, nullptr, nullptr};
 		std::vector<myobs::Trigger> t = sw_->Triggers(index);
 		bool added = false;
