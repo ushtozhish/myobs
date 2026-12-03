@@ -358,7 +358,11 @@ public:
 		rv->addWidget(functions_, 1);
 		split->addWidget(categories_);
 		split->addWidget(right);
+		split->setStretchFactor(0, 0);
 		split->setStretchFactor(1, 1);
+		split->setCollapsible(0, false);
+		split->setCollapsible(1, false);
+		split_ = split;
 		root->addWidget(split, 1);
 
 		description_ = new QLabel(this);
@@ -428,6 +432,17 @@ public:
 
 	/* trigger editors: input parameters also offer «the trigger's own input» (value "@self") */
 	void SetSelfInput(const QString &label) { selfLabel_ = label; }
+	/* a narrow place (the trigger editor): the categories exactly as wide as their longest name, every other pixel for
+	 * the functions (a min..max range left the splitter's slot wider than the list: an empty gap, names cut) */
+	void FitCategories()
+	{
+		categories_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		functions_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); /* long names wrap */
+		const int w = categories_->sizeHintForColumn(0) + 2 * categories_->frameWidth() + 12;
+		categories_->setMinimumWidth(0);
+		categories_->setFixedWidth(w);
+		split_->setSizes({w, 100000});
+	}
 	/* every parameter field reports its edits through onChanged (not only the function) */
 	void SetLiveChanges(bool on) { live_ = on; }
 
@@ -711,6 +726,7 @@ private:
 		return f;
 	}
 
+	QSplitter *split_ = nullptr;
 	QListWidget *categories_ = nullptr, *functions_ = nullptr;
 	QLineEdit *search_ = nullptr;
 	QLabel *description_ = nullptr;

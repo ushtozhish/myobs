@@ -349,15 +349,7 @@ public:
 				Commit();
 		};
 		sv->addWidget(picker_, 1);
-		if (auto *cats = picker_->findChild<QListWidget *>("hkCategories")) /* the functions get the room */
-		{
-			/* exactly the width of the longest category: a min..max range left the splitter's slot wider than the
-			 * list (an empty gap) and the function names were cut */
-			cats->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-			cats->setFixedWidth(cats->sizeHintForColumn(0) + 2 * cats->frameWidth() + 12);
-		}
-		if (auto *fns = picker_->findChild<QListWidget *>("hkFunctions")) /* long names wrap, never a sideways cut */
-			fns->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		picker_->FitCategories(); /* the functions get the room */
 		split->addWidget(scroll);
 		split->addWidget(side);
 		split->setStretchFactor(0, 3);
