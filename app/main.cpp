@@ -282,6 +282,11 @@ public:
 		myobs::Commands().Clear();
 		preview_->DestroyDisplay();
 		program_->DestroyDisplay();
+		/* the inputs call the mixer when their tiles are rebuilt - also from the resize the splitter makes while
+		 * the pinned mixer leaves it: cut that first (exit crash in MixerPanel::Layout of a mixer being deleted) */
+		inputs_->onInputsChanged = nullptr;
+		if (mixer_)
+			mixer_->setParent(nullptr);
 		delete mixer_; /* uses the inputs */
 		mixer_ = nullptr;
 		outputsui::NdiPtr() = nullptr; /* NDI outputs end before the inputs and screens they show */

@@ -1018,12 +1018,13 @@ void Sanitize(Grade &g)
 		}
 }
 
-/* Any thread (libobs: the graphics thread's tick for a video filter, the caller's on create). Cheap:
- * never reads a file - a new LUT path only asks the worker for it. */
-void Update(void *data, obs_data_t *settings)
+/* The caller's thread (SetInputGrade, Create). Cheap: never reads a file - a new LUT path only asks the
+ * worker for it. Not libobs' «update» callback: for a video filter libobs calls that later on the graphics
+ * thread with the source's settings object, which obs_source_update of the next change rewrites at the same
+ * time from the caller's thread (obs_data is not thread-safe: a fast series of changes corrupted the heap -
+ * 0xC0000374 in the colour fuzz test). The settings stay only what the project saves. */
+void Apply(GradeFilter *f, Grade g)
 {
-	auto *f = static_cast<GradeFilter *>(data);
-	Grade g = GradeFromData(settings);
 	Sanitize(g);
 	GradeParams params = MakeParams(g, nullptr); /* the LUT's kind is decided when drawing */
 	std::vector<float> curves = BakeCurves(g);
@@ -1048,7 +1049,7 @@ void *Create(obs_data_t *settings, obs_source_t *source)
 {
 	auto *f = new GradeFilter();
 	f->self = source;
-	Update(f, settings); /* the shader is built when first drawn (graphics thread) */
+	Apply(f, GradeFromData(settings)); /* the shader is built when first drawn (graphics thread) */
 	return f;
 }
 
@@ -1225,7 +1226,7 @@ void RegisterGradeFilter()
 	info.get_name = [](void *) { return "MyOBS Color"; };
 	info.create = Create;
 	info.destroy = Destroy;
-	info.update = Update;
+	info.update = nullptr; /* changes come through SetInputGrade (Apply), never from the settings on the graphics thread */
 	info.video_render = Render;
 	info.video_get_color_space = ColorSpace;
 	obs_register_source(&info);
@@ -1238,7 +1239,9 @@ void SetInputGrade(obs_source_t *input, const Grade &g)
 	obs_data_t *d = GradeToData(g);
 	obs_source_t *f = FindFilter(input);
 	if (f) {
-		obs_source_update(f, d);
+		obs_source_update(f, d); /* what the project saves */
+		if (auto *gf = static_cast<GradeFilter *>(obs_obj_get_data(f)))
+			Apply(gf, g); /* what is drawn */
 	} else if (!g.IsIdentity() || !g.lutPath.empty()) {
 		f = obs_source_create_private(kGradeFilterId, "MyOBS Color", d);
 		if (f)
