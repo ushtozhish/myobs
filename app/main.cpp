@@ -298,6 +298,7 @@ public:
 		QTimer::singleShot(300, this, [this]() { inputs_->Streams()->DemoStart(); }); /* streams: live, reconnecting, off */
 		QTimer::singleShot(2000, this, [this]() { switcher_->SetPreview(1); });
 		QTimer::singleShot(3000, this, [shot]() { shot("1_work.png"); });
+		QTimer::singleShot(3400, this, [this, dir]() { audiodlg::DemoShots(switcher_.get(), dir, this); }); /* «Аудио настройки», «Обработка» */
 		QTimer::singleShot(3200, this, [this]() { switcher_->Fade(2000); });
 		QTimer::singleShot(4200, this, [shot]() { shot("2_fade.png"); });
 		QTimer::singleShot(6000, this, [this]() {

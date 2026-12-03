@@ -4,8 +4,8 @@
  * nothing), solo mode AFL / PFL; the CUT ramp of automix. Kept in the settings of the computer
  * (mixer/…, audio/cutRampMs): headphones belong to the operator's desk, not to the show.
  * Input extras (saved with each input, "sound" object): trim, balance, send level per bus, delay
- * (lip-sync, the source's sync offset) and effects - libobs filters of obs-filters (noise gate,
- * compressor, 3-band EQ, limiter) added to the input under fixed names. */
+ * (lip-sync, the source's sync offset) and the processing ("fx": noise gate, parametric EQ,
+ * compressor, limiter - core/audiofx.hpp). The buses' processing: mixer/busFx. */
 #pragma once
 
 #include "i18n.hpp"
@@ -91,20 +91,19 @@ inline void ApplyEngine(myobs::Switcher *sw)
 	sw->SetCutRampMs((uint32_t)CutRampMs());
 }
 
-/* ---- effects (obs-filters) ---- */
+/* ---- processing of an input or a bus (core/audiofx.hpp): gate, parametric EQ, compressor, limiter ---- */
 
 struct Effect {
-	const char *key;    /* "gate" - the command word and the saved key */
-	const char *filter; /* libobs filter id */
-	const char *name;   /* English, translatable (context "Sound") */
+	const char *key;  /* "gate" - the command word */
+	const char *name; /* English, translatable (context "Sound") */
 };
 inline const std::vector<Effect> &Effects()
 {
 	static const std::vector<Effect> list = {
-		{"gate", "noise_gate_filter", QT_TRANSLATE_NOOP("Sound", "Noise gate")},
-		{"compressor", "compressor_filter", QT_TRANSLATE_NOOP("Sound", "Compressor")},
-		{"eq", "basic_eq_filter", QT_TRANSLATE_NOOP("Sound", "3-band EQ")},
-		{"limiter", "limiter_filter", QT_TRANSLATE_NOOP("Sound", "Limiter")},
+		{"gate", QT_TRANSLATE_NOOP("Sound", "Noise gate")},
+		{"eq", QT_TRANSLATE_NOOP("Sound", "Parametric EQ")},
+		{"compressor", QT_TRANSLATE_NOOP("Sound", "Compressor")},
+		{"limiter", QT_TRANSLATE_NOOP("Sound", "Limiter")},
 	};
 	return list;
 }
@@ -115,40 +114,164 @@ inline const Effect *FindEffect(const QString &key)
 			return &e;
 	return nullptr;
 }
-inline QString FilterName(const Effect &e)
+inline bool &EffectFlag(myobs::fx::Params &p, const Effect &e)
 {
-	return QString("MyOBS ") + e.key;
+	const QString k = QString::fromLatin1(e.key);
+	return k == "gate" ? p.gateOn : k == "eq" ? p.eqOn : k == "compressor" ? p.compOn : p.limOn;
 }
-/* the input's filter of this effect (a new reference) or null */
-inline obs_source_t *EffectFilter(obs_source_t *src, const Effect &e)
+inline bool ChainEffectOn(myobs::fx::Chain &c, const Effect &e)
 {
-	/* a clip's effects sit on its effects host (the router passes the clip's own sound through it) */
-	obs_source_t *host = myobs::EffectsHost(src);
-	return host ? obs_source_get_filter_by_name(host, FilterName(e).toUtf8().constData()) : nullptr;
+	myobs::fx::Params p = c.Get();
+	return EffectFlag(p, e);
+}
+inline void SetChainEffect(myobs::fx::Chain &c, const Effect &e, bool on)
+{
+	myobs::fx::Params p = c.Get();
+	EffectFlag(p, e) = on;
+	if (on && QString::fromLatin1(e.key) == "eq" && p.bands == 0) /* the EQ turned on empty: the voice preset */
+		myobs::fx::EqPreset("voice", p);
+	p.bypass = false;
+	c.Set(p);
 }
 inline bool EffectOn(obs_source_t *src, const Effect &e)
 {
-	OBSSourceAutoRelease f = EffectFilter(src, e);
-	return f && obs_source_enabled(f);
+	auto c = myobs::fx::FindInputChain(src);
+	return c && ChainEffectOn(*c, e);
 }
-/* on: the filter is created when first needed (default settings), then only enabled / disabled */
-inline bool SetEffect(obs_source_t *src, const Effect &e, bool on, obs_data_t *settings = nullptr)
+inline bool SetEffect(obs_source_t *src, const Effect &e, bool on)
 {
-	if (!src)
+	auto c = myobs::fx::InputChain(src);
+	if (!c)
 		return false;
-	OBSSourceAutoRelease f = EffectFilter(src, e);
-	if (!f) {
-		if (!on && !settings)
-			return true;
-		f = obs_source_create_private(e.filter, FilterName(e).toUtf8().constData(), settings);
-		if (!f)
-			return false;
-		obs_source_filter_add(myobs::EffectsHost(src), f);
-	} else if (settings) {
-		obs_source_update(f, settings);
-	}
-	obs_source_set_enabled(f, on);
+	SetChainEffect(*c, e, on);
 	return true;
+}
+
+/* the settings of a chain (the gain stays apart: the input's «trimDb», the bus's «gainDb») */
+inline QJsonObject FxToJson(const myobs::fx::Params &p)
+{
+	QJsonObject o;
+	o["bypass"] = p.bypass;
+	o["gate"] = QJsonObject{{"on", p.gateOn}, {"threshold", p.gateThreshold}, {"attack", p.gateAttack}, {"hold", p.gateHold},
+				 {"release", p.gateRelease}, {"range", p.gateRange}};
+	QJsonArray bands;
+	for (int i = 0; i < p.bands; i++) {
+		const myobs::fx::Band &b = p.band[(size_t)i];
+		bands.append(QJsonObject{{"on", b.on}, {"type", QString::fromLatin1(myobs::fx::BandTypeKey(b.type))}, {"freq", b.freq},
+					 {"gain", b.gain}, {"q", b.q}, {"slope", b.slope}});
+	}
+	o["eq"] = QJsonObject{{"on", p.eqOn}, {"bands", bands}};
+	o["compressor"] = QJsonObject{{"on", p.compOn}, {"threshold", p.compThreshold}, {"ratio", p.compRatio}, {"attack", p.compAttack},
+				       {"release", p.compRelease}, {"knee", p.compKnee}, {"makeup", p.compMakeup}};
+	o["limiter"] = QJsonObject{{"on", p.limOn}, {"ceiling", p.limCeiling}, {"release", p.limRelease}, {"lookahead", p.limLookahead}};
+	return o;
+}
+inline void FxFromJson(const QJsonObject &o, myobs::fx::Params &p)
+{
+	p.bypass = o["bypass"].toBool(false);
+	const QJsonObject g = o["gate"].toObject();
+	p.gateOn = g["on"].toBool(false);
+	p.gateThreshold = g["threshold"].toDouble(p.gateThreshold);
+	p.gateAttack = g["attack"].toDouble(p.gateAttack);
+	p.gateHold = g["hold"].toDouble(p.gateHold);
+	p.gateRelease = g["release"].toDouble(p.gateRelease);
+	p.gateRange = g["range"].toDouble(p.gateRange);
+	const QJsonObject e = o["eq"].toObject();
+	p.eqOn = e["on"].toBool(false);
+	const QJsonArray bands = e["bands"].toArray();
+	p.bands = 0;
+	for (const QJsonValue &v : bands) {
+		if (p.bands >= myobs::fx::kMaxBands)
+			break;
+		const QJsonObject bo = v.toObject();
+		myobs::fx::Band b;
+		b.on = bo["on"].toBool(true);
+		myobs::fx::BandTypeFromKey(bo["type"].toString("bell").toLatin1().constData(), b.type);
+		b.freq = bo["freq"].toDouble(1000.0);
+		b.gain = bo["gain"].toDouble(0.0);
+		b.q = bo["q"].toDouble(0.707);
+		b.slope = bo["slope"].toInt(12);
+		p.band[(size_t)p.bands++] = b;
+	}
+	const QJsonObject c = o["compressor"].toObject();
+	p.compOn = c["on"].toBool(false);
+	p.compThreshold = c["threshold"].toDouble(p.compThreshold);
+	p.compRatio = c["ratio"].toDouble(p.compRatio);
+	p.compAttack = c["attack"].toDouble(p.compAttack);
+	p.compRelease = c["release"].toDouble(p.compRelease);
+	p.compKnee = c["knee"].toDouble(p.compKnee);
+	p.compMakeup = c["makeup"].toDouble(p.compMakeup);
+	const QJsonObject l = o["limiter"].toObject();
+	p.limOn = l["on"].toBool(false);
+	p.limCeiling = l["ceiling"].toDouble(p.limCeiling);
+	p.limRelease = l["release"].toDouble(p.limRelease);
+	p.limLookahead = l["lookahead"].toDouble(p.limLookahead);
+	p.Clamp();
+}
+/* projects from before: the obs-filters effects (on / off and their main settings) */
+inline void FxFromLegacy(const QJsonObject &fx, myobs::fx::Params &p)
+{
+	auto one = [&fx](const char *k) { return fx[k].toObject(); };
+	auto set = [](const QJsonObject &o) { return o["settings"].toObject(); };
+	if (fx.contains("gate")) {
+		const QJsonObject s = set(one("gate"));
+		p.gateOn = one("gate")["on"].toBool(false);
+		p.gateThreshold = s["close_threshold"].toDouble(p.gateThreshold);
+		p.gateAttack = s["attack_time"].toDouble(p.gateAttack);
+		p.gateHold = s["hold_time"].toDouble(p.gateHold);
+		p.gateRelease = s["release_time"].toDouble(p.gateRelease);
+	}
+	if (fx.contains("compressor")) {
+		const QJsonObject s = set(one("compressor"));
+		p.compOn = one("compressor")["on"].toBool(false);
+		p.compRatio = s["ratio"].toDouble(p.compRatio);
+		p.compThreshold = s["threshold"].toDouble(p.compThreshold);
+		p.compAttack = s["attack_time"].toDouble(p.compAttack);
+		p.compRelease = s["release_time"].toDouble(p.compRelease);
+		p.compMakeup = s["output_gain"].toDouble(p.compMakeup);
+	}
+	if (fx.contains("eq")) {
+		const QJsonObject s = set(one("eq"));
+		p.eqOn = one("eq")["on"].toBool(false);
+		p.bands = 3;
+		p.band[0] = {true, myobs::fx::BandType::LowShelf, 120.0, s["low"].toDouble(0.0), 0.707, 12};
+		p.band[1] = {true, myobs::fx::BandType::Bell, 1000.0, s["mid"].toDouble(0.0), 0.7, 12};
+		p.band[2] = {true, myobs::fx::BandType::HighShelf, 8000.0, s["high"].toDouble(0.0), 0.707, 12};
+	}
+	if (fx.contains("limiter")) {
+		const QJsonObject s = set(one("limiter"));
+		p.limOn = one("limiter")["on"].toBool(false);
+		p.limCeiling = s["threshold"].toDouble(p.limCeiling);
+		p.limRelease = s["release_time"].toDouble(p.limRelease);
+	}
+	p.Clamp();
+}
+
+/* ---- the processing of the buses, kept under mixer/busFx (the project's mixer group) ---- */
+
+inline void SaveBusFx(myobs::AudioBus &a)
+{
+	QJsonArray all;
+	for (int b = 0; b < myobs::kMaxBuses; b++) {
+		const myobs::fx::Params p = a.BusFx(b)->Get();
+		QJsonObject o = FxToJson(p);
+		o["gainDb"] = DbFromLin(p.trim);
+		all.append(o);
+	}
+	QSettings().setValue("mixer/busFx", QJsonDocument(all).toJson(QJsonDocument::Compact));
+}
+inline void RestoreBusFx(myobs::AudioBus &a)
+{
+	const QJsonArray all = QJsonDocument::fromJson(QSettings().value("mixer/busFx").toByteArray()).array();
+	for (int b = 0; b < myobs::kMaxBuses; b++) {
+		myobs::fx::Params p;
+		if (b < all.size()) {
+			const QJsonObject o = all[b].toObject();
+			FxFromJson(o, p);
+			p.trim = LinFromDb(o["gainDb"].toDouble(0.0));
+		}
+		a.BusFx(b)->Set(p);
+	}
 }
 
 /* ---- per-input extras: to / from the saved input ---- */
@@ -163,18 +286,8 @@ inline QJsonObject InputToJson(myobs::AudioBus &a, obs_source_t *src)
 		sends.append(DbFromLin(a.SendLevel(src, b)));
 	o["sendsDb"] = sends;
 	o["delayMs"] = (double)obs_source_get_sync_offset(src) / 1e6;
-	QJsonObject fx;
-	for (const Effect &e : Effects()) {
-		OBSSourceAutoRelease f = EffectFilter(src, e);
-		if (!f)
-			continue;
-		OBSDataAutoRelease s = obs_source_get_settings(f);
-		QJsonObject one;
-		one["on"] = obs_source_enabled(f);
-		one["settings"] = QJsonDocument::fromJson(QByteArray(obs_data_get_json(s))).object();
-		fx[e.key] = one;
-	}
-	o["effects"] = fx;
+	if (auto c = myobs::fx::FindInputChain(src))
+		o["fx"] = FxToJson(c->Get());
 	return o;
 }
 
@@ -188,14 +301,15 @@ inline void InputFromJson(myobs::AudioBus &a, obs_source_t *src, const QJsonObje
 	for (int b = 0; b < myobs::kMaxBuses && b < sends.size(); b++)
 		a.SetSendLevel(src, b, LinFromDb(sends[b].toDouble(0.0)));
 	obs_source_set_sync_offset(src, (int64_t)(o["delayMs"].toDouble(0.0) * 1e6));
-	const QJsonObject fx = o["effects"].toObject();
-	for (const Effect &e : Effects()) {
-		if (!fx.contains(e.key))
-			continue;
-		const QJsonObject one = fx[e.key].toObject();
-		const QByteArray json = QJsonDocument(one["settings"].toObject()).toJson(QJsonDocument::Compact);
-		OBSDataAutoRelease s = obs_data_create_from_json(json.constData());
-		SetEffect(src, e, one["on"].toBool(false), s);
+	if (o.contains("fx") || o.contains("effects")) {
+		auto c = myobs::fx::InputChain(src);
+		myobs::fx::Params p = c->Get();
+		if (o.contains("fx"))
+			FxFromJson(o["fx"].toObject(), p);
+		else
+			FxFromLegacy(o["effects"].toObject(), p);
+		p.trim = c->Trim(); /* set just above */
+		c->Set(p);
 	}
 }
 

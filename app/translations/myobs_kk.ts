@@ -8102,4 +8102,317 @@ The program does not change.</source>
         <translation>Экран дыбысы</translation>
     </message>
 </context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>&lt;M|A|B…&gt; gate|compressor|eq|limiter|all [on|off|toggle]</source>
+        <translation>&lt;M|A|B…&gt; gate|compressor|eq|limiter|all [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>Bus effect on / off</source>
+        <translation>Шина эффектісі қосу / өшіру</translation>
+    </message>
+    <message>
+        <source>Bus processing on / off: noise gate, parametric EQ, compressor, limiter (all — the whole processing, bypass)</source>
+        <translation>Шина өңдеуі қосу / өшіру: шу қақпасы, параметрлік эквалайзер, компрессор, лимитер (all — бүкіл өңдеу, айналып өту)</translation>
+    </message>
+    <message>
+        <source>Input sound processing on / off: noise gate, parametric EQ, compressor, limiter</source>
+        <translation>Кіріс дыбысын өңдеу қосу / өшіру: шу қақпасы, параметрлік эквалайзер, компрессор, лимитер</translation>
+    </message>
+</context>
+<context>
+    <name>Mixer</name>
+    <message>
+        <source>Audio settings: gain (trim), balance, delay, send levels to the buses, processing (gate, parametric EQ, compressor, limiter)</source>
+        <translation>Аудио баптаулары: күшейту (trim), баланс, кідіріс, шиналарға жіберу, өңдеу (қақпа, параметрлік эквалайзер, компрессор, лимитер)</translation>
+    </message>
+    <message>
+        <source>Gain reduction of the bus processing (compressor, limiter, gate)</source>
+        <translation>Шина өңдеуінің күшейтуді басуы (компрессор, лимитер, қақпа)</translation>
+    </message>
+    <message>
+        <source>Processing of the bus: gain, gate, parametric EQ, compressor, limiter (before the bus fader)</source>
+        <translation>Шина өңдеуі: күшейту, қақпа, параметрлік эквалайзер, компрессор, лимитер (шина фейдеріне дейін)</translation>
+    </message>
+    <message>
+        <source>Processing on (gate, EQ, compressor or limiter): ⚙ to change it</source>
+        <translation>Өңдеу қосулы (қақпа, эквалайзер, компрессор немесе лимитер): ⚙ — өзгерту</translation>
+    </message>
+</context>
+<context>
+    <name>Sound</name>
+    <message>
+        <source> Hz</source>
+        <translation> Гц</translation>
+    </message>
+    <message>
+        <source> dBFS</source>
+        <translation> dBFS</translation>
+    </message>
+    <message>
+        <source>%1 Hz</source>
+        <translation>%1 Гц</translation>
+    </message>
+    <message>
+        <source>%1 dB/oct</source>
+        <translation>%1 дБ/окт</translation>
+    </message>
+    <message>
+        <source>%1 kHz</source>
+        <translation>%1 кГц</translation>
+    </message>
+    <message>
+        <source>+ Band</source>
+        <translation>+ Жолақ</translation>
+    </message>
+    <message>
+        <source>Add a band (bell at 1 kHz); also: double click on the graph</source>
+        <translation>Жолақ қосу (1 кГц-те қоңырау); немесе графикті қос шерту</translation>
+    </message>
+    <message>
+        <source>Attack</source>
+        <translation>Шабуыл</translation>
+    </message>
+    <message>
+        <source>Band</source>
+        <translation>Жолақ</translation>
+    </message>
+    <message>
+        <source>Band on</source>
+        <translation>Жолақ қосулы</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>Қоңырау</translation>
+    </message>
+    <message>
+        <source>Brickwall with look-ahead: the sound never goes above the ceiling, whatever the gain</source>
+        <translation>Алдын ала қарайтын қатаң лимитер: күшейту қандай болса да дыбыс шегінен аспайды</translation>
+    </message>
+    <message>
+        <source>Bypass all</source>
+        <translation>Барлығын айналып өту</translation>
+    </message>
+    <message>
+        <source>Ceiling</source>
+        <translation>Шегі</translation>
+    </message>
+    <message>
+        <source>Closes the channel while the sound is below the threshold (room noise, hum between phrases)</source>
+        <translation>Дыбыс шектен төмен болғанда арнаны жабады (бөлме шуы, сөйлемдер арасындағы гуіл)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <source>Delete the band</source>
+        <translation>Жолақты жою</translation>
+    </message>
+    <message>
+        <source>Delete the selected band</source>
+        <translation>Таңдалған жолақты жою</translation>
+    </message>
+    <message>
+        <source>Double click on the graph to add a band</source>
+        <translation>Жолақ қосу үшін графикті қос шертіңіз</translation>
+    </message>
+    <message>
+        <source>Drag a point: frequency and gain (Shift — finer). Wheel: width (Q), on a cut — its slope. Double click: add a band / remove it. Right click: type, on / off, delete.</source>
+        <translation>Нүктені сүйреңіз: жиілік пен күшейту (Shift — дәлірек). Дөңгелек: ені (Q), кесуде — тіктігі. Қос шерту: жолақ қосу / жою. Оң шерту: түрі, қосу / өшіру, жою.</translation>
+    </message>
+    <message>
+        <source>EQ on</source>
+        <translation>Эквалайзер қосулы</translation>
+    </message>
+    <message>
+        <source>Evens out the level: above the threshold the sound grows by 1/ratio</source>
+        <translation>Деңгейді теңестіреді: шектен жоғары дыбыс 1/қатынас есе өседі</translation>
+    </message>
+    <message>
+        <source>Every effect off and to its defaults, no EQ bands (the gain stays)</source>
+        <translation>Барлық эффект өшіріліп, бастапқы күйге қайтады, эквалайзер жолақтары жоқ (күшейту қалады)</translation>
+    </message>
+    <message>
+        <source>Every effect off at once to compare (the gain stays); press again — back</source>
+        <translation>Салыстыру үшін барлық эффект бірден өшеді (күшейту қалады); қайта басу — қайтару</translation>
+    </message>
+    <message>
+        <source>Flat (no bands)</source>
+        <translation>Тегіс (жолақсыз)</translation>
+    </message>
+    <message>
+        <source>Frequency</source>
+        <translation>Жиілік</translation>
+    </message>
+    <message>
+        <source>GR %1 dB</source>
+        <translation>Басу %1 дБ</translation>
+    </message>
+    <message>
+        <source>Gain</source>
+        <translation>Күшейту</translation>
+    </message>
+    <message>
+        <source>Gain of the bus sum before its processing and its fader</source>
+        <translation>Шина қосындысының өңдеу мен фейдерге дейінгі күшейтуі</translation>
+    </message>
+    <message>
+        <source>Gain reduction: how many dB the effect takes off now</source>
+        <translation>Басу: эффект қазір қанша дБ азайтады</translation>
+    </message>
+    <message>
+        <source>Gain to 0 dB</source>
+        <translation>Күшейтуді 0 дБ-ге</translation>
+    </message>
+    <message>
+        <source>High cut</source>
+        <translation>ЖЖ кесу</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>ЖЖ сөресі</translation>
+    </message>
+    <message>
+        <source>Hold</source>
+        <translation>Ұстау</translation>
+    </message>
+    <message>
+        <source>Knee</source>
+        <translation>Иін</translation>
+    </message>
+    <message>
+        <source>Limiter (last)</source>
+        <translation>Лимитер (соңғы)</translation>
+    </message>
+    <message>
+        <source>Look-ahead</source>
+        <translation>Алдын ала қарау</translation>
+    </message>
+    <message>
+        <source>Low cut</source>
+        <translation>ТЖ кесу</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>ТЖ сөресі</translation>
+    </message>
+    <message>
+        <source>Makeup</source>
+        <translation>Өтемақы</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>Музыка</translation>
+    </message>
+    <message>
+        <source>Noise gate (before the EQ)</source>
+        <translation>Шу қақпасы (эквалайзерге дейін)</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>Ойық</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Қосу</translation>
+    </message>
+    <message>
+        <source>Order: gain → noise gate → EQ → compressor → limiter → fader</source>
+        <translation>Реті: күшейту → шу қақпасы → эквалайзер → компрессор → лимитер → фейдер</translation>
+    </message>
+    <message>
+        <source>Parametric EQ</source>
+        <translation>Параметрлік эквалайзер</translation>
+    </message>
+    <message>
+        <source>Phone cut</source>
+        <translation>Телефон кесу</translation>
+    </message>
+    <message>
+        <source>Preset</source>
+        <translation>Пресет</translation>
+    </message>
+    <message>
+        <source>Processing — Master</source>
+        <translation>Өңдеу — Мастер</translation>
+    </message>
+    <message>
+        <source>Processing — bus %1</source>
+        <translation>Өңдеу — %1 шинасы</translation>
+    </message>
+    <message>
+        <source>Range</source>
+        <translation>Тереңдігі</translation>
+    </message>
+    <message>
+        <source>Ratio</source>
+        <translation>Қатынас</translation>
+    </message>
+    <message>
+        <source>Ready band sets: they replace the bands</source>
+        <translation>Дайын жолақ жинақтары: қазіргі жолақтарды ауыстырады</translation>
+    </message>
+    <message>
+        <source>Release</source>
+        <translation>Қалпына келу</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Тастау</translation>
+    </message>
+    <message>
+        <source>Select band %1</source>
+        <translation>%1 жолағын таңдау</translation>
+    </message>
+    <message>
+        <source>Slope</source>
+        <translation>Тіктік</translation>
+    </message>
+    <message>
+        <source>Spectrum before</source>
+        <translation>Спектр дейін</translation>
+    </message>
+    <message>
+        <source>The EQ on or off (the bands are kept)</source>
+        <translation>Эквалайзер қосу / өшіру (жолақтар сақталады)</translation>
+    </message>
+    <message>
+        <source>The analyser: the sound after the whole processing (blue)</source>
+        <translation>Анализатор: бүкіл өңдеуден кейінгі дыбыс (көк)</translation>
+    </message>
+    <message>
+        <source>The analyser: the sound before the EQ (grey)</source>
+        <translation>Анализатор: эквалайзерге дейінгі дыбыс (сұр)</translation>
+    </message>
+    <message>
+        <source>This band on or off</source>
+        <translation>Бұл жолақ қосу / өшіру</translation>
+    </message>
+    <message>
+        <source>Threshold</source>
+        <translation>Шек</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Түрі</translation>
+    </message>
+    <message>
+        <source>Voice</source>
+        <translation>Дауыс</translation>
+    </message>
+    <message>
+        <source>Works on everything the bus feeds: stream and recording, devices, calls (a call's return without the guest is processed the same way).</source>
+        <translation>Шина беретін бәріне әсер етеді: стрим мен жазба, құрылғылар, қоңыраулар (қонаққа өзінсіз қайтарылатын дыбыс та солай өңделеді).</translation>
+    </message>
+    <message>
+        <source>after</source>
+        <translation>кейін</translation>
+    </message>
+    <message>
+        <source>— choose —</source>
+        <translation>— таңдау —</translation>
+    </message>
+</context>
 </TS>

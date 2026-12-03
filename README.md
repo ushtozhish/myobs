@@ -160,7 +160,9 @@ narrower); unpinned, the panel lies over the window and hides on a click outside
   **M A B …**, **Automix** (the sound follows the picture: comes in smoothly when the input goes on air
   and leaves with it; off — the sound does not depend on the picture) and **⚙ Audio settings**: gain
   (trim) −∞…+24 dB before the fader, balance, sound delay (lip-sync), the send level to each bus,
-  effects (noise gate, compressor, 3-band EQ, limiter) with their own settings.
+  processing in a fixed order: gain → noise gate → parametric EQ (graph with up to 8 draggable bands,
+  live spectrum, presets) → compressor → limiter (brickwall, look-ahead), with gain reduction meters;
+  the same on every bus and on Master (⚙ on the bus strip), «FX» on a strip when it is on.
 - On every transition (CUT, FADE, MERGE, stinger, overlays) the sound of Automix inputs fades out and
   in over the transition time; on a CUT over a short click-free time (30–50 ms, **Settings → Sound**).
 - Filters: All / To buses / Cameras / Mics / Calls / Media. With 18 channels or more the strips get narrow.

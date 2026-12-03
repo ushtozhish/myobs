@@ -8112,4 +8112,317 @@ The program does not change.</source>
         <translation>Звук экрана</translation>
     </message>
 </context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>&lt;M|A|B…&gt; gate|compressor|eq|limiter|all [on|off|toggle]</source>
+        <translation>&lt;M|A|B…&gt; gate|compressor|eq|limiter|all [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>Bus effect on / off</source>
+        <translation>Эффект шины вкл / выкл</translation>
+    </message>
+    <message>
+        <source>Bus processing on / off: noise gate, parametric EQ, compressor, limiter (all — the whole processing, bypass)</source>
+        <translation>Обработка шины вкл / выкл: гейт, параметрический эквалайзер, компрессор, лимитер (all — вся обработка, обход)</translation>
+    </message>
+    <message>
+        <source>Input sound processing on / off: noise gate, parametric EQ, compressor, limiter</source>
+        <translation>Обработка звука входа вкл / выкл: гейт, параметрический эквалайзер, компрессор, лимитер</translation>
+    </message>
+</context>
+<context>
+    <name>Mixer</name>
+    <message>
+        <source>Audio settings: gain (trim), balance, delay, send levels to the buses, processing (gate, parametric EQ, compressor, limiter)</source>
+        <translation>Аудио настройки: усиление (trim), баланс, задержка, посылы на шины, обработка (гейт, параметрический эквалайзер, компрессор, лимитер)</translation>
+    </message>
+    <message>
+        <source>Gain reduction of the bus processing (compressor, limiter, gate)</source>
+        <translation>Подавление усиления обработкой шины (компрессор, лимитер, гейт)</translation>
+    </message>
+    <message>
+        <source>Processing of the bus: gain, gate, parametric EQ, compressor, limiter (before the bus fader)</source>
+        <translation>Обработка шины: усиление, гейт, параметрический эквалайзер, компрессор, лимитер (до фейдера шины)</translation>
+    </message>
+    <message>
+        <source>Processing on (gate, EQ, compressor or limiter): ⚙ to change it</source>
+        <translation>Обработка включена (гейт, эквалайзер, компрессор или лимитер): ⚙ — изменить</translation>
+    </message>
+</context>
+<context>
+    <name>Sound</name>
+    <message>
+        <source> Hz</source>
+        <translation> Гц</translation>
+    </message>
+    <message>
+        <source> dBFS</source>
+        <translation> dBFS</translation>
+    </message>
+    <message>
+        <source>%1 Hz</source>
+        <translation>%1 Гц</translation>
+    </message>
+    <message>
+        <source>%1 dB/oct</source>
+        <translation>%1 дБ/окт</translation>
+    </message>
+    <message>
+        <source>%1 kHz</source>
+        <translation>%1 кГц</translation>
+    </message>
+    <message>
+        <source>+ Band</source>
+        <translation>+ Полоса</translation>
+    </message>
+    <message>
+        <source>Add a band (bell at 1 kHz); also: double click on the graph</source>
+        <translation>Добавить полосу (колокол на 1 кГц); или двойной клик по графику</translation>
+    </message>
+    <message>
+        <source>Attack</source>
+        <translation>Атака</translation>
+    </message>
+    <message>
+        <source>Band</source>
+        <translation>Полоса</translation>
+    </message>
+    <message>
+        <source>Band on</source>
+        <translation>Полоса включена</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>Колокол</translation>
+    </message>
+    <message>
+        <source>Brickwall with look-ahead: the sound never goes above the ceiling, whatever the gain</source>
+        <translation>Жёсткий лимитер с упреждением: звук никогда не превышает потолок, какое бы ни было усиление</translation>
+    </message>
+    <message>
+        <source>Bypass all</source>
+        <translation>Обход всего</translation>
+    </message>
+    <message>
+        <source>Ceiling</source>
+        <translation>Потолок</translation>
+    </message>
+    <message>
+        <source>Closes the channel while the sound is below the threshold (room noise, hum between phrases)</source>
+        <translation>Закрывает канал, пока звук ниже порога (шум комнаты, гул между фразами)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Delete the band</source>
+        <translation>Удалить полосу</translation>
+    </message>
+    <message>
+        <source>Delete the selected band</source>
+        <translation>Удалить выбранную полосу</translation>
+    </message>
+    <message>
+        <source>Double click on the graph to add a band</source>
+        <translation>Двойной клик по графику — добавить полосу</translation>
+    </message>
+    <message>
+        <source>Drag a point: frequency and gain (Shift — finer). Wheel: width (Q), on a cut — its slope. Double click: add a band / remove it. Right click: type, on / off, delete.</source>
+        <translation>Тяните точку: частота и усиление (Shift — точнее). Колесо: ширина (Q), у среза — крутизна. Двойной клик: добавить / удалить полосу. Правый клик: тип, вкл / выкл, удалить.</translation>
+    </message>
+    <message>
+        <source>EQ on</source>
+        <translation>Эквалайзер вкл</translation>
+    </message>
+    <message>
+        <source>Evens out the level: above the threshold the sound grows by 1/ratio</source>
+        <translation>Выравнивает уровень: выше порога звук растёт в 1/степень раз</translation>
+    </message>
+    <message>
+        <source>Every effect off and to its defaults, no EQ bands (the gain stays)</source>
+        <translation>Все эффекты выключены и сброшены, полос эквалайзера нет (усиление остаётся)</translation>
+    </message>
+    <message>
+        <source>Every effect off at once to compare (the gain stays); press again — back</source>
+        <translation>Все эффекты сразу выключены для сравнения (усиление остаётся); нажать снова — вернуть</translation>
+    </message>
+    <message>
+        <source>Flat (no bands)</source>
+        <translation>Ровно (без полос)</translation>
+    </message>
+    <message>
+        <source>Frequency</source>
+        <translation>Частота</translation>
+    </message>
+    <message>
+        <source>GR %1 dB</source>
+        <translation>Подавл. %1 дБ</translation>
+    </message>
+    <message>
+        <source>Gain</source>
+        <translation>Усиление</translation>
+    </message>
+    <message>
+        <source>Gain of the bus sum before its processing and its fader</source>
+        <translation>Усиление суммы шины до её обработки и фейдера</translation>
+    </message>
+    <message>
+        <source>Gain reduction: how many dB the effect takes off now</source>
+        <translation>Подавление: сколько дБ эффект снимает сейчас</translation>
+    </message>
+    <message>
+        <source>Gain to 0 dB</source>
+        <translation>Усиление в 0 дБ</translation>
+    </message>
+    <message>
+        <source>High cut</source>
+        <translation>Срез ВЧ</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>Полка ВЧ</translation>
+    </message>
+    <message>
+        <source>Hold</source>
+        <translation>Удержание</translation>
+    </message>
+    <message>
+        <source>Knee</source>
+        <translation>Колено</translation>
+    </message>
+    <message>
+        <source>Limiter (last)</source>
+        <translation>Лимитер (последним)</translation>
+    </message>
+    <message>
+        <source>Look-ahead</source>
+        <translation>Упреждение</translation>
+    </message>
+    <message>
+        <source>Low cut</source>
+        <translation>Срез НЧ</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>Полка НЧ</translation>
+    </message>
+    <message>
+        <source>Makeup</source>
+        <translation>Компенсация</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>Музыка</translation>
+    </message>
+    <message>
+        <source>Noise gate (before the EQ)</source>
+        <translation>Гейт (до эквалайзера)</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>Вырез</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Вкл</translation>
+    </message>
+    <message>
+        <source>Order: gain → noise gate → EQ → compressor → limiter → fader</source>
+        <translation>Порядок: усиление → гейт → эквалайзер → компрессор → лимитер → фейдер</translation>
+    </message>
+    <message>
+        <source>Parametric EQ</source>
+        <translation>Параметрический эквалайзер</translation>
+    </message>
+    <message>
+        <source>Phone cut</source>
+        <translation>Телефонный срез</translation>
+    </message>
+    <message>
+        <source>Preset</source>
+        <translation>Пресет</translation>
+    </message>
+    <message>
+        <source>Processing — Master</source>
+        <translation>Обработка — Мастер</translation>
+    </message>
+    <message>
+        <source>Processing — bus %1</source>
+        <translation>Обработка — шина %1</translation>
+    </message>
+    <message>
+        <source>Range</source>
+        <translation>Глубина</translation>
+    </message>
+    <message>
+        <source>Ratio</source>
+        <translation>Степень</translation>
+    </message>
+    <message>
+        <source>Ready band sets: they replace the bands</source>
+        <translation>Готовые наборы полос: заменяют текущие полосы</translation>
+    </message>
+    <message>
+        <source>Release</source>
+        <translation>Восстановление</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Сброс</translation>
+    </message>
+    <message>
+        <source>Select band %1</source>
+        <translation>Выбрать полосу %1</translation>
+    </message>
+    <message>
+        <source>Slope</source>
+        <translation>Крутизна</translation>
+    </message>
+    <message>
+        <source>Spectrum before</source>
+        <translation>Спектр до</translation>
+    </message>
+    <message>
+        <source>The EQ on or off (the bands are kept)</source>
+        <translation>Эквалайзер вкл / выкл (полосы сохраняются)</translation>
+    </message>
+    <message>
+        <source>The analyser: the sound after the whole processing (blue)</source>
+        <translation>Анализатор: звук после всей обработки (синий)</translation>
+    </message>
+    <message>
+        <source>The analyser: the sound before the EQ (grey)</source>
+        <translation>Анализатор: звук до эквалайзера (серый)</translation>
+    </message>
+    <message>
+        <source>This band on or off</source>
+        <translation>Эта полоса вкл / выкл</translation>
+    </message>
+    <message>
+        <source>Threshold</source>
+        <translation>Порог</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>Voice</source>
+        <translation>Голос</translation>
+    </message>
+    <message>
+        <source>Works on everything the bus feeds: stream and recording, devices, calls (a call's return without the guest is processed the same way).</source>
+        <translation>Действует на всё, что питает шина: стрим и запись, устройства, звонки (возврат гостю без него самого обрабатывается так же).</translation>
+    </message>
+    <message>
+        <source>after</source>
+        <translation>после</translation>
+    </message>
+    <message>
+        <source>— choose —</source>
+        <translation>— выбрать —</translation>
+    </message>
+</context>
 </TS>

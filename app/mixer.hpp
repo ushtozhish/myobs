@@ -144,6 +144,18 @@ inline void Repolish(QWidget *w)
 
 /* ---- one input ---- */
 
+/* «FX»: the input's or bus's processing (gate, EQ, compressor, limiter) has an effect on */
+inline QLabel *FxBadge(QWidget *parent)
+{
+	auto *l = new QLabel("FX", parent);
+	l->setObjectName("fxBadge");
+	l->setAlignment(Qt::AlignCenter);
+	l->setStyleSheet("QLabel#fxBadge { color: #0e0f14; background: #e0a030; font-weight: bold; padding: 0 2px; }");
+	l->setToolTip(TR("Mixer", "Processing on (gate, EQ, compressor or limiter): ⚙ to change it"));
+	l->setVisible(false);
+	return l;
+}
+
 class ChannelStrip : public QFrame {
 public:
 	static constexpr int kWide = 86, kNarrow = 62;
@@ -245,12 +257,14 @@ public:
 		auto *cog = new QPushButton(QString::fromUtf8("⚙"), this);
 		cog->setObjectName("chCog");
 		cog->setFocusPolicy(Qt::NoFocus);
-		cog->setToolTip(TR("Mixer", "Audio settings: gain (trim), balance, delay, send levels to the buses, effects (gate, compressor, EQ, limiter)"));
+		cog->setToolTip(TR("Mixer", "Audio settings: gain (trim), balance, delay, send levels to the buses, processing (gate, parametric EQ, compressor, limiter)"));
 		cog->setFixedSize(narrow ? 16 : 20, 16);
 		connect(cog, &QPushButton::clicked, this, [this]() {
 			audiodlg::AudioSettingsDialog d(sw_, source_, name_, busCount_, [this]() { ip_->ScheduleSave(); }, this);
 			d.exec();
 		});
+		fx_ = FxBadge(this);
+		head_->addWidget(fx_);
 		head_->addWidget(cog);
 		Refresh(-1, -1);
 	}
@@ -307,6 +321,12 @@ public:
 		for (int b = 0; b < (int)busBtns_.size(); b++)
 			Sync(busBtns_[b], (routes >> b) & 1u);
 		Sync(afv_, sw_->Audio().Automix(source_));
+		{
+			auto chain = myobs::fx::FindInputChain(source_);
+			const bool on = chain && chain->Active();
+			if (fx_->isVisible() != on)
+				fx_->setVisible(on);
+		}
 		const char *state = index_ == program ? "program" : index_ == preview ? "preview" : "idle";
 		if (state_ != state) {
 			state_ = state;
@@ -336,6 +356,7 @@ private:
 	audioui::StereoMeter *meter_ = nullptr;
 	audioui::FaderWidget *fader_ = nullptr;
 	QPushButton *mute_ = nullptr, *pfl_ = nullptr, *afv_ = nullptr;
+	QLabel *fx_ = nullptr;
 	std::vector<QPushButton *> busBtns_;
 	const char *state_ = "";
 };
@@ -402,6 +423,25 @@ public:
 		name->setToolTip(bus == 0 ? TR("Mixer", "Bus M «Master stream»: what goes to the stream and the program recording")
 					  : TR("Mixer", "Bus ") + audioui::BusLetter(bus));
 		v->addWidget(name);
+		/* the bus processing: FX badge, gain reduction, ⚙ «Обработка» */
+		auto *fxRow = new QHBoxLayout();
+		fxRow->setSpacing(2);
+		fx_ = FxBadge(this);
+		gr_ = new audiodlg::GrMeter(this, true);
+		gr_->setToolTip(TR("Mixer", "Gain reduction of the bus processing (compressor, limiter, gate)"));
+		auto *cog = new QPushButton(QString::fromUtf8("⚙"), this);
+		cog->setObjectName("chCog");
+		cog->setFocusPolicy(Qt::NoFocus);
+		cog->setToolTip(TR("Mixer", "Processing of the bus: gain, gate, parametric EQ, compressor, limiter (before the bus fader)"));
+		cog->setFixedSize(20, 16);
+		connect(cog, &QPushButton::clicked, this, [this]() {
+			audiodlg::BusFxDialog d(sw_->Audio(), bus_, this);
+			d.exec();
+		});
+		fxRow->addWidget(fx_);
+		fxRow->addWidget(gr_, 1);
+		fxRow->addWidget(cog);
+		v->addLayout(fxRow);
 		auto *mid = new QHBoxLayout();
 		mid->setSpacing(4);
 		meter_ = new audioui::StereoMeter(this, 18);
@@ -462,6 +502,15 @@ public:
 		sync(solo_, sw_->Audio().BusSolo(bus_));
 		sync(master_, sw_->Audio().BusToMaster(bus_));
 		fader_->SetDb(audioui::DbFromLin(sw_->Audio().BusLevel(bus_)));
+		{
+			auto chain = sw_->Audio().BusFx(bus_);
+			const bool on = chain->Active();
+			if (fx_->isVisible() != on)
+				fx_->setVisible(on);
+			float g = 0, c = 0, l = 0;
+			chain->Reduction(g, c, l);
+			gr_->SetDb(std::min({g, c, l}));
+		}
 		if (++tick_ % 25 == 0) /* calls come and go */
 			UpdateDest();
 	}
@@ -576,6 +625,8 @@ private:
 	WrapButton *dest_ = nullptr;
 	QString shown_;
 	int tick_ = 0;
+	QLabel *fx_ = nullptr;
+	audiodlg::GrMeter *gr_ = nullptr;
 };
 
 /* ---- the panel ---- */
@@ -900,6 +951,7 @@ private:
 					a.SetBusToSink(b, it.key().toStdString(), true);
 		for (int b = 1; b < myobs::kMaxBuses; b++)
 			a.SetBusToMaster(b, BusSettings::Bit("mixer/busToMaster", b, false));
+		sound::RestoreBusFx(a);
 		ApplyPflDevice();
 	}
 

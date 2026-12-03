@@ -30,6 +30,8 @@
 
 #include <obs.h>
 
+#include "audiofx.hpp"
+
 #include <deque>
 #include <map>
 #include <memory>
@@ -60,13 +62,6 @@ inline bool SourceHasAudio(obs_source_t *s)
 {
 	return s && (obs_source_get_output_flags(s) & OBS_SOURCE_AUDIO) != 0;
 }
-
-/* Where the sound effects of an input (gate, compressor, EQ, limiter - obs-filters audio filters) live:
- * the input itself, or - for an input that renders its sound itself (a clip, a stinger) - a private
- * source of its own the router passes that sound through every tick (libobs runs audio filters only
- * on queued sound). Borrowed: valid while the input lives. The input's sync offset («Задержка») is
- * applied by the router to such sound too. */
-obs_source_t *EffectsHost(obs_source_t *input);
 
 /* Console fader taper, shared by the fader widgets and the fader automation: position 0..1 along the
  * fader <-> dB; 0 dB sits at 3/4 of the travel; at or below kFaderMinDb = −∞. Automation moves the
@@ -192,8 +187,13 @@ public:
 
 	// Input strip: trim (linear gain before the fader, 0..~16 = +24 dB), balance (-1 left .. 1 right)
 	// and the send level to each bus (linear, 1 = as the fader). All ramped within a tick (no clicks).
+	// The trim is the first stage of the input's processing (fx::InputChain: gain -> gate -> EQ ->
+	// compressor -> limiter), which runs before its fader for every kind of input.
 	void SetTrim(obs_source_t *input, float gain);
 	float Trim(obs_source_t *input) const;
+	// The processing of a bus (gain -> gate -> EQ -> compressor -> limiter on the bus sum, before the
+	// bus fader and mute; it reaches everything the bus feeds). Always there (all off by default).
+	std::shared_ptr<fx::Chain> BusFx(int bus) const;
 	void SetBalance(obs_source_t *input, float pan);
 	float Balance(obs_source_t *input) const;
 	void SetSendLevel(obs_source_t *input, int bus, float level);
@@ -267,14 +267,13 @@ private:
 		bool beforePresent = false;
 		bool pfl = false; // solo
 		bool live = false; // played off air: sounds as if on air (SetLive)
-		float trim = 1.0f, trimNow = 1.0f;
 		float pan = 0.0f, panNow = 0.0f;
 		float send[kMaxBuses] = {1, 1, 1, 1, 1, 1, 1, 1};
 		float sendNow[kMaxBuses] = {1, 1, 1, 1, 1, 1, 1, 1};
 		std::shared_ptr<PflFifo> pflFifo; // queued inputs with PFL on: fed by a capture callback
 		std::shared_ptr<AudioSink> tap;    // per-input recording
-		/* self-rendering sound: its effects (EffectsHost) and its delay line (the sync offset) */
-		void *fx = nullptr; // FxEntry (audiobus.cpp), lives as long as the input
+		/* self-rendering sound: its processing (the router runs it) and its delay line (the sync offset) */
+		std::shared_ptr<fx::Chain> chain;
 		std::deque<float> delayLine[2];
 		size_t delayWant = 0;   // samples
 		int64_t delayDrain = 0; // samples of sound still in the delay line after the clip stopped giving sound
@@ -302,6 +301,7 @@ private:
 		std::shared_ptr<AudioSink> sink;
 		uint32_t buses = 0; // buses sent to this device
 		std::vector<obs_source_t *> minus; // mix-minus: these inputs never reach this sink
+		fx::Chain::ProcessorPtr minusFx[kMaxBuses]; // mix-minus: its own run of each bus's processing
 	};
 	void Retarget(Input &in, uint32_t rampMs, size_t sampleRate);
 	static void PflCapture(void *param, obs_source_t *, const struct audio_data *data, bool muted);
@@ -317,6 +317,7 @@ private:
 	std::vector<Input> inputs_;
 	std::map<std::string, Sink> sinks_;
 	BusState busState_[kMaxBuses];
+	std::shared_ptr<fx::Chain> busFx_[kMaxBuses];
 	std::string pflSink_;
 	int monitorBus_ = 0;
 	SoloMode soloMode_ = SoloMode::Afl;

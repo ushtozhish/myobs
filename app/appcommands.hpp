@@ -670,6 +670,25 @@ inline void RegisterCommands(const Context &c)
 		inputs->ScheduleSave();
 		return true;
 	});
+	bus.Register("bus/fx", [sw](const CommandArgs &a) {
+		const int b = FindBus(a, 0);
+		if (b < 0)
+			return false;
+		auto chain = sw->Audio().BusFx(b);
+		const QString key = QString::fromStdString(myobs::ArgText(a, 1));
+		if (key.compare("all", Qt::CaseInsensitive) == 0) {
+			myobs::fx::Params p = chain->Get();
+			p.bypass = !Flag(a, 2, !p.bypass);
+			chain->Set(p);
+		} else {
+			const sound::Effect *e = sound::FindEffect(key);
+			if (!e)
+				return false;
+			sound::SetChainEffect(*chain, *e, Flag(a, 2, sound::ChainEffectOn(*chain, *e)));
+		}
+		sound::SaveBusFx(sw->Audio());
+		return true;
+	});
 	bus.Register("route", [sw, inputs](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		const int b = FindBus(a, 1);

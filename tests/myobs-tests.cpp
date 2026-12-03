@@ -58,6 +58,7 @@ extern "C" {
 #include "stinger.hpp"
 #include "clipcontrol.hpp"
 #include "colorgrade.hpp"
+#include "audiofx.hpp"
 #include "layers.hpp"
 #include "interact.hpp"
 #include <filesystem>
@@ -2635,23 +2636,32 @@ void TestClipEffects()
 		const double plain = SettledLevel();
 		std::printf("  clip effects: level %.3f without effects\n", plain);
 		Check(std::fabs(plain - 0.2) < 0.03, "clip effects: the clip sounds on air");
-		obs_source_t *host = myobs::EffectsHost(clip);
-		Check(host && host != clip, "clip effects: a clip has its own effects host");
-		obs_data_t *fs = obs_data_create();
-		obs_data_set_double(fs, "db", -6.0206);
-		obs_source_t *gain = obs_source_create_private("gain_filter", "test gain", fs);
-		obs_data_release(fs);
-		if (host && gain)
-			obs_source_filter_add(host, gain);
-		const double fx = SettledLevel();
-		std::printf("  clip effects: level %.3f with a -6 dB gain effect\n", fx);
-		Check(std::fabs(fx - 0.1) < 0.02, "clip effects: an effect on the clip changes its sound (-6 dB gain: half the level)");
-		obs_source_set_enabled(gain, false);
-		const double off = SettledLevel();
-		Check(std::fabs(off - 0.2) < 0.03, "clip effects: the effect switched off - the clip sounds as before");
-		if (host && gain)
-			obs_source_filter_remove(host, gain);
-		obs_source_release(gain);
+		/* the processing of a clip (the router runs it on the clip's own sound, before its fader) */
+		{
+			auto chain = myobs::fx::InputChain(clip);
+			Check(chain != nullptr, "clip effects: a clip has its processing chain");
+			sw.Audio().SetTrim(clip, 10.0f); /* +20 dB: 0.2 -> 2.0 */
+			myobs::fx::Params p = chain->Get();
+			p.limOn = true;
+			p.limCeiling = -1.0;
+			chain->Set(p);
+			const double lim = SettledLevel();
+			std::printf("  clip effects: gain +20 dB and limiter -1 dBFS: level %.4f (%.2f dBFS)\n", lim, 20.0 * std::log10(std::max(1e-9, lim)));
+			Check(std::fabs(20.0 * std::log10(std::max(1e-9, lim)) + 1.0) < 0.1, "clip effects: gain +20 dB, limiter -1 dBFS: the clip comes out at -1 dBFS (±0.1)");
+			sw.Audio().SetTrim(clip, 1.0f);
+			p.limOn = false;
+			p.eqOn = true;
+			p.bands = 1;
+			p.band[0] = myobs::fx::Band{true, myobs::fx::BandType::LowShelf, 300.0, 6.0, 0.707, 12};
+			chain->Set(p);
+			const double eq = SettledLevel();
+			const double want = 0.2 * std::pow(10.0, myobs::fx::BandDb(p.band[0], 1.0, 48000.0) / 20.0);
+			std::printf("  clip effects: low shelf +6 dB: level %.4f (analytic %.4f)\n", eq, want);
+			Check(std::fabs(20.0 * std::log10(std::max(1e-9, eq) / want)) < 0.2, "clip effects: the EQ works on a clip (low shelf +6 dB as computed)");
+			chain->Set(myobs::fx::Params());
+			const double off = SettledLevel();
+			Check(std::fabs(off - 0.2) < 0.03, "clip effects: processing off - the clip sounds as before");
+		}
 
 		/* delay: how long after a CUT the sound comes, without and with 300 ms */
 		auto onset = [&]() -> double {
@@ -2707,6 +2717,364 @@ void TestClipEffects()
 	obs_remove_raw_audio_callback(0, OnAudio, nullptr);
 	obs_source_release(other);
 	obs_source_release(clip);
+}
+
+/* ---- sound processing (core/audiofx.hpp): gain -> gate -> parametric EQ -> compressor -> limiter on
+ * inputs and buses ---- */
+
+/* the DSP alone: EQ against the analytic response, compressor static curve, gate, limiter, no clicks */
+void TestFxDsp()
+{
+	using namespace myobs::fx;
+	const double R = 48000.0;
+	bool rawPeak = false; /* the limiter: the real sample peak */
+	auto run = [&](Chain &c, double amp, double freq, double sec, double *peak, double *maxStep, float *last) {
+		const size_t N = 1024;
+		std::vector<float> l(N), r(N);
+		float *d[2] = {l.data(), r.data()};
+		static double ph = 0.0;
+		double pk = 0.0, ms = 0.0, sq = 0.0;
+		size_t nsq = 0;
+		const size_t total = (size_t)(sec * R);
+		for (size_t done = 0; done < total; done += N) {
+			for (size_t i = 0; i < N; i++) {
+				l[i] = r[i] = (float)(freq > 0.0 ? amp * std::sin(ph) : amp);
+				ph += 2.0 * 3.14159265358979323846 * freq / R;
+			}
+			c.Process(d, 2, N, R);
+			for (size_t i = 0; i < N; i++) {
+				if (done > total / 2) {
+					pk = std::max(pk, (double)std::fabs(l[i]));
+					sq += (double)l[i] * l[i];
+					nsq++;
+				}
+				if (last) {
+					ms = std::max(ms, (double)std::fabs(l[i] - *last));
+					*last = l[i];
+				}
+			}
+		}
+		if (peak) /* a sine: its amplitude from the RMS (sample peaks miss the top); DC: the peak */
+			*peak = freq > 0.0 && nsq && !rawPeak ? std::sqrt(2.0 * sq / (double)nsq) : pk;
+		if (maxStep)
+			*maxStep = ms;
+	};
+	/* EQ: a sine through the bands vs the analytic response of their biquads */
+	Params eq;
+	eq.eqOn = true;
+	eq.bands = 4;
+	eq.band[0] = {true, BandType::LowCut, 60.0, 0.0, 0.707, 24};
+	eq.band[1] = {true, BandType::Bell, 1000.0, 6.0, 1.4, 12};
+	eq.band[2] = {true, BandType::HighShelf, 8000.0, -4.0, 0.707, 12};
+	eq.band[3] = {true, BandType::Notch, 3150.0, 0.0, 4.0, 12};
+	bool eqOk = true;
+	for (double f : {100.0, 440.0, 1000.0, 2000.0, 5000.0, 12000.0}) {
+		Chain c;
+		c.Set(eq);
+		double pk = 0.0;
+		run(c, 0.1, f, 1.0, &pk, nullptr, nullptr);
+		const double got = 20.0 * std::log10(pk / 0.1), want = EqDb(eq, f, R);
+		std::printf("  fx EQ %6.0f Hz: measured %+7.3f dB, analytic %+7.3f dB\n", f, got, want);
+		eqOk = eqOk && std::fabs(got - want) < 0.1;
+	}
+	Check(eqOk, "fx: the EQ (low cut 24 dB/oct, bell, high shelf, notch) matches the analytic response within 0.1 dB");
+	Check(std::fabs(BandDb(eq.band[1], 1000.0, R) - 6.0) < 0.01, "fx: a bell has its gain at its centre");
+	Check(std::fabs(BandDb(eq.band[0], 60.0, R) + 3.01) < 0.05, "fx: a Butterworth low cut is -3 dB at its frequency");
+	{ /* 48 dB/oct: one octave below the cut ~ -48 dB */
+		Band b{true, BandType::LowCut, 1000.0, 0.0, 0.707, 48};
+		const double oct = BandDb(b, 500.0, R);
+		std::printf("  fx low cut 48 dB/oct: %.1f dB one octave below\n", oct);
+		Check(oct < -44.0 && oct > -52.0, "fx: a 48 dB/oct cut falls ~48 dB in the first octave");
+	}
+	/* compressor: the static curve (steady levels) */
+	bool compOk = true;
+	for (double lv : {-40.0, -20.0, -15.0, -10.0, -3.0}) {
+		Chain c;
+		Params p;
+		p.compOn = true;
+		p.compThreshold = -18.0;
+		p.compRatio = 4.0;
+		p.compKnee = 6.0;
+		p.compMakeup = 2.0;
+		c.Set(p);
+		double pk = 0.0;
+		run(c, std::pow(10.0, lv / 20.0), 0.0, 1.5, &pk, nullptr, nullptr);
+		const double got = 20.0 * std::log10(pk), want = lv + CompressorGainDb(lv, -18.0, 4.0, 6.0) + 2.0;
+		std::printf("  fx compressor in %+6.1f dBFS: out %+7.2f, curve %+7.2f\n", lv, got, want);
+		compOk = compOk && std::fabs(got - want) < 0.1;
+	}
+	Check(compOk, "fx: the compressor follows its static curve (threshold -18, 4:1, knee 6, makeup +2) within 0.1 dB");
+	{ /* gate */
+		Chain c;
+		Params p;
+		p.gateOn = true;
+		p.gateThreshold = -40.0;
+		p.gateRange = -60.0;
+		c.Set(p);
+		double below = 0.0, above = 0.0;
+		run(c, 0.003, 0.0, 3.0, &below, nullptr, nullptr); /* -50 dBFS */
+		run(c, 0.1, 0.0, 1.0, &above, nullptr, nullptr);
+		std::printf("  fx gate: -50 dBFS -> %.1f dBFS, -20 dBFS -> %.1f dBFS\n", 20.0 * std::log10(below + 1e-12), 20.0 * std::log10(above));
+		Check(20.0 * std::log10(below + 1e-12) < -100.0, "fx: the gate closes below its threshold (range -60 dB)");
+		Check(std::fabs(above - 0.1) < 0.001, "fx: the gate opens above its threshold");
+	}
+	{ /* limiter on sines: +20 dB into -1 dBFS */
+		rawPeak = true;
+		bool ok = true;
+		for (double f : {100.0, 1000.0, 9000.0, 15000.0}) {
+			Chain c;
+			Params p;
+			p.trim = 10.0;
+			p.limOn = true;
+			p.limCeiling = -1.0;
+			c.Set(p);
+			double pk = 0.0;
+			run(c, 0.5, f, 1.0, &pk, nullptr, nullptr);
+			std::printf("  fx limiter %5.0f Hz, +20 dB: peak %.3f dBFS\n", f, 20.0 * std::log10(pk));
+			ok = ok && 20.0 * std::log10(pk) <= -0.9;
+		}
+		Check(ok, "fx: the limiter keeps +20 dB sines under its -1 dBFS ceiling");
+	}
+	{ /* no clicks: every parameter changed while a steady signal plays */
+		Chain c;
+		Params p;
+		c.Set(p);
+		float last = 0.3f;
+		double step = 0.0, worst = 0.0;
+		run(c, 0.3, 0.0, 0.2, nullptr, &step, &last);
+		std::mt19937 rng(7);
+		std::uniform_real_distribution<double> u(0.0, 1.0);
+		for (int k = 0; k < 60; k++) {
+			p.trim = std::pow(10.0, (u(rng) * 24.0 - 6.0) / 20.0);
+			p.gateOn = u(rng) < 0.5;
+			p.gateThreshold = -70.0;
+			p.eqOn = u(rng) < 0.7;
+			p.bands = 1 + (int)(u(rng) * 7.99);
+			for (int b = 0; b < p.bands; b++) {
+				Band &bb = p.band[(size_t)b];
+				bb.on = u(rng) < 0.8;
+				bb.type = u(rng) < 0.5 ? BandType::Bell : u(rng) < 0.5 ? BandType::LowShelf : BandType::HighShelf;
+				bb.freq = 20.0 * std::pow(1000.0, u(rng));
+				bb.gain = u(rng) * 24.0 - 12.0;
+				bb.q = 0.3 + u(rng) * 3.0;
+			}
+			p.compOn = u(rng) < 0.6;
+			p.compThreshold = -30.0 + u(rng) * 20.0;
+			p.compMakeup = u(rng) * 6.0;
+			p.limOn = u(rng) < 0.6;
+			p.limCeiling = -6.0 + u(rng) * 5.0;
+			p.limLookahead = 1.0 + u(rng) * 4.0;
+			p.bypass = u(rng) < 0.1;
+			c.Set(p);
+			run(c, 0.3, 0.0, 0.05 + u(rng) * 0.1, nullptr, &step, &last);
+			worst = std::max(worst, step);
+		}
+		std::printf("  fx: 60 random parameter changes on a steady signal, largest step %.4f\n", worst);
+		Check(worst < 0.05, "fx: no clicks on parameter changes (largest step < 0.05)");
+	}
+}
+
+/* the mix 0 (stream) and a device: level (mean of the last 0.4 s), peak and the largest sample step */
+struct FxProbe {
+	std::mutex m;
+	std::vector<std::pair<uint64_t, double>> blocks;
+	float last = 0.0f;
+	double peak = 0.0, step = 0.0;
+	void Add(const float *f, size_t n)
+	{
+		std::lock_guard<std::mutex> lock(m);
+		double sum = 0.0;
+		for (size_t i = 0; i < n; i++) {
+			sum += f[i];
+			peak = std::max(peak, (double)std::fabs(f[i]));
+			step = std::max(step, (double)std::fabs(f[i] - last));
+			last = f[i];
+		}
+		blocks.push_back({os_gettime_ns(), n ? sum / (double)n : 0.0});
+	}
+	void ResetPeaks()
+	{
+		std::lock_guard<std::mutex> lock(m);
+		peak = step = 0.0;
+	}
+	double Level()
+	{
+		const uint64_t from = os_gettime_ns() - 400000000ULL;
+		std::lock_guard<std::mutex> lock(m);
+		double sum = 0.0;
+		int n = 0;
+		for (auto &[t, v] : blocks)
+			if (t >= from) {
+				sum += v;
+				n++;
+			}
+		return n ? sum / n : -1.0;
+	}
+};
+FxProbe g_fxMix;
+void OnFxMix(void *, size_t, audio_data *data)
+{
+	if (data && data->data[0])
+		g_fxMix.Add((const float *)data->data[0], data->frames);
+}
+class ProbeSink : public myobs::AudioSink {
+public:
+	FxProbe probe;
+	void Push(const float *l, const float *, size_t n) override { probe.Add(l, n); }
+};
+
+/* on the engine: a regular (queued) input and the buses */
+void TestSoundFx()
+{
+	using namespace myobs::fx;
+	auto settle = []() { std::this_thread::sleep_for(std::chrono::milliseconds(1500)); };
+	auto dbfs = [](double v) { return 20.0 * std::log10(std::max(1e-9, std::fabs(v))); };
+	obs_source_t *mic = MakeSoundInput(1, 0.5), *other = MakeSoundInput(2, 0.2), *guest = MakeSoundInput(3, 0.6);
+	obs_add_raw_audio_callback(0, nullptr, OnFxMix, nullptr);
+	auto dev = std::make_shared<ProbeSink>();
+	auto ret = std::make_shared<ProbeSink>();
+	{
+		myobs::Switcher sw;
+		sw.AddInput(mic, "fx mic");
+		sw.AddInput(other, "fx other");
+		sw.AddInput(guest, "fx guest");
+		for (int i = 0; i < 3; i++)
+			sw.SetAudioAfv(i, false);
+		myobs::AudioBus &a = sw.Audio();
+		sw.SetAudioRoute(1, 0, false);
+		sw.SetAudioRoute(2, 0, false);
+		settle();
+		std::printf("  fx: mic alone %.4f\n", g_fxMix.Level());
+		Check(std::fabs(g_fxMix.Level() - 0.5) < 0.02, "fx: a regular input sounds as it is with no processing");
+
+		/* the operator's case: gain +20 dB, limiter on - the limiter sees the gain (it is before it) */
+		auto chain = InputChain(mic);
+		a.SetTrim(mic, 10.0f);
+		Params p = chain->Get();
+		p.limOn = true;
+		p.limCeiling = -1.0;
+		chain->Set(p);
+		settle();
+		g_fxMix.ResetPeaks();
+		std::this_thread::sleep_for(std::chrono::milliseconds(800));
+		std::printf("  fx: mic +20 dB with the limiter at -1 dBFS: level %.2f dBFS, peak %.2f dBFS\n", dbfs(g_fxMix.Level()), dbfs(g_fxMix.peak));
+		Check(std::fabs(dbfs(g_fxMix.Level()) + 1.0) < 0.1 && dbfs(g_fxMix.peak) <= -0.9,
+		      "fx: gain +20 dB and limiter -1 dBFS on a regular input: the output peak stays at -1 dBFS (±0.1)");
+		float pre[2], post[2];
+		a.TakeInputLevels(mic, pre, post);
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		a.TakeInputLevels(mic, pre, post);
+		Check(std::fabs(dbfs(pre[0]) + 1.0) < 0.15, "fx: the input's meter shows the sound after its processing");
+		float gg, gc, gl;
+		chain->Reduction(gg, gc, gl);
+		std::printf("  fx: limiter gain reduction %.2f dB\n", gl);
+		Check(gl < -14.0 && gl > -16.0, "fx: the limiter's gain reduction meter shows its work (5.0 -> 0.891: ~ -15 dB)");
+
+		/* compressor and EQ on the regular input (steady level 0.5 = -6 dBFS) */
+		a.SetTrim(mic, 1.0f);
+		p.limOn = false;
+		p.compOn = true;
+		p.compThreshold = -18.0;
+		p.compRatio = 4.0;
+		p.compKnee = 6.0;
+		chain->Set(p);
+		settle();
+		std::printf("  fx: compressor on -6 dBFS: %.2f dBFS (curve %.2f)\n", dbfs(g_fxMix.Level()), -6.02 + CompressorGainDb(-6.02, -18.0, 4.0, 6.0));
+		Check(std::fabs(dbfs(g_fxMix.Level()) - (-6.02 + CompressorGainDb(-6.02, -18.0, 4.0, 6.0))) < 0.15, "fx: the compressor on a regular input follows its curve");
+		p.compOn = false;
+		p.eqOn = true;
+		p.bands = 1;
+		p.band[0] = Band{true, BandType::LowShelf, 300.0, 6.0, 0.707, 12};
+		chain->Set(p);
+		settle();
+		const double want = 0.5 * std::pow(10.0, BandDb(p.band[0], 1.0, 48000.0) / 20.0);
+		std::printf("  fx: low shelf +6 dB: %.4f (analytic %.4f)\n", g_fxMix.Level(), want);
+		Check(std::fabs(dbfs(g_fxMix.Level() / want)) < 0.1, "fx: the EQ on a regular input gives its analytic response (±0.1 dB)");
+		p.eqOn = false;
+		p.gateOn = true;
+		p.gateThreshold = -3.0; /* above the input: closes */
+		chain->Set(p);
+		settle();
+		Check(std::fabs(g_fxMix.Level()) < 0.001, "fx: the gate closes a regular input below its threshold");
+		chain->Set(Params());
+		settle();
+
+		/* no clicks on the stream while the processing of the input changes */
+		g_fxMix.ResetPeaks();
+		std::mt19937 rng(3);
+		std::uniform_real_distribution<double> u(0.0, 1.0);
+		for (int k = 0; k < 20; k++) {
+			Params q;
+			q.trim = std::pow(10.0, (u(rng) * 12.0 - 6.0) / 20.0);
+			q.eqOn = u(rng) < 0.7;
+			q.bands = 2;
+			q.band[0] = Band{true, BandType::LowShelf, 50.0 + u(rng) * 500.0, u(rng) * 12.0 - 6.0, 0.707, 12};
+			q.band[1] = Band{u(rng) < 0.5, BandType::Bell, 1000.0, 3.0, 1.0, 12};
+			q.compOn = u(rng) < 0.5;
+			q.limOn = u(rng) < 0.5;
+			q.limCeiling = -3.0;
+			chain->Set(q);
+			std::this_thread::sleep_for(std::chrono::milliseconds(60));
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		std::printf("  fx: 20 changes on air, largest step of the stream %.4f\n", g_fxMix.step);
+		Check(g_fxMix.step < 0.05, "fx: no clicks on the stream while an input's processing changes (step < 0.05)");
+		chain->Set(Params());
+
+		/* the Master's limiter: a hot mix stays under the ceiling in the stream */
+		sw.SetAudioRoute(1, 0, true);
+		a.SetTrim(mic, 2.0f); /* 1.0 + 0.2 */
+		auto master = a.BusFx(0);
+		Params m;
+		m.limOn = true;
+		m.limCeiling = -1.0;
+		master->Set(m);
+		settle();
+		g_fxMix.ResetPeaks();
+		std::this_thread::sleep_for(std::chrono::milliseconds(800));
+		std::printf("  fx: Master limiter, mix 1.2 in: stream %.2f dBFS, peak %.2f dBFS\n", dbfs(g_fxMix.Level()), dbfs(g_fxMix.peak));
+		Check(dbfs(g_fxMix.peak) <= -0.9 && std::fabs(dbfs(g_fxMix.Level()) + 1.0) < 0.1, "fx: limiter on Master: the stream mix peak stays at the ceiling");
+		Check(master->Active(), "fx: the Master's processing reads as active (FX badge)");
+
+		/* mix-minus with the Master processed: the guest's return is the processed program without him */
+		const std::string id = std::string(myobs::kCallSinkPrefix) + "fx";
+		a.AddSink(id, ret);
+		a.SetBusToSink(0, id, true);
+		a.SetSinkMinus(id, {guest});
+		a.SetTrim(mic, 0.6f); /* host 0.3 */
+		a.SetTrim(guest, 2.0f); /* guest 1.2: «limited Master minus the guest» would go negative */
+		sw.SetAudioRoute(1, 0, false);
+		sw.SetAudioRoute(2, 0, true); /* Master 1.5 -> 0.891 */
+		settle();
+		std::printf("  fx: Master limited %.4f, the guest's return %.4f (expected 0.3)\n", g_fxMix.Level(), ret->probe.Level());
+		Check(std::fabs(ret->probe.Level() - 0.3) < 0.01, "fx: mix-minus with Master processing: the return has the host only, the guest fully out");
+		a.SetSinkMinus(id, {});
+		a.RemoveSink(id);
+		a.SetTrim(guest, 1.0f);
+		master->Set(Params());
+
+		/* a bus's EQ reaches a device it feeds */
+		sw.SetAudioRoute(2, 0, false);
+		sw.SetAudioRoute(1, 1, true); /* other (0.2) -> bus A */
+		a.AddSink("fxdev", dev);
+		a.SetBusToSink(1, "fxdev", true);
+		settle();
+		const double before = dev->probe.Level();
+		Params be;
+		be.eqOn = true;
+		be.bands = 1;
+		be.band[0] = Band{true, BandType::LowShelf, 200.0, 6.0, 0.707, 12};
+		a.BusFx(1)->Set(be);
+		settle();
+		const double after = dev->probe.Level(), wantDev = 0.2 * std::pow(10.0, BandDb(be.band[0], 1.0, 48000.0) / 20.0);
+		std::printf("  fx: device on bus A %.4f, with the bus EQ %.4f (analytic %.4f)\n", before, after, wantDev);
+		Check(std::fabs(before - 0.2) < 0.01 && std::fabs(dbfs(after / wantDev)) < 0.1, "fx: a bus EQ is applied to the device the bus feeds");
+		a.BusFx(1)->Set(Params());
+		a.RemoveSink("fxdev");
+	}
+	obs_remove_raw_audio_callback(0, OnFxMix, nullptr);
+	for (obs_source_t *s : {mic, other, guest})
+		obs_source_release(s);
 }
 
 void TestRemoveInput()
@@ -3941,6 +4309,8 @@ int main()
 		TestClipLoop();
 		TestClipModes();
 		TestScreenBuses();
+		TestFxDsp();
+		TestSoundFx();
 		TestClipEffects();
 		TestClipChaos();
 		TestGuestFeed();
