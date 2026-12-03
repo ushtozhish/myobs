@@ -1470,10 +1470,9 @@ public:
 			blog(LOG_INFO, "demo SRT input: %s", outputsui::NetDetail(o).toUtf8().constData());
 			check(o["state"].toString() == "live" && o["frames"].toInt() > 60 && o["audio_frames"].toInt() > 30,
 			      "SRT input receives the program from the SRT output (picture and sound)");
-			check(myobs::Commands().Run("input/reconnect", {index + 1}), "command «input/reconnect» reaches the SRT input");
 			inputs_->SelectTab("0");
 			inputs_->ScrollToInput(index);
-			QTimer::singleShot(1800, this, [=, this]() { /* connected again, fresh numbers on the tile */
+			QTimer::singleShot(1000, this, [=, this]() { /* the tile's numbers refreshed (twice a second) */
 				QApplication::processEvents();
 				RefreshSwitch();
 				auto targets = inputs_->ThumbTargets();
@@ -1501,6 +1500,7 @@ public:
 						check(text.contains("SRT"), "«Analytics» shows the SRT output and the SRT input's numbers");
 						analytics_->hide();
 					}
+					check(myobs::Commands().Run("input/reconnect", {index + 1}), "command «input/reconnect» reaches the SRT input");
 					myobs::Commands().Run("srt/stop", {"demo-srt"});
 					myobs::Commands().Run("ndi/stop");
 					done();
