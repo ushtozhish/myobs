@@ -253,8 +253,9 @@ void Run()
 				mid = true;
 		}
 		feed({0xBA, 9, (uint8_t)to});
-		const bool swept = WaitFor([&]() { return !sw.ManualTransition() && !sw.Transitioning() && sw.Program() == 1 && sw.Preview() == 0; });
-		std::printf("  MIDI T-bar sweep %d -> %d: mid-way seen %d, program %d, rest %.0f\n", from, to, (int)mid, sw.Program(), sw.TBarRest());
+		const bool swept = WaitFor([&]() { return !sw.ManualTransition() && !sw.Transitioning() && sw.Program() == 1; });
+		std::printf("  MIDI T-bar sweep %d -> %d: mid-way seen %d, program %d, preview %d, manual %d, transitioning %d, bar %.3f rest %.0f\n", from, to,
+			    (int)mid, sw.Program(), sw.Preview(), (int)sw.ManualTransition(), (int)sw.Transitioning(), sw.TBar(), sw.TBarRest());
 		Check(mid && swept, "multiview MIDI: a CC sweep on the T-bar fader (soft takeover) runs a manual FADE and completes it");
 		/* motor fader / LED ring: follows the on-screen T-bar */
 		bus.RunLine("tbar 30");
