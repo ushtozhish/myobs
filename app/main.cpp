@@ -600,7 +600,11 @@ public:
 				w->ControlBar()->Bar()->MoveTo(0.0f); /* back to its rest: the manual transition is cancelled */
 				multiview_->Engine()->SetHover(myobs::Multiview::kNone);
 				w->close();
+			} else {
+				blog(LOG_WARNING, "demo: the multiview window is not there for 15_multiview_window.png");
 			}
+			/* whatever happened to the window: the bar at its rest, no manual transition left for the show after */
+			switcher_->SetTBar(switcher_->TBarRest());
 			ShowAnalytics();
 		});
 		QTimer::singleShot(21200, this, [this, dir]() {
