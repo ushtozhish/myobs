@@ -952,11 +952,12 @@ void TestMergeLayers()
 			if (!px.empty())
 				greenBack[i] = at(px, stride, 567, kH / 2)[1];
 			const float e = myobs::MergeEase(MergeEasing::EaseInOut, levels[i]);
-			widthOk = widthOk && std::abs(back[i].W() - (640.0f - 384.0f * e)) <= 4.0f;
+			/* B's box lies over A (B is above A in the 2-up): the size is read along the column (height) */
+			widthOk = widthOk && std::abs((back[i].b - back[i].t + 1) - (360.0f - 216.0f * e)) <= 4.0f;
 			seen += " " + describe(back[i]);
 		}
-		const bool shrinks = back[0].l < back[1].l && back[1].l < back[2].l && back[0].r > back[1].r && back[1].r > back[2].r &&
-				     back[0].t < back[1].t && back[1].t < back[2].t;
+		const bool shrinks = back[0].l < back[1].l && back[1].l < back[2].l && back[0].t < back[1].t && back[1].t < back[2].t &&
+				     back[0].b > back[1].b && back[1].b > back[2].b;
 		Check(shrinks && widthOk, "merge A -> 2-up: A zooms back into its box (25/50/75 %:" + seen + ")");
 		Check(greenBack[2] > greenBack[1] && greenBack[2] > 20, "merge A -> 2-up: B fades in (" + std::to_string(greenBack[1]) + " < " +
 										  std::to_string(greenBack[2]) + ")");
