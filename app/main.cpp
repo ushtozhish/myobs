@@ -619,11 +619,11 @@ public:
 			*finished = true;
 			/* the layers and colour windows last, then the checks */
 			/* NDI / SRT outputs first (short), then the layers and colour windows, then the checks */
+			DemoDialogs(dir); /* the windows at 100 % first (the show after them is long) */
 			DemoOutputs(dir, [this, dir]() {
 				DemoLayersColor(dir, [this, dir]() {
 					DemoScreens(dir, [this, dir]() {
-						DemoZoom(dir, [this, dir]() {
-							DemoDialogs(dir);
+						DemoZoom(dir, [this]() {
 							DemoChecks();
 							QApplication::quit();
 						});
