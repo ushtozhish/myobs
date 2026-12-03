@@ -1233,7 +1233,9 @@ public:
 				if (panel) {
 					panel->grab().save(dir + "/31_color.png");
 					blog(LOG_INFO, "demo screenshot 31_color.png");
-					panel->SetScope(2);
+					panel->SetScope(2, 0); /* Vectorscope and Histogram, side by side */
+					panel->SetScope(3, 1);
+					panel->SetScopesSideBySide(true);
 				}
 				QTimer::singleShot(1200, this, [this, dir, done, cam1, cam2, check, panel]() {
 					if (panel) {

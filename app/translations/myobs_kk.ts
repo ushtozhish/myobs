@@ -6580,6 +6580,34 @@ On air the clip continues from where it stands</source>
 <context>
     <name>Color</name>
     <message>
+        <source>Waveform and Histogram: the luma, or R, G and B over each other (white where they meet)</source>
+        <translation>Waveform және Histogram: жарықтық немесе R, G және B бір-бірінің үстінде (сәйкес келген жерде ақ)</translation>
+    </message>
+    <message>
+        <source>RGB overlay</source>
+        <translation>RGB қабаттасып</translation>
+    </message>
+    <message>
+        <source>Luma (Y)</source>
+        <translation>Жарықтық (Y)</translation>
+    </message>
+    <message>
+        <source>Density on a log scale: faint parts of the picture show up next to large flat areas</source>
+        <translation>Тығыздық логарифмдік шкалада: суреттің әлсіз бөліктері үлкен біркелкі аймақтардың жанында көрінеді</translation>
+    </message>
+    <message>
+        <source>Log scale</source>
+        <translation>Лог. шкала</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Қатар</translation>
+    </message>
+    <message>
+        <source>One under the other</source>
+        <translation>Бірінің астында бірі</translation>
+    </message>
+    <message>
         <source>LUT not applied: %1</source>
         <translation>LUT қолданылмады: %1</translation>
     </message>

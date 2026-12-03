@@ -3,8 +3,9 @@
  * Wheels Lift / Gamma / Gain / Offset (puck = colour, slider under it = master; double click = reset;
  * Shift = fine), exposure, white balance (temperature / tint), contrast with pivot, saturation, hue,
  * curves (master, R, G, B), LUT (.cube 1D / 3D) with intensity. Before / after (bypass), reset, copy /
- * paste a grade between inputs, presets (saved for every project). Scopes of the input after the grade:
- * Waveform, Parade, Vectorscope (names as in the colorist's own tools). Opened from the tile menu
+ * paste a grade between inputs, presets (saved for every project). Two scopes of the input after the
+ * grade (the picture itself is on the monitors): Waveform, Parade, Vectorscope, Histogram (names as in
+ * the colorist's own tools), density drawn, luma or RGB, linear or log. Opened from the tile menu
  * («Цвет…») and the «Цвет» button (the input in Preview). Commands: color <input> preset <name>,
  * color <input> bypass on|off|toggle, color <input> reset. */
 #pragma once
@@ -497,32 +498,72 @@ private:
 	int drag_ = -1;
 };
 
-/* ---- scopes: Waveform, Parade, Vectorscope ---- */
+/* ---- scopes: Waveform, Parade, Vectorscope, Histogram ---- */
 
+/* Density scopes like a colorist's: every pixel of the graded input adds to its cell, the brightness of
+ * a cell is how many pixels landed there (linear or log scale), so flat areas are solid lines and the
+ * spread of a gradient is a soft band - not a scatter of dots. Built on the window thread from the
+ * picture SourceGrab hands over (the engine never waits for it); drawn smoothly scaled to the widget at
+ * its device pixel ratio (crisp at 150 %). */
 class Scope : public QWidget {
 public:
-	enum class Kind { Waveform = 0, Parade = 1, Vectorscope = 2 };
-	explicit Scope(QWidget *parent) : QWidget(parent) { setMinimumSize(300, 220); }
+	enum class Kind { Waveform = 0, Parade = 1, Vectorscope = 2, Histogram = 3 };
+	static constexpr int kKinds = 4;
+	static const char *KindName(int k)
+	{
+		static const char *n[] = {"Waveform", "Parade", "Vectorscope", "Histogram"};
+		return n[std::clamp(k, 0, kKinds - 1)];
+	}
+	explicit Scope(QWidget *parent) : QWidget(parent)
+	{
+		setMinimumSize(220, 160);
+		setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+	}
 	void SetKind(Kind k)
 	{
 		kind_ = k;
 		Rebuild();
 	}
-	void SetImage(const QImage &img)
+	Kind GetKind() const { return kind_; }
+	/* display options shared by the panel's scopes */
+	void SetOptions(bool logScale, bool waveRgb)
 	{
-		src_ = img.convertToFormat(QImage::Format_RGBA8888);
+		log_ = logScale;
+		rgb_ = waveRgb;
 		Rebuild();
 	}
+	void SetImage(const QImage &img)
+	{
+		src_ = img.format() == QImage::Format_RGBA8888 || img.format() == QImage::Format_RGBA8888_Premultiplied
+			       ? img
+			       : img.convertToFormat(QImage::Format_RGBA8888);
+		if (isVisible())
+			Rebuild();
+	}
+	bool HasPicture() const { return !plot_.isNull() || histMax_ > 0; }
 
 protected:
+	void showEvent(QShowEvent *) override { Rebuild(); }
+	QRectF PlotRect() const
+	{
+		if (kind_ == Kind::Vectorscope) {
+			const double s = std::max(10.0, std::min(width(), height()) - 12.0);
+			return QRectF((width() - s) / 2, (height() - s) / 2, s, s);
+		}
+		return QRectF(rect()).adjusted(LabelW() + 4, 6, -6, -6);
+	}
+	int LabelW() const { return fontMetrics().horizontalAdvance("100") + 4; }
 	void paintEvent(QPaintEvent *) override
 	{
 		QPainter g(this);
 		g.fillRect(rect(), QColor("#0b0c0e"));
 		g.setRenderHint(QPainter::Antialiasing);
+		g.setRenderHint(QPainter::SmoothPixmapTransform);
+		const QRectF r = PlotRect();
+		QFont f = font();
+		f.setPointSizeF(std::max(7.0, f.pointSizeF() - 1));
+		g.setFont(f);
 		if (kind_ == Kind::Vectorscope) {
-			const double s = std::min(width(), height()) - 12.0;
-			const QRectF r((width() - s) / 2, (height() - s) / 2, s, s);
 			if (!plot_.isNull())
 				g.drawImage(r, plot_);
 			g.setPen(QPen(QColor(255, 255, 255, 50), 1));
@@ -543,29 +584,60 @@ protected:
 			}
 			g.setPen(QPen(QColor(255, 200, 150, 90), 1, Qt::DashLine));
 			const double a = 123.0 * kPi / 180.0; /* skin tone line, ~123° */
-			g.drawLine(r.center(), r.center() + QPointF(std::cos(a), -std::sin(a)) * s / 2);
+			g.drawLine(r.center(), r.center() + QPointF(std::cos(a), -std::sin(a)) * r.width() / 2);
+		} else if (kind_ == Kind::Histogram) {
+			/* R, G, B (and luma) as filled areas, added where they overlap; 0..255 left to right */
+			if (histMax_ > 0) {
+				const double norm = log_ ? std::log1p((double)histMax_) : (double)histMax_;
+				const QColor cols[4] = {QColor(255, 70, 60, 150), QColor(70, 230, 90, 150), QColor(70, 140, 255, 150), QColor(220, 220, 220, 110)};
+				g.setCompositionMode(QPainter::CompositionMode_Plus);
+				for (int c = 0; c < 4; c++) {
+					if (c == 3 && rgb_)
+						continue;
+					if (c < 3 && !rgb_)
+						continue;
+					QPainterPath path(QPointF(r.left(), r.bottom()));
+					for (int i = 0; i < 256; i++) {
+						const double n = (double)hist_[c][i];
+						const double v = std::min(1.0, (log_ ? std::log1p(n) : n) / norm);
+						path.lineTo(QPointF(r.left() + r.width() * (i + 0.5) / 256.0, r.bottom() - v * r.height()));
+					}
+					path.lineTo(QPointF(r.right(), r.bottom()));
+					path.closeSubpath();
+					g.setPen(Qt::NoPen);
+					g.setBrush(cols[c]);
+					g.drawPath(path);
+				}
+				g.setCompositionMode(QPainter::CompositionMode_SourceOver);
+			}
+			g.setPen(QPen(QColor(255, 255, 255, 40), 1));
+			for (int v = 0; v <= 100; v += 25) {
+				const double x = r.left() + r.width() * v / 100.0;
+				g.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()));
+			}
 		} else {
-			const QRectF r = rect().adjusted(28, 6, -6, -6);
 			if (!plot_.isNull())
 				g.drawImage(r, plot_);
-			g.setPen(QPen(QColor(255, 255, 255, 40), 1));
-			QFont f = font();
-			f.setPointSizeF(std::max(6.0, f.pointSizeF() - 2));
-			g.setFont(f);
 			for (int v = 0; v <= 100; v += 25) {
 				const double y = r.bottom() - r.height() * v / 100.0;
-				g.drawLine(QPointF(r.left(), y), QPointF(r.right(), y));
-				g.setPen(QColor(255, 255, 255, 110));
-				g.drawText(QRectF(0, y - 7, 26, 14), Qt::AlignRight | Qt::AlignVCenter, QString::number(v));
 				g.setPen(QPen(QColor(255, 255, 255, 40), 1));
+				g.drawLine(QPointF(r.left(), y), QPointF(r.right(), y));
+				g.setPen(QColor(255, 255, 255, 120));
+				g.drawText(QRectF(0, y - 8, LabelW(), 16), Qt::AlignRight | Qt::AlignVCenter, QString::number(v));
 			}
-			if (kind_ == Kind::Parade)
+			if (kind_ == Kind::Parade) {
+				g.setPen(QPen(QColor(255, 255, 255, 60), 1));
 				for (int k = 1; k < 3; k++)
 					g.drawLine(QPointF(r.left() + r.width() * k / 3, r.top()), QPointF(r.left() + r.width() * k / 3, r.bottom()));
+			}
 		}
 		g.setPen(QColor("#9aa0a8"));
-		g.drawText(rect().adjusted(6, 4, -6, -4), Qt::AlignTop | Qt::AlignRight,
-			   kind_ == Kind::Waveform ? "Waveform" : kind_ == Kind::Parade ? "Parade" : "Vectorscope");
+		QString title = KindName((int)kind_);
+		if (kind_ == Kind::Waveform || kind_ == Kind::Histogram)
+			title += rgb_ ? " · RGB" : " · Y";
+		if (log_)
+			title += " · log";
+		g.drawText(rect().adjusted(6, 4, -8, -4), Qt::AlignTop | Qt::AlignRight, title);
 	}
 
 private:
@@ -576,16 +648,46 @@ private:
 		const double cb = (B - y) / 1.8556, cr = (R - y) / 1.5748;
 		return r.center() + QPointF(cb * r.width() * 0.9, -cr * r.height() * 0.9);
 	}
+	/* brightness 0..1 of a cell with n pixels; ref = pixels that make a cell full */
+	double Level(int n, double ref) const
+	{
+		if (n <= 0)
+			return 0.0;
+		const double v = log_ ? std::log1p((double)n) / std::log1p(ref) : (double)n / ref;
+		return std::clamp(0.10 + 0.90 * v, 0.0, 1.0); /* a single pixel still shows */
+	}
+	static int Luma(int R, int G, int B) { return std::clamp((2126 * R + 7152 * G + 722 * B + 5000) / 10000, 0, 255); }
 	void Rebuild()
 	{
+		plot_ = QImage();
+		histMax_ = 0;
 		if (src_.isNull()) {
-			plot_ = QImage();
 			update();
 			return;
 		}
 		const int W = src_.width(), H = src_.height();
+		if (kind_ == Kind::Histogram) {
+			for (auto &h : hist_)
+				h.fill(0);
+			for (int y = 0; y < H; y++) {
+				const uchar *line = src_.constScanLine(y);
+				for (int x = 0; x < W; x++) {
+					const int R = line[x * 4], G = line[x * 4 + 1], B = line[x * 4 + 2];
+					hist_[0][R]++;
+					hist_[1][G]++;
+					hist_[2][B]++;
+					hist_[3][Luma(R, G, B)]++;
+				}
+			}
+			for (int c = 0; c < 4; c++)
+				for (int i = 1; i < 255; i++) /* the clipped ends do not flatten the rest */
+					histMax_ = std::max(histMax_, hist_[c][i]);
+			histMax_ = std::max(histMax_, 1);
+			update();
+			return;
+		}
 		if (kind_ == Kind::Vectorscope) {
-			const int S = 256;
+			const int S = 384;
 			std::vector<int> acc((size_t)S * S, 0);
 			for (int y = 0; y < H; y++) {
 				const uchar *line = src_.constScanLine(y);
@@ -598,54 +700,74 @@ private:
 						acc[(size_t)py * S + px]++;
 				}
 			}
+			const double ref = std::max(4.0, (double)W * H / 2000.0);
 			plot_ = QImage(S, S, QImage::Format_ARGB32_Premultiplied);
 			plot_.fill(Qt::transparent);
-			for (int i = 0; i < S * S; i++)
-				if (acc[i]) {
-					const int v = std::min(255, 60 + (int)(std::sqrt((double)acc[i]) * 40));
-					plot_.setPixel(i % S, i / S, qRgba(v * 7 / 10, v, v * 7 / 10, 255));
-				}
-		} else {
-			const int cols = kind_ == Kind::Parade ? 3 : 1, colW = std::min(W, 256), Hb = 256;
-			const int PW = colW * cols;
-			std::vector<int> acc((size_t)PW * Hb * 3, 0);
-			for (int y = 0; y < H; y++) {
-				const uchar *line = src_.constScanLine(y);
-				for (int x = 0; x < W; x++) {
-					const int cx = x * colW / W;
-					const int R = line[x * 4], G = line[x * 4 + 1], B = line[x * 4 + 2];
-					if (cols == 1) {
-						const int l = std::clamp((int)std::lround(0.2126 * R + 0.7152 * G + 0.0722 * B), 0, 255);
-						acc[((size_t)(255 - l) * PW + cx) * 3 + 1]++;
-					} else {
-						const int v[3] = {R, G, B};
-						for (int c = 0; c < 3; c++)
-							acc[((size_t)(255 - v[c]) * PW + c * colW + cx) * 3 + c]++;
-					}
+			for (int py = 0; py < S; py++) {
+				QRgb *out = reinterpret_cast<QRgb *>(plot_.scanLine(py));
+				for (int px = 0; px < S; px++) {
+					const int n = acc[(size_t)py * S + px];
+					if (!n)
+						continue;
+					/* the hue of the position, toward white where dense */
+					const double cb = (px - S / 2) / (S * 0.9), cr = (S / 2 - py) / (S * 0.9);
+					const double Y = 0.55;
+					double rgb[3] = {Y + 1.5748 * cr, Y - 0.1873 * cb - 0.4681 * cr, Y + 1.8556 * cb};
+					const double v = Level(n, ref);
+					int o[3];
+					for (int c = 0; c < 3; c++)
+						o[c] = (int)std::lround(std::clamp((0.45 * std::clamp(rgb[c], 0.0, 1.0) + 0.55 * v) * v, 0.0, 1.0) * 255.0);
+					out[px] = qRgba(o[0], o[1], o[2], 255);
 				}
 			}
-			plot_ = QImage(PW, Hb, QImage::Format_ARGB32_Premultiplied);
-			plot_.fill(Qt::transparent);
-			const double k = 255.0 / std::max(1.0, std::sqrt(H / 4.0));
-			for (int y = 0; y < Hb; y++)
-				for (int x = 0; x < PW; x++) {
-					const int *a = &acc[((size_t)y * PW + x) * 3];
-					if (!a[0] && !a[1] && !a[2])
-						continue;
-					auto lvl = [k](int n) { return n ? std::min(255, 50 + (int)(std::sqrt((double)n) * k)) : 0; };
-					if (cols == 1) {
-						const int v = lvl(a[1]);
-						plot_.setPixel(x, y, qRgba(v * 8 / 10, v, v * 8 / 10, 255));
-					} else {
-						plot_.setPixel(x, y, qRgba(lvl(a[0]), lvl(a[1]), lvl(a[2]), 255));
-					}
+			update();
+			return;
+		}
+		/* waveform / parade: x = picture column, y = level (256 rows) */
+		const bool parade = kind_ == Kind::Parade;
+		const int cols = parade ? std::min(W, 360) : std::min(W, 720); /* per channel for the parade */
+		const int PW = parade ? cols * 3 : cols;
+		const int channels = parade || rgb_ ? 3 : 1;
+		std::vector<int> acc((size_t)PW * 256 * channels, 0);
+		for (int y = 0; y < H; y++) {
+			const uchar *line = src_.constScanLine(y);
+			for (int x = 0; x < W; x++) {
+				const int cx = x * cols / W;
+				const int v[3] = {line[x * 4], line[x * 4 + 1], line[x * 4 + 2]};
+				if (parade) {
+					for (int c = 0; c < 3; c++)
+						acc[((size_t)(255 - v[c]) * PW + c * cols + cx) * 3 + c]++;
+				} else if (rgb_) {
+					for (int c = 0; c < 3; c++)
+						acc[((size_t)(255 - v[c]) * PW + cx) * 3 + c]++;
+				} else {
+					acc[(size_t)(255 - Luma(v[0], v[1], v[2])) * PW + cx]++;
 				}
+			}
+		}
+		/* a column holds H * W / cols pixels; a cell with a 24th of them is full */
+		const double ref = std::max(2.0, (double)H * W / cols / 24.0);
+		plot_ = QImage(PW, 256, QImage::Format_ARGB32_Premultiplied);
+		for (int y = 0; y < 256; y++) {
+			QRgb *out = reinterpret_cast<QRgb *>(plot_.scanLine(y));
+			for (int x = 0; x < PW; x++) {
+				if (channels == 1) {
+					const double v = Level(acc[(size_t)y * PW + x], ref);
+					out[x] = qRgba((int)(v * 200), (int)(v * 255), (int)(v * 210), 255);
+				} else {
+					const int *a = &acc[((size_t)y * PW + x) * 3];
+					out[x] = qRgba((int)(Level(a[0], ref) * 255), (int)(Level(a[1], ref) * 255), (int)(Level(a[2], ref) * 255), 255);
+				}
+			}
 		}
 		update();
 	}
 
 	Kind kind_ = Kind::Waveform;
+	bool log_ = false, rgb_ = false;
 	QImage src_, plot_;
+	std::array<std::array<int, 256>, 4> hist_{};
+	int histMax_ = 0;
 };
 
 /* ---- the panel ---- */
@@ -779,21 +901,59 @@ public:
 		curvesBox->addWidget(curves_, 1);
 		low->addLayout(curvesBox, 2);
 
+		/* two scopes of the graded input (the picture itself is on the PREVIEW / PROGRAM monitors):
+		 * each its own kind, one under the other or side by side, linear or log density */
 		auto *viewBox = new QVBoxLayout();
-		preview_ = new QLabel(this);
-		preview_->setMinimumSize(320, 180);
-		preview_->setAlignment(Qt::AlignCenter);
-		preview_->setStyleSheet("background: #0b0c0e;");
-		scopeKind_ = new QComboBox(this);
-		scopeKind_->addItem("Waveform", 0);
-		scopeKind_->addItem("Parade", 1);
-		scopeKind_->addItem("Vectorscope", 2);
-		scopeKind_->setToolTip(TR("Color", "Scope of the input after the grade"));
-		scope_ = new Scope(this);
-		viewBox->addWidget(preview_);
-		viewBox->addWidget(scopeKind_);
-		viewBox->addWidget(scope_, 1);
+		auto *kinds = new QHBoxLayout();
+		auto *opts = new QHBoxLayout();
+		QSettings st;
+		for (int k = 0; k < 2; k++) {
+			scopeKind_[k] = new QComboBox(this);
+			for (int i = 0; i < Scope::kKinds; i++)
+				scopeKind_[k]->addItem(Scope::KindName(i), i);
+			scopeKind_[k]->setToolTip(TR("Color", "Scope of the input after the grade"));
+			scope_[k] = new Scope(this);
+			scopeKind_[k]->setCurrentIndex(std::clamp(st.value(QString("color/scope%1").arg(k), k == 0 ? 0 : 1).toInt(), 0, Scope::kKinds - 1));
+			scope_[k]->SetKind((Scope::Kind)scopeKind_[k]->currentData().toInt());
+			kinds->addWidget(scopeKind_[k], 1);
+		}
+		scopeLayout_ = new QComboBox(this);
+		scopeLayout_->addItem(TR("Color", "One under the other"), 0);
+		scopeLayout_->addItem(TR("Color", "Side by side"), 1);
+		scopeLayout_->setCurrentIndex(st.value("color/scopesSide", false).toBool() ? 1 : 0);
+		scopeLog_ = new QPushButton(TR("Color", "Log scale"), this);
+		scopeLog_->setCheckable(true);
+		scopeLog_->setChecked(st.value("color/scopeLog", false).toBool());
+		scopeLog_->setToolTip(TR("Color", "Density on a log scale: faint parts of the picture show up next to large flat areas"));
+		scopeRgb_ = new QComboBox(this);
+		scopeRgb_->addItem(TR("Color", "Luma (Y)"), false);
+		scopeRgb_->addItem(TR("Color", "RGB overlay"), true);
+		scopeRgb_->setCurrentIndex(st.value("color/scopeRgb", false).toBool() ? 1 : 0);
+		scopeRgb_->setToolTip(TR("Color", "Waveform and Histogram: the luma, or R, G and B over each other (white where they meet)"));
+		opts->addWidget(scopeLayout_, 1);
+		opts->addWidget(scopeRgb_, 1);
+		opts->addWidget(scopeLog_);
+		scopesBox_ = new QBoxLayout(QBoxLayout::TopToBottom);
+		scopesBox_->setSpacing(4);
+		scopesBox_->addWidget(scope_[0], 1);
+		scopesBox_->addWidget(scope_[1], 1);
+		viewBox->addLayout(kinds);
+		viewBox->addLayout(opts);
+		viewBox->addLayout(scopesBox_, 1);
 		low->addLayout(viewBox, 3);
+		auto applyScopes = [this]() {
+			scopesBox_->setDirection(scopeLayout_->currentIndex() == 1 ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
+			for (Scope *s : scope_)
+				s->SetOptions(scopeLog_->isChecked(), scopeRgb_->currentData().toBool());
+			QSettings o;
+			o.setValue("color/scopesSide", scopeLayout_->currentIndex() == 1);
+			o.setValue("color/scopeLog", scopeLog_->isChecked());
+			o.setValue("color/scopeRgb", scopeRgb_->currentData().toBool());
+		};
+		applyScopes();
+		connect(scopeLayout_, &QComboBox::currentIndexChanged, this, applyScopes);
+		connect(scopeRgb_, &QComboBox::currentIndexChanged, this, applyScopes);
+		connect(scopeLog_, &QPushButton::toggled, this, applyScopes);
 		root->addLayout(low, 1);
 
 		auto *bottom = new QHBoxLayout();
@@ -806,17 +966,20 @@ public:
 		bottom->addWidget(closeBtn);
 		root->addLayout(bottom);
 
-		grab_ = new SourceGrab(this, 480, 270, 3);
+		/* 640 x 360 of the graded input, every 2nd engine frame, read back a frame later (no stall) */
+		grab_ = new SourceGrab(this, 640, 360, 2);
 		grab_->onFrame = [this](const QImage &img) {
 			if (!isVisible())
 				return;
-			QImage shown = img.scaled(preview_->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-			preview_->setPixmap(QPixmap::fromImage(shown));
-			scope_->SetImage(img);
+			for (Scope *s : scope_)
+				s->SetImage(img);
 		};
 
-		connect(scopeKind_, &QComboBox::currentIndexChanged, this,
-			[this]() { scope_->SetKind((Scope::Kind)scopeKind_->currentData().toInt()); });
+		for (int k = 0; k < 2; k++)
+			connect(scopeKind_[k], &QComboBox::currentIndexChanged, this, [this, k]() {
+				scope_[k]->SetKind((Scope::Kind)scopeKind_[k]->currentData().toInt());
+				QSettings().setValue(QString("color/scope%1").arg(k), scopeKind_[k]->currentData().toInt());
+			});
 		connect(input_, &QComboBox::currentIndexChanged, this, [this]() {
 			if (!filling_)
 				Load();
@@ -935,7 +1098,9 @@ public:
 		activateWindow();
 	}
 
-	void SetScope(int kind) { scopeKind_->setCurrentIndex(std::clamp(kind, 0, 2)); }
+	/* which: 0 = the first scope, 1 = the second */
+	void SetScope(int kind, int which = 0) { scopeKind_[std::clamp(which, 0, 1)]->setCurrentIndex(std::clamp(kind, 0, Scope::kKinds - 1)); }
+	void SetScopesSideBySide(bool side) { scopeLayout_->setCurrentIndex(side ? 1 : 0); }
 
 	obs_source_t *Source() const
 	{
@@ -1009,13 +1174,15 @@ private:
 	myobs::Switcher *sw_;
 	std::function<void()> saved_;
 	myobs::Grade grade_;
-	QComboBox *input_ = nullptr, *presets_ = nullptr, *scopeKind_ = nullptr;
+	QComboBox *input_ = nullptr, *presets_ = nullptr, *scopeKind_[2] = {}, *scopeLayout_ = nullptr, *scopeRgb_ = nullptr;
+	QPushButton *scopeLog_ = nullptr;
+	QBoxLayout *scopesBox_ = nullptr;
 	QPushButton *bypass_ = nullptr, *paste_ = nullptr;
 	Wheel *lift_ = nullptr, *gamma_ = nullptr, *gain_ = nullptr, *offset_ = nullptr;
 	std::vector<std::pair<Param *, float myobs::Grade::*>> params_;
 	Curves *curves_ = nullptr;
-	QLabel *lutName_ = nullptr, *preview_ = nullptr, *error_ = nullptr;
-	Scope *scope_ = nullptr;
+	QLabel *lutName_ = nullptr, *error_ = nullptr;
+	Scope *scope_[2] = {};
 	SourceGrab *grab_ = nullptr;
 	QTimer editing_;
 	QString inputsSig_;
