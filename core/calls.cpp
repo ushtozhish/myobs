@@ -246,7 +246,8 @@ void Calls::Attach(obs_source_t *call, AudioBus *bus)
 		c->sinkId = SinkId(call);
 	}
 	obs_source_add_audio_capture_callback(call, OnAudio, c);
-	ApplyGuestFormat(call); /* the guest's picture always in the call's format (filter myobs_call_format) */
+	if (IsCall(call))
+		ApplyGuestFormat(call); /* the guest's picture always in the call's format (filter myobs_call_format) */
 	if (bus) {
 		bus->AddSink(c->sinkId, c->sink);
 		bus->SetSinkMinus(c->sinkId, {call}); /* mix-minus: the guest never hears himself, whatever bus he gets */
@@ -821,18 +822,23 @@ void Calls::StopReturn(Call &c)
 void Calls::Update()
 {
 	for (obs_source_t *call : List()) {
-		/* the return runs while a bus goes to the call or the guest is there (then also for «silence»:
-		 * switching the guest's picture or sound never restarts the connection) */
-		const bool want = ReturnBuses(call) != 0 || Status(call).guest;
+		/* the return runs while it carries anything - a bus, or a picture (black included) - or the guest is
+		 * there: switching the guest's picture or sound (also to «silence») never restarts the connection */
+		const bool guest = Status(call).guest;
 		Call *c = nullptr;
-		bool running = false, wanted = false;
+		bool running = false, wanted = false, want = false;
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
 			c = Find(call);
 			if (!c)
 				continue;
+			want = c->ret.video || guest;
 			running = c->returnRunning;
 			wanted = c->returnWanted;
+		}
+		want = want || ReturnBuses(call) != 0;
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
 			c->returnWanted = want;
 		}
 		if (want && !running && !wanted) /* one attempt per switch-on; a failure stays reported */

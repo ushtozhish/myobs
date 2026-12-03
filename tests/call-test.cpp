@@ -600,7 +600,10 @@ void TestEndToEnd()
 		}
 		sw.Audio().SetBusToSink(0, myobs::Calls::SinkId(callA), false);
 		calls.Update();
-		Check(!calls.ReturnRunning(callA), "return feed stops when no bus goes to the call");
+		Check(calls.ReturnRunning(callA), "return feed keeps running while it carries a picture (no bus: silence)");
+		calls.SetReturn(callA, {false});
+		calls.Update();
+		Check(!calls.ReturnRunning(callA), "return feed stops when it carries nothing (no bus, no picture, no guest)");
 		obs_source_dec_showing(callA);
 		obs_source_dec_showing(callB);
 		calls.Detach(callA);
