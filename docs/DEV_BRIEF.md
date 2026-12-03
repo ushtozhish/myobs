@@ -18,6 +18,12 @@ Switching
 - CUT / FADE / (Merge) exactly on a frame tick; clicks during a transition queue (last wins: Switcher::PushOnAirLocked
   replaces a waiting on-air request while a transition runs). No T-bar slider in the window (MIDI fader / command `tbar`).
 - Tiles of a fixed size, never stretched; texts never cut off (wrap/elide + tooltip, buttons grow).
+- Input order («Input order» rule): tiles are dragged to reorder (InputsPanel::MoveInput, Switcher::MoveInput, command
+  `input/move`). The input's NUMBER is its position (vMix): tiles, multiview and numbers in command lines (hot keys,
+  MIDI, OSC) resolve at run time. What was chosen from a list holds the input itself (triggers + their command
+  valueInputs, layers, overlays, screens, call return) and follows it; positions saved in the project are rewritten
+  on a move (screens' InputMoved, overlays SaveSettings, SaveInputs). A move never touches the picture on air.
+  Clip tile: four icon buttons once / backwards / loop / ping-pong (backwards + loop = reverseloop). Tests: tests/reorder-tests.hpp, demo DemoReorder.
 - Input tabs. Project format chosen per project: 16:9 or 9:16 (vertical tiles 9:16 with sound column on the right).
 Inputs: clip (own myobs-clip), image, colour, camera (dshow), DeckLink, NDI (own myobs-ndi), call (VDO.Ninja), browser.
 Clips: loop, three off-air modes (pause & resume / from start / keep playing), precise seek, click-free sound.

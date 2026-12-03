@@ -4568,6 +4568,7 @@ void TestPlugins()
 #include "midi-tests.hpp" /* MIDI control: CC -> fader, note -> CUT, T-bar */
 #include "multiview-tests.hpp" /* the interactive multiview: hit testing, clicks, T-bar, MIDI desk */
 #include "trigger-tests.hpp" /* triggers: command actions, events, project, overlays off, off-air audio */
+#include "reorder-tests.hpp" /* inputs reordered (tile drag): numbers = positions, the input on air uninterrupted */
 #include "screenbus-tests.hpp" /* screen buses: own switching per screen, one playback with the program */
 #include "browser-tests.hpp" /* the browser input's «Взаимодействие»: mapping, click / key / wheel reach the page */
 #include "io-tests.hpp" /* SRT output / input loopback, NDI output (frame path, loopback when the runtime is there) */
@@ -4606,6 +4607,7 @@ int main()
 		{"Merge", TestMerge},
 		{"Stinger", TestStinger},
 		{"RemoveInput", TestRemoveInput},
+		{"Reorder", reorder::Run},
 		{"FitMode", TestFitMode},
 		{"callfmt", callfmt::Run},
 		{"Audio", TestAudio},

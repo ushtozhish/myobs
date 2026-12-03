@@ -124,6 +124,13 @@ Buttons above the tiles: **+ Clip, + Image, + Colour, + Camera, + DeckLink, + ND
   «🔊 Sound on tiles» hides or shows the sound on all tiles.
 - Transparent parts of a picture (title, logo) are shown on the thumbnail over a checkerboard.
 - An input on air, in a transition or in an overlay cannot be deleted: take it off air first.
+- **Drag a tile** (hold the button and move a few pixels) to change the order: a blue line shows where it
+  goes; release away from the tiles — no move. With «One click on the picture — straight to air» drag it by
+  its name. Command `input/move <input> <position>` does the same. The order is saved in the project.
+  **The input's number is its position** (like vMix): the tile, the multiview and a number in a hot key, MIDI
+  or OSC command («preview 2») mean the input at that place now. What was chosen from a list stays with the
+  input itself: its triggers (also an input picked in a trigger's command — it runs with the input's current
+  number), layers, overlays, screens, a guest's return picture. The input on air keeps playing (no CUT).
 
 **Tabs** — «All» and your own, with a colour (right click on the tabs: new, rename, colour, delete).
 Each input is in one tab or in none.
@@ -235,8 +242,9 @@ its tooltip lists them: event → actions). Like vMix Input Settings → Trigger
   files: the input plays **without going on air**; its sound is live in its buses (Automix does not silence
   it) until `media/stop` or its end; its picture is not on air. Typical trigger: the placeholder goes on air →
   `media/play <jingle>`; is off air → `media/stop <jingle>`. The tile shows «♪ off air» while it plays.
-- Clip tiles show the play mode (**ONCE ▶| / LOOP ⟳ / PING-PONG ⇄ / REVERSE ◀** — click: next mode, right
-  click: the list), **[ ]** when in / out points are set, and the off-air mode (⏸ pause, ⏮ back to the start,
+- Clip tiles have four play mode buttons like Resolume: **▶| forward once**, **◀ backwards**, **⟳ loop**,
+  **⇄ ping-pong**; the lit ones are the mode («backwards» + «loop» = backwards in a loop; right click: the
+  list), **[ ]** when in / out points are set, and the off-air mode (⏸ pause, ⏮ back to the start,
   ▶▶ keeps playing).
 - `screen/input <screen> <input>` shows any input (a clip, a picture…) on a screen output; `overlay/off
   [all|1–4]` takes overlays off; `trigger <input> <event>` / `trigger/global <event>` run triggers by hand.

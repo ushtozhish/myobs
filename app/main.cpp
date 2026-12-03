@@ -655,7 +655,8 @@ public:
 			DemoOutputs(dir, [this, dir]() {
 				DemoLayersColor(dir, [this, dir]() {
 					DemoScreens(dir, [this, dir]() {
-						DemoZoom(dir, [this]() {
+						DemoZoom(dir, [this, dir]() {
+							DemoReorder(dir);
 							DemoChecks();
 							QApplication::quit();
 						});
@@ -812,19 +813,61 @@ public:
 					     ci.count, ci.fps, ci.gop, ci.in, ci.out, ci.mode);
 					QTimer::singleShot(1500, this, [this, i, src, shot, dir, grabModal, finish]() {
 						shot("21_clip_seek_bar.png");
-						{ /* the clip tile shows its play mode (ping-pong) and the in / out badge */
-							bool mode = false;
-							for (QPushButton *b : findChildren<QPushButton *>("tileClipMode"))
-								if (b->text().startsWith("PING-PONG")) {
-									mode = mode || b->isVisible();
-									QWidget *tile = b;
-									while (tile && tile->objectName() != "tile")
-										tile = tile->parentWidget();
-									if (tile) /* the clip tile at a glance: mode, [ ], off-air mode, ⚡ */
-										tile->grab().save(dir + "/21c_clip_tile.png");
+						{ /* the clip tile: four play mode buttons (ping-pong lit), the in / out badge; a click on «loop»
+						   * and on «backwards» changes the mode (backwards in a loop), drawn at 100 / 125 / 150 % */
+							InputTile *tile = nullptr;
+							for (QFrame *f : findChildren<QFrame *>("tile")) /* every «tile» is an InputTile (no Q_OBJECT) */
+								if (static_cast<InputTile *>(f)->Index() == i)
+									tile = static_cast<InputTile *>(f);
+							const QList<QPushButton *> modes = tile ? tile->findChildren<QPushButton *>("tileClipMode") : QList<QPushButton *>();
+							bool lit = modes.size() == 4, inside = modes.size() == 4;
+							for (QPushButton *b : modes) {
+								const bool want = b->property("mode").toString() == "pingpong";
+								lit = lit && b->isVisible() && b->isChecked() == want && b->text().isEmpty() && !b->icon().isNull();
+								const QRect r(b->mapTo(tile, QPoint(0, 0)), b->size());
+								inside = inside && tile->rect().contains(r) && b->width() >= 18 && b->width() <= 22;
+							}
+							for (int a = 0; a < modes.size(); a++) /* side by side, none over another */
+								for (int b = a + 1; b < modes.size(); b++)
+									if (modes[a]->geometry().intersects(modes[b]->geometry()))
+										inside = false;
+							if (tile) {
+								tile->grab().save(dir + "/21c_clip_tile.png");
+								for (const double sc : {1.25, 1.5}) { /* the tile as the operator's scales draw it */
+									QPixmap pm(tile->size() * sc);
+									pm.setDevicePixelRatio(sc);
+									pm.fill(QColor("#16181b"));
+									tile->render(&pm);
+									pm.save(dir + QString("/21d_clip_tile_%1.png").arg(qRound(sc * 100)));
 								}
-							blog(mode ? LOG_INFO : LOG_WARNING, "demo check %s: %s", mode ? "OK" : "FAIL",
-							     "clip tile shows its play mode (PING-PONG)");
+							}
+							blog(lit ? LOG_INFO : LOG_WARNING, "demo check %s: %s", lit ? "OK" : "FAIL",
+							     "clip tile: four play mode icon buttons, ping-pong lit");
+							blog(inside ? LOG_INFO : LOG_WARNING, "demo check %s: %s", inside ? "OK" : "FAIL",
+							     "clip tile: the mode buttons 18-22 px, in a row inside the tile, none cut or overlapping");
+							auto modeNow = [src]() {
+								OBSDataAutoRelease cs = obs_source_get_settings(src);
+								const int m = (int)obs_data_get_int(cs, "play_mode");
+								const bool loop = obs_data_get_bool(cs, "loop");
+								return QString(m == myobs::clip::PingPong ? "pingpong"
+										: m == myobs::clip::Reverse ? (loop ? "reverseloop" : "reverse")
+										: loop ? "loop" : "once");
+							};
+							auto click = [&modes](const char *word) {
+								for (QPushButton *b : modes)
+									if (b->property("mode").toString() == word)
+										b->click();
+							};
+							click("loop");
+							const QString afterLoop = modeNow();
+							if (tile)
+								tile->SetClipInfo(afterLoop, true, 0, false);
+							click("reverse");
+							const QString afterReverse = modeNow();
+							const bool clicks = afterLoop == "loop" && afterReverse == "reverseloop";
+							blog(clicks ? LOG_INFO : LOG_WARNING, "demo check %s: clip tile: «loop» -> %s, then «backwards» -> %s (want loop, reverseloop)",
+							     clicks ? "OK" : "FAIL", afterLoop.toUtf8().constData(), afterReverse.toUtf8().constData());
+							myobs::Commands().Run("clip/mode", {i + 1, "pingpong"});
 						}
 						clipRow_->grab().save(dir + "/21b_clip_bar.png");
 						blog(LOG_INFO, "demo clip at frame %lld before going on air", myobs::clip::Get(src).frame);
@@ -1663,6 +1706,72 @@ public:
 				}, 20000);
 			}, 15000);
 		}, 15000);
+	}
+
+	/* tile drag (inputs.hpp MoveInput): the last input dragged with the mouse before the first tile - the
+	 * insertion line while dragged, the input on air not cut, triggers stay with their inputs, the order in the
+	 * project; numbers = positions (vMix): «preview 1» (a hot key) previews the moved input; a click that moves
+	 * less than the drag distance stays a click; input/move puts it back */
+	void DemoReorder(const QString &dir)
+	{
+		auto check = [](bool ok, const QString &what) {
+			blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: %s", ok ? "OK" : "FAIL", what.toUtf8().constData());
+		};
+		inputs_->SelectTab("0");
+		QApplication::processEvents();
+		const int n = switcher_->InputCount();
+		if (n < 3)
+			return;
+		auto waitFor = [](const std::function<bool()> &done) {
+			QElapsedTimer t;
+			t.start();
+			while (!done() && t.elapsed() < 2000) {
+				QApplication::processEvents();
+				QThread::msleep(10);
+			}
+			return done();
+		};
+		obs_source_t *onAir = switcher_->InputSource(switcher_->Program());
+		int from = n - 1;
+		if (from == switcher_->Program())
+			from = n - 2;
+		obs_source_t *moved = switcher_->InputSource(from);
+		const QString name = QString::fromStdString(switcher_->InputName(from));
+		std::map<obs_source_t *, size_t> trig;
+		for (int i = 0; i < n; i++)
+			trig[switcher_->InputSource(i)] = switcher_->Triggers(i).size();
+		QImage during;
+		bool marker = false;
+		const int at = inputs_->DemoDrag(from, 0, &during, &marker);
+		during.save(dir + "/38_tile_drag.png");
+		blog(LOG_INFO, "demo screenshot 38_tile_drag.png");
+		check(marker, "tile drag: the insertion line and the dragged input's name show while dragging");
+		check(at == 0 && switcher_->InputSource(0) == moved,
+		      QString("tile drag: input %1 «%2» dropped before tile 1 is number 1 now (got %3)").arg(from + 1).arg(name).arg(at + 1));
+		check(switcher_->InputSource(switcher_->Program()) == onAir && !switcher_->Transitioning(), "tile drag: the input on air stays on air (no CUT)");
+		bool same = true;
+		for (int i = 0; i < n; i++)
+			same = same && trig[switcher_->InputSource(i)] == switcher_->Triggers(i).size();
+		check(same, "tile drag: every input keeps its triggers");
+		inputs_->SaveState();
+		const QJsonArray list = QJsonDocument::fromJson(proj::Store().value("inputs/list").toByteArray()).array();
+		check(list.size() == n && list[0].toObject()["name"].toString() == name, "tile drag: the new order is in the project");
+		myobs::Commands().RunLine("preview 1");
+		check(waitFor([&]() { return switcher_->InputSource(switcher_->Preview()) == moved; }),
+		      "numbers = positions (like vMix): «preview 1» of a hot key previews the moved input");
+		QApplication::processEvents();
+		RefreshSwitch();
+		auto targets = inputs_->ThumbTargets();
+		const size_t thumbs = targets.size();
+		targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+		demo::Shot(this, targets, true, program_, thumbs).save(dir + "/38b_tile_dragged_main.png");
+		blog(LOG_INFO, "demo screenshot 38b_tile_dragged_main.png");
+		const bool click = inputs_->DemoClick(2);
+		check(click && switcher_->InputSource(0) == moved && waitFor([&]() { return switcher_->Preview() == 2; }),
+		      "tile drag: a click that moves 3 px stays a click (Preview, no move)");
+		check(myobs::Commands().RunLine(QString("input/move 1 %1").arg(from + 1).toStdString()) && switcher_->InputSource(from) == moved &&
+			      switcher_->InputSource(switcher_->Program()) == onAir,
+		      "command input/move puts the input back to its place");
 	}
 
 	void DemoChecks()

@@ -506,6 +506,22 @@ public:
 				Set(id, c.second == index ? Kind::Off : Kind::Input, c.second == index ? -1 : c.second - 1);
 	}
 
+	/* the inputs were reordered (tile drag): every screen keeps showing its input (the window and the
+	 * screen bus hold the input itself, nothing is redrawn); only the saved positions follow */
+	void InputMoved(const std::function<int(int)> &at)
+	{
+		for (int n = 0; n < myobs::ScreenBuses::kMax; n++) {
+			const int in = BusSetting(n, "input", -1);
+			if (in >= 0 && at(in) != in)
+				SetBusSetting(n, "input", at(in));
+		}
+		for (auto &[id, c] : chosen_)
+			if (c.first == Kind::Input && c.second >= 0 && at(c.second) != c.second) {
+				c.second = at(c.second);
+				proj::Store().setValue("screens/" + id, Encode(c.first, c.second));
+			}
+	}
+
 	/* the full-screen window of a monitor (demo screenshots) */
 	ScreenWindow *WindowOf(const QString &screenId) const
 	{

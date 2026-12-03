@@ -391,6 +391,14 @@ inline void RegisterCommands(const Context &c)
 			overlaysui::SaveSettings(sw, ch, i);
 		return true;
 	});
+	/* input/move <input> <position>: like dragging its tile (numbers = positions, like vMix MoveInput) */
+	bus.Register("input/move", [sw, inputs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		const int to = std::clamp(myobs::ArgInt(a, 1, 0), 1, std::max(1, sw->InputCount())) - 1;
+		if (i < 0 || !inputs)
+			return false;
+		return i == to || inputs->MoveInput(i, to);
+	});
 	bus.Register("record/input", [sw, inputs](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		if (i < 0)

@@ -77,6 +77,24 @@ public:
 	bool Take(int index) { return Take(index, TakeSpec()); }
 	// Removes an input that is not on air and not in a running fade. Returns false if refused.
 	bool RemoveInput(int index);
+	// Moves input `from` to position `to` (tile drag, command input/move): the others keep their order.
+	// Nothing on air changes - the program, Preview, overlays, screens and a running transition keep their
+	// inputs; only the numbers (positions) change. Triggers, layers and overlays hold the inputs themselves,
+	// so they follow them. False for a bad index or from == to.
+	bool MoveInput(int from, int to);
+	// where the input that was at `i` is after MoveInput(from, to) (-1 stays -1)
+	static int MovedIndex(int i, int from, int to)
+	{
+		if (i < 0 || from == to)
+			return i;
+		if (i == from)
+			return to;
+		if (from < to && i > from && i <= to)
+			return i - 1;
+		if (from > to && i >= to && i < from)
+			return i + 1;
+		return i;
+	}
 	int InputCount() const;
 	std::string InputName(int index) const;
 	obs_source_t *InputScene(int index) const; // not referenced; valid while the switcher lives

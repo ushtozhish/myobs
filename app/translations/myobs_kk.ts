@@ -1688,6 +1688,22 @@ Return feed to the guest: %7</source>
         <source>arguments (separated by spaces)</source>
         <translation>аргументтер (бос орынмен)</translation>
     </message>
+    <message>
+        <source>&lt;input&gt; &lt;position from 1&gt;</source>
+        <translation>&lt;кіріс&gt; &lt;орын, 1-ден&gt;</translation>
+    </message>
+    <message>
+        <source>Move an input to another place (like dragging its tile): the numbers of the inputs change, its triggers, layers and screens stay with it</source>
+        <translation>Кірісті басқа орынға жылжыту (плитканы сүйрегендей): кірістердің нөмірлері өзгереді, оның триггерлері, қабаттары мен экрандары өзімен бірге қалады</translation>
+    </message>
+    <message>
+        <source>Move input</source>
+        <translation>Кірісті жылжыту</translation>
+    </message>
+    <message>
+        <source>new position</source>
+        <translation>жаңа орын</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -3008,6 +3024,42 @@ Master stream</source>
     <message>
         <source>Arguments</source>
         <translation>Аргументтер</translation>
+    </message>
+    <message>
+        <source>Forward once</source>
+        <translation>Бір рет алға</translation>
+    </message>
+    <message>
+        <source>Backwards</source>
+        <translation>Кері</translation>
+    </message>
+    <message>
+        <source>Forward once: plays to the end and stops on the last frame</source>
+        <translation>Бір рет алға: соңына дейін ойнайды да, соңғы кадрда тоқтайды</translation>
+    </message>
+    <message>
+        <source>Backwards: plays from the end to the start. Together with «Loop» — backwards in a loop</source>
+        <translation>Кері: соңынан басына қарай ойнайды. «Цикл»-пен бірге — кері қарай қайталап</translation>
+    </message>
+    <message>
+        <source>Loop: starts again after the end. Together with «Backwards» — backwards in a loop</source>
+        <translation>Цикл: соңынан кейін қайта бастайды. «Кері»-мен бірге — кері қарай қайталап</translation>
+    </message>
+    <message>
+        <source>Ping-pong: forward, then back, again and again</source>
+        <translation>Пинг-понг: алға, сосын кері, қайта-қайта</translation>
+    </message>
+    <message>
+        <source>Drag by the name — move the tile (the input&apos;s number changes, its triggers, layers and screens stay with it)</source>
+        <translation>Атауынан сүйреңіз — плитканы жылжыту (кірістің нөмірі өзгереді, оның триггерлері, қабаттары мен экрандары өзімен бірге қалады)</translation>
+    </message>
+    <message>
+        <source>Drag — move the tile (the input&apos;s number changes, its triggers, layers and screens stay with it)</source>
+        <translation>Сүйреңіз — плитканы жылжыту (кірістің нөмірі өзгереді, оның триггерлері, қабаттары мен экрандары өзімен бірге қалады)</translation>
+    </message>
+    <message>
+        <source>Ping-pong</source>
+        <translation>Пинг-понг</translation>
     </message>
 </context>
 <context>

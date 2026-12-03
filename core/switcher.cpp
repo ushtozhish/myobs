@@ -445,6 +445,42 @@ bool Switcher::RemoveInput(int index)
 	return true;
 }
 
+namespace {
+template <class V> void MoveElement(V &v, int from, int to)
+{
+	if (from < to)
+		std::rotate(v.begin() + from, v.begin() + from + 1, v.begin() + to + 1);
+	else
+		std::rotate(v.begin() + to, v.begin() + from, v.begin() + from + 1);
+}
+} // namespace
+
+bool Switcher::MoveInput(int from, int to)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	const int n = (int)scenes_.size();
+	if (from < 0 || from >= n || to < 0 || to >= n || from == to)
+		return false;
+	/* every per-input list in the same order; the picture (ProgramMix, layers, screen buses) holds the
+	 * sources, so nothing that is drawn changes */
+	MoveElement(scenes_, from, to);
+	MoveElement(names_, from, to);
+	MoveElement(sources_, from, to);
+	MoveElement(triggers_, from, to);
+	MoveElement(layers_, from, to);
+	MoveElement(base_, from, to);
+	auto at = [from, to](int i) { return MovedIndex(i, from, to); };
+	program_ = at(program_.load());
+	preview_ = at(preview_.load());
+	fadeTarget_ = at(fadeTarget_);
+	endOld_ = at(endOld_);
+	endNew_ = at(endNew_);
+	for (Request &r : queue_) /* a waiting Preview keeps its input (a stinger's index is its slot) */
+		if (r.kind == Request::Kind::Preview)
+			r.index = at(r.index);
+	return true;
+}
+
 int Switcher::InputCount() const
 {
 	std::lock_guard<std::mutex> lock(mutex_);

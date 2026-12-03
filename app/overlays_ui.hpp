@@ -41,6 +41,12 @@ QPushButton#tileOv[onair="true"] { background: #e0312b; border-color: #ff5a4f; c
 QPushButton#tileOv[content="true"] { border-color: #e0312b; color: #e4e6ea; }
 QPushButton#tileRec[rec="true"] { background: #e0312b; border-color: #ff5a4f; color: #fff; }
 QPushButton#tileTrig[has="true"] { background: #4a3a0c; border-color: #f2c21e; color: #ffd84a; }
+QPushButton#tileClipMode { padding: 0; background: #1b1d21; border: 1px solid #3a3f47; }
+QPushButton#tileClipMode:hover { border-color: #6a717c; }
+QPushButton#tileClipMode:checked { background: #1d4f91; border-color: #2f7bea; }
+QFrame#tile[dragging="true"] { border: 2px dashed #2f7bea; }
+QFrame#dropMarker { background: #2f7bea; border: none; }
+QLabel#dragGhost { background: #1d4f91; color: #ffffff; border: 1px solid #2f7bea; padding: 4px 8px; font-weight: bold; }
 )";
 
 inline const char *TransitionName(myobs::OverlayTransition t)

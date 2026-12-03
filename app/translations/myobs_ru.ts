@@ -1688,6 +1688,22 @@ Return feed to the guest: %7</source>
         <source>arguments (separated by spaces)</source>
         <translation>аргументы (через пробел)</translation>
     </message>
+    <message>
+        <source>&lt;input&gt; &lt;position from 1&gt;</source>
+        <translation>&lt;вход&gt; &lt;место, с 1&gt;</translation>
+    </message>
+    <message>
+        <source>Move an input to another place (like dragging its tile): the numbers of the inputs change, its triggers, layers and screens stay with it</source>
+        <translation>Переместить вход на другое место (как перетаскивание плитки): номера входов меняются, его триггеры, слои и экраны остаются с ним</translation>
+    </message>
+    <message>
+        <source>Move input</source>
+        <translation>Переместить вход</translation>
+    </message>
+    <message>
+        <source>new position</source>
+        <translation>новое место</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -3008,6 +3024,42 @@ Master stream</source>
     <message>
         <source>Arguments</source>
         <translation>Аргументы</translation>
+    </message>
+    <message>
+        <source>Forward once</source>
+        <translation>Вперёд один раз</translation>
+    </message>
+    <message>
+        <source>Backwards</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Forward once: plays to the end and stops on the last frame</source>
+        <translation>Вперёд один раз: играет до конца и останавливается на последнем кадре</translation>
+    </message>
+    <message>
+        <source>Backwards: plays from the end to the start. Together with «Loop» — backwards in a loop</source>
+        <translation>Назад: играет от конца к началу. Вместе с «Цикл» — назад по кругу</translation>
+    </message>
+    <message>
+        <source>Loop: starts again after the end. Together with «Backwards» — backwards in a loop</source>
+        <translation>Цикл: после конца начинает снова. Вместе с «Назад» — назад по кругу</translation>
+    </message>
+    <message>
+        <source>Ping-pong: forward, then back, again and again</source>
+        <translation>Пинг-понг: вперёд, потом назад, и так по кругу</translation>
+    </message>
+    <message>
+        <source>Drag by the name — move the tile (the input&apos;s number changes, its triggers, layers and screens stay with it)</source>
+        <translation>Перетащите за название — переместить плитку (номер входа изменится, его триггеры, слои и экраны останутся с ним)</translation>
+    </message>
+    <message>
+        <source>Drag — move the tile (the input&apos;s number changes, its triggers, layers and screens stay with it)</source>
+        <translation>Перетащите — переместить плитку (номер входа изменится, его триггеры, слои и экраны останутся с ним)</translation>
+    </message>
+    <message>
+        <source>Ping-pong</source>
+        <translation>Пинг-понг</translation>
     </message>
 </context>
 <context>

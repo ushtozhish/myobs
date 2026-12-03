@@ -61,8 +61,11 @@
 #include "audiodialog.hpp"
 #include "browser_ui.hpp"
 
+#include <QApplication>
 #include <QGuiApplication>
 #include <QScreen>
+#include <QScrollBar>
+#include "glyphs.hpp"
 
 #include <QAction>
 #include <QActionGroup>
@@ -184,8 +187,16 @@ public:
 		} else {
 			outer->addSpacing(8); /* every card the same width */
 		}
-		setToolTip(TR("Inputs", "Click on the name — to Preview\nRight click — menu: properties, triggers, tab, delete"));
+		setToolTip(TR("Inputs", "Click on the name — to Preview\nRight click — menu: properties, triggers, tab, delete") + "\n" + DragTip());
 		thumb_->setToolTip(PictureTip());
+	}
+	~InputTile() override
+	{
+		if (dragging_) { /* rebuilt while dragged: the drag ends without a move */
+			QGuiApplication::restoreOverrideCursor();
+			if (onDragEnd)
+				onDragEnd(index_, QPoint(), false);
+		}
 	}
 
 	/* A click on the tile = to Preview at once; a double click on the picture = to air with the input's
@@ -195,7 +206,13 @@ public:
 	static QString PictureTip()
 	{
 		return ClickToAir() ? TR("Inputs", "Click on the picture — straight to air (its own or the default transition)")
-				    : TR("Inputs", "Click — to Preview; double click on the picture — to air (its own or the default transition)");
+				    : TR("Inputs", "Click — to Preview; double click on the picture — to air (its own or the default transition)") + "\n" + DragTip();
+	}
+	/* «Одинарный клик — сразу в эфир»: the picture takes the input to air on the press, so only the name bar drags */
+	static QString DragTip()
+	{
+		return ClickToAir() ? TR("Inputs", "Drag by the name — move the tile (the input's number changes, its triggers, layers and screens stay with it)")
+				    : TR("Inputs", "Drag — move the tile (the input's number changes, its triggers, layers and screens stay with it)");
 	}
 
 	/* overlay buttons: content = this input is in channel ch; onAir = shown there now */
@@ -241,8 +258,9 @@ public:
 			trig_->setToolTip(tip);
 	}
 
-	/* clip tiles: play mode button (click — next mode, right click — the list), in / out badge, off-air
-	 * mode, «♪» while it plays off air. mode: once|loop|pingpong|reverse|reverseloop */
+	/* clip tiles: four play mode buttons like Resolume (▶| once, ◀ backwards, loop, ping-pong; the lit ones
+	 * are the mode, «backwards» + «loop» = backwards in a loop; right click — the list), the in / out badge,
+	 * the off-air mode, «♪» while it plays off air. mode: once|loop|pingpong|reverse|reverseloop */
 	void SetClipInfo(const QString &mode, bool inOut, int offair, bool playingOffAir)
 	{
 		if (!clipRow_) {
@@ -250,26 +268,37 @@ public:
 			auto *h = new QHBoxLayout(clipRow_);
 			h->setContentsMargins(0, 0, 0, 0);
 			h->setSpacing(3);
-			clipMode_ = new QPushButton(clipRow_);
-			clipMode_->setObjectName("tileClipMode");
-			clipMode_->setFixedHeight(20);
-			clipMode_->setContextMenuPolicy(Qt::CustomContextMenu);
-			connect(clipMode_, &QPushButton::clicked, this, [this]() {
-				static const QStringList order = {"once", "loop", "pingpong", "reverse", "reverseloop"};
-				const QString next = order[(order.indexOf(clipModeWord_) + 1) % order.size()];
-				myobs::Commands().Run("clip/mode", {index_ + 1, next.toStdString()});
-			});
-			connect(clipMode_, &QWidget::customContextMenuRequested, this, [this]() {
-				QMenu menu(this);
-				for (const QString &w : {QString("once"), QString("loop"), QString("pingpong"), QString("reverse"), QString("reverseloop")}) {
-					QAction *a = menu.addAction(ClipModeText(w) + "  —  " + ClipModeTip(w));
-					a->setCheckable(true);
-					a->setChecked(w == clipModeWord_);
-					connect(a, &QAction::triggered, this, [this, w]() { myobs::Commands().Run("clip/mode", {index_ + 1, w.toStdString()}); });
-				}
-				menu.exec(QCursor::pos());
-			});
-			h->addWidget(clipMode_);
+			const glyphs::G icon[4] = {glyphs::G::PlayOnce, glyphs::G::Reverse, glyphs::G::Loop, glyphs::G::PingPong};
+			for (int k = 0; k < 4; k++) {
+				auto *b = new QPushButton(clipRow_);
+				b->setObjectName("tileClipMode");
+				b->setProperty("mode", ClipButtonWord(k));
+				b->setCheckable(true);
+				b->setFixedSize(20, 20); /* logical px: 20 at 100 %, scaled by Qt at 125 / 150 % */
+				b->setIcon(glyphs::IconOnOff(icon[k], QColor("#8a8f97"), QColor("#ffffff")));
+				b->setIconSize(QSize(12, 12));
+				b->setToolTip(ClipButtonTip(k));
+				b->setAccessibleName(ClipButtonName(k));
+				b->setContextMenuPolicy(Qt::CustomContextMenu);
+				connect(b, &QPushButton::clicked, this, [this, k]() {
+					const QString next = ClipModeAfter(clipModeWord_, k);
+					SyncClipButtons(clipModeWord_); /* lit by the clip's real mode (Refresh shows the new one) */
+					myobs::Commands().Run("clip/mode", {index_ + 1, next.toStdString()});
+				});
+				connect(b, &QWidget::customContextMenuRequested, this, [this]() {
+					QMenu menu(this);
+					for (const QString &w : {QString("once"), QString("reverse"), QString("loop"), QString("reverseloop"), QString("pingpong")}) {
+						QAction *a = menu.addAction(ClipModeTip(w));
+						a->setCheckable(true);
+						a->setChecked(w == clipModeWord_);
+						connect(a, &QAction::triggered, this, [this, w]() { myobs::Commands().Run("clip/mode", {index_ + 1, w.toStdString()}); });
+					}
+					menu.exec(QCursor::pos());
+				});
+				h->addWidget(b);
+				clipModes_[k] = b;
+			}
+			h->addSpacing(3);
 			clipInOut_ = new QLabel("[ ]", clipRow_);
 			clipInOut_->setObjectName("tileBadge");
 			clipInOut_->setToolTip(TR("Inputs", "In / out points are set: the clip plays only between them"));
@@ -285,14 +314,11 @@ public:
 			h->addStretch(1);
 			AddRow(clipRow_);
 		}
-		clipMode_->setVisible(!mode.isEmpty()); /* an audio file: only «♪ off air» */
+		for (QPushButton *b : clipModes_) /* an audio file: only «♪ off air» */
+			b->setVisible(!mode.isEmpty());
 		clipOffAir_->setVisible(!mode.isEmpty());
-		if (mode != clipModeWord_) {
-			clipModeWord_ = mode;
-			clipMode_->setText(ClipModeText(mode));
-			clipMode_->setMinimumWidth(clipMode_->fontMetrics().horizontalAdvance(clipMode_->text()) + 14);
-			clipMode_->setToolTip(TR("Inputs", "Play mode: %1. Click — the next mode, right click — the list.").arg(ClipModeTip(mode)));
-		}
+		clipModeWord_ = mode;
+		SyncClipButtons(mode);
 		clipInOut_->setVisible(inOut);
 		if (offair != clipOffAirMode_) {
 			clipOffAirMode_ = offair;
@@ -303,13 +329,51 @@ public:
 		}
 		clipLive_->setVisible(playingOffAir);
 	}
-	static QString ClipModeText(const QString &w)
+	/* the four buttons: 0 once, 1 backwards, 2 loop, 3 ping-pong */
+	static const char *ClipButtonWord(int k) { return k == 0 ? "once" : k == 1 ? "reverse" : k == 2 ? "loop" : "pingpong"; }
+	/* which buttons are lit for a mode */
+	static bool ClipButtonLit(const QString &mode, int k)
 	{
-		return w == "loop"	    ? QString::fromUtf8("LOOP \u27F3")
-		       : w == "pingpong"    ? QString::fromUtf8("PING-PONG \u21C4")
-		       : w == "reverse"     ? QString::fromUtf8("REVERSE \u25C0")
-		       : w == "reverseloop" ? QString::fromUtf8("REV LOOP \u25C0\u27F3")
-					    : QString::fromUtf8("ONCE \u25B6|");
+		switch (k) {
+		case 0:
+			return mode == "once";
+		case 1:
+			return mode == "reverse" || mode == "reverseloop";
+		case 2:
+			return mode == "loop" || mode == "reverseloop";
+		default:
+			return mode == "pingpong";
+		}
+	}
+	/* the mode after a click on button k: «backwards» and «loop» combine (backwards in a loop), a click on a
+	 * lit one of them takes it away; «once» and «ping-pong» set their mode */
+	static QString ClipModeAfter(const QString &mode, int k)
+	{
+		const bool rev = mode == "reverse" || mode == "reverseloop", loop = mode == "loop" || mode == "reverseloop";
+		if (k == 1)
+			return rev ? (loop ? "loop" : "once") : (loop ? "reverseloop" : "reverse");
+		if (k == 2)
+			return loop ? (rev ? "reverse" : "once") : (rev ? "reverseloop" : "loop");
+		return k == 0 ? "once" : "pingpong";
+	}
+	void SyncClipButtons(const QString &mode)
+	{
+		for (int k = 0; k < 4; k++)
+			if (clipModes_[k] && clipModes_[k]->isChecked() != ClipButtonLit(mode, k)) {
+				const QSignalBlocker block(clipModes_[k]);
+				clipModes_[k]->setChecked(ClipButtonLit(mode, k));
+			}
+	}
+	static QString ClipButtonName(int k)
+	{
+		return k == 0 ? TR("Inputs", "Forward once") : k == 1 ? TR("Inputs", "Backwards") : k == 2 ? TR("Inputs", "Loop") : TR("Inputs", "Ping-pong");
+	}
+	static QString ClipButtonTip(int k)
+	{
+		return k == 0   ? TR("Inputs", "Forward once: plays to the end and stops on the last frame")
+		       : k == 1 ? TR("Inputs", "Backwards: plays from the end to the start. Together with «Loop» — backwards in a loop")
+		       : k == 2 ? TR("Inputs", "Loop: starts again after the end. Together with «Backwards» — backwards in a loop")
+				: TR("Inputs", "Ping-pong: forward, then back, again and again");
 	}
 	static QString ClipModeTip(const QString &w)
 	{
@@ -319,6 +383,7 @@ public:
 		       : w == "reverseloop" ? TR("Inputs", "backwards in a loop")
 					    : TR("Inputs", "once to the end");
 	}
+	QString ClipMode() const { return clipModeWord_; } /* demo checks */
 	/* screen tally (screens.hpp «Экраны»): a blue «S2» badge per screen bus that shows this input */
 	void SetScreens(uint32_t mask)
 	{
@@ -457,6 +522,10 @@ public:
 	/* browser inputs: Alt + double click on the picture = «Взаимодействие» (nullptr for other inputs) */
 	std::function<void(int)> onInteract;
 	std::function<void(int, int)> onOverlay;
+	/* dragging the tile (input index, cursor in global coordinates); onDragEnd: drop = released over the tiles */
+	std::function<void(int, QPoint)> onDragMove;
+	std::function<void(int, QPoint, bool)> onDragEnd;
+	bool Dragging() const { return dragging_; }
 
 protected:
 	void paintEvent(QPaintEvent *e) override
@@ -471,9 +540,17 @@ protected:
 	bool eventFilter(QObject *obj, QEvent *e) override
 	{
 		if (obj == thumb_) {
+			if (e->type() == QEvent::MouseMove)
+				return DragMove(static_cast<QMouseEvent *>(e));
+			if (e->type() == QEvent::MouseButtonRelease)
+				return DragRelease(static_cast<QMouseEvent *>(e));
 			if (e->type() != QEvent::MouseButtonPress && e->type() != QEvent::MouseButtonDblClick)
 				return false;
 			auto *me = static_cast<QMouseEvent *>(e);
+			/* a drag starts after a few pixels with the button held; a double click never drags */
+			pressed_ = e->type() == QEvent::MouseButtonPress && me->button() == Qt::LeftButton && !ClickToAir() &&
+				   !(me->modifiers() & Qt::AltModifier);
+			pressGlobal_ = me->globalPosition().toPoint();
 			if (me->button() == Qt::RightButton) {
 				if (e->type() == QEvent::MouseButtonPress && onMenu)
 					onMenu(index_);
@@ -497,16 +574,55 @@ protected:
 		}
 		return QFrame::eventFilter(obj, e);
 	}
-	/* the rest of the card (name bar): Preview */
+	/* the rest of the card (name bar): Preview; held and moved: drag */
 	void mousePressEvent(QMouseEvent *e) override
 	{
+		pressed_ = e->button() == Qt::LeftButton;
+		pressGlobal_ = e->globalPosition().toPoint();
 		if (e->button() == Qt::LeftButton && onClick)
 			onClick(index_);
 		else if (e->button() == Qt::RightButton && onMenu)
 			onMenu(index_);
 	}
+	void mouseDoubleClickEvent(QMouseEvent *e) override
+	{
+		mousePressEvent(e);
+		pressed_ = false;
+	}
+	void mouseMoveEvent(QMouseEvent *e) override { DragMove(e); }
+	void mouseReleaseEvent(QMouseEvent *e) override { DragRelease(e); }
 
 private:
+	/* true while the move belongs to a drag */
+	bool DragMove(QMouseEvent *e)
+	{
+		if (!pressed_ || !(e->buttons() & Qt::LeftButton))
+			return false;
+		const QPoint gp = e->globalPosition().toPoint();
+		if (!dragging_) {
+			if ((gp - pressGlobal_).manhattanLength() < std::max(6, QApplication::startDragDistance()))
+				return false;
+			dragging_ = true;
+			overlaysui::SetFlag(this, "dragging", true);
+			QGuiApplication::setOverrideCursor(Qt::ClosedHandCursor);
+		}
+		if (onDragMove)
+			onDragMove(index_, gp);
+		return true;
+	}
+	bool DragRelease(QMouseEvent *e)
+	{
+		const bool was = dragging_;
+		pressed_ = dragging_ = false;
+		if (!was)
+			return false;
+		QGuiApplication::restoreOverrideCursor();
+		overlaysui::SetFlag(this, "dragging", false);
+		if (onDragEnd)
+			onDragEnd(index_, e->globalPosition().toPoint(), e->button() == Qt::LeftButton);
+		return true;
+	}
+
 	/* the bus buttons M, A, B, ... (as many as the mixer uses) */
 	void BusButtons(QHBoxLayout *row, int w)
 	{
@@ -653,7 +769,7 @@ private:
 		name_ = new QLabel(this);
 		name_->setObjectName("tileName");
 		outer->addWidget(name_);
-		setToolTip(TR("Inputs", "Click on the name — to Preview\nRight click — menu: properties, triggers, tab, delete"));
+		setToolTip(TR("Inputs", "Click on the name — to Preview\nRight click — menu: properties, triggers, tab, delete") + "\n" + DragTip());
 		thumb_->setToolTip(PictureTip());
 	}
 
@@ -679,11 +795,13 @@ private:
 	QString recTip_;
 	QPushButton *trig_ = nullptr;
 	QWidget *clipRow_ = nullptr;
-	QPushButton *clipMode_ = nullptr;
+	QPushButton *clipModes_[4] = {};
 	QLabel *clipInOut_ = nullptr, *clipOffAir_ = nullptr, *clipLive_ = nullptr;
 	QString clipModeWord_;
 	int clipOffAirMode_ = -1;
 	int trigCount_ = -1;
+	bool pressed_ = false, dragging_ = false; /* left button held on the tile / moved far enough: a drag */
+	QPoint pressGlobal_;
 	audioui::StereoMeter *meter_ = nullptr;
 	QColor tabColor_;
 	QString type_;
@@ -1138,6 +1256,8 @@ public:
 		/* calls: return feeds stop, their sinks leave the router while both still exist */
 		for (Input &in : inputs_)
 			myobs::Calls::Get().Detach(in.source);
+		delete dragGhost_; /* a window of its own */
+		dragGhost_ = nullptr;
 		screenStrip_ = nullptr;
 		screens_.reset();
 		for (InputTile *t : tiles_)
@@ -1986,6 +2106,8 @@ private:
 				t->onInteract = [this](int idx) {
 					QMetaObject::invokeMethod(this, [this, idx]() { InteractBrowserInput(idx); }, Qt::QueuedConnection);
 				};
+			t->onDragMove = [this](int idx, QPoint gp) { DragMove(idx, gp); };
+			t->onDragEnd = [this](int idx, QPoint gp, bool drop) { DragEnd(idx, gp, drop); };
 			t->onMenu = [this](int idx) {
 				/* the menu may rebuild the tiles: run it after this event is done */
 				QMetaObject::invokeMethod(this, [this, idx]() { Menu(idx); }, Qt::QueuedConnection);
@@ -2027,6 +2149,193 @@ private:
 			onInputsChanged();
 	}
 
+public:
+	/* ---- order of the inputs (tile drag, command input/move) ----
+	 * The number of an input is its position (like vMix): the tiles, the multiview and a number in a command
+	 * line (hot keys, MIDI, OSC) follow the new order. What holds the input itself follows it: triggers (also
+	 * their command values), layers, overlays, screens and screen buses, calls' return pictures, NDI outputs
+	 * (by name). The input on air is not touched (no CUT, no restart). */
+	bool MoveInput(int from, int to)
+	{
+		const int n = (int)inputs_.size();
+		if (from < 0 || from >= n || to < 0 || to >= n || from == to || !sw_->MoveInput(from, to))
+			return false;
+		auto at = [from, to](int i) { return myobs::Switcher::MovedIndex(i, from, to); };
+		/* the «Слои» / «Цвет» windows keep showing their input (they hold it by its number) */
+		const int layersAt = layersWin_ && layersWin_->isVisible() ? at(layersWin_->host()) : -1;
+		const int colorAt = colorWin_ && colorWin_->isVisible() ? at(colorWin_->CurrentInput()) : -1;
+		ClearTiles();
+		if (from < to)
+			std::rotate(inputs_.begin() + from, inputs_.begin() + from + 1, inputs_.begin() + to + 1);
+		else
+			std::rotate(inputs_.begin() + to, inputs_.begin() + from, inputs_.begin() + from + 1);
+		screens_->InputMoved(at);
+		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) /* overlay contents are saved by position */
+			overlaysui::SaveSettings(sw_, ch);
+		if (layersAt >= 0)
+			layersWin_->Open(layersAt);
+		if (colorAt >= 0)
+			colorWin_->Open(colorAt);
+		RebuildTiles();
+		SaveInputs();
+		blog(LOG_INFO, "[MyOBS] input %d moved to %d", from + 1, to + 1);
+		return true;
+	}
+	/* the drop place under the cursor: slot k = before the k-th tile shown (k = count: after the last); -1 = none.
+	 * marker: where the insertion line goes (host coordinates) */
+	int DropSlot(const QPoint &global, QRect *marker) const
+	{
+		if (tiles_.empty() || !scroll_)
+			return -1;
+		QWidget *vp = scroll_->viewport();
+		if (!vp->rect().adjusted(-24, -24, 24, 24).contains(vp->mapFromGlobal(global)))
+			return -1; /* released away from the tiles: no move */
+		const QPoint p = host_->mapFromGlobal(global);
+		int best = -1;
+		long long bestD = 0;
+		for (int t = 0; t < (int)tiles_.size(); t++) {
+			const QRect g = tiles_[t]->geometry();
+			const int dx = p.x() < g.left() ? g.left() - p.x() : p.x() > g.right() ? p.x() - g.right() : 0;
+			const int dy = p.y() < g.top() ? g.top() - p.y() : p.y() > g.bottom() ? p.y() - g.bottom() : 0;
+			const long long d = (long long)dy * 8 + dx; /* the row under the cursor first */
+			if (best < 0 || d < bestD) {
+				best = t;
+				bestD = d;
+			}
+		}
+		const QRect g = tiles_[best]->geometry();
+		const bool after = p.x() > g.center().x();
+		if (marker) {
+			const int gap = grid_->horizontalSpacing() >= 0 ? grid_->horizontalSpacing() : 6;
+			const int x = after ? g.right() + 1 + gap / 2 - 2 : g.left() - gap / 2 - 2;
+			*marker = QRect(x, g.top(), 4, g.height());
+		}
+		return best + (after ? 1 : 0);
+	}
+	/* the input's new position for a drop at `slot` (-1: no move) */
+	int DropTarget(int from, int slot) const
+	{
+		const int n = (int)tiles_.size();
+		if (slot < 0 || n == 0)
+			return -1;
+		const int g = tileInput_[std::min(slot, n - 1)];
+		if (g == from)
+			return -1;
+		if (slot < n) /* before the input g */
+			return from < g ? g - 1 : g;
+		return from < g ? g : g + 1; /* after the last one shown */
+	}
+	void DragMove(int from, const QPoint &global)
+	{
+		if (!dropMarker_) {
+			dropMarker_ = new QFrame(host_);
+			dropMarker_->setObjectName("dropMarker");
+			dropMarker_->setAttribute(Qt::WA_TransparentForMouseEvents);
+		}
+		if (!dragGhost_) {
+			dragGhost_ = new QLabel(nullptr, Qt::ToolTip | Qt::FramelessWindowHint);
+			dragGhost_->setObjectName("dragGhost");
+			dragGhost_->setAttribute(Qt::WA_TransparentForMouseEvents);
+			dragGhost_->setAttribute(Qt::WA_ShowWithoutActivating);
+			dragGhost_->setStyleSheet(overlaysui::kStyle);
+		}
+		if (from >= 0 && from < (int)inputs_.size()) {
+			const QString text = QString("%1  ·  %2").arg(from + 1).arg(inputs_[from].name);
+			if (dragGhost_->text() != text) {
+				dragGhost_->setText(text);
+				dragGhost_->adjustSize();
+			}
+		}
+		dragGhost_->move(global + QPoint(16, 12));
+		if (!dragGhost_->isVisible())
+			dragGhost_->show();
+		/* near the top / bottom of the tiles area: it scrolls */
+		QWidget *vp = scroll_->viewport();
+		const QPoint v = vp->mapFromGlobal(global);
+		if (QScrollBar *bar = scroll_->verticalScrollBar()) {
+			if (v.y() < 28)
+				bar->setValue(bar->value() - 24);
+			else if (v.y() > vp->height() - 28)
+				bar->setValue(bar->value() + 24);
+		}
+		QRect r;
+		const int slot = DropSlot(global, &r);
+		if (DropTarget(from, slot) < 0) {
+			dropMarker_->hide();
+			return;
+		}
+		dropMarker_->setGeometry(r);
+		dropMarker_->raise();
+		dropMarker_->show();
+	}
+	void DragEnd(int from, const QPoint &global, bool drop)
+	{
+		if (dropMarker_)
+			dropMarker_->hide();
+		if (dragGhost_)
+			dragGhost_->hide();
+		const int to = drop ? DropTarget(from, DropSlot(global, nullptr)) : -1;
+		if (to < 0)
+			return;
+		/* the tile that is dragged goes in the rebuild: after its event */
+		QMetaObject::invokeMethod(this, [this, from, to]() { MoveInput(from, to); }, Qt::QueuedConnection);
+	}
+	/* demo: a drag of tile `from` dropped on the place before tile `beforeTile` (or after the last: -1), with
+	 * mouse events like the operator's (press, moves, release on the name bar); returns the input's new index */
+	int DemoDrag(int fromInput, int beforeTile, QImage *during = nullptr, bool *markerShown = nullptr)
+	{
+		InputTile *src = nullptr;
+		for (InputTile *t : tiles_)
+			if (t->Index() == fromInput)
+				src = t;
+		if (!src || tiles_.empty())
+			return -1;
+		InputTile *dst = beforeTile >= 0 && beforeTile < (int)tiles_.size() ? tiles_[beforeTile] : tiles_.back();
+		QLabel *nameBar = src->findChild<QLabel *>("tileName");
+		const QPoint press = nameBar ? nameBar->mapToGlobal(nameBar->rect().center()) : src->mapToGlobal(QPoint(src->width() / 2, src->height() - 8));
+		const QPoint drop = beforeTile >= 0 && beforeTile < (int)tiles_.size() ? dst->mapToGlobal(QPoint(12, dst->height() / 2))
+										      : dst->mapToGlobal(QPoint(dst->width() - 12, dst->height() / 2));
+		auto send = [src](QEvent::Type type, const QPoint &g, Qt::MouseButton b, Qt::MouseButtons held) {
+			QMouseEvent e(type, QPointF(src->mapFromGlobal(g)), QPointF(g), b, held, Qt::NoModifier);
+			QApplication::sendEvent(src, &e);
+		};
+		const std::string name = inputs_[fromInput].name.toStdString();
+		send(QEvent::MouseButtonPress, press, Qt::LeftButton, Qt::LeftButton);
+		for (int k = 1; k <= 8; k++)
+			send(QEvent::MouseMove, press + (drop - press) * k / 8, Qt::NoButton, Qt::LeftButton);
+		if (markerShown)
+			*markerShown = DropMarkerShown() && dragGhost_ && dragGhost_->isVisible();
+		if (during)
+			*during = scroll_->grab().toImage();
+		send(QEvent::MouseButtonRelease, drop, Qt::LeftButton, Qt::NoButton);
+		QApplication::processEvents(); /* the queued move */
+		for (int i = 0; i < (int)inputs_.size(); i++)
+			if (inputs_[i].name.toStdString() == name)
+				return i;
+		return -1;
+	}
+	bool DropMarkerShown() const { return dropMarker_ && dropMarker_->isVisible(); }
+	/* demo: a click on the name bar of an input's tile that moves 3 px (less than a drag): press + move + release */
+	bool DemoClick(int input)
+	{
+		for (InputTile *t : tiles_)
+			if (t->Index() == input) {
+				QLabel *nameBar = t->findChild<QLabel *>("tileName");
+				const QPoint g = nameBar ? nameBar->mapToGlobal(nameBar->rect().center()) : t->mapToGlobal(t->rect().center());
+				for (auto [type, at, b, held] : {std::tuple{QEvent::MouseButtonPress, g, Qt::LeftButton, Qt::MouseButtons(Qt::LeftButton)},
+								 std::tuple{QEvent::MouseMove, g + QPoint(3, 0), Qt::NoButton, Qt::MouseButtons(Qt::LeftButton)},
+								 std::tuple{QEvent::MouseButtonRelease, g + QPoint(3, 0), Qt::LeftButton, Qt::MouseButtons(Qt::NoButton)}}) {
+					QMouseEvent e(type, QPointF(t->mapFromGlobal(at)), QPointF(at), b, held, Qt::NoModifier);
+					QApplication::sendEvent(t, &e);
+				}
+				const bool dragged = t->Dragging();
+				QApplication::processEvents();
+				return !dragged;
+			}
+		return false;
+	}
+
+private:
 	void Menu(int index)
 	{
 		if (index < 0 || index >= (int)inputs_.size())
@@ -3181,4 +3490,6 @@ private:
 	qint64 recordStart_ = 0;
 	bool restoringTabs_ = false;
 	qint64 callsRefreshedAt_ = 0;
+	QFrame *dropMarker_ = nullptr; /* tile drag: the insertion line */
+	QLabel *dragGhost_ = nullptr;  /* tile drag: «N · name» at the cursor */
 };

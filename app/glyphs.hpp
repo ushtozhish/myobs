@@ -18,7 +18,8 @@ namespace glyphs {
 
 constexpr qreal kPi = 3.14159265358979323846;
 
-enum class G { Play, Pause, Reset, ToStart, Gear, Pin, Headphones, Pencil, Record, Speaker, Refresh, Pointer };
+/* clip play modes (tile, like Resolume): PlayOnce ▶|, Reverse ◀, Loop (circle arrow), PingPong (two arrows) */
+enum class G { Play, Pause, Reset, ToStart, Gear, Pin, Headphones, Pencil, Record, Speaker, Refresh, Pointer, PlayOnce, Reverse, Loop, PingPong };
 
 /* draws the glyph into the square r with colour c */
 inline void Draw(QPainter &p, G g, const QRectF &r, const QColor &c)
@@ -56,9 +57,47 @@ inline void Draw(QPainter &p, G g, const QRectF &r, const QColor &c)
 		p.drawPath(path);
 		break;
 	}
+	case G::PlayOnce: { /* ▶| : plays to the end and stops there */
+		QPainterPath path;
+		path.moveTo(P(0.14, 0.16));
+		path.lineTo(P(0.66, 0.5));
+		path.lineTo(P(0.14, 0.84));
+		path.closeSubpath();
+		p.drawPath(path);
+		p.drawRect(QRectF(P(0.70, 0.16), P(0.84, 0.84)));
+		break;
+	}
+	case G::Reverse: { /* ◀ : backwards */
+		QPainterPath path;
+		path.moveTo(P(0.76, 0.14));
+		path.lineTo(P(0.16, 0.5));
+		path.lineTo(P(0.76, 0.86));
+		path.closeSubpath();
+		p.drawPath(path);
+		break;
+	}
+	case G::PingPong: { /* ⇄ : an arrow to the right over an arrow to the left */
+		QPen line(c, std::max<qreal>(1.2, s * 0.10), Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin);
+		auto arrow = [&](qreal y, bool right) {
+			const qreal tipX = right ? 0.92 : 0.08, tailX = right ? 0.10 : 0.90, head = right ? 0.66 : 0.34;
+			p.setPen(line);
+			p.drawLine(P(tailX, y), P(head, y));
+			p.setPen(Qt::NoPen);
+			QPainterPath h;
+			h.moveTo(P(tipX, y));
+			h.lineTo(P(head, y - 0.17));
+			h.lineTo(P(head, y + 0.17));
+			h.closeSubpath();
+			p.drawPath(h);
+		};
+		arrow(0.30, true);
+		arrow(0.70, false);
+		break;
+	}
 	case G::Reset:
-	case G::Refresh: {
-		/* an arc with an arrow head: Reset turns anticlockwise, Refresh clockwise */
+	case G::Refresh:
+	case G::Loop: {
+		/* an arc with an arrow head: Reset turns anticlockwise, Refresh and Loop clockwise */
 		const bool ccw = g == G::Reset;
 		p.setPen(pen);
 		p.setBrush(Qt::NoBrush);
@@ -171,10 +210,11 @@ inline void Draw(QPainter &p, G g, const QRectF &r, const QColor &c)
 /* an icon engine: painted at whatever size and pixel ratio Qt asks for */
 class Engine : public QIconEngine {
 public:
-	Engine(G g, QColor normal, QColor disabled) : g_(g), normal_(normal), disabled_(disabled) {}
-	void paint(QPainter *p, const QRect &rect, QIcon::Mode mode, QIcon::State) override
+	/* on: the colour of a checked button (QIcon::On); invalid = the normal colour */
+	Engine(G g, QColor normal, QColor disabled, QColor on = QColor()) : g_(g), normal_(normal), disabled_(disabled), on_(on) {}
+	void paint(QPainter *p, const QRect &rect, QIcon::Mode mode, QIcon::State state) override
 	{
-		Draw(*p, g_, QRectF(rect), mode == QIcon::Disabled ? disabled_ : normal_);
+		Draw(*p, g_, QRectF(rect), mode == QIcon::Disabled ? disabled_ : state == QIcon::On && on_.isValid() ? on_ : normal_);
 	}
 	QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state) override
 	{
@@ -192,16 +232,22 @@ public:
 		pm.setDevicePixelRatio(scale);
 		return pm;
 	}
-	QIconEngine *clone() const override { return new Engine(g_, normal_, disabled_); }
+	QIconEngine *clone() const override { return new Engine(g_, normal_, disabled_, on_); }
 
 private:
 	G g_;
-	QColor normal_, disabled_;
+	QColor normal_, disabled_, on_;
 };
 
 inline QIcon Icon(G g, const QColor &c, const QColor &disabled = QColor("#5c6168"))
 {
 	return QIcon(new Engine(g, c, disabled));
+}
+
+/* a checkable button's icon: colour `off` while unchecked, `on` while checked (lit) */
+inline QIcon IconOnOff(G g, const QColor &off, const QColor &on, const QColor &disabled = QColor("#5c6168"))
+{
+	return QIcon(new Engine(g, off, disabled, on));
 }
 
 /* the button shows the glyph (no text), in its text colour; size = the icon's side in logical px */

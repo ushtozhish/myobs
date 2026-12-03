@@ -1102,6 +1102,7 @@ public:
 	void SetScope(int kind, int which = 0) { scopeKind_[std::clamp(which, 0, 1)]->setCurrentIndex(std::clamp(kind, 0, Scope::kKinds - 1)); }
 	void SetScopesSideBySide(bool side) { scopeLayout_->setCurrentIndex(side ? 1 : 0); }
 
+	int CurrentInput() const { return input_->currentData().toInt(); } /* the input's number - 1 */
 	obs_source_t *Source() const
 	{
 		const int i = input_->currentData().toInt();
