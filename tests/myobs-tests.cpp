@@ -4586,6 +4586,20 @@ int main()
 				continue;
 			std::printf("  -- %s\n", t.name);
 			t.run();
+			/* the engine still makes frames: a test that left it stuck stops the run here (with every thread's
+			 * stack), instead of every later test failing for it */
+			const uint32_t f0 = obs_get_total_frames();
+			bool ticking = false;
+			for (int i = 0; i < 100 && !ticking; i++) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(30));
+				ticking = obs_get_total_frames() >= f0 + 3;
+			}
+			if (!ticking) {
+				Check(false, std::string("the engine still renders frames after «") + t.name + "»");
+				crashreport::DumpAllThreads((std::string("engine stalled after ") + t.name).c_str());
+				std::printf("FAILED: %d failure(s) (the engine stalled, the rest not run)\n", g_failures);
+				std::_Exit(1);
+			}
 		}
 	} else {
 		Check(false, "engine start");

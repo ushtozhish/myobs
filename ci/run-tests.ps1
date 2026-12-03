@@ -33,8 +33,17 @@ $zoom = Start-Process -FilePath (Join-Path $bin 'myobs-zoom-test.exe') -WorkingD
 $null = $zoom.Handle
 if (-not $zoom.WaitForExit(240000)) { $zoom.Kill(); Write-Host 'myobs-zoom-test timed out'; $zoomCode = 1 } else { $zoomCode = $zoom.ExitCode }
 Write-Host "myobs-zoom-test exit code: $zoomCode"
-& (Join-Path $bin 'myobs-tests.exe')
-$code = $LASTEXITCODE
+# a test that hangs: every thread's stack into the log, then the process is ended (exit code 1)
+function Wait-Test($p, $ms, $name) {
+    $null = $p.Handle
+    if ($p.WaitForExit($ms)) { return $p.ExitCode }
+    Write-Host "$name timed out after $($ms / 60000) min: the stacks of its threads"
+    if ($cdb) { & $cdb -p $p.Id -y "$bin;srv*" -lines -c '~*kn 30; qd' 2>&1 | Select-Object -Last 800 | ForEach-Object { Write-Host $_ } }
+    $p.Kill()
+    return 1
+}
+$t = Start-Process -FilePath (Join-Path $bin 'myobs-tests.exe') -WorkingDirectory $bin -NoNewWindow -PassThru
+$code = Wait-Test $t 1200000 'myobs-tests'
 Write-Host "myobs-tests exit code: $code"
 Show-Crash
 # calls (VDO.Ninja) end to end through wss.vdo.ninja; at most 5 minutes (the browser guest gets a second try)
@@ -53,8 +62,8 @@ if ($env:MYOBS_PAGEHEAP -ne '0') {
     New-ItemProperty -Path $ifeo -Name PageHeapFlags -Value 3 -PropertyType DWord -Force | Out-Null
     Write-Host '==== myobs-tests under full page heap'
     $ph = Start-Process -FilePath (Join-Path $bin 'myobs-tests-ph.exe') -WorkingDirectory $bin -NoNewWindow -PassThru
-    $null = $ph.Handle
-    if (-not $ph.WaitForExit(1500000)) { $ph.Kill(); Write-Host 'page heap run timed out' } else { Write-Host "page heap run exit code: $($ph.ExitCode)" }
+    $phCode = Wait-Test $ph 1500000 'myobs-tests under page heap'
+    Write-Host "page heap run exit code: $phCode"
     Show-Crash
     Remove-Item $ifeo -Force -ErrorAction SilentlyContinue
     Remove-Item (Join-Path $bin 'myobs-tests-ph.exe') -Force -ErrorAction SilentlyContinue

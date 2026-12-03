@@ -8,6 +8,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <dbghelp.h>
+#include <tlhelp32.h>
 
 #include <csignal>
 #include <cstdio>
@@ -22,11 +23,10 @@ namespace crashreport {
 inline volatile LONG g_reported = 0;
 inline CRITICAL_SECTION g_lock;
 
-inline void PrintStack(const CONTEXT *start)
+inline void PrintStack(const CONTEXT *start, HANDLE thread = GetCurrentThread())
 {
 	CONTEXT ctx = *start;
 	HANDLE proc = GetCurrentProcess();
-	HANDLE thread = GetCurrentThread();
 	STACKFRAME64 sf = {};
 	sf.AddrPC.Offset = ctx.Rip;
 	sf.AddrPC.Mode = AddrModeFlat;
@@ -89,6 +89,38 @@ inline void Report(const char *what, EXCEPTION_POINTERS *ep)
 		RtlCaptureContext(&ctx);
 	}
 	PrintStack(&ctx);
+	LeaveCriticalSection(&g_lock);
+}
+
+/* every other thread of this process: its stack (a hang shows who waits for what) */
+inline void DumpAllThreads(const char *why)
+{
+	EnterCriticalSection(&g_lock);
+	std::printf("\n!!!! %s - the stacks of all threads:\n", why);
+	const DWORD self = GetCurrentThreadId(), pid = GetCurrentProcessId();
+	HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+	if (snap != INVALID_HANDLE_VALUE) {
+		THREADENTRY32 te = {};
+		te.dwSize = sizeof(te);
+		for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+			if (te.th32OwnerProcessID != pid || te.th32ThreadID == self)
+				continue;
+			HANDLE h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, te.th32ThreadID);
+			if (!h)
+				continue;
+			std::printf("!!!! thread %lu\n", te.th32ThreadID);
+			if (SuspendThread(h) != (DWORD)-1) {
+				CONTEXT ctx = {};
+				ctx.ContextFlags = CONTEXT_FULL;
+				if (GetThreadContext(h, &ctx))
+					PrintStack(&ctx, h);
+				ResumeThread(h);
+			}
+			CloseHandle(h);
+		}
+		CloseHandle(snap);
+	}
+	std::fflush(stdout);
 	LeaveCriticalSection(&g_lock);
 }
 
@@ -161,5 +193,6 @@ inline void Install()
 #else
 namespace crashreport {
 inline void Install() {}
+inline void DumpAllThreads(const char *) {}
 } // namespace crashreport
 #endif
