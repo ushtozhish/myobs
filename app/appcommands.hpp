@@ -1,7 +1,7 @@
 /* The program's commands (core/commands.hpp): RegisterCommands() gives each its handler.
- * Buttons, hot keys, the menu, OSC (control.hpp) and the «Управление» page run them through
+ * Buttons, hot keys, the menu, OSC (control.hpp) and the «OSC» page run them through
  * myobs::Commands(). Commands of other parts (stream, overlays) are registered by their code;
- * until then the «Управление» list shows them as not connected. */
+ * until then the «OSC» list shows them as not connected. */
 #pragma once
 
 #include "i18n.hpp"

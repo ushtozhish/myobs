@@ -1,7 +1,7 @@
-/* Remote control over OSC (core/osc.hpp) and the «Настройки → Управление» page.
+/* Remote control over OSC (core/osc.hpp) and the «Настройки → OSC» page.
  * The commands themselves: appcommands.hpp (core/commands.hpp).
  *
- * OSC: a UDP server (port in «Настройки → Управление», default 8000). Messages /myobs/<command>
+ * OSC: a UDP server (port in «Настройки → OSC», default 8000). Messages /myobs/<command>
  * are run on the UI thread. Feedback (optional) goes to a set address:
  *   /myobs/tally/program n, /myobs/tally/preview n (input number from 1, 0 = none),
  *   /myobs/record/state 1|0 - on every change and once a second.
@@ -180,7 +180,7 @@ private:
 	std::function<bool()> recording_;
 };
 
-/* ---- «Настройки → Управление» ---- */
+/* ---- «Настройки → OSC» ---- */
 
 class ControlPage : public QWidget {
 public:

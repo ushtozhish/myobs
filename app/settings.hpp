@@ -297,7 +297,7 @@ public:
 		tabs_->addTab(Page(HotkeysPage(), this), TR("Settings", "Hotkeys"));
 		tabs_->addTab(Page(MidiPage(), this), "MIDI");
 		control_ = new control::ControlPage(this);
-		controlTab_ = tabs_->addTab(Page(control_, this), TR("Settings", "Control"));
+		controlTab_ = tabs_->addTab(Page(control_, this), "OSC");
 		interfaceTab_ = tabs_->addTab(Page(InterfacePage(), this), TR("Settings", "Interface"));
 		root->addWidget(tabs_, 1);
 
@@ -344,7 +344,7 @@ public:
 
 	void ShowTab(int index) { tabs_->setCurrentIndex(index); }
 	hotkeys::HotkeysPage *Hotkeys() const { return hotkeysPage_; }
-	void ShowControl() { tabs_->setCurrentIndex(controlTab_); } /* «Управление»: commands, OSC */
+	void ShowControl() { tabs_->setCurrentIndex(controlTab_); } /* «OSC»: commands, OSC */
 	void ShowInterface() { tabs_->setCurrentIndex(interfaceTab_); } /* language */
 	enum Tab { TabVideo = 0, TabRecord = 1, TabStream = 2, TabAudio = 3, TabHotkeys = 4, TabMidi = 5 };
 	midiui::MidiPage *Midi() const { return midiPage_; }

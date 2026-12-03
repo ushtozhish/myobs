@@ -454,7 +454,7 @@ Any MIDI controller can run the show: **File → MIDI controllers…** (Settings
 
 ## Network control (OSC)
 
-**File → Settings → Control**: «Accept OSC commands over the network (UDP)», port (default 8000),
+**File → Settings → OSC**: «Accept OSC commands over the network (UDP)», port (default 8000),
 sending the state back (tally: `/myobs/tally/program n`, `/myobs/tally/preview n`,
 `/myobs/record/state 1|0`). The «Try a command» field and the full list are there too.
 
