@@ -2291,6 +2291,10 @@ public:
 				src = t;
 		if (!src || tiles_.empty())
 			return -1;
+		if (QScrollBar *bar = scroll_->verticalScrollBar()) { /* the first row in sight, as the operator sees it */
+			bar->setValue(0);
+			QApplication::processEvents();
+		}
 		InputTile *dst = beforeTile >= 0 && beforeTile < (int)tiles_.size() ? tiles_[beforeTile] : tiles_.back();
 		QLabel *nameBar = src->findChild<QLabel *>("tileName");
 		const QPoint press = nameBar ? nameBar->mapToGlobal(nameBar->rect().center()) : src->mapToGlobal(QPoint(src->width() / 2, src->height() - 8));

@@ -1789,7 +1789,7 @@ public:
 		}, 15000);
 	}
 
-	/* tile drag (inputs.hpp MoveInput): the last input dragged with the mouse before the first tile - the
+	/* tile drag (inputs.hpp MoveInput): an input dragged with the mouse before the first tile - the
 	 * insertion line while dragged, the input on air not cut, triggers stay with their inputs, the order in the
 	 * project; numbers = positions (vMix): «preview 1» (a hot key) previews the moved input; a click that moves
 	 * less than the drag distance stays a click; input/move puts it back */
@@ -1813,9 +1813,8 @@ public:
 			return done();
 		};
 		obs_source_t *onAir = switcher_->InputSource(switcher_->Program());
-		int from = n - 1;
-		if (from == switcher_->Program())
-			from = n - 2;
+		/* the second tile of the first row (the third if the second is on air), dropped before the first */
+		const int from = switcher_->Program() == 1 ? 2 : 1;
 		obs_source_t *moved = switcher_->InputSource(from);
 		const QString name = QString::fromStdString(switcher_->InputName(from));
 		std::map<obs_source_t *, size_t> trig;
@@ -1837,6 +1836,8 @@ public:
 		inputs_->SaveState();
 		const QJsonArray list = QJsonDocument::fromJson(proj::Store().value("inputs/list").toByteArray()).array();
 		check(list.size() == n && list[0].toObject()["name"].toString() == name, "tile drag: the new order is in the project");
+		myobs::Commands().RunLine("preview 3"); /* away from it first (the press put it in Preview) */
+		waitFor([&]() { return switcher_->Preview() == 2; });
 		myobs::Commands().RunLine("preview 1");
 		check(waitFor([&]() { return switcher_->InputSource(switcher_->Preview()) == moved; }),
 		      "numbers = positions (like vMix): «preview 1» of a hot key previews the moved input");
