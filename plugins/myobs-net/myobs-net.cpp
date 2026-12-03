@@ -546,7 +546,8 @@ private:
 			const SRT_SOCKSTATUS st = srt_getsockstate(io->sock);
 			if (st == SRTS_BROKEN || st == SRTS_CLOSED || st == SRTS_NONEXIST)
 				return AVERROR_EOF;
-			if (srt_getlasterror(nullptr) != SRT_EASYNCRCV)
+			/* still connected: the receive timeout (SRT_EASYNCRCV or SRT_ETIMEOUT) - wait on, up to 5 s */
+			if (st != SRTS_CONNECTED)
 				return AVERROR(EIO);
 			if (NowNs() - io->lastNs > 5'000'000'000LL) /* 5 s without a packet: gone */
 				return AVERROR(ETIMEDOUT);
