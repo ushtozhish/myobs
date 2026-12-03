@@ -1053,7 +1053,13 @@ public:
 				auto big = [this, dir](const QString &name) {
 					obs_video_info v = {};
 					obs_get_video_info(&v);
-					demo::Capture(nullptr, v.base_width / 2, v.base_height / 2).save(dir + "/" + name);
+					/* the program as an output shows it: premultiplied picture over black (no alpha in the file) */
+					QImage pic = demo::Capture(nullptr, v.base_width / 2, v.base_height / 2);
+					pic.reinterpretAsFormat(QImage::Format_RGBA8888_Premultiplied);
+					QImage out(pic.size(), QImage::Format_RGB32);
+					out.fill(Qt::black);
+					QPainter(&out).drawImage(0, 0, pic);
+					out.save(dir + "/" + name);
 					blog(LOG_INFO, "demo screenshot %s", name.toUtf8().constData());
 				};
 				auto idle2 = [this]() { return !switcher_->Transitioning() && !switcher_->PendingRequests(); };
