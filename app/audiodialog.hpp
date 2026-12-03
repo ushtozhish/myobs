@@ -552,11 +552,18 @@ private:
 		const double binHz = rate_ / (double)n;
 		for (int c = 0; c < cols; c++) {
 			const double f0 = FOf(r.left() + c - 0.5), f1 = FOf(r.left() + c + 0.5);
-			size_t b0 = (size_t)std::max(1.0, std::floor(f0 / binHz)), b1 = (size_t)std::max((double)b0, std::ceil(f1 / binHz));
-			b1 = std::min(b1, n / 2 - 1);
 			double m = 0.0;
-			for (size_t b = b0; b <= b1; b++)
-				m = std::max(m, (double)std::abs(a[b]));
+			if ((f1 - f0) / binHz < 1.5) { /* narrower than a bin (the lows): between the two nearest bins */
+				const double pos = std::clamp(FOf(r.left() + c) / binHz, 1.0, (double)(n / 2 - 2));
+				const size_t k = (size_t)pos;
+				const double t = pos - (double)k;
+				m = std::abs(a[k]) * (1.0 - t) + std::abs(a[k + 1]) * t;
+			} else {
+				const size_t b0 = (size_t)std::max(1.0, std::floor(f0 / binHz));
+				const size_t b1 = std::min((size_t)std::ceil(f1 / binHz), n / 2 - 1);
+				for (size_t b = b0; b <= b1; b++)
+					m = std::max(m, (double)std::abs(a[b]));
+			}
 			now[(size_t)c] = (float)(20.0 * std::log10(std::max(1e-9, m * 2.0 / wsum)));
 		}
 		if (out.size() != now.size())
