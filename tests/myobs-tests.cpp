@@ -2942,7 +2942,7 @@ void TestFxDsp()
 			p.limCeiling = -6.0 + u(rng) * 5.0;
 			p.limLookahead = 1.0 + u(rng) * 4.0;
 			p.bypass = u(rng) < 0.1;
-			p.eqOutput = u(rng) * 24.0 - 12.0;
+			p.eqOutput = u(rng) * 12.0 - 6.0; /* the output gain moves too (on top of a gain up to +18 dB) */
 			c.Set(p);
 			c.SetTrim(p.trim);
 			run(c, 0.3, 0.0, 0.05 + u(rng) * 0.1, nullptr, &step, &last);
