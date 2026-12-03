@@ -173,22 +173,47 @@ narrower); unpinned, the panel lies over the window and hides on a click outside
 
 ## Triggers
 
-Every input: right click → «Triggers…» or **⚡** on the tile.
+Every input: right click → «Triggers…» or **⚡** on the tile (lit with the number of actions, e.g. **⚡3**;
+its tooltip lists them: event → actions). Like vMix Input Settings → Triggers.
 
-- Events: **goes on air**, **goes off air**, and for clips **the video has ended**
-  (a looped clip has no end).
-- Actions: **volume** of any input over N seconds (a level in dB, «off» or «as it was», optionally
-  «from silence»); **go to air** (CUT, FADE, MERGE with a duration, or Stinger 1 / 2);
-  **screen: show** an input on a monitor or LED;
-  **overlay** (show an input in a channel or take the channel off); **recording** (the program or the
-  separate recording of an input: start / stop); **send to the guest** — for a call input: which picture
-  the guest sees (program, program without overlays, Preview, multiview, any input or nothing) and what
-  they hear (bus M/A/B…, no sound or as it was; the call itself is taken off that bus — mix-minus).
-  Every action has its own delay «after N s».
+- **Events of an input**: goes on air (the transition starts) / is on air (the transition has finished) /
+  goes off air / is off air, the video has ended (clips, audio files; a looped clip has no end), comes into /
+  leaves Preview, shown in / taken off an overlay, the guest joins / leaves (calls), the timer reaches zero /
+  N seconds left (titles), Zoom (active speaker, hand, joins, leaves).
+- **Global triggers** (menu **Live → Global triggers…**, or the second tab of the editor): the recording /
+  the stream starts or stops.
+- **Several actions per event**, in list order (▲▼), each with **on/off**, its own delay **after N s or ms**,
+  **×**. **«one after another»**: the delays add up like vMix (each action waits for the one before).
+  **▶ Test** runs a section now. **Copy / Paste triggers** (editor or tile menu) moves them to another input.
+- **Action «Command»**: any function of MyOBS with its parameters — the same picker as the hot keys
+  (category, function, input / bus / ms / dB / channel / screen …; an input can be «this input»), so every
+  command, also future ones, can be a trigger action: `media/play 6`, `overlay 2 show 5`, `screen/input 1 3`,
+  `record/start`, `volume 2 -10 3`, `layer 1 2 on`, …
+- Typed actions: **volume** of any input over N seconds (a level in dB, «off» or «as it was», optionally
+  «from silence»); **go to air** (default, CUT, FADE, MERGE with a duration, Stinger 1 / 2); **screen: show**;
+  **overlay** (show an input in a channel or take the channel off); **Overlays off** (all or chosen channels
+  1–4, each with its own out transition); **send to the guest** (picture and sound of the call's return,
+  mix-minus); **sound route**; **layer**. «Recording» of older projects became the command `record/…`.
+- Tile menu **«On air: take overlays off»**: none / all / channels 1–4 — creates or edits that action of
+  «goes on air».
 - Volume in triggers moves the fader itself (−40 dB — the handle at −40); «as it was» puts the fader
-  back where it was before the trigger. Action **«Sound route»**: an input to a bus on / off.
+  back where it was before the trigger.
 - Example «lunch»: the placeholder goes on air → its sound fades in, the studio camera and the mic
   go to zero, the LED shows the placeholder; when the studio comes back everything is restored.
+
+### Play off air, audio files
+
+- **+ Audio file** (mp3, wav, flac, aac, m4a, ogg): music or a jingle as an input (sound only). On air it
+  plays from the start.
+- **Play off air** — commands `media/play | pause | stop | restart | toggle <input>` for clips and audio
+  files: the input plays **without going on air**; its sound is live in its buses (Automix does not silence
+  it) until `media/stop` or its end; its picture is not on air. Typical trigger: the placeholder goes on air →
+  `media/play <jingle>`; is off air → `media/stop <jingle>`. The tile shows «♪ off air» while it plays.
+- Clip tiles show the play mode (**ONCE ▶| / LOOP ⟳ / PING-PONG ⇄ / REVERSE ◀** — click: next mode, right
+  click: the list), **[ ]** when in / out points are set, and the off-air mode (⏸ pause, ⏮ back to the start,
+  ▶▶ keeps playing).
+- `screen/input <screen> <input>` shows any input (a clip, a picture…) on a screen output; `overlay/off
+  [all|1–4]` takes overlays off; `trigger <input> <event>` / `trigger/global <event>` run triggers by hand.
 
 ## Calls (a guest with a link)
 

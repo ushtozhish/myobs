@@ -225,6 +225,101 @@ public:
 			rows_->insertWidget(rows_->indexOf(name_) + 1, w);
 	}
 	void SetHasTriggers(bool has) { overlaysui::SetFlag(trig_, "has", has); }
+	/* ⚡ with the number of actions (⚡3) and the list «event → actions» in its tooltip */
+	int TriggerCount() const { return trigCount_; }
+	void SetTriggers(int count, const QString &list)
+	{
+		trigCount_ = count;
+		overlaysui::SetFlag(trig_, "has", count > 0);
+		const QString text = count > 0 ? QString::fromUtf8("\u26A1\uFE0E%1").arg(count) : QString::fromUtf8("\u26A1\uFE0E");
+		if (trig_->text() != text) {
+			trig_->setText(text);
+			trig_->setMinimumWidth(std::max(24, trig_->fontMetrics().horizontalAdvance(text) + 10));
+		}
+		const QString tip = count > 0 ? TR("Inputs", "Triggers of this input (click — editor):") + "<br>" + list
+					      : TR("Inputs", "Input triggers (lit — the input has triggers). Click — trigger editor.");
+		if (trig_->toolTip() != tip)
+			trig_->setToolTip(tip);
+	}
+
+	/* clip tiles: play mode button (click — next mode, right click — the list), in / out badge, off-air
+	 * mode, «♪» while it plays off air. mode: once|loop|pingpong|reverse|reverseloop */
+	void SetClipInfo(const QString &mode, bool inOut, int offair, bool playingOffAir)
+	{
+		if (!clipRow_) {
+			clipRow_ = new QWidget(this);
+			auto *h = new QHBoxLayout(clipRow_);
+			h->setContentsMargins(0, 0, 0, 0);
+			h->setSpacing(3);
+			clipMode_ = new QPushButton(clipRow_);
+			clipMode_->setObjectName("tileClipMode");
+			clipMode_->setFixedHeight(20);
+			clipMode_->setContextMenuPolicy(Qt::CustomContextMenu);
+			connect(clipMode_, &QPushButton::clicked, this, [this]() {
+				static const QStringList order = {"once", "loop", "pingpong", "reverse", "reverseloop"};
+				const QString next = order[(order.indexOf(clipModeWord_) + 1) % order.size()];
+				myobs::Commands().Run("clip/mode", {index_ + 1, next.toStdString()});
+			});
+			connect(clipMode_, &QWidget::customContextMenuRequested, this, [this]() {
+				QMenu menu(this);
+				for (const QString &w : {QString("once"), QString("loop"), QString("pingpong"), QString("reverse"), QString("reverseloop")}) {
+					QAction *a = menu.addAction(ClipModeText(w) + "  —  " + ClipModeTip(w));
+					a->setCheckable(true);
+					a->setChecked(w == clipModeWord_);
+					connect(a, &QAction::triggered, this, [this, w]() { myobs::Commands().Run("clip/mode", {index_ + 1, w.toStdString()}); });
+				}
+				menu.exec(QCursor::pos());
+			});
+			h->addWidget(clipMode_);
+			clipInOut_ = new QLabel("[ ]", clipRow_);
+			clipInOut_->setObjectName("tileBadge");
+			clipInOut_->setToolTip(TR("Inputs", "In / out points are set: the clip plays only between them"));
+			h->addWidget(clipInOut_);
+			clipOffAir_ = new QLabel(clipRow_);
+			clipOffAir_->setObjectName("tileBadge");
+			h->addWidget(clipOffAir_);
+			clipLive_ = new QLabel(QString::fromUtf8("\u266A ") + TR("Inputs", "off air"), clipRow_);
+			clipLive_->setObjectName("tileBadgeLive");
+			clipLive_->setStyleSheet("color: #34c759; font-weight: bold;");
+			clipLive_->setToolTip(TR("Inputs", "Plays off air: its sound is live in its buses, the picture is not on air (media/stop ends it)"));
+			h->addWidget(clipLive_);
+			h->addStretch(1);
+			AddRow(clipRow_);
+		}
+		clipMode_->setVisible(!mode.isEmpty()); /* an audio file: only «♪ off air» */
+		clipOffAir_->setVisible(!mode.isEmpty());
+		if (mode != clipModeWord_) {
+			clipModeWord_ = mode;
+			clipMode_->setText(ClipModeText(mode));
+			clipMode_->setMinimumWidth(clipMode_->fontMetrics().horizontalAdvance(clipMode_->text()) + 14);
+			clipMode_->setToolTip(TR("Inputs", "Play mode: %1. Click — the next mode, right click — the list.").arg(ClipModeTip(mode)));
+		}
+		clipInOut_->setVisible(inOut);
+		if (offair != clipOffAirMode_) {
+			clipOffAirMode_ = offair;
+			clipOffAir_->setText(offair == 1 ? QString::fromUtf8("\u23EE") : offair == 2 ? QString::fromUtf8("\u25B6\u25B6") : QString::fromUtf8("\u23F8"));
+			clipOffAir_->setToolTip(offair == 1   ? TR("Inputs", "Off air: back to the start (waits on the first frame)")
+						: offair == 2 ? TR("Inputs", "Off air: keeps playing")
+							      : TR("Inputs", "Off air: pauses and resumes where it stopped"));
+		}
+		clipLive_->setVisible(playingOffAir);
+	}
+	static QString ClipModeText(const QString &w)
+	{
+		return w == "loop"	    ? QString::fromUtf8("LOOP \u27F3")
+		       : w == "pingpong"    ? QString::fromUtf8("PING-PONG \u21C4")
+		       : w == "reverse"     ? QString::fromUtf8("REVERSE \u25C0")
+		       : w == "reverseloop" ? QString::fromUtf8("REV LOOP \u25C0\u27F3")
+					    : QString::fromUtf8("ONCE \u25B6|");
+	}
+	static QString ClipModeTip(const QString &w)
+	{
+		return w == "loop"	    ? TR("Inputs", "in a loop")
+		       : w == "pingpong"    ? TR("Inputs", "forward and back")
+		       : w == "reverse"     ? TR("Inputs", "backwards once")
+		       : w == "reverseloop" ? TR("Inputs", "backwards in a loop")
+					    : TR("Inputs", "once to the end");
+	}
 
 	void SetText(const QString &type, const QString &name, const QColor &tabColor)
 	{
@@ -471,7 +566,8 @@ private:
 			f.setFamilies({"Segoe UI Symbol", f.family()});
 			trig_->setFont(f);
 		}
-		trig_->setFixedSize(24, 20);
+		trig_->setFixedHeight(20);
+		trig_->setMinimumWidth(24);
 		trig_->setToolTip(TR("Inputs", "Input triggers (lit — the input has triggers). Click — trigger editor."));
 		connect(trig_, &QPushButton::clicked, this, [this]() {
 			if (onTriggers)
@@ -573,6 +669,12 @@ private:
 	QPushButton *rec_ = nullptr;
 	QString recTip_;
 	QPushButton *trig_ = nullptr;
+	QWidget *clipRow_ = nullptr;
+	QPushButton *clipMode_ = nullptr;
+	QLabel *clipInOut_ = nullptr, *clipOffAir_ = nullptr, *clipLive_ = nullptr;
+	QString clipModeWord_;
+	int clipOffAirMode_ = -1;
+	int trigCount_ = -1;
 	audioui::StereoMeter *meter_ = nullptr;
 	QColor tabColor_;
 	QString type_;
@@ -787,11 +889,16 @@ public:
 						   "«at zero» and «N seconds left» run triggers"));
 		connect(addTimer, &QPushButton::clicked, this, [this]() { AddTitle("timer"); });
 		bar->addWidget(addTimer);
+		auto *addAudio = new QPushButton(TR("Inputs", "+ Audio file"), this);
+		addAudio->setToolTip(TR("Inputs", "An audio file (mp3, wav, flac, aac, m4a): music or a jingle. On air it plays from the start; "
+						   "a trigger or the command media/play plays it off air (its sound live in its buses)"));
+		connect(addAudio, &QPushButton::clicked, this, [this]() { AddAudioDialog(); });
+		bar->addWidget(addAudio);
 		auto *addMic = new QPushButton(TR("Inputs", "+ Microphone"), this);
 		addMic->setToolTip(TR("Inputs", "Microphone or sound card line input (sound only)"));
 		connect(addMic, &QPushButton::clicked, this, [this]() { AddDevice("mic", TR("Inputs", "Microphone")); });
 		bar->addWidget(addMic);
-		addButtons_ = {addClip, addImage, addColor, addCamera, addDeckLink, addNdi, addCall, addZoom, addBrowser, addTitle, addTimer, addMic};
+		addButtons_ = {addClip, addImage, addColor, addCamera, addDeckLink, addNdi, addCall, addZoom, addBrowser, addTitle, addTimer, addAudio, addMic};
 		for (QPushButton *b : addButtons_)
 			b->setProperty("available", b != addZoom || zoomui::BridgeAvailable());
 		bar->addSpacing(18);
@@ -955,6 +1062,13 @@ public:
 			QMetaObject::invokeMethod(this, [this, id, index]() { screens_->Set(id, ScreenOutputs::Kind::Input, index); },
 						  Qt::QueuedConnection);
 		});
+		/* trigger action «Команда» (engine thread, after the tick): run on this thread like a hot key */
+		sw_->SetCommandHandler([this](const std::string &line, uint64_t) {
+			QMetaObject::invokeMethod(this, [line]() {
+				if (!myobs::Commands().RunLine(line))
+					blog(LOG_INFO, "trigger command refused: %s", line.c_str());
+			}, Qt::QueuedConnection);
+		});
 		/* trigger «Запись» (engine thread): through the same commands as the buttons */
 		sw_->SetRecordHandler([this](myobs::TriggerAction::RecordOp op, int index) {
 			QMetaObject::invokeMethod(
@@ -979,6 +1093,7 @@ public:
 		sw_->SetRecordHandler(nullptr);
 		sw_->SetGuestHandler(nullptr);
 		sw_->SetRouteHandler(nullptr);
+		sw_->SetCommandHandler(nullptr);
 		transui::StingerLoader::Get().SetSwitcher(nullptr);
 		myobs::Calls::Get().SetFeedResolver(nullptr);
 		/* closing during a show: every file is finished before the engine goes (this waits) */
@@ -1003,6 +1118,7 @@ public:
 	void Refresh()
 	{
 		RefreshCalls();
+		CheckGlobalEvents();
 		const int program = sw_->Program(), preview = sw_->Preview();
 		for (Input &in : inputs_)
 			if (in.audio)
@@ -1015,6 +1131,8 @@ public:
 			ovOn[ch] = sw_->OverlayOnAir(ch);
 		}
 		const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+		const auto refs = InputRefs();
+		refreshN_++;
 		for (size_t t = 0; t < tiles_.size(); t++) {
 			const int i = tileInput_[t];
 			InputTile *tile = tiles_[t];
@@ -1028,10 +1146,22 @@ public:
 				tile->SetRecording(rec, rec ? Clock((nowMs - it->second.start) / 1000) : QString(),
 						   savingInputs_.count(in.source.Get()) != 0);
 			}
-			tile->SetHasTriggers(!sw_->Triggers(i).empty());
+			{ /* ⚡N: the list in the tooltip, made again when the number changes or once a second */
+				const std::vector<myobs::Trigger> trig = sw_->Triggers(i);
+				const int count = triggersui::ActionCount(trig);
+				if (count != tile->TriggerCount() || refreshN_ % 25 == 0)
+					tile->SetTriggers(count, count ? triggersui::Tooltip(trig, refs) : QString());
+			}
+			if (in.type == "audio")
+				tile->SetClipInfo(QString(), false, 1, sw_->PlayingOffAir(i));
 			if (in.type == "clip") {
 				const myobs::clip::Info ci = myobs::clip::Get(in.source);
 				if (ci.ok) {
+					OBSDataAutoRelease cs = obs_source_get_settings(in.source);
+					const QString mode = ci.mode == myobs::clip::PingPong ? "pingpong"
+							     : ci.mode == myobs::clip::Reverse ? (ci.loop ? "reverseloop" : "reverse")
+							     : ci.loop ? "loop" : "once";
+					tile->SetClipInfo(mode, ci.in > 0 || ci.out >= 0, (int)obs_data_get_int(cs, "offair"), sw_->PlayingOffAir(i));
 					const long long a = ci.InFrame(), b = ci.OutFrame();
 					const double span = (double)std::max(1LL, b - a);
 					const double frac = ci.mode == myobs::clip::Reverse ? (b - ci.frame) / span : (ci.frame - a) / span;
@@ -1369,6 +1499,7 @@ private:
 		       : type == "mic"      ? TR("Inputs", "Microphone")
 		       : type == "browser"  ? TR("Inputs", "Browser")
 		       : type == "title"    ? TR("Inputs", "Title")
+		       : type == "audio"    ? TR("Inputs", "Audio file")
 		       : type == "timer"    ? TR("Inputs", "Timer")
 					    : type;
 	}
@@ -1384,6 +1515,7 @@ private:
 		       : type == "zoom"     ? myobs::kZoomSourceId
 		       : type == "mic"      ? "wasapi_input_capture"
 		       : type == "browser"  ? "browser_source"
+		       : type == "audio"    ? myobs::clip::kAudioFileSourceId
 		       : type == "title" || type == "timer" ? myobs::kTitleSourceId
 					    : "color_source_v3";
 	}
@@ -1459,6 +1591,20 @@ private:
 		if (!files.isEmpty())
 			QSettings().setValue("paths/clips", QFileInfo(files.first()).absolutePath());
 		AddFiles("clip", files);
+	}
+
+	/* «+ Аудиофайл»: sound only (music, jingles); played by triggers / media/play also off air */
+	void AddAudioDialog()
+	{
+		const QStringList files = QFileDialog::getOpenFileNames(
+			this, TR("Inputs", "Audio files"), QSettings().value("paths/audio").toString(),
+			TR("Inputs", "Audio (%1);;All files (*.*)").arg(QString::fromLatin1(myobs::clip::kAudioFileFilter)));
+		if (!files.isEmpty())
+			QSettings().setValue("paths/audio", QFileInfo(files.first()).absolutePath());
+		for (const QString &f : files) {
+			OBSDataAutoRelease st = myobs::clip::AudioFileSettings(f.toUtf8().constData());
+			Add("audio", QFileInfo(f).completeBaseName(), st, CurrentTab(), 1.0, 0x1, true);
+		}
 	}
 
 	void AddImageDialog()
@@ -1825,6 +1971,26 @@ private:
 		QAction *props = menu.addAction(TR("Inputs", "Properties…"));
 		QAction *rename = menu.addAction(TR("Inputs", "Rename…"));
 		QAction *trig = menu.addAction(TR("Inputs", "Triggers…"));
+		/* quick triggers: «on air: overlays off» (an «Overlays off» action of «on air»), copy / paste */
+		QMenu *trigMenu = menu.addMenu(TR("Inputs", "On air: take overlays off"));
+		const uint32_t ovMask = triggersui::OnAirOverlayMask(sw_->Triggers(index));
+		QAction *ovNone = trigMenu->addAction(TR("Inputs", "Do not take off"));
+		ovNone->setCheckable(true);
+		ovNone->setChecked(ovMask == 0);
+		QAction *ovAll = trigMenu->addAction(TR("Inputs", "All overlays"));
+		ovAll->setCheckable(true);
+		ovAll->setChecked(ovMask == 0xF);
+		trigMenu->addSeparator();
+		QAction *ovOne[myobs::kOverlayChannels];
+		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
+			ovOne[ch] = trigMenu->addAction(TR("Inputs", "Overlay %1").arg(ch + 1));
+			ovOne[ch]->setCheckable(true);
+			ovOne[ch]->setChecked(ovMask & (1u << ch));
+		}
+		QAction *trigCopy = menu.addAction(TR("Inputs", "Copy triggers"));
+		trigCopy->setEnabled(!sw_->Triggers(index).empty());
+		QAction *trigPaste = menu.addAction(TR("Inputs", "Paste triggers"));
+		trigPaste->setEnabled(triggersui::CanPaste());
 		const int nLayers = sw_->LayerCount(index);
 		QAction *layersAct = menu.addAction(nLayers ? TR("Inputs", "Layers… (%1)").arg(nLayers) : TR("Inputs", "Layers…"));
 		QAction *colorAct = menu.addAction(myobs::HasInputGrade(inputs_[index].source) && !myobs::InputGrade(inputs_[index].source).IsIdentity()
@@ -1900,6 +2066,28 @@ private:
 		QAction *chosen = menu.exec(QCursor::pos());
 		if (!chosen)
 			return;
+		if (chosen == ovNone || chosen == ovAll || std::find(std::begin(ovOne), std::end(ovOne), chosen) != std::end(ovOne)) {
+			uint32_t m = chosen == ovNone ? 0u : chosen == ovAll ? 0xFu : ovMask;
+			for (int ch = 0; ch < myobs::kOverlayChannels; ch++)
+				if (chosen == ovOne[ch])
+					m ^= 1u << ch;
+			std::vector<myobs::Trigger> t = sw_->Triggers(index);
+			triggersui::SetOnAirOverlayMask(t, m);
+			sw_->SetTriggers(index, t);
+			SaveInputs();
+			return;
+		}
+		if (chosen == trigCopy) {
+			triggersui::Copy(sw_->Triggers(index), InputRefs());
+			return;
+		}
+		if (chosen == trigPaste) {
+			std::vector<myobs::Trigger> t = sw_->Triggers(index);
+			triggersui::PasteInto(t, InputRefs());
+			sw_->SetTriggers(index, t);
+			SaveInputs();
+			return;
+		}
 		for (int ch = 0; ch < myobs::kOverlayChannels; ch++)
 			if (chosen == ovActs[ch]) {
 				myobs::Commands().Run("overlay", {ch + 1, "toggle", index + 1});
@@ -1980,6 +2168,14 @@ private:
 		callsRefreshedAt_ = now;
 		myobs::Calls::Get().Update();
 		myobs::ZoomUpdate(); /* the return feed follows the meeting */
+		for (int i = 0; i < (int)inputs_.size(); i++) /* the guest joined / left: the call's triggers */
+			if (inputs_[i].type == "call" && myobs::Calls::IsCall(inputs_[i].source)) {
+				const bool there = myobs::Calls::Status(inputs_[i].source).guest;
+				auto it = guestThere_.find(inputs_[i].source.Get());
+				if (it != guestThere_.end() && it->second != there)
+					sw_->FireInputTriggers(i, there ? myobs::TriggerEvent::GuestJoined : myobs::TriggerEvent::GuestLeft);
+				guestThere_[inputs_[i].source.Get()] = there;
+			}
 		for (size_t t = 0; t < tiles_.size(); t++) {
 			const Input &in = inputs_[tileInput_[t]];
 			if (in.type == "zoom" && myobs::IsZoom(in.source)) {
@@ -2314,15 +2510,55 @@ private:
 		return out;
 	}
 
-	void EditTriggers(int index)
+	triggersui::Options TriggerOptions(int index) const
 	{
-		std::vector<myobs::Trigger> t = sw_->Triggers(index);
-		if (!triggersui::Edit(this, inputs_[index].name, t, InputRefs(), ScreenList(), inputs_[index].type == "clip",
-				      myobs::TitleHasTimer(inputs_[index].source), myobs::IsZoom(inputs_[index].source)))
+		triggersui::Options o;
+		if (index >= 0) {
+			o.media = inputs_[index].type == "clip" || inputs_[index].type == "audio";
+			o.timer = myobs::TitleHasTimer(inputs_[index].source);
+			o.zoom = myobs::IsZoom(inputs_[index].source);
+			o.call = inputs_[index].type == "call";
+		}
+		obs_source_t *self = index >= 0 ? inputs_[index].source.Get() : nullptr;
+		o.testFire = [this, self](const myobs::Trigger &t) {
+			for (int i = 0; i < (int)inputs_.size(); i++)
+				if (inputs_[i].source.Get() == self)
+					sw_->TestFire(i, t);
+		};
+		o.testFireGlobal = [this](const myobs::Trigger &t) { sw_->TestFire(-1, t); };
+		return o;
+	}
+
+	/* index < 0: only the global triggers; globalFirst: open on their tab */
+	void EditTriggers(int index, bool globalFirst = false)
+	{
+		std::vector<myobs::Trigger> t = index >= 0 ? sw_->Triggers(index) : std::vector<myobs::Trigger>();
+		std::vector<myobs::Trigger> g = sw_->GlobalTriggers();
+		if (!triggersui::Edit(this, index >= 0 ? inputs_[index].name : QString(), t, &g, InputRefs(), ScreenList(),
+				      TriggerOptions(index), globalFirst))
 			return;
-		sw_->SetTriggers(index, t);
+		if (index >= 0)
+			sw_->SetTriggers(index, t);
+		sw_->SetGlobalTriggers(g);
 		SaveInputs();
 	}
+
+public:
+	void OpenGlobalTriggers() { EditTriggers(-1, true); }
+
+	/* recording / stream started or stopped: the global triggers (polled by the window timer) */
+	void CheckGlobalEvents()
+	{
+		const bool rec = Recording(), live = streams_ && streams_->AnyOn();
+		if (rec != wasRecording_)
+			sw_->FireGlobalTriggers(rec ? myobs::TriggerEvent::RecordStarted : myobs::TriggerEvent::RecordStopped);
+		if (live != wasStreaming_)
+			sw_->FireGlobalTriggers(live ? myobs::TriggerEvent::StreamStarted : myobs::TriggerEvent::StreamStopped);
+		wasRecording_ = rec;
+		wasStreaming_ = live;
+	}
+
+private:
 
 	/* ---- sound routing ---- */
 
@@ -2653,6 +2889,7 @@ private:
 			arr.append(o);
 		}
 		proj::Store().setValue("inputs/list", QJsonDocument(arr).toJson(QJsonDocument::Compact));
+		proj::Store().setValue("triggers/global", QJsonDocument(triggersui::ToJson(sw_->GlobalTriggers(), refs)).toJson(QJsonDocument::Compact));
 	}
 
 	void RestoreInputs()
@@ -2684,6 +2921,7 @@ private:
 		}
 		for (auto &[index, json] : triggers)
 			sw_->SetTriggers(index, triggersui::FromJson(json, saved));
+		sw_->SetGlobalTriggers(triggersui::FromJson(QJsonDocument::fromJson(proj::Store().value("triggers/global").toByteArray()).array(), saved));
 		{ /* layers: the inputs they show exist now */
 			std::vector<obs_source_t *> bySaved;
 			for (const auto &r : saved)
@@ -2697,6 +2935,9 @@ private:
 	}
 
 	myobs::Switcher *sw_;
+	unsigned refreshN_ = 0;
+	bool wasRecording_ = false, wasStreaming_ = false;
+	std::map<obs_source_t *, bool> guestThere_; /* calls: the guest was connected (GuestJoined / GuestLeft) */
 	std::vector<Input> inputs_;
 	std::vector<Tab> tabList_;
 	std::vector<InputTile *> tiles_;

@@ -1450,6 +1450,106 @@ Return feed to the guest: %7</source>
         <source>Colour</source>
         <translation>Цвет</translation>
     </message>
+    <message>
+        <source>[all|1–4]</source>
+        <translation>[all|1–4]</translation>
+    </message>
+    <message>
+        <source>Take off all overlays (all) or one channel, each with its own out transition</source>
+        <translation>Убрать все оверлеи (all) или один канал, каждый со своим переходом</translation>
+    </message>
+    <message>
+        <source>Overlays off</source>
+        <translation>Убрать оверлеи</translation>
+    </message>
+    <message>
+        <source>&lt;screen&gt; &lt;input&gt;</source>
+        <translation>&lt;экран&gt; &lt;вход&gt;</translation>
+    </message>
+    <message>
+        <source>A screen shows an input (a clip, a picture, a camera…)</source>
+        <translation>Экран показывает вход (клип, картинку, камеру…)</translation>
+    </message>
+    <message>
+        <source>Screen shows input</source>
+        <translation>Экран: показать вход</translation>
+    </message>
+    <message>
+        <source>Play off air: a clip or an audio file plays without going on air; its sound is live in its buses (Automix does not silence it) until it is stopped or ends</source>
+        <translation>Играть вне эфира: клип или аудиофайл играет, не выходя в эфир; его звук идёт в его шины (Автомикс его не глушит), пока не остановлен или не закончится</translation>
+    </message>
+    <message>
+        <source>Play off air</source>
+        <translation>Играть вне эфира</translation>
+    </message>
+    <message>
+        <source>Pause a clip or an audio file (played off air: stays live, silent)</source>
+        <translation>Пауза клипа или аудиофайла (вне эфира: остаётся активным, тихо)</translation>
+    </message>
+    <message>
+        <source>Pause off air</source>
+        <translation>Пауза вне эфира</translation>
+    </message>
+    <message>
+        <source>Stop a clip or an audio file played off air: back to the start, its sound follows Automix again</source>
+        <translation>Остановить клип или аудиофайл, играющий вне эфира: в начало, звук снова следует Автомиксу</translation>
+    </message>
+    <message>
+        <source>Stop off air</source>
+        <translation>Стоп вне эфира</translation>
+    </message>
+    <message>
+        <source>Play off air from the start</source>
+        <translation>Играть вне эфира с начала</translation>
+    </message>
+    <message>
+        <source>Restart off air</source>
+        <translation>С начала вне эфира</translation>
+    </message>
+    <message>
+        <source>Play off air / pause</source>
+        <translation>Играть вне эфира / пауза</translation>
+    </message>
+    <message>
+        <source>Play / pause off air</source>
+        <translation>Играть / пауза вне эфира</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; onair|onairend|offair|offairend|ended|zero|preview|unpreview|overlayin|overlayout|guestin|guestout|speaker|hand|joined|left</source>
+        <translation>&lt;вход&gt; onair|onairend|offair|offairend|ended|zero|preview|unpreview|overlayin|overlayout|guestin|guestout|speaker|hand|joined|left</translation>
+    </message>
+    <message>
+        <source>Run the input triggers of one event now (on air, on air finished, off air, video ended, timer at zero, Preview, overlay, guest, Zoom)</source>
+        <translation>Выполнить триггеры входа одного события сейчас (в эфир, переход закончен, из эфира, видео закончилось, таймер на нуле, Preview, оверлей, гость, Zoom)</translation>
+    </message>
+    <message>
+        <source>recordstart|recordstop|streamstart|streamstop</source>
+        <translation>recordstart|recordstop|streamstart|streamstop</translation>
+    </message>
+    <message>
+        <source>Run the global triggers of one event now (recording / stream started or stopped)</source>
+        <translation>Выполнить глобальные триггеры одного события сейчас (запись / стрим начались или остановлены)</translation>
+    </message>
+    <message>
+        <source>Run global triggers</source>
+        <translation>Выполнить глобальные триггеры</translation>
+    </message>
+    <message>
+        <source>Open the global triggers (recording / stream started or stopped)</source>
+        <translation>Открыть глобальные триггеры (запись / стрим начались или остановлены)</translation>
+    </message>
+    <message>
+        <source>Global triggers window</source>
+        <translation>Окно глобальных триггеров</translation>
+    </message>
+    <message>
+        <source>Open the trigger editor of an input</source>
+        <translation>Открыть редактор триггеров входа</translation>
+    </message>
+    <message>
+        <source>Trigger editor</source>
+        <translation>Редактор триггеров</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -1894,6 +1994,10 @@ Return feed to the guest: %7</source>
     <message>
         <source>Warm look</source>
         <translation>Тёплый образ</translation>
+    </message>
+    <message>
+        <source>Jingle</source>
+        <translation>Джингл</translation>
     </message>
 </context>
 <context>
@@ -2594,6 +2698,102 @@ Master stream</source>
     <message>
         <source>Add an input: clip, image, colour, camera, DeckLink, NDI, call, browser, title, timer, microphone</source>
         <translation>Добавить вход: клип, картинка, цвет, камера, DeckLink, NDI, звонок, браузер, титр, таймер, микрофон</translation>
+    </message>
+    <message>
+        <source>Triggers of this input (click — editor):</source>
+        <translation>Триггеры этого входа (клик — редактор):</translation>
+    </message>
+    <message>
+        <source>In / out points are set: the clip plays only between them</source>
+        <translation>Заданы точки входа / выхода: клип играет только между ними</translation>
+    </message>
+    <message>
+        <source>off air</source>
+        <translation>вне эфира</translation>
+    </message>
+    <message>
+        <source>Plays off air: its sound is live in its buses, the picture is not on air (media/stop ends it)</source>
+        <translation>Играет вне эфира: звук идёт в его шины, картинка не в эфире (media/stop останавливает)</translation>
+    </message>
+    <message>
+        <source>Play mode: %1. Click — the next mode, right click — the list.</source>
+        <translation>Режим воспроизведения: %1. Клик — следующий режим, правый клик — список.</translation>
+    </message>
+    <message>
+        <source>Off air: back to the start (waits on the first frame)</source>
+        <translation>Вне эфира: в начало (ждёт на первом кадре)</translation>
+    </message>
+    <message>
+        <source>Off air: keeps playing</source>
+        <translation>Вне эфира: продолжает играть</translation>
+    </message>
+    <message>
+        <source>Off air: pauses and resumes where it stopped</source>
+        <translation>Вне эфира: пауза, продолжает с того же места</translation>
+    </message>
+    <message>
+        <source>in a loop</source>
+        <translation>по кругу</translation>
+    </message>
+    <message>
+        <source>forward and back</source>
+        <translation>вперёд и назад</translation>
+    </message>
+    <message>
+        <source>backwards once</source>
+        <translation>назад один раз</translation>
+    </message>
+    <message>
+        <source>backwards in a loop</source>
+        <translation>назад по кругу</translation>
+    </message>
+    <message>
+        <source>once to the end</source>
+        <translation>один раз до конца</translation>
+    </message>
+    <message>
+        <source>+ Audio file</source>
+        <translation>+ Аудиофайл</translation>
+    </message>
+    <message>
+        <source>An audio file (mp3, wav, flac, aac, m4a): music or a jingle. On air it plays from the start; a trigger or the command media/play plays it off air (its sound live in its buses)</source>
+        <translation>Аудиофайл (mp3, wav, flac, aac, m4a): музыка или джингл. В эфире играет с начала; триггер или команда media/play играет его вне эфира (звук идёт в его шины)</translation>
+    </message>
+    <message>
+        <source>Audio file</source>
+        <translation>Аудиофайл</translation>
+    </message>
+    <message>
+        <source>Audio files</source>
+        <translation>Аудиофайлы</translation>
+    </message>
+    <message>
+        <source>Audio (%1);;All files (*.*)</source>
+        <translation>Звук (%1);;Все файлы (*.*)</translation>
+    </message>
+    <message>
+        <source>On air: take overlays off</source>
+        <translation>При выходе в эфир убирать оверлеи</translation>
+    </message>
+    <message>
+        <source>Do not take off</source>
+        <translation>Не убирать</translation>
+    </message>
+    <message>
+        <source>All overlays</source>
+        <translation>Все оверлеи</translation>
+    </message>
+    <message>
+        <source>Overlay %1</source>
+        <translation>Оверлей %1</translation>
+    </message>
+    <message>
+        <source>Copy triggers</source>
+        <translation>Копировать триггеры</translation>
+    </message>
+    <message>
+        <source>Paste triggers</source>
+        <translation>Вставить триггеры</translation>
     </message>
 </context>
 <context>
@@ -3917,6 +4117,14 @@ MyOBS перезапустится с новым проектом.</translation>
         <source>Default transition</source>
         <translation>Переход по умолчанию</translation>
     </message>
+    <message>
+        <source>Global triggers…</source>
+        <translation>Глобальные триггеры…</translation>
+    </message>
+    <message>
+        <source>Actions when the recording or the stream starts or stops</source>
+        <translation>Действия, когда запись или стрим начинается или останавливается</translation>
+    </message>
 </context>
 <context>
     <name>Sound</name>
@@ -4687,6 +4895,190 @@ Cut point %3 ms, sound %4</source>
     <message>
         <source>Default</source>
         <translation>По умолчанию</translation>
+    </message>
+    <message>
+        <source>When it goes on air (the transition starts)</source>
+        <translation>Когда уходит в эфир (переход начался)</translation>
+    </message>
+    <message>
+        <source>When it is on air (the transition has finished)</source>
+        <translation>Когда в эфире (переход закончился)</translation>
+    </message>
+    <message>
+        <source>When it goes off air (the transition starts)</source>
+        <translation>Когда уходит из эфира (переход начался)</translation>
+    </message>
+    <message>
+        <source>When it is off air (the transition has finished)</source>
+        <translation>Когда ушёл из эфира (переход закончился)</translation>
+    </message>
+    <message>
+        <source>When it comes into Preview</source>
+        <translation>Когда попадает в Preview</translation>
+    </message>
+    <message>
+        <source>When it leaves Preview</source>
+        <translation>Когда уходит из Preview</translation>
+    </message>
+    <message>
+        <source>When the guest joins the call</source>
+        <translation>Когда гость подключился к звонку</translation>
+    </message>
+    <message>
+        <source>When the guest leaves the call</source>
+        <translation>Когда гость отключился</translation>
+    </message>
+    <message>
+        <source>When it is shown in an overlay</source>
+        <translation>Когда показан в оверлее</translation>
+    </message>
+    <message>
+        <source>When it is taken off an overlay</source>
+        <translation>Когда убран из оверлея</translation>
+    </message>
+    <message>
+        <source>When the recording starts</source>
+        <translation>Когда запись началась</translation>
+    </message>
+    <message>
+        <source>When the recording stops</source>
+        <translation>Когда запись остановлена</translation>
+    </message>
+    <message>
+        <source>When the stream starts</source>
+        <translation>Когда стрим начался</translation>
+    </message>
+    <message>
+        <source>When the stream stops</source>
+        <translation>Когда стрим остановлен</translation>
+    </message>
+    <message>
+        <source>Overlays off</source>
+        <translation>Убрать оверлеи</translation>
+    </message>
+    <message>
+        <source>all</source>
+        <translation>все</translation>
+    </message>
+    <message>
+        <source>, after %1 ms</source>
+        <translation>, через %1 мс</translation>
+    </message>
+    <message>
+        <source>, after %1 s</source>
+        <translation>, через %1 с</translation>
+    </message>
+    <message>
+        <source> (off)</source>
+        <translation> (выкл.)</translation>
+    </message>
+    <message>
+        <source>When the timer has %1 s left</source>
+        <translation>Когда на таймере осталось %1 с</translation>
+    </message>
+    <message>
+        <source>— this input (of the trigger)</source>
+        <translation>— этот вход (триггера)</translation>
+    </message>
+    <message>
+        <source>Command: choose a function →</source>
+        <translation>Команда: выберите функцию →</translation>
+    </message>
+    <message>
+        <source>Command: click a «Command» action on the left (or «+ Command») to choose its function and parameters here.</source>
+        <translation>Команда: нажмите действие «Команда» слева (или «+ Команда»), чтобы выбрать здесь функцию и её параметры.</translation>
+    </message>
+    <message>
+        <source>Command of the action %1 · %2</source>
+        <translation>Команда действия %1 · %2</translation>
+    </message>
+    <message>
+        <source>s</source>
+        <translation>с</translation>
+    </message>
+    <message>
+        <source>ms</source>
+        <translation>мс</translation>
+    </message>
+    <message>
+        <source>Delay before the action (from the event; «one after another»: from the action before)</source>
+        <translation>Задержка перед действием (от события; «по цепочке»: от предыдущего действия)</translation>
+    </message>
+    <message>
+        <source>Overlay channel %1</source>
+        <translation>Канал оверлея %1</translation>
+    </message>
+    <message>
+        <source>These overlay channels go out, each with its own out transition</source>
+        <translation>Эти каналы оверлеев уходят, каждый со своим переходом</translation>
+    </message>
+    <message>
+        <source>one after another</source>
+        <translation>по цепочке</translation>
+    </message>
+    <message>
+        <source>Like vMix: each action waits for the one before it plus its own delay. Off: every delay counts from the event.</source>
+        <translation>Как в vMix: каждое действие ждёт предыдущее плюс свою задержку. Выкл.: каждая задержка считается от события.</translation>
+    </message>
+    <message>
+        <source>▶ Test</source>
+        <translation>▶ Тест</translation>
+    </message>
+    <message>
+        <source>Run the actions of this section now (with their delays), as if the event happened</source>
+        <translation>Выполнить действия этого раздела сейчас (с их задержками), как будто событие произошло</translation>
+    </message>
+    <message>
+        <source>+ Command</source>
+        <translation>+ Команда</translation>
+    </message>
+    <message>
+        <source>Any function of MyOBS (the same list as the hot keys) with its parameters</source>
+        <translation>Любая функция MyOBS (тот же список, что у горячих клавиш) с параметрами</translation>
+    </message>
+    <message>
+        <source>On: the action runs. Off: kept, does not run.</source>
+        <translation>Вкл.: действие выполняется. Выкл.: остаётся в списке, не выполняется.</translation>
+    </message>
+    <message>
+        <source>Earlier in the list</source>
+        <translation>Выше в списке</translation>
+    </message>
+    <message>
+        <source>Later in the list</source>
+        <translation>Ниже в списке</translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation>Команда</translation>
+    </message>
+    <message>
+        <source>Click: edit the function and its parameters on the right</source>
+        <translation>Клик: изменить функцию и параметры справа</translation>
+    </message>
+    <message>
+        <source>Global triggers</source>
+        <translation>Глобальные триггеры</translation>
+    </message>
+    <message>
+        <source>Copy triggers</source>
+        <translation>Копировать триггеры</translation>
+    </message>
+    <message>
+        <source>Copy all triggers of this tab, to paste them into another input («Paste»)</source>
+        <translation>Скопировать все триггеры этой вкладки, чтобы вставить в другой вход («Вставить»)</translation>
+    </message>
+    <message>
+        <source>Paste triggers</source>
+        <translation>Вставить триггеры</translation>
+    </message>
+    <message>
+        <source>Add the copied triggers to this tab (actions aimed at «this input» act on this one)</source>
+        <translation>Добавить скопированные триггеры в эту вкладку (действия «этот вход» действуют на этот)</translation>
+    </message>
+    <message>
+        <source>«as it was» brings the fader back to where it was before the triggers moved it. «Command»: any function of the hot key list.</source>
+        <translation>«как было» возвращает фейдер туда, где он был до триггеров. «Команда»: любая функция из списка горячих клавиш.</translation>
     </message>
 </context>
 <context>

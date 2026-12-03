@@ -1,4 +1,5 @@
 #include "switcher.hpp"
+#include "clipcontrol.hpp"
 #include "colorgrade.hpp"
 #include "titles.hpp"
 
@@ -396,22 +397,29 @@ bool Switcher::RemoveInput(int index)
 	obs_source_t *gone = sources_[index];
 	sources_.erase(sources_.begin() + index);
 	triggers_.erase(triggers_.begin() + index);
-	/* actions aimed at the removed input are dropped */
-	for (auto &list : triggers_)
-		for (Trigger &t : list)
-			t.actions.erase(std::remove_if(t.actions.begin(), t.actions.end(),
-						       [gone](const TriggerAction &a) { return a.target == gone; }),
-					t.actions.end());
-	for (auto &list : triggers_) /* «send to the guest» this input: nothing instead */
-		for (Trigger &t : list)
-			for (TriggerAction &a : t.actions)
+	/* actions aimed at the removed input are dropped (also commands with it as a value) */
+	auto aimsAt = [gone](const TriggerAction &a) {
+		return a.target == gone || std::find(a.valueInputs.begin(), a.valueInputs.end(), gone) != a.valueInputs.end();
+	};
+	auto dropGone = [&](std::vector<Trigger> &list) {
+		for (Trigger &t : list) {
+			t.actions.erase(std::remove_if(t.actions.begin(), t.actions.end(), aimsAt), t.actions.end());
+			for (TriggerAction &a : t.actions) /* «send to the guest» this input: nothing instead */
 				if (a.guestInput == gone) {
 					a.guestInput = nullptr;
 					a.guestVideo = ReturnVideo::None;
 				}
+		}
+	};
+	for (auto &list : triggers_)
+		dropGone(list);
+	dropGone(globalTriggers_);
 	scheduled_.erase(std::remove_if(scheduled_.begin(), scheduled_.end(),
-					[gone](const Scheduled &x) { return x.self == gone || x.action.target == gone || x.action.guestInput == gone; }),
+					[gone, &aimsAt](const Scheduled &x) { return x.self == gone || aimsAt(x.action) || x.action.guestInput == gone; }),
 			 scheduled_.end());
+	if (lastPreview_ == gone)
+		lastPreview_ = nullptr;
+	offAirLive_.erase(std::remove(offAirLive_.begin(), offAirLive_.end(), gone), offAirLive_.end());
 	for (OverlayState &o : overlays_)
 		if (o.content == gone)
 			o.content = nullptr;
@@ -534,7 +542,7 @@ void Switcher::SetGuestHandler(std::function<void(int, const TriggerAction &)> h
  * OBS_MEDIA_STATE_ENDED; it fires once, again only after the clip played again) */
 void Switcher::CheckMediaEnded()
 {
-	const uint64_t now = os_gettime_ns();
+	const uint64_t now = tickNs_;
 	for (size_t i = 0; i < sources_.size(); i++) {
 		bool wanted = false;
 		for (const Trigger &t : triggers_[i])
@@ -553,8 +561,7 @@ void Switcher::CheckMediaEnded()
 			continue; /* the first look only learns the state: an input added already ended does not fire */
 		for (const Trigger &t : triggers_[i])
 			if (t.event == TriggerEvent::VideoEnded)
-				for (const TriggerAction &a : t.actions)
-					scheduled_.push_back({now + (uint64_t)(std::max(0.0, a.delaySec) * 1e9), a, s});
+				ScheduleLocked(t, s, now);
 	}
 }
 
@@ -563,7 +570,7 @@ void Switcher::CheckMediaEnded()
 void Switcher::CheckTimers()
 {
 	const uint64_t frameNs = obs_get_video_frame_time();
-	const uint64_t now = os_gettime_ns();
+	const uint64_t now = tickNs_;
 	for (size_t i = 0; i < sources_.size(); i++) {
 		double before = 0.0, after = 0.0;
 		if (!TitleTimerAdvance(sources_[i], frameNs, before, after) || before == after)
@@ -573,8 +580,7 @@ void Switcher::CheckTimers()
 					  : t.event == TriggerEvent::TimerLeft ? before > t.seconds && after <= t.seconds
 									       : false;
 			if (fire)
-				for (const TriggerAction &a : t.actions)
-					scheduled_.push_back({now + (uint64_t)(std::max(0.0, a.delaySec) * 1e9), a, sources_[i]});
+				ScheduleLocked(t, sources_[i], now);
 		}
 	}
 }
@@ -587,23 +593,49 @@ int Switcher::IndexOf(obs_source_t *s) const
 	return -1;
 }
 
-/* engine thread, mutex held */
+/* mutex held: the enabled actions of one trigger, each at its delay (chain: after the one before) */
+void Switcher::ScheduleLocked(const Trigger &t, obs_source_t *self, uint64_t now)
+{
+	double at = 0.0;
+	for (const TriggerAction &a : t.actions) {
+		if (!a.enabled)
+			continue;
+		const double d = std::clamp(a.delaySec, 0.0, 86400.0);
+		at = t.chain ? at + d : d;
+		scheduled_.push_back({now + (uint64_t)(at * 1e9), a, self});
+	}
+}
+
+/* engine thread, mutex held: the triggers of one event of an input */
+void Switcher::FireLocked(int index, TriggerEvent ev)
+{
+	if (index < 0 || index >= (int)triggers_.size())
+		return;
+	const uint64_t now = tickNs_ ? tickNs_ : os_gettime_ns();
+	for (const Trigger &t : triggers_[index])
+		if (t.event == ev)
+			ScheduleLocked(t, sources_[index], now);
+}
+
+/* engine thread, mutex held: a transition starts (CUT: and ends at once, FireEndLocked) */
 void Switcher::FireTriggers(int oldProgram, int newProgram)
 {
 	if (oldProgram == newProgram)
 		return;
-	const uint64_t now = os_gettime_ns();
-	auto fire = [&](int index, TriggerEvent ev) {
-		if (index < 0 || index >= (int)triggers_.size())
-			return;
-		for (const Trigger &t : triggers_[index])
-			if (t.event == ev)
-				for (const TriggerAction &a : t.actions)
-					scheduled_.push_back({now + (uint64_t)(std::max(0.0, a.delaySec) * 1e9), a,
-							      sources_[index]});
-	};
-	fire(oldProgram, TriggerEvent::OffAir);
-	fire(newProgram, TriggerEvent::OnAir);
+	FireLocked(oldProgram, TriggerEvent::OffAir);
+	FireLocked(newProgram, TriggerEvent::OnAir);
+	endOld_ = oldProgram;
+	endNew_ = newProgram;
+}
+
+/* engine thread, mutex held: the transition is finished (vMix: OnTransitionIn / Out ended) */
+void Switcher::FireEndLocked(int oldProgram, int newProgram)
+{
+	endOld_ = endNew_ = -1;
+	if (oldProgram == newProgram)
+		return;
+	FireLocked(oldProgram, TriggerEvent::OffAirEnd);
+	FireLocked(newProgram, TriggerEvent::OnAirEnd);
 }
 
 bool Switcher::FireInputTriggers(int index, TriggerEvent event)
@@ -614,14 +646,144 @@ bool Switcher::FireInputTriggers(int index, TriggerEvent event)
 	const uint64_t now = os_gettime_ns();
 	for (const Trigger &t : triggers_[index])
 		if (t.event == event)
-			for (const TriggerAction &a : t.actions)
-				scheduled_.push_back({now + (uint64_t)(std::max(0.0, a.delaySec) * 1e9), a, sources_[index]});
+			ScheduleLocked(t, sources_[index], now);
 	return true;
+}
+
+void Switcher::SetGlobalTriggers(std::vector<Trigger> triggers)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	globalTriggers_ = std::move(triggers);
+}
+
+std::vector<Trigger> Switcher::GlobalTriggers() const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return globalTriggers_;
+}
+
+bool Switcher::FireGlobalTriggers(TriggerEvent event)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	const uint64_t now = os_gettime_ns();
+	for (const Trigger &t : globalTriggers_)
+		if (t.event == event)
+			ScheduleLocked(t, nullptr, now);
+	return true;
+}
+
+void Switcher::TestFire(int index, const Trigger &trigger)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	obs_source_t *self = index >= 0 && index < (int)sources_.size() ? sources_[index] : nullptr;
+	ScheduleLocked(trigger, self, os_gettime_ns());
+}
+
+void Switcher::SetCommandHandler(std::function<void(const std::string &, uint64_t)> handler)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	onCommand_ = std::move(handler);
+}
+
+/* ---- off-air playback ---- */
+
+bool Switcher::PlayOffAir(int index, MediaOp op)
+{
+	obs_source_t *s = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (index < 0 || index >= (int)sources_.size())
+			return false;
+		s = obs_source_get_ref(sources_[index]);
+	}
+	if (!s)
+		return false;
+	if (!(obs_source_get_output_flags(s) & OBS_SOURCE_CONTROLLABLE_MEDIA)) {
+		obs_source_release(s);
+		return false;
+	}
+	const obs_media_state st = obs_source_media_get_state(s);
+	const bool stopped = st == OBS_MEDIA_STATE_NONE || st == OBS_MEDIA_STATE_STOPPED || st == OBS_MEDIA_STATE_ENDED ||
+			     st == OBS_MEDIA_STATE_ERROR;
+	bool live = false;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		live = std::find(offAirLive_.begin(), offAirLive_.end(), s) != offAirLive_.end();
+	}
+	if (op == MediaOp::Toggle)
+		op = live && st == OBS_MEDIA_STATE_PLAYING ? MediaOp::Pause : MediaOp::Play;
+	bool liveNow = live;
+	switch (op) {
+	case MediaOp::Play:
+	case MediaOp::Restart:
+		clip::OffAirPlay(s, op == MediaOp::Restart ? clip::OffAirOp::Restart : clip::OffAirOp::Play);
+		if (!clip::IsClip(s)) {
+			if (op == MediaOp::Restart || stopped)
+				obs_source_media_restart(s);
+			else
+				obs_source_media_play_pause(s, false);
+		}
+		liveNow = true;
+		break;
+	case MediaOp::Pause:
+		obs_source_media_play_pause(s, true);
+		break;
+	case MediaOp::Stop:
+		if (clip::IsClip(s))
+			clip::OffAirPlay(s, clip::OffAirOp::Stop);
+		else
+			obs_source_media_stop(s);
+		liveNow = false;
+		break;
+	case MediaOp::Toggle:
+		break;
+	}
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (IndexOf(s) >= 0) {
+			offAirLive_.erase(std::remove(offAirLive_.begin(), offAirLive_.end(), s), offAirLive_.end());
+			if (liveNow)
+				offAirLive_.push_back(s);
+			if (liveNow != live)
+				bus_->SetLive(s, liveNow, cutRampMs_.load());
+		}
+	}
+	obs_source_release(s);
+	return true;
+}
+
+bool Switcher::PlayingOffAir(int index) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return index >= 0 && index < (int)sources_.size() &&
+	       std::find(offAirLive_.begin(), offAirLive_.end(), sources_[index]) != offAirLive_.end();
+}
+
+/* engine thread, mutex held: an input played off air that ended (or was stopped elsewhere) gives its
+ * sound back to Automix */
+void Switcher::CheckOffAirLocked()
+{
+	for (auto it = offAirLive_.begin(); it != offAirLive_.end();) {
+		const obs_media_state st = obs_source_media_get_state(*it);
+		if (st == OBS_MEDIA_STATE_ENDED || st == OBS_MEDIA_STATE_STOPPED || st == OBS_MEDIA_STATE_ERROR) {
+			bus_->SetLive(*it, false, cutRampMs_.load());
+			clip::OffAirPlay(*it, clip::OffAirOp::Release);
+			it = offAirLive_.erase(it);
+		} else {
+			++it;
+		}
+	}
 }
 
 /* engine thread, mutex held */
 void Switcher::RunAction(const TriggerAction &a, obs_source_t *self)
 {
+	if (a.kind == TriggerAction::Kind::Command) {
+		const std::string line = ActionCommandLine(a, [this](obs_source_t *s) { return IndexOf(s); }, self ? IndexOf(self) : -1);
+		if (!line.empty())
+			commandsDue_.push_back(line);
+		return;
+	}
 	obs_source_t *target = a.target ? a.target : self;
 	const int index = IndexOf(target);
 	if (index < 0)
@@ -692,6 +854,13 @@ void Switcher::RunAction(const TriggerAction &a, obs_source_t *self)
 	case TriggerAction::Kind::Record:
 		if (onRecord_)
 			onRecord_(a.recordOp, index);
+		break;
+	case TriggerAction::Kind::Command:
+		break;
+	case TriggerAction::Kind::OverlaysOff: /* every chosen channel out with its own transition */
+		for (int ch = 0; ch < kOverlayChannels; ch++)
+			if (a.overlayMask & (1u << ch))
+				overlayQueue_.push_back({OverlayRequest::Kind::Hide, ch, nullptr});
 		break;
 	}
 }
@@ -828,6 +997,7 @@ void Switcher::OverlayGo(int ch, bool in)
 			st.on = true;
 			bus_->SetOverlayPicture(ch, st.content, ramp);
 			EmitOverlay(Event::Kind::OverlayIn, ch);
+			FireLocked(index, TriggerEvent::OverlayIn);
 			return;
 		}
 		titleOut_[ch] = 0;
@@ -835,6 +1005,7 @@ void Switcher::OverlayGo(int ch, bool in)
 		st.on = true;
 		bus_->SetOverlayPicture(ch, st.content, ramp);
 		EmitOverlay(Event::Kind::OverlayIn, ch);
+		FireLocked(index, TriggerEvent::OverlayIn);
 	} else {
 		if (!st.on && !mix_->OverlayDrawn(ch))
 			return;
@@ -846,15 +1017,19 @@ void Switcher::OverlayGo(int ch, bool in)
 				st.on = false;
 				bus_->SetOverlayPicture(ch, nullptr, ramp);
 				EmitOverlay(Event::Kind::OverlayOut, ch);
+				FireLocked(IndexOf(st.content), TriggerEvent::OverlayOut);
 				return;
 			}
 		}
 		if (titleOut_[ch])
 			return; /* its out animation is running */
+		const bool wasOn = st.on;
 		mix_->OverlayOut(ch, st.tr, frames);
 		st.on = false;
 		bus_->SetOverlayPicture(ch, nullptr, ramp);
 		EmitOverlay(Event::Kind::OverlayOut, ch);
+		if (wasOn)
+			FireLocked(IndexOf(st.content), TriggerEvent::OverlayOut);
 		if (!mix_->OverlayDrawn(ch))
 			EmitOverlay(Event::Kind::OverlayGone, ch);
 	}
@@ -868,6 +1043,12 @@ void Switcher::RunOverlay(const OverlayRequest &r)
 	OverlayState &st = overlays_[r.ch];
 	if (r.input && IndexOf(r.input) < 0)
 		return; /* the input is gone */
+	/* another input replaces the one shown: that one leaves the overlay (trigger «overlay off») */
+	const bool replacing = st.on && r.input && st.content && st.content != r.input &&
+			       (r.kind == OverlayRequest::Kind::SetInput || r.kind == OverlayRequest::Kind::Show ||
+				r.kind == OverlayRequest::Kind::Toggle);
+	if (replacing)
+		FireLocked(IndexOf(st.content), TriggerEvent::OverlayOut);
 	switch (r.kind) {
 	case OverlayRequest::Kind::SetInput:
 		st.content = r.input;
@@ -1074,8 +1255,10 @@ void Switcher::ManualFinish(bool byBar)
 		bus_->SetPicture(sources_[target], nullptr, cutRampMs_.load());
 	manualSoundIn_ = false;
 	FireTriggers(byBar ? preview_.load() : program_.load(), target);
-	if (byBar)
+	if (byBar) {
+		FireEndLocked(endOld_, endNew_);
 		Emit(Event::Kind::FadeEnd);
+	}
 }
 
 /* engine thread, mutex held */
@@ -1194,6 +1377,8 @@ void Switcher::StingerTick()
 		stClip_.reset();
 		transitioning_ = false;
 		fadeTarget_ = -1;
+		if (endNew_ >= 0)
+			FireEndLocked(endOld_, endNew_);
 		Emit(Event::Kind::StingerEnd);
 		return;
 	}
@@ -1226,16 +1411,46 @@ void Switcher::Emit(Event::Kind kind)
 		onEvent_({kind, program_.load(), preview_.load(), frame_});
 }
 
-// Engine thread, once per frame, before the frame is rendered.
+// Engine thread, once per frame, before the frame is rendered. Command actions of this tick run after
+// the lock is released (their handler may call the switcher).
 void Switcher::Tick()
 {
-	std::lock_guard<std::mutex> lock(mutex_);
+	std::vector<std::string> commands;
+	std::function<void(const std::string &, uint64_t)> handler;
+	uint64_t frame = 0;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		tickNs_ = os_gettime_ns();
+		TickLocked();
+		/* Preview changed (also by a CUT: the former program comes to Preview) */
+		const int pv = preview_.load();
+		obs_source_t *pvSrc = pv >= 0 && pv < (int)sources_.size() ? sources_[pv] : nullptr;
+		if (pvSrc != lastPreview_) {
+			FireLocked(IndexOf(lastPreview_), TriggerEvent::PreviewOut);
+			FireLocked(pv, TriggerEvent::PreviewIn);
+			lastPreview_ = pvSrc;
+		}
+		CheckOffAirLocked();
+		commands.swap(commandsDue_);
+		handler = onCommand_;
+		frame = frame_;
+		frameNow_ = frame_;
+	}
+	if (handler)
+		for (const std::string &line : commands)
+			handler(line, frame);
+}
+
+void Switcher::TickLocked()
+{
 	frame_++;
 	CheckBaseSizesLocked();
 	CheckMediaEnded();
 	CheckTimers();
 	if (!scheduled_.empty()) {
-		const uint64_t now = os_gettime_ns();
+		/* due on this tick: within half a frame (delays land on the nearest frame) */
+		const uint64_t half = obs_get_video_frame_time() / 2;
+		const uint64_t now = tickNs_ + half;
 		std::vector<Scheduled> due;
 		for (auto it = scheduled_.begin(); it != scheduled_.end();)
 			if (it->due <= now) {
@@ -1244,6 +1459,8 @@ void Switcher::Tick()
 			} else {
 				++it;
 			}
+		/* in time order; the same time: in list order */
+		std::stable_sort(due.begin(), due.end(), [](const Scheduled &a, const Scheduled &b) { return a.due < b.due; });
 		for (const Scheduled &x : due)
 			RunAction(x.action, x.self);
 	}
@@ -1305,6 +1522,8 @@ void Switcher::Tick()
 		program_ = fadeTarget_;
 		preview_ = old;
 		fadeTarget_ = -1;
+		if (endNew_ >= 0)
+			FireEndLocked(endOld_, endNew_);
 		Emit(Event::Kind::FadeEnd);
 		return; /* the fade end takes this frame; the next request runs on the next one */
 	}
@@ -1362,6 +1581,7 @@ void Switcher::Tick()
 			preview_ = old >= 0 ? old : target;
 			bus_->SetPicture(sources_[target], nullptr, cutRampMs_.load()); /* short, click-free */
 			FireTriggers(old, target);
+			FireEndLocked(old, target); /* a CUT is finished on its frame */
 			Emit(Event::Kind::Cut);
 		} else {
 			mix_->StartFade(scene, frames, r.kind == Request::Kind::Merge ? MixTransition::Merge : MixTransition::Fade);

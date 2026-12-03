@@ -723,6 +723,13 @@ public:
 					     ci.count, ci.fps, ci.gop, ci.in, ci.out, ci.mode);
 					QTimer::singleShot(1500, this, [this, i, src, shot, dir, grabModal, finish]() {
 						shot("21_clip_seek_bar.png");
+						{ /* the clip tile shows its play mode (ping-pong) and the in / out badge */
+							bool mode = false;
+							for (QPushButton *b : findChildren<QPushButton *>("tileClipMode"))
+								mode = mode || (b->isVisible() && b->text().startsWith("PING-PONG"));
+							blog(mode ? LOG_INFO : LOG_WARNING, "demo check %s: %s", mode ? "OK" : "FAIL",
+							     "clip tile shows its play mode (PING-PONG)");
+						}
 						clipRow_->grab().save(dir + "/21b_clip_bar.png");
 						blog(LOG_INFO, "demo clip at frame %lld before going on air", myobs::clip::Get(src).frame);
 						myobs::Commands().Run("program", {i + 1});
@@ -771,19 +778,65 @@ public:
 			sting.kind = A::Kind::GoOnAir;
 			sting.target = cam >= 0 ? switcher_->InputSource(cam) : nullptr;
 			sting.airTransition = A::AirTransition::Stinger1;
+			/* an audio file (a jingle) the placeholder plays off air with its picture; overlays 1 and 3
+			 * off; the placeholder on screen 1 after 500 ms (commands of the registry) */
+			const QString wav = dir + "/inputs/jingle.wav";
+			QDir().mkpath(dir + "/inputs");
+			int jingle = -1;
+			if (myobs::clip::WriteWav(wav.toUtf8().constData(), 6.0, 0.25, 440.0)) {
+				OBSDataAutoRelease ws = myobs::clip::AudioFileSettings(wav.toUtf8().constData());
+				inputs_->AddDemoInput("audio", TR("Demo", "Jingle"), myobs::clip::kAudioFileSourceId, ws, true);
+				jingle = switcher_->InputCount() - 1;
+			}
+			A ovOff;
+			ovOff.kind = A::Kind::OverlaysOff;
+			ovOff.overlayMask = 0x5;
+			A play;
+			play.kind = A::Kind::Command;
+			play.command = "media/play";
+			play.values = {jingle >= 0 ? std::to_string(jingle + 1) : std::string(myobs::kSelfInput)};
+			play.valueInputs = {jingle >= 0 ? switcher_->InputSource(jingle) : nullptr};
+			A screen;
+			screen.kind = A::Kind::Command;
+			screen.command = "screen/input";
+			screen.values = {"1", myobs::kSelfInput};
+			screen.valueInputs = {nullptr, nullptr};
+			screen.delaySec = 0.5;
+			A lower;
+			lower.kind = A::Kind::Command;
+			lower.command = "overlay";
+			lower.values = {"2", "show"};
+			lower.valueInputs = {nullptr, nullptr};
+			lower.delaySec = 2.0;
+			lower.enabled = false;
 			bool added = false;
 			for (myobs::Trigger &tr : t)
 				if (tr.event == myobs::TriggerEvent::OnAir) {
+					tr.actions.insert(tr.actions.begin(), {ovOff, play, screen, lower});
 					tr.actions.push_back(air);
 					tr.actions.push_back(guest);
 					added = true;
 				}
 			if (!added)
-				t.push_back({myobs::TriggerEvent::OnAir, {air, guest}});
+				t.push_back({myobs::TriggerEvent::OnAir, {ovOff, play, screen, lower, air, guest}});
 			t.push_back({myobs::TriggerEvent::OffAir, {sting}});
+			A stop;
+			stop.kind = A::Kind::Command;
+			stop.command = "media/stop";
+			stop.values = play.values;
+			stop.valueInputs = play.valueInputs;
+			t.push_back({myobs::TriggerEvent::OffAirEnd, {stop}});
 			switcher_->SetTriggers(splash, t);
-			grabModal("20_triggers_transitions_guest.png", 700);
+			/* a global trigger: the recording starts -> overlay 4 (the «REC» bug) shows */
+			A rec;
+			rec.kind = A::Kind::Command;
+			rec.command = "overlay";
+			rec.values = {"4", "show"};
+			switcher_->SetGlobalTriggers({{myobs::TriggerEvent::RecordStarted, {rec}}});
+			grabModal("20_triggers_transitions_guest.png", 900);
 			inputs_->OpenTriggers(splash);
+			grabModal("20c_triggers_global.png", 700);
+			inputs_->OpenGlobalTriggers();
 			clipsDemo();
 		};
 		auto afterBrowser = [this, triggers]() { QTimer::singleShot(0, this, triggers); };

@@ -63,6 +63,8 @@ extern "C" {
 #include <fstream>
 #include "titles.hpp"
 #include "commands.hpp"
+#include "projectdata.hpp"
+#include "triggers.hpp"
 #include "midi.hpp"
 
 namespace {
@@ -3896,6 +3898,7 @@ void TestPlugins()
 
 #include "video-tests.hpp" /* layers and colour correction */
 #include "midi-tests.hpp" /* MIDI control: CC -> fader, note -> CUT, T-bar */
+#include "trigger-tests.hpp" /* triggers: command actions, events, project, overlays off, off-air audio */
 #include "browser-tests.hpp" /* the browser input's «Взаимодействие»: mapping, click / key / wheel reach the page */
 
 } // namespace
@@ -3944,6 +3947,7 @@ int main()
 		TestBaseTransform();
 		TestTitles();
 		TestTimers();
+		trig::Run();
 		midie::Run();
 	} else {
 		Check(false, "engine start");

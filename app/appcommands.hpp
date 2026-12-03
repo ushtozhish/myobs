@@ -391,6 +391,11 @@ inline void RegisterCommands(const Context &c)
 		const QString what = QString::fromStdString(myobs::ArgText(a, 1));
 		return inputs->Screens() && inputs->Screens()->SetByNumber(n, what, FindInput(sw, a, 1));
 	});
+	/* screen/input <n> <input>: an input on a screen (the picker offers the input list) */
+	bus.Register("screen/input", [sw, inputs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 1);
+		return i >= 0 && inputs->Screens() && inputs->Screens()->SetByNumber(myobs::ArgInt(a, 0, -1), QString::number(i + 1), i);
+	});
 	/* screen/ontop <n> [on|off|toggle], screen/cursor <n> [on|off|toggle] (on = the cursor is shown) */
 	bus.Register("screen/ontop", [inputs](const CommandArgs &a) {
 		return inputs->Screens() && inputs->Screens()->SetOptionByNumber(myobs::ArgInt(a, 0, -1), QString::fromStdString(myobs::ArgText(a, 1)), true);
@@ -653,21 +658,30 @@ inline void RegisterCommands(const Context &c)
 	});
 	bus.Register("trigger", [sw](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
-		const QString ev = QString::fromStdString(myobs::ArgText(a, 1, "onair")).toLower();
-		if (i < 0 || (ev != "onair" && ev != "offair" && ev != "on" && ev != "off" && ev != "ended" && ev != "zero" && ev != "speaker" &&
-			      ev != "hand" && ev != "joined" && ev != "left"))
+		myobs::TriggerEvent ev;
+		if (i < 0 || !myobs::TriggerEventFromWord(myobs::ArgText(a, 1, "onair"), ev) || myobs::IsGlobalEvent(ev))
 			return false;
-		if (ev == "speaker" || ev == "hand" || ev == "joined" || ev == "left") /* Zoom inputs */
-			return sw->FireInputTriggers(i, ev == "speaker" ? myobs::TriggerEvent::ZoomSpeaker
-							: ev == "hand"  ? myobs::TriggerEvent::ZoomHand
-							: ev == "joined" ? myobs::TriggerEvent::ZoomJoined
-									 : myobs::TriggerEvent::ZoomLeft);
-		if (ev == "zero")
-			return sw->FireInputTriggers(i, myobs::TriggerEvent::TimerZero);
-		return sw->FireInputTriggers(i, ev == "ended"	       ? myobs::TriggerEvent::VideoEnded
-						: ev.startsWith("off") ? myobs::TriggerEvent::OffAir
-								       : myobs::TriggerEvent::OnAir);
+		return sw->FireInputTriggers(i, ev);
 	});
+	bus.Register("trigger/global", [sw](const CommandArgs &a) {
+		myobs::TriggerEvent ev;
+		if (!myobs::TriggerEventFromWord(myobs::ArgText(a, 0), ev) || !myobs::IsGlobalEvent(ev))
+			return false;
+		return sw->FireGlobalTriggers(ev);
+	});
+	bus.Register("triggers/global", [inputs](const CommandArgs &) {
+		QMetaObject::invokeMethod(inputs, [inputs]() { inputs->OpenGlobalTriggers(); }, Qt::QueuedConnection);
+		return true;
+	});
+	bus.Register("triggers/edit", [sw, inputs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		if (i < 0)
+			return false;
+		QMetaObject::invokeMethod(inputs, [inputs, i]() { inputs->OpenTriggers(i); }, Qt::QueuedConnection);
+		return true;
+	});
+	/* media/play|pause|stop|restart|toggle <input> (off air), overlay/off [all|1–4] */
+	myobs::RegisterMediaCommands(sw);
 	/* titles and timers (titles_ui.hpp) */
 	bus.Register("timer", [sw](const CommandArgs &a) { return titlesui::TimerCommand(sw, FindInput(sw, a, 0), a); });
 	bus.Register("title", [sw](const CommandArgs &a) { return titlesui::TitleCommand(sw, FindInput(sw, a, 0), a); });

@@ -983,6 +983,10 @@ public:
 			if (hooks_.screensOff)
 				hooks_.screensOff();
 		});
+		air->addSeparator();
+		QAction *globalTriggers = air->addAction(TR("Settings", "Global triggers…"));
+		globalTriggers->setToolTip(TR("Settings", "Actions when the recording or the stream starts or stops"));
+		connect(globalTriggers, &QAction::triggered, this, []() { myobs::Commands().Run("triggers/global"); });
 		connect(air, &QMenu::aboutToShow, this, [this]() { UpdateTexts(); });
 
 		QMenu *help = bar_->addMenu(TR("Settings", "Help"));

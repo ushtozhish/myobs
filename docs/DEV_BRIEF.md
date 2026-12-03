@@ -54,6 +54,12 @@ Triggers (per input)
 - Example «lunch»: placeholder on air → its sound fades in, studio camera and mic fade to zero, LED shows the placeholder;
   coming back restores everything. Crossfade studio → clip; studio → ad: studio fades to zero, the ad comes in flat.
 - Automatic fader moves must be visible on faders/meters.
+- Code: core/triggers.* (events, actions, project JSON without Qt, shared with tests), Switcher (firing, scheduling
+  on ticks, `SetCommandHandler`, `SetGlobalTriggers`, `TestFire`, `PlayOffAir`), app/triggers_ui.hpp (editor; the
+  command action uses hotkeys::FunctionPicker). Action `Kind::Command` = any catalogue command (values + valueInputs,
+  «@self»), so a new command is a trigger action with no trigger code. New events / kinds: append only (saved as ints).
+  Off-air play: AudioBus::SetLive (Automix treats the input as on air), clip proc `offair_play`, audio file input =
+  ffmpeg_source (clipcontrol.hpp AudioFileSettings). Tests: tests/trigger-tests.hpp.
 
 Calls (VDO.Ninja, third_party/obs-vdoninja)
 - «+ Звонок» gives a ready guest link (copy button); the guest opens it on a phone/PC browser and appears in the input.

@@ -467,7 +467,7 @@ void AudioBus::Retarget(Input &in, uint32_t rampMs, size_t sampleRate)
 	picture = picture || follows(program_) || follows(incoming_);
 	for (obs_source_t *o : overlays_)
 		picture = picture || follows(o);
-	const float target = (!in.afv || picture) ? 1.0f : 0.0f;
+	const float target = (!in.afv || picture || in.live) ? 1.0f : 0.0f;
 	if (target == in.target && in.step != 0.0f)
 		return;
 	in.target = target;
@@ -1008,6 +1008,15 @@ void AudioBus::SetSoundFollowers(obs_source_t *host, std::vector<obs_source_t *>
 		followers_[host] = std::move(followers);
 	for (Input &in : inputs_)
 		Retarget(in, rampMs, 48000);
+}
+
+void AudioBus::SetLive(obs_source_t *input, bool on, uint32_t rampMs)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (Input *in = Find(input)) {
+		in->live = on;
+		Retarget(*in, rampMs, 48000);
+	}
 }
 
 void AudioBus::SetInputTap(obs_source_t *input, std::shared_ptr<AudioSink> tap)

@@ -126,6 +126,26 @@ public:
 	std::vector<Trigger> Triggers(int index) const;
 	// Runs an input's triggers of one event now, as if it went on (or off) air (command «trigger»).
 	bool FireInputTriggers(int index, TriggerEvent event);
+	// Global triggers («Глобальные триггеры»: recording / stream started / stopped; no input of their own).
+	void SetGlobalTriggers(std::vector<Trigger> triggers);
+	std::vector<Trigger> GlobalTriggers() const;
+	bool FireGlobalTriggers(TriggerEvent event);
+	// «Тест» of the trigger editor: these actions now (their delays, enabled ones, chain), as if the event
+	// of input `index` happened (-1: a global trigger).
+	void TestFire(int index, const Trigger &trigger);
+	// Command actions (TriggerAction::Kind::Command): the line is handed over on the engine thread right
+	// after the tick that runs it, outside the switcher's lock (the program posts it to its window
+	// thread; tests may run it at once). frame = that tick's frame counter.
+	void SetCommandHandler(std::function<void(const std::string &line, uint64_t frame)> handler);
+	uint64_t Frame() const { return frameNow_.load(); }
+
+	// «Играть вне эфира»: a clip or an audio file input plays without going on air. Its sound is live in
+	// its buses (Automix does not silence it) until it is stopped or reaches its end; the picture stays
+	// where it is (not on air). Pause keeps it live (silent); Stop / the end give the sound back to
+	// Automix. Play on an ended / stopped input starts it from the start. Any thread.
+	enum class MediaOp { Play, Pause, Stop, Restart, Toggle };
+	bool PlayOffAir(int index, MediaOp op);
+	bool PlayingOffAir(int index) const;
 	// Called on the engine thread for ShowScreen actions (screen id, input index).
 	void SetScreenHandler(std::function<void(const std::string &, int)> handler);
 	// Called on the engine thread for Record actions (operation, target input index).
@@ -234,12 +254,25 @@ private:
 	std::unique_ptr<AudioBus> bus_;
 	std::vector<obs_source_t *> sources_; // the inputs themselves (scenes hold the references)
 	std::vector<std::vector<Trigger>> triggers_;
+	std::vector<Trigger> globalTriggers_;
 	struct Scheduled {
 		uint64_t due; // os_gettime_ns
 		TriggerAction action;
 		obs_source_t *self;
 	};
 	std::vector<Scheduled> scheduled_;
+	std::function<void(const std::string &, uint64_t)> onCommand_;
+	std::vector<std::string> commandsDue_;     // command lines of this tick (run after the lock)
+	std::atomic<uint64_t> frameNow_{0};
+	uint64_t tickNs_ = 0;                      // when this tick started (delays count from it)
+	int endOld_ = -1, endNew_ = -1;            // a transition running: OffAirEnd / OnAirEnd at its end
+	obs_source_t *lastPreview_ = nullptr;      // PreviewIn / PreviewOut
+	std::vector<obs_source_t *> offAirLive_;   // inputs playing off air (PlayOffAir)
+	void ScheduleLocked(const Trigger &t, obs_source_t *self, uint64_t now);
+	void FireLocked(int index, TriggerEvent ev);
+	void FireEndLocked(int oldProgram, int newProgram);
+	void CheckOffAirLocked();
+	void TickLocked();
 	std::function<void(const std::string &, int)> onScreen_;
 	std::function<void(TriggerAction::RecordOp, int)> onRecord_;
 	std::function<void(int, const TriggerAction &)> onGuest_;
@@ -317,5 +350,8 @@ private:
 	int fadeTarget_ = -1;
 	uint64_t frame_ = 0;
 };
+
+// media/play|pause|stop|restart|toggle <input>: Switcher::PlayOffAir (core/triggers.cpp)
+void RegisterMediaCommands(Switcher *sw);
 
 } // namespace myobs

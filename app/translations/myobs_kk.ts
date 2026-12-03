@@ -1450,6 +1450,106 @@ Return feed to the guest: %7</source>
         <source>Colour</source>
         <translation>Түс</translation>
     </message>
+    <message>
+        <source>[all|1–4]</source>
+        <translation>[all|1–4]</translation>
+    </message>
+    <message>
+        <source>Take off all overlays (all) or one channel, each with its own out transition</source>
+        <translation>Барлық оверлейлерді (all) немесе бір арнаны алу, әрқайсысы өз ауысуымен</translation>
+    </message>
+    <message>
+        <source>Overlays off</source>
+        <translation>Оверлейлерді алу</translation>
+    </message>
+    <message>
+        <source>&lt;screen&gt; &lt;input&gt;</source>
+        <translation>&lt;экран&gt; &lt;кіріс&gt;</translation>
+    </message>
+    <message>
+        <source>A screen shows an input (a clip, a picture, a camera…)</source>
+        <translation>Экран кірісті көрсетеді (клип, сурет, камера…)</translation>
+    </message>
+    <message>
+        <source>Screen shows input</source>
+        <translation>Экран: кірісті көрсету</translation>
+    </message>
+    <message>
+        <source>Play off air: a clip or an audio file plays without going on air; its sound is live in its buses (Automix does not silence it) until it is stopped or ends</source>
+        <translation>Эфирден тыс ойнату: клип немесе аудиофайл эфирге шықпай ойнайды; дыбысы шиналарына барады (Автомикс өшірмейді), тоқтатылғанша не аяқталғанша</translation>
+    </message>
+    <message>
+        <source>Play off air</source>
+        <translation>Эфирден тыс ойнату</translation>
+    </message>
+    <message>
+        <source>Pause a clip or an audio file (played off air: stays live, silent)</source>
+        <translation>Клипті немесе аудиофайлды кідірту (эфирден тыс: белсенді қалады, үнсіз)</translation>
+    </message>
+    <message>
+        <source>Pause off air</source>
+        <translation>Эфирден тыс кідірту</translation>
+    </message>
+    <message>
+        <source>Stop a clip or an audio file played off air: back to the start, its sound follows Automix again</source>
+        <translation>Эфирден тыс ойнап тұрған клипті не аудиофайлды тоқтату: басына, дыбысы қайта Автомиксқа бағынады</translation>
+    </message>
+    <message>
+        <source>Stop off air</source>
+        <translation>Эфирден тыс тоқтату</translation>
+    </message>
+    <message>
+        <source>Play off air from the start</source>
+        <translation>Эфирден тыс басынан ойнату</translation>
+    </message>
+    <message>
+        <source>Restart off air</source>
+        <translation>Эфирден тыс басынан</translation>
+    </message>
+    <message>
+        <source>Play off air / pause</source>
+        <translation>Эфирден тыс ойнату / кідірту</translation>
+    </message>
+    <message>
+        <source>Play / pause off air</source>
+        <translation>Эфирден тыс ойнату / кідірту</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; onair|onairend|offair|offairend|ended|zero|preview|unpreview|overlayin|overlayout|guestin|guestout|speaker|hand|joined|left</source>
+        <translation>&lt;кіріс&gt; onair|onairend|offair|offairend|ended|zero|preview|unpreview|overlayin|overlayout|guestin|guestout|speaker|hand|joined|left</translation>
+    </message>
+    <message>
+        <source>Run the input triggers of one event now (on air, on air finished, off air, video ended, timer at zero, Preview, overlay, guest, Zoom)</source>
+        <translation>Кірістің бір оқиғасының триггерлерін қазір орындау (эфирге, ауысу аяқталды, эфирден, видео аяқталды, таймер нөлде, Preview, оверлей, қонақ, Zoom)</translation>
+    </message>
+    <message>
+        <source>recordstart|recordstop|streamstart|streamstop</source>
+        <translation>recordstart|recordstop|streamstart|streamstop</translation>
+    </message>
+    <message>
+        <source>Run the global triggers of one event now (recording / stream started or stopped)</source>
+        <translation>Бір оқиғаның жалпы триггерлерін қазір орындау (жазу / стрим басталды не тоқтады)</translation>
+    </message>
+    <message>
+        <source>Run global triggers</source>
+        <translation>Жалпы триггерлерді орындау</translation>
+    </message>
+    <message>
+        <source>Open the global triggers (recording / stream started or stopped)</source>
+        <translation>Жалпы триггерлерді ашу (жазу / стрим басталды не тоқтады)</translation>
+    </message>
+    <message>
+        <source>Global triggers window</source>
+        <translation>Жалпы триггерлер терезесі</translation>
+    </message>
+    <message>
+        <source>Open the trigger editor of an input</source>
+        <translation>Кірістің триггер редакторын ашу</translation>
+    </message>
+    <message>
+        <source>Trigger editor</source>
+        <translation>Триггер редакторы</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -1894,6 +1994,10 @@ Return feed to the guest: %7</source>
     <message>
         <source>Warm look</source>
         <translation>Жылы көрініс</translation>
+    </message>
+    <message>
+        <source>Jingle</source>
+        <translation>Джингл</translation>
     </message>
 </context>
 <context>
@@ -2594,6 +2698,102 @@ Master stream</source>
     <message>
         <source>Add an input: clip, image, colour, camera, DeckLink, NDI, call, browser, title, timer, microphone</source>
         <translation>Кіріс қосу: клип, сурет, түс, камера, DeckLink, NDI, қоңырау, браузер, титр, таймер, микрофон</translation>
+    </message>
+    <message>
+        <source>Triggers of this input (click — editor):</source>
+        <translation>Осы кірістің триггерлері (басу — редактор):</translation>
+    </message>
+    <message>
+        <source>In / out points are set: the clip plays only between them</source>
+        <translation>Кіру / шығу нүктелері берілген: клип тек солардың арасында ойнайды</translation>
+    </message>
+    <message>
+        <source>off air</source>
+        <translation>эфирден тыс</translation>
+    </message>
+    <message>
+        <source>Plays off air: its sound is live in its buses, the picture is not on air (media/stop ends it)</source>
+        <translation>Эфирден тыс ойнайды: дыбысы шиналарына барады, суреті эфирде емес (media/stop тоқтатады)</translation>
+    </message>
+    <message>
+        <source>Play mode: %1. Click — the next mode, right click — the list.</source>
+        <translation>Ойнату режимі: %1. Басу — келесі режим, оң жақ басу — тізім.</translation>
+    </message>
+    <message>
+        <source>Off air: back to the start (waits on the first frame)</source>
+        <translation>Эфирден тыс: басына (бірінші кадрда күтеді)</translation>
+    </message>
+    <message>
+        <source>Off air: keeps playing</source>
+        <translation>Эфирден тыс: ойнай береді</translation>
+    </message>
+    <message>
+        <source>Off air: pauses and resumes where it stopped</source>
+        <translation>Эфирден тыс: кідіртеді, тоқтаған жерінен жалғастырады</translation>
+    </message>
+    <message>
+        <source>in a loop</source>
+        <translation>шеңбер бойынша</translation>
+    </message>
+    <message>
+        <source>forward and back</source>
+        <translation>алға және артқа</translation>
+    </message>
+    <message>
+        <source>backwards once</source>
+        <translation>артқа бір рет</translation>
+    </message>
+    <message>
+        <source>backwards in a loop</source>
+        <translation>артқа шеңбер бойынша</translation>
+    </message>
+    <message>
+        <source>once to the end</source>
+        <translation>соңына дейін бір рет</translation>
+    </message>
+    <message>
+        <source>+ Audio file</source>
+        <translation>+ Аудиофайл</translation>
+    </message>
+    <message>
+        <source>An audio file (mp3, wav, flac, aac, m4a): music or a jingle. On air it plays from the start; a trigger or the command media/play plays it off air (its sound live in its buses)</source>
+        <translation>Аудиофайл (mp3, wav, flac, aac, m4a): музыка немесе джингл. Эфирде басынан ойнайды; триггер немесе media/play командасы оны эфирден тыс ойнатады (дыбысы шиналарына барады)</translation>
+    </message>
+    <message>
+        <source>Audio file</source>
+        <translation>Аудиофайл</translation>
+    </message>
+    <message>
+        <source>Audio files</source>
+        <translation>Аудиофайлдар</translation>
+    </message>
+    <message>
+        <source>Audio (%1);;All files (*.*)</source>
+        <translation>Дыбыс (%1);;Барлық файлдар (*.*)</translation>
+    </message>
+    <message>
+        <source>On air: take overlays off</source>
+        <translation>Эфирге шыққанда оверлейлерді алу</translation>
+    </message>
+    <message>
+        <source>Do not take off</source>
+        <translation>Алмау</translation>
+    </message>
+    <message>
+        <source>All overlays</source>
+        <translation>Барлық оверлейлер</translation>
+    </message>
+    <message>
+        <source>Overlay %1</source>
+        <translation>Оверлей %1</translation>
+    </message>
+    <message>
+        <source>Copy triggers</source>
+        <translation>Триггерлерді көшіру</translation>
+    </message>
+    <message>
+        <source>Paste triggers</source>
+        <translation>Триггерлерді қою</translation>
     </message>
 </context>
 <context>
@@ -3917,6 +4117,14 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
         <source>Default transition</source>
         <translation>Әдепкі ауысу</translation>
     </message>
+    <message>
+        <source>Global triggers…</source>
+        <translation>Жалпы триггерлер…</translation>
+    </message>
+    <message>
+        <source>Actions when the recording or the stream starts or stops</source>
+        <translation>Жазу немесе стрим басталғанда не тоқтағанда орындалатын әрекеттер</translation>
+    </message>
 </context>
 <context>
     <name>Sound</name>
@@ -4687,6 +4895,190 @@ Cut point %3 ms, sound %4</source>
     <message>
         <source>Default</source>
         <translation>Әдепкі</translation>
+    </message>
+    <message>
+        <source>When it goes on air (the transition starts)</source>
+        <translation>Эфирге шыққанда (ауысу басталды)</translation>
+    </message>
+    <message>
+        <source>When it is on air (the transition has finished)</source>
+        <translation>Эфирде болғанда (ауысу аяқталды)</translation>
+    </message>
+    <message>
+        <source>When it goes off air (the transition starts)</source>
+        <translation>Эфирден шыққанда (ауысу басталды)</translation>
+    </message>
+    <message>
+        <source>When it is off air (the transition has finished)</source>
+        <translation>Эфирден шығып болғанда (ауысу аяқталды)</translation>
+    </message>
+    <message>
+        <source>When it comes into Preview</source>
+        <translation>Preview-ге түскенде</translation>
+    </message>
+    <message>
+        <source>When it leaves Preview</source>
+        <translation>Preview-ден кеткенде</translation>
+    </message>
+    <message>
+        <source>When the guest joins the call</source>
+        <translation>Қонақ қоңырауға қосылғанда</translation>
+    </message>
+    <message>
+        <source>When the guest leaves the call</source>
+        <translation>Қонақ қоңыраудан шыққанда</translation>
+    </message>
+    <message>
+        <source>When it is shown in an overlay</source>
+        <translation>Оверлейде көрсетілгенде</translation>
+    </message>
+    <message>
+        <source>When it is taken off an overlay</source>
+        <translation>Оверлейден алынғанда</translation>
+    </message>
+    <message>
+        <source>When the recording starts</source>
+        <translation>Жазу басталғанда</translation>
+    </message>
+    <message>
+        <source>When the recording stops</source>
+        <translation>Жазу тоқтағанда</translation>
+    </message>
+    <message>
+        <source>When the stream starts</source>
+        <translation>Стрим басталғанда</translation>
+    </message>
+    <message>
+        <source>When the stream stops</source>
+        <translation>Стрим тоқтағанда</translation>
+    </message>
+    <message>
+        <source>Overlays off</source>
+        <translation>Оверлейлерді алу</translation>
+    </message>
+    <message>
+        <source>all</source>
+        <translation>барлығы</translation>
+    </message>
+    <message>
+        <source>, after %1 ms</source>
+        <translation>, %1 мс кейін</translation>
+    </message>
+    <message>
+        <source>, after %1 s</source>
+        <translation>, %1 с кейін</translation>
+    </message>
+    <message>
+        <source> (off)</source>
+        <translation> (өшірулі)</translation>
+    </message>
+    <message>
+        <source>When the timer has %1 s left</source>
+        <translation>Таймерде %1 с қалғанда</translation>
+    </message>
+    <message>
+        <source>— this input (of the trigger)</source>
+        <translation>— осы кіріс (триггердің)</translation>
+    </message>
+    <message>
+        <source>Command: choose a function →</source>
+        <translation>Команда: функцияны таңдаңыз →</translation>
+    </message>
+    <message>
+        <source>Command: click a «Command» action on the left (or «+ Command») to choose its function and parameters here.</source>
+        <translation>Команда: функциясы мен параметрлерін осында таңдау үшін сол жақтағы «Команда» әрекетін (немесе «+ Команда») басыңыз.</translation>
+    </message>
+    <message>
+        <source>Command of the action %1 · %2</source>
+        <translation>%1-әрекеттің командасы · %2</translation>
+    </message>
+    <message>
+        <source>s</source>
+        <translation>с</translation>
+    </message>
+    <message>
+        <source>ms</source>
+        <translation>мс</translation>
+    </message>
+    <message>
+        <source>Delay before the action (from the event; «one after another»: from the action before)</source>
+        <translation>Әрекет алдындағы кідіріс (оқиғадан; «тізбекпен»: алдыңғы әрекеттен)</translation>
+    </message>
+    <message>
+        <source>Overlay channel %1</source>
+        <translation>Оверлей арнасы %1</translation>
+    </message>
+    <message>
+        <source>These overlay channels go out, each with its own out transition</source>
+        <translation>Бұл оверлей арналары әрқайсысы өз ауысуымен кетеді</translation>
+    </message>
+    <message>
+        <source>one after another</source>
+        <translation>тізбекпен</translation>
+    </message>
+    <message>
+        <source>Like vMix: each action waits for the one before it plus its own delay. Off: every delay counts from the event.</source>
+        <translation>vMix сияқты: әр әрекет алдыңғысын және өз кідірісін күтеді. Өшірулі: әр кідіріс оқиғадан саналады.</translation>
+    </message>
+    <message>
+        <source>▶ Test</source>
+        <translation>▶ Тест</translation>
+    </message>
+    <message>
+        <source>Run the actions of this section now (with their delays), as if the event happened</source>
+        <translation>Осы бөлімнің әрекеттерін қазір орындау (кідірістерімен), оқиға болғандай</translation>
+    </message>
+    <message>
+        <source>+ Command</source>
+        <translation>+ Команда</translation>
+    </message>
+    <message>
+        <source>Any function of MyOBS (the same list as the hot keys) with its parameters</source>
+        <translation>MyOBS-тың кез келген функциясы (ыстық пернелердегі тізім) параметрлерімен</translation>
+    </message>
+    <message>
+        <source>On: the action runs. Off: kept, does not run.</source>
+        <translation>Қосулы: әрекет орындалады. Өшірулі: тізімде қалады, орындалмайды.</translation>
+    </message>
+    <message>
+        <source>Earlier in the list</source>
+        <translation>Тізімде жоғары</translation>
+    </message>
+    <message>
+        <source>Later in the list</source>
+        <translation>Тізімде төмен</translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation>Команда</translation>
+    </message>
+    <message>
+        <source>Click: edit the function and its parameters on the right</source>
+        <translation>Басу: функция мен параметрлерді оң жақта өзгерту</translation>
+    </message>
+    <message>
+        <source>Global triggers</source>
+        <translation>Жалпы триггерлер</translation>
+    </message>
+    <message>
+        <source>Copy triggers</source>
+        <translation>Триггерлерді көшіру</translation>
+    </message>
+    <message>
+        <source>Copy all triggers of this tab, to paste them into another input («Paste»)</source>
+        <translation>Осы қойындының барлық триггерлерін басқа кіріске қою үшін көшіру («Қою»)</translation>
+    </message>
+    <message>
+        <source>Paste triggers</source>
+        <translation>Триггерлерді қою</translation>
+    </message>
+    <message>
+        <source>Add the copied triggers to this tab (actions aimed at «this input» act on this one)</source>
+        <translation>Көшірілген триггерлерді осы қойындыға қосу («осы кіріс» әрекеттері осыған әсер етеді)</translation>
+    </message>
+    <message>
+        <source>«as it was» brings the fader back to where it was before the triggers moved it. «Command»: any function of the hot key list.</source>
+        <translation>«бұрынғыдай» фейдерді триггерлерге дейінгі орнына қайтарады. «Команда»: ыстық пернелер тізіміндегі кез келген функция.</translation>
     </message>
 </context>
 <context>

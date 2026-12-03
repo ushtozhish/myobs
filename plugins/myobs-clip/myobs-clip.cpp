@@ -664,6 +664,10 @@ public:
 									     (int)calldata_int(cd, "mode"), calldata_bool(cd, "loop"));
 				 },
 				 this);
+		/* «play off air» (Switcher::PlayOffAir): 0 play, 1 restart, 2 stop, 3 release */
+		proc_handler_add(ph, "void offair_play(in int op)",
+				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->OffAirPlay((int)calldata_int(cd, "op")); },
+				 this);
 		proc_handler_add(ph, "void scrub(in bool on)",
 				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->Scrub(calldata_bool(cd, "on")); },
 				 this);
@@ -772,7 +776,7 @@ public:
 	{
 		std::lock_guard<std::mutex> lock(play_);
 		onAir_ = false;
-		if (offair_ == 1) {
+		if (offair_ == 1 && !forced_) {
 			Cue(); /* cue: the next ticks put the first frame on screen */
 			ended_ = false;
 		}
@@ -1253,6 +1257,38 @@ public:
 		Resolve();
 	}
 
+	/* played off air by a command / trigger: runs whatever the off-air mode says */
+	void OffAirPlay(int op)
+	{
+		std::lock_guard<std::mutex> lock(play_);
+		switch (op) {
+		case 0: /* play */
+			if (ended_) {
+				Cue();
+				ended_ = false;
+			}
+			userPaused_ = false;
+			forced_ = true;
+			break;
+		case 1: /* restart */
+			Cue();
+			ended_ = false;
+			userPaused_ = false;
+			forced_ = true;
+			break;
+		case 2: /* stop: back to the start, waits */
+			forced_ = false;
+			Cue();
+			ended_ = false;
+			userPaused_ = onAir_ || offair_ == 2; /* «keep playing» off air: it waits too */
+			break;
+		default: /* release: it ended */
+			forced_ = false;
+			break;
+		}
+		Resolve();
+	}
+
 	void Stop()
 	{
 		std::lock_guard<std::mutex> lock(play_);
@@ -1354,7 +1390,7 @@ public:
 	}
 
 	/* Whether the clip time runs. Called under play_. */
-	void Resolve() { playing_ = !userPaused_ && !ended_ && !scrubbing_ && (onAir_ || offair_ == 2); }
+	void Resolve() { playing_ = !userPaused_ && !ended_ && !scrubbing_ && (onAir_ || offair_ == 2 || forced_); }
 
 	obs_media_state State()
 	{
@@ -1836,6 +1872,7 @@ private:
 	bool onAir_ = false;
 	bool scrubbing_ = false;
 	int offair_ = 0;
+	bool forced_ = false; /* playing off air by «play off air» (until stopped or its end) */
 	int mode_ = kForward;
 	bool loop_ = false;
 	int64_t inF_ = 0;  /* in point (first frame played) */

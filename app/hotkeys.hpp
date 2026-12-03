@@ -398,6 +398,11 @@ public:
 		return -1;
 	}
 
+	/* trigger editors: input parameters also offer «the trigger's own input» (value "@self") */
+	void SetSelfInput(const QString &label) { selfLabel_ = label; }
+	/* every parameter field reports its edits through onChanged (not only the function) */
+	void SetLiveChanges(bool on) { live_ = on; }
+
 	QString Current() const
 	{
 		QListWidgetItem *it = functions_->currentItem();
@@ -502,6 +507,19 @@ private:
 		valueParam_ = -1;
 		if (d->params.empty())
 			params_->addRow(new QLabel(TR("Hotkeys", "No parameters."), paramsHost_));
+		if (live_) { /* the edits of the fields themselves */
+			for (QComboBox *c : paramsHost_->findChildren<QComboBox *>()) {
+				connect(c, &QComboBox::currentIndexChanged, this, [this]() { Changed(); });
+				connect(c, &QComboBox::editTextChanged, this, [this]() { Changed(); });
+			}
+			for (QDoubleSpinBox *sb : paramsHost_->findChildren<QDoubleSpinBox *>())
+				connect(sb, &QDoubleSpinBox::valueChanged, this, [this]() { Changed(); });
+			for (QCheckBox *cb : paramsHost_->findChildren<QCheckBox *>())
+				connect(cb, &QCheckBox::toggled, this, [this]() { Changed(); });
+			for (QLineEdit *e : paramsHost_->findChildren<QLineEdit *>())
+				if (!qobject_cast<QComboBox *>(e->parent()))
+					connect(e, &QLineEdit::textChanged, this, [this]() { Changed(); });
+		}
 		Changed();
 	}
 
@@ -526,6 +544,8 @@ private:
 			c->setInsertPolicy(QComboBox::NoInsert);
 			if (p.optional)
 				c->addItem(TR("Hotkeys", "— (Preview / as set)"), QString());
+			if (!selfLabel_.isEmpty())
+				c->addItem(selfLabel_, QStringLiteral("@self"));
 			const QStringList names = InputNames() ? InputNames()() : QStringList();
 			const int count = std::max<int>(9, (int)names.size());
 			for (int n = 1; n <= count; n++)
@@ -671,6 +691,8 @@ private:
 	std::vector<Field> fields_;
 	bool valueMode_ = false;
 	int valueParam_ = -1;
+	QString selfLabel_;
+	bool live_ = false;
 };
 
 /* ---- the «add / edit» dialog: key, category, function, parameters ---- */

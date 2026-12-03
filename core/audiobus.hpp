@@ -210,6 +210,9 @@ public:
 	// Layers (layers.hpp): the sound of `followers` goes with `host` - while the host's picture is on
 	// air (program, incoming, overlay) their Automix counts as on air too. Replaces the host's list.
 	void SetSoundFollowers(obs_source_t *host, std::vector<obs_source_t *> followers, uint32_t rampMs);
+	// «Играть вне эфира» (Switcher::PlayOffAir): the input's Automix counts as on air while `on` - its
+	// sound is live in its buses with the picture off air. Over rampMs.
+	void SetLive(obs_source_t *input, bool on, uint32_t rampMs);
 
 	// Tap of one input (per-input recording): every tick its own sound after its fader and mute,
 	// before AFV, automation and buses (silence while it has none). nullptr removes it.
@@ -258,6 +261,7 @@ private:
 		bool heldPresent = false;
 		bool beforePresent = false;
 		bool pfl = false; // solo
+		bool live = false; // played off air: sounds as if on air (SetLive)
 		float trim = 1.0f, trimNow = 1.0f;
 		float pan = 0.0f, panNow = 0.0f;
 		float send[kMaxBuses] = {1, 1, 1, 1, 1, 1, 1, 1};

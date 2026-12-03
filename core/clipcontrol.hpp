@@ -11,6 +11,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -49,6 +50,53 @@ struct Info {
 		return (double)std::max(0LL, left + 1) / fps;
 	}
 };
+
+// «Аудиофайл» input (mp3 / wav / flac / aac / m4a / ogg): libobs' media source with the file, sound only;
+// on air it plays from the start, off air it stops (unless played off air: Switcher::PlayOffAir).
+constexpr const char *kAudioFileSourceId = "ffmpeg_source";
+constexpr const char *kAudioFileFilter = "*.mp3 *.wav *.flac *.aac *.m4a *.ogg *.opus *.wma *.aiff *.aif";
+inline obs_data_t *AudioFileSettings(const char *path) // new reference
+{
+	obs_data_t *s = obs_data_create();
+	obs_data_set_bool(s, "is_local_file", true);
+	obs_data_set_string(s, "local_file", path);
+	obs_data_set_bool(s, "looping", false);
+	obs_data_set_bool(s, "restart_on_activate", true);
+	obs_data_set_bool(s, "close_when_inactive", false);
+	obs_data_set_bool(s, "clear_on_media_end", true);
+	obs_data_set_bool(s, "hw_decode", false);
+	return s;
+}
+
+// A 16-bit stereo WAV (demo, tests): `seconds` of a sine of `hz` at `level` (0..1); hz 0 = a constant level.
+inline bool WriteWav(const char *path, double seconds, double level, double hz, int rate = 48000)
+{
+	FILE *f = std::fopen(path, "wb");
+	if (!f)
+		return false;
+	const uint32_t frames = (uint32_t)(seconds * rate), bytes = frames * 4;
+	auto u32 = [f](uint32_t v) { std::fwrite(&v, 4, 1, f); };
+	auto u16 = [f](uint16_t v) { std::fwrite(&v, 2, 1, f); };
+	std::fwrite("RIFF", 1, 4, f);
+	u32(36 + bytes);
+	std::fwrite("WAVEfmt ", 1, 8, f);
+	u32(16);
+	u16(1);
+	u16(2);
+	u32((uint32_t)rate);
+	u32((uint32_t)rate * 4);
+	u16(4);
+	u16(16);
+	std::fwrite("data", 1, 4, f);
+	u32(bytes);
+	for (uint32_t i = 0; i < frames; i++) {
+		const double v = hz > 0.0 ? level * std::sin(2.0 * 3.14159265358979 * hz * i / rate) : level;
+		const int16_t x = (int16_t)std::lround(std::clamp(v, -1.0, 1.0) * 32767.0);
+		std::fwrite(&x, 2, 1, f);
+		std::fwrite(&x, 2, 1, f);
+	}
+	return std::fclose(f) == 0;
+}
 
 inline bool IsClip(obs_source_t *s)
 {
@@ -98,6 +146,20 @@ inline void Step(obs_source_t *s, long long frames)
 	calldata_t cd = {};
 	calldata_set_int(&cd, "frames", frames);
 	proc_handler_call(obs_source_get_proc_handler(s), "step", &cd);
+	calldata_free(&cd);
+}
+
+// «Играть вне эфира» (Switcher::PlayOffAir): the clip plays while off air, whatever its off-air mode.
+// Play: from where it is (an ended clip from the start); Restart: from the start; Stop: back to the start,
+// paused off air (on air it plays as usual); Release: the clip ended - its off-air mode applies again.
+enum class OffAirOp { Play = 0, Restart = 1, Stop = 2, Release = 3 };
+inline void OffAirPlay(obs_source_t *s, OffAirOp op)
+{
+	if (!IsClip(s))
+		return;
+	calldata_t cd = {};
+	calldata_set_int(&cd, "op", (long long)op);
+	proc_handler_call(obs_source_get_proc_handler(s), "offair_play", &cd);
 	calldata_free(&cd);
 }
 
