@@ -735,7 +735,7 @@ void AudioBus::SetTrim(obs_source_t *input, float gain)
 {
 	/* the gain is the first stage of the input's processing (fx::Chain), smoothed there */
 	if (auto c = fx::InputChain(input))
-		c->SetTrim(std::clamp(gain, 0.0f, 16.0f));
+		c->SetTrim(std::clamp(gain, 0.0f, (float)fx::kGainMaxLin));
 }
 
 float AudioBus::Trim(obs_source_t *input) const
@@ -769,7 +769,7 @@ void AudioBus::SetSendLevel(obs_source_t *input, int bus, float level)
 		return;
 	std::lock_guard<std::mutex> lock(mutex_);
 	if (Input *in = Find(input))
-		in->send[bus] = std::clamp(level, 0.0f, 4.0f);
+		in->send[bus] = std::clamp(level, 0.0f, (float)fx::kGainMaxLin);
 }
 
 float AudioBus::SendLevel(obs_source_t *input, int bus) const

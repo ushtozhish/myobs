@@ -175,10 +175,15 @@ narrower); unpinned, the panel lies over the window and hides on a click outside
   (click — only this channel, Ctrl+click or right click — add it to the others), bus buttons
   **M A B …**, **Automix** (the sound follows the picture: comes in smoothly when the input goes on air
   and leaves with it; off — the sound does not depend on the picture) and **⚙ Audio settings**: gain
-  (trim) −∞…+24 dB before the fader, balance, sound delay (lip-sync), the send level to each bus,
-  processing in a fixed order: gain → noise gate → parametric EQ (graph with up to 8 draggable bands,
-  live spectrum, presets) → compressor → limiter (brickwall, look-ahead), with gain reduction meters;
-  the same on every bus and on Master (⚙ on the bus strip), «FX» on a strip when it is on.
+  (trim) −∞…+40 dB before the fader, balance, sound delay (lip-sync), the send level to each bus
+  (up to +40 dB), processing in a fixed order: gain → noise gate → parametric EQ (graph with up to 8
+  draggable bands; the selected band has small triangles at its sides — drag them apart or together
+  for its width (Q), on a cut the triangles above and below change its slope step by step; the EQ's
+  output gain ±24 dB — a knob and the triangle on the graph's right edge; live spectrum, presets) →
+  compressor (makeup up to +40 dB) → limiter (brickwall, look-ahead: it holds its ceiling even at
+  +40 dB of gain), with gain reduction meters; the same on every bus and on Master (⚙ on the bus strip,
+  bus gain −∞…+40 dB), «FX» on a strip when it is on. Every value is a knob or a slider: drag
+  (Shift — finer), wheel, double click — default; click its number to type a value.
 - On every transition (CUT, FADE, MERGE, stinger, overlays) the sound of Automix inputs fades out and
   in over the transition time; on a CUT over a short click-free time (30–50 ms, **Settings → Sound**).
 - Filters: All / To buses / Cameras / Mics / Calls / Media. With 18 channels or more the strips get narrow.
@@ -507,7 +512,7 @@ Any MIDI controller can run the show: **File → MIDI controllers…** (Settings
   hotkeys). Buttons: **trigger** (on press), **toggle** (on / off — the program's state is used),
   **momentary** (on while held). Faders and knobs put their value into a parameter of the function:
   input fader (`volume`), bus fader (`bus`), headphones (`headphones/volume`), **T-bar** (`tbar`),
-  gain (`gain`, −24…+24 dB), balance (`balance`), clip jog (`clip/step`). Fader modes: **absolute**,
+  gain (`gain`, `bus/gain`, −40…+40 dB), balance (`balance`), clip jog (`clip/step`). Fader modes: **absolute**,
   **soft takeover** (the control acts only after it passes the program's value — no jumps),
   **relative encoders** (two's complement / binary offset / sign-magnitude). Volume faders go along
   the console travel (0 dB at 3/4).
@@ -581,11 +586,12 @@ name in quotes. Buttons, hotkeys, triggers and OSC call the same commands.
 | `headphones/source` | `<M\|A…G\|none>` | What the headphones hear without solo |
 | `headphones/volume` | `<dB> [over s]` | Headphones volume |
 | `headphones/device` | `<device\|none>` | Headphones device |
-| `gain` | `<input> <dB>` | Input gain before the fader (−∞…+24 dB) |
+| `gain` | `<input> <dB>` | Input gain before the fader (−∞…+40 dB) |
 | `balance` | `<input> <−100…100>` | Input balance |
 | `send` | `<input> <M\|A…G> <dB>` | Input send level to a bus |
 | `delay` | `<input> <ms>` | Input sound delay |
 | `effect` | `<input> gate\|compressor\|eq\|limiter [on\|off\|toggle]` | Input effect on / off |
+| `bus/gain` | `<M\|A…G> <dB>` | Gain of a bus or Master before its processing (−∞…+40 dB) |
 | `trigger` | `<input> onair\|offair\|ended\|zero` | Run the input's triggers (on air / off air / end of video / timer at zero) |
 | `timer` | `<input> start\|pause\|toggle\|reset\|set <time>\|add <s>` | Timer of a title: start, pause, reset, set (05:00; 19:00 for «to a time of day»), add seconds (−10 takes away) |
 | `title` | `<input> in\|out\|toggle\|text <title> [subtitle]` | Title: in / out animation, or a new text (smoothly on air) |

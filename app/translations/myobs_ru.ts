@@ -785,6 +785,18 @@ Return feed to the guest: %7</source>
 <context>
     <name>Commands</name>
     <message>
+        <source>&lt;M|A|B…&gt; &lt;dB&gt;</source>
+        <translation>&lt;M|A|B…&gt; &lt;дБ&gt;</translation>
+    </message>
+    <message>
+        <source>Gain of a bus (or Master) before its processing and its fader, −∞…+40 dB</source>
+        <translation>Усиление шины (или Мастера) до её обработки и фейдера, −∞…+40 дБ</translation>
+    </message>
+    <message>
+        <source>Bus gain</source>
+        <translation>Усиление шины</translation>
+    </message>
+    <message>
         <source>&lt;call&gt; program|clean|preview|multiview|input|screen|black [input or screen]</source>
         <translation>&lt;звонок&gt; program|clean|preview|multiview|input|screen|black [вход или экран]</translation>
     </message>
@@ -1289,8 +1301,8 @@ Return feed to the guest: %7</source>
         <translation>&lt;вход&gt; &lt;дБ&gt;</translation>
     </message>
     <message>
-        <source>Input gain (trim) before the fader, −∞…+24 dB</source>
-        <translation>Усиление входа (gain) до фейдера, −∞…+24 дБ</translation>
+        <source>Input gain (trim) before the fader, −∞…+40 dB</source>
+        <translation>Усиление входа (gain) до фейдера, −∞…+40 дБ</translation>
     </message>
     <message>
         <source>Input gain (trim)</source>
@@ -4380,6 +4392,34 @@ MyOBS перезапустится с новым проектом.</translation>
 <context>
     <name>Sound</name>
     <message>
+        <source>Out %1 dB</source>
+        <translation>Выход %1 дБ</translation>
+    </message>
+    <message>
+        <source>Type of the band</source>
+        <translation>Тип полосы</translation>
+    </message>
+    <message>
+        <source>Slope of a cut; also: drag the triangles above and below its point</source>
+        <translation>Крутизна среза; также: тяните треугольники сверху и снизу от его точки</translation>
+    </message>
+    <message>
+        <source>Width (Q)</source>
+        <translation>Ширина (Q)</translation>
+    </message>
+    <message>
+        <source>Width of the band: a low Q is wide, a high Q narrow; also: drag the triangles beside its point</source>
+        <translation>Ширина полосы: малое Q — широкая, большое Q — узкая; также: тяните треугольники по бокам её точки</translation>
+    </message>
+    <message>
+        <source>EQ output</source>
+        <translation>Выход эквалайзера</translation>
+    </message>
+    <message>
+        <source>Output gain of the EQ, after its bands (±24 dB); also: the triangle on the graph's right edge</source>
+        <translation>Выходная громкость эквалайзера, после его полос (±24 дБ); также: треугольник у правого края графика</translation>
+    </message>
+    <message>
         <source>Audio settings — %1</source>
         <translation>Аудио настройки — %1</translation>
     </message>
@@ -4388,8 +4428,8 @@ MyOBS перезапустится с новым проектом.</translation>
         <translation> дБ</translation>
     </message>
     <message>
-        <source>Gain (trim) before the fader: brings a quiet or loud source to a normal level; −∞…+24 dB.</source>
-        <translation>Усиление (gain) до фейдера: приводит тихий или громкий источник к нормальному уровню; −∞…+24 дБ.</translation>
+        <source>Gain (trim) before the fader: brings a quiet or loud source to a normal level; −∞…+40 dB.</source>
+        <translation>Усиление (gain) до фейдера: приводит тихий или громкий источник к нормальному уровню; −∞…+40 дБ.</translation>
     </message>
     <message>
         <source>Gain (trim)</source>
@@ -8677,8 +8717,8 @@ The program does not change.</source>
         <translation>Двойной клик по графику — добавить полосу</translation>
     </message>
     <message>
-        <source>Drag a point: frequency and gain (Shift — finer). Wheel: width (Q), on a cut — its slope. Double click: add a band / remove it. Right click: type, on / off, delete.</source>
-        <translation>Тяните точку: частота и усиление (Shift — точнее). Колесо: ширина (Q), у среза — крутизна. Двойной клик: добавить / удалить полосу. Правый клик: тип, вкл / выкл, удалить.</translation>
+        <source>Drag a point: frequency and gain (Shift — finer). The triangles beside the selected point: drag them apart or together — the width (Q); on a cut, the triangles above and below — its slope, step by step. Wheel: Q or the slope. The triangle on the right edge: the EQ's output gain. Double click: add a band / remove it. Right click: type, on / off, delete.</source>
+        <translation>Тяните точку: частота и усиление (Shift — точнее). Треугольники по бокам выбранной точки: разведите или сведите их — ширина (Q); у среза треугольники сверху и снизу — крутизна, по шагам. Колесо: Q или крутизна. Треугольник у правого края: выходная громкость эквалайзера. Двойной клик: добавить / удалить полосу. Правый клик: тип, вкл / выкл, удалить.</translation>
     </message>
     <message>
         <source>EQ on</source>
@@ -8713,8 +8753,8 @@ The program does not change.</source>
         <translation>Усиление</translation>
     </message>
     <message>
-        <source>Gain of the bus sum before its processing and its fader</source>
-        <translation>Усиление суммы шины до её обработки и фейдера</translation>
+        <source>Gain of the bus sum before its processing and its fader; −∞…+40 dB</source>
+        <translation>Усиление суммы шины до её обработки и фейдера; −∞…+40 дБ</translation>
     </message>
     <message>
         <source>Gain reduction: how many dB the effect takes off now</source>
@@ -9455,6 +9495,25 @@ The program does not change.</source>
     <message>
         <source>SRT · studio B</source>
         <translation>SRT · студия B</translation>
+    </message>
+</context>
+<context>
+    <name>Knob</name>
+    <message>
+        <source>Click and type a value, Enter — apply</source>
+        <translation>Щёлкните и введите значение, Enter — применить</translation>
+    </message>
+    <message>
+        <source>Drag up / down (Shift — finer), wheel, double click — %1</source>
+        <translation>Тяните вверх / вниз (Shift — точнее), колесо, двойной клик — %1</translation>
+    </message>
+    <message>
+        <source>Drag along (Shift — finer), wheel, double click — %1</source>
+        <translation>Тяните вдоль (Shift — точнее), колесо, двойной клик — %1</translation>
+    </message>
+    <message>
+        <source>%1 kHz</source>
+        <translation>%1 кГц</translation>
     </message>
 </context>
 </TS>

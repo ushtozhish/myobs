@@ -341,9 +341,9 @@ Binding Suggest(const std::string &line, int valueParam, Type type)
 	const CommandDef *d = FindCommandDef(name);
 	const CommandParam *p = d && valueParam < (int)d->params.size() ? &d->params[valueParam] : nullptr;
 	if (p && p->type == CommandParamType::Db) {
-		if (name == "gain") {
-			b.min = -24.0;
-			b.max = 24.0;
+		if (name == "gain" || name == "bus/gain") { /* every gain: up to +40 dB, the middle = 0 dB */
+			b.min = -40.0;
+			b.max = 40.0;
 		} else {
 			b.taper = true;
 		}

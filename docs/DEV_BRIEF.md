@@ -33,6 +33,8 @@ Sound (like vMix 28 Audio Mixer)
   exclusive, Ctrl/right click add), M/A/B bus buttons, «Автомикс» (sound follows picture; formerly AFV), ⚙ audio
   settings (balance, delay, per-bus send levels) and the processing core/audiofx.hpp: trim → gate → parametric EQ
   → compressor → limiter, one chain per input (libobs filter on queued sound, the router for clips) and per bus.
+  Every gain (trim, bus / Master gain, sends, makeup) goes to +40 dB (fx::kGainMaxDb); the EQ has an output gain
+  ±24 dB. Sound settings use knobs / sliders (app/knob.hpp), the EQ graph has SoundFlow's Q / slope triangles.
   18+ channels: narrow strips in rows. Filters: Все / Звук в шины / Камеры / Мики / Звонки / Медиа.
 - Automix sound fades out/in over every transition (CUT: short ramp, Settings → Звук, default 40 ms; stinger:
   out until its cut point, in after it). Triggers and «volume» move the REAL fader («как было» = before the trigger).

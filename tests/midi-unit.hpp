@@ -382,7 +382,9 @@ void TestLines()
 	Binding b = Suggest("volume \"Камера 1\" 0", 1, Type::CC);
 	Check(LineWithValue(b, -6.5) == "volume \"Камера 1\" -6.5", "midi: the value replaces the parameter; names with spaces stay quoted");
 	Binding g = Suggest("gain 2 0", 1, Type::CC);
-	Check(!g.taper && g.min == -24.0 && g.max == 24.0 && std::fabs(ToValue(g, 0.5)) < 1e-9, "midi: gain -24..+24 dB, the middle = 0 dB");
+	Check(!g.taper && g.min == -40.0 && g.max == 40.0 && std::fabs(ToValue(g, 0.5)) < 1e-9, "midi: gain -40..+40 dB, the middle = 0 dB");
+	Binding bg = Suggest("bus/gain M 0", 1, Type::CC);
+	Check(!bg.taper && bg.min == -40.0 && bg.max == 40.0, "midi: bus gain -40..+40 dB");
 	Binding bal = Suggest("balance 2 0", 1, Type::CC);
 	Check(std::fabs(ToValue(bal, 0.0) + 100.0) < 1e-9 && std::fabs(ToNorm(bal, 0.0) - 0.5) < 1e-9, "midi: balance -100..100 from the command's range");
 	Binding hp = Suggest("headphones/volume 0", 0, Type::CC);

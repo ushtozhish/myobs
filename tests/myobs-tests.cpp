@@ -2852,6 +2852,64 @@ void TestFxDsp()
 			ok = ok && 20.0 * std::log10(pk) <= -0.9;
 		}
 		Check(ok, "fx: the limiter keeps +20 dB sines under its -1 dBFS ceiling");
+		/* every gain goes to +40 dB: the trim (and the compressor's makeup) at the top, the limiter still
+		 * holds its ceiling (a -6 dBFS sine at +40 dB = +34 dBFS into it) */
+		ok = true;
+		for (double f : {100.0, 1000.0, 9000.0, 15000.0})
+			for (double ceil : {-1.0, -6.0}) {
+				Chain c;
+				Params p;
+				p.limOn = true;
+				p.limCeiling = ceil;
+				p.compOn = f == 1000.0;
+				p.compThreshold = -10.0;
+				p.compRatio = 2.0;
+				p.compMakeup = kGainMaxDb;
+				c.Set(p);
+				c.SetTrim(kGainMaxLin);
+				double pk = 0.0;
+				run(c, 0.5, f, 1.0, &pk, nullptr, nullptr);
+				std::printf("  fx limiter %5.0f Hz, +40 dB%s, ceiling %.0f: peak %.3f dBFS\n", f, p.compOn ? " (+40 makeup)" : "", ceil,
+					    20.0 * std::log10(pk));
+				ok = ok && 20.0 * std::log10(pk) <= ceil + 0.1;
+			}
+		Check(ok, "fx: at +40 dB of gain (and +40 dB makeup) the limiter keeps the peak at its ceiling");
+		rawPeak = false;
+		Chain c;
+		c.SetTrim(1000.0);
+		Params p;
+		p.compMakeup = 99.0;
+		p.eqOutput = 99.0;
+		p.Clamp();
+		Check(std::fabs(c.Trim() - 100.0) < 1e-9 && p.compMakeup == kGainMaxDb && p.eqOutput == kEqOutputDb,
+		      "fx: the gain goes up to +40 dB (x100) and no further; makeup +40, EQ output +24 at most");
+	}
+	{ /* the EQ's output gain: after the bands, ±24 dB, in the analytic curve too */
+		bool ok = true;
+		for (double out : {6.0, -12.0, 24.0}) {
+			Chain c;
+			Params p = eq;
+			p.eqOutput = out;
+			c.Set(p);
+			double pk = 0.0;
+			run(c, 0.01, 1000.0, 1.0, &pk, nullptr, nullptr);
+			const double got = 20.0 * std::log10(pk / 0.01), want = EqDb(p, 1000.0, R);
+			std::printf("  fx EQ output %+5.1f dB: measured %+7.3f dB at 1 kHz, analytic %+7.3f dB\n", out, got, want);
+			ok = ok && std::fabs(got - want) < 0.1 && std::fabs(want - EqDb(eq, 1000.0, R) - out) < 1e-9;
+		}
+		Check(ok, "fx: the EQ's output gain adds to the bands (measured = analytic within 0.1 dB)");
+		Chain c;
+		Params p;
+		p.eqOn = true;
+		p.eqOutput = -6.0;
+		c.Set(p);
+		double pk = 0.0;
+		run(c, 0.2, 0.0, 0.5, &pk, nullptr, nullptr);
+		Check(std::fabs(20.0 * std::log10(pk / 0.2) + 6.0) < 0.05 && c.Active(), "fx: the EQ's output gain works with no bands (and counts as an effect)");
+		p.eqOn = false;
+		c.Set(p);
+		run(c, 0.2, 0.0, 0.5, &pk, nullptr, nullptr);
+		Check(std::fabs(pk - 0.2) < 1e-4, "fx: with the EQ off its output gain is off too");
 	}
 	{ /* no clicks: every parameter changed while a steady signal plays */
 		Chain c;
@@ -2883,6 +2941,7 @@ void TestFxDsp()
 			p.limCeiling = -6.0 + u(rng) * 5.0;
 			p.limLookahead = 1.0 + u(rng) * 4.0;
 			p.bypass = u(rng) < 0.1;
+			p.eqOutput = u(rng) * 24.0 - 12.0;
 			c.Set(p);
 			c.SetTrim(p.trim);
 			run(c, 0.3, 0.0, 0.05 + u(rng) * 0.1, nullptr, &step, &last);
@@ -2988,6 +3047,20 @@ void TestSoundFx()
 		chain->Reduction(gg, gc, gl);
 		std::printf("  fx: limiter gain reduction %.2f dB\n", gl);
 		Check(gl < -14.0 && gl > -16.0, "fx: the limiter's gain reduction meter shows its work (5.0 -> 0.891: ~ -15 dB)");
+
+		/* the top of the gain: +40 dB (0.5 -> 50 = +34 dBFS) - the limiter still holds -1 dBFS */
+		a.SetTrim(mic, 100.0f);
+		Check(std::fabs(a.Trim(mic) - 100.0f) < 1e-3, "fx: an input's gain goes up to +40 dB");
+		settle();
+		g_fxMix.ResetPeaks();
+		std::this_thread::sleep_for(std::chrono::milliseconds(800));
+		std::printf("  fx: mic +40 dB with the limiter at -1 dBFS: level %.2f dBFS, peak %.2f dBFS\n", dbfs(g_fxMix.Level()), dbfs(g_fxMix.peak));
+		Check(std::fabs(dbfs(g_fxMix.Level()) + 1.0) < 0.1 && dbfs(g_fxMix.peak) <= -0.9,
+		      "fx: gain +40 dB and limiter -1 dBFS on a regular input: the output peak stays at -1 dBFS (±0.1)");
+		a.SetSendLevel(mic, 1, 100.0f);
+		Check(std::fabs(a.SendLevel(mic, 1) - 100.0f) < 1e-3, "fx: a send to a bus goes up to +40 dB");
+		a.SetSendLevel(mic, 1, 1.0f);
+		a.SetTrim(mic, 10.0f);
 
 		/* compressor and EQ on the regular input (steady level 0.5 = -6 dBFS) */
 		a.SetTrim(mic, 1.0f);

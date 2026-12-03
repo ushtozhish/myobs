@@ -160,7 +160,7 @@ inline QJsonObject FxToJson(const myobs::fx::Params &p)
 		bands.append(QJsonObject{{"on", b.on}, {"type", QString::fromLatin1(myobs::fx::BandTypeKey(b.type))}, {"freq", b.freq},
 					 {"gain", b.gain}, {"q", b.q}, {"slope", b.slope}});
 	}
-	o["eq"] = QJsonObject{{"on", p.eqOn}, {"bands", bands}};
+	o["eq"] = QJsonObject{{"on", p.eqOn}, {"bands", bands}, {"output", p.eqOutput}};
 	o["compressor"] = QJsonObject{{"on", p.compOn}, {"threshold", p.compThreshold}, {"ratio", p.compRatio}, {"attack", p.compAttack},
 				       {"release", p.compRelease}, {"knee", p.compKnee}, {"makeup", p.compMakeup}};
 	o["limiter"] = QJsonObject{{"on", p.limOn}, {"ceiling", p.limCeiling}, {"release", p.limRelease}, {"lookahead", p.limLookahead}};
@@ -178,6 +178,7 @@ inline void FxFromJson(const QJsonObject &o, myobs::fx::Params &p)
 	p.gateRange = g["range"].toDouble(p.gateRange);
 	const QJsonObject e = o["eq"].toObject();
 	p.eqOn = e["on"].toBool(false);
+	p.eqOutput = e["output"].toDouble(0.0);
 	const QJsonArray bands = e["bands"].toArray();
 	p.bands = 0;
 	for (const QJsonValue &v : bands) {

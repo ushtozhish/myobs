@@ -63,13 +63,14 @@ bool BandTypeFromKey(const char *key, BandType &out)
 
 void Params::Clamp()
 {
-	trim = std::clamp(trim, 0.0, 16.0);
+	trim = std::clamp(trim, 0.0, kGainMaxLin);
 	gateThreshold = std::clamp(gateThreshold, -90.0, 0.0);
 	gateAttack = std::clamp(gateAttack, 0.05, 200.0);
 	gateHold = std::clamp(gateHold, 0.0, 2000.0);
 	gateRelease = std::clamp(gateRelease, 1.0, 5000.0);
 	gateRange = std::clamp(gateRange, -90.0, 0.0);
 	bands = std::clamp(bands, 0, kMaxBands);
+	eqOutput = std::clamp(eqOutput, -kEqOutputDb, kEqOutputDb);
 	for (Band &b : band) {
 		b.freq = std::clamp(b.freq, 20.0, 20000.0);
 		b.gain = std::clamp(b.gain, -24.0, 24.0);
@@ -83,7 +84,7 @@ void Params::Clamp()
 	compAttack = std::clamp(compAttack, 0.05, 500.0);
 	compRelease = std::clamp(compRelease, 5.0, 5000.0);
 	compKnee = std::clamp(compKnee, 0.0, 24.0);
-	compMakeup = std::clamp(compMakeup, -12.0, 24.0);
+	compMakeup = std::clamp(compMakeup, -12.0, kGainMaxDb);
 	limCeiling = std::clamp(limCeiling, -30.0, 0.0);
 	limRelease = std::clamp(limRelease, 1.0, 2000.0);
 	limLookahead = std::clamp(limLookahead, 1.0, 5.0);
@@ -203,7 +204,7 @@ double EqDb(const Params &p, double freq, double rate)
 	for (int i = 0; i < p.bands; i++)
 		if (p.band[(size_t)i].on)
 			db += BandDb(p.band[(size_t)i], freq, rate);
-	return db;
+	return db + p.eqOutput;
 }
 
 double CompressorGainDb(double x, double t, double ratio, double knee)
@@ -254,7 +255,7 @@ public:
 		}
 		/* nothing to do: the gain is 1 and every effect is off and faded out */
 		const bool idle = !p_.AnyEffect() && trimNow_ == p_.trim && p_.trim == 1.0 && gateWet_ == 0.0 && compWet_ == 0.0 &&
-				  limWet_ == 0.0 && !AnyBandWet();
+				  limWet_ == 0.0 && !AnyBandWet() && eqOutNow_ == 1.0;
 		if (idle) {
 			stale_ = true;
 			if (meters_) {
@@ -277,11 +278,12 @@ public:
 		for (size_t start = 0; start < frames; start += kSub) {
 			const size_t n = std::min(kSub, frames - start);
 			UpdateBlock(n);
-			const double trim0 = trimFrom_, trim1 = trimNow_;
+			const double trim0 = trimFrom_, trim1 = trimNow_, out0 = eqOutFrom_, out1 = eqOutNow_;
 			for (size_t i = 0; i < n; i++) {
 				const size_t k = start + i;
 				double x[kMaxChannels];
 				const double t = trim0 + (trim1 - trim0) * (double)(i + 1) / (double)n;
+				const double eqOut = out0 + (out1 - out0) * (double)(i + 1) / (double)n;
 				for (size_t c = 0; c < channels; c++)
 					x[c] = (double)data[c][k] * t;
 
@@ -332,6 +334,9 @@ public:
 						x[c] = x[c] + b.wet * (y - x[c]);
 					}
 				}
+				if (eqOut != 1.0) /* the EQ's output gain */
+					for (size_t c = 0; c < channels; c++)
+						x[c] *= eqOut;
 
 				/* compressor (feed-forward, peak detector, smoothed gain in dB) */
 				compWet_ = Step(compWet_, compTarget_, switchStep_);
@@ -490,6 +495,10 @@ private:
 		trimFrom_ = trimNow_;
 		trimNow_ = std::fabs(p_.trim - trimNow_) < 1e-6 ? p_.trim : trimNow_ + (p_.trim - trimNow_) * a;
 
+		const double outWant = fxOn && p_.eqOn ? DbToLin(p_.eqOutput) : 1.0;
+		eqOutFrom_ = eqOutNow_;
+		eqOutNow_ = std::fabs(outWant - eqOutNow_) < 1e-6 ? outWant : eqOutNow_ + (outWant - eqOutNow_) * a;
+
 		gateTarget_ = fxOn && p_.gateOn ? 1.0 : 0.0;
 		gateThr_ = DbToLin(p_.gateThreshold);
 		gateRangeLin_ = p_.gateRange <= -89.9 ? 0.0 : DbToLin(p_.gateRange);
@@ -595,6 +604,7 @@ private:
 	int64_t holdLeft_ = 0, holdSamples_ = 0;
 	/* EQ */
 	std::array<BandState, kMaxBands> bands_{};
+	double eqOutNow_ = 1.0, eqOutFrom_ = 1.0;
 	/* compressor */
 	double compWet_ = 0, compTarget_ = 0, compEnv_ = 0, compGr_ = 0, compAtt_ = 0, compRel_ = 0, compDet_ = 0, makeupNow_ = 0;
 	/* limiter */
@@ -641,7 +651,7 @@ void Chain::Set(const Params &p)
 void Chain::SetTrim(double lin)
 {
 	std::lock_guard<std::mutex> lock(shared_->m);
-	shared_->p.trim = std::clamp(lin, 0.0, 16.0);
+	shared_->p.trim = std::clamp(lin, 0.0, kGainMaxLin);
 	shared_->version.fetch_add(1, std::memory_order_release);
 }
 

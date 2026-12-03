@@ -6,17 +6,21 @@
  *
  * The parametric EQ is drawn like SoundFlow's: a frequency response graph 20 Hz – 20 kHz (log),
  * ±24 dB, up to 8 bands as numbered points (drag = frequency and gain, Shift = fine, wheel = Q or the
- * slope of a cut, double click = add / remove, right click = type, on / off, delete), the live spectrum
- * before the EQ (grey) and after the whole chain (coloured) behind the curve, presets, bypass, reset;
- * the selected band's numbers below the graph. Gate, compressor and limiter with their gain reduction
- * meters. Every change applies at once (smoothed in the DSP, no clicks) and is saved with the input or
- * in the mixer state (buses). */
+ * slope of a cut, double click = add / remove, right click = type, on / off, delete); the selected band
+ * has triangles at its sides (drag apart / together = Q) or, on a cut, above and below (drag = slope in
+ * steps); the EQ's output gain (±24 dB) is the triangle on the right edge; the live spectrum before the
+ * EQ (grey) and after the whole chain (coloured) behind the curve, presets, bypass, reset. Every value
+ * is a knob or a slider (app/knob.hpp): the selected band's frequency / gain / Q, the EQ output, gate,
+ * compressor and limiter (with their gain reduction meters), the gains (−∞…+40 dB) and sends. Every
+ * change applies at once (smoothed in the DSP, no clicks) and is saved with the input or in the mixer
+ * state (buses). */
 #pragma once
 
 #include "i18n.hpp"
 
 #include "audiofx.hpp"
 #include "audiowidgets.hpp"
+#include "knob.hpp"
 #include "props.hpp"
 #include "soundstate.hpp"
 #include "switcher.hpp"
@@ -26,8 +30,8 @@
 #include <QContextMenuEvent>
 #include <QDialog>
 #include <QDialogButtonBox>
-#include <QDoubleSpinBox>
 #include <QFormLayout>
+#include <QFrame>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -96,6 +100,16 @@ inline QString FreqText(double f)
 {
 	return f >= 1000.0 ? TR("Sound", "%1 kHz").arg(QString::number(f / 1000.0, 'f', f >= 10000.0 ? 1 : 2))
 			   : TR("Sound", "%1 Hz").arg(QString::number(f, 'f', 0));
+}
+
+/* every gain control (trim, bus gain, sends): −∞ (the bottom) … +40 dB, 0 dB by default */
+inline knobui::Spec GainSpec()
+{
+	return {fx::kGainMinDb, fx::kGainMaxDb, 0.0, 1, TR("Sound", " dB"), false, 0.0, true, false, true};
+}
+inline double GainLin(double db)
+{
+	return db <= fx::kGainMinDb + 1e-9 ? 0.0 : std::pow(10.0, db / 20.0);
 }
 
 /* ---- in-place radix-2 FFT (the analyser) ---- */
@@ -175,7 +189,7 @@ public:
 		setFocusPolicy(Qt::StrongFocus);
 		setMouseTracking(true);
 		setAttribute(Qt::WA_OpaquePaintEvent);
-		setToolTip(TR("Sound", "Drag a point: frequency and gain (Shift — finer). Wheel: width (Q), on a cut — its slope. Double click: add a band / remove it. Right click: type, on / off, delete."));
+		setToolTip(TR("Sound", "Drag a point: frequency and gain (Shift — finer). The triangles beside the selected point: drag them apart or together — the width (Q); on a cut, the triangles above and below — its slope, step by step. Wheel: Q or the slope. The triangle on the right edge: the EQ's output gain. Double click: add a band / remove it. Right click: type, on / off, delete."));
 		rate_ = SampleRate();
 	}
 	std::function<void()> onEdited;   /* a parameter changed (apply it) */
@@ -247,6 +261,69 @@ protected:
 			if (QLineF(PointOf(i), pos).length() <= kDot)
 				return i;
 		return -1;
+	}
+	/* the handles of the selected band, as in SoundFlow: two triangles left and right at the distance of
+	 * its width (Q) - drag them apart (wider, lower Q) or together (narrower); on a cut a triangle above
+	 * and one below - drag up / down for the slope, step by step */
+	static double QRadius(double q) { return 72.0 / std::sqrt(std::max(0.1, q)); }
+	static int SlopeIndex(int slope) { return slope >= 48 ? 2 : slope >= 24 ? 1 : 0; }
+	enum Handle { None = 0, QLeft = -1, QRight = 1, SlopeUp = 2, SlopeDown = 3, Output = 4 };
+	QPointF SlopeHandle(bool up) const
+	{
+		const QPointF c = PointOf(sel_);
+		return up ? QPointF(c.x(), c.y() - kDot - 10) : QPointF(c.x(), c.y() + kDot + 10);
+	}
+	QPointF OutputHandle() const
+	{
+		const QRectF r = Plot();
+		return QPointF(r.right() - 7, YOf(std::clamp(p_->eqOutput, -kRange, kRange)));
+	}
+	int HitHandle(const QPointF &pos) const
+	{
+		if (QLineF(OutputHandle(), pos).length() <= 10.0)
+			return Output;
+		if (sel_ < 0 || sel_ >= p_->bands)
+			return None;
+		const fx::Band &b = p_->band[(size_t)sel_];
+		const QPointF c = PointOf(sel_);
+		if (IsCut(b.type)) {
+			if (QLineF(SlopeHandle(true), pos).length() <= 9.0)
+				return SlopeUp;
+			if (QLineF(SlopeHandle(false), pos).length() <= 9.0)
+				return SlopeDown;
+			return None;
+		}
+		const double r = QRadius(b.q);
+		if (std::fabs(pos.y() - c.y()) > 10.0)
+			return None;
+		if (std::fabs(pos.x() - (c.x() - r - 3)) <= 10.0)
+			return QLeft;
+		if (std::fabs(pos.x() - (c.x() + r + 3)) <= 10.0)
+			return QRight;
+		return None;
+	}
+	void DrawQHandles(QPainter &p, const QPointF &c, double q, const QColor &col) const
+	{
+		const double r = QRadius(q);
+		QColor line = col;
+		line.setAlpha(130);
+		p.setPen(QPen(line, 1.0, Qt::DotLine));
+		p.drawLine(QPointF(c.x() - r, c.y()), QPointF(c.x() + r, c.y()));
+		p.setPen(Qt::NoPen);
+		p.setBrush(col);
+		const double x = c.x(), y = c.y();
+		p.drawPolygon(QPolygonF({QPointF(x - r - 8, y), QPointF(x - r + 2, y - 7), QPointF(x - r + 2, y + 7)}));
+		p.drawPolygon(QPolygonF({QPointF(x + r + 8, y), QPointF(x + r - 2, y - 7), QPointF(x + r - 2, y + 7)}));
+		p.setBrush(Qt::NoBrush);
+	}
+	void DrawSlopeHandles(QPainter &p, const QColor &col) const
+	{
+		const QPointF u = SlopeHandle(true), d = SlopeHandle(false);
+		p.setPen(Qt::NoPen);
+		p.setBrush(col);
+		p.drawPolygon(QPolygonF({QPointF(u.x(), u.y() - 5), QPointF(u.x() - 6, u.y() + 3), QPointF(u.x() + 6, u.y() + 3)}));
+		p.drawPolygon(QPolygonF({QPointF(d.x(), d.y() + 5), QPointF(d.x() - 6, d.y() - 3), QPointF(d.x() + 6, d.y() - 3)}));
+		p.setBrush(Qt::NoBrush);
 	}
 
 	void paintEvent(QPaintEvent *) override
@@ -347,6 +424,38 @@ protected:
 		p.setPen(QPen(eqOn ? QColor(194, 255, 56) : QColor(120, 125, 135), 2.0));
 		p.drawPath(total);
 
+		/* the EQ's output gain: a triangle on the right edge (drag up / down) and its level */
+		{
+			const QPointF o = OutputHandle();
+			const QColor oc = eqOn ? QColor(194, 255, 56) : QColor(120, 125, 135);
+			if (std::fabs(p_->eqOutput) > 0.05) {
+				QColor l = oc;
+				l.setAlpha(90);
+				p.setPen(QPen(l, 1.0, Qt::DashLine));
+				p.drawLine(QPointF(r.left(), o.y()), QPointF(r.right(), o.y()));
+			}
+			p.setPen(Qt::NoPen);
+			p.setBrush(handle_ == Output || hoverHandle_ == Output ? QColor(Qt::white) : oc);
+			p.drawPolygon(QPolygonF({QPointF(o.x() - 7, o.y()), QPointF(o.x() + 6, o.y() - 7), QPointF(o.x() + 6, o.y() + 7)}));
+			p.setBrush(Qt::NoBrush);
+			const QString ot = TR("Sound", "Out %1 dB").arg(audioui::DbText(p_->eqOutput));
+			const int tw = fontMetrics().horizontalAdvance(ot);
+			const double ty = std::clamp(o.y() - 9.0, r.top() + 2.0, r.bottom() - fontMetrics().height() - 2.0);
+			const QRectF tb(o.x() - 12 - tw - 6, ty, tw + 6, fontMetrics().height());
+			p.fillRect(tb, QColor(14, 15, 20, 200));
+			p.setPen(oc);
+			p.drawText(tb, Qt::AlignCenter, ot);
+		}
+		/* the selected band's handles: width (Q) or slope */
+		if (sel_ >= 0 && sel_ < p_->bands) {
+			const fx::Band &b = p_->band[(size_t)sel_];
+			const QColor col = b.on ? BandColor(sel_) : QColor(150, 155, 165);
+			if (IsCut(b.type))
+				DrawSlopeHandles(p, col);
+			else
+				DrawQHandles(p, PointOf(sel_), b.q, col);
+		}
+
 		/* the points: numbered squares */
 		p.setRenderHint(QPainter::Antialiasing, false);
 		QFont f = font();
@@ -377,9 +486,10 @@ protected:
 				t += "  Q " + QString::number(b.q, 'f', 2);
 			const QPointF c = PointOf(sel_);
 			const int w = fontMetrics().horizontalAdvance(t) + 14, h = fontMetrics().height() + 6;
-			QRectF box(c.x() - w / 2.0, c.y() - kDot - h - 8, w, h);
+			const double gap = IsCut(b.type) ? 22.0 : 8.0; /* above the slope triangle */
+			QRectF box(c.x() - w / 2.0, c.y() - kDot - h - gap, w, h);
 			if (box.top() < r.top() + 2)
-				box.moveTop(c.y() + kDot + 8);
+				box.moveTop(c.y() + kDot + gap);
 			box.moveLeft(std::clamp(box.left(), r.left() + 2, r.right() - w - 2));
 			p.fillRect(box, QColor(30, 32, 39, 235));
 			p.setPen(QColor("#3a3f47"));
@@ -397,33 +507,99 @@ protected:
 
 	void mousePressEvent(QMouseEvent *e) override
 	{
-		const int h = Hit(e->position());
-		if (e->button() == Qt::LeftButton) {
-			Select(h);
-			drag_ = h;
-			last_ = e->position();
+		if (e->button() != Qt::LeftButton)
+			return;
+		last_ = start_ = e->position();
+		travel_ = QPointF();
+		const int hh = HitHandle(e->position());
+		const int h = hh == None ? Hit(e->position()) : -1;
+		if (hh != None && (h < 0 || hh == Output)) {
+			handle_ = hh;
+			drag_ = hh == Output ? -1 : sel_;
+			if (drag_ >= 0) {
+				startQ_ = p_->band[(size_t)drag_].q;
+				startSlope_ = SlopeIndex(p_->band[(size_t)drag_].slope);
+			}
+			startOut_ = p_->eqOutput;
+			update();
+			return;
 		}
+		handle_ = None;
+		Select(h);
+		drag_ = h;
+		if (h >= 0)
+			startSlope_ = SlopeIndex(p_->band[(size_t)h].slope);
 	}
 	void mouseMoveEvent(QMouseEvent *e) override
 	{
-		if (drag_ < 0 || !(e->buttons() & Qt::LeftButton)) {
-			setCursor(Hit(e->position()) >= 0 ? Qt::SizeAllCursor : Qt::ArrowCursor);
+		if (!(e->buttons() & Qt::LeftButton) || (drag_ < 0 && handle_ != Output)) {
+			const int hh = HitHandle(e->position());
+			if (hh != hoverHandle_) {
+				hoverHandle_ = hh;
+				update();
+			}
+			setCursor(hh == QLeft || hh == QRight	 ? Qt::SizeHorCursor
+				  : hh == SlopeUp || hh == SlopeDown || hh == Output ? Qt::SizeVerCursor
+				  : Hit(e->position()) >= 0			 ? Qt::SizeAllCursor
+										 : Qt::ArrowCursor);
 			return;
 		}
-		fx::Band &b = p_->band[(size_t)drag_];
 		const double k = (e->modifiers() & Qt::ShiftModifier) ? 0.2 : 1.0;
 		const QPointF d = (e->position() - last_) * k;
 		last_ = e->position();
+		travel_ += d;
+		static const int slopes[] = {12, 24, 48};
+		if (handle_ == Output) {
+			const double perDb = Plot().height() / (2.0 * kRange);
+			p_->eqOutput = std::clamp(std::round((startOut_ - travel_.y() / perDb) * 10.0) / 10.0, -fx::kEqOutputDb, fx::kEqOutputDb);
+			p_->eqOn = true;
+			Edited();
+			return;
+		}
+		fx::Band &b = p_->band[(size_t)drag_];
+		if (handle_ == QLeft || handle_ == QRight) {
+			const double dist = std::max(12.0, QRadius(startQ_) + handle_ * travel_.x());
+			b.q = std::clamp(std::round(std::pow(72.0 / dist, 2.0) * 100.0) / 100.0, 0.1, 18.0);
+			Edited();
+			return;
+		}
+		if (handle_ == SlopeUp || handle_ == SlopeDown) { /* down = steeper, up = gentler; a step every 28 px */
+			b.slope = slopes[std::clamp(startSlope_ + (int)std::lround(travel_.y() / 28.0), 0, 2)];
+			Edited();
+			return;
+		}
 		const QPointF c = PointOf(drag_) + d;
 		b.freq = std::clamp(FOf(c.x()), 20.0, 20000.0);
 		if (HasGain(b.type))
 			b.gain = std::round(DbOf(c.y()) * 10.0) / 10.0;
+		else if (IsCut(b.type)) /* a cut has no gain: up / down is its slope, as with its triangles */
+			b.slope = slopes[std::clamp(startSlope_ + (int)std::lround(travel_.y() / 28.0), 0, 2)];
 		Edited();
 	}
-	void mouseReleaseEvent(QMouseEvent *) override { drag_ = -1; }
+	void mouseReleaseEvent(QMouseEvent *) override
+	{
+		drag_ = -1;
+		handle_ = None;
+		update();
+	}
+	void leaveEvent(QEvent *) override
+	{
+		if (hoverHandle_ != None) {
+			hoverHandle_ = None;
+			update();
+		}
+	}
 	void mouseDoubleClickEvent(QMouseEvent *e) override
 	{
 		if (e->button() != Qt::LeftButton)
+			return;
+		const int hh = HitHandle(e->position());
+		if (hh == Output) { /* the output gain back to 0 dB */
+			p_->eqOutput = 0.0;
+			Edited();
+			return;
+		}
+		if (hh != None)
 			return;
 		const int h = Hit(e->position());
 		if (h >= 0) {
@@ -575,7 +751,9 @@ private:
 	fx::Params *p_;
 	double rate_ = 48000.0;
 	int sel_ = -1, drag_ = -1;
-	QPointF last_;
+	int handle_ = None, hoverHandle_ = None, startSlope_ = 0;
+	double startQ_ = 1.0, startOut_ = 0.0;
+	QPointF last_, start_, travel_;
 	std::vector<float> preDb_, postDb_;
 };
 
@@ -688,40 +866,56 @@ public:
 		bandRow->addStretch(1);
 		ev->addLayout(bandRow);
 
+		/* the selected band: on, type, then knobs (frequency, gain, Q), the slope of a cut; on the right
+		 * the EQ's output gain */
 		auto *edit = new QHBoxLayout();
-		bandOn_ = new QCheckBox(TR("Sound", "On"), eqBox);
+		auto *typeCol = new QVBoxLayout();
+		bandOn_ = new QCheckBox(TR("Sound", "Band on"), eqBox);
 		bandOn_->setToolTip(TR("Sound", "This band on or off"));
 		type_ = new QComboBox(eqBox);
 		for (int t = 0; t <= (int)fx::BandType::Notch; t++)
 			type_->addItem(TypeName((fx::BandType)t), t);
-		freq_ = Spin(eqBox, 20.0, 20000.0, 0, 1.0, TR("Sound", " Hz"));
-		gain_ = Spin(eqBox, -24.0, 24.0, 1, 0.5, TR("Sound", " dB"));
-		q_ = Spin(eqBox, 0.1, 18.0, 2, 0.05, QString());
+		type_->setToolTip(TR("Sound", "Type of the band"));
 		slope_ = new QComboBox(eqBox);
 		for (int s : {12, 24, 48})
 			slope_->addItem(TR("Sound", "%1 dB/oct").arg(s), s);
-		auto *del = new QPushButton(TR("Sound", "Delete"), eqBox);
-		del->setToolTip(TR("Sound", "Delete the selected band"));
-		edit->addWidget(bandOn_);
-		edit->addWidget(new QLabel(TR("Sound", "Type"), eqBox));
-		edit->addWidget(type_);
-		edit->addWidget(new QLabel(TR("Sound", "Frequency"), eqBox));
+		slope_->setToolTip(TR("Sound", "Slope of a cut; also: drag the triangles above and below its point"));
+		typeCol->addStretch(1);
+		typeCol->addWidget(bandOn_);
+		typeCol->addWidget(type_);
+		typeCol->addWidget(slope_);
+		typeCol->addStretch(1);
+		edit->addLayout(typeCol);
+		freq_ = new knobui::Knob(TR("Sound", "Frequency"), {20.0, 20000.0, 1000.0, 0, TR("Sound", " Hz"), true, 0.0, false, true}, eqBox);
+		gain_ = new knobui::Knob(TR("Sound", "Gain"), {-24.0, 24.0, 0.0, 1, TR("Sound", " dB"), false, 0.0, false, false, true}, eqBox);
+		q_ = new knobui::Knob(TR("Sound", "Width (Q)"), {0.1, 18.0, 0.707, 2, QString(), true}, eqBox);
+		q_->SetToolTip(TR("Sound", "Width of the band: a low Q is wide, a high Q narrow; also: drag the triangles beside its point"));
 		edit->addWidget(freq_);
-		edit->addWidget(new QLabel(TR("Sound", "Gain"), eqBox));
 		edit->addWidget(gain_);
-		edit->addWidget(new QLabel("Q", eqBox));
 		edit->addWidget(q_);
-		edit->addWidget(new QLabel(TR("Sound", "Slope"), eqBox));
-		edit->addWidget(slope_);
 		edit->addStretch(1);
-		edit->addWidget(del);
+		auto *del = new QPushButton(TR("Sound", "Delete the band"), eqBox);
+		del->setToolTip(TR("Sound", "Delete the selected band"));
+		auto *delCol = new QVBoxLayout();
+		delCol->addStretch(1);
+		delCol->addWidget(del);
+		delCol->addStretch(1);
+		edit->addLayout(delCol);
+		auto *sep = new QFrame(eqBox);
+		sep->setFrameShape(QFrame::VLine);
+		sep->setStyleSheet("color: #3a3f47;");
+		edit->addWidget(sep);
+		out_ = new knobui::Knob(TR("Sound", "EQ output"), {-fx::kEqOutputDb, fx::kEqOutputDb, 0.0, 1, TR("Sound", " dB"), false, 0.0, false, false, true},
+					eqBox);
+		out_->SetToolTip(TR("Sound", "Output gain of the EQ, after its bands (±24 dB); also: the triangle on the graph's right edge"));
+		edit->addWidget(out_);
 		ev->addLayout(edit);
 		auto band = [this]() -> fx::Band * {
 			const int s = graph_->Selected();
 			return s >= 0 && s < p_.bands ? &p_.band[(size_t)s] : nullptr;
 		};
 		connect(bandOn_, &QCheckBox::toggled, this, [this, band](bool on) {
-			if (fx::Band *b = band()) {
+			if (fx::Band *b = band(); b && !syncing_) {
 				b->on = on;
 				Apply();
 			}
@@ -732,24 +926,30 @@ public:
 				Apply();
 			}
 		});
-		connect(freq_, &QDoubleSpinBox::valueChanged, this, [this, band](double v) {
-			if (fx::Band *b = band(); b && !syncing_) {
+		freq_->onChanged = [this, band](double v) {
+			if (fx::Band *b = band()) {
 				b->freq = v;
 				Apply();
 			}
-		});
-		connect(gain_, &QDoubleSpinBox::valueChanged, this, [this, band](double v) {
-			if (fx::Band *b = band(); b && !syncing_) {
+		};
+		gain_->onChanged = [this, band](double v) {
+			if (fx::Band *b = band()) {
 				b->gain = v;
 				Apply();
 			}
-		});
-		connect(q_, &QDoubleSpinBox::valueChanged, this, [this, band](double v) {
-			if (fx::Band *b = band(); b && !syncing_) {
+		};
+		q_->onChanged = [this, band](double v) {
+			if (fx::Band *b = band()) {
 				b->q = v;
 				Apply();
 			}
-		});
+		};
+		out_->onChanged = [this](double v) {
+			p_.eqOutput = v;
+			if (v != 0.0)
+				p_.eqOn = true;
+			Apply();
+		};
 		connect(slope_, &QComboBox::activated, this, [this, band](int i) {
 			if (fx::Band *b = band()) {
 				b->slope = slope_->itemData(i).toInt();
@@ -768,63 +968,43 @@ public:
 		});
 		v->addWidget(eqBox, 1);
 
-		/* dynamics: in the order of the chain around the EQ */
+		/* dynamics: in the order of the chain around the EQ; knobs, then the gain reduction meter */
 		auto *dyn = new QHBoxLayout();
 		{
-			gate_ = new QGroupBox(TR("Sound", "Noise gate (before the EQ)"), this);
-			gate_->setCheckable(true);
-			gate_->setToolTip(TR("Sound", "Closes the channel while the sound is below the threshold (room noise, hum between phrases)"));
-			auto *f = new QFormLayout(gate_);
-			f->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-			gThr_ = Row(f, TR("Sound", "Threshold"), -90, 0, 1, TR("Sound", " dBFS"), &fx::Params::gateThreshold);
-			gAtt_ = Row(f, TR("Sound", "Attack"), 0.05, 200, 2, TR("Sound", " ms"), &fx::Params::gateAttack);
-			gHold_ = Row(f, TR("Sound", "Hold"), 0, 2000, 0, TR("Sound", " ms"), &fx::Params::gateHold);
-			gRel_ = Row(f, TR("Sound", "Release"), 1, 5000, 0, TR("Sound", " ms"), &fx::Params::gateRelease);
-			gRange_ = Row(f, TR("Sound", "Range"), -90, 0, 1, TR("Sound", " dB"), &fx::Params::gateRange);
-			gGr_ = new GrMeter(gate_);
-			f->addRow(gGr_);
-			connect(gate_, &QGroupBox::toggled, this, [this](bool on) {
-				p_.gateOn = on;
-				Apply();
-			});
-			dyn->addWidget(gate_, 1);
+			auto *f = Group(dyn, TR("Sound", "Noise gate (before the EQ)"),
+					TR("Sound", "Closes the channel while the sound is below the threshold (room noise, hum between phrases)"), &gateOn_,
+					&fx::Params::gateOn);
+			KnobAt(f, 0, 0, TR("Sound", "Threshold"), {-90, 0, -50, 1, TR("Sound", " dBFS")}, &fx::Params::gateThreshold);
+			KnobAt(f, 0, 1, TR("Sound", "Attack"), {0.05, 200, 1, 2, TR("Sound", " ms"), true}, &fx::Params::gateAttack);
+			KnobAt(f, 0, 2, TR("Sound", "Hold"), {0, 2000, 80, 0, TR("Sound", " ms"), true, 10.0}, &fx::Params::gateHold);
+			KnobAt(f, 1, 0, TR("Sound", "Release"), {1, 5000, 150, 0, TR("Sound", " ms"), true}, &fx::Params::gateRelease);
+			KnobAt(f, 1, 1, TR("Sound", "Range"), {-90, 0, -60, 1, TR("Sound", " dB")}, &fx::Params::gateRange);
+			gGr_ = new GrMeter(f->parentWidget());
+			f->addWidget(gGr_, 2, 0, 1, 3);
 		}
 		{
-			comp_ = new QGroupBox(TR("Sound", "Compressor"), this);
-			comp_->setCheckable(true);
-			comp_->setToolTip(TR("Sound", "Evens out the level: above the threshold the sound grows by 1/ratio"));
-			auto *f = new QFormLayout(comp_);
-			f->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-			cThr_ = Row(f, TR("Sound", "Threshold"), -60, 0, 1, TR("Sound", " dBFS"), &fx::Params::compThreshold);
-			cRatio_ = Row(f, TR("Sound", "Ratio"), 1, 50, 1, QString(":1"), &fx::Params::compRatio);
-			cAtt_ = Row(f, TR("Sound", "Attack"), 0.05, 500, 2, TR("Sound", " ms"), &fx::Params::compAttack);
-			cRel_ = Row(f, TR("Sound", "Release"), 5, 5000, 0, TR("Sound", " ms"), &fx::Params::compRelease);
-			cKnee_ = Row(f, TR("Sound", "Knee"), 0, 24, 1, TR("Sound", " dB"), &fx::Params::compKnee);
-			cMake_ = Row(f, TR("Sound", "Makeup"), -12, 24, 1, TR("Sound", " dB"), &fx::Params::compMakeup);
-			cGr_ = new GrMeter(comp_);
-			f->addRow(cGr_);
-			connect(comp_, &QGroupBox::toggled, this, [this](bool on) {
-				p_.compOn = on;
-				Apply();
-			});
-			dyn->addWidget(comp_, 1);
+			auto *f = Group(dyn, TR("Sound", "Compressor"), TR("Sound", "Evens out the level: above the threshold the sound grows by 1/ratio"),
+					&compOn_, &fx::Params::compOn);
+			KnobAt(f, 0, 0, TR("Sound", "Threshold"), {-60, 0, -18, 1, TR("Sound", " dBFS")}, &fx::Params::compThreshold);
+			KnobAt(f, 0, 1, TR("Sound", "Ratio"), {1, 50, 3, 1, QString(":1"), true}, &fx::Params::compRatio);
+			KnobAt(f, 0, 2, TR("Sound", "Knee"), {0, 24, 6, 1, TR("Sound", " dB")}, &fx::Params::compKnee);
+			KnobAt(f, 1, 0, TR("Sound", "Attack"), {0.05, 500, 10, 2, TR("Sound", " ms"), true}, &fx::Params::compAttack);
+			KnobAt(f, 1, 1, TR("Sound", "Release"), {5, 5000, 120, 0, TR("Sound", " ms"), true}, &fx::Params::compRelease);
+			KnobAt(f, 1, 2, TR("Sound", "Makeup"), {-12, fx::kGainMaxDb, 0, 1, TR("Sound", " dB"), false, 0.0, false, false, true},
+			       &fx::Params::compMakeup);
+			cGr_ = new GrMeter(f->parentWidget());
+			f->addWidget(cGr_, 2, 0, 1, 3);
 		}
 		{
-			lim_ = new QGroupBox(TR("Sound", "Limiter (last)"), this);
-			lim_->setCheckable(true);
-			lim_->setToolTip(TR("Sound", "Brickwall with look-ahead: the sound never goes above the ceiling, whatever the gain"));
-			auto *f = new QFormLayout(lim_);
-			f->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-			lCeil_ = Row(f, TR("Sound", "Ceiling"), -30, 0, 1, TR("Sound", " dBFS"), &fx::Params::limCeiling);
-			lRel_ = Row(f, TR("Sound", "Release"), 1, 2000, 0, TR("Sound", " ms"), &fx::Params::limRelease);
-			lLook_ = Row(f, TR("Sound", "Look-ahead"), 1, 5, 1, TR("Sound", " ms"), &fx::Params::limLookahead);
-			lGr_ = new GrMeter(lim_);
-			f->addRow(lGr_);
-			connect(lim_, &QGroupBox::toggled, this, [this](bool on) {
-				p_.limOn = on;
-				Apply();
-			});
-			dyn->addWidget(lim_, 1);
+			auto *f = Group(dyn, TR("Sound", "Limiter (last)"),
+					TR("Sound", "Brickwall with look-ahead: the sound never goes above the ceiling, whatever the gain"), &limOn_,
+					&fx::Params::limOn);
+			KnobAt(f, 0, 0, TR("Sound", "Ceiling"), {-30, 0, -1, 1, TR("Sound", " dBFS")}, &fx::Params::limCeiling);
+			KnobAt(f, 0, 1, TR("Sound", "Release"), {1, 2000, 60, 0, TR("Sound", " ms"), true}, &fx::Params::limRelease);
+			KnobAt(f, 0, 2, TR("Sound", "Look-ahead"), {1, 5, 2, 1, TR("Sound", " ms")}, &fx::Params::limLookahead);
+			f->setRowStretch(1, 1);
+			lGr_ = new GrMeter(f->parentWidget());
+			f->addWidget(lGr_, 2, 0, 1, 3);
 		}
 		v->addLayout(dyn);
 		auto *order = new QLabel(TR("Sound", "Order: gain → noise gate → EQ → compressor → limiter → fader"), this);
@@ -860,29 +1040,42 @@ public:
 	}
 
 private:
-	QDoubleSpinBox *Spin(QWidget *parent, double lo, double hi, int dec, double step, const QString &suffix)
+	/* a box of one effect: its on / off check box as the title row, then a grid of knobs */
+	QGridLayout *Group(QHBoxLayout *row, const QString &title, const QString &tip, QCheckBox **on, bool fx::Params::*field)
 	{
-		auto *s = new QDoubleSpinBox(parent);
-		s->setRange(lo, hi);
-		s->setDecimals(dec);
-		s->setSingleStep(step);
-		s->setSuffix(suffix);
-		s->setKeyboardTracking(false);
-		return s;
-	}
-	QDoubleSpinBox *Row(QFormLayout *f, const QString &label, double lo, double hi, int dec, const QString &suffix,
-			    double fx::Params::*field)
-	{
-		auto *s = Spin(f->parentWidget(), lo, hi, dec, dec >= 2 ? 0.1 : dec == 1 ? 0.5 : 10.0, suffix);
-		connect(s, &QDoubleSpinBox::valueChanged, this, [this, field](double v) {
+		auto *box = new QGroupBox(this);
+		box->setToolTip(tip);
+		auto *v = new QVBoxLayout(box);
+		auto *c = new QCheckBox(title, box);
+		QFont f = c->font();
+		f.setBold(true);
+		c->setFont(f);
+		c->setToolTip(tip);
+		connect(c, &QCheckBox::toggled, this, [this, field](bool b) {
 			if (syncing_)
 				return;
-			p_.*field = v;
+			p_.*field = b;
 			Apply();
 		});
-		f->addRow(label, s);
-		fields_.push_back({s, field});
-		return s;
+		*on = c;
+		v->addWidget(c);
+		auto *g = new QGridLayout();
+		g->setHorizontalSpacing(6);
+		g->setVerticalSpacing(4);
+		v->addLayout(g, 1);
+		row->addWidget(box, 1);
+		return g;
+	}
+	knobui::Knob *KnobAt(QGridLayout *g, int row, int col, const QString &title, const knobui::Spec &spec, double fx::Params::*field)
+	{
+		auto *k = new knobui::Knob(title, spec, g->parentWidget());
+		k->onChanged = [this, field](double v) {
+			p_.*field = v;
+			Apply();
+		};
+		g->addWidget(k, row, col, Qt::AlignHCenter | Qt::AlignBottom);
+		knobs_.push_back({k, field});
+		return k;
 	}
 	void ShowBand()
 	{
@@ -903,9 +1096,9 @@ private:
 			const fx::Band &b = p_.band[(size_t)s];
 			bandOn_->setChecked(b.on);
 			type_->setCurrentIndex((int)b.type);
-			freq_->setValue(b.freq);
-			gain_->setValue(b.gain);
-			q_->setValue(b.q);
+			freq_->SetValue(b.freq);
+			gain_->SetValue(b.gain);
+			q_->SetValue(b.q);
 			slope_->setCurrentIndex(b.slope >= 48 ? 2 : b.slope >= 24 ? 1 : 0);
 			gain_->setEnabled(HasGain(b.type));
 			slope_->setEnabled(IsCut(b.type));
@@ -916,18 +1109,15 @@ private:
 	void Sync()
 	{
 		syncing_ = true;
-		const QSignalBlocker b1(eqOn_), b2(bypass_), b3(gate_), b4(comp_), b5(lim_);
+		const QSignalBlocker b1(eqOn_), b2(bypass_), b3(gateOn_), b4(compOn_), b5(limOn_);
 		eqOn_->setChecked(p_.eqOn);
 		bypass_->setChecked(p_.bypass);
-		gate_->setChecked(p_.gateOn);
-		comp_->setChecked(p_.compOn);
-		lim_->setChecked(p_.limOn);
-		for (auto &[s, field] : fields_)
-			if (!s->hasFocus())
-				s->setValue(p_.*field);
-		/* a checkable group box disables its fields while off: keep them editable */
-		for (auto &[s, field] : fields_)
-			s->setEnabled(true);
+		gateOn_->setChecked(p_.gateOn);
+		compOn_->setChecked(p_.compOn);
+		limOn_->setChecked(p_.limOn);
+		for (auto &[k, field] : knobs_)
+			k->SetValue(p_.*field);
+		out_->SetValue(p_.eqOutput);
 		ShowBand();
 		syncing_ = false;
 	}
@@ -948,15 +1138,13 @@ private:
 	fx::Params p_;
 	bool syncing_ = false;
 	EqGraph *graph_ = nullptr;
-	QCheckBox *eqOn_ = nullptr, *bandOn_ = nullptr;
+	QCheckBox *eqOn_ = nullptr, *bandOn_ = nullptr, *gateOn_ = nullptr, *compOn_ = nullptr, *limOn_ = nullptr;
 	QComboBox *preset_ = nullptr, *type_ = nullptr, *slope_ = nullptr;
 	QPushButton *bypass_ = nullptr;
 	std::array<QPushButton *, fx::kMaxBands> bandBtns_{};
-	QDoubleSpinBox *freq_ = nullptr, *gain_ = nullptr, *q_ = nullptr;
-	QGroupBox *gate_ = nullptr, *comp_ = nullptr, *lim_ = nullptr;
-	QDoubleSpinBox *gThr_, *gAtt_, *gHold_, *gRel_, *gRange_, *cThr_, *cRatio_, *cAtt_, *cRel_, *cKnee_, *cMake_, *lCeil_, *lRel_, *lLook_;
+	knobui::Knob *freq_ = nullptr, *gain_ = nullptr, *q_ = nullptr, *out_ = nullptr;
 	GrMeter *gGr_ = nullptr, *cGr_ = nullptr, *lGr_ = nullptr;
-	std::vector<std::pair<QDoubleSpinBox *, double fx::Params::*>> fields_;
+	std::vector<std::pair<knobui::Knob *, double fx::Params::*>> knobs_;
 	QTimer *timer_ = nullptr;
 };
 
@@ -974,18 +1162,14 @@ public:
 		auto *f = new QFormLayout();
 		f->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 
-		auto *gain = new QDoubleSpinBox(this);
-		gain->setRange(-90.0, 24.0);
-		gain->setDecimals(1);
-		gain->setSingleStep(0.5);
-		gain->setSuffix(TR("Sound", " dB"));
-		gain->setSpecialValueText(QString::fromUtf8("−∞"));
-		gain->setValue(sound::DbFromLin(a.Trim(src_)));
-		gain->setToolTip(TR("Sound", "Gain (trim) before the fader: brings a quiet or loud source to a normal level; −∞…+24 dB."));
-		connect(gain, &QDoubleSpinBox::valueChanged, this, [this](double db) {
-			sw_->Audio().SetTrim(src_, sound::LinFromDb(db));
+		auto *gain = new knobui::Knob(QString(), GainSpec(), this, knobui::Look::Slider);
+		gain->setObjectName("trimSlider");
+		gain->SetValue(sound::DbFromLin(a.Trim(src_)));
+		gain->SetToolTip(TR("Sound", "Gain (trim) before the fader: brings a quiet or loud source to a normal level; −∞…+40 dB."));
+		gain->onChanged = [this](double db) {
+			sw_->Audio().SetTrim(src_, GainLin(db));
 			Changed();
-		});
+		};
 		f->addRow(TR("Sound", "Gain (trim)"), gain);
 
 		auto *bal = new QSlider(Qt::Horizontal, this);
@@ -1011,35 +1195,28 @@ public:
 		balRow->addWidget(center);
 		f->addRow(TR("Sound", "Balance"), balRow);
 
-		auto *delay = new QSpinBox(this);
-		delay->setRange(0, 2000);
-		delay->setSuffix(TR("Sound", " ms"));
-		delay->setValue((int)(obs_source_get_sync_offset(src_) / 1000000));
-		delay->setToolTip(TR("Sound", "Delay of the sound, for lip-sync with a picture that comes late (camera, NDI)."));
-		connect(delay, &QSpinBox::valueChanged, this, [this](int ms) {
-			obs_source_set_sync_offset(src_, (int64_t)ms * 1000000);
+		auto *delay = new knobui::Knob(QString(), {0.0, 2000.0, 0.0, 0, TR("Sound", " ms")}, this, knobui::Look::Slider);
+		delay->SetValue((double)(obs_source_get_sync_offset(src_) / 1000000));
+		delay->SetToolTip(TR("Sound", "Delay of the sound, for lip-sync with a picture that comes late (camera, NDI)."));
+		delay->onChanged = [this](double ms) {
+			obs_source_set_sync_offset(src_, (int64_t)std::llround(ms) * 1000000);
 			Changed();
-		});
+		};
 		f->addRow(TR("Sound", "Delay"), delay);
 		top->addLayout(f, 1);
 
 		auto *sends = new QGroupBox(TR("Sound", "Send level to the buses (0 dB — as the fader)"), this);
 		auto *g = new QGridLayout(sends);
 		for (int b = 0; b < busCount; b++) {
-			auto *l = new QLabel(audioui::BusLetter(b), sends);
-			auto *s = new QDoubleSpinBox(sends);
-			s->setRange(-90.0, 10.0);
-			s->setDecimals(1);
-			s->setSuffix(TR("Sound", " dB"));
-			s->setSpecialValueText(QString::fromUtf8("−∞"));
-			s->setValue(sound::DbFromLin(a.SendLevel(src_, b)));
-			s->setToolTip(TR("Sound", "How much of this input goes to bus %1 (the bus button must be on)").arg(audioui::BusLetter(b)));
-			connect(s, &QDoubleSpinBox::valueChanged, this, [this, b](double db) {
-				sw_->Audio().SetSendLevel(src_, b, sound::LinFromDb(db));
+			auto *s = new knobui::Knob(audioui::BusLetter(b), GainSpec(), sends);
+			s->setObjectName("sendKnob");
+			s->SetValue(sound::DbFromLin(a.SendLevel(src_, b)));
+			s->SetToolTip(TR("Sound", "How much of this input goes to bus %1 (the bus button must be on)").arg(audioui::BusLetter(b)));
+			s->onChanged = [this, b](double db) {
+				sw_->Audio().SetSendLevel(src_, b, GainLin(db));
 				Changed();
-			});
-			g->addWidget(l, b / 4, (b % 4) * 2);
-			g->addWidget(s, b / 4, (b % 4) * 2 + 1);
+			};
+			g->addWidget(s, b / 4, b % 4, Qt::AlignHCenter);
 		}
 		top->addWidget(sends, 1);
 		v->addLayout(top);
@@ -1074,18 +1251,14 @@ public:
 		setWindowTitle(bus == 0 ? TR("Sound", "Processing — Master") : TR("Sound", "Processing — bus %1").arg(audioui::BusLetter(bus)));
 		auto *v = new QVBoxLayout(this);
 		auto *f = new QFormLayout();
-		auto *gain = new QDoubleSpinBox(this);
-		gain->setRange(-90.0, 24.0);
-		gain->setDecimals(1);
-		gain->setSingleStep(0.5);
-		gain->setSuffix(TR("Sound", " dB"));
-		gain->setSpecialValueText(QString::fromUtf8("−∞"));
-		gain->setValue(sound::DbFromLin(a.BusFx(bus)->Trim()));
-		gain->setToolTip(TR("Sound", "Gain of the bus sum before its processing and its fader"));
-		connect(gain, &QDoubleSpinBox::valueChanged, this, [this](double db) {
-			a_.BusFx(bus_)->SetTrim(sound::LinFromDb(db));
+		auto *gain = new knobui::Knob(QString(), GainSpec(), this, knobui::Look::Slider);
+		gain->setObjectName("busGainSlider");
+		gain->SetValue(sound::DbFromLin(a.BusFx(bus)->Trim()));
+		gain->SetToolTip(TR("Sound", "Gain of the bus sum before its processing and its fader; −∞…+40 dB"));
+		gain->onChanged = [this](double db) {
+			a_.BusFx(bus_)->SetTrim(GainLin(db));
 			sound::SaveBusFx(a_);
-		});
+		};
 		f->addRow(TR("Sound", "Gain"), gain);
 		v->addLayout(f);
 		auto *note = new QLabel(TR("Sound", "Works on everything the bus feeds: stream and recording, devices, calls (a call's return without the guest is processed the same way)."), this);
@@ -1107,9 +1280,12 @@ private:
 	FxPanel *panel_ = nullptr;
 };
 
-/* demo screenshots: the host microphone with a voice EQ, gate, compressor and limiter, its dialog with
- * the live spectrum; then the Master's processing (a limiter for the stream) */
-inline void DemoShots(myobs::Switcher *sw, const QString &dir, QWidget *parent)
+/* demo screenshots: the host microphone with a voice EQ (an output gain of +2 dB), gate, compressor and
+ * limiter, its dialog with the live spectrum; then the Master's processing (a limiter for the stream).
+ * `prefix` goes before the file names (dpi150_ ...); `inspect` sees each dialog before its screenshot (the
+ * checks that nothing is cut); `done` runs after the last one. */
+inline void DemoShots(myobs::Switcher *sw, const QString &dir, QWidget *parent, const QString &prefix = QString(),
+		      std::function<void(QDialog *, const QString &)> inspect = {}, std::function<void()> done = {}, int waitMs = 3000)
 {
 	obs_source_t *mic = nullptr;
 	QString micName;
@@ -1122,13 +1298,17 @@ inline void DemoShots(myobs::Switcher *sw, const QString &dir, QWidget *parent)
 		mic = sw->InputSource(0);
 		micName = QString::fromStdString(sw->InputName(0));
 	}
-	if (!mic)
+	if (!mic) {
+		if (done)
+			done();
 		return;
+	}
 	auto chain = fx::InputChain(mic);
 	fx::Params p = chain->Get();
 	fx::EqPreset("voice", p);
 	p.band[1].gain = -4.0;
 	p.band[(size_t)p.bands++] = fx::Band{true, fx::BandType::Notch, 6300.0, 0.0, 6.0, 12};
+	p.eqOutput = 2.0;
 	p.gateOn = true;
 	p.gateThreshold = -55.0;
 	p.compOn = true;
@@ -1142,9 +1322,11 @@ inline void DemoShots(myobs::Switcher *sw, const QString &dir, QWidget *parent)
 	d->setAttribute(Qt::WA_DeleteOnClose);
 	d->show();
 	d->Panel()->Graph()->Select(2);
-	QTimer::singleShot(3000, d, [d, dir, sw, parent]() {
-		d->grab().save(dir + "/36_audio_fx.png");
-		blog(LOG_INFO, "demo screenshot 36_audio_fx.png");
+	QTimer::singleShot(waitMs, d, [d, dir, sw, parent, prefix, inspect, done, waitMs]() {
+		if (inspect)
+			inspect(d, "audio_fx");
+		d->grab().save(dir + "/" + prefix + "36_audio_fx.png");
+		blog(LOG_INFO, "demo screenshot %s36_audio_fx.png", prefix.toUtf8().constData());
 		d->close();
 		auto master = sw->Audio().BusFx(0);
 		fx::Params m = master->Get();
@@ -1158,10 +1340,15 @@ inline void DemoShots(myobs::Switcher *sw, const QString &dir, QWidget *parent)
 		auto *b = new BusFxDialog(sw->Audio(), 0, parent);
 		b->setAttribute(Qt::WA_DeleteOnClose);
 		b->show();
-		QTimer::singleShot(2500, b, [b, dir]() {
-			b->grab().save(dir + "/37_bus_fx.png");
-			blog(LOG_INFO, "demo screenshot 37_bus_fx.png");
+		b->Panel()->Graph()->Select(0); /* a low cut: its slope triangles */
+		QTimer::singleShot(waitMs * 5 / 6, b, [b, dir, prefix, inspect, done]() {
+			if (inspect)
+				inspect(b, "bus_fx");
+			b->grab().save(dir + "/" + prefix + "37_bus_fx.png");
+			blog(LOG_INFO, "demo screenshot %s37_bus_fx.png", prefix.toUtf8().constData());
 			b->close();
+			if (done)
+				done();
 		});
 	});
 }

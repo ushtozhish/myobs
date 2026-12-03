@@ -629,7 +629,7 @@ inline void RegisterCommands(const Context &c)
 		const double db = myobs::ArgNumber(a, 1, std::nan(""));
 		if (!src || std::isnan(db))
 			return false;
-		sw->Audio().SetTrim(src, sound::LinFromDb(std::min(db, 24.0)));
+		sw->Audio().SetTrim(src, sound::LinFromDb(std::min(db, myobs::fx::kGainMaxDb)));
 		inputs->ScheduleSave();
 		return true;
 	});
@@ -648,7 +648,7 @@ inline void RegisterCommands(const Context &c)
 		const double db = myobs::ArgNumber(a, 2, std::nan(""));
 		if (!src || b < 0 || std::isnan(db))
 			return false;
-		sw->Audio().SetSendLevel(src, b, sound::LinFromDb(std::min(db, 10.0)));
+		sw->Audio().SetSendLevel(src, b, sound::LinFromDb(std::min(db, myobs::fx::kGainMaxDb)));
 		inputs->ScheduleSave();
 		return true;
 	});
@@ -669,6 +669,15 @@ inline void RegisterCommands(const Context &c)
 		if (!sound::SetEffect(src, *e, Flag(a, 2, sound::EffectOn(src, *e))))
 			return false;
 		inputs->ScheduleSave();
+		return true;
+	});
+	bus.Register("bus/gain", [sw](const CommandArgs &a) {
+		const int b = FindBus(a, 0);
+		const double db = myobs::ArgNumber(a, 1, std::nan(""));
+		if (b < 0 || std::isnan(db))
+			return false;
+		sw->Audio().BusFx(b)->SetTrim(sound::LinFromDb(std::min(db, myobs::fx::kGainMaxDb)));
+		sound::SaveBusFx(sw->Audio());
 		return true;
 	});
 	bus.Register("bus/fx", [sw](const CommandArgs &a) {

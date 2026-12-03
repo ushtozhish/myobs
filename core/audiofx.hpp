@@ -32,6 +32,12 @@ namespace myobs::fx {
 
 constexpr int kMaxBands = 8;
 constexpr int kMaxChannels = 8;
+// Every gain of the sound (an input's trim, the bus / Master gain, the compressor's makeup, a send to a
+// bus): up to +40 dB; the bottom of a gain control is −∞ (its value at kGainMinDb or below = silence).
+constexpr double kGainMaxDb = 40.0;
+constexpr double kGainMaxLin = 100.0; // +40 dB
+constexpr double kGainMinDb = -60.0;
+constexpr double kEqOutputDb = 24.0; // the EQ's output gain: ±24 dB
 
 enum class BandType : int { Bell = 0, LowShelf, HighShelf, LowCut, HighCut, Notch };
 const char *BandTypeKey(BandType t); // "bell", "lowshelf", ... (saved, commands)
@@ -47,7 +53,7 @@ struct Band {
 };
 
 struct Params {
-	double trim = 1.0; // linear gain before everything (input gain / bus gain), 0..16
+	double trim = 1.0; // linear gain before everything (input gain / bus gain), 0..100 (+40 dB)
 	bool bypass = false; // all effects off at once (the gain stays)
 
 	bool gateOn = false;
@@ -60,6 +66,7 @@ struct Params {
 	bool eqOn = false;
 	int bands = 0; // bands in use (0..8)
 	std::array<Band, kMaxBands> band{};
+	double eqOutput = 0.0; // dB, the EQ's output gain after its bands (±24, only while the EQ is on)
 
 	bool compOn = false;
 	double compThreshold = -18.0; // dBFS
@@ -67,14 +74,14 @@ struct Params {
 	double compAttack = 10.0;     // ms
 	double compRelease = 120.0;   // ms
 	double compKnee = 6.0;        // dB
-	double compMakeup = 0.0;      // dB
+	double compMakeup = 0.0;      // dB (-12..+40)
 
 	bool limOn = false;
 	double limCeiling = -1.0;  // dBFS
 	double limRelease = 60.0;  // ms
 	double limLookahead = 2.0; // ms (1..5)
 
-	bool AnyEffect() const { return !bypass && (gateOn || (eqOn && bands > 0) || compOn || limOn); }
+	bool AnyEffect() const { return !bypass && (gateOn || (eqOn && (bands > 0 || eqOutput != 0.0)) || compOn || limOn); }
 	void Clamp();
 };
 
@@ -89,7 +96,7 @@ struct Biquad {
 int DesignBand(const Band &b, double sampleRate, Biquad out[4]);
 double BiquadDb(const Biquad &q, double freq, double sampleRate); // |H| in dB at freq
 double BandDb(const Band &b, double freq, double sampleRate);
-double EqDb(const Params &p, double freq, double sampleRate); // all bands in use (0 if the EQ is off)
+double EqDb(const Params &p, double freq, double sampleRate); // all bands in use + the output gain (0 if the EQ is off)
 // Compressor gain computer: gain change in dB (<= 0) for an input level in dBFS (no makeup)
 double CompressorGainDb(double levelDb, double threshold, double ratio, double knee);
 

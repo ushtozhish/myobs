@@ -319,7 +319,9 @@ public:
 		QTimer::singleShot(300, this, [this]() { inputs_->Streams()->DemoStart(); }); /* streams: live, reconnecting, off */
 		QTimer::singleShot(2000, this, [this]() { switcher_->SetPreview(1); });
 		QTimer::singleShot(3000, this, [shot]() { shot("1_work.png"); });
-		QTimer::singleShot(3400, this, [this, dir]() { audiodlg::DemoShots(switcher_.get(), dir, this); }); /* «Аудио настройки», «Обработка» */
+		QTimer::singleShot(3400, this, [this, dir]() { /* «Аудио настройки», «Обработка» */
+			audiodlg::DemoShots(switcher_.get(), dir, this, QString(), [](QDialog *d, const QString &name) { DemoFxCheck(d, name, "dpi100"); });
+		});
 		QTimer::singleShot(3200, this, [this]() { switcher_->Fade(2000); });
 		QTimer::singleShot(4200, this, [shot]() { shot("2_fade.png"); });
 		QTimer::singleShot(6000, this, [this]() {
@@ -1749,6 +1751,24 @@ public:
 		check(!inputs_->RecordingSaving(), "no recording file left unfinished");
 	}
 
+	/* the sound processing windows: every setting in sight, no text cut, every knob with its number */
+	static void DemoFxCheck(QDialog *d, const QString &name, const QString &tag)
+	{
+		auto check = [](bool ok, const QString &what) {
+			blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: %s", ok ? "OK" : "FAIL", what.toUtf8().constData());
+		};
+		const QStringList bad = dialogfit::Problems(d), cut = demoui::CutTexts(d);
+		check(bad.isEmpty(), QString("window «%1» at %2 opens with every setting in sight%3").arg(name, tag, bad.isEmpty() ? QString() : ": " + bad.mid(0, 6).join("; ")));
+		check(cut.isEmpty(), QString("window «%1» at %2: no text cut%3").arg(name, tag, cut.isEmpty() ? QString() : ": " + cut.mid(0, 6).join("; ")));
+		QStringList narrow;
+		for (QLineEdit *e : d->findChildren<QLineEdit *>("knobValue"))
+			if (e->isVisibleTo(d) && e->fontMetrics().horizontalAdvance(e->text()) > e->contentsRect().width() - 4)
+				narrow << e->text();
+		check(narrow.isEmpty(), QString("window «%1» at %2: every knob's number fits its field%3").arg(name, tag, narrow.isEmpty() ? QString() : ": " + narrow.join(", ")));
+		const int knobs = (int)d->findChildren<QLineEdit *>("knobValue").size();
+		check(knobs >= 14, QString("window «%1» at %2: settings as knobs / sliders (%3)").arg(name, tag).arg(knobs));
+	}
+
 	/* --demo-screenshots <folder> --demo-dpi: the interface at the scale of this start (CI sets
 	 * QT_SCALE_FACTOR 1.25 / 1.5): a screenshot as Qt draws it and one as Windows really shows it
 	 * (monitors' DirectX content included), the monitors' native windows against their frames, and
@@ -1802,8 +1822,14 @@ public:
 			const QImage after = demoui::RealShot(this);
 			if (!after.isNull())
 				after.save(dir + "/" + tag + "_real_after_clicks.png");
-			blog(LOG_INFO, "demo screenshot %s done", tag.toUtf8().constData());
-			QTimer::singleShot(300, this, []() { QApplication::quit(); });
+			/* «Аудио настройки» and «Обработка» at this scale (knobs, the EQ's handles): <tag>_36_audio_fx.png ... */
+			audiodlg::DemoShots(
+				switcher_.get(), dir, this, tag + "_", [tag](QDialog *d, const QString &name) { DemoFxCheck(d, name, tag); },
+				[this, tag]() {
+					blog(LOG_INFO, "demo screenshot %s done", tag.toUtf8().constData());
+					QTimer::singleShot(300, this, []() { QApplication::quit(); });
+				},
+				1500);
 		});
 		QTimer::singleShot(60000, this, []() { QApplication::quit(); });
 	}

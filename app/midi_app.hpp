@@ -983,6 +983,10 @@ private:
 				obs_source_t *s = input(0);
 				return s ? std::optional<double>(dB(sw->Audio().Trim(s))) : std::nullopt;
 			}
+			if (name == "bus/gain") {
+				const int b = control::FindBus(a, 0);
+				return b >= 0 ? std::optional<double>(dB((float)sw->Audio().BusFx(b)->Trim())) : std::nullopt;
+			}
 			if (name == "balance") {
 				obs_source_t *s = input(0);
 				return s ? std::optional<double>(sw->Audio().Balance(s) * 100.0) : std::nullopt;
