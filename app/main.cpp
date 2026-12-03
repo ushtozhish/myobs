@@ -2065,6 +2065,7 @@ public:
 
 	/* a fader dragged 40 px by Qt's routing of the window (os = false) or by the mouse of Windows (os = true):
 	 * true = it moved; *skipped = the mouse cannot reach it here (off screen, another window over it) */
+	static inline QString dragNote_; /* what the last Qt drag reached (into a failed check) */
 	static bool DragFader(QWidget *top, audioui::FaderWidget *f, bool os, bool *skipped = nullptr)
 	{
 		if (skipped)
@@ -2082,10 +2083,31 @@ public:
 				QMouseEvent ev(t, local, local, global, b, bs, Qt::NoModifier);
 				QApplication::sendEvent(win, &ev);
 			};
+			struct Spy : QObject { /* which widgets the events reached (a miss says where they went) */
+				QString got;
+				bool eventFilter(QObject *o, QEvent *e) override
+				{
+					const auto t = e->type();
+					if ((t == QEvent::MouseButtonPress || t == QEvent::MouseMove || t == QEvent::MouseButtonRelease) && o->isWidgetType() &&
+					    got.size() < 400)
+						got += QString("%1:%2«%3» ").arg(t == QEvent::MouseButtonPress ? "press" : t == QEvent::MouseMove ? "move" : "release",
+										 o->metaObject()->className(), o->objectName());
+					return false;
+				}
+			} spy;
+			qApp->installEventFilter(&spy);
 			send(QEvent::MouseButtonPress, c, Qt::LeftButton, Qt::LeftButton);
 			send(QEvent::MouseMove, c + QPoint(0, dy / 2), Qt::NoButton, Qt::LeftButton);
 			send(QEvent::MouseMove, c2, Qt::NoButton, Qt::LeftButton);
 			send(QEvent::MouseButtonRelease, c2, Qt::LeftButton, Qt::NoButton);
+			qApp->removeEventFilter(&spy);
+			const QPoint at = f->mapTo(top, c);
+			QWidget *under = top->childAt(at);
+			dragNote_ = QString("fader %1x%2 at %3,%4 of %5x%6, %7 dB -> %8 dB, under the centre %9 «%10»; events: %11")
+					    .arg(f->width()).arg(f->height()).arg(at.x()).arg(at.y()).arg(top->width()).arg(top->height())
+					    .arg(before, 0, 'f', 1).arg(f->Db(), 0, 'f', 1)
+					    .arg(under ? under->metaObject()->className() : "nothing", under ? under->objectName() : QString())
+					    .arg(spy.got);
 		} else {
 #ifdef _WIN32
 			const POINT p = demoui::ScreenPoint(top, f->mapTo(top, c)), p2 = demoui::ScreenPoint(top, f->mapTo(top, c2));
@@ -2148,7 +2170,8 @@ public:
 		};
 		auto faders = [&](QWidget *top, const QString &mode) {
 			audioui::FaderWidget *f = fader();
-			check(f && DragFader(top, f, false), QString("mixer %1: a fader moves (Qt)").arg(mode));
+			const bool movedQt = f && DragFader(top, f, false);
+			check(movedQt, QString("mixer %1: a fader moves (Qt)%2").arg(mode, movedQt ? QString() : f ? " - " + dragNote_ : QString(" - no fader in sight")));
 			if (!f)
 				return;
 #ifdef _WIN32
@@ -2185,8 +2208,8 @@ public:
 		      "mixer unpinned: a window of its own with a title bar, over the MyOBS window");
 		const QRect a = (screen() ? screen() : QGuiApplication::primaryScreen())->availableGeometry();
 		const QSize least = mixer_->minimumSizeHint().expandedTo(mixer_->minimumSize());
-		const QRect want(a.left() + 60, a.top() + 70, std::max(least.width(), std::min(640, a.width() - 120)),
-				 std::max(least.height(), std::min(720, a.height() - 140)));
+		const QRect want(a.left() + 60, a.top() + 40, std::max(least.width(), std::min(640, a.width() - 120)),
+				 std::max(least.height(), std::min(720, a.height() - 80))); /* on the screen as far as it fits */
 		mixer_->setGeometry(want);
 		settle();
 		const QRect moved = mixer_->geometry();
@@ -2216,8 +2239,11 @@ public:
 		mixer_->SetPinned(false);
 		settle();
 		const QRect again = mixer_->geometry();
+		/* the same place and size (a size under what the panel needs now grows to that: its own minimum) */
+		const QSize need = mixer_->minimumSizeHint().expandedTo(mixer_->minimumSize());
 		check(mixer_->isWindow() && std::abs(again.x() - placed.x()) <= 2 && std::abs(again.y() - placed.y()) <= 2 &&
-			      std::abs(again.width() - placed.width()) <= 2 && std::abs(again.height() - placed.height()) <= 2,
+			      std::abs(again.width() - std::max(placed.width(), need.width())) <= 2 &&
+			      std::abs(again.height() - std::max(placed.height(), need.height())) <= 2,
 		      QString("mixer unpinned again: at its place %1,%2 %3x%4 (is %5,%6 %7x%8)")
 			      .arg(placed.x()).arg(placed.y()).arg(placed.width()).arg(placed.height())
 			      .arg(again.x()).arg(again.y()).arg(again.width()).arg(again.height()));
