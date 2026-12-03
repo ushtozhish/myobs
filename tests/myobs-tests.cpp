@@ -2829,6 +2829,7 @@ void TestFxDsp()
 			p.limOn = true;
 			p.limCeiling = -1.0;
 			c.Set(p);
+			c.SetTrim(p.trim);
 			double pk = 0.0;
 			run(c, 0.5, f, 1.0, &pk, nullptr, nullptr);
 			std::printf("  fx limiter %5.0f Hz, +20 dB: peak %.3f dBFS\n", f, 20.0 * std::log10(pk));
@@ -2867,6 +2868,7 @@ void TestFxDsp()
 			p.limLookahead = 1.0 + u(rng) * 4.0;
 			p.bypass = u(rng) < 0.1;
 			c.Set(p);
+			c.SetTrim(p.trim);
 			run(c, 0.3, 0.0, 0.05 + u(rng) * 0.1, nullptr, &step, &last);
 			worst = std::max(worst, step);
 		}
@@ -3015,6 +3017,7 @@ void TestSoundFx()
 			q.limOn = u(rng) < 0.5;
 			q.limCeiling = -3.0;
 			chain->Set(q);
+			a.SetTrim(mic, (float)q.trim);
 			std::this_thread::sleep_for(std::chrono::milliseconds(60));
 		}
 		std::this_thread::sleep_for(std::chrono::milliseconds(300));

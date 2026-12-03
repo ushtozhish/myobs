@@ -271,6 +271,7 @@ inline void RestoreBusFx(myobs::AudioBus &a)
 			p.trim = LinFromDb(o["gainDb"].toDouble(0.0));
 		}
 		a.BusFx(b)->Set(p);
+		a.BusFx(b)->SetTrim(p.trim);
 	}
 }
 
@@ -308,8 +309,7 @@ inline void InputFromJson(myobs::AudioBus &a, obs_source_t *src, const QJsonObje
 			FxFromJson(o["fx"].toObject(), p);
 		else
 			FxFromLegacy(o["effects"].toObject(), p);
-		p.trim = c->Trim(); /* set just above */
-		c->Set(p);
+		c->Set(p); /* the gain was set just above */
 	}
 }
 

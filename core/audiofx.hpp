@@ -107,7 +107,7 @@ public:
 	Chain(const Chain &) = delete;
 	Chain &operator=(const Chain &) = delete;
 	Params Get() const;
-	void Set(const Params &p);
+	void Set(const Params &p); // everything but the gain (`trim` is ignored: SetTrim)
 	void SetTrim(double lin);
 	double Trim() const;
 	bool Active() const; // any effect on (the «FX» badge)

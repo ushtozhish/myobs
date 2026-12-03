@@ -633,6 +633,7 @@ void Chain::Set(const Params &p)
 	Params c = p;
 	c.Clamp();
 	std::lock_guard<std::mutex> lock(shared_->m);
+	c.trim = shared_->p.trim; /* the gain has its own setter (the input's trim, the bus gain) */
 	shared_->p = c;
 	shared_->version.fetch_add(1, std::memory_order_release);
 }
