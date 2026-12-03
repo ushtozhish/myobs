@@ -119,7 +119,8 @@ public:
 		if (sys.cpu > 90.0)
 			Raise("cpu", now, TR("Perf", "CPU %1 % (MyOBS %2 %)").arg(sys.cpu, 0, 'f', 0).arg(sys.myobsCpu, 0, 'f', 0),
 			      TR("Perf", "Use the hardware encoder (NVENC) instead of x264, close other programs; clips and calls decoded on the CPU cost the most."));
-		if (seen_ && ui.stalls > stalls_)
+		/* short pauses (50-300 ms) go only to the log and «Аналитика»; the operator is warned only when buttons really hang */
+		if (seen_ && ui.stalls > stalls_ && ui.lastMs >= 300.0)
 			Raise("ui", now, TR("Perf", "The interface stood still for %1 ms").arg(ui.lastMs, 0, 'f', 0),
 			      ui.lastStep.empty() ? TR("Perf", "Buttons and hot keys answered late. Close windows you do not need.")
 						  : TR("Perf", "Buttons and hot keys answered late; slowest step: %1 (%2 ms).")
