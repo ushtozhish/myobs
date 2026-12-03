@@ -404,6 +404,7 @@ public:
 	void Sync(bool visible) { thumb_->Sync(visible); }
 	QWidget *Thumb() const { return thumb_; }
 	obs_source_t *Scene() const { return scene_; }
+	int Index() const { return index_; }
 	audioui::FaderWidget *Fader() const { return fader_; }
 	QPushButton *Cube(int bus) const { return bus >= 0 && bus < myobs::kMaxBuses ? cubes_[bus] : nullptr; }
 	int BusCount() const { return busCount_; }

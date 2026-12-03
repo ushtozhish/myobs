@@ -450,7 +450,10 @@ public:
 			const int tabWas = tabBar ? tabBar->currentIndex() : 0;
 			inputs_->SelectTab("0");
 			QApplication::processEvents();
-			std::vector<InputTile *> sound;
+			/* QPointer: timers of later steps (20 channels added -> tiles rebuilt) may run inside the event processing
+			 * below (this step itself can run late, inside the settings step's processEvents); a deleted tile was
+			 * clicked again: heap corruption / access violation in the main and EN demo runs */
+			std::vector<QPointer<InputTile>> sound;
 			int tiles = 0;
 			for (QWidget *f : inputs_->findChildren<QWidget *>()) /* InputTile has no Q_OBJECT: dynamic_cast */
 				if (auto *t = dynamic_cast<InputTile *>(f)) {
@@ -460,10 +463,13 @@ public:
 				}
 			blog(LOG_INFO, "demo sound tiles: %d tiles, %d with sound", tiles, (int)sound.size());
 			if (!sound.empty()) {
-				sound.back()->AudioOn()->click(); /* one input silent: the button goes dark */
+				QPointer<QAbstractButton> silent = sound.back()->AudioOn();
+				const int silentInput = sound.back()->Index();
+				silent->click(); /* one input silent: the button goes dark */
 				QApplication::processEvents();
+				std::erase_if(sound, [](const QPointer<InputTile> &t) { return t.isNull(); });
 				int w = 0, h = 0;
-				for (InputTile *t : sound) {
+				for (const QPointer<InputTile> &t : sound) {
 					w += t->width() + 8;
 					h = std::max(h, t->height());
 				}
@@ -471,13 +477,16 @@ public:
 				img.fill(QColor("#15171a"));
 				QPainter p(&img);
 				int x = 0;
-				for (InputTile *t : sound) {
+				for (const QPointer<InputTile> &t : sound) {
 					p.drawPixmap(x, 0, t->grab());
 					x += t->width() + 8;
 				}
 				p.end();
 				img.save(dir + "/7b_sound_tiles.png");
-				sound.back()->AudioOn()->click();
+				if (silent)
+					silent->click();
+				else /* the tiles were rebuilt meanwhile: the sound back on by command */
+					myobs::Commands().Run("audio", {silentInput + 1, "on"});
 			}
 			inputs_->SelectTab(QString::number(tabWas));
 		});

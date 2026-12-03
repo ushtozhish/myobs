@@ -68,7 +68,12 @@ jobs:
           $cdb = @("${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
           # a demo that does not end in time: every thread's stack into the log (a hang shows where it waits), then killed
           function Wait-Demo($p, $ms, $name) {
-            if ($p.WaitForExit($ms)) { Write-Host "$name demo finished, exit code $($p.ExitCode)"; return }
+            if ($p.WaitForExit($ms)) {
+              Write-Host "$name demo finished, exit code $($p.ExitCode)"
+              # a demo that crashed fails the checks like one that hung
+              if ($p.ExitCode -ne 0) { Add-Content -Path (Join-Path $env:RUNNER_TEMP 'demo-crashes.txt') -Value "$name ($($p.ExitCode))" }
+              return
+            }
             Write-Host "$name demo timed out"
             Add-Content -Path (Join-Path $env:RUNNER_TEMP 'demo-timeouts.txt') -Value $name
             if ($cdb) { & $cdb -p $p.Id -y "$(Split-Path $exe);srv*" -lines -c '~*kn 30; qd' 2>&1 | Select-Object -Last 600 | ForEach-Object { Write-Host $_ } }
@@ -109,6 +114,12 @@ jobs:
             Write-Host "==== demo crash dump $($_.Name)"
             if ($cdb) { & $cdb -z $_.FullName -y "$(Split-Path $exe);srv*" -lines -c '.ecxr; kn 40; q' 2>&1 | Select-Object -Last 70 | ForEach-Object { Write-Host $_ } }
           }
+          # fail-fast exits (heap corruption 0xC0000374) skip the program's handler: Windows' own dumps (LocalDumps, set by
+          # ci/run-tests.ps1 for every program) of myobs.exe
+          Get-ChildItem (Join-Path $PWD 'crash-dumps') -Filter 'myobs.exe*.dmp' -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object {
+            Write-Host "==== demo crash dump (Windows) $($_.Name)"
+            if ($cdb) { & $cdb -z $_.FullName -y "$(Split-Path $exe);srv*" -lines -c '.ecxr; kn 40; q' 2>&1 | Select-Object -Last 70 | ForEach-Object { Write-Host $_ } }
+          }
           Get-ChildItem $out -Recurse -Filter *.png -ErrorAction SilentlyContinue | Format-Table FullName, Length
           $log = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
           if ($log) { Get-Content $log.FullName | Select-Object -Last 40 }
@@ -127,6 +138,8 @@ jobs:
           # every demo run must reach its end (a run killed by its timeout skipped its checks)
           $to = Join-Path $env:RUNNER_TEMP 'demo-timeouts.txt'
           if (Test-Path $to) { throw "demo runs timed out: $((Get-Content $to) -join ', ')" }
+          $cr = Join-Path $env:RUNNER_TEMP 'demo-crashes.txt'
+          if (Test-Path $cr) { throw "demo runs crashed: $((Get-Content $cr) -join ', ')" }
 
       - name: Private Zoom build (only with the Zoom SDK secrets; into the private SDK repository, never public)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && hashFiles('runtime/bin/64bit/zoom/myobs-zoom-bridge.exe') != '' }}
