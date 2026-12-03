@@ -121,7 +121,13 @@ inline QString SrtUrl(const PlatformCfg &p)
 		host = "0.0.0.0";
 	if (host.contains(':') && !host.startsWith('['))
 		host = "[" + host + "]"; /* IPv6 */
-	QString url = QString("srt://%1:%2?mode=%3&latency=%4").arg(host).arg(p.srtPort).arg(listener ? "listener" : "caller").arg(qint64(p.srtLatency) * 1000);
+	/* timeout: a connect or send that hangs (receiver gone, wrong passphrase) gives up after 5 s and the
+	 * platform connects again, instead of waiting for ever */
+	QString url = QString("srt://%1:%2?mode=%3&latency=%4&timeout=5000000")
+			      .arg(host)
+			      .arg(p.srtPort)
+			      .arg(listener ? "listener" : "caller")
+			      .arg(qint64(p.srtLatency) * 1000);
 	if (p.srtKeyLen == 16 || p.srtKeyLen == 24 || p.srtKeyLen == 32)
 		url += QString("&pbkeylen=%1").arg(p.srtKeyLen);
 	return url;

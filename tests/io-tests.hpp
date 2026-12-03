@@ -442,13 +442,26 @@ void TestSrtLoopback()
 		obs_data_set_string(s, "passphrase", "the-right-secret");
 		obs_source_t *in = obs_source_create("myobs_net", "SRT locked", s, nullptr);
 		obs_data_release(s);
-		myobs::Streamer st;
-		st.SetRetryPolicy(300, 1.5, 1000);
-		st.Start({"wrong", "Wrong", "srt://127.0.0.1:19422?mode=caller&passphrase=a-wrong-secret", "", 0});
-		std::this_thread::sleep_for(std::chrono::seconds(3));
+#ifdef MYOBS_TEST_SRT
+		/* a plain libsrt caller with the wrong passphrase, three times: refused every time */
+		int refused = 0;
+		for (int k = 0; k < 3; k++) {
+			SRTSOCKET c = srt_create_socket();
+			const char *wrong = "a-wrong-secret";
+			srt_setsockflag(c, SRTO_PASSPHRASE, wrong, (int)std::strlen(wrong));
+			sockaddr_in sa = {};
+			sa.sin_family = AF_INET;
+			sa.sin_port = htons(19422);
+			sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+			if (srt_connect(c, (sockaddr *)&sa, sizeof(sa)) == SRT_ERROR)
+				refused++;
+			srt_close(c);
+		}
 		const std::string j = NetStats(in);
-		Check(NetNumber(j, "frames") <= 0, "SRT input: a caller with a wrong passphrase gets no picture in");
-		st.StopAll();
+		Check(refused == 3 && NetNumber(j, "frames") <= 0, "SRT input: a caller with a wrong passphrase is refused, no picture gets in");
+		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		Check(NetWord(NetStats(in), "state") == "listening", "SRT input: after refused callers it still listens");
+#endif
 		obs_source_release(in);
 	}
 	obs_source_release(pattern);

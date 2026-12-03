@@ -510,11 +510,12 @@ private:
 					}
 					break;
 				}
-				if (srt_getsockstate(listen_) != SRTS_LISTENING) { /* the listener broke: open again */
-					srt_epoll_release(eid);
-					CloseListener();
-					return SRT_INVALID_SOCK;
-				}
+			}
+			/* the listener broke (or left the epoll): open it again, never spin on it */
+			if (srt_getsockstate(listen_) != SRTS_LISTENING) {
+				srt_epoll_release(eid);
+				CloseListener();
+				return SRT_INVALID_SOCK;
 			}
 		}
 		srt_epoll_release(eid);
