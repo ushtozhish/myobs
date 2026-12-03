@@ -218,9 +218,15 @@ void TestScreenBuses()
 				list("FADE from black, restart", fs);
 				int blended = 0, down = 0, first = -1, firstAt = -1;
 				int prevY = -1;
+				int white = 255; /* the clip's white: the brightest of the last frames */
+				if (fs.size() > 10) {
+					white = 0;
+					for (size_t i = fs.size() - 10; i < fs.size(); i++)
+						white = std::max(white, fs[i].y13);
+				}
 				for (size_t i = 0; i < fs.size(); i++) {
 					const auto &f = fs[i];
-					if (clipFrame(f) < 0 && f.y13 > 8 && f.y13 < 247) { /* between black and white */
+					if (f.y13 > 8 && f.y13 < white - 4) { /* between black and the clip's white (its codes read already late in the fade) */
 						blended++;
 						if (prevY >= 0 && f.y13 + 3 < prevY)
 							down++;
