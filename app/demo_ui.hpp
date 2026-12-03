@@ -149,6 +149,12 @@ inline POINT ScreenPoint(QWidget *top, const QPoint &inTop)
 /* the window under a screen point belongs to this top-level window (itself, not a native child of it) */
 inline bool OwnWindowAt(QWidget *top, POINT p, bool &child)
 {
+	child = false;
+	/* a point beyond the screens cannot be clicked: Windows puts the cursor on the screen's edge (the
+	 * CI screen is narrower than the window at 150 %: such clicks landed 27 px to the left, on the
+	 * neighbour button). WindowFromPoint still names the window there. */
+	if (!MonitorFromPoint(p, MONITOR_DEFAULTTONULL))
+		return false;
 	HWND at = WindowFromPoint(p);
 	HWND mine = (HWND)top->winId();
 	child = at && at != mine && IsChild(mine, at);
