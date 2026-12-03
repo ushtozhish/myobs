@@ -3901,6 +3901,7 @@ void TestPlugins()
 
 #include "video-tests.hpp" /* layers and colour correction */
 #include "midi-tests.hpp" /* MIDI control: CC -> fader, note -> CUT, T-bar */
+#include "multiview-tests.hpp" /* the interactive multiview: hit testing, clicks, T-bar, MIDI desk */
 #include "trigger-tests.hpp" /* triggers: command actions, events, project, overlays off, off-air audio */
 #include "screenbus-tests.hpp" /* screen buses: own switching per screen, one playback with the program */
 #include "browser-tests.hpp" /* the browser input's «Взаимодействие»: mapping, click / key / wheel reach the page */
@@ -3954,6 +3955,7 @@ int main()
 		TestTimers();
 		trig::Run();
 		midie::Run();
+		mvtest::Run();
 	} else {
 		Check(false, "engine start");
 	}

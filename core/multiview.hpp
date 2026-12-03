@@ -22,6 +22,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace myobs {
@@ -45,6 +46,28 @@ public:
 	static Layout MakeLayout(uint32_t w, uint32_t h, int n);
 	/* the canvas for the project format: the base size, the long side at most 1920 */
 	static void CanvasSize(uint32_t baseW, uint32_t baseH, uint32_t &w, uint32_t &h);
+
+	/* ---- interaction (the «Мультивью» window, a multiview screen with a mouse) ----
+	 * A slot under a point: kPreview, kProgram, an input index (>= 0), kScreenSlot - k (screen tile k)
+	 * or kNone (between cells, outside the picture). */
+	static constexpr int kNone = -1000;
+	/* a point of the canvas (x, y in canvas pixels) -> slot; shown: the input of each input tile, extras: screen tiles after them */
+	static int HitTest(const Layout &l, const std::vector<int> &shown, int extras, double x, double y);
+	/* a point of a view that shows the multiview letterboxed at the base format (SourceDisplay): lx, ly in Qt's
+	 * logical units, rx, ry physical pixels per logical one, the view cx x cy physical pixels -> canvas point.
+	 * False in the bands around the picture. */
+	static bool ViewToCanvas(double lx, double ly, double rx, double ry, uint32_t cx, uint32_t cy, uint32_t baseW, uint32_t baseH,
+				 double &x, double &y);
+	/* the command a click on a slot runs: left = «program N» (to air with the default transition), right =
+	 * «preview N»; empty for Preview / Program / screen tiles / nothing */
+	static std::string ClickCommand(int slot, bool right);
+	/* the inputs that have a tile now, in tile order (inputs with a picture) */
+	std::vector<int> ShownInputs() const;
+	/* the slot under a view point with the inputs of now (see ViewToCanvas) */
+	int SlotAt(double lx, double ly, double rx, double ry, uint32_t cx, uint32_t cy) const;
+	/* the tile under the mouse gets a light frame (an input index; kNone = none) */
+	void SetHover(int slot) { hover_ = slot; }
+	int Hover() const { return hover_.load(); }
 
 	explicit Multiview(Switcher *sw);
 	~Multiview();
@@ -92,7 +115,7 @@ private:
 	Switcher *sw_;
 	obs_source_t *source_ = nullptr;
 	std::function<bool(obs_source_t *, uint32_t, uint32_t)> drawer_;
-	std::mutex drawerMutex_;
+	mutable std::mutex drawerMutex_;
 	std::vector<obs_source_t *> extra_; // referenced; under drawerMutex_
 
 	struct Label {
@@ -110,6 +133,7 @@ private:
 	uint64_t lastFrameTime_ = 0;
 	uint64_t frameNo_ = 0;
 	std::atomic<uint64_t> lastUse_{0};
+	std::atomic<int> hover_{kNone};
 	mutable std::mutex statsMutex_;
 	Stats stats_;
 };

@@ -1,5 +1,6 @@
 #include "multiview.hpp"
 
+#include "interact.hpp"
 #include "switcher.hpp"
 
 #include <graphics/graphics.h>
@@ -95,6 +96,7 @@ template<typename F> void InRect(const Multiview::Rect &r, uint32_t baseW, uint3
 
 constexpr uint32_t kRed = 0xE0312B, kOrange = 0xF28C1E, kIdle = 0x3A3F47, kBack = 0x0B0C0E;
 constexpr uint32_t kScreenBlue = 0x2F7BEA; /* screen outputs (their tally colour in the window too) */
+constexpr uint32_t kHover = 0xE8EEF5;  /* the tile under the mouse (interactive multiview) */
 
 } // namespace
 
@@ -136,6 +138,81 @@ Multiview::Layout Multiview::MakeLayout(uint32_t w, uint32_t h, int n)
 	for (int i = 0; i < n; i++)
 		l.tiles.push_back({x0 + (i % cols) * tw, cellH + (i / cols) * th, tw, th});
 	return l;
+}
+
+int Multiview::HitTest(const Layout &l, const std::vector<int> &shown, int extras, double x, double y)
+{
+	auto in = [x, y](const Rect &r) { return r.w > 0 && r.h > 0 && x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h; };
+	if (in(l.preview))
+		return kPreview;
+	if (in(l.program))
+		return kProgram;
+	const int n = (int)shown.size();
+	for (int k = 0; k < (int)l.tiles.size(); k++) {
+		if (!in(l.tiles[k]))
+			continue;
+		if (k < n)
+			return shown[k];
+		if (k - n < extras)
+			return kScreenSlot - (k - n);
+		return kNone;
+	}
+	return kNone;
+}
+
+bool Multiview::ViewToCanvas(double lx, double ly, double rx, double ry, uint32_t cx, uint32_t cy, uint32_t baseW, uint32_t baseH,
+			     double &x, double &y)
+{
+	x = y = -1.0;
+	const interact::Box b = interact::Letterbox(cx, cy, baseW, baseH); /* as SourceDisplay draws it */
+	if (!b.Valid())
+		return false;
+	uint32_t cw = 0, ch = 0;
+	CanvasSize(baseW, baseH, cw, ch);
+	const double px = lx * rx - b.x, py = ly * ry - b.y;
+	if (px < 0 || py < 0 || px >= b.w || py >= b.h)
+		return false;
+	x = px * cw / b.w;
+	y = py * ch / b.h;
+	return true;
+}
+
+std::string Multiview::ClickCommand(int slot, bool right)
+{
+	if (slot < 0)
+		return std::string();
+	return (right ? "preview " : "program ") + std::to_string(slot + 1);
+}
+
+std::vector<int> Multiview::ShownInputs() const
+{
+	std::vector<int> shown;
+	for (int i = 0; i < sw_->InputCount(); i++) {
+		obs_source_t *src = sw_->InputSourceRef(i); /* the window may remove an input meanwhile */
+		if (src && (obs_source_get_output_flags(src) & OBS_SOURCE_VIDEO))
+			shown.push_back(i);
+		obs_source_release(src);
+	}
+	return shown;
+}
+
+int Multiview::SlotAt(double lx, double ly, double rx, double ry, uint32_t cx, uint32_t cy) const
+{
+	obs_video_info ovi = {};
+	if (!obs_get_video_info(&ovi) || !ovi.base_width || !ovi.base_height)
+		return kNone;
+	double x = 0, y = 0;
+	if (!ViewToCanvas(lx, ly, rx, ry, cx, cy, ovi.base_width, ovi.base_height, x, y))
+		return kNone;
+	uint32_t cw = 0, ch = 0;
+	CanvasSize(ovi.base_width, ovi.base_height, cw, ch);
+	const std::vector<int> shown = ShownInputs();
+	int extras = 0;
+	{
+		std::lock_guard<std::mutex> lock(drawerMutex_);
+		extras = (int)extra_.size();
+	}
+	return HitTest(MakeLayout(cw, ch, (int)shown.size() + extras), shown, extras, x, y);
 }
 
 Multiview::Multiview(Switcher *sw) : sw_(sw)
@@ -307,13 +384,7 @@ void Multiview::Compose(uint32_t cw, uint32_t ch)
 	gs_ortho(0.0f, (float)cw, 0.0f, (float)ch, -100.0f, 100.0f);
 
 	/* tiles: inputs with a picture (microphones have none), numbered as inputs */
-	std::vector<int> shown;
-	for (int i = 0; i < sw_->InputCount(); i++) {
-		obs_source_t *src = sw_->InputSourceRef(i); /* the window may remove an input meanwhile */
-		if (src && (obs_source_get_output_flags(src) & OBS_SOURCE_VIDEO))
-			shown.push_back(i);
-		obs_source_release(src);
-	}
+	const std::vector<int> shown = ShownInputs();
 	const int n = (int)shown.size();
 	std::vector<obs_source_t *> extra; /* screen outputs after the inputs */
 	{
@@ -322,7 +393,7 @@ void Multiview::Compose(uint32_t cw, uint32_t ch)
 			extra.push_back(obs_source_get_ref(s));
 	}
 	const Layout l = MakeLayout(cw, ch, n + (int)extra.size());
-	const int program = sw_->Program(), preview = sw_->Preview();
+	const int program = sw_->Program(), preview = sw_->Preview(), hover = hover_.load();
 	const uint32_t bw = ovi.base_width, bh = ovi.base_height;
 	const int t = std::max(2, (int)ch / 270);   /* tile tally border */
 	const int tb = std::max(3, (int)ch / 180);  /* big monitors */
@@ -382,6 +453,8 @@ void Multiview::Compose(uint32_t cw, uint32_t ch)
 		gs_enable_framebuffer_srgb(false);
 		const bool onAir = i == program, inPreview = i == preview;
 		Frame(r, onAir || inPreview ? t : std::max(1, t / 2), onAir ? kRed : inPreview ? kOrange : kIdle);
+		if (i == hover) /* under the mouse: a light frame inside the tally */
+			Frame(inner(r, t), std::max(2, t), kHover);
 		DrawLabel(i, r, false, tileScale);
 	}
 	for (int k = 0; k < (int)extra.size(); k++) {

@@ -283,8 +283,10 @@ public:
 				w->Display()->SetSource(sw_->InputScene(index));
 			else if (kind == Kind::ProgramClean)
 				w->Display()->SetSource(sw_->CleanProgram()); /* the program without overlays */
-			else if (kind == Kind::Multiview)
+			else if (kind == Kind::Multiview) {
 				w->Display()->SetSource(mvui::Source());
+				new mvui::Interact(w->Display()); /* a mouse on that screen: click a tile = to air, right = Preview */
+			}
 			else if (kind == Kind::Bus)
 				w->Display()->SetSource(buses_->Source(index)); /* the screen's own switcher */
 			w->SetOnTop(OnTop(screenId));

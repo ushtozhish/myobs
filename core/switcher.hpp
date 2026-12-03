@@ -198,6 +198,13 @@ public:
 	// sound follows the picture at the middle of the bar. While an automatic transition runs the bar waits.
 	void SetTBar(float pos);
 	float TBar() const { return tbarPos_.load(); }       // where the bar is (0..1)
+	// where the bar is going: the position asked for and not yet taken by the engine frame, else TBar() (MIDI soft
+	// takeover: a fader that sends faster than the frame rate is not lost)
+	float TBarTarget() const
+	{
+		const float w = tbarWant_.load();
+		return w >= 0.0f ? w : tbarPos_.load();
+	}
 	float TBarRest() const { return tbarRest_.load(); }  // the end it rests at (0 or 1)
 	bool ManualTransition() const { return manual_.load(); }
 

@@ -567,12 +567,21 @@ public:
 				inputs_->Screens()->Set(primary->name(), ScreenOutputs::Kind::Off, -1, false);
 			}
 			multiview_->ShowWindow(this);
+			if (mvui::Window *w = multiview_->WindowWidget()) { /* interactive: a tile under the mouse, the T-bar mid-way */
+				w->resize(1380, 760);
+				const std::vector<int> shown = multiview_->Engine()->ShownInputs();
+				if (shown.size() > 2)
+					multiview_->Engine()->SetHover(shown[2]);
+				w->ControlBar()->Bar()->MoveTo(0.45f);
+			}
 			blog(LOG_INFO, "demo screenshot 14_screen_multiview.png");
 		});
 		QTimer::singleShot(18600, this, [this, dir]() {
 			if (mvui::Window *w = multiview_->WindowWidget()) {
 				QApplication::processEvents();
 				demo::Shot(w, {{w->Display(), mvui::Source()}}, false, nullptr).save(dir + "/15_multiview_window.png");
+				w->ControlBar()->Bar()->MoveTo(0.0f); /* back to its rest: the manual transition is cancelled */
+				multiview_->Engine()->SetHover(myobs::Multiview::kNone);
 				w->close();
 			}
 			ShowAnalytics();
@@ -1446,6 +1455,24 @@ public:
 				      proj::Store().value("switcher/takeKind").toString() == "merge" && proj::Store().value("switcher/takeMs").toInt() == 900,
 			      "default transition: set by the command, kept in the project");
 			takeui::SaveDefault(switcher_.get(), before);
+		}
+		{ /* «Мультивью-пульт» MIDI presets: every control a connected command (preview / program / tbar / take / default) */
+			QStringList bad;
+			int n = 0;
+			for (const midiapp::Preset &p : midiapp::Presets()) {
+				if (!p.id.endsWith("-mv"))
+					continue;
+				for (const midiapp::Binding &b : p.make()) {
+					std::string name;
+					myobs::CommandArgs args;
+					n++;
+					if (!myobs::CommandBus::Parse(b.line, name, args) || !myobs::FindCommandDef(name) || !myobs::Commands().Has(name))
+						bad << QString::fromStdString(b.line);
+				}
+			}
+			check(n >= 30 && bad.isEmpty(), QString("multiview desk MIDI presets: %1 bindings, every one a connected command%2")
+								.arg(n)
+								.arg(bad.isEmpty() ? QString() : ": not " + bad.join(", ")));
 		}
 		check(!inputs_->RecordingSaving(), "no recording file left unfinished");
 	}

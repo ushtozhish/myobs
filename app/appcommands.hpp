@@ -290,6 +290,20 @@ inline void RegisterCommands(const Context &c)
 		takeui::SaveDefault(sw, s);
 		return true;
 	});
+	/* take [cut|fade|merge|stinger1|stinger2] [ms]: Preview to air with the default transition («Переход по
+	 * умолчанию») or the one given - the TAKE of the multiview window */
+	bus.Register("take", [sw](const CommandArgs &a) {
+		const int pv = sw->Preview();
+		if (pv < 0 || (pv == sw->Program() && !sw->Transitioning() && !sw->PendingRequests()))
+			return false;
+		myobs::Switcher::TakeSpec own;
+		own.kind = myobs::Switcher::TakeKindFromName(QString::fromStdString(myobs::ArgText(a, 0)).trimmed().toLower().toStdString());
+		if (own.kind == myobs::Switcher::TakeKind::Default)
+			own = sw->DefaultTake();
+		else
+			own.ms = (uint32_t)std::clamp(myobs::ArgInt(a, 1, 0), 0, 60000);
+		return sw->Take(pv, own);
+	});
 	bus.Register("program/fade", [sw, fadeMs](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);
 		if (i < 0)

@@ -335,6 +335,18 @@ that shows the input — Program, tiles, layers, recordings.
   cursor**; a screen never takes the keyboard from the main window (hot keys keep working).
 - **«Multiview»** (bottom right): Program, Preview and all inputs with labels and tally borders in a
   separate window; double click — full screen, Esc — back. On a separate monitor: «Screens» → «Multiview».
+- **Interactive multiview** (like an OB-van director's multiviewer): **left click on an input tile — to air**
+  with the default transition, **right click — to Preview** (no menu); the tile under the mouse gets a light
+  frame; clicks on the big Preview / Program do nothing. Works at any Windows scaling, 16:9 and 9:16, in a
+  window of any shape, and on a full-screen multiview screen that has a mouse. The control bar on the right:
+  **«To air by default»** (CUT / FADE / MERGE / Stinger 1 / 2 + duration — the same setting as in the main
+  window, a change in either place changes both), **CUT**, **TAKE** (Preview to air with the default transition)
+  and a large **T-bar**: drag it down — a manual FADE of Preview into Program whatever the default is (CUT too);
+  at the bottom the transition is done and the bar stays there (next time it goes up), back to where it started —
+  cancelled. Hot keys work in the window. Everything is MIDI-controllable and learnable by a click (MIDI Learn:
+  a tile = «program N», right click = «preview N», the T-bar = «tbar», TAKE = «take», the selector =
+  «transition/default …»); tally LEDs and a motor fader follow. MIDI presets **«Multiview desk»** for Behringer
+  X-Touch Mini and Korg nanoKONTROL2: row 1 — Preview, row 2 — Program, fader — T-bar (soft takeover).
 - **«Analytics»**: load, render, recording, every stream platform, frames of every input. The «Copy»
   button takes the whole table as text.
 - The load line at the top: CPU, GPU, encoder, frame render and drops. Red means overload.

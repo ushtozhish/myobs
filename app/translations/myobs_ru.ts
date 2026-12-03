@@ -3174,6 +3174,71 @@ Unpinned: opens on top and hides on a click outside it.</source>
     </message>
 </context>
 <context>
+    <name>MultiviewUi</name>
+    <message>
+        <source>T-bar: drag down — a manual FADE of Preview into Program. At the bottom the transition is done, the bar stays there and goes up next time. Back to where it started — cancelled. MIDI: «tbar».</source>
+        <translation>T-bar: тяните вниз — ручной FADE Превью в Программу. Внизу переход завершён, рычаг остаётся там и в следующий раз идёт вверх. Вернули к началу — переход отменён. MIDI: «tbar».</translation>
+    </message>
+    <message>
+        <source>To air by default</source>
+        <translation>В эфир по умолчанию</translation>
+    </message>
+    <message>
+        <source>The same setting as «To air by default» in the main window: a change here or there changes both.</source>
+        <translation>Та же настройка, что «В эфир по умолчанию» в главном окне: изменение здесь или там меняет обе.</translation>
+    </message>
+    <message>
+        <source>CUT: Preview to air at once (command «cut»)</source>
+        <translation>CUT: Превью в эфир сразу (команда «cut»)</translation>
+    </message>
+    <message>
+        <source>TAKE: Preview to air with the default transition (command «take»)</source>
+        <translation>TAKE: Превью в эфир переходом по умолчанию (команда «take»)</translation>
+    </message>
+    <message>
+        <source>Tile: left click — to air, right click — to Preview</source>
+        <translation>Плитка: левый клик — в эфир, правый — в Превью</translation>
+    </message>
+    <message>
+        <source>T-BAR · %1</source>
+        <translation>T-BAR · %1</translation>
+    </message>
+    <message>
+        <source>Multiview  ·  click a tile — to air, right click — to Preview  ·  double click outside the tiles / F11 — full screen, Esc — back</source>
+        <translation>Мультивью  ·  клик по плитке — в эфир, правый клик — в Превью  ·  двойной клик вне плиток / F11 — во весь экран, Esc — обратно</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>[cut|fade|merge|stinger1|stinger2] [ms]</source>
+        <translation>[cut|fade|merge|stinger1|stinger2] [мс]</translation>
+    </message>
+    <message>
+        <source>TAKE: Preview to air with the default transition (or the one given)</source>
+        <translation>TAKE: Превью в эфир переходом по умолчанию (или указанным)</translation>
+    </message>
+</context>
+<context>
+    <name>Midi</name>
+    <message>
+        <source>Multiview desk · Behringer X-Touch Mini</source>
+        <translation>Мультивью-пульт · Behringer X-Touch Mini</translation>
+    </message>
+    <message>
+        <source>Multiview desk · Korg nanoKONTROL2</source>
+        <translation>Мультивью-пульт · Korg nanoKONTROL2</translation>
+    </message>
+    <message>
+        <source>«Multiview desk»: the switching of the multiview window. Standard mode (not MC), layer A on channel 11. Upper buttons: Preview 1–8, lower buttons: Program 1–8 (LEDs: tally, blinking = in Preview), fader: T-bar (soft takeover). Knob pushes: 1 CUT, 2 FADE, 3 MERGE, 4 Stinger 1, 5 Stinger 2 as the default transition, 7 CUT, 8 TAKE.</source>
+        <translation>«Мультивью-пульт»: переключение окна мультивью. Режим Standard (не MC), слой A на канале 11. Верхние кнопки: Превью 1–8, нижние: Программа 1–8 (светодиоды: tally, мигает = в Превью), фейдер: T-bar (мягкий подхват). Нажатия ручек: 1 CUT, 2 FADE, 3 MERGE, 4 Стингер 1, 5 Стингер 2 как переход по умолчанию, 7 CUT, 8 TAKE.</translation>
+    </message>
+    <message>
+        <source>«Multiview desk»: the switching of the multiview window. CC mode, channel 1. S buttons: Preview 1–8, M buttons: Program 1–8 (LEDs: tally; «LED Mode: External» in KORG KONTROL Editor), fader 1: T-bar (soft takeover). ■ CUT, ▶ TAKE, default transition: ◀◀ CUT, ▶▶ FADE, cycle MERGE, ● Stinger 1, marker ◀ Stinger 2.</source>
+        <translation>«Мультивью-пульт»: переключение окна мультивью. Режим CC, канал 1. Кнопки S: Превью 1–8, кнопки M: Программа 1–8 (светодиоды: tally; «LED Mode: External» в KORG KONTROL Editor), фейдер 1: T-bar (мягкий подхват). ■ CUT, ▶ TAKE, переход по умолчанию: ◀◀ CUT, ▶▶ FADE, cycle MERGE, ● Стингер 1, marker ◀ Стингер 2.</translation>
+    </message>
+</context>
+<context>
     <name>Multiview</name>
     <message>
         <source>MyOBS — Multiview</source>

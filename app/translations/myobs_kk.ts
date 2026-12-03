@@ -3174,6 +3174,71 @@ Unpinned: opens on top and hides on a click outside it.</source>
     </message>
 </context>
 <context>
+    <name>MultiviewUi</name>
+    <message>
+        <source>T-bar: drag down — a manual FADE of Preview into Program. At the bottom the transition is done, the bar stays there and goes up next time. Back to where it started — cancelled. MIDI: «tbar».</source>
+        <translation>T-bar: төмен тартыңыз — Превьюдің Бағдарламаға қолмен FADE ауысуы. Төменде ауысу аяқталады, тұтқа сонда қалады да келесі жолы жоғары жүреді. Басына қайтарсаңыз — ауысу болдырылмайды. MIDI: «tbar».</translation>
+    </message>
+    <message>
+        <source>To air by default</source>
+        <translation>Әдепкі бойынша эфирге</translation>
+    </message>
+    <message>
+        <source>The same setting as «To air by default» in the main window: a change here or there changes both.</source>
+        <translation>Басты терезедегі «Әдепкі бойынша эфирге» баптауымен бірдей: мұнда не онда өзгертсеңіз, екеуі де өзгереді.</translation>
+    </message>
+    <message>
+        <source>CUT: Preview to air at once (command «cut»)</source>
+        <translation>CUT: Превью бірден эфирге («cut» командасы)</translation>
+    </message>
+    <message>
+        <source>TAKE: Preview to air with the default transition (command «take»)</source>
+        <translation>TAKE: Превью әдепкі ауысумен эфирге («take» командасы)</translation>
+    </message>
+    <message>
+        <source>Tile: left click — to air, right click — to Preview</source>
+        <translation>Плитка: сол жақ шерту — эфирге, оң жақ — Превьюге</translation>
+    </message>
+    <message>
+        <source>T-BAR · %1</source>
+        <translation>T-BAR · %1</translation>
+    </message>
+    <message>
+        <source>Multiview  ·  click a tile — to air, right click — to Preview  ·  double click outside the tiles / F11 — full screen, Esc — back</source>
+        <translation>Мультивью  ·  плиткаға шерту — эфирге, оң жақ шерту — Превьюге  ·  плиткадан тыс қос шерту / F11 — толық экран, Esc — кері</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>[cut|fade|merge|stinger1|stinger2] [ms]</source>
+        <translation>[cut|fade|merge|stinger1|stinger2] [мс]</translation>
+    </message>
+    <message>
+        <source>TAKE: Preview to air with the default transition (or the one given)</source>
+        <translation>TAKE: Превью әдепкі ауысумен (немесе көрсетілгенмен) эфирге</translation>
+    </message>
+</context>
+<context>
+    <name>Midi</name>
+    <message>
+        <source>Multiview desk · Behringer X-Touch Mini</source>
+        <translation>Мультивью-пульт · Behringer X-Touch Mini</translation>
+    </message>
+    <message>
+        <source>Multiview desk · Korg nanoKONTROL2</source>
+        <translation>Мультивью-пульт · Korg nanoKONTROL2</translation>
+    </message>
+    <message>
+        <source>«Multiview desk»: the switching of the multiview window. Standard mode (not MC), layer A on channel 11. Upper buttons: Preview 1–8, lower buttons: Program 1–8 (LEDs: tally, blinking = in Preview), fader: T-bar (soft takeover). Knob pushes: 1 CUT, 2 FADE, 3 MERGE, 4 Stinger 1, 5 Stinger 2 as the default transition, 7 CUT, 8 TAKE.</source>
+        <translation>«Мультивью-пульт»: мультивью терезесін ауыстыру. Standard режимі (MC емес), A қабаты 11-арнада. Жоғарғы батырмалар: Превью 1–8, төменгілер: Бағдарлама 1–8 (жарықдиодтар: tally, жыпылықтаса — Превьюде), фейдер: T-bar (жұмсақ іліп алу). Тұтқаларды басу: 1 CUT, 2 FADE, 3 MERGE, 4 Стингер 1, 5 Стингер 2 әдепкі ауысу ретінде, 7 CUT, 8 TAKE.</translation>
+    </message>
+    <message>
+        <source>«Multiview desk»: the switching of the multiview window. CC mode, channel 1. S buttons: Preview 1–8, M buttons: Program 1–8 (LEDs: tally; «LED Mode: External» in KORG KONTROL Editor), fader 1: T-bar (soft takeover). ■ CUT, ▶ TAKE, default transition: ◀◀ CUT, ▶▶ FADE, cycle MERGE, ● Stinger 1, marker ◀ Stinger 2.</source>
+        <translation>«Мультивью-пульт»: мультивью терезесін ауыстыру. CC режимі, 1-арна. S батырмалары: Превью 1–8, M батырмалары: Бағдарлама 1–8 (жарықдиодтар: tally; KORG KONTROL Editor-да «LED Mode: External»), 1-фейдер: T-bar (жұмсақ іліп алу). ■ CUT, ▶ TAKE, әдепкі ауысу: ◀◀ CUT, ▶▶ FADE, cycle MERGE, ● Стингер 1, marker ◀ Стингер 2.</translation>
+    </message>
+</context>
+<context>
     <name>Multiview</name>
     <message>
         <source>MyOBS — Multiview</source>

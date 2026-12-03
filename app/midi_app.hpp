@@ -423,6 +423,61 @@ inline const std::vector<Preset> &Presets()
 			 l.push_back(Button(Type::CC, ch, 46, "merge"));
 			 return l;
 		 }},
+		{"xtouch-mini-mv", TR("Midi", "Multiview desk · Behringer X-Touch Mini"), "X-TOUCH MINI",
+		 TR("Midi", "«Multiview desk»: the switching of the multiview window. Standard mode (not MC), layer A on channel 11. Upper buttons: Preview 1–8, lower buttons: Program 1–8 (LEDs: tally, blinking = in Preview), fader: T-bar (soft takeover). Knob pushes: 1 CUT, 2 FADE, 3 MERGE, 4 Stinger 1, 5 Stinger 2 as the default transition, 7 CUT, 8 TAKE."),
+		 []() {
+			 std::vector<Binding> l;
+			 const int ch = 10;
+			 for (int i = 0; i < 8; i++) {
+				 Binding pv = Button(Type::NoteOn, ch, 8 + i, "preview " + In(i + 1));
+				 pv.onValue = 1;
+				 pv.feedbackNumber = i; /* the LEDs of the upper row: notes 0..7 */
+				 l.push_back(pv);
+				 Binding pg = Button(Type::NoteOn, ch, 16 + i, "program " + In(i + 1));
+				 pg.onValue = 1;
+				 pg.previewValue = 2; /* blinking: in Preview */
+				 pg.feedbackNumber = 8 + i;
+				 l.push_back(pg);
+			 }
+			 const char *kinds[5] = {"cut", "fade", "merge", "stinger1", "stinger2"};
+			 for (int k = 0; k < 5; k++) {
+				 Binding d = Button(Type::NoteOn, ch, k, std::string("transition/default ") + kinds[k]);
+				 d.feedback = false; /* the knob push has no LED */
+				 l.push_back(d);
+			 }
+			 Binding cut = Button(Type::NoteOn, ch, 6, "cut");
+			 cut.feedback = false;
+			 l.push_back(cut);
+			 Binding take = Button(Type::NoteOn, ch, 7, "take");
+			 take.feedback = false;
+			 l.push_back(take);
+			 Binding t = Fader(ch, 9, "tbar 0", 0); /* soft takeover: after a take the bar rests at the other end */
+			 l.push_back(t);
+			 return l;
+		 }},
+		{"nanokontrol2-mv", TR("Midi", "Multiview desk · Korg nanoKONTROL2"), "nanoKONTROL2",
+		 TR("Midi", "«Multiview desk»: the switching of the multiview window. CC mode, channel 1. S buttons: Preview 1–8, M buttons: Program 1–8 (LEDs: tally; «LED Mode: External» in KORG KONTROL Editor), fader 1: T-bar (soft takeover). ■ CUT, ▶ TAKE, default transition: ◀◀ CUT, ▶▶ FADE, cycle MERGE, ● Stinger 1, marker ◀ Stinger 2."),
+		 []() {
+			 std::vector<Binding> l;
+			 const int ch = 0;
+			 for (int i = 0; i < 8; i++) {
+				 l.push_back(Button(Type::CC, ch, 32 + i, "preview " + In(i + 1)));
+				 Binding pg = Button(Type::CC, ch, 48 + i, "program " + In(i + 1));
+				 pg.previewValue = 0; /* one LED: on air only */
+				 l.push_back(pg);
+			 }
+			 Binding t = Fader(ch, 0, "tbar 0", 0);
+			 t.feedback = false; /* no motor */
+			 l.push_back(t);
+			 l.push_back(Button(Type::CC, ch, 42, "cut"));
+			 l.push_back(Button(Type::CC, ch, 41, "take"));
+			 l.push_back(Button(Type::CC, ch, 43, "transition/default cut"));
+			 l.push_back(Button(Type::CC, ch, 44, "transition/default fade"));
+			 l.push_back(Button(Type::CC, ch, 46, "transition/default merge"));
+			 l.push_back(Button(Type::CC, ch, 45, "transition/default stinger1"));
+			 l.push_back(Button(Type::CC, ch, 61, "transition/default stinger2"));
+			 return l;
+		 }},
 		{"midimix", "Akai MIDImix", "MIDI Mix",
 		 TR("Midi", "Channel 1. Faders: inputs 1–8, master fader: Master, upper knobs: gain, middle knobs: balance, MUTE: sound on / off, REC ARM: Program (LED = on air), SHIFT+MUTE (solo): Preview, BANK ◀ / ▶: CUT / FADE, SOLO: solo off."),
 		 []() {
@@ -923,7 +978,7 @@ private:
 			if (name == "headphones/volume")
 				return dB(sw->Audio().HeadphonesLevel());
 			if (name == "tbar")
-				return sw->TBar() * 100.0;
+				return sw->TBarTarget() * 100.0; /* a fast fader is not lost before the engine frame takes it */
 			if (name == "gain") {
 				obs_source_t *s = input(0);
 				return s ? std::optional<double>(dB(sw->Audio().Trim(s))) : std::nullopt;
@@ -956,6 +1011,12 @@ private:
 			return 0.0;
 		if (name == "fade" || name == "merge" || name == "stinger")
 			return sw->Transitioning() ? 1.0 : 0.0;
+		if (name == "take") /* the multiview's TAKE: lit while the transition runs */
+			return sw->Transitioning() ? 1.0 : 0.0;
+		if (name == "transition/default") { /* lit: this is the default now */
+			const auto k = myobs::Switcher::TakeKindFromName(QString::fromStdString(myobs::ArgText(a, 0)).trimmed().toLower().toStdString());
+			return k != myobs::Switcher::TakeKind::Default && k == sw->DefaultTake().kind ? 1.0 : 0.0;
+		}
 		if (name == "audio") {
 			obs_source_t *s = input(0);
 			return s ? std::optional<double>(obs_source_muted(s) ? 0.0 : 1.0) : std::nullopt;
