@@ -202,18 +202,17 @@ public:
 
 		mute_ = SmallToggle(TR("Mixer", "Audio"), "chAudio",
 				    TR("Mixer", "Audio: lit green — the input's sound goes to its buses; off — the input is silent (same as «Audio» on the tile)."), this);
-		pfl_ = SmallToggle("PFL", "pfl", audioui::PflTip(), this);
+		pfl_ = SmallToggle("S", "pfl",
+				   TR("Mixer", "Solo: listen to the channel in the headphones (does not change the broadcast). Click — only this channel; Ctrl+click or right click — add it to the channels already soloed. AFL (after the fader) or PFL (before it): Settings → Sound."), this);
 		pfl_->setContextMenuPolicy(Qt::CustomContextMenu);
-		if (narrow) { /* narrow strips: «Звук» and «PFL» one under the other, each over the whole width */
-			v->addWidget(mute_);
-			v->addWidget(pfl_);
-		} else {
-			auto *mp = new QHBoxLayout();
-			mp->setSpacing(2);
-			mp->addWidget(mute_);
-			mp->addWidget(pfl_);
-			v->addLayout(mp);
-		}
+		auto *mp = new QHBoxLayout();
+		mp->setSpacing(2);
+		if (narrow)
+			for (QPushButton *b : {mute_, pfl_})
+				b->setMinimumWidth(10);
+		mp->addWidget(mute_);
+		mp->addWidget(pfl_);
+		v->addLayout(mp);
 		connect(mute_, &QPushButton::toggled, this, [this](bool on) {
 			obs_source_set_muted(source_, !on);
 			ip_->ScheduleSave();
@@ -422,7 +421,7 @@ public:
 			sw_->Audio().SetBusMute(bus_, !on);
 			BusSettings::SetBit("mixer/busMutes", bus_, !on, false);
 		});
-		solo_ = SmallToggle("PFL", "busSolo", TR("Mixer", "PFL: listen to this bus alone in the headphones (after its fader); the broadcast does not change."), this);
+		solo_ = SmallToggle("S", "busSolo", TR("Mixer", "Solo: listen to this bus alone in the headphones (after its fader); the broadcast does not change."), this);
 		connect(solo_, &QPushButton::toggled, this, [this](bool on) { sw_->Audio().SetBusSolo(bus_, on); });
 		/* «Звук» on a row of its own, S and M below it: every button wide enough to hit at once */
 		v->addWidget(mute_);
@@ -918,7 +917,7 @@ private:
 			for (int b = 0; b < myobs::kMaxBuses; b++)
 				if (a.BusSolo(b))
 					names << (b == 0 ? TR("Mixer", "Master") : TR("Mixer", "bus %1").arg(audioui::BusLetter(b)));
-			text = QString("%1: %2").arg(a.GetSoloMode() == myobs::AudioBus::SoloMode::Afl ? "AFL" : "PFL", names.join(", "));
+			text = TR("Mixer", "Solo (%1): %2").arg(a.GetSoloMode() == myobs::AudioBus::SoloMode::Afl ? "AFL" : "PFL", names.join(", "));
 		} else {
 			const int src = a.MonitorBus();
 			text = TR("Mixer", "Headphones: %1")
@@ -930,7 +929,7 @@ private:
 		QString tip = TR("Mixer", "What the headphones hear now. Device: %1").arg(pflName_.isEmpty() ? TR("Mixer", "none chosen") : pflName_);
 		if (noDevice) {
 			text = QString::fromUtf8("⚠ ") + text;
-			tip += "\n" + TR("Mixer", "PFL is on, but no headphones device is chosen: 🎧 → Device, or File → Settings → Sound.");
+			tip += "\n" + TR("Mixer", "Solo is on, but no headphones device is chosen: 🎧 → Device, or File → Settings → Sound.");
 		}
 		if (text + tip != hpShown_) {
 			hpShown_ = text + tip;
@@ -968,14 +967,14 @@ private:
 			act->setChecked(sw_->Audio().MonitorBus() == b);
 			srcs.push_back({act, b});
 		}
-		QMenu *mode = menu.addMenu(TR("Mixer", "Channel «PFL» button"));
-		QAction *pfl = mode->addAction(TR("Mixer", "PFL — before the fader and «Audio» (default)"));
+		QMenu *mode = menu.addMenu(TR("Mixer", "Solo of a channel"));
 		QAction *afl = mode->addAction(TR("Mixer", "AFL — after the fader (as the channel sounds)"));
+		QAction *pfl = mode->addAction(TR("Mixer", "PFL — before the fader"));
 		afl->setCheckable(true);
 		pfl->setCheckable(true);
 		afl->setChecked(sound::SoloAfl());
 		pfl->setChecked(!sound::SoloAfl());
-		QAction *off = menu.addAction(TR("Mixer", "PFL off everywhere"));
+		QAction *off = menu.addAction(TR("Mixer", "Solo off everywhere"));
 		off->setEnabled(sw_->Audio().AnySolo());
 		QAction *chosen = menu.exec(anchor->mapToGlobal(QPoint(0, anchor->height())));
 		if (!chosen)

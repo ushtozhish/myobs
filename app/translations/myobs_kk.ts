@@ -1041,8 +1041,8 @@ Return feed to the guest: %7</source>
         <translation>Барлық кірістер мен шиналарда солоны өшіру: құлаққап қайта өз көзін естиді</translation>
     </message>
     <message>
-        <source>PFL off everywhere</source>
-        <translation>PFL-ді барлық жерде өшіру</translation>
+        <source>Solo off everywhere</source>
+        <translation>Солоны барлық жерде өшіру</translation>
     </message>
     <message>
         <source>&lt;M|A|B…&gt; [on|off|toggle]</source>
@@ -3049,8 +3049,8 @@ Unpinned: opens on top and hides on a click outside it.</source>
         <translation>Дыбыс: жасыл жанса — кіріс дыбысы өз шиналарына барады; сөнсе — кіріс үнсіз (плиткадағы «Дыбыс» сияқты).</translation>
     </message>
     <message>
-        <source>PFL: listen to the channel in the headphones (the broadcast does not change). PFL (default): the channel&apos;s own signal before the fader — heard also with «Audio» off, the fader at −∞ and the input off air (the grey meter). Click — only this channel; Ctrl+click or right click — add it to the channels already on PFL. AFL (after the fader) instead: Settings → Sound.</source>
-        <translation>PFL: арнаны құлаққаппен тыңдау (эфир өзгермейді). PFL (әдепкі): арнаның фейдерге дейінгі өз сигналы — «Дыбыс» өшірулі, фейдер −∞ және кіріс эфирден тыс болса да естіледі (индикатордың сұр қабаты). Шерту — тек осы арна; Ctrl+шерту не оң шерту — PFL қосулы арналарға қосу. Оның орнына AFL (фейдерден кейін): Баптаулар → Дыбыс.</translation>
+        <source>Solo: listen to the channel in the headphones (does not change the broadcast). Click — only this channel; Ctrl+click or right click — add it to the channels already soloed. AFL (after the fader) or PFL (before it): Settings → Sound.</source>
+        <translation>Соло: арнаны құлаққаппен тыңдау (эфирге әсер етпейді). Шерту — тек осы арна; Ctrl+шерту не оң шерту — қосылғандарға қосу. AFL (фейдерден кейін) не PFL (фейдерге дейін): Баптаулар → Дыбыс.</translation>
     </message>
     <message>
         <source>Send the input&apos;s sound to bus M «Master» (stream and program recording)</source>
@@ -3077,8 +3077,8 @@ Unpinned: opens on top and hides on a click outside it.</source>
         <translation>Бүкіл шина дыбысы: жасыл жанса — шина естіледі; сөнсе — барған жерлердің бәрінде үнсіз (стрим, құрылғылар, қоңыраулар).</translation>
     </message>
     <message>
-        <source>PFL: listen to this bus alone in the headphones (after its fader); the broadcast does not change.</source>
-        <translation>PFL: осы шинаны құлаққаппен жалғыз тыңдау (фейдерінен кейін); эфир өзгермейді.</translation>
+        <source>Solo: listen to this bus alone in the headphones (after its fader); the broadcast does not change.</source>
+        <translation>Соло: осы шинаны құлаққаппен жалғыз тыңдау (фейдерінен кейін); эфир өзгермейді.</translation>
     </message>
     <message>
         <source>«M»: mix this bus into Master too (so the stream and the headphones hear it).</source>
@@ -3129,8 +3129,8 @@ Unpinned: opens on top and hides on a click outside it.</source>
         <translation>таңдалмаған</translation>
     </message>
     <message>
-        <source>PFL is on, but no headphones device is chosen: 🎧 → Device, or File → Settings → Sound.</source>
-        <translation>PFL қосулы, бірақ құлаққап құрылғысы таңдалмаған: 🎧 → Құрылғы, немесе Файл → Баптаулар → Дыбыс.</translation>
+        <source>Solo is on, but no headphones device is chosen: 🎧 → Device, or File → Settings → Sound.</source>
+        <translation>Соло қосулы, бірақ құлаққап құрылғысы таңдалмаған: 🎧 → Құрылғы, немесе Файл → Баптаулар → Дыбыс.</translation>
     </message>
     <message>
         <source>Device</source>
@@ -3153,20 +3153,20 @@ Unpinned: opens on top and hides on a click outside it.</source>
         <translation>%1 шинасы</translation>
     </message>
     <message>
-        <source>Channel «PFL» button</source>
-        <translation>Арнаның «PFL» батырмасы</translation>
+        <source>Solo of a channel</source>
+        <translation>Арна солосы</translation>
     </message>
     <message>
         <source>AFL — after the fader (as the channel sounds)</source>
         <translation>AFL — фейдерден кейін (арна қалай естілсе)</translation>
     </message>
     <message>
-        <source>PFL — before the fader and «Audio» (default)</source>
-        <translation>PFL — фейдерге және «Дыбыс»-қа дейін (әдепкі)</translation>
+        <source>PFL — before the fader</source>
+        <translation>PFL — фейдерге дейін</translation>
     </message>
     <message>
-        <source>PFL off everywhere</source>
-        <translation>PFL-ді барлық жерде өшіру</translation>
+        <source>Solo off everywhere</source>
+        <translation>Солоны барлық жерде өшіру</translation>
     </message>
     <message>
         <source>Headphones and solo…</source>
@@ -4090,16 +4090,16 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
         <translation>AFL — фейдерден кейін (арна қалай естілсе)</translation>
     </message>
     <message>
-        <source>PFL — before the fader and «Audio» (default)</source>
-        <translation>PFL — фейдерге және «Дыбыс»-қа дейін (әдепкі)</translation>
+        <source>PFL — before the fader</source>
+        <translation>PFL — фейдерге дейін</translation>
     </message>
     <message>
-        <source>Channel «PFL» button</source>
-        <translation>Арнаның «PFL» батырмасы</translation>
+        <source>Solo of a channel</source>
+        <translation>Арна солосы</translation>
     </message>
     <message>
-        <source>The sound engineer&apos;s headphones, like on a console: they hear Master (or the source chosen above). While «PFL» is pressed on channels or buses, they hear only those; releasing every PFL brings the source back. PFL never changes the broadcast. PFL hears the channel before its fader, «Audio» and Automix — also a muted channel off air; AFL hears it as it sounds after the fader.</source>
-        <translation>Дыбыс режиссерінің құлаққабы, пульттегідей: Мастерді (немесе жоғарыда таңдалған көзді) естиді. Арналарда не шиналарда «PFL» басылып тұрғанда тек солар естіледі; барлық PFL жіберілгенде көз қайтады. PFL эфирді ешқашан өзгертпейді. PFL арнаны фейдерге, «Дыбыс» пен автомикске дейін естиді — эфирден тыс өшірулі арнаны да; AFL — фейдерден кейін қалай естілсе солай.</translation>
+        <source>The sound engineer&apos;s headphones, like on a console: they hear Master (or the source chosen above). While «S» (solo) is pressed on channels or buses, they hear only those; releasing every solo brings the source back. Solo never changes the broadcast.</source>
+        <translation>Дыбыс режиссерінің құлаққабы, пульттегідей: Мастерді (немесе жоғарыда таңдалған көзді) естиді. Арналарда не шиналарда «S» (соло) басылып тұрғанда тек солар естіледі; барлық соло жіберілгенде көз қайтады. Соло эфирді ешқашан өзгертпейді.</translation>
     </message>
     <message>
         <source> ms</source>

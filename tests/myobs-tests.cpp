@@ -766,7 +766,7 @@ void TestHeadphones()
 		};
 		settle();
 		Check(a.MonitorBus() == 0 && !a.AnySolo(), "headphones: Master by default, nothing soloed");
-		Check(a.GetSoloMode() == myobs::AudioBus::SoloMode::Pfl, "headphones: the «PFL» buttons listen before the fader by default (PFL)");
+		Check(a.GetSoloMode() == myobs::AudioBus::SoloMode::Afl, "headphones: solo is AFL by default (PFL chosen in the headphones menu)");
 		expect(hp->meter.Recent(), 0.5, "nothing soloed: the headphones hear Master (1 + 3)");
 		obs_source_set_volume(sw.InputSource(1), 0.5f);
 		a.SetSoloMode(myobs::AudioBus::SoloMode::Afl);
@@ -852,7 +852,7 @@ void TestHeadphones()
 		a.TakeInputLevels(sw.InputSource(0), pre, post);
 		Check(std::fabs(pre[0] - 0.1f) < 0.01f && std::fabs(post[0] - 0.05f) < 0.01f, "meter: fader −6 dB — pre 0.1, to the mix 0.05");
 
-		/* PFL (the default mode) of an input with «Звук» off, the fader at −∞, Automix on and off air: the
+		/* headphones mode PFL: solo of an input with «Звук» off, the fader at −∞, Automix on and off air: the
 		 * headphones get exactly its pre-fader signal (the grey meter layer), after its gain; Master none */
 		a.SetSoloMode(myobs::AudioBus::SoloMode::Pfl);
 		obs_source_t *const s3 = sw.InputSource(2);
@@ -2683,6 +2683,7 @@ void TestClipEffects()
 		au.AddSink("pfl-clip", hp);
 		au.SetHeadphonesSink("pfl-clip");
 		au.SetMonitorBus(-1);
+		au.SetSoloMode(myobs::AudioBus::SoloMode::Pfl);
 		obs_source_set_muted(clip, true);
 		obs_source_set_volume(clip, 0.0f);
 		au.SetSolo(clip, true);
@@ -2697,6 +2698,7 @@ void TestClipEffects()
 		Check(std::fabs(heard - 0.2) < 0.03, "clip PFL: muted at −∞, the headphones hear the clip before its fader");
 		Check(prog < 0.01, "clip PFL: the program gets nothing of the muted clip");
 		au.ClearSolo();
+		au.SetSoloMode(myobs::AudioBus::SoloMode::Afl);
 		au.SetHeadphonesSink("");
 		au.RemoveSink("pfl-clip");
 		obs_source_set_muted(clip, false);

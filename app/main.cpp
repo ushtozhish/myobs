@@ -131,8 +131,6 @@ QPushButton#afv:checked { background: #4a2c0c; border-color: #f28c1e; color: #ff
 QPushButton#tileMute { padding: 0 4px; font-size: 10px; font-weight: bold; color: #8a8f97; background: #1b1d21; border: 1px solid #3a3f47; }
 QPushButton#tileMute { color: #ff6b5a; border-color: #7a2a26; }
 QPushButton#tileMute:checked { background: #1f6f35; border-color: #3fb950; color: #fff; }
-QPushButton#tilePfl { padding: 0; font-size: 10px; font-weight: bold; color: #8a8f97; background: #1b1d21; border: 1px solid #3a3f47; }
-QPushButton#tilePfl:checked { background: #f28c1e; border-color: #ffb35c; color: #1b1d21; }
 QPushButton#mixerToggle:checked { background: #2a3a4f; border-color: #3a8ee6; color: #fff; }
 QSplitter::handle { background: #2c3036; }
 QSlider::groove:horizontal { height: 4px; background: #33373e; }
@@ -1489,7 +1487,7 @@ public:
 			std::vector<std::pair<QString, QAbstractButton *>> buttons;
 			for (QAbstractButton *b : findChildren<QAbstractButton *>()) {
 				const QString n = b->objectName();
-				bool take = n == "cut" || n == "fade" || n == "merge" || n == "tileOv" || n == "cube" || n == "afv" || n == "tileMute" || n == "tilePfl";
+				bool take = n == "cut" || n == "fade" || n == "merge" || n == "tileOv" || n == "cube" || n == "afv" || n == "tileMute";
 				if (!take && b->isCheckable())
 					for (QWidget *p = b->parentWidget(); p && p != this; p = p->parentWidget())
 						if (p->objectName() == "chStrip" || p->objectName() == "busStrip") {

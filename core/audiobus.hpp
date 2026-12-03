@@ -155,12 +155,10 @@ public:
 	// Bus meter: highest linear peak per channel (after level and mute) since the last call.
 	void TakeBusPeak(int bus, float &l, float &r);
 
-	// PFL / solo («PFL» buttons; SetSolo = the same flag): while any input or bus is on PFL, the
-	// headphones (the monitoring device) hear only those inputs and buses instead of their source.
-	// Inputs: SoloMode PFL (default, like a console: the input's own signal after trim and its effects,
-	// before the fader, «Звук» (mute) and automix - exactly the grey pre-fader meter layer; heard also
-	// with «Звук» off, the fader at −∞ and the input off air) or AFL (after the fader and «Звук», before
-	// automix). Buses: after their fader.
+	// Solo (vMix «Solo»; SetPfl = the same flag): while any input or bus is soloed, the headphones
+	// (the monitoring device) hear only the soloed inputs and buses instead of their source.
+	// Inputs: SoloMode AFL (after the fader and «Звук», before automix - default, like vMix) or PFL
+	// (before trim, fader, «Звук» and automix). Buses: after their fader.
 	enum class SoloMode { Afl, Pfl };
 	void SetSoloMode(SoloMode m);
 	SoloMode GetSoloMode() const;
@@ -321,7 +319,7 @@ private:
 	BusState busState_[kMaxBuses];
 	std::string pflSink_;
 	int monitorBus_ = 0;
-	SoloMode soloMode_ = SoloMode::Pfl;
+	SoloMode soloMode_ = SoloMode::Afl;
 	float hpLevel_ = 1.0f, hpGain_ = 1.0f;
 	float hpPeak_[2] = {0.0f, 0.0f};
 	/* fader automation: own lock, the volume is set outside mutex_ */

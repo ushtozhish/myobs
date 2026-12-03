@@ -54,15 +54,13 @@ inline void SetHeadphonesDb(double db)
 {
 	QSettings().setValue("mixer/hpDb", db);
 }
-/* «PFL» buttons: PFL (before the fader and «Звук», default) or AFL (after them). A new key: 0.10 kept
- * AFL as the default under "mixer/soloMode" - every computer starts on PFL now. */
 inline bool SoloAfl()
 {
-	return QSettings().value("mixer/listenMode", "pfl").toString() == "afl";
+	return QSettings().value("mixer/soloMode", "afl").toString() != "pfl";
 }
 inline void SetSoloAfl(bool afl)
 {
-	QSettings().setValue("mixer/listenMode", afl ? "afl" : "pfl");
+	QSettings().setValue("mixer/soloMode", afl ? "afl" : "pfl");
 }
 inline int CutRampMs()
 {

@@ -1041,8 +1041,8 @@ Return feed to the guest: %7</source>
         <translation>Соло выключить на всех входах и шинах: наушники снова слышат свой источник</translation>
     </message>
     <message>
-        <source>PFL off everywhere</source>
-        <translation>PFL выключить везде</translation>
+        <source>Solo off everywhere</source>
+        <translation>Соло выключить везде</translation>
     </message>
     <message>
         <source>&lt;M|A|B…&gt; [on|off|toggle]</source>
@@ -3049,8 +3049,8 @@ Unpinned: opens on top and hides on a click outside it.</source>
         <translation>Звук: горит зелёным — звук входа идёт в его шины; погашена — вход молчит (то же, что «Звук» на плитке).</translation>
     </message>
     <message>
-        <source>PFL: listen to the channel in the headphones (the broadcast does not change). PFL (default): the channel&apos;s own signal before the fader — heard also with «Audio» off, the fader at −∞ and the input off air (the grey meter). Click — only this channel; Ctrl+click or right click — add it to the channels already on PFL. AFL (after the fader) instead: Settings → Sound.</source>
-        <translation>PFL: прослушка канала в наушниках (эфир не меняется). PFL (по умолчанию): собственный сигнал канала до фейдера — слышно и при выключенном «Звук», фейдере на −∞ и вне эфира (серый слой индикатора). Клик — только этот канал; Ctrl+клик или правый клик — добавить к уже включённым. AFL (после фейдера) вместо этого: Настройки → Звук.</translation>
+        <source>Solo: listen to the channel in the headphones (does not change the broadcast). Click — only this channel; Ctrl+click or right click — add it to the channels already soloed. AFL (after the fader) or PFL (before it): Settings → Sound.</source>
+        <translation>Соло: прослушка канала в наушниках (на эфир не влияет). Клик — только этот канал; Ctrl+клик или правый клик — добавить к уже включённым. AFL (после фейдера) или PFL (до фейдера): Настройки → Звук.</translation>
     </message>
     <message>
         <source>Send the input&apos;s sound to bus M «Master» (stream and program recording)</source>
@@ -3077,8 +3077,8 @@ Unpinned: opens on top and hides on a click outside it.</source>
         <translation>Звук всей шины: горит зелёным — шина звучит; погашена — молчит везде, куда идёт (стрим, устройства, звонки).</translation>
     </message>
     <message>
-        <source>PFL: listen to this bus alone in the headphones (after its fader); the broadcast does not change.</source>
-        <translation>PFL: слушать эту шину одну в наушниках (после её фейдера); эфир не меняется.</translation>
+        <source>Solo: listen to this bus alone in the headphones (after its fader); the broadcast does not change.</source>
+        <translation>Соло: слушать эту шину одну в наушниках (после её фейдера); эфир не меняется.</translation>
     </message>
     <message>
         <source>«M»: mix this bus into Master too (so the stream and the headphones hear it).</source>
@@ -3129,8 +3129,8 @@ Unpinned: opens on top and hides on a click outside it.</source>
         <translation>не выбрано</translation>
     </message>
     <message>
-        <source>PFL is on, but no headphones device is chosen: 🎧 → Device, or File → Settings → Sound.</source>
-        <translation>PFL включён, но устройство наушников не выбрано: 🎧 → Устройство, или Файл → Настройки → Звук.</translation>
+        <source>Solo is on, but no headphones device is chosen: 🎧 → Device, or File → Settings → Sound.</source>
+        <translation>Соло включено, но устройство наушников не выбрано: 🎧 → Устройство, или Файл → Настройки → Звук.</translation>
     </message>
     <message>
         <source>Device</source>
@@ -3153,20 +3153,20 @@ Unpinned: opens on top and hides on a click outside it.</source>
         <translation>Шина %1</translation>
     </message>
     <message>
-        <source>Channel «PFL» button</source>
-        <translation>Кнопка «PFL» канала</translation>
+        <source>Solo of a channel</source>
+        <translation>Соло канала</translation>
     </message>
     <message>
         <source>AFL — after the fader (as the channel sounds)</source>
         <translation>AFL — после фейдера (как звучит канал)</translation>
     </message>
     <message>
-        <source>PFL — before the fader and «Audio» (default)</source>
-        <translation>PFL — до фейдера и «Звук» (по умолчанию)</translation>
+        <source>PFL — before the fader</source>
+        <translation>PFL — до фейдера</translation>
     </message>
     <message>
-        <source>PFL off everywhere</source>
-        <translation>PFL выключить везде</translation>
+        <source>Solo off everywhere</source>
+        <translation>Соло выключить везде</translation>
     </message>
     <message>
         <source>Headphones and solo…</source>
@@ -4090,16 +4090,16 @@ MyOBS перезапустится с новым проектом.</translation>
         <translation>AFL — после фейдера (как звучит канал)</translation>
     </message>
     <message>
-        <source>PFL — before the fader and «Audio» (default)</source>
-        <translation>PFL — до фейдера и «Звук» (по умолчанию)</translation>
+        <source>PFL — before the fader</source>
+        <translation>PFL — до фейдера</translation>
     </message>
     <message>
-        <source>Channel «PFL» button</source>
-        <translation>Кнопка «PFL» канала</translation>
+        <source>Solo of a channel</source>
+        <translation>Соло канала</translation>
     </message>
     <message>
-        <source>The sound engineer&apos;s headphones, like on a console: they hear Master (or the source chosen above). While «PFL» is pressed on channels or buses, they hear only those; releasing every PFL brings the source back. PFL never changes the broadcast. PFL hears the channel before its fader, «Audio» and Automix — also a muted channel off air; AFL hears it as it sounds after the fader.</source>
-        <translation>Наушники звукорежиссёра, как на пульте: слышат Мастер (или источник, выбранный выше). Пока на каналах или шинах нажата «PFL», слышны только они; когда все PFL отпущены, возвращается источник. PFL никогда не меняет эфир. PFL слышит канал до его фейдера, «Звук» и автомикса — и выключенный канал вне эфира; AFL — так, как канал звучит после фейдера.</translation>
+        <source>The sound engineer&apos;s headphones, like on a console: they hear Master (or the source chosen above). While «S» (solo) is pressed on channels or buses, they hear only those; releasing every solo brings the source back. Solo never changes the broadcast.</source>
+        <translation>Наушники звукорежиссёра, как на пульте: слышат Мастер (или источник, выбранный выше). Пока на каналах или шинах нажато «S» (соло), слышны только они; когда все соло отпущены, возвращается источник. Соло никогда не меняет эфир.</translation>
     </message>
     <message>
         <source> ms</source>

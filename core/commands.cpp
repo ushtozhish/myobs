@@ -208,7 +208,7 @@ const std::vector<CommandDef> &CommandCatalog()
 		 "solo 2 add", "sound", QT_TRANSLATE_NOOP("Commands", "Solo (headphones)"),
 		 {P(kInput, T::Input), C(QT_TRANSLATE_NOOP("Commands", "solo"), {"toggle", "on", "off", "add"}, true)}},
 		{"solo/off", "", QT_TRANSLATE_NOOP("Commands", "Solo off on all inputs and buses: the headphones hear their source again"), "solo/off", "sound",
-		 QT_TRANSLATE_NOOP("Commands", "PFL off everywhere"), {}},
+		 QT_TRANSLATE_NOOP("Commands", "Solo off everywhere"), {}},
 		{"bus/solo", QT_TRANSLATE_NOOP("Commands", "<M|A|B…> [on|off|toggle]"), QT_TRANSLATE_NOOP("Commands", "Solo a bus: listen to it alone in the headphones (after its fader)"),
 		 "bus/solo A on", "sound", QT_TRANSLATE_NOOP("Commands", "Bus solo"), {P(kBus, T::Bus), P(kState, T::OnOff, true)}},
 		{"bus/master", QT_TRANSLATE_NOOP("Commands", "<A|B…> [on|off|toggle]"), QT_TRANSLATE_NOOP("Commands", "Bus «M» button: the bus is also mixed into Master (and the headphones)"),
