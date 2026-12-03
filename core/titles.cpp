@@ -729,7 +729,7 @@ void Compose(Title &t)
 	gs_blend_state_push();
 	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
 	/* the gradient's ramp (only when its stops change) */
-	if (st.box && st.boxGradient) {
+	if (st.box) { /* also for a solid box: D3D11 draws only with every shader parameter set */
 		char sig[64];
 		std::string key;
 		for (const GradientStop &gs : st.grad.stops) {
@@ -759,8 +759,12 @@ void Compose(Title &t)
 		gs_effect_set_vec2(gs_effect_get_param_by_name(fx, "size"), &size);
 		gs_effect_set_float(gs_effect_get_param_by_name(fx, "radius"), radius);
 		float mode = -1.0f;
-		if (g && t.ramp) {
+		static const TitleGradient solid;
+		if (g && t.ramp)
 			mode = (float)(int)g->type;
+		else
+			g = &solid; /* every parameter set; grad_mode -1 = the solid colour */
+		{
 			const float rad = g->angle * 3.14159265f / 180.0f;
 			vec2 dir, c;
 			dir.x = std::cos(rad);
@@ -778,6 +782,8 @@ void Compose(Title &t)
 			gs_effect_set_float(gs_effect_get_param_by_name(fx, "ramp_n"), (float)kRampN);
 			gs_effect_set_texture(gs_effect_get_param_by_name(fx, "ramp"), t.ramp);
 		}
+		if (!t.ramp)
+			return;
 		gs_effect_set_float(gs_effect_get_param_by_name(fx, "grad_mode"), mode);
 		gs_matrix_push();
 		gs_matrix_translate3f(x, y, 0.0f);
