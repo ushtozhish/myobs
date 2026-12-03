@@ -44,6 +44,8 @@ extern "C" {
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
+#include <cstdint>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>

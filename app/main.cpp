@@ -618,10 +618,11 @@ public:
 				return;
 			*finished = true;
 			/* the layers and colour windows last, then the checks */
-			DemoLayersColor(dir, [this, dir]() {
-				DemoScreens(dir, [this, dir]() {
-					DemoZoom(dir, [this, dir]() {
-						DemoOutputs(dir, [this]() {
+			/* NDI / SRT outputs first (short), then the layers and colour windows, then the checks */
+			DemoOutputs(dir, [this, dir]() {
+				DemoLayersColor(dir, [this, dir]() {
+					DemoScreens(dir, [this, dir]() {
+						DemoZoom(dir, [this]() {
 							DemoChecks();
 							QApplication::quit();
 						});
@@ -1347,8 +1348,8 @@ public:
 		});
 	}
 
-	/* NDI / SRT outputs and the «+ SRT» input: an SRT output (listener, port 19500) sends the program,
-	 * an SRT input calls it and shows it with its numbers on the tile; NDI outputs on the settings page
+	/* NDI / SRT outputs and the «+ SRT» input: an «+ SRT» input (listener, port 19500)
+	 * gets the program from an SRT output that calls it and shows it with its numbers on the tile; NDI outputs on the settings page
 	 * (on CI without the NDI runtime they say so); screenshots 40_srt_input.png, 41_outputs.png,
 	 * 42_analytics_outputs.png and checks */
 	void DemoOutputs(const QString &dir, std::function<void()> done)
@@ -1388,7 +1389,8 @@ public:
 		srt.id = "demo-srt";
 		srt.preset = "srt";
 		srt.name = TR("Demo", "SRT · studio B");
-		srt.srtMode = "listener";
+		srt.srtMode = "caller"; /* calls the «+ SRT» input below, which listens */
+		srt.srtHost = "127.0.0.1";
 		srt.srtPort = 19500;
 		srt.srtLatency = 120;
 		srt.srtStreamId = "studio";
@@ -1397,19 +1399,18 @@ public:
 		srt.autostart = true;
 		platforms.push_back(srt);
 		appstreams::SavePlatforms(platforms);
-		const bool srtOn = myobs::Commands().Run("srt/start", {"demo-srt"});
-		check(srtOn, "command «srt/start» starts the SRT output");
-		/* the «+ SRT» input calls it */
+		/* the «+ SRT» input listens on 19500, the SRT output calls it */
 		OBSDataAutoRelease s = obs_data_create();
 		obs_data_set_string(s, "proto", "srt");
-		obs_data_set_string(s, "mode", "caller");
-		obs_data_set_string(s, "host", "127.0.0.1");
+		obs_data_set_string(s, "mode", "listener");
 		obs_data_set_int(s, "port", 19500);
 		obs_data_set_int(s, "latency", 120);
 		obs_data_set_string(s, "passphrase", "demo-srt-passphrase");
 		obs_data_set_string(s, "streamid", "studio");
 		inputs_->AddDemoInput("srt", TR("Demo", "SRT · studio B"), "myobs_net", s, true);
 		const int index = switcher_->InputCount() - 1;
+		const bool srtOn = myobs::Commands().Run("srt/start", {"demo-srt"});
+		check(srtOn, "command «srt/start» starts the SRT output");
 		obs_source_t *in = switcher_->InputSource(index);
 		WaitFor([in]() {
 			const QJsonObject o = outputsui::NetStats(in);
@@ -1422,7 +1423,7 @@ public:
 			check(myobs::Commands().Run("input/reconnect", {index + 1}), "command «input/reconnect» reaches the SRT input");
 			inputs_->SelectTab("0");
 			inputs_->ScrollToInput(index);
-			QTimer::singleShot(2500, this, [=, this]() { /* connected again, fresh numbers on the tile */
+			QTimer::singleShot(1800, this, [=, this]() { /* connected again, fresh numbers on the tile */
 				QApplication::processEvents();
 				RefreshSwitch();
 				auto targets = inputs_->ThumbTargets();
@@ -1435,14 +1436,14 @@ public:
 					d.ShowOutputs();
 					d.resize(780, 760);
 					d.show();
-					demoui::Wait(1200); /* the page's state refresh (twice a second) */
+					demoui::Wait(900); /* the page's state refresh (twice a second) */
 					d.grab().save(dir + "/41_outputs.png");
 					blog(LOG_INFO, "demo screenshot 41_outputs.png");
 					check(d.Outputs() && d.Outputs()->NdiCardCount() == 3, "«NDI / SRT outputs» page lists the three NDI outputs");
 					d.close();
 				}
 				ShowAnalytics();
-				QTimer::singleShot(1200, this, [=, this]() {
+				QTimer::singleShot(1000, this, [=, this]() {
 					if (analytics_) {
 						analytics_->grab().save(dir + "/42_analytics_outputs.png");
 						const QString text = analytics_->Text();
@@ -1455,7 +1456,7 @@ public:
 					done();
 				});
 			});
-		}, 12000);
+		}, 15000);
 	}
 
 	/* Zoom with the test meeting (the mock bridge, no Zoom needed): three participants as inputs (by
