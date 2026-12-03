@@ -81,7 +81,7 @@ struct FormatFilter {
 	std::atomic<int> rotation{0};
 	std::atomic<uint32_t> lastW{0}, lastH{0}; // the guest picture last drawn (rotated)
 	std::atomic<long long> held{0};
-	float poll = 0.0f;
+	std::atomic<uint64_t> polledNs{0};
 	/* graphics thread */
 	gs_texrender_t *in = nullptr;
 	uint32_t texW = 0, texH = 0;
@@ -153,13 +153,14 @@ uint32_t FilterHeight(void *data)
 	return h;
 }
 
-void FilterTick(void *data, float seconds)
+/* the rotation the guest's page asks for, at most every 200 ms (from the tick and from the render) */
+void PollRotation(FormatFilter *f)
 {
-	auto *f = static_cast<FormatFilter *>(data);
-	f->poll += seconds;
-	if (f->poll < 0.2f)
+	const uint64_t now = os_gettime_ns();
+	const uint64_t last = f->polledNs.load();
+	if (last && now - last < 200000000ull)
 		return;
-	f->poll = 0.0f;
+	f->polledNs = now;
 	obs_source_t *parent = obs_filter_get_parent(f->self);
 	if (!parent)
 		return;
@@ -169,6 +170,11 @@ void FilterTick(void *data, float seconds)
 		rotation = (int)calldata_int(&cd, "rotation");
 	calldata_free(&cd);
 	f->rotation = rotation == 90 || rotation == 180 || rotation == 270 ? rotation : 0;
+}
+
+void FilterTick(void *data, float)
+{
+	PollRotation(static_cast<FormatFilter *>(data));
 }
 
 /* a rectangle of the rotated picture -> the same pixels in the picture as decoded (w x h) */
@@ -210,6 +216,7 @@ void ToNative(int rotation, double w, double h, double x0, double y0, double x1,
 void FilterRender(void *data, gs_effect_t *)
 {
 	auto *f = static_cast<FormatFilter *>(data);
+	PollRotation(f);
 	obs_source_t *target = obs_filter_get_target(f->self);
 	obs_source_t *parent = obs_filter_get_parent(f->self);
 	const int rotation = f->rotation.load();
@@ -558,7 +565,9 @@ void ApplyGuestFormat(obs_source_t *call)
 	obs_data_set_int(fs, "format", (int)CallGuestFormat(call));
 	obs_data_set_int(fs, "fit", (int)CallGuestFit(call));
 	if (obs_source_t *f = FindFormatFilter(call)) {
-		obs_source_update(f, fs); /* the same filter: no new source, no new size until the next frame */
+		obs_source_update(f, fs); /* the same filter: no new source */
+		if (auto *d = static_cast<FormatFilter *>(obs_obj_get_data(f))) /* at once (libobs defers video updates to the tick) */
+			FilterUpdate(d, fs);
 		obs_source_release(f);
 	} else if (obs_source_t *nf = obs_source_create_private(kCallFormatFilterId, "MyOBS guest format", fs)) {
 		obs_source_filter_add(call, nf);

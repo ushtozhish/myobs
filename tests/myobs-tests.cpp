@@ -4510,9 +4510,7 @@ int main()
 		TestStinger();
 		TestRemoveInput();
 		TestFitMode();
-		/* calls early: a crash of a later test must not hide them */
-		std::printf("  -- guest feed\n");
-		TestGuestFeed();
+		/* the call format and return early: a crash of a later test must not hide them */
 		std::printf("  -- call format and return\n");
 		callfmt::Run();
 		TestAudio();
@@ -4542,6 +4540,8 @@ int main()
 		TestSoundFx();
 		TestClipEffects();
 		TestClipChaos();
+		std::printf("  -- guest feed\n");
+		TestGuestFeed();
 		TestBrowser();
 		TestBrowserInteract();
 		TestColorGpu();
