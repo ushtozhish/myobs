@@ -57,6 +57,9 @@ extern "C" {
 
 OBS_DECLARE_MODULE()
 
+/* libsrt's logging_api.h redefines LOG_INFO / LOG_WARNING with syslog numbers: the engine's own levels */
+constexpr int kLogInfo = 300, kLogWarning = 200;
+
 namespace {
 
 constexpr const char *kId = "myobs_net";
@@ -477,7 +480,7 @@ private:
 				return SRT_INVALID_SOCK;
 			}
 			listen_ = l;
-			blog(LOG_INFO, "[MyOBS net] '%s': SRT listening on port %d", obs_source_get_name(source_), c.port);
+			blog(kLogInfo, "[MyOBS net] '%s': SRT listening on port %d", obs_source_get_name(source_), c.port);
 		}
 		SetState("listening");
 		const int eid = srt_epoll_create();
@@ -499,7 +502,7 @@ private:
 					int sidLen = sizeof(sid) - 1;
 					if (srt_getsockflag(got, SRTO_STREAMID, sid, &sidLen) == 0 && sidLen > 0 && !c.streamid.empty() &&
 					    c.streamid != std::string(sid, (size_t)sidLen)) {
-						blog(LOG_WARNING, "[MyOBS net] '%s': caller with another stream id refused",
+						blog(kLogWarning, "[MyOBS net] '%s': caller with another stream id refused",
 						     obs_source_get_name(source_));
 						srt_close(got);
 						got = SRT_INVALID_SOCK;
@@ -598,8 +601,8 @@ private:
 		AVDictionary *opts = nullptr;
 		/* low latency: a short look at the stream, and what was read for it is not played (no backlog
 		 * that would stay as delay); the picture starts at the next key frame */
-		av_dict_set(&opts, "probesize", "1000000", 0);
-		av_dict_set(&opts, "analyzeduration", "1000000", 0);
+		av_dict_set(&opts, "probesize", "3000000", 0);
+		av_dict_set(&opts, "analyzeduration", "2500000", 0); /* a key frame every 2 s still seen */
 		av_dict_set(&opts, "fflags", "nobuffer", 0);
 		int r = 0;
 		if (c.IsSrt()) {
@@ -619,7 +622,7 @@ private:
 			fmt->pb = avio;
 			fmt->flags |= AVFMT_FLAG_CUSTOM_IO;
 			SetState("starting");
-			blog(LOG_INFO, "[MyOBS net] '%s': SRT connected (%s)", obs_source_get_name(source_), c.Describe().c_str());
+			blog(kLogInfo, "[MyOBS net] '%s': SRT connected (%s)", obs_source_get_name(source_), c.Describe().c_str());
 			r = avformat_open_input(&fmt, nullptr, av_find_input_format("mpegts"), &opts);
 #else
 			/* no libsrt in this build: FFmpeg's own SRT protocol */
@@ -671,8 +674,10 @@ private:
 		}
 		lastActivityNs_ = NowNs();
 		avformat_find_stream_info(fmt, nullptr);
-		const int vi = av_find_best_stream(fmt, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
-		const int ai = av_find_best_stream(fmt, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+		int vi = av_find_best_stream(fmt, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+		int ai = av_find_best_stream(fmt, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+		blog(kLogInfo, "[MyOBS net] '%s': %u stream(s) found, video #%d, sound #%d", obs_source_get_name(source_),
+		     fmt->nb_streams, vi, ai);
 		AVCodecContext *vdec = vi >= 0 ? OpenVideo(fmt->streams[vi], c.hwDecode) : nullptr;
 		AVCodecContext *adec = ai >= 0 ? OpenAudio(fmt->streams[ai]) : nullptr;
 		{
@@ -683,11 +688,9 @@ private:
 				stats_.audio = std::string(avcodec_get_name(adec->codec_id));
 			error_.clear();
 		}
-		if (!vdec && !adec) {
-			SetState("reconnecting", "no picture or sound in the stream");
-		} else {
+		{ /* picture or sound found later (a stream announced after the analysis) opens when it comes */
 			SetState("live");
-			blog(LOG_INFO, "[MyOBS net] '%s': receiving %s%s%s", obs_source_get_name(source_),
+			blog(kLogInfo, "[MyOBS net] '%s': receiving %s%s%s", obs_source_get_name(source_),
 			     vdec ? avcodec_get_name(vdec->codec_id) : "", vdec && adec ? " + " : "",
 			     adec ? avcodec_get_name(adec->codec_id) : "");
 			sessionBaseNs_ = NowNs();
@@ -698,10 +701,33 @@ private:
 			int64_t sampleAt = NowNs();
 			int64_t framesAt = 0;
 			bytes_ = 0;
+			const int64_t openedNs = NowNs();
 			while (!Stopping()) {
 				r = av_read_frame(fmt, pkt);
 				if (r < 0)
 					break;
+				if (pkt->stream_index >= 0 && pkt->stream_index < (int)fmt->nb_streams) {
+					AVStream *st = fmt->streams[pkt->stream_index];
+					if (!vdec && st->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && st->codecpar->codec_id != AV_CODEC_ID_NONE) {
+						vi = pkt->stream_index;
+						vdec = OpenVideo(st, c.hwDecode);
+						std::lock_guard<std::mutex> lock(statsMutex_);
+						if (vdec)
+							stats_.video = std::string(avcodec_get_name(vdec->codec_id));
+					}
+					if (!adec && st->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && st->codecpar->codec_id != AV_CODEC_ID_NONE) {
+						ai = pkt->stream_index;
+						adec = OpenAudio(st);
+						std::lock_guard<std::mutex> lock(statsMutex_);
+						if (adec)
+							stats_.audio = std::string(avcodec_get_name(adec->codec_id));
+					}
+				}
+				if (!vdec && !adec && NowNs() - openedNs > 10'000'000'000LL) {
+					r = AVERROR_INVALIDDATA;
+					SetState("reconnecting", "no picture or sound in the stream");
+					break;
+				}
 				lastActivityNs_ = NowNs();
 				if (!c.IsSrt())
 					CountBytes(pkt->size);
@@ -709,7 +735,7 @@ private:
 				if (vdec && pkt->stream_index == vi) {
 					if (avcodec_send_packet(vdec, pkt) < 0 && hwActive_) {
 						/* the card cannot decode this stream: the processor takes over */
-						blog(LOG_WARNING, "[MyOBS net] '%s': hardware decoding failed, CPU decoding",
+						blog(kLogWarning, "[MyOBS net] '%s': hardware decoding failed, CPU decoding",
 						     obs_source_get_name(source_));
 						avcodec_free_context(&vdec);
 						vdec = OpenVideo(fmt->streams[vi], false);
@@ -750,7 +776,7 @@ private:
 				char e[128];
 				av_strerror(r, e, sizeof(e));
 				SetState("reconnecting", r == AVERROR_EOF ? std::string("the sender stopped") : std::string(e));
-				blog(LOG_INFO, "[MyOBS net] '%s': stream ended (%s), connecting again", obs_source_get_name(source_), e);
+				blog(kLogInfo, "[MyOBS net] '%s': stream ended (%s), connecting again", obs_source_get_name(source_), e);
 			}
 			av_frame_free(&sw);
 			av_frame_free(&frame);
