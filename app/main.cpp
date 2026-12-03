@@ -150,7 +150,7 @@ public:
 	{
 		setObjectName("MyOBS");
 		setAttribute(Qt::WA_StyledBackground);
-		setStyleSheet(QString(kStyle) + overlaysui::kStyle + transui::kStyle);
+		setStyleSheet(QString(kStyle) + overlaysui::kStyle + transui::kStyle + screensui::kStyle);
 		setWindowTitle("MyOBS");
 		resize(1440, 900);
 
@@ -595,9 +595,11 @@ public:
 			*finished = true;
 			/* the layers and colour windows last, then the checks */
 			DemoLayersColor(dir, [this, dir]() {
-				DemoZoom(dir, [this]() {
-					DemoChecks();
-					QApplication::quit();
+				DemoScreens(dir, [this, dir]() {
+					DemoZoom(dir, [this]() {
+						DemoChecks();
+						QApplication::quit();
+					});
 				});
 			});
 		};
@@ -1202,6 +1204,75 @@ public:
 					const bool grade = cam2 < list.size() && list[cam2].toObject()["grade"].toObject()["saturation"].toDouble() > 1.19;
 					check(layers, "project: layers of an input and its base transform");
 					check(grade, "project: colour grade of an input");
+					done();
+				});
+			});
+		});
+	}
+
+	/* screen buses (screens.hpp): the clip in Preview goes to screen S2 (FADE, from the start, sound into
+	 * bus B), the placeholder to S1 by command - the program does not change; the strip «Экраны», the
+	 * tile badges, the screen's own picture and the multiview with the screens; screenshots and checks */
+	void DemoScreens(const QString &dir, std::function<void()> done)
+	{
+		auto check = [](bool ok, const QString &what) {
+			blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: %s", ok ? "OK" : "FAIL", what.toUtf8().constData());
+		};
+		auto find = [this](const QString &name) {
+			for (int i = 0; i < switcher_->InputCount(); i++)
+				if (QString::fromStdString(switcher_->InputName(i)) == name)
+					return i;
+			return -1;
+		};
+		ScreenOutputs *out = inputs_->Screens();
+		myobs::ScreenBuses *buses = out ? out->Buses() : nullptr;
+		int clip = find(TR("Demo", "Clip · intro"));
+		const int splash = find(TR("Demo", "Placeholder"));
+		if (clip < 0 || clip == switcher_->Program())
+			clip = splash;
+		if (!buses || clip < 0) {
+			check(false, "screens demo: screen buses and a clip");
+			done();
+			return;
+		}
+		const int program = switcher_->Program();
+		inputs_->SelectTab("0");
+		myobs::Commands().Run("screen/sound", {2, "B"});
+		myobs::Commands().Run("preview", {clip + 1});
+		QTimer::singleShot(400, this, [=, this]() {
+			const bool sent = myobs::Commands().Run("screen/send", {2}); /* = the S2 button / Alt+2 */
+			const int other = splash >= 0 && splash != clip ? splash : (clip + 1) % switcher_->InputCount();
+			myobs::Commands().Run("screen/send", {1, other + 1, "cut"});
+			check(sent, "screens: «screen/send 2» sends Preview to screen 2");
+			QTimer::singleShot(2500, this, [=, this]() {
+				check(buses->Input(1) == clip, "screens: screen 2 shows the clip from Preview");
+				check(switcher_->Program() == program, "screens: the program did not change");
+				check((buses->ScreensOf(clip) & 2u) != 0, "screens: the clip's tile gets the badge «S2»");
+				check(buses->SoundBus(1) == 2, "screens: screen 2 sound into bus B");
+				QApplication::processEvents();
+				RefreshSwitch();
+				auto targets = inputs_->ThumbTargets();
+				const size_t thumbs = targets.size();
+				targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+				demo::Shot(this, targets, true, program_, thumbs).save(dir + "/33_screens_main.png");
+				blog(LOG_INFO, "demo screenshot 33_screens_main.png");
+				/* what screen 2 shows (its own full-screen window on an LED; here a window of the same picture) */
+				auto w = std::make_shared<ScreenWindow>(SourceDisplay::Mode::Source);
+				w->resize(960, 540);
+				w->Display()->SetSource(buses->Source(1));
+				w->show();
+				QApplication::processEvents();
+				demo::Shot(w.get(), {{w->Display(), buses->Source(1)}}, false, nullptr).save(dir + "/34_screen_output.png");
+				blog(LOG_INFO, "demo screenshot 34_screen_output.png");
+				w->close();
+				multiview_->ShowWindow(this);
+				QTimer::singleShot(1500, this, [=, this]() {
+					if (mvui::Window *mw = multiview_->WindowWidget()) {
+						QApplication::processEvents();
+						demo::Shot(mw, {{mw->Display(), mvui::Source()}}, false, nullptr).save(dir + "/35_multiview_screens.png");
+						blog(LOG_INFO, "demo screenshot 35_multiview_screens.png");
+						mw->close();
+					}
 					done();
 				});
 			});

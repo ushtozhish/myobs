@@ -98,6 +98,17 @@ public:
 		}
 	}
 
+	/* screen outputs (screens.hpp «Экраны») as extra tiles after the inputs, blue tally; changed only when they change */
+	void SetScreenTiles(const std::vector<obs_source_t *> &sources, const QStringList &names)
+	{
+		if (sources != screenTiles_) {
+			screenTiles_ = sources;
+			mv_->SetExtraTiles(sources);
+		}
+		for (int k = 0; k < (int)sources.size() && k < (int)names.size(); k++)
+			Label(myobs::Multiview::kScreenSlot - k, names[k], QColor("#2f7bea"));
+	}
+
 	/* a name picture: white text on a dark plate, a tally mark on the left */
 	static QImage LabelImage(const QString &text, const QColor &tally)
 	{
@@ -144,6 +155,7 @@ private:
 	myobs::Switcher *sw_;
 	std::unique_ptr<myobs::Multiview> mv_;
 	std::map<int, QString> texts_;
+	std::vector<obs_source_t *> screenTiles_; // identity only (Multiview keeps the references)
 	QTimer *timer_ = nullptr;
 	Window *window_ = nullptr;
 };

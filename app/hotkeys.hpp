@@ -44,6 +44,7 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -85,6 +86,8 @@ inline QString LegacyLine(const QString &id)
 		return "stream/toggle";
 	if (id == "screensOff")
 		return "screens/off";
+	if (id.startsWith("screen") && id.size() == 7)
+		return "screen/send " + id.mid(6);
 	if (id.startsWith("preview"))
 		return "preview " + id.mid(7);
 	if (id.startsWith("program"))
@@ -130,8 +133,26 @@ inline void Save(const std::vector<Binding> &l)
 inline std::vector<Binding> Load()
 {
 	QSettings s;
-	if (s.contains("hotkeys/bindings"))
-		return FromJson(QJsonDocument::fromJson(s.value("hotkeys/bindings").toString().toUtf8()).array());
+	if (s.contains("hotkeys/bindings")) {
+		std::vector<Binding> l = FromJson(QJsonDocument::fromJson(s.value("hotkeys/bindings").toString().toUtf8()).array());
+		if (!s.value("hotkeys/screenKeysAdded", false).toBool()) {
+			/* 0.10+: Alt+1..4 = Preview to screen 1..4, added once - only where the key and the command are free */
+			s.setValue("hotkeys/screenKeysAdded", true);
+			bool added = false;
+			for (int i = 1; i <= 4; i++) {
+				const QKeySequence k(QKeyCombination(Qt::AltModifier, Qt::Key(Qt::Key_0 + i)));
+				const QString line = QString("screen/send %1").arg(i);
+				const bool used = std::any_of(l.begin(), l.end(), [&](const Binding &b) { return b.key == k || b.line == line; });
+				if (!used) {
+					l.push_back({k, line});
+					added = true;
+				}
+			}
+			if (added)
+				Save(l);
+		}
+		return l;
+	}
 	/* first start of this version: the keys set before (or their defaults) become bindings */
 	std::vector<Binding> l;
 	for (const appcfg::HotkeyDef &h : appcfg::Hotkeys()) {

@@ -153,7 +153,7 @@ public:
 		left->addLayout(ToolsRow(false));
 		number_ = new QLabel(this);
 		number_->setObjectName("tileNumber");
-		left->addWidget(number_);
+		left->addLayout(NumberRow());
 		name_ = new QLabel(this);
 		name_->setObjectName("tileName");
 		left->addWidget(name_);
@@ -320,6 +320,23 @@ public:
 		       : w == "reverseloop" ? TR("Inputs", "backwards in a loop")
 					    : TR("Inputs", "once to the end");
 	}
+	/* screen tally (screens.hpp «Экраны»): a blue «S2» badge per screen bus that shows this input */
+	void SetScreens(uint32_t mask)
+	{
+		if (mask == screensMask_)
+			return;
+		screensMask_ = mask;
+		QStringList s;
+		for (int i = 0; i < 32; i++)
+			if (mask & (1u << i))
+				s << QString("S%1").arg(i + 1);
+		screens_->setText(s.join(' '));
+		screens_->setToolTip(TR("Inputs", "On screen %1 (own switching of the screen, strip «Screens»)").arg(s.join(", ")));
+		screens_->setVisible(mask != 0);
+		if (!type_.isEmpty()) /* the number line makes room for the badge */
+			number_->setText(number_->fontMetrics().elidedText(QString("%1  ·  %2").arg(index_ + 1).arg(type_), Qt::ElideRight,
+									   TextW() - (mask ? screens_->sizeHint().width() + 4 : 0)));
+	}
 
 	void SetText(const QString &type, const QString &name, const QColor &tabColor)
 	{
@@ -328,7 +345,7 @@ public:
 		name_->ensurePolished();
 		type_ = type;
 		number_->setText(number_->fontMetrics().elidedText(QString("%1  ·  %2").arg(index_ + 1).arg(type),
-								 Qt::ElideRight, TextW()));
+								 Qt::ElideRight, TextW() - (screensMask_ ? screens_->sizeHint().width() + 4 : 0)));
 		name_->setText(name_->fontMetrics().elidedText(name, Qt::ElideMiddle, TextW()));
 		name_->setToolTip(name);
 		tabColor_ = tabColor;
@@ -520,6 +537,19 @@ private:
 	}
 
 	/* under the picture: overlays 1-4, own recording, triggers (9:16: recording on a line of its own) */
+	/* the number line with the screen badge on its right */
+	QLayout *NumberRow()
+	{
+		auto *row = new QHBoxLayout();
+		row->setSpacing(4);
+		row->addWidget(number_, 1);
+		screens_ = new QLabel(this);
+		screens_->setObjectName("tileScreens");
+		screens_->hide();
+		row->addWidget(screens_, 0, Qt::AlignVCenter);
+		return row;
+	}
+
 	QLayout *ToolsRow(bool vertical)
 	{
 		auto *tools = new QHBoxLayout();
@@ -641,7 +671,7 @@ private:
 		}
 		number_ = new QLabel(this);
 		number_->setObjectName("tileNumber");
-		outer->addWidget(number_);
+		outer->addLayout(NumberRow());
 		name_ = new QLabel(this);
 		name_->setObjectName("tileName");
 		outer->addWidget(name_);
@@ -654,6 +684,8 @@ private:
 	obs_source_t *scene_;
 	SourceDisplay *thumb_ = nullptr;
 	QLabel *number_ = nullptr;
+	QLabel *screens_ = nullptr; // screen tally badge
+	uint32_t screensMask_ = 0;
 	clipsui::ProgressLine *progress_ = nullptr; /* clips: under the picture */
 	bool clipRed_ = false;
 	QLabel *name_ = nullptr;
@@ -828,6 +860,11 @@ public:
 		bar->addSpacing(18);
 		overlayBar_ = new overlaysui::OverlayBar(sw_, this);
 		bar->addWidget(overlayBar_);
+		bar->addSpacing(18);
+		screenHost_ = new QWidget(this); /* the strip «Экраны» (screens.hpp), made with the screens below */
+		screenHost_->setLayout(new QHBoxLayout());
+		screenHost_->layout()->setContentsMargins(0, 0, 0, 0);
+		bar->addWidget(screenHost_);
 		bar->addSpacing(18);
 		auto *addClip = new QPushButton(TR("Inputs", "+ Clip"), this);
 		auto *addImage = new QPushButton(TR("Inputs", "+ Image"), this);
@@ -1053,6 +1090,9 @@ public:
 			return n;
 		});
 		screens_->Restore();
+		screens_->RestoreBuses();
+		screenStrip_ = new screensui::Strip(screens_.get(), sw_, screenHost_);
+		screenHost_->layout()->addWidget(screenStrip_);
 		overlaysui::LoadSettings(sw_); /* channel transitions and contents (nothing comes on air) */
 		takeui::LoadDefault(sw_);
 		transui::LoadMergeSettings(sw_);
@@ -1107,6 +1147,7 @@ public:
 		/* calls: return feeds stop, their sinks leave the router while both still exist */
 		for (Input &in : inputs_)
 			myobs::Calls::Get().Detach(in.source);
+		screenStrip_ = nullptr;
 		screens_.reset();
 		for (InputTile *t : tiles_)
 			delete t;
@@ -1124,6 +1165,8 @@ public:
 			if (in.audio)
 				in.audio->Poll(); /* once per tick: the tiles and the mixer show the same peaks */
 		overlayBar_->Refresh();
+		if (screenStrip_)
+			screenStrip_->Refresh();
 		int ovInput[myobs::kOverlayChannels];
 		bool ovOn[myobs::kOverlayChannels];
 		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
@@ -1154,6 +1197,7 @@ public:
 			}
 			if (in.type == "audio")
 				tile->SetClipInfo(QString(), false, 1, sw_->PlayingOffAir(i));
+			tile->SetScreens(screens_ && screens_->Buses() ? screens_->Buses()->ScreensOf(i) : 0);
 			if (in.type == "clip") {
 				const myobs::clip::Info ci = myobs::clip::Get(in.source);
 				if (ci.ok) {
@@ -1338,6 +1382,7 @@ public:
 	}
 	void ScreensOff() { screens_->AllOff(); }
 	ScreenOutputs *Screens() { return screens_.get(); }
+	screensui::Strip *ScreenStrip() { return screenStrip_; }
 	/* «Аналитика»: the recorder and the type of an input («Камера», «Клип», ...) */
 	const myobs::Recorder &RecorderState() const { return *recorder_; }
 	QString InputType(int i) const { return i >= 0 && i < (int)inputs_.size() ? inputs_[i].type : QString(); }
@@ -2968,6 +3013,8 @@ private:
 	std::vector<QPushButton *> addButtons_; /* «+ Clip» … «+ Microphone» */
 	int folded_ = -1;
 	overlaysui::OverlayBar *overlayBar_ = nullptr;
+	QWidget *screenHost_ = nullptr;
+	screensui::Strip *screenStrip_ = nullptr;
 	QPushButton *recordBtn_ = nullptr;
 	appstreams::StreamControl *streams_ = nullptr;
 	QPushButton *mixerBtn_ = nullptr;

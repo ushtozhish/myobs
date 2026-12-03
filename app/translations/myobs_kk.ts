@@ -7833,4 +7833,208 @@ Add these bindings (a control already bound gets the preset&apos;s function)?</s
         <translation>&lt;b&gt;Негіз&lt;/b&gt; · %1 — кірістің өз суреті: алдымен «Кадрдағы сурет» (сыйғызу / толтыру / созу), үстінен — осы</translation>
     </message>
 </context>
+<context>
+    <name>Screens</name>
+    <message>
+        <source>S%1 is the monitor of the MyOBS window: the screen runs (strip, multiview); show it there in «Screens» if you really want</source>
+        <translation>S%1 — MyOBS терезесінің мониторы: экран жұмыс істейді (жолақ, мультивью); шынымен керек болса, оны «Экрандар» ішінде көрсетуге болады</translation>
+    </message>
+    <message>
+        <source>«%1» is on the program: «from the start» restarted it there too (one playback). Use «from where it is» to keep the program running.</source>
+        <translation>«%1» эфирде: «басынан» оны эфирде де қайта бастады (бір ойнату). Эфир жалғасуы үшін — «тұрған жерінен».</translation>
+    </message>
+    <message>
+        <source>Own switching: screen S%1 (strip «Screens», Alt+%1)</source>
+        <translation>Өз ауыстыруы: S%1 экраны («Экрандар» жолағы, Alt+%1)</translation>
+    </message>
+    <message>
+        <source>«Own switching»: the screen has its own program with CUT / FADE / MERGE — select a clip in Preview and press the screen's button in the «Screens» strip (or Alt+1…4): it goes there and plays, the program does not change.</source>
+        <translation>«Өз ауыстыруы»: экранның CUT / FADE / MERGE бар өз эфирі бар — Preview-де клипті таңдап, «Экрандар» жолағындағы экран батырмасын басыңыз (немесе Alt+1…4): ол сонда барып ойнайды, эфир өзгермейді.</translation>
+    </message>
+    <message>
+        <source>from the start</source>
+        <translation>басынан</translation>
+    </message>
+    <message>
+        <source>from where it is</source>
+        <translation>тұрған жерінен</translation>
+    </message>
+    <message>
+        <source>as its off-air mode</source>
+        <translation>эфирден тыс режиміндегідей</translation>
+    </message>
+    <message>
+        <source>silent</source>
+        <translation>дыбыссыз</translation>
+    </message>
+    <message>
+        <source>into Master</source>
+        <translation>Мастерге</translation>
+    </message>
+    <message>
+        <source>into bus %1</source>
+        <translation>%1 шинасына</translation>
+    </message>
+    <message>
+        <source>Screens</source>
+        <translation>Экрандар</translation>
+    </message>
+    <message>
+        <source>black</source>
+        <translation>қара</translation>
+    </message>
+    <message>
+        <source>on monitor %1 (%2)</source>
+        <translation>%1 мониторында (%2)</translation>
+    </message>
+    <message>
+        <source>monitor %1 shows something else (right click → show on the monitor)</source>
+        <translation>%1 мониторы басқасын көрсетіп тұр (оң шерту → мониторда көрсету)</translation>
+    </message>
+    <message>
+        <source>no monitor %1 — the screen runs (multiview)</source>
+        <translation>%1 мониторы жоқ — экран жұмыс істейді (мультивью)</translation>
+    </message>
+    <message>
+        <source>Screen S%1: %2
+%3
+Click — Preview to this screen: %4 %5 ms, %6; sound: %7.
+Right click — an input, transition, start of the clip, sound, black.
+The program does not change.</source>
+        <translation>S%1 экраны: %2
+%3
+Шерту — Preview осы экранға: %4 %5 мс, %6; дыбыс: %7.
+Оң шерту — кіріс, ауысу, клиптің басталуы, дыбыс, қара.
+Эфир өзгермейді.</translation>
+    </message>
+    <message>
+        <source>Screen S%1</source>
+        <translation>S%1 экраны</translation>
+    </message>
+    <message>
+        <source>Preview to the screen (%1)</source>
+        <translation>Preview экранға (%1)</translation>
+    </message>
+    <message>
+        <source>Input to the screen</source>
+        <translation>Кіріс экранға</translation>
+    </message>
+    <message>
+        <source>To black (fade)</source>
+        <translation>Қараға (күңгірттеу)</translation>
+    </message>
+    <message>
+        <source>Clear at once (black)</source>
+        <translation>Бірден тазалау (қара)</translation>
+    </message>
+    <message>
+        <source>Default for this screen</source>
+        <translation>Осы экран үшін әдепкі</translation>
+    </message>
+    <message>
+        <source>Transition: %1 %2 ms</source>
+        <translation>Ауысу: %1 %2 мс</translation>
+    </message>
+    <message>
+        <source>Duration…</source>
+        <translation>Ұзақтығы…</translation>
+    </message>
+    <message>
+        <source>The clip starts: %1</source>
+        <translation>Клип басталады: %1</translation>
+    </message>
+    <message>
+        <source>Sound: %1</source>
+        <translation>Дыбыс: %1</translation>
+    </message>
+    <message>
+        <source>Show on monitor %1</source>
+        <translation>%1 мониторында көрсету</translation>
+    </message>
+    <message>
+        <source>Screens in the multiview</source>
+        <translation>Мультивьюдегі экрандар</translation>
+    </message>
+    <message>
+        <source>Screens — full-screen outputs…</source>
+        <translation>Экрандар — толық экранды шығыстар…</translation>
+    </message>
+    <message>
+        <source>Transition duration, ms:</source>
+        <translation>Ауысу ұзақтығы, мс:</translation>
+    </message>
+</context>
+<context>
+    <name>Inputs</name>
+    <message>
+        <source>On screen %1 (own switching of the screen, strip «Screens»)</source>
+        <translation>%1 экранында (экранның өз ауыстыруы, «Экрандар» жолағы)</translation>
+    </message>
+</context>
+<context>
+    <name>Hotkeys</name>
+    <message>
+        <source>Preview to screen S%1 (its own switching, the program does not change)</source>
+        <translation>Preview S%1 экранына (өз ауыстыруы, эфир өзгермейді)</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>&lt;screen&gt; [input|preview] [default|cut|fade|merge] [ms] [default|restart|continue|offair]</source>
+        <translation>&lt;экран&gt; [кіріс|preview] [default|cut|fade|merge] [мс] [default|restart|continue|offair]</translation>
+    </message>
+    <message>
+        <source>Send Preview (or an input) to a screen with its own transition, never touching the program; the clip starts playing there (from the start, from where it is, or as its off-air mode says)</source>
+        <translation>Preview-ді (немесе кірісті) экранға өз ауысуымен жіберу, эфирге тимей; клип сонда ойнай бастайды (басынан, тұрған жерінен немесе эфирден тыс режиміндегідей)</translation>
+    </message>
+    <message>
+        <source>Send to screen</source>
+        <translation>Экранға</translation>
+    </message>
+    <message>
+        <source>input (or preview)</source>
+        <translation>кіріс (немесе preview)</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>клиптің басталуы</translation>
+    </message>
+    <message>
+        <source>&lt;screen&gt; &lt;ms&gt;</source>
+        <translation>&lt;экран&gt; &lt;мс&gt;</translation>
+    </message>
+    <message>
+        <source>Send Preview to a screen with a FADE of this length</source>
+        <translation>Preview-ді экранға осы ұзақтықтағы FADE-пен жіберу</translation>
+    </message>
+    <message>
+        <source>Preview to screen (FADE)</source>
+        <translation>Preview экранға (FADE)</translation>
+    </message>
+    <message>
+        <source>&lt;screen&gt; [ms]</source>
+        <translation>&lt;экран&gt; [мс]</translation>
+    </message>
+    <message>
+        <source>A screen to black (with a fade of this length; no number — at once)</source>
+        <translation>Экранды қараға (осы ұзақтықтағы күңгірттеумен; сансыз — бірден)</translation>
+    </message>
+    <message>
+        <source>Screen to black</source>
+        <translation>Экран қараға</translation>
+    </message>
+    <message>
+        <source>&lt;screen&gt; off|M|A|B|C|D|E|F|G</source>
+        <translation>&lt;экран&gt; off|M|A|B|C|D|E|F|G</translation>
+    </message>
+    <message>
+        <source>Sound of what a screen shows: silent (off) or into a bus, e.g. the hall PA on bus B</source>
+        <translation>Экран көрсететін нәрсенің дыбысы: дыбыссыз (off) немесе шинаға, мысалы зал дыбысы B шинасында</translation>
+    </message>
+    <message>
+        <source>Screen sound</source>
+        <translation>Экран дыбысы</translation>
+    </message>
+</context>
 </TS>

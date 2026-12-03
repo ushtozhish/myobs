@@ -7843,4 +7843,208 @@ Add these bindings (a control already bound gets the preset&apos;s function)?</s
         <translation>&lt;b&gt;Основа&lt;/b&gt; · %1 — собственная картинка входа: сначала «Картинка в кадре» (вписать / заполнить / растянуть), поверх — это</translation>
     </message>
 </context>
+<context>
+    <name>Screens</name>
+    <message>
+        <source>S%1 is the monitor of the MyOBS window: the screen runs (strip, multiview); show it there in «Screens» if you really want</source>
+        <translation>S%1 — монитор окна MyOBS: экран работает (полоса, мультивью); показать его там можно в «Экраны», если действительно нужно</translation>
+    </message>
+    <message>
+        <source>«%1» is on the program: «from the start» restarted it there too (one playback). Use «from where it is» to keep the program running.</source>
+        <translation>«%1» в эфире: «с начала» перезапустил его и в эфире (одно воспроизведение). Чтобы эфир шёл дальше — «с текущего места».</translation>
+    </message>
+    <message>
+        <source>Own switching: screen S%1 (strip «Screens», Alt+%1)</source>
+        <translation>Своё переключение: экран S%1 (полоса «Экраны», Alt+%1)</translation>
+    </message>
+    <message>
+        <source>«Own switching»: the screen has its own program with CUT / FADE / MERGE — select a clip in Preview and press the screen's button in the «Screens» strip (or Alt+1…4): it goes there and plays, the program does not change.</source>
+        <translation>«Своё переключение»: у экрана свой эфир с CUT / FADE / MERGE — выберите клип в Preview и нажмите кнопку экрана в полосе «Экраны» (или Alt+1…4): он уходит туда и играет, эфир не меняется.</translation>
+    </message>
+    <message>
+        <source>from the start</source>
+        <translation>с начала</translation>
+    </message>
+    <message>
+        <source>from where it is</source>
+        <translation>с текущего места</translation>
+    </message>
+    <message>
+        <source>as its off-air mode</source>
+        <translation>как в его режиме вне эфира</translation>
+    </message>
+    <message>
+        <source>silent</source>
+        <translation>без звука</translation>
+    </message>
+    <message>
+        <source>into Master</source>
+        <translation>в Мастер</translation>
+    </message>
+    <message>
+        <source>into bus %1</source>
+        <translation>в шину %1</translation>
+    </message>
+    <message>
+        <source>Screens</source>
+        <translation>Экраны</translation>
+    </message>
+    <message>
+        <source>black</source>
+        <translation>чёрный</translation>
+    </message>
+    <message>
+        <source>on monitor %1 (%2)</source>
+        <translation>на мониторе %1 (%2)</translation>
+    </message>
+    <message>
+        <source>monitor %1 shows something else (right click → show on the monitor)</source>
+        <translation>монитор %1 показывает другое (правый клик → показать на мониторе)</translation>
+    </message>
+    <message>
+        <source>no monitor %1 — the screen runs (multiview)</source>
+        <translation>монитора %1 нет — экран работает (мультивью)</translation>
+    </message>
+    <message>
+        <source>Screen S%1: %2
+%3
+Click — Preview to this screen: %4 %5 ms, %6; sound: %7.
+Right click — an input, transition, start of the clip, sound, black.
+The program does not change.</source>
+        <translation>Экран S%1: %2
+%3
+Клик — Preview на этот экран: %4 %5 мс, %6; звук: %7.
+Правый клик — вход, переход, старт клипа, звук, чёрный.
+Эфир не меняется.</translation>
+    </message>
+    <message>
+        <source>Screen S%1</source>
+        <translation>Экран S%1</translation>
+    </message>
+    <message>
+        <source>Preview to the screen (%1)</source>
+        <translation>Preview на экран (%1)</translation>
+    </message>
+    <message>
+        <source>Input to the screen</source>
+        <translation>Вход на экран</translation>
+    </message>
+    <message>
+        <source>To black (fade)</source>
+        <translation>В чёрное (затемнение)</translation>
+    </message>
+    <message>
+        <source>Clear at once (black)</source>
+        <translation>Очистить сразу (чёрный)</translation>
+    </message>
+    <message>
+        <source>Default for this screen</source>
+        <translation>По умолчанию для этого экрана</translation>
+    </message>
+    <message>
+        <source>Transition: %1 %2 ms</source>
+        <translation>Переход: %1 %2 мс</translation>
+    </message>
+    <message>
+        <source>Duration…</source>
+        <translation>Длительность…</translation>
+    </message>
+    <message>
+        <source>The clip starts: %1</source>
+        <translation>Клип стартует: %1</translation>
+    </message>
+    <message>
+        <source>Sound: %1</source>
+        <translation>Звук: %1</translation>
+    </message>
+    <message>
+        <source>Show on monitor %1</source>
+        <translation>Показывать на мониторе %1</translation>
+    </message>
+    <message>
+        <source>Screens in the multiview</source>
+        <translation>Экраны в мультивью</translation>
+    </message>
+    <message>
+        <source>Screens — full-screen outputs…</source>
+        <translation>Экраны — полноэкранные выводы…</translation>
+    </message>
+    <message>
+        <source>Transition duration, ms:</source>
+        <translation>Длительность перехода, мс:</translation>
+    </message>
+</context>
+<context>
+    <name>Inputs</name>
+    <message>
+        <source>On screen %1 (own switching of the screen, strip «Screens»)</source>
+        <translation>На экране %1 (своё переключение экрана, полоса «Экраны»)</translation>
+    </message>
+</context>
+<context>
+    <name>Hotkeys</name>
+    <message>
+        <source>Preview to screen S%1 (its own switching, the program does not change)</source>
+        <translation>Preview на экран S%1 (своё переключение, эфир не меняется)</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>&lt;screen&gt; [input|preview] [default|cut|fade|merge] [ms] [default|restart|continue|offair]</source>
+        <translation>&lt;экран&gt; [вход|preview] [default|cut|fade|merge] [мс] [default|restart|continue|offair]</translation>
+    </message>
+    <message>
+        <source>Send Preview (or an input) to a screen with its own transition, never touching the program; the clip starts playing there (from the start, from where it is, or as its off-air mode says)</source>
+        <translation>Отправить Preview (или вход) на экран его собственным переходом, не трогая эфир; клип там начинает играть (с начала, с текущего места или как в его режиме вне эфира)</translation>
+    </message>
+    <message>
+        <source>Send to screen</source>
+        <translation>На экран</translation>
+    </message>
+    <message>
+        <source>input (or preview)</source>
+        <translation>вход (или preview)</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>старт клипа</translation>
+    </message>
+    <message>
+        <source>&lt;screen&gt; &lt;ms&gt;</source>
+        <translation>&lt;экран&gt; &lt;мс&gt;</translation>
+    </message>
+    <message>
+        <source>Send Preview to a screen with a FADE of this length</source>
+        <translation>Отправить Preview на экран с FADE этой длительности</translation>
+    </message>
+    <message>
+        <source>Preview to screen (FADE)</source>
+        <translation>Preview на экран (FADE)</translation>
+    </message>
+    <message>
+        <source>&lt;screen&gt; [ms]</source>
+        <translation>&lt;экран&gt; [мс]</translation>
+    </message>
+    <message>
+        <source>A screen to black (with a fade of this length; no number — at once)</source>
+        <translation>Экран в чёрное (с затемнением этой длительности; без числа — сразу)</translation>
+    </message>
+    <message>
+        <source>Screen to black</source>
+        <translation>Экран в чёрное</translation>
+    </message>
+    <message>
+        <source>&lt;screen&gt; off|M|A|B|C|D|E|F|G</source>
+        <translation>&lt;экран&gt; off|M|A|B|C|D|E|F|G</translation>
+    </message>
+    <message>
+        <source>Sound of what a screen shows: silent (off) or into a bus, e.g. the hall PA on bus B</source>
+        <translation>Звук того, что показывает экран: без звука (off) или в шину, например звук зала на шине B</translation>
+    </message>
+    <message>
+        <source>Screen sound</source>
+        <translation>Звук экрана</translation>
+    </message>
+</context>
 </TS>

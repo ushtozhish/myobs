@@ -339,6 +339,29 @@ that shows the input — Program, tiles, layers, recordings.
   button takes the whole table as text.
 - The load line at the top: CPU, GPU, encoder, frame render and drops. Red means overload.
 
+### Own switching per screen (screen buses)
+
+Each screen has a program channel of its own — for the case «the OB-van camera is on air, the LED wall gets
+its own clips». The **«Screens» strip** in the main window has a button per screen (S1–S4, more with more
+monitors) showing what is on it, blue when it shows something:
+
+- choose a clip in **Preview** → **click S2** (or **Alt+2**) → the clip goes to screen 2 and **starts playing at
+  once**, with the screen's own transition (CUT / FADE / MERGE-like soft fade, frame-exact on the GPU). The
+  program does not change. Pick the next clip and send it the same way — a transition on the screen.
+- **Right click** on a screen button: any input to the screen, to black (fade) / clear at once, the default
+  transition and duration, how the clip starts (**from the start** — default, **from where it is**, or **as its
+  off-air mode**), the sound (**silent** — default for an LED, or into a bus, e.g. the hall PA on bus B; it fades
+  in / out with the screen transition), show on the monitor, screens in the multiview.
+- **One playback**: a clip on a screen is the same playback as on the program. Taking it to air or into an
+  overlay shows exactly the frame the screen shows — no restart, no pause; taking it off air, it plays on on the
+  screen. «From the start» while the clip is visible on the program restarts it there too — the strip warns.
+- A send switches that monitor to the screen's own switching (not the monitor of the MyOBS window — there the
+  screen runs and is seen on the strip and in the multiview). Tiles show a blue **«S2»** badge when the input is on
+  a screen; the multiview shows the screens after the inputs (blue frames).
+- Commands (category «Screens»; hot keys, MIDI, OSC, triggers): `screen/send <screen> [input|preview]
+  [cut|fade|merge] [ms] [restart|continue|offair]`, `screen/fade <screen> <ms>`, `screen/black <screen> [ms]`,
+  `screen/sound <screen> off|M|A|B…`. Hot keys Alt+1…4 = Preview to screen 1…4 (added where the key is free).
+
 ## Recording
 
 - **● Record** — program recording. After «stop» the button shows «● Saving…» while the file is

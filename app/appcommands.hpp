@@ -396,6 +396,72 @@ inline void RegisterCommands(const Context &c)
 		const int i = FindInput(sw, a, 1);
 		return i >= 0 && inputs->Screens() && inputs->Screens()->SetByNumber(myobs::ArgInt(a, 0, -1), QString::number(i + 1), i);
 	});
+	/* screen buses (screens.hpp): screen/send <n> [input|preview] [default|cut|fade|merge] [ms]
+	 * [default|restart|continue|offair] - the words may come in any order after the input; a number after
+	 * the transition is its length */
+	bus.Register("screen/send", [sw, inputs](const CommandArgs &a) {
+		ScreenOutputs *out = inputs->Screens();
+		const int n = myobs::ArgInt(a, 0, 0) - 1;
+		if (!out || n < 0 || n >= myobs::ScreenBuses::kMax)
+			return false;
+		int input = sw->Preview();
+		myobs::ScreenTransition tr = ScreenOutputs::DefaultTransition(n);
+		uint32_t ms = ScreenOutputs::DefaultMs(n);
+		myobs::ScreenPlay play = ScreenOutputs::DefaultPlay(n);
+		for (size_t i = 1; i < a.size(); i++) {
+			const std::string w = QString::fromStdString(a[i].text).trimmed().toLower().toStdString();
+			myobs::ScreenTransition t;
+			myobs::ScreenPlay p;
+			if (w.empty() || w == "default")
+				continue;
+			if (i == 1 && w == "preview")
+				input = sw->Preview();
+			else if (i == 1 && w == "program")
+				input = sw->Program();
+			else if (myobs::ScreenTransitionFromName(w, t)) {
+				tr = t;
+			} else if (myobs::ScreenPlayFromName(w, p))
+				play = p;
+			else if (i > 1 && a[i].isNumber && a[i].number > 0)
+				ms = (uint32_t)std::clamp(a[i].number, 1.0, 60000.0);
+			else if (i == 1) {
+				input = FindInput(sw, a, 1);
+				if (input < 0)
+					return false;
+			} else
+				return false;
+		}
+		if (input < 0)
+			return false;
+		QString note;
+		const auto r = out->Send(n, input, tr, ms, play, &note);
+		if (!note.isEmpty() && inputs->ScreenStrip())
+			inputs->ScreenStrip()->Note(note);
+		return r == myobs::ScreenBuses::SendResult::Ok || r == myobs::ScreenBuses::SendResult::RestartsProgram;
+	});
+	bus.Register("screen/fade", [](const CommandArgs &a) {
+		const int n = myobs::ArgInt(a, 0, 0);
+		const int ms = myobs::ArgInt(a, 1, n >= 1 ? (int)ScreenOutputs::DefaultMs(n - 1) : 500);
+		return myobs::Commands().Run("screen/send", {n, "preview", "fade", std::max(1, ms)});
+	});
+	bus.Register("screen/black", [inputs](const CommandArgs &a) {
+		const int n = myobs::ArgInt(a, 0, 0) - 1;
+		return inputs->Screens() && inputs->Screens()->Black(n, (uint32_t)std::max(0, myobs::ArgInt(a, 1, 0)));
+	});
+	bus.Register("screen/sound", [inputs](const CommandArgs &a) {
+		const int n = myobs::ArgInt(a, 0, 0) - 1;
+		if (!inputs->Screens() || n < 0 || n >= myobs::ScreenBuses::kMax || a.size() < 2)
+			return false;
+		const QString w = QString::fromStdString(a[1].text).trimmed().toLower();
+		int b = -1;
+		if (w != "off" && w != QString::fromUtf8("выкл")) {
+			b = FindBus(a, 1);
+			if (b < 0)
+				return false;
+		}
+		inputs->Screens()->SetSound(n, b);
+		return true;
+	});
 	/* screen/ontop <n> [on|off|toggle], screen/cursor <n> [on|off|toggle] (on = the cursor is shown) */
 	bus.Register("screen/ontop", [inputs](const CommandArgs &a) {
 		return inputs->Screens() && inputs->Screens()->SetOptionByNumber(myobs::ArgInt(a, 0, -1), QString::fromStdString(myobs::ArgText(a, 1)), true);

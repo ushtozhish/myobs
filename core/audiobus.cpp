@@ -361,6 +361,8 @@ void AudioBus::TakeInputLevels(obs_source_t *input, float pre[2], float post[2])
 	for (int c = 0; c < 2; c++) {
 		pre[c] = raw[c] * in->trim;
 		post[c] = in->routes || !in->sinks.empty() ? pre[c] * g * bal[c] : 0.0f;
+		for (int b = 0; b < kMaxBuses; b++) /* a screen bus carries it too (screenfeeds.hpp) */
+			post[c] = std::max(post[c], pre[c] * vol * in->scr[b] * bal[c]);
 	}
 }
 
@@ -999,6 +1001,29 @@ void AudioBus::SetOverlayPicture(int ch, obs_source_t *input, uint32_t rampMs)
 		Retarget(in, rampMs, 48000);
 }
 
+void AudioBus::SetScreenSound(obs_source_t *input, uint32_t buses, uint32_t rampMs)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	Input *in = Find(input);
+	if (!in)
+		return;
+	in->scrMask = buses;
+	const float step = (float)(1.0 / std::max(1.0, (double)rampMs * 48.0));
+	for (int b = 0; b < kMaxBuses; b++) {
+		const float t = (buses & (1u << b)) ? 1.0f : 0.0f;
+		if (t != in->scrTarget[b])
+			in->scrStep[b] = step;
+		in->scrTarget[b] = t;
+	}
+}
+
+uint32_t AudioBus::ScreenSound(obs_source_t *input) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	const Input *in = Find(input);
+	return in ? in->scrMask : 0;
+}
+
 void AudioBus::SetSoundFollowers(obs_source_t *host, std::vector<obs_source_t *> followers, uint32_t rampMs)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -1123,6 +1148,7 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 	calls.BeginTick(util_mul_div64(N, 1000000000ULL, sampleRate));
 
 	float gains[N];
+	float autoG[N]; /* the automix gain, applied when the tick goes out (screen buses do without it) */
 	static thread_local obs_source_audio_mix mix;
 	static thread_local std::vector<float> cur[2];
 	for (Input &in : inputs_) {
@@ -1133,10 +1159,22 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 				g = std::min(in.target, g + in.step);
 			else if (g > in.target)
 				g = std::max(in.target, g - in.step);
-			gains[i] = g;
+			autoG[i] = g;
+			gains[i] = 1.0f;
 		}
 		const float startGain = in.gain;
 		in.gain = g;
+		/* screen buses (screenfeeds.hpp): their gains this tick, without automix */
+		float scr0[kMaxBuses], scr1[kMaxBuses];
+		bool scrAudible = false;
+		for (int b = 0; b < kMaxBuses; b++) {
+			scr0[b] = in.scr[b];
+			const float d = in.scrStep[b] * (float)N;
+			float v = in.scr[b];
+			v = v < in.scrTarget[b] ? std::min(in.scrTarget[b], v + d) : std::max(in.scrTarget[b], v - d);
+			scr1[b] = in.scr[b] = v;
+			scrAudible = scrAudible || scr0[b] > 0.0f || v > 0.0f;
+		}
 		/* trim (before the fader), ramped over the tick */
 		float trimG[N];
 		for (size_t i = 0; i < N; i++)
@@ -1219,7 +1257,7 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		size_t offset = 0;
 		const bool pending = in.sound ? !selfHas : obs_source_audio_pending(audioSrc);
 		const bool audible = !(startGain == 0.0f && g == 0.0f);
-		const bool routed = audible && (in.routes || !in.sinks.empty());
+		const bool routed = (audible && (in.routes || !in.sinks.empty())) || scrAudible;
 		static thread_local std::vector<float> tapBuf[2];
 		if (in.tap)
 			for (auto &c : tapBuf)
@@ -1306,6 +1344,16 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 					h[N - kEdge + i] *= 1.0f - (float)(i + 1) / kEdge;
 		std::swap(in.held[0], cur[0]);
 		std::swap(in.held[1], cur[1]);
+		/* the gains go with their tick: out the ones held, keep this tick's */
+		float outAuto[N], outScr0[kMaxBuses], outScr1[kMaxBuses];
+		if (in.heldAuto.size() != N)
+			in.heldAuto.assign(N, 0.0f);
+		std::memcpy(outAuto, in.heldAuto.data(), sizeof(outAuto));
+		std::memcpy(in.heldAuto.data(), autoG, sizeof(outAuto));
+		std::memcpy(outScr0, in.heldScr0, sizeof(outScr0));
+		std::memcpy(outScr1, in.heldScr1, sizeof(outScr1));
+		std::memcpy(in.heldScr0, scr0, sizeof(scr0));
+		std::memcpy(in.heldScr1, scr1, sizeof(scr1));
 		/* cur = the tick that goes out, held = this tick (for the next call) */
 		in.beforePresent = outPresent;
 		in.heldPresent = present;
@@ -1316,33 +1364,40 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		if (!outPresent)
 			continue;
 
-		auto add = [&](float *const *dst, size_t count, float b0 = 1.0f, float b1 = 1.0f) {
+		/* with a gain per sample (automix, screen buses) */
+		auto addG = [&](float *const *dst, size_t count, const float *gain) {
 			for (size_t c = 0; c < count; c++) {
 				if (!dst[c])
 					continue;
 				const float *src = cur[c < 2 ? c : 1].data();
-				if (b0 == 1.0f && b1 == 1.0f) {
-					for (size_t i = 0; i < N; i++)
-						dst[c][i] += src[i];
-				} else {
-					for (size_t i = 0; i < N; i++)
-						dst[c][i] += src[i] * (b0 + (b1 - b0) * (float)(i + 1) / (float)N);
-				}
+				for (size_t i = 0; i < N; i++)
+					dst[c][i] += src[i] * gain[i];
 			}
 		};
 		auto minusIt = minusBuses.find(in.source);
+		float busG[N];
 		for (int b = 0; b < kMaxBuses; b++) {
-			if (!(in.routes & (1u << b)))
+			const bool viaRoute = (in.routes & (1u << b)) != 0;
+			const bool viaScreen = outScr0[b] > 0.0f || outScr1[b] > 0.0f;
+			if (!viaRoute && !viaScreen)
 				continue;
-			float b0, b1; /* the bus ducked by a call while its guest talks */
-			calls.BusRamp(b, in.source, &b0, &b1);
-			b0 *= send0[b];
-			b1 *= in.send[b];
+			float b0 = 0.0f, b1 = 0.0f; /* the bus ducked by a call while its guest talks */
+			if (viaRoute) {
+				calls.BusRamp(b, in.source, &b0, &b1);
+				b0 *= send0[b];
+				b1 *= in.send[b];
+			}
+			for (size_t i = 0; i < N; i++) {
+				const float k = (float)(i + 1) / (float)N;
+				const float r = viaRoute ? outAuto[i] * (b0 + (b1 - b0) * k) : 0.0f;
+				const float s = viaScreen ? outScr0[b] + (outScr1[b] - outScr0[b]) * k : 0.0f;
+				busG[i] = std::max(r, s);
+			}
 			float *d[2] = {buses[b].ch[0], buses[b].ch[1]};
-			add(d, 2, b0, b1);
+			addG(d, 2, busG);
 			if (minusIt != minusBuses.end()) { /* the same part, kept apart for the mix-minus */
 				float *dm[2] = {minusIt->second[b].ch[0], minusIt->second[b].ch[1]};
-				add(dm, 2, b0, b1);
+				addG(dm, 2, busG);
 			}
 		}
 		for (const std::string &id : in.sinks) {
@@ -1350,7 +1405,7 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 			if (it == sinkMix.end())
 				continue;
 			float *d[2] = {it->second.ch[0], it->second.ch[1]};
-			add(d, 2);
+			addG(d, 2, outAuto);
 		}
 	}
 

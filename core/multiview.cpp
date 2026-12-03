@@ -94,6 +94,7 @@ template<typename F> void InRect(const Multiview::Rect &r, uint32_t baseW, uint3
 }
 
 constexpr uint32_t kRed = 0xE0312B, kOrange = 0xF28C1E, kIdle = 0x3A3F47, kBack = 0x0B0C0E;
+constexpr uint32_t kScreenBlue = 0x2F7BEA; /* screen outputs (their tally colour in the window too) */
 
 } // namespace
 
@@ -173,6 +174,22 @@ Multiview::~Multiview()
 	if (canvas_)
 		gs_texrender_destroy(canvas_);
 	obs_leave_graphics();
+	for (obs_source_t *s : extra_)
+		obs_source_release(s);
+}
+
+void Multiview::SetExtraTiles(std::vector<obs_source_t *> sources)
+{
+	for (obs_source_t *&s : sources)
+		s = obs_source_get_ref(s);
+	std::vector<obs_source_t *> old;
+	{
+		std::lock_guard<std::mutex> lock(drawerMutex_);
+		old.swap(extra_);
+		extra_ = std::move(sources);
+	}
+	for (obs_source_t *s : old)
+		obs_source_release(s);
 }
 
 void Multiview::SetLabel(int slot, uint32_t w, uint32_t h, std::vector<uint8_t> bgra)
@@ -298,7 +315,13 @@ void Multiview::Compose(uint32_t cw, uint32_t ch)
 		obs_source_release(src);
 	}
 	const int n = (int)shown.size();
-	const Layout l = MakeLayout(cw, ch, n);
+	std::vector<obs_source_t *> extra; /* screen outputs after the inputs */
+	{
+		std::lock_guard<std::mutex> lock(drawerMutex_);
+		for (obs_source_t *s : extra_)
+			extra.push_back(obs_source_get_ref(s));
+	}
+	const Layout l = MakeLayout(cw, ch, n + (int)extra.size());
 	const int program = sw_->Program(), preview = sw_->Preview();
 	const uint32_t bw = ovi.base_width, bh = ovi.base_height;
 	const int t = std::max(2, (int)ch / 270);   /* tile tally border */
@@ -360,6 +383,22 @@ void Multiview::Compose(uint32_t cw, uint32_t ch)
 		const bool onAir = i == program, inPreview = i == preview;
 		Frame(r, onAir || inPreview ? t : std::max(1, t / 2), onAir ? kRed : inPreview ? kOrange : kIdle);
 		DrawLabel(i, r, false, tileScale);
+	}
+	for (int k = 0; k < (int)extra.size(); k++) {
+		if (n + k < (int)l.tiles.size()) {
+			const Rect r = inner(l.tiles[n + k], gap);
+			Box(r.x, r.y, r.w, r.h, 0x000000);
+			InRect(inner(r, t), bw, bh, [&]() {
+				gs_blend_state_push();
+				gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+				obs_source_video_render(extra[k]);
+				gs_blend_state_pop();
+			});
+			gs_enable_framebuffer_srgb(false);
+			Frame(r, t, kScreenBlue);
+			DrawLabel(kScreenSlot - k, r, false, tileScale);
+		}
+		obs_source_release(extra[k]);
 	}
 
 	gs_enable_framebuffer_srgb(srgb);

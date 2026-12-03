@@ -77,6 +77,12 @@ Calls (VDO.Ninja, third_party/obs-vdoninja)
 
 Screens: full-screen outputs on any monitor/LED: Program, Program without overlays, Preview, Multiview, any input.
 Esc turns all off. Controlled by triggers.
+Screen buses (core/screenfeeds.* ScreenBuses, app/screens.hpp ScreenOutputs + screensui::Strip): every screen N has its
+own switcher (Send/Black queued, executed in the engine tick; CUT / FADE / MERGE = eased fade on the GPU; source
+`myobs_screen_bus`). Monitor N shows bus N (Kind::Bus). ONE playback: a screen keeps the input active, so program /
+overlay never restart or pause it; Restart on a program-visible clip -> SendResult::RestartsProgram (strip warns).
+Sound: AudioBus::SetScreenSound(input, busMask, rampMs) - into the screen's bus without automix, max() with routes.
+Commands screen/send|fade|black|sound; Alt+1..4. Tests: tests/screenbus-tests.hpp. Multiview: SetExtraTiles.
 
 Overlays: 4 overlay channels (like vMix): content, transition, show/hide; input → channel by buttons 1–4 on the tile.
 

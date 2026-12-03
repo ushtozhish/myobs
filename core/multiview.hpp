@@ -62,6 +62,11 @@ public:
 	 * (base width x height). Returns false when there is none: the scene is drawn itself. */
 	void SetTileDrawer(std::function<bool(obs_source_t *, uint32_t, uint32_t)> drawer);
 
+	/* Screen outputs (screenfeeds.hpp ScreenBuses) as extra tiles after the inputs, with a blue frame and
+	 * the name of label slot kScreenSlot - k. Sources are referenced while set; empty = none. */
+	static constexpr int kScreenSlot = -100;
+	void SetExtraTiles(std::vector<obs_source_t *> sources);
+
 	/* something showed the multiview within the last second */
 	bool InUse() const;
 
@@ -88,6 +93,7 @@ private:
 	obs_source_t *source_ = nullptr;
 	std::function<bool(obs_source_t *, uint32_t, uint32_t)> drawer_;
 	std::mutex drawerMutex_;
+	std::vector<obs_source_t *> extra_; // referenced; under drawerMutex_
 
 	struct Label {
 		uint32_t w = 0, h = 0;

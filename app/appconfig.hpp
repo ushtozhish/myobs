@@ -145,6 +145,10 @@ inline const std::vector<HotkeyDef> &Hotkeys()
 		for (int i = 1; i <= 9; i++)
 			l.push_back({QString("preview%1").arg(i), TR("Hotkeys", "Input %1 to Preview").arg(i),
 				     QKeySequence(QKeyCombination(Qt::Key(Qt::Key_0 + i)))});
+		/* screen buses (screens.hpp): Preview to screen 1..4 - Alt+digit is free (digits = Preview, Ctrl = air) */
+		for (int i = 1; i <= 4; i++)
+			l.push_back({QString("screen%1").arg(i), TR("Hotkeys", "Preview to screen S%1 (its own switching, the program does not change)").arg(i),
+				     QKeySequence(QKeyCombination(Qt::AltModifier, Qt::Key(Qt::Key_0 + i)))});
 		for (int i = 1; i <= 9; i++)
 			l.push_back({QString("program%1").arg(i), TR("Hotkeys", "Input %1 straight to air (CUT)").arg(i),
 				     QKeySequence(QKeyCombination(Qt::ControlModifier, Qt::Key(Qt::Key_0 + i)))});

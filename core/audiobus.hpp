@@ -214,6 +214,13 @@ public:
 	// sound is live in its buses with the picture off air. Over rampMs.
 	void SetLive(obs_source_t *input, bool on, uint32_t rampMs);
 
+	// Screen buses (screenfeeds.hpp): the input's sound also goes into these buses because a screen
+	// shows it - independent of its routes and automix (it sounds there while off air), after its trim,
+	// effects, fader and «Звук». Each bus fades in / out over rampMs (a step per sample). A bus the input
+	// also reaches through its routes takes the louder of the two (never doubled). 0 = none.
+	void SetScreenSound(obs_source_t *input, uint32_t buses, uint32_t rampMs);
+	uint32_t ScreenSound(obs_source_t *input) const;
+
 	// Tap of one input (per-input recording): every tick its own sound after its fader and mute,
 	// before AFV, automation and buses (silence while it has none). nullptr removes it.
 	void SetInputTap(obs_source_t *input, std::shared_ptr<AudioSink> tap);
@@ -274,6 +281,13 @@ private:
 		size_t delayWant = 0;   // samples
 		int64_t delayDrain = 0; // samples of sound still in the delay line after the clip stopped giving sound
 		int64_t delayFadeAt = -1; // output samples until the sound comes back after a delay change (fades in), -1 none
+		/* screen buses: per-bus gain (0..1) moving to its target, and the gains of the held tick */
+		uint32_t scrMask = 0;
+		float scr[kMaxBuses] = {};
+		float scrTarget[kMaxBuses] = {};
+		float scrStep[kMaxBuses] = {};
+		float heldScr0[kMaxBuses] = {}, heldScr1[kMaxBuses] = {};
+		std::vector<float> heldAuto; // the automix gain of the held tick, per sample
 	};
 	static void SelfProcess(Input &in, float buf[2][AUDIO_OUTPUT_FRAMES], size_t sampleRate, uint64_t ts);
 	struct BusState {

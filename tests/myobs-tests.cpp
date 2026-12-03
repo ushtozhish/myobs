@@ -45,6 +45,7 @@ extern "C" {
 #include <thread>
 #include <vector>
 #include <random>
+#include <set>
 
 #include "inputrecorder.hpp"
 #include "recorder.hpp"
@@ -3899,6 +3900,7 @@ void TestPlugins()
 #include "video-tests.hpp" /* layers and colour correction */
 #include "midi-tests.hpp" /* MIDI control: CC -> fader, note -> CUT, T-bar */
 #include "trigger-tests.hpp" /* triggers: command actions, events, project, overlays off, off-air audio */
+#include "screenbus-tests.hpp" /* screen buses: own switching per screen, one playback with the program */
 #include "browser-tests.hpp" /* the browser input's «Взаимодействие»: mapping, click / key / wheel reach the page */
 
 } // namespace
@@ -3935,6 +3937,7 @@ int main()
 		TestStreaming();
 		TestClipLoop();
 		TestClipModes();
+		TestScreenBuses();
 		TestClipEffects();
 		TestClipChaos();
 		TestGuestFeed();
