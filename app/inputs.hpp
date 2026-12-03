@@ -2735,7 +2735,7 @@ public:
 		}
 		for (int i = 0; i < (int)inputs_.size(); i++)
 			if (inputs_[i].audio) {
-				out.push_back({"audio", new audiodlg::AudioSettingsDialog(sw_, inputs_[i].source, inputs_[i].name,
+				out.push_back({"audiosettings", new audiodlg::AudioSettingsDialog(sw_, inputs_[i].source, inputs_[i].name,
 											   audioui::BusCount(), nullptr, this)});
 				break;
 			}
