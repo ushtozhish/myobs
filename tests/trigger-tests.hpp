@@ -181,7 +181,10 @@ void TestCommandProject()
 	::myobs::ProjectData q;
 	Check(q.Load(file, &err), "trigger project: loaded (" + err + ")");
 	const std::vector<::myobs::Trigger> back = ::myobs::TriggersFromJson(q.Get("triggers/global"), inputs);
-	std::filesystem::remove(file);
+	{
+		std::error_code ec;
+		std::filesystem::remove(file, ec);
+	}
 	bool ok = back.size() == 1 && back[0].event == ::myobs::TriggerEvent::OnAirEnd && back[0].chain && back[0].actions.size() == 4;
 	if (ok) {
 		const A &a = back[0].actions[0];
@@ -332,7 +335,8 @@ void TestOffAirAudio()
 	obs_source_release(music);
 	obs_source_release(cam);
 	obs_source_release(pic);
-	std::filesystem::remove(wav);
+	std::error_code ec; /* the media source may still hold the file (deferred destroy): no throw */
+	std::filesystem::remove(wav, ec);
 }
 
 /* show control: a trigger with osc/send fires when the input goes on air */
