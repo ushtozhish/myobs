@@ -76,6 +76,21 @@ Calls (VDO.Ninja, third_party/obs-vdoninja)
   Tile/link box/Analytics show bars, bit rate, loss, RTT, jitter, «слабая связь у гостя» (loss > 5 % or
   no picture > 1 s). Test: MYOBS_CALL_TEST_IMPAIR="loss=4,jitter=30" (call-test.cpp).
 
+Call format and return (core/callformat.*, Calls in core/calls.*, app/calls_ui.hpp)
+- «Формат гостя» per call (Как у проекта default / 16:9 / 9:16 / 4:3 / 1:1 / Любой), «Картинка в кадре» Заполнить
+  (default) / Вписать, hint language EN/RU/KK: the guest link gets VDO.Ninja sender parameters &aspectratio,
+  &forcelandscape | &forceportrait, &welcome (hint), &ln=ru. The filter `myobs_call_format` (on every call, Calls::Attach)
+  always outputs the format's size (fill = centre crop, fit = bands), holds the last picture while the guest's has no
+  size, and turns the picture by the guest page's rotate_video (plugin proc myobs_call_rotation). A guest picture of
+  the wrong shape: «⚠ Гость держит телефон вертикально» on the tile and in the call's window.
+- «Видео гостю» (program, clean, preview, multiview, any input, a screen bus, black) and «Звук гостю» (Мастер minus the
+  guest default, Мастер, bus A–G with / without mix-minus, silence) - chosen in the call's window already at «+ Звонок».
+  Changing them never changes the guest link (no &novideo any more) and never restarts the return connection
+  (Calls::ReturnStarts); sound changes crossfade in the router (AudioBus kSinkFadeMs, SetSinkMinusEnabled). A deleted
+  input shown to a guest -> program without overlays (Calls::InputRemoved). Saved in the call's settings
+  (myobs_return_*, myobs_guest_*). Commands call/return, call/sound, call/format. Tests: tests/callformat-tests.hpp,
+  call-test (link, 20 live changes during a call).
+
 Screens: full-screen outputs on any monitor/LED: Program, Program without overlays, Preview, Multiview, any input.
 Esc turns all off. Controlled by triggers.
 Screen buses (core/screenfeeds.* ScreenBuses, app/screens.hpp ScreenOutputs + screensui::Strip): every screen N has its
@@ -162,6 +177,17 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
   `Calls::ResolveFeed` + AudioBus sink `call:zoom`; `ZoomUpdate()` ~2 Hz from InputsPanel::RefreshCalls.
 - Trigger events ZoomSpeaker / ZoomHand / ZoomJoined / ZoomLeft; commands category «zoom». Project keys `zoom/...`;
   Client ID / Secret, sign-in and passwords only in QSettings (DPAPI). Tests: tests/zoom-test.cpp (mock bridge).
+
+## Dialogs (rule for EVERY window of the program)
+- A window opens big enough to show ALL its settings: nothing hidden behind the right or bottom edge, the operator
+  never has to guess that there is another button. Labels wrap (never widen the window past the screen).
+- If the screen is too small the window is limited to the screen's free height and scrolls VERTICALLY; never a
+  horizontal cut. app/dialogfit.hpp: AutoFit (installed for the whole application) fits each own dialog when it is
+  first shown; call dialogfit::Fit(window, true) after a block unfolds; dialogfit::Problems(window) lists controls
+  not in sight. Technical fields of a plugin go into a folded «▸ Дополнительно» block (PropertiesDialog::Options).
+- Help text once, short, translated (RU/EN/KK). Strict style: no rounded corners, no gradients, buttons never cut.
+- CI demo (100 / 125 / 150 %) opens the main dialogs (a new call, properties of every input type, audio settings,
+  a title, settings), checks every control is in sight («demo check») and saves dpi<scale>_dlg_*.png.
 
 ## Engineering rules
 - Repo /home/claude/myobs, remote GitHub ushtozhish/myobs, branch main. Several agents work in parallel:

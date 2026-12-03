@@ -227,12 +227,23 @@ its tooltip lists them: event → actions). Like vMix Input Settings → Trigger
 
 - **Room ducking** (right click → «Room ducking while the guest talks…»): while the guest talks,
   the chosen inputs and buses go down by the set number of dB; threshold, attack, hold, release.
-- **Return feed to the guest** (right click → «Return feed to the guest (sound and picture)…»): the
-  guest hears the program without themselves (mix-minus: «Master minus the guest», or a bus minus the guest;
-  also through buses mixed into Master with «M»; the stream keeps the guest) from the chosen bus and, if wanted, sees a picture:
-  program, program without overlays, Preview, multiview, any input or nothing. During the show triggers
-  switch it («send to the guest»), the guest link stays the same. For the guest to see a picture, the
-  picture must be on in «Return feed to the guest» (a link with video).
+- **The call's window** (on «+ Call» and in the properties) shows everything at once: the guest link with
+  «Copy», guest quality, **guest format**, **picture in the frame**, the hint language, the state, then
+  **Video to the guest** and **Sound to the guest**. The connection fields of the plugin (stream ID, room,
+  password, server, STUN/TURN…) are folded under «▸ Advanced».
+- **Video to the guest**: program, program without overlays, Preview, multiview, any input, what a screen
+  shows (its own switching), or black. **Sound to the guest**: Master minus the guest (default), Master as on
+  air, any bus A–G with or without the guest, or silence. Both change live — from the window, the tile's menu
+  («Video to the guest» with sub-menus «Inputs» and «Screens», «Sound to the guest»), triggers or the commands
+  `call/return <call> <source> [input|screen]` and `call/sound <call> <bus|none> [minus|full]`: the guest link
+  and the connection stay, the sound crossfades (no click). A deleted input shown to the guest is replaced by
+  the program without overlays. Saved in the project.
+- **Guest format** (As the project — default, 16:9, 9:16, 4:3, 1:1, Any): the guest link asks the guest's page
+  for it (VDO.Ninja `&aspectratio`, `&forcelandscape` / `&forceportrait`) and shows the guest a hint in the
+  chosen language (EN / RU / KK): «Please hold your phone horizontally». Whatever arrives, the call's picture
+  keeps this format: **Fill** (centre crop, default) or **Fit** (bands). When the guest turns the phone the
+  input keeps its size — no black frame, no jump, the source is not re-created. If the guest's picture has the
+  wrong shape the tile and the call's window say «⚠ Guest holds the phone vertically». Command `call/format`.
 - Internet is needed. Signalling goes through the VDO.Ninja server, picture and sound go directly between the computers.
 
 ## Zoom (like vMix)

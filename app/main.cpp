@@ -622,7 +622,8 @@ public:
 			DemoOutputs(dir, [this, dir]() {
 				DemoLayersColor(dir, [this, dir]() {
 					DemoScreens(dir, [this, dir]() {
-						DemoZoom(dir, [this]() {
+						DemoZoom(dir, [this, dir]() {
+							DemoDialogs(dir);
 							DemoChecks();
 							QApplication::quit();
 						});
@@ -1159,6 +1160,55 @@ public:
 			c->frames.push_back(std::move(px));
 		}
 		return c;
+	}
+
+	/* Every window opens showing all its settings (DEV_BRIEF «Dialogs»): a new call, the properties of
+	 * every input type of the show, audio settings, a title, the settings - opened as the operator opens
+	 * them at this scale; each control must lie fully in sight (no cut on the right, no hidden button).
+	 * Screenshots dpi<scale>_dlg_*.png. */
+	void DemoDialogs(const QString &dir)
+	{
+		const qreal dpr = windowHandle() ? windowHandle()->devicePixelRatio() : devicePixelRatioF();
+		const QString tag = QString("dpi%1").arg((int)std::lround(dpr * 100));
+		auto check = [](bool ok, const QString &what) {
+			blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: %s", ok ? "OK" : "FAIL", what.toUtf8().constData());
+		};
+		auto look = [&](QDialog *d, const QString &name) {
+			d->show();
+			d->raise();
+			QApplication::processEvents();
+			demoui::Wait(250);
+			const QStringList bad = dialogfit::Problems(d);
+			blog(LOG_INFO, "demo dialog %s at %s: %dx%d", name.toUtf8().constData(), tag.toUtf8().constData(), d->width(), d->height());
+			check(bad.isEmpty(), QString("window «%1» at %2 opens with every setting in sight%3")
+						     .arg(name, tag, bad.isEmpty() ? QString() : ": " + bad.mid(0, 6).join("; ")));
+			d->grab().save(dir + "/" + tag + "_dlg_" + name + ".png");
+		};
+		for (auto &[name, d] : inputs_->DemoDialogs()) {
+			look(d, name);
+			if (name == "call") { /* «Дополнительно ▸» unfolds: the window grows to show it all */
+				if (auto *t = d->findChild<QToolButton *>("advancedToggle")) {
+					const int h0 = d->height();
+					t->click();
+					QApplication::processEvents();
+					demoui::Wait(250);
+					check(d->height() > h0 || d->height() >= (d->screen() ? d->screen()->availableGeometry().height() - 80 : 0),
+					      QString("call window at %1: unfolding «Advanced» grows the window").arg(tag));
+					look(d, "call_advanced");
+				} else {
+					check(false, "call window: the «Advanced» block is there");
+				}
+				for (const char *n : {"callVideo", "callSound", "callFormat", "callFit", "callLang", "callLink", "callCopy"})
+					check(d->findChild<QWidget *>(n) && d->findChild<QWidget *>(n)->isVisible(),
+					      QString("call window: «%1» is shown right away").arg(n));
+			}
+			d->hide();
+			delete d;
+		}
+		inputs_->DemoDone();
+		appsettings::SettingsDialog sd(this, hooks_, hotkeys_);
+		look(&sd, "settings");
+		sd.hide();
 	}
 
 	/* checks after the demo show (CI fails on «demo check FAIL»): the project file holds the whole show
@@ -1698,6 +1748,7 @@ public:
 					buttons.push_back({(n.isEmpty() ? QString("button") : n) + " «" + b->text() + "»", b});
 			}
 			demoui::CornerClicks(this, buttons, check);
+			DemoDialogs(dir);
 			const QImage after = demoui::RealShot(this);
 			if (!after.isNull())
 				after.save(dir + "/" + tag + "_real_after_clicks.png");
@@ -2274,6 +2325,8 @@ int main(int argc, char *argv[])
 	QApplication::setOrganizationName(demoDir.isEmpty() ? "MyOBS" : "MyOBS-demo");
 	/* the interface language (Settings → Interface), before any window; the demo is Russian unless --lang */
 	i18n::Install(app, language.isEmpty() && !demoDir.isEmpty() ? QString("ru") : language, theme::InstallQtTexts);
+	myobs::SetDefaultGuestLanguage(i18n::Current().toStdString()); /* the hint on a guest's page, unless a call has its own */
+	dialogfit::Install(&app); /* every own window opens showing all its settings */
 	OpenLog();
 	blog(LOG_INFO, "MyOBS %s (beta), commit %s, interface %s", MYOBS_VERSION, MYOBS_COMMIT, i18n::Current().toUtf8().constData());
 	if (!demoDir.isEmpty())

@@ -356,6 +356,130 @@
 <context>
     <name>Calls</name>
     <message>
+        <source>Screen %1</source>
+        <translation>%1-экран</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Қара</translation>
+    </message>
+    <message>
+        <source>Master minus the guest</source>
+        <translation>Мастер, қонақсыз</translation>
+    </message>
+    <message>
+        <source>Master only (as on air, with the guest)</source>
+        <translation>Тек Мастер (эфирдегідей, қонақпен)</translation>
+    </message>
+    <message>
+        <source>Bus %1</source>
+        <translation>%1 шинасы</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation>Тыныштық</translation>
+    </message>
+    <message>
+        <source>Video to the guest: %1</source>
+        <translation>Қонаққа бейне: %1</translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>Кірістер</translation>
+    </message>
+    <message>
+        <source>Screens</source>
+        <translation>Экрандар</translation>
+    </message>
+    <message>
+        <source>Sound to the guest: %1</source>
+        <translation>Қонаққа дыбыс: %1</translation>
+    </message>
+    <message>
+        <source>Any (as the guest sends)</source>
+        <translation>Кез келген (қонақ жібергендей)</translation>
+    </message>
+    <message>
+        <source>As the project (%1)</source>
+        <translation>Жобадағыдай (%1)</translation>
+    </message>
+    <message>
+        <source>The guest sends %1×%2, the call is %3: the picture is brought to the call's format (%4).</source>
+        <translation>Қонақ %1×%2 жібереді, қоңырау пішімі %3: сурет қоңырау пішіміне келтіріледі (%4).</translation>
+    </message>
+    <message>
+        <source>fit</source>
+        <translation>сыйғызу</translation>
+    </message>
+    <message>
+        <source>fill</source>
+        <translation>толтыру</translation>
+    </message>
+    <message>
+        <source>Guest holds the phone vertically</source>
+        <translation>Қонақ телефонды тік ұстап тұр</translation>
+    </message>
+    <message>
+        <source>Guest holds the phone horizontally</source>
+        <translation>Қонақ телефонды көлденең ұстап тұр</translation>
+    </message>
+    <message>
+        <source>Guest picture %1×%2</source>
+        <translation>Қонақ суреті %1×%2</translation>
+    </message>
+    <message>
+        <source>The guest's page is asked for this format and shows him how to hold the phone. Whatever arrives, the call's picture always keeps this format: turning the phone never changes the input's size and never gives a black frame.</source>
+        <translation>Қонақ беті осы пішімді сұрайды және телефонды қалай ұстау керегін көрсетеді. Не келсе де, қоңырау суреті әрқашан осы пішімде: телефонды бұру кіріс өлшемін өзгертпейді және қара кадр бермейді.</translation>
+    </message>
+    <message>
+        <source>Guest format</source>
+        <translation>Қонақ пішімі</translation>
+    </message>
+    <message>
+        <source>Fill — fills the frame, the edges are cropped</source>
+        <translation>Толтыру — бүкіл кадрға, шеттері кесіледі</translation>
+    </message>
+    <message>
+        <source>Fit — the whole picture, bands where the format differs</source>
+        <translation>Сыйғызу — сурет толық, шеттерінде жолақтар</translation>
+    </message>
+    <message>
+        <source>Picture in the frame</source>
+        <translation>Кадрдағы сурет</translation>
+    </message>
+    <message>
+        <source>Language of the hint on the guest's page («hold the phone horizontally»)</source>
+        <translation>Қонақ бетіндегі кеңес тілі («телефонды көлденең ұстаңыз»)</translation>
+    </message>
+    <message>
+        <source>Hint language</source>
+        <translation>Кеңес тілі</translation>
+    </message>
+    <message>
+        <source>What the guest sees. Changes at once during the call: the link and the connection stay.</source>
+        <translation>Қонақ не көреді. Қоңырау кезінде бірден өзгереді: сілтеме мен байланыс сақталады.</translation>
+    </message>
+    <message>
+        <source>Video to the guest</source>
+        <translation>Қонаққа бейне</translation>
+    </message>
+    <message>
+        <source>What the guest hears; «minus the guest» = without himself (no echo). Changes at once with a short crossfade.</source>
+        <translation>Қонақ не естиді; «қонақсыз» — өзінсіз (жаңғырықсыз). Қысқа кроссфейдпен бірден өзгереді.</translation>
+    </message>
+    <message>
+        <source>What the guest sees and hears. Both change at once during the call: the link and the connection stay.</source>
+        <translation>Қонақ не көреді және естиді. Қоңырау кезінде бірден өзгереді: сілтеме мен байланыс сақталады.</translation>
+    </message>
+    <message>
+        <source>Connection settings of the call. The program fills them in itself; change them only for your own server or a TURN relay.</source>
+        <translation>Қоңырау байланысының параметрлері. Бағдарлама оларды өзі толтырады; тек өз серверіңіз не TURN үшін өзгертіңіз.</translation>
+    </message>
+    <message>
+        <source>Screen %1 — %2</source>
+        <translation>%1-экран — %2</translation>
+    </message>
+    <message>
         <source>call module not loaded</source>
         <translation>қоңырау модулі жүктелмеген</translation>
     </message>
@@ -660,6 +784,62 @@ Return feed to the guest: %7</source>
 </context>
 <context>
     <name>Commands</name>
+    <message>
+        <source>&lt;call&gt; program|clean|preview|multiview|input|screen|black [input or screen]</source>
+        <translation>&lt;қоңырау&gt; program|clean|preview|multiview|input|screen|black [кіріс не экран]</translation>
+    </message>
+    <message>
+        <source>What a call's guest sees: the program, the program without overlays, the preview, the multiview, any input, what a screen shows, or black. Changes at once during the call (the link and the connection stay)</source>
+        <translation>Қоңырау қонағы не көреді: бағдарлама, оверлейсіз бағдарлама, превью, мультивью, кез келген кіріс, экран көрсетіп тұрғаны немесе қара. Қоңырау кезінде бірден өзгереді (сілтеме мен байланыс сақталады)</translation>
+    </message>
+    <message>
+        <source>Video to the guest</source>
+        <translation>Қонаққа бейне</translation>
+    </message>
+    <message>
+        <source>call</source>
+        <translation>қоңырау</translation>
+    </message>
+    <message>
+        <source>source</source>
+        <translation>көз</translation>
+    </message>
+    <message>
+        <source>input or screen number</source>
+        <translation>кіріс не экран нөмірі</translation>
+    </message>
+    <message>
+        <source>&lt;call&gt; &lt;bus|none&gt; [minus|full]</source>
+        <translation>&lt;қоңырау&gt; &lt;шина|none&gt; [minus|full]</translation>
+    </message>
+    <message>
+        <source>What a call's guest hears: a bus (M, A…) without himself (minus, the default) or as it is (full), or silence (none). A short crossfade, the connection stays</source>
+        <translation>Қоңырау қонағы не естиді: шина (M, A…) өзінсіз (minus, әдепкі) немесе толық (full), не тыныштық (none). Қысқа кроссфейд, байланыс сақталады</translation>
+    </message>
+    <message>
+        <source>Sound to the guest</source>
+        <translation>Қонаққа дыбыс</translation>
+    </message>
+    <message>
+        <source>mix</source>
+        <translation>микс</translation>
+    </message>
+    <message>
+        <source>&lt;call&gt; project|16:9|9:16|4:3|1:1|any [fill|fit]</source>
+        <translation>&lt;қоңырау&gt; project|16:9|9:16|4:3|1:1|any [fill|fit]</translation>
+    </message>
+    <message>
+        <source>Format of a call's guest: asked on his page and kept by the program (fill = crop, fit = bands)</source>
+        <translation>Қоңырау қонағының пішімі: оның бетінде сұралады және бағдарлама ұстайды (fill — кесу, fit — жолақтар)</translation>
+    </message>
+    <message>
+        <source>Guest format</source>
+        <translation>Қонақ пішімі</translation>
+    </message>
+    <message>
+        <source>format</source>
+        <translation>пішім</translation>
+    </message>
     <message>
         <source>CUT: Preview to air</source>
         <translation>CUT: Preview эфирге</translation>
@@ -3716,6 +3896,10 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
 </context>
 <context>
     <name>Properties</name>
+    <message>
+        <source>Advanced</source>
+        <translation>Қосымша</translation>
+    </message>
     <message>
         <source>This input has no settings.</source>
         <translation>Бұл кірістің баптаулары жоқ.</translation>

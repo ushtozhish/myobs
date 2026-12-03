@@ -4,6 +4,7 @@
 #pragma once
 
 #include "i18n.hpp"
+#include "dialogfit.hpp"
 
 #include <obs.hpp>
 
@@ -20,6 +21,8 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSet>
+#include <QToolButton>
 #include <QSpinBox>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -37,11 +40,33 @@ inline QComboBox *FitCombo(QWidget *parent, obs_data_t *settings)
 	return fit;
 }
 
+/* a label of a settings row: wraps (never widens the window past the screen) */
+inline QLabel *RowLabel(const QString &text, QWidget *parent)
+{
+	auto *l = new QLabel(text, parent);
+	l->setWordWrap(true);
+	l->setMaximumWidth(280);
+	l->setMinimumWidth(std::min(160, l->sizeHint().width()));
+	return l;
+}
+
 class PropertiesDialog : public QDialog {
 public:
+	/* advanced: the source's own settings go into a block «Дополнительно ▸», folded (calls: the plugin's
+	 * technical fields); fit: the «Picture in the frame» row of the scene item */
+	struct Options {
+		bool advanced = false;
+		bool fit = true;
+		QString note; /* advanced: one short help on top of the block (instead of the plugin's own notes) */
+	};
 	PropertiesDialog(obs_source_t *source, const QString &title, QWidget *parent)
-		: QDialog(parent), source_(source)
+		: PropertiesDialog(source, title, parent, Options{})
 	{
+	}
+	PropertiesDialog(obs_source_t *source, const QString &title, QWidget *parent, Options options)
+		: QDialog(parent), source_(source), options_(options)
+	{
+		setObjectName("propertiesDialog");
 		setWindowTitle(title);
 		setMinimumWidth(560);
 		original_ = obs_source_get_settings(source_);
@@ -63,8 +88,11 @@ public:
 		connect(bb, &QDialogButtonBox::rejected, this, &QDialog::reject);
 		root->addWidget(bb);
 		Build();
-		resize(620, 520);
+		resize(620, 360);
 	}
+
+	/* Cancel: after the settings are restored (the owner re-applies what it keeps elsewhere) */
+	std::function<void()> onRejected;
 
 	/* the input's fit in the frame changed (setting "myobs_fit"): the owner applies it to its scene item */
 	std::function<void()> onFit;
@@ -93,6 +121,8 @@ public:
 		obs_source_update(source_, cur);
 		if (onFit)
 			onFit();
+		if (onRejected)
+			onRejected();
 		QDialog::reject();
 	}
 
@@ -106,10 +136,47 @@ private:
 			if (c->isWidgetType())
 				delete c;
 		props_ = obs_source_properties(source_);
+		notes_.clear();
 		auto *form = new QFormLayout(host_);
 		form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 		form->setRowWrapPolicy(QFormLayout::WrapLongRows);
-		if (obs_source_get_output_flags(source_) & OBS_SOURCE_VIDEO) { /* every input with a picture */
+		form->setContentsMargins(0, 0, 0, 0);
+		if (options_.advanced) { /* the source's own fields: folded under «Дополнительно ▸» */
+			auto *outer = form;
+			auto *toggle = new QToolButton(host_);
+			toggle->setObjectName("advancedToggle");
+			toggle->setCheckable(true);
+			toggle->setChecked(advancedOpen_);
+			toggle->setToolButtonStyle(Qt::ToolButtonTextOnly);
+			toggle->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+			toggle->setStyleSheet("QToolButton#advancedToggle { border: none; border-top: 1px solid #3a3d42; border-radius: 0; font-weight: bold; padding: 6px 0; text-align: left; }");
+			auto text = [toggle](bool open) {
+				toggle->setText(QString(QChar(open ? 0x25BE : 0x25B8)) + " " + TR("Properties", "Advanced"));
+			};
+			text(advancedOpen_);
+			outer->addRow(toggle);
+			auto *box = new QWidget(host_);
+			box->setObjectName("advancedBox");
+			form = new QFormLayout(box);
+			form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+			form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+			form->setContentsMargins(12, 0, 0, 0);
+			if (!options_.note.isEmpty()) {
+				auto *note = new QLabel(options_.note, box);
+				note->setObjectName("advancedNote");
+				note->setWordWrap(true);
+				form->addRow(note);
+			}
+			outer->addRow(box);
+			box->setVisible(advancedOpen_);
+			connect(toggle, &QToolButton::toggled, this, [this, box, text](bool open) {
+				advancedOpen_ = open;
+				text(open);
+				box->setVisible(open);
+				dialogfit::Fit(this, true); /* the window grows to show it all */
+			});
+		}
+		if (options_.fit && (obs_source_get_output_flags(source_) & OBS_SOURCE_VIDEO)) { /* every input with a picture */
 			QComboBox *fit = FitCombo(host_, original_);
 			connect(fit, &QComboBox::currentIndexChanged, this, [this, fit]() {
 				obs_data_set_string(original_, "myobs_fit", fit->currentData().toString().toUtf8().constData());
@@ -117,7 +184,7 @@ private:
 				if (onFit)
 					onFit();
 			});
-			form->addRow(TR("Properties", "Picture in the frame"), fit);
+			form->addRow(RowLabel(TR("Properties", "Picture in the frame"), host_), fit);
 		}
 		if (!props_) {
 			form->addRow(new QLabel(TR("Properties", "This input has no settings."), host_));
@@ -148,6 +215,8 @@ private:
 		case OBS_PROPERTY_BOOL: {
 			auto *c = new QCheckBox(label, host_);
 			c->setChecked(obs_data_get_bool(original_, name));
+			if (const QString tip = i18n::TrCore(QString::fromUtf8(obs_property_long_description(p)), "Plugins"); !tip.isEmpty())
+				c->setToolTip(tip);
 			connect(c, &QCheckBox::toggled, this, [this, p, name](bool v) {
 				obs_data_set_bool(original_, name, v);
 				Changed(p);
@@ -185,17 +254,22 @@ private:
 		}
 		case OBS_PROPERTY_TEXT: {
 			if (obs_property_text_type(p) == OBS_TEXT_INFO) {
+				if (options_.advanced && !options_.note.isEmpty())
+					return; /* the block has its own short help */
 				/* the text is the value, or (a note) the description itself */
 				QString text = QString::fromUtf8(obs_data_get_string(original_, name));
 				const bool note = text.isEmpty();
 				if (note)
 					text = label;
+				if (notes_.contains(text)) /* the same help twice (plugins repeat it per mode): once */
+					return;
+				notes_.insert(text);
 				auto *l = new QLabel(text, host_);
 				l->setWordWrap(true);
 				if (note)
 					form->addRow(l);
 				else
-					form->addRow(label, l);
+					form->addRow(RowLabel(label, host_), l);
 				return;
 			}
 			auto *e = new QLineEdit(QString::fromUtf8(obs_data_get_string(original_, name)), host_);
@@ -292,6 +366,7 @@ private:
 		}
 		case OBS_PROPERTY_GROUP: {
 			auto *title = new QLabel("<b>" + label.toHtmlEscaped() + "</b>", host_);
+			title->setWordWrap(true);
 			form->addRow(title);
 			obs_properties_t *group = obs_property_group_content(p);
 			for (obs_property_t *q = obs_properties_first(group); q; obs_property_next(&q))
@@ -305,7 +380,7 @@ private:
 		const QString tip = i18n::TrCore(QString::fromUtf8(obs_property_long_description(p)), "Plugins");
 		if (!tip.isEmpty())
 			w->setToolTip(tip);
-		form->addRow(label, w);
+		form->addRow(RowLabel(label, host_), w);
 	}
 
 	obs_source_t *source_;
@@ -315,4 +390,7 @@ private:
 	QVBoxLayout *root_ = nullptr;
 	std::function<void()> onChanged_;
 	QWidget *host_ = nullptr;
+	Options options_;
+	bool advancedOpen_ = false;
+	QSet<QString> notes_;
 };

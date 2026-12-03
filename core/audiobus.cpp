@@ -502,6 +502,19 @@ void AudioBus::SetSinkMinus(const std::string &id, std::vector<obs_source_t *> i
 	sinks_[id].minus = std::move(inputs);
 }
 
+void AudioBus::SetSinkMinusEnabled(const std::string &id, bool on)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	sinks_[id].minusOn = on;
+}
+
+bool AudioBus::SinkMinusEnabled(const std::string &id) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	auto it = sinks_.find(id);
+	return it == sinks_.end() || it->second.minusOn;
+}
+
 std::vector<obs_source_t *> AudioBus::SinkMinus(const std::string &id) const
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -1365,8 +1378,31 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 	 * inputs, through its own copy of the bus processing (the same settings, its own state), then the
 	 * bus level, and a bus with «M» into its Мастер - exactly the program as if the guest were not in it. */
 	static thread_local Tick freeBus[kMaxBuses];
+	/* every bus a sink gets is crossfaded (kSinkFadeMs): a bus switched on / off, or the mix-minus
+	 * switched, never clicks in the sink (a guest's return changed during the call) */
+	const float fadeStep = (float)N / std::max(1.0f, (float)sampleRate * kSinkFadeMs / 1000.0f);
+	auto approach = [fadeStep](float g, float target) {
+		return g < target ? std::min(target, g + fadeStep) : std::max(target, g - fadeStep);
+	};
+	auto addRamped = [N](Tick &to, const Tick &from, float g0, float g1) {
+		if (g0 <= 0.0f && g1 <= 0.0f)
+			return;
+		for (size_t i = 0; i < N; i++) {
+			const float g = g0 + (g1 - g0) * (float)(i + 1) / (float)N;
+			to.ch[0][i] += from.ch[0][i] * g;
+			to.ch[1][i] += from.ch[1][i] * g;
+		}
+	};
 	for (auto &[id, sk] : sinks_) {
 		if (sk.minus.empty())
+			continue;
+		uint32_t want = sk.buses;
+		if (id.rfind(kCallSinkPrefix, 0) == 0)
+			want |= allCalls;
+		bool needed = false;
+		for (int b = 0; b < kMaxBuses; b++)
+			needed = needed || sk.gMinus[b] > 0.0f || (sk.minusOn && (want & (1u << b)));
+		if (!needed)
 			continue;
 		for (int b : kOrder) {
 			Tick &f = freeBus[b];
@@ -1398,14 +1434,12 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 				}
 		}
 		Tick &t = sinkMix[id];
-		uint32_t mask = sk.buses;
-		if (id.rfind(kCallSinkPrefix, 0) == 0)
-			mask |= allCalls;
-		for (int b = 0; b < kMaxBuses; b++)
-			if (mask & (1u << b))
-				for (size_t c = 0; c < 2; c++)
-					for (size_t i = 0; i < N; i++)
-						t.ch[c][i] += freeBus[b].ch[c][i];
+		for (int b = 0; b < kMaxBuses; b++) {
+			const float g0 = sk.gMinus[b];
+			const float g1 = approach(g0, sk.minusOn && (want & (1u << b)) ? 1.0f : 0.0f);
+			addRamped(t, freeBus[b], g0, g1);
+			sk.gMinus[b] = g1;
+		}
 	}
 
 	bool anySolo = anyPfl;
@@ -1419,12 +1453,17 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		uint32_t mask = s.buses;
 		if (id.rfind(kCallSinkPrefix, 0) == 0)
 			mask |= allCalls;
-		if (s.minus.empty()) /* a sink with a mix-minus got its buses above */
-			for (int b = 0; b < kMaxBuses; b++)
-				if (mask & (1u << b))
-					for (size_t c = 0; c < 2; c++)
-						for (size_t i = 0; i < N; i++)
-							t.ch[c][i] += buses[b].ch[c][i];
+		/* the buses as they are (a sink with its mix-minus on got them above, without those inputs) */
+		const bool minusActive = !s.minus.empty() && s.minusOn;
+		for (int b = 0; b < kMaxBuses; b++) {
+			const float g0 = s.gPlain[b];
+			const float g1 = approach(g0, !minusActive && (mask & (1u << b)) ? 1.0f : 0.0f);
+			addRamped(t, buses[b], g0, g1);
+			s.gPlain[b] = g1;
+		}
+		if (s.minus.empty())
+			for (float &g : s.gMinus)
+				g = 0.0f;
 		if (id != pflSink_) {
 			if (s.sink)
 				s.sink->Push(t.ch[0], t.ch[1], N);

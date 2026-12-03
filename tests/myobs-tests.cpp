@@ -55,6 +55,7 @@ extern "C" {
 #include "multiview.hpp"
 #include "switcher.hpp"
 #include "calls.hpp"
+#include "callformat.hpp"
 #include "stinger.hpp"
 #include "clipcontrol.hpp"
 #include "colorgrade.hpp"
@@ -4489,6 +4490,7 @@ void TestPlugins()
 #include "screenbus-tests.hpp" /* screen buses: own switching per screen, one playback with the program */
 #include "browser-tests.hpp" /* the browser input's «Взаимодействие»: mapping, click / key / wheel reach the page */
 #include "io-tests.hpp" /* SRT output / input loopback, NDI output (frame path, loopback when the runtime is there) */
+#include "callformat-tests.hpp" /* calls: the guest's format (crop / fit, turned phone), return picture and sound */
 
 } // namespace
 
@@ -4535,6 +4537,7 @@ int main()
 		TestClipEffects();
 		TestClipChaos();
 		TestGuestFeed();
+		callfmt::Run();
 		TestBrowser();
 		TestBrowserInteract();
 		TestColorGpu();

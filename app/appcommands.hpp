@@ -718,6 +718,83 @@ inline void RegisterCommands(const Context &c)
 		myobs::Calls::SetQuality(src, q);
 		return true;
 	});
+	/* call/return <call> <source> [input|screen]: what the guest sees (live; the link and connection stay) */
+	bus.Register("call/return", [sw, inputs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *call = i >= 0 ? sw->InputSource(i) : nullptr;
+		if (!call || !myobs::Calls::IsCall(call))
+			return false;
+		using V = myobs::ReturnVideo;
+		myobs::CallReturn r = myobs::Calls::Get().Return(call);
+		r.video = true;
+		r.input = nullptr;
+		r.screen = 0;
+		int v = myobs::Calls::ReturnVideoFromText(myobs::ArgText(a, 1));
+		if (v < 0) { /* «call/return 5 2»: an input straight away */
+			const int j = FindInput(sw, a, 1);
+			if (j < 0)
+				return false;
+			v = (int)V::Input;
+			r.input = sw->InputSource(j);
+		} else if (v == (int)V::Input) {
+			const int j = FindInput(sw, a, 2);
+			if (j < 0)
+				return false;
+			r.input = sw->InputSource(j);
+		} else if (v == (int)V::Screen) {
+			const int n = myobs::ArgInt(a, 2, 1);
+			if (n < 1 || n > myobs::ScreenBuses::kMax)
+				return false;
+			r.screen = n - 1;
+		}
+		if (v == (int)V::Input && (!r.input || r.input == call))
+			return false;
+		r.source = (V)v;
+		myobs::Calls::Get().SetReturn(call, r);
+		myobs::Calls::SaveReturnSettings(call, r);
+		myobs::Calls::Get().Update();
+		if (inputs)
+			inputs->CallSettingsChanged();
+		return true;
+	});
+	/* call/sound <call> <bus|none> [minus|full]: what the guest hears (short crossfade) */
+	bus.Register("call/sound", [sw, inputs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *call = i >= 0 ? sw->InputSource(i) : nullptr;
+		if (!call || !myobs::Calls::IsCall(call))
+			return false;
+		const QString what = QString::fromStdString(myobs::ArgText(a, 1)).trimmed().toLower();
+		const bool none = what == "none" || what == "off" || what == "silence";
+		const int b = none ? myobs::kGuestBusNone : FindBus(a, 1);
+		if (!none && b < 0)
+			return false;
+		const QString mix = QString::fromStdString(myobs::ArgText(a, 2, "minus")).trimmed().toLower();
+		if (mix != "minus" && mix != "full")
+			return false;
+		callsui::SetSound(call, b < 0 ? -1 : callsui::SoundKey(b, mix == "minus"), callsui::Ctx{});
+		if (inputs)
+			inputs->CallSettingsChanged();
+		return true;
+	});
+	/* call/format <call> <format> [fill|fit]: the guest's format (asked on his page, kept by the program) */
+	bus.Register("call/format", [sw, inputs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *call = i >= 0 ? sw->InputSource(i) : nullptr;
+		const int f = myobs::GuestFormatFromText(myobs::ArgText(a, 1));
+		if (!call || !myobs::Calls::IsCall(call) || f < 0)
+			return false;
+		myobs::GuestFit fit = myobs::CallGuestFit(call);
+		if (a.size() > 2) {
+			const QString t = QString::fromStdString(myobs::ArgText(a, 2)).trimmed().toLower();
+			if (t != "fill" && t != "fit")
+				return false;
+			fit = t == "fit" ? myobs::GuestFit::Fit : myobs::GuestFit::Fill;
+		}
+		myobs::SetCallGuestFormat(call, (myobs::GuestFormat)f, fit);
+		if (inputs)
+			inputs->CallSettingsChanged();
+		return true;
+	});
 	/* call/copylink <input>: the guest link to the clipboard */
 	bus.Register("call/copylink", [sw](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);

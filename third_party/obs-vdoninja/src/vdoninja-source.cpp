@@ -544,6 +544,11 @@ static void myobs_call_status_proc(void *data, calldata_t *cd)
 	calldata_set_int(cd, "quality", status.quality);
 }
 
+static void myobs_call_rotation_proc(void *data, calldata_t *cd)
+{
+	calldata_set_int(cd, "rotation", static_cast<VDONinjaSource *>(data)->guestRotation());
+}
+
 static void myobs_return_start_proc(void *data, calldata_t *cd)
 {
 	auto *self = static_cast<VDONinjaSource *>(data);
@@ -588,6 +593,7 @@ static void *vdoninja_source_create(obs_data_t *settings, obs_source_t *source)
 		                 "out string error)",
 		                 myobs_return_start_proc, created);
 		proc_handler_add(ph, "void myobs_return_stop()", myobs_return_stop_proc, created);
+		proc_handler_add(ph, "void myobs_call_rotation(out int rotation)", myobs_call_rotation_proc, created);
 		proc_handler_add(ph, "void myobs_return_status(out bool running, out string error)",
 		                 myobs_return_status_proc, created);
 		return created;
@@ -1854,6 +1860,20 @@ void VDONinjaSource::handlePeerDataChannelMessage(const PeerEventIdentity &ident
 		}
 	}
 
+	// MyOBS: the guest page's rotation for its viewers (&forcelandscape / &forceportrait turn a camera
+	// picture that does not match the forced orientation by 90/270 degrees on the viewer side).
+	// Comes alone or inside the first "info" message, whatever type that message was given.
+	if (message.find("rotate_video") != std::string::npos) {
+		const DirectorTransformStateUpdate transform = dataChannel_.parseDirectorTransformState(message);
+		if (transform.hasRotation) {
+			const int degrees = ((transform.rotationDegrees % 360) + 360) % 360;
+			const int rotation = degrees == 90 || degrees == 180 || degrees == 270 ? degrees : 0;
+			if (guestRotation_.exchange(rotation) != rotation) {
+				callEvent("guest page asks to rotate the picture by %d degrees", rotation);
+			}
+		}
+	}
+
 	if (parsed.type == DataMessageType::Mute) {
 		const MuteStateUpdate muteUpdate = dataChannel_.parseMuteState(message);
 		const ReceiverVideoSuppressionUpdate videoUpdate = dataChannel_.parseReceiverVideoSuppression(message);
@@ -2371,6 +2391,7 @@ void VDONinjaSource::markNativePeerConnectedIfReadyAccepted(const PeerEventIdent
 	}
 
 	connected_ = true;
+	guestRotation_.store(0); // a new guest: his page tells its own rotation
 	cancelViewRetry();
 	{
 		std::lock_guard<std::mutex> lock(retryStateMutex_);
@@ -4157,6 +4178,21 @@ VDONinjaSource::CallStatus VDONinjaSource::callStatus() const
 	std::lock_guard<std::mutex> lock(callEventMutex_);
 	status.event = callEvent_;
 	return status;
+}
+
+int VDONinjaSource::guestRotation() const
+{
+	if (!isInternalNativeSource()) {
+		obs_source_t *child = acquireActiveChildSource();
+		int rotation = 0;
+		if (child) {
+			if (auto *native = static_cast<VDONinjaSource *>(obs_obj_get_data(child)))
+				rotation = native->guestRotation();
+			obs_source_release(child);
+		}
+		return rotation;
+	}
+	return connected_.load() ? guestRotation_.load(std::memory_order_relaxed) : 0;
 }
 
 bool VDONinjaSource::startReturnFeed(const std::string &returnStreamId, int mixer, bool video, audio_t *audio, video_t *videoOut,

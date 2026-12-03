@@ -175,6 +175,9 @@ public:
 		int quality = 1;               // preset: 0 low, 1 medium, 2 high, 3 max
 	};
 	CallStatus callStatus() const;
+	// MyOBS: rotation the guest's page asks its viewers for (VDO.Ninja data message rotate_video:
+	// &forcelandscape / &forceportrait / &rotate on the guest link), 0/90/180/270; 0 without a guest.
+	int guestRotation() const;
 	// MyOBS: return feed to the guest (sound: `audio` mix 0 if given, else OBS mix `mixer`; optionally
 	// the program picture), published as stream "<returnStreamId>" with the call's password/salt/server.
 	bool startReturnFeed(const std::string &returnStreamId, int mixer, bool video, audio_t *audio, video_t *videoOut,
@@ -533,6 +536,7 @@ private:
 	std::shared_ptr<CallNetworkMonitor> networkMonitor_ = std::make_shared<CallNetworkMonitor>();
 	std::weak_ptr<ReceiveFeedbackHandler> videoFeedback_;
 	std::atomic<int> callQuality_{kCallQualityDefault};
+	std::atomic<int> guestRotation_{0};
 	AudioPlayout audioPlayout_;            // guarded by audioDecodeMutex_
 	std::vector<AudioPlayout::Action> audioActions_;
 	int audioOutputChannels_ = 2;          // last output layout (silence uses it)

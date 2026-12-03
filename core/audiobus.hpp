@@ -120,6 +120,11 @@ public:
 	// (Calls::Attach). Inputs are not referenced; a removed input leaves every list.
 	void SetSinkMinus(const std::string &id, std::vector<obs_source_t *> inputs);
 	std::vector<obs_source_t *> SinkMinus(const std::string &id) const;
+	// The sink's mix-minus on (default) or off (it gets the buses with those inputs in). Changing it, or
+	// the buses a sink gets, crossfades over kSinkFadeMs (no click when a guest's return changes live).
+	void SetSinkMinusEnabled(const std::string &id, bool on);
+	bool SinkMinusEnabled(const std::string &id) const;
+	static constexpr float kSinkFadeMs = 30.0f;
 
 	// Fader automation (triggers, «volume … за N с»): moves the input's REAL fader - the source's
 	// volume, which the tile and mixer faders show - in dB over rampMs, a step per engine audio tick
@@ -302,6 +307,9 @@ private:
 		uint32_t buses = 0; // buses sent to this device
 		std::vector<obs_source_t *> minus; // mix-minus: these inputs never reach this sink
 		fx::Chain::ProcessorPtr minusFx[kMaxBuses]; // mix-minus: its own run of each bus's processing
+		bool minusOn = true;               // the mix-minus is used (SetSinkMinusEnabled)
+		float gPlain[kMaxBuses] = {};      // gain of each bus as it is (crossfaded, audio thread)
+		float gMinus[kMaxBuses] = {};      // gain of each bus without the minus inputs
 	};
 	void Retarget(Input &in, uint32_t rampMs, size_t sampleRate);
 	static void PflCapture(void *param, obs_source_t *, const struct audio_data *data, bool muted);

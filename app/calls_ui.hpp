@@ -14,6 +14,7 @@
 
 
 #include "calls.hpp"
+#include "callformat.hpp"
 #include "audiobus.hpp"
 #include "audiowidgets.hpp"
 #include "props.hpp"
@@ -35,6 +36,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSettings>
@@ -216,31 +218,252 @@ inline void SaveDuck(obs_source_t *call, const myobs::CallDuck &d, const InputLi
 	obs_source_update(call, s);
 }
 
-/* after the inputs are (re)created: ducking and return options of every call */
+/* after the inputs are (re)created: ducking, return picture and sound, format of every call */
 inline void Apply(obs_source_t *call, const InputList &inputs)
 {
 	myobs::Calls &calls = myobs::Calls::Get();
 	calls.SetDuck(call, LoadDuck(call, inputs));
-	OBSDataAutoRelease s = obs_source_get_settings(call);
-	myobs::CallReturn r;
-	r.video = obs_data_get_bool(s, "myobs_return_video");
-	r.source = (myobs::ReturnVideo)std::clamp((int)obs_data_get_int(s, "myobs_return_source"), 0, 5);
-	const QString input = QString::fromUtf8(obs_data_get_string(s, "myobs_return_input"));
-	if (r.source == myobs::ReturnVideo::Input) {
-		for (const auto &[name, src] : inputs)
-			if (name == input && src != call)
-				r.input = src;
-		if (!r.input)
-			r.source = myobs::ReturnVideo::None;
-	}
+	const myobs::CallReturn r = myobs::Calls::ReturnFromSettings(call, [&inputs, call](const std::string &name) -> obs_source_t * {
+		for (const auto &[n, src] : inputs)
+			if (n.toStdString() == name && src != call)
+				return src;
+		return nullptr;
+	});
 	calls.SetReturn(call, r);
+	calls.ApplySavedGuestSound(call);
+	myobs::ApplyGuestFormat(call);
 }
 
-/* ---- guest link box (top of the call's properties) ---- */
+/* ---- what the guest gets back: picture («Видео гостю») and sound («Звук гостю») ---- */
 
-inline QWidget *LinkBox(QWidget *parent, obs_source_t *call, std::function<void()> *refresh)
+/* the calls' view of the program: inputs by name, screens (how many, what each shows), save */
+struct Ctx {
+	InputList inputs;
+	int screens = 4;
+	std::function<QString(int)> screenText; /* «Screen 2 — Camera 1» (index from 0); optional */
+	std::function<void()> changed;          /* the project keeps it */
+};
+
+inline int VideoKey(myobs::ReturnVideo v, int index = 0)
+{
+	return (int)v * 1000 + index;
+}
+
+inline QString ScreenName(const Ctx &ctx, int n)
+{
+	return ctx.screenText ? ctx.screenText(n) : TR("Calls", "Screen %1").arg(n + 1);
+}
+
+inline QString VideoName(const myobs::CallReturn &r, const Ctx &ctx)
+{
+	using V = myobs::ReturnVideo;
+	switch (r.source) {
+	case V::Program:
+		return TR("Calls", "Program");
+	case V::Clean:
+		return TR("Calls", "Program without overlays");
+	case V::Preview:
+		return TR("Calls", "Preview");
+	case V::Multiview:
+		return TR("Calls", "Multiview");
+	case V::Input:
+		for (const auto &[name, src] : ctx.inputs)
+			if (src == r.input)
+				return TR("Calls", "Input: %1").arg(name);
+		return TR("Calls", "Program without overlays");
+	case V::Screen:
+		return ScreenName(ctx, r.screen);
+	case V::None:
+		break;
+	}
+	return TR("Calls", "Black");
+}
+
+/* every choice in one list: program, clean, preview, multiview, inputs, screens, black */
+inline void FillVideo(QComboBox *c, obs_source_t *call, const Ctx &ctx)
+{
+	using V = myobs::ReturnVideo;
+	c->clear();
+	c->addItem(TR("Calls", "Program"), VideoKey(V::Program));
+	c->addItem(TR("Calls", "Program without overlays"), VideoKey(V::Clean));
+	c->addItem(TR("Calls", "Preview"), VideoKey(V::Preview));
+	c->addItem(TR("Calls", "Multiview"), VideoKey(V::Multiview));
+	c->insertSeparator(c->count());
+	for (size_t i = 0; i < ctx.inputs.size(); i++)
+		if (ctx.inputs[i].second != call)
+			c->addItem(TR("Calls", "Input: %1").arg(ctx.inputs[i].first), VideoKey(V::Input, (int)i));
+	c->insertSeparator(c->count());
+	for (int n = 0; n < ctx.screens; n++)
+		c->addItem(ScreenName(ctx, n), VideoKey(V::Screen, n));
+	c->insertSeparator(c->count());
+	c->addItem(TR("Calls", "Black"), VideoKey(V::None));
+	const myobs::CallReturn r = myobs::Calls::Get().Return(call);
+	int key = VideoKey(r.source);
+	if (r.source == V::Input)
+		for (size_t i = 0; i < ctx.inputs.size(); i++)
+			if (ctx.inputs[i].second == r.input)
+				key = VideoKey(V::Input, (int)i);
+	if (r.source == V::Screen)
+		key = VideoKey(V::Screen, r.screen);
+	c->setCurrentIndex(std::max(0, c->findData(key)));
+}
+
+/* the guest's picture changes at once: the same connection, the next frame shows the new source */
+inline void SetVideo(obs_source_t *call, int key, const Ctx &ctx)
+{
+	using V = myobs::ReturnVideo;
+	myobs::CallReturn r = myobs::Calls::Get().Return(call);
+	r.video = true;
+	r.source = (V)std::clamp(key / 1000, 0, myobs::kReturnVideoCount - 1);
+	r.input = nullptr;
+	r.screen = 0;
+	if (r.source == V::Input) {
+		const int i = key % 1000;
+		if (i >= 0 && i < (int)ctx.inputs.size() && ctx.inputs[(size_t)i].second != call)
+			r.input = ctx.inputs[(size_t)i].second;
+		else
+			r.source = V::Clean;
+	} else if (r.source == V::Screen) {
+		r.screen = key % 1000;
+	}
+	myobs::Calls::Get().SetReturn(call, r);
+	myobs::Calls::SaveReturnSettings(call, r);
+	myobs::Calls::Get().Update();
+	if (ctx.changed)
+		ctx.changed();
+}
+
+/* the same QSettings entry the mixer keeps for its bus → call destinations */
+inline void SaveBusToCall(int bus, const QString &sinkId, bool on)
+{
+	QJsonObject o = QJsonDocument::fromJson(QSettings().value("mixer/busCalls").toByteArray()).object();
+	uint32_t m = (uint32_t)o[sinkId].toInt(0);
+	m = on ? (m | (1u << bus)) : (m & ~(1u << bus));
+	o[sinkId] = (int)m;
+	QSettings().setValue("mixer/busCalls", QJsonDocument(o).toJson(QJsonDocument::Compact));
+}
+
+/* sound keys: bus * 2 + (minus ? 1 : 0); -1 = silence */
+inline int SoundKey(int bus, bool minus)
+{
+	return bus < 0 ? -1 : bus * 2 + (minus ? 1 : 0);
+}
+
+inline void FillSound(QComboBox *c, obs_source_t *call)
+{
+	c->clear();
+	c->addItem(TR("Calls", "Master minus the guest"), SoundKey(0, true));
+	c->addItem(TR("Calls", "Master only (as on air, with the guest)"), SoundKey(0, false));
+	for (int b = 1; b < audioui::BusCount(); b++) {
+		c->addItem(TR("Calls", "Bus %1 minus the guest").arg(audioui::BusLetter(b)), SoundKey(b, true));
+		c->addItem(TR("Calls", "Bus %1").arg(audioui::BusLetter(b)), SoundKey(b, false));
+	}
+	c->addItem(TR("Calls", "Silence"), -1);
+	const int bus = myobs::Calls::Get().GuestSoundBus(call);
+	const int key = bus == myobs::kGuestBusNone ? -1 : SoundKey(bus, myobs::Calls::Get().GuestSoundMinus(call));
+	c->setCurrentIndex(std::max(0, c->findData(key)));
+}
+
+/* the guest's sound changes at once: a short crossfade in the router, the same connection */
+inline void SetSound(obs_source_t *call, int key, const Ctx &ctx)
+{
+	const int bus = key < 0 ? myobs::kGuestBusNone : key / 2;
+	const bool minus = key < 0 || (key % 2) == 1;
+	myobs::Calls::Get().SetGuestSound(call, bus, minus);
+	const QString sink = QString::fromStdString(myobs::Calls::SinkId(call));
+	for (int b = 0; b < (int)myobs::kMaxBuses; b++)
+		SaveBusToCall(b, sink, b == bus);
+	myobs::Calls::Get().Update();
+	if (ctx.changed)
+		ctx.changed();
+}
+
+/* the tile's menu: «Видео гостю» with sub-menus «Входы» and «Экраны» (a long list never cut), «Звук гостю» */
+inline void AddReturnMenus(QMenu *menu, obs_source_t *call, const Ctx &ctx)
+{
+	using V = myobs::ReturnVideo;
+	const myobs::CallReturn r = myobs::Calls::Get().Return(call);
+	QMenu *video = menu->addMenu(TR("Calls", "Video to the guest: %1").arg(VideoName(r, ctx)));
+	auto add = [&](QMenu *m, const QString &text, int key, bool checked) {
+		QAction *a = m->addAction(text);
+		a->setCheckable(true);
+		a->setChecked(checked);
+		QObject::connect(a, &QAction::triggered, menu, [call, key, ctx]() { SetVideo(call, key, ctx); });
+	};
+	add(video, TR("Calls", "Program"), VideoKey(V::Program), r.source == V::Program);
+	add(video, TR("Calls", "Program without overlays"), VideoKey(V::Clean), r.source == V::Clean);
+	add(video, TR("Calls", "Preview"), VideoKey(V::Preview), r.source == V::Preview);
+	add(video, TR("Calls", "Multiview"), VideoKey(V::Multiview), r.source == V::Multiview);
+	QMenu *ins = video->addMenu(TR("Calls", "Inputs"));
+	for (size_t i = 0; i < ctx.inputs.size(); i++)
+		if (ctx.inputs[i].second != call)
+			add(ins, ctx.inputs[i].first, VideoKey(V::Input, (int)i), r.source == V::Input && r.input == ctx.inputs[i].second);
+	QMenu *scr = video->addMenu(TR("Calls", "Screens"));
+	for (int n = 0; n < ctx.screens; n++)
+		add(scr, ScreenName(ctx, n), VideoKey(V::Screen, n), r.source == V::Screen && r.screen == n);
+	add(video, TR("Calls", "Black"), VideoKey(V::None), r.source == V::None);
+	QComboBox probe; /* the sound choices as the dialog has them */
+	FillSound(&probe, call);
+	QMenu *sound = menu->addMenu(TR("Calls", "Sound to the guest: %1").arg(probe.currentText()));
+	for (int i = 0; i < probe.count(); i++) {
+		const int key = probe.itemData(i).toInt();
+		QAction *a = sound->addAction(probe.itemText(i));
+		a->setCheckable(true);
+		a->setChecked(i == probe.currentIndex());
+		QObject::connect(a, &QAction::triggered, menu, [call, key, ctx]() { SetSound(call, key, ctx); });
+	}
+}
+
+/* ---- the guest's format ---- */
+
+inline QString FormatText(int f)
+{
+	switch ((myobs::GuestFormat)f) {
+	case myobs::GuestFormat::Wide:
+		return "16:9";
+	case myobs::GuestFormat::Tall:
+		return "9:16";
+	case myobs::GuestFormat::Classic:
+		return "4:3";
+	case myobs::GuestFormat::Square:
+		return "1:1";
+	case myobs::GuestFormat::Any:
+		return TR("Calls", "Any (as the guest sends)");
+	case myobs::GuestFormat::Project:
+		break;
+	}
+	obs_video_info ovi = {};
+	obs_get_video_info(&ovi);
+	return TR("Calls", "As the project (%1)").arg(ovi.base_width < ovi.base_height ? "9:16" : "16:9");
+}
+
+/* the short mark of a guest who holds the phone the wrong way (tile, link box); empty if all is right */
+inline QString MismatchText(obs_source_t *call, QString *tip = nullptr)
+{
+	const myobs::GuestMismatch m = myobs::CallFormatMismatch(call);
+	if (m == myobs::GuestMismatch::None)
+		return {};
+	const myobs::CallStatus st = myobs::Calls::Status(call);
+	if (tip)
+		*tip = TR("Calls", "The guest sends %1×%2, the call is %3: the picture is brought to the call's format (%4).")
+			       .arg(st.width)
+			       .arg(st.height)
+			       .arg(FormatText((int)myobs::CallGuestFormat(call)))
+			       .arg(myobs::CallGuestFit(call) == myobs::GuestFit::Fit ? TR("Calls", "fit") : TR("Calls", "fill"));
+	const QString warn = QString(QChar(0x26A0)) + " ";
+	if (m == myobs::GuestMismatch::HoldsPortrait)
+		return warn + TR("Calls", "Guest holds the phone vertically");
+	if (m == myobs::GuestMismatch::HoldsLandscape)
+		return warn + TR("Calls", "Guest holds the phone horizontally");
+	return warn + TR("Calls", "Guest picture %1×%2").arg(st.width).arg(st.height);
+}
+
+/* ---- the call's own block: top of «+ Звонок» and of the call's properties ---- */
+
+inline QWidget *LinkBox(QWidget *parent, obs_source_t *call, const Ctx &ctx, std::function<void()> *refresh)
 {
 	auto *box = new QFrame(parent);
+	box->setObjectName("callBox");
 	auto *v = new QVBoxLayout(box);
 	v->setContentsMargins(0, 0, 0, 6);
 	auto *title = new QLabel(TR("Calls", "<b>Guest link</b> — send it to the guest (messenger, e-mail). The guest opens it on a phone or computer (Chrome, Safari, Edge), allows the camera and microphone and presses the start button — and appears in this input right away."),
@@ -249,27 +472,89 @@ inline QWidget *LinkBox(QWidget *parent, obs_source_t *call, std::function<void(
 	v->addWidget(title);
 	auto *row = new QHBoxLayout();
 	auto *link = new QLineEdit(box);
+	link->setObjectName("callLink");
 	link->setReadOnly(true);
 	row->addWidget(link, 1);
 	auto *copy = new QPushButton(TR("Calls", "Copy"), box);
+	copy->setObjectName("callCopy");
 	row->addWidget(copy);
 	v->addLayout(row);
+
+	auto *form = new QFormLayout();
+	form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+	form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+	auto label = [box](const QString &t) { return RowLabel(t, box); };
 	/* quality the guest is asked for; the receiver adapts below it to his network */
-	auto *qrow = new QHBoxLayout();
-	auto *qlabel = new QLabel(TR("Calls", "Guest quality"), box);
-	qrow->addWidget(qlabel);
 	auto *quality = new QComboBox(box);
+	quality->setObjectName("callQuality");
 	for (int q = 0; q < myobs::kCallQualityCount; q++)
 		quality->addItem(QualityText(q), q);
 	quality->setCurrentIndex(myobs::Calls::Quality(call));
 	quality->setToolTip(TR("Calls", "The largest picture and bit rate the guest is asked to send. The program measures the guest's network (loss, delay) and asks him for less when it cannot carry it, so the picture does not freeze. «Medium» suits a phone on a mobile network; «High» and «Maximum» need a good Wi-Fi or a cable."));
-	qrow->addWidget(quality, 1);
-	v->addLayout(qrow);
+	form->addRow(label(TR("Calls", "Guest quality")), quality);
 	QObject::connect(quality, &QComboBox::currentIndexChanged, box,
 			 [call, quality](int) { myobs::Calls::SetQuality(call, quality->currentData().toInt()); });
+	/* format of the guest's picture: asked on his page, kept by the program whatever he sends */
+	auto *format = new QComboBox(box);
+	format->setObjectName("callFormat");
+	for (int f = 0; f < myobs::kGuestFormatCount; f++)
+		format->addItem(FormatText(f), f);
+	format->setCurrentIndex(std::max(0, format->findData((int)myobs::CallGuestFormat(call))));
+	format->setToolTip(TR("Calls", "The guest's page is asked for this format and shows him how to hold the phone. Whatever arrives, the call's picture always keeps this format: turning the phone never changes the input's size and never gives a black frame."));
+	form->addRow(label(TR("Calls", "Guest format")), format);
+	auto *fit = new QComboBox(box);
+	fit->setObjectName("callFit");
+	fit->addItem(TR("Calls", "Fill — fills the frame, the edges are cropped"), (int)myobs::GuestFit::Fill);
+	fit->addItem(TR("Calls", "Fit — the whole picture, bands where the format differs"), (int)myobs::GuestFit::Fit);
+	fit->setCurrentIndex(myobs::CallGuestFit(call) == myobs::GuestFit::Fit ? 1 : 0);
+	form->addRow(label(TR("Calls", "Picture in the frame")), fit);
+	auto applyFormat = [call, format, fit]() {
+		myobs::SetCallGuestFormat(call, (myobs::GuestFormat)format->currentData().toInt(), (myobs::GuestFit)fit->currentData().toInt());
+	};
+	QObject::connect(format, &QComboBox::currentIndexChanged, box, applyFormat);
+	QObject::connect(fit, &QComboBox::currentIndexChanged, box, applyFormat);
+	auto *lang = new QComboBox(box);
+	lang->setObjectName("callLang");
+	lang->addItem("English", "en");
+	lang->addItem(QString::fromUtf8("Русский"), "ru");
+	lang->addItem(QString::fromUtf8("Қазақша"), "kk");
+	{
+		QString cur = QString::fromStdString(myobs::CallGuestLanguage(call));
+		if (cur.isEmpty())
+			cur = QString::fromStdString(myobs::DefaultGuestLanguage());
+		lang->setCurrentIndex(std::max(0, lang->findData(cur)));
+	}
+	lang->setToolTip(TR("Calls", "Language of the hint on the guest's page («hold the phone horizontally»)"));
+	form->addRow(label(TR("Calls", "Hint language")), lang);
+	QObject::connect(lang, &QComboBox::currentIndexChanged, box,
+			 [call, lang](int) { myobs::SetCallGuestLanguage(call, lang->currentData().toString().toStdString()); });
+	/* what the guest gets back: changes live, the link and the connection stay */
+	auto *video = new QComboBox(box);
+	video->setObjectName("callVideo");
+	video->setMaxVisibleItems(20);
+	FillVideo(video, call, ctx);
+	video->setToolTip(TR("Calls", "What the guest sees. Changes at once during the call: the link and the connection stay."));
+	form->addRow(label(TR("Calls", "Video to the guest")), video);
+	QObject::connect(video, &QComboBox::activated, box, [call, video, ctx](int) { SetVideo(call, video->currentData().toInt(), ctx); });
+	auto *sound = new QComboBox(box);
+	sound->setObjectName("callSound");
+	sound->setMaxVisibleItems(20);
+	FillSound(sound, call);
+	sound->setToolTip(TR("Calls", "What the guest hears; «minus the guest» = without himself (no echo). Changes at once with a short crossfade."));
+	form->addRow(label(TR("Calls", "Sound to the guest")), sound);
+	QObject::connect(sound, &QComboBox::activated, box, [call, sound, ctx](int) { SetSound(call, sound->currentData().toInt(), ctx); });
+	v->addLayout(form);
+
 	auto *state = new QLabel(box);
+	state->setObjectName("callState");
 	state->setWordWrap(true);
 	v->addWidget(state);
+	auto *warn = new QLabel(box);
+	warn->setObjectName("callMismatch");
+	warn->setWordWrap(true);
+	warn->setStyleSheet("color: #e0312b; font-weight: bold;");
+	warn->setVisible(false);
+	v->addWidget(warn);
 	auto *net = new QLabel(box);
 	net->setWordWrap(true);
 	v->addWidget(net);
@@ -278,14 +563,20 @@ inline QWidget *LinkBox(QWidget *parent, obs_source_t *call, std::function<void(
 		copy->setText(TR("Calls", "Copied"));
 		QTimer::singleShot(1500, copy, [copy]() { copy->setText(TR("Calls", "Copy")); });
 	});
-	auto update = [link, state, net, call]() {
+	auto update = [link, state, net, warn, call]() {
 		const QString l = Link(call);
-		link->setText(l.isEmpty() ? TR("Calls", "Enter the Stream ID below") : l);
+		if (link->text() != l)
+			link->setText(l.isEmpty() ? TR("Calls", "Enter the Stream ID below") : l);
 		QString tip;
 		QColor c;
 		const QString text = StatusText(call, &tip, &c);
 		state->setText(TR("Calls", "State: <span style='color:%1'><b>%2</b></span>").arg(c.name(), text.toHtmlEscaped()));
 		state->setToolTip(tip);
+		QString wtip;
+		const QString w = MismatchText(call, &wtip);
+		warn->setVisible(!w.isEmpty());
+		warn->setText(w);
+		warn->setToolTip(wtip);
 		const myobs::CallStatus st = myobs::Calls::Status(call);
 		net->setVisible(st.guest && st.netActive);
 		if (st.guest && st.netActive)
@@ -408,144 +699,36 @@ inline bool DuckDialog(QWidget *parent, obs_source_t *call, const InputList &inp
 	return true;
 }
 
-/* ---- «Возврат гостю» ---- */
+/* ---- «Возврат гостю» (the tile's menu item): the same two choices in a small window ---- */
 
-/* the same QSettings entry the mixer keeps for its bus → call destinations */
-inline void SaveBusToCall(int bus, const QString &sinkId, bool on)
+inline bool ReturnDialog(QWidget *parent, obs_source_t *call, const Ctx &ctx)
 {
-	QJsonObject o = QJsonDocument::fromJson(QSettings().value("mixer/busCalls").toByteArray()).object();
-	uint32_t m = (uint32_t)o[sinkId].toInt(0);
-	m = on ? (m | (1u << bus)) : (m & ~(1u << bus));
-	o[sinkId] = (int)m;
-	QSettings().setValue("mixer/busCalls", QJsonDocument(o).toJson(QJsonDocument::Compact));
-}
-
-/* mixMinus(bus): the program takes the call itself off that bus (the guest must not hear himself) */
-inline bool ReturnDialog(QWidget *parent, obs_source_t *call, myobs::AudioBus &audio,
-			 const std::function<void(int)> &mixMinus, const InputList &inputs = {})
-{
-	const std::string sink = myobs::Calls::SinkId(call);
 	QDialog dlg(parent);
 	dlg.setWindowTitle(TR("Calls", "Return feed to the guest — %1").arg(obs_source_get_name(call)));
-	dlg.setMinimumWidth(460);
 	auto *root = new QVBoxLayout(&dlg);
-	auto *intro = new QLabel(TR("Calls", "The guest hears the chosen bus without himself (mix-minus, also through buses mixed into Master with «M»); the stream keeps the guest. If needed he sees the program picture. A bus can also be sent to a call from the mixer (bus destination → a call / all calls)."),
-				 &dlg);
+	auto *intro = new QLabel(TR("Calls", "What the guest sees and hears. Both change at once during the call: the link and the connection stay."), &dlg);
 	intro->setWordWrap(true);
 	root->addWidget(intro);
-	auto *busBox = new QGroupBox(TR("Calls", "Sound to the guest"), &dlg);
-	auto *bl = new QVBoxLayout(busBox);
-	auto *none = new QRadioButton(TR("Calls", "No return feed"), busBox);
-	bl->addWidget(none);
-	std::vector<QRadioButton *> radios;
-	int current = -1;
-	for (int b = 0; b < audioui::BusCount(); b++)
-		if (audio.BusToSink(b, sink) && current < 0)
-			current = b;
-	for (int b = 0; b < audioui::BusCount(); b++) {
-		auto *r = new QRadioButton(b == 0 ? TR("Calls", "Master minus the guest (the whole program without the guest himself)")
-						  : TR("Calls", "Bus %1 minus the guest").arg(audioui::BusLetter(b)),
-					   busBox);
-		r->setChecked(b == current);
-		bl->addWidget(r);
-		radios.push_back(r);
-	}
-	none->setChecked(current < 0);
-	bool allCalls = false;
-	for (int b = 0; b < audioui::BusCount(); b++)
-		allCalls = allCalls || audio.BusToAllCalls(b);
-	if (allCalls) {
-		auto *note = new QLabel(TR("Calls", "The mixer has a bus sent to «All calls» — it goes to this guest too."), busBox);
-		note->setWordWrap(true);
-		bl->addWidget(note);
-	}
-	root->addWidget(busBox);
-	auto *video = new QCheckBox(TR("Calls", "Program picture to the guest (video return)"), &dlg);
-	video->setChecked(myobs::Calls::Get().Return(call).video);
-	root->addWidget(video);
-	/* what that picture is (triggers «Send to the guest» can change it during the show) */
-	auto *pictureRow = new QHBoxLayout();
-	auto *pictureLabel = new QLabel(TR("Calls", "The guest sees"), &dlg);
-	auto *picture = new QComboBox(&dlg);
-	{
-		using V = myobs::ReturnVideo;
-		const myobs::CallReturn cur = myobs::Calls::Get().Return(call);
-		picture->addItem(TR("Calls", "Program"), (int)V::Program);
-		picture->addItem(TR("Calls", "Program without overlays"), (int)V::Clean);
-		picture->addItem(TR("Calls", "Preview"), (int)V::Preview);
-		picture->addItem(TR("Calls", "Multiview"), (int)V::Multiview);
-		for (size_t i = 0; i < inputs.size(); i++)
-			if (inputs[i].second != call)
-				picture->addItem(TR("Calls", "Input: %1").arg(inputs[i].first), 100 + (int)i);
-		picture->addItem(TR("Calls", "Nothing (black)"), (int)V::None);
-		int data = (int)cur.source;
-		if (cur.source == V::Input)
-			for (size_t i = 0; i < inputs.size(); i++)
-				if (inputs[i].second == cur.input)
-					data = 100 + (int)i;
-		picture->setCurrentIndex(std::max(0, picture->findData(data)));
-	}
-	picture->setEnabled(video->isChecked());
-	QObject::connect(video, &QCheckBox::toggled, picture, &QWidget::setEnabled);
-	pictureRow->addWidget(pictureLabel);
-	pictureRow->addWidget(picture, 1);
-	root->addLayout(pictureRow);
-	auto *linkNote = new QLabel(&dlg);
-	linkNote->setWordWrap(true);
-	root->addWidget(linkNote);
-	auto *linkRow = new QHBoxLayout();
-	auto *link = new QLineEdit(&dlg);
-	link->setReadOnly(true);
-	auto *copy = new QPushButton(TR("Calls", "Copy"), &dlg);
-	linkRow->addWidget(link, 1);
-	linkRow->addWidget(copy);
-	root->addLayout(linkRow);
-	auto refreshLink = [&]() {
-		link->setText(QString::fromStdString(myobs::Calls::GuestLink(call, {video->isChecked()})));
-		linkNote->setText(video->isChecked() != myobs::Calls::Get().Return(call).video
-					  ? TR("Calls", "Video return changes the guest link: after «OK» send the new link to the guest.")
-					  : TR("Calls", "Guest link (already includes the return feed):"));
-	};
-	refreshLink();
-	QObject::connect(video, &QCheckBox::toggled, &dlg, refreshLink);
-	QObject::connect(copy, &QPushButton::clicked, &dlg, [&]() { QGuiApplication::clipboard()->setText(link->text()); });
+	auto *form = new QFormLayout();
+	form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+	form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+	auto *video = new QComboBox(&dlg);
+	video->setMaxVisibleItems(20);
+	FillVideo(video, call, ctx);
+	form->addRow(RowLabel(TR("Calls", "Video to the guest"), &dlg), video);
+	auto *sound = new QComboBox(&dlg);
+	sound->setMaxVisibleItems(20);
+	FillSound(sound, call);
+	form->addRow(RowLabel(TR("Calls", "Sound to the guest"), &dlg), sound);
+	root->addLayout(form);
 	auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
 	QObject::connect(bb, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
 	QObject::connect(bb, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
 	root->addWidget(bb);
 	if (dlg.exec() != QDialog::Accepted)
 		return false;
-	int chosen = -1;
-	for (size_t b = 0; b < radios.size(); b++)
-		if (radios[b]->isChecked())
-			chosen = (int)b;
-	for (int b = 0; b < (int)myobs::kMaxBuses; b++) {
-		const bool on = b == chosen;
-		if (audio.BusToSink(b, sink) != on) {
-			audio.SetBusToSink(b, sink, on);
-			SaveBusToCall(b, QString::fromStdString(sink), on);
-		}
-	}
-	if (chosen >= 0 && mixMinus)
-		mixMinus(chosen);
-	myobs::CallReturn r;
-	r.video = video->isChecked();
-	const int p = picture->currentData().toInt();
-	QString inputName;
-	if (p >= 100) {
-		r.source = myobs::ReturnVideo::Input;
-		r.input = inputs[(size_t)(p - 100)].second;
-		inputName = inputs[(size_t)(p - 100)].first;
-	} else {
-		r.source = (myobs::ReturnVideo)p;
-	}
-	OBSDataAutoRelease s = obs_data_create();
-	obs_data_set_bool(s, "myobs_return_video", r.video);
-	obs_data_set_int(s, "myobs_return_source", (int)r.source);
-	obs_data_set_string(s, "myobs_return_input", inputName.toUtf8().constData());
-	obs_source_update(call, s);
-	myobs::Calls::Get().SetReturn(call, r);
-	myobs::Calls::Get().Update();
+	SetVideo(call, video->currentData().toInt(), ctx);
+	SetSound(call, sound->currentData().toInt(), ctx);
 	return true;
 }
 

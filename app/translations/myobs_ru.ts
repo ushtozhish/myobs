@@ -356,6 +356,130 @@
 <context>
     <name>Calls</name>
     <message>
+        <source>Screen %1</source>
+        <translation>Экран %1</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Чёрный</translation>
+    </message>
+    <message>
+        <source>Master minus the guest</source>
+        <translation>Мастер минус гость</translation>
+    </message>
+    <message>
+        <source>Master only (as on air, with the guest)</source>
+        <translation>Только Мастер (как в эфире, с гостем)</translation>
+    </message>
+    <message>
+        <source>Bus %1</source>
+        <translation>Шина %1</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation>Тишина</translation>
+    </message>
+    <message>
+        <source>Video to the guest: %1</source>
+        <translation>Видео гостю: %1</translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>Входы</translation>
+    </message>
+    <message>
+        <source>Screens</source>
+        <translation>Экраны</translation>
+    </message>
+    <message>
+        <source>Sound to the guest: %1</source>
+        <translation>Звук гостю: %1</translation>
+    </message>
+    <message>
+        <source>Any (as the guest sends)</source>
+        <translation>Любой (как присылает гость)</translation>
+    </message>
+    <message>
+        <source>As the project (%1)</source>
+        <translation>Как у проекта (%1)</translation>
+    </message>
+    <message>
+        <source>The guest sends %1×%2, the call is %3: the picture is brought to the call's format (%4).</source>
+        <translation>Гость присылает %1×%2, формат звонка %3: картинка приводится к формату звонка (%4).</translation>
+    </message>
+    <message>
+        <source>fit</source>
+        <translation>вписать</translation>
+    </message>
+    <message>
+        <source>fill</source>
+        <translation>заполнить</translation>
+    </message>
+    <message>
+        <source>Guest holds the phone vertically</source>
+        <translation>Гость держит телефон вертикально</translation>
+    </message>
+    <message>
+        <source>Guest holds the phone horizontally</source>
+        <translation>Гость держит телефон горизонтально</translation>
+    </message>
+    <message>
+        <source>Guest picture %1×%2</source>
+        <translation>Картинка гостя %1×%2</translation>
+    </message>
+    <message>
+        <source>The guest's page is asked for this format and shows him how to hold the phone. Whatever arrives, the call's picture always keeps this format: turning the phone never changes the input's size and never gives a black frame.</source>
+        <translation>Страница гостя запрашивает этот формат и подсказывает, как держать телефон. Что бы ни пришло, картинка звонка всегда в этом формате: поворот телефона не меняет размер входа и не даёт чёрного кадра.</translation>
+    </message>
+    <message>
+        <source>Guest format</source>
+        <translation>Формат гостя</translation>
+    </message>
+    <message>
+        <source>Fill — fills the frame, the edges are cropped</source>
+        <translation>Заполнить — на весь кадр, края обрезаются</translation>
+    </message>
+    <message>
+        <source>Fit — the whole picture, bands where the format differs</source>
+        <translation>Вписать — картинка целиком, поля по краям</translation>
+    </message>
+    <message>
+        <source>Picture in the frame</source>
+        <translation>Картинка в кадре</translation>
+    </message>
+    <message>
+        <source>Language of the hint on the guest's page («hold the phone horizontally»)</source>
+        <translation>Язык подсказки на странице гостя («держите телефон горизонтально»)</translation>
+    </message>
+    <message>
+        <source>Hint language</source>
+        <translation>Язык подсказки</translation>
+    </message>
+    <message>
+        <source>What the guest sees. Changes at once during the call: the link and the connection stay.</source>
+        <translation>Что видит гость. Меняется сразу во время звонка: ссылка и соединение остаются.</translation>
+    </message>
+    <message>
+        <source>Video to the guest</source>
+        <translation>Видео гостю</translation>
+    </message>
+    <message>
+        <source>What the guest hears; «minus the guest» = without himself (no echo). Changes at once with a short crossfade.</source>
+        <translation>Что слышит гость; «минус гость» — без него самого (без эха). Меняется сразу, с коротким кроссфейдом.</translation>
+    </message>
+    <message>
+        <source>What the guest sees and hears. Both change at once during the call: the link and the connection stay.</source>
+        <translation>Что гость видит и слышит. Меняется сразу во время звонка: ссылка и соединение остаются.</translation>
+    </message>
+    <message>
+        <source>Connection settings of the call. The program fills them in itself; change them only for your own server or a TURN relay.</source>
+        <translation>Параметры соединения звонка. Программа заполняет их сама; меняйте только для своего сервера или TURN.</translation>
+    </message>
+    <message>
+        <source>Screen %1 — %2</source>
+        <translation>Экран %1 — %2</translation>
+    </message>
+    <message>
         <source>call module not loaded</source>
         <translation>модуль звонков не загружен</translation>
     </message>
@@ -660,6 +784,62 @@ Return feed to the guest: %7</source>
 </context>
 <context>
     <name>Commands</name>
+    <message>
+        <source>&lt;call&gt; program|clean|preview|multiview|input|screen|black [input or screen]</source>
+        <translation>&lt;звонок&gt; program|clean|preview|multiview|input|screen|black [вход или экран]</translation>
+    </message>
+    <message>
+        <source>What a call's guest sees: the program, the program without overlays, the preview, the multiview, any input, what a screen shows, or black. Changes at once during the call (the link and the connection stay)</source>
+        <translation>Что видит гость звонка: программа, программа без оверлеев, превью, мультивью, любой вход, то, что показывает экран, или чёрный. Меняется сразу во время звонка (ссылка и соединение остаются)</translation>
+    </message>
+    <message>
+        <source>Video to the guest</source>
+        <translation>Видео гостю</translation>
+    </message>
+    <message>
+        <source>call</source>
+        <translation>звонок</translation>
+    </message>
+    <message>
+        <source>source</source>
+        <translation>источник</translation>
+    </message>
+    <message>
+        <source>input or screen number</source>
+        <translation>вход или номер экрана</translation>
+    </message>
+    <message>
+        <source>&lt;call&gt; &lt;bus|none&gt; [minus|full]</source>
+        <translation>&lt;звонок&gt; &lt;шина|none&gt; [minus|full]</translation>
+    </message>
+    <message>
+        <source>What a call's guest hears: a bus (M, A…) without himself (minus, the default) or as it is (full), or silence (none). A short crossfade, the connection stays</source>
+        <translation>Что слышит гость звонка: шина (M, A…) без него самого (minus, по умолчанию) или целиком (full), либо тишина (none). Короткий кроссфейд, соединение остаётся</translation>
+    </message>
+    <message>
+        <source>Sound to the guest</source>
+        <translation>Звук гостю</translation>
+    </message>
+    <message>
+        <source>mix</source>
+        <translation>микс</translation>
+    </message>
+    <message>
+        <source>&lt;call&gt; project|16:9|9:16|4:3|1:1|any [fill|fit]</source>
+        <translation>&lt;звонок&gt; project|16:9|9:16|4:3|1:1|any [fill|fit]</translation>
+    </message>
+    <message>
+        <source>Format of a call's guest: asked on his page and kept by the program (fill = crop, fit = bands)</source>
+        <translation>Формат гостя звонка: запрашивается на его странице и держится программой (fill — кроп, fit — поля)</translation>
+    </message>
+    <message>
+        <source>Guest format</source>
+        <translation>Формат гостя</translation>
+    </message>
+    <message>
+        <source>format</source>
+        <translation>формат</translation>
+    </message>
     <message>
         <source>CUT: Preview to air</source>
         <translation>CUT: Preview в эфир</translation>
@@ -3716,6 +3896,10 @@ MyOBS перезапустится с новым проектом.</translation>
 </context>
 <context>
     <name>Properties</name>
+    <message>
+        <source>Advanced</source>
+        <translation>Дополнительно</translation>
+    </message>
     <message>
         <source>This input has no settings.</source>
         <translation>У этого входа нет настроек.</translation>

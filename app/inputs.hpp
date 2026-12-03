@@ -58,6 +58,7 @@
 #include "take_ui.hpp"
 #include "multiview_ui.hpp"
 #include "titles_ui.hpp"
+#include "audiodialog.hpp"
 #include "browser_ui.hpp"
 
 #include <QGuiApplication>
@@ -1033,7 +1034,7 @@ public:
 		zoomui::Init(zh);
 		zoomui::ApplyReturn(sw_);
 		/* what a call's return picture draws (graphics thread): a new reference or nothing */
-		myobs::Calls::Get().SetFeedResolver([sw = sw_](myobs::ReturnVideo kind, obs_source_t *input) -> obs_source_t * {
+		myobs::Calls::Get().SetFeedResolver([this, sw = sw_](myobs::ReturnVideo kind, obs_source_t *input, int screen) -> obs_source_t * {
 			switch (kind) {
 			case myobs::ReturnVideo::Program:
 				return obs_get_output_source(0);
@@ -1047,6 +1048,11 @@ public:
 				for (int i = 0; input && i < sw->InputCount(); i++)
 					if (sw->InputSource(i) == input)
 						return sw->InputSceneRef(i);
+				return nullptr;
+			case myobs::ReturnVideo::Screen: /* what the screen bus shows now (its own switching) */
+				if (screens_ && screens_->Buses())
+					if (obs_source_t *b = screens_->Buses()->Source(screen))
+						return obs_source_get_ref(b);
 				return nullptr;
 			case myobs::ReturnVideo::None:
 				break;
@@ -1716,6 +1722,11 @@ private:
 		if (type == "call") { /* a ready call: its own stream id, the guest only opens the link */
 			obs_data_set_string(s, "stream_id", myobs::Calls::NewStreamId().c_str());
 			obs_data_set_bool(s, "use_native_receiver", true); /* calls use their own receiver */
+			/* what the guest gets back, chosen right away in the call's window: the program, Мастер minus him */
+			obs_data_set_bool(s, "myobs_return_video", true);
+			obs_data_set_int(s, "myobs_return_source", (int)myobs::ReturnVideo::Program);
+			obs_data_set_int(s, "myobs_return_bus", 0);
+			obs_data_set_bool(s, "myobs_return_minus", true);
 		}
 		if (type == "srt") { /* a listener on its own port: 9000, 9001, … (the sender calls in) */
 			obs_data_set_string(s, "proto", "srt");
@@ -1740,7 +1751,8 @@ private:
 		if (!Add(type, QString("%1 %2").arg(base).arg(n), s, CurrentTab(), 1.0, 0x1, type != "mic", false))
 			return;
 		const int index = (int)inputs_.size() - 1;
-		PropertiesDialog d(inputs_[index].source, TR("Inputs", "Properties — %1").arg(inputs_[index].name), this);
+		PropertiesDialog d(inputs_[index].source, TR("Inputs", "Properties — %1").arg(inputs_[index].name), this,
+				   PropsOptions(type));
 		d.onFit = [this, index]() { sw_->ApplyFit(index); };
 		if (type == "call")
 			AddCallHeader(d, inputs_[index].source);
@@ -1790,15 +1802,51 @@ public:
 
 private:
 	bool demo_ = false;
+	obs_source_t *demoCall_ = nullptr; /* DemoDialogs: a call made only for its window */
 
 	/* ---- calls (VDO.Ninja): the guest opens a link in the browser, the call input receives it ---- */
 
 	void AddCallHeader(PropertiesDialog &d, obs_source_t *source)
 	{
 		auto *refresh = new std::function<void()>();
-		QWidget *box = callsui::LinkBox(&d, source, refresh);
+		QWidget *box = callsui::LinkBox(&d, source, CallCtx(), refresh);
 		d.AddHeader(box, [refresh]() { (*refresh)(); });
 		QObject::connect(box, &QObject::destroyed, [refresh]() { delete refresh; });
+		/* Cancel: the settings come back, and with them what the call does (return, sound, format) */
+		d.onRejected = [this, source]() { callsui::Apply(source, CallInputList()); };
+	}
+
+	/* calls: the plugin's technical fields folded under «Дополнительно», the call's own fit instead */
+	static PropertiesDialog::Options PropsOptions(const QString &type)
+	{
+		PropertiesDialog::Options o;
+		if (type == "call") {
+			o.advanced = true;
+			o.fit = false;
+			o.note = TR("Calls", "Connection settings of the call. The program fills them in itself; change them only for your own server or a TURN relay.");
+		}
+		return o;
+	}
+
+	/* what a call can show its guest: inputs, screens (and what each screen shows now) */
+	callsui::Ctx CallCtx()
+	{
+		callsui::Ctx c;
+		c.inputs = CallInputList();
+		c.screens = std::clamp((int)QGuiApplication::screens().size(), 4, (int)myobs::ScreenBuses::kMax);
+		myobs::ScreenBuses *buses = screens_ ? screens_->Buses() : nullptr;
+		myobs::Switcher *sw = sw_;
+		std::vector<QString> names;
+		for (const Input &in : inputs_)
+			names.push_back(in.name);
+		c.screenText = [buses, names](int n) {
+			const int shown = buses ? buses->Input(n) : -1;
+			return shown >= 0 && shown < (int)names.size() ? TR("Calls", "Screen %1 — %2").arg(n + 1).arg(names[(size_t)shown])
+								       : TR("Calls", "Screen %1").arg(n + 1);
+		};
+		(void)sw;
+		c.changed = [this]() { SaveInputs(); };
+		return c;
 	}
 
 	/* inputs by name, for the call settings (ducking targets) */
@@ -1818,12 +1866,8 @@ private:
 
 	void CallReturn(int index)
 	{
-		if (callsui::ReturnDialog(this, inputs_[index].source, sw_->Audio(), [this, index](int bus) {
-			    /* mix-minus: the guest does not hear himself - off the bus he gets; Мастер keeps him
-			     * (the stream), his return is Мастер minus him (the router's mix-minus of his call) */
-			    if (bus > 0)
-				    SetRoute(index, bus, false);
-		    }))
+		/* mix-minus is the router's (the guest stays in every bus, the stream keeps him) */
+		if (callsui::ReturnDialog(this, inputs_[index].source, CallCtx()))
 			SaveInputs();
 	}
 
@@ -1835,15 +1879,11 @@ private:
 			return;
 		obs_source_t *call = inputs_[callIndex].source;
 		const myobs::CallReturn r = myobs::Calls::Get().Return(call);
-		OBSDataAutoRelease s = obs_data_create();
-		obs_data_set_int(s, "myobs_return_source", (int)r.source);
-		QString inputName;
-		for (const Input &in : inputs_)
-			if (in.source.Get() == r.input)
-				inputName = in.name;
-		obs_data_set_string(s, "myobs_return_input", inputName.toUtf8().constData());
-		obs_source_update(call, s);
+		myobs::Calls::SaveReturnSettings(call, r);
 		if (a.guestBus != myobs::kGuestBusKeep) {
+			OBSDataAutoRelease s = obs_data_create();
+			obs_data_set_int(s, "myobs_return_bus", a.guestBus >= 0 ? a.guestBus : myobs::kGuestBusNone);
+			obs_source_update(call, s);
 			const std::string sink = myobs::Calls::SinkId(call);
 			for (int b = 0; b < myobs::kMaxBuses; b++)
 				callsui::SaveBusToCall(b, QString::fromStdString(sink), sw_->Audio().BusToSink(b, sink));
@@ -2052,6 +2092,7 @@ private:
 			callLink = menu.addAction(TR("Inputs", "Copy the guest link"));
 			callDuck = menu.addAction(TR("Inputs", "Room ducking while the guest talks…"));
 			callReturn = menu.addAction(TR("Inputs", "Return feed to the guest (sound and picture)…"));
+			callsui::AddReturnMenus(&menu, inputs_[index].source, CallCtx());
 		}
 		QAction *titleText = nullptr, *titleInOut = nullptr, *timerToggle = nullptr, *timerReset = nullptr, *timerSet = nullptr,
 			*timerPlus = nullptr, *timerMinus = nullptr;
@@ -2245,7 +2286,13 @@ private:
 				continue;
 			QString tip;
 			QColor color;
-			const QString text = callsui::StatusText(in.source, &tip, &color);
+			QString text = callsui::StatusText(in.source, &tip, &color);
+			QString wtip;
+			if (const QString wrong = callsui::MismatchText(in.source, &wtip); !wrong.isEmpty()) {
+				text = wrong; /* the guest holds the phone the wrong way: the first thing the tile says */
+				color = QColor("#e0312b");
+				tip = wtip + "\n\n" + tip;
+			}
 			tiles_[t]->SetStatus(text, color, tip);
 		}
 	}
@@ -2269,6 +2316,11 @@ private:
 			outputsui::Ndi()->RenameInput(inputs_[index].name, name);
 		inputs_[index].name = name;
 		obs_source_set_name(inputs_[index].source, name.toUtf8().constData());
+		for (obs_source_t *call : myobs::Calls::Get().List()) { /* a call showing it keeps it under the new name */
+			const myobs::CallReturn r = myobs::Calls::Get().Return(call);
+			if (r.source == myobs::ReturnVideo::Input && r.input == inputs_[index].source.Get())
+				myobs::Calls::SaveReturnSettings(call, r);
+		}
 		RebuildTiles();
 		SaveInputs();
 	}
@@ -2301,7 +2353,7 @@ private:
 			return;
 		}
 		if (in.type != "clip" && in.type != "image") {
-			PropertiesDialog pd(in.source, TR("Inputs", "Properties — %1").arg(in.name), this);
+			PropertiesDialog pd(in.source, TR("Inputs", "Properties — %1").arg(in.name), this, PropsOptions(in.type));
 			pd.onFit = [this, index]() { sw_->ApplyFit(index); };
 			if (in.type == "call")
 				AddCallHeader(pd, in.source);
@@ -2419,14 +2471,8 @@ private:
 			return;
 		}
 		StopInputRecording(inputs_[index].source.Get()); /* its own recording ends (file finished in the background) */
-		for (obs_source_t *call : myobs::Calls::Get().List()) { /* a guest who saw this input sees nothing */
-			myobs::CallReturn r = myobs::Calls::Get().Return(call);
-			if (r.input == inputs_[index].source.Get()) {
-				r.input = nullptr;
-				r.source = myobs::ReturnVideo::None;
-				myobs::Calls::Get().SetReturn(call, r);
-			}
-		}
+		/* a guest who saw this input: the program without overlays from the next frame (no black, no reconnection) */
+		myobs::Calls::Get().InputRemoved(inputs_[index].source.Get());
 		ClearTiles(); /* tiles use the input's audio and display: drop them first */
 		myobs::Calls::Get().Detach(inputs_[index].source); /* a call: its return feed and sink go too */
 		inputs_.erase(inputs_.begin() + index);
@@ -2647,6 +2693,61 @@ private:
 
 public:
 	void OpenGlobalTriggers() { EditTriggers(-1, true); }
+	void CallSettingsChanged() { SaveInputs(); } /* a command changed a call (return, sound, format): the project keeps it */
+
+	/* demo checks: the windows the operator opens - a new call («+ Звонок»), the properties of every input
+	 * type of the show, audio settings, a title - built as he opens them; the caller shows, checks and
+	 * deletes them, then calls DemoDone (the call made here goes away) */
+	std::vector<std::pair<QString, QDialog *>> DemoDialogs()
+	{
+		std::vector<std::pair<QString, QDialog *>> out;
+		if (obs_source_get_display_name(myobs::kCallSourceId)) {
+			OBSDataAutoRelease s = obs_data_create();
+			obs_data_set_string(s, "stream_id", myobs::Calls::NewStreamId().c_str());
+			obs_data_set_bool(s, "use_native_receiver", true);
+			obs_data_set_bool(s, "myobs_return_video", true);
+			obs_data_set_int(s, "myobs_return_source", (int)myobs::ReturnVideo::Program);
+			obs_data_set_int(s, "myobs_return_bus", 0);
+			obs_data_set_bool(s, "myobs_return_minus", true);
+			demoCall_ = obs_source_create_private(myobs::kCallSourceId, "Call 2", s);
+			if (demoCall_ && myobs::Calls::IsCall(demoCall_)) {
+				myobs::Calls::Get().Attach(demoCall_, &sw_->Audio());
+				callsui::Apply(demoCall_, CallInputList());
+				auto *d = new PropertiesDialog(demoCall_, TR("Inputs", "Properties — %1").arg(TR("Inputs", "Call") + " 2"), this,
+							       PropsOptions("call"));
+				AddCallHeader(*d, demoCall_);
+				out.push_back({"call", d});
+			}
+		}
+		QStringList seen;
+		for (const Input &in : inputs_) {
+			if (seen.contains(in.type) || in.type == "clip" || in.type == "image" || in.type == "color" || in.type == "zoom" ||
+			    in.type == "call")
+				continue;
+			seen << in.type;
+			QDialog *d = nullptr;
+			if (myobs::IsTitle(in.source))
+				d = new titlesui::TitleEditor(in.source, TR("Inputs", "Properties — %1").arg(in.name), this);
+			else
+				d = new PropertiesDialog(in.source, TR("Inputs", "Properties — %1").arg(in.name), this, PropsOptions(in.type));
+			out.push_back({in.type.isEmpty() ? QString("input") : in.type, d});
+		}
+		for (int i = 0; i < (int)inputs_.size(); i++)
+			if (inputs_[i].audio) {
+				out.push_back({"audio", new audiodlg::AudioSettingsDialog(sw_, inputs_[i].source, inputs_[i].name,
+											   audioui::BusCount(), nullptr, this)});
+				break;
+			}
+		return out;
+	}
+	void DemoDone()
+	{
+		if (!demoCall_)
+			return;
+		myobs::Calls::Get().Detach(demoCall_);
+		obs_source_release(demoCall_);
+		demoCall_ = nullptr;
+	}
 
 	/* recording / stream started or stopped: the global triggers (polled by the window timer) */
 	void CheckGlobalEvents()

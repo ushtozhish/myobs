@@ -22,6 +22,7 @@
 
 #include "audiobus.hpp"
 #include "calls.hpp"
+#include "callformat.hpp"
 #include "plugins.hpp"
 #include "switcher.hpp"
 
@@ -362,10 +363,35 @@ void TestLink()
 
 	const std::string link = myobs::Calls::GuestLink(call, {});
 	std::printf("  guest link: %s\n", link.c_str());
-	Check(link == "https://vdo.ninja/?push=myobslinktest&webcam&view=myobslinktest_r&novideo",
-	      "guest link: push=<id>, webcam, views the return feed (sound only)");
-	Check(myobs::Calls::GuestLink(call, {true}) == "https://vdo.ninja/?push=myobslinktest&webcam&view=myobslinktest_r",
-	      "guest link with return video");
+	const std::string fmt = "&aspectratio=1.777778&forcelandscape&welcome=Please%20hold%20your%20phone%20horizontally%20%28landscape%29";
+	Check(link == "https://vdo.ninja/?push=myobslinktest&webcam&view=myobslinktest_r" + fmt,
+	      "guest link: push=<id>, webcam, views the return feed, asks for the project's 16:9 with a hint");
+	Check(myobs::Calls::GuestLink(call, {true}) == link,
+	      "guest link: the same whatever the return carries (switching it never needs a new link)");
+	/* the guest's format and the hint's language */
+	myobs::SetCallGuestFormat(call, myobs::GuestFormat::Tall, myobs::GuestFit::Fill);
+	myobs::SetCallGuestLanguage(call, "ru");
+	const std::string tall = myobs::Calls::GuestLink(call, {});
+	std::printf("  guest link 9:16, ru: %s\n", tall.c_str());
+	Check(tall == "https://vdo.ninja/?push=myobslinktest&webcam&view=myobslinktest_r&aspectratio=0.5625&forceportrait"
+		      "&welcome=%D0%94%D0%B5%D1%80%D0%B6%D0%B8%D1%82%D0%B5%20%D1%82%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD%20"
+		      "%D0%B2%D0%B5%D1%80%D1%82%D0%B8%D0%BA%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE&ln=ru",
+	      "guest link 9:16 in Russian: &aspectratio=0.5625&forceportrait, the hint «Держите телефон вертикально», &ln=ru");
+	myobs::SetCallGuestFormat(call, myobs::GuestFormat::Classic, myobs::GuestFit::Fit);
+	myobs::SetCallGuestLanguage(call, "kk");
+	const std::string classic = myobs::Calls::GuestLink(call, {});
+	Check(classic.find("&aspectratio=1.333333&forcelandscape&welcome=") != std::string::npos && classic.find("&ln=") == std::string::npos,
+	      "guest link 4:3 in Kazakh: landscape, a hint, no &ln (VDO.Ninja has no Kazakh page)");
+	myobs::SetCallGuestFormat(call, myobs::GuestFormat::Square, myobs::GuestFit::Fill);
+	Check(myobs::Calls::GuestLink(call, {}).find("&aspectratio=1&welcome") == std::string::npos &&
+		      myobs::Calls::GuestLink(call, {}).find("&aspectratio=1") != std::string::npos &&
+		      myobs::Calls::GuestLink(call, {}).find("force") == std::string::npos,
+	      "guest link 1:1: the ratio only, no orientation forced, no hint");
+	myobs::SetCallGuestFormat(call, myobs::GuestFormat::Any, myobs::GuestFit::Fill);
+	Check(myobs::Calls::GuestLink(call, {}) == "https://vdo.ninja/?push=myobslinktest&webcam&view=myobslinktest_r",
+	      "guest link «any format»: nothing asked");
+	myobs::SetCallGuestFormat(call, myobs::GuestFormat::Project, myobs::GuestFit::Fill);
+	myobs::SetCallGuestLanguage(call, "en");
 	obs_data_t *u = obs_data_create();
 	obs_data_set_string(u, "password", "a b");
 	obs_data_set_string(u, "salt", "example.com");
@@ -374,7 +400,7 @@ void TestLink()
 	obs_data_release(u);
 	const std::string link2 = myobs::Calls::GuestLink(call, {});
 	std::printf("  guest link: %s\n", link2.c_str());
-	Check(link2 == "https://vdo.ninja/?push=myobslinktest&webcam&password=a%20b&salt=example.com&wss2=wss%3A%2F%2Fexample.com%3A8443&view=myobslinktest_r&novideo",
+	Check(link2 == "https://vdo.ninja/?push=myobslinktest&webcam&password=a%20b&salt=example.com&wss2=wss%3A%2F%2Fexample.com%3A8443&view=myobslinktest_r" + fmt,
 	      "guest link carries password, salt and own signaling server");
 	const std::string id = myobs::Calls::NewStreamId();
 	Check(id.size() == 13 && id.rfind("myobs", 0) == 0, "new stream id: myobs + 8 characters (" + id + ")");
@@ -438,6 +464,66 @@ void TestDucking()
 	obs_remove_raw_audio_callback(0, OnMaster, nullptr);
 	obs_source_release(room);
 	obs_source_release(guest);
+}
+
+/* ---- 4a: during a live call, 20 changes of what the guest sees and hears ----
+ * call A's return is the «guest's» view (call B shows it): the link, the return connection and the
+ * picture must stay - only what goes into the return changes. */
+void TestLiveReturnSwitches(myobs::Switcher &sw, obs_source_t *callA, obs_source_t *callB, obs_source_t *program)
+{
+	myobs::Calls &calls = myobs::Calls::Get();
+	const std::string link0 = myobs::Calls::GuestLink(callA, calls.Return(callA));
+	const uint64_t starts0 = calls.ReturnStarts(callA);
+	const myobs::CallStatus b0 = myobs::Calls::Status(callB);
+	std::atomic<bool> stop{false};
+	std::atomic<long long> maxGap{0};
+	std::thread watch([&]() { /* the longest time without a new decoded picture at B */
+		long long last = myobs::Calls::Status(callB).videoFrames;
+		auto lastChange = std::chrono::steady_clock::now();
+		while (!stop) {
+			Wait(50);
+			const long long f = myobs::Calls::Status(callB).videoFrames;
+			const auto now = std::chrono::steady_clock::now();
+			if (f != last) {
+				last = f;
+				lastChange = now;
+			} else {
+				maxGap = std::max<long long>(maxGap, std::chrono::duration_cast<std::chrono::milliseconds>(now - lastChange).count());
+			}
+		}
+	});
+	using V = myobs::ReturnVideo;
+	const V kinds[] = {V::Clean, V::Input, V::Preview, V::None, V::Program, V::Multiview, V::Screen};
+	bool linkSame = true;
+	for (int i = 0; i < 20; i++) {
+		myobs::CallReturn r = calls.Return(callA);
+		r.video = true;
+		r.source = kinds[i % 7];
+		r.input = r.source == V::Input ? program : nullptr;
+		r.screen = i % 3;
+		calls.SetReturn(callA, r);
+		calls.SetGuestSound(callA, (i % 3 == 2) ? myobs::kGuestBusNone : i % 2, i % 4 != 1);
+		calls.Update();
+		linkSame = linkSame && myobs::Calls::GuestLink(callA, calls.Return(callA)) == link0;
+		Wait(250);
+	}
+	calls.SetReturn(callA, {true});
+	calls.SetGuestSound(callA, 0, true);
+	calls.Update();
+	Wait(1000);
+	stop = true;
+	watch.join();
+	const myobs::CallStatus b1 = myobs::Calls::Status(callB);
+	std::printf("  20 live changes: return starts %llu -> %llu, B frames %lld -> %lld, longest gap %lld ms, stalls %lld -> %lld\n",
+		    (unsigned long long)starts0, (unsigned long long)calls.ReturnStarts(callA), b0.videoFrames, b1.videoFrames,
+		    maxGap.load(), b0.stalls, b1.stalls);
+	Check(linkSame, "live return changes: the guest link never changes");
+	Check(calls.ReturnStarts(callA) == starts0 && calls.ReturnRunning(callA),
+	      "live return changes: the return connection is never restarted (same connection)");
+	Check(b1.guest && b0.guest, "live return changes: the guest side stays connected");
+	Check(b1.videoFrames > b0.videoFrames + 60 && maxGap.load() < 1000,
+	      "live return changes: the picture keeps coming, no freeze (longest gap " + std::to_string(maxGap.load()) + " ms)");
+	(void)sw;
 }
 
 /* ---- 4: end to end through wss.vdo.ninja ---- */
@@ -510,6 +596,7 @@ void TestEndToEnd()
 			const myobs::CallStatus a = myobs::Calls::Status(callA);
 			std::printf("  call A (nobody pushes to it): signaling %d, guest %d, \"%s\"\n", a.signaling, a.guest,
 				    a.event.c_str());
+			TestLiveReturnSwitches(sw, callA, callB, program);
 		}
 		sw.Audio().SetBusToSink(0, myobs::Calls::SinkId(callA), false);
 		calls.Update();

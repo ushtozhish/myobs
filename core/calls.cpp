@@ -1,5 +1,7 @@
 #include "calls.hpp"
 
+#include "callformat.hpp"
+
 #include "audiobus.hpp"
 #include "drift.hpp"
 
@@ -59,6 +61,7 @@ struct FeedLink {
 	std::mutex m;
 	ReturnVideo kind = ReturnVideo::Program;
 	obs_weak_source_t *input = nullptr;
+	int screen = 0;
 	~FeedLink() { obs_weak_source_release(input); }
 };
 
@@ -95,12 +98,14 @@ void RegisterFeed()
 		auto *link = static_cast<FeedLink *>(data);
 		ReturnVideo kind;
 		obs_source_t *input = nullptr;
+		int screen = 0;
 		{
 			std::lock_guard<std::mutex> lock(link->m);
 			kind = link->kind;
 			input = link->input ? obs_weak_source_get_source(link->input) : nullptr;
+			screen = link->screen;
 		}
-		if (obs_source_t *s = Calls::Get().ResolveFeed(kind, input)) {
+		if (obs_source_t *s = Calls::Get().ResolveFeed(kind, input, screen)) {
 			obs_source_video_render(s);
 			obs_source_release(s);
 		}
@@ -119,6 +124,7 @@ struct Calls::Call {
 	audio_t *audio = nullptr; // the return feed's audio output, opened on first use
 	bool returnRunning = false;
 	bool returnWanted = false;
+	uint64_t returnStarts = 0;
 	std::string returnError;
 	CallDuck duck;                   // duck.inputs unused here: weak list below
 	std::vector<obs_weak_source_t *> duckInputs;
@@ -240,6 +246,7 @@ void Calls::Attach(obs_source_t *call, AudioBus *bus)
 		c->sinkId = SinkId(call);
 	}
 	obs_source_add_audio_capture_callback(call, OnAudio, c);
+	ApplyGuestFormat(call); /* the guest's picture always in the call's format (filter myobs_call_format) */
 	if (bus) {
 		bus->AddSink(c->sinkId, c->sink);
 		bus->SetSinkMinus(c->sinkId, {call}); /* mix-minus: the guest never hears himself, whatever bus he gets */
@@ -506,6 +513,7 @@ void Calls::ApplyFeed(Call &c)
 		return;
 	std::lock_guard<std::mutex> lock(c.feedLink->m);
 	c.feedLink->kind = c.ret.source;
+	c.feedLink->screen = c.ret.screen;
 	obs_weak_source_release(c.feedLink->input);
 	c.feedLink->input = c.ret.input ? obs_source_get_weak_source(c.ret.input) : nullptr;
 }
@@ -516,12 +524,12 @@ void Calls::SetFeedResolver(FeedResolver resolver)
 	resolver_ = std::move(resolver);
 }
 
-obs_source_t *Calls::ResolveFeed(ReturnVideo kind, obs_source_t *input)
+obs_source_t *Calls::ResolveFeed(ReturnVideo kind, obs_source_t *input, int screen)
 {
 	{
 		std::lock_guard<std::mutex> lock(resolverMutex_);
 		if (resolver_)
-			return resolver_(kind, input);
+			return resolver_(kind, input, screen);
 	}
 	if (kind == ReturnVideo::Program)
 		return obs_get_output_source(0);
@@ -543,8 +551,156 @@ std::string Calls::ReturnVideoName(ReturnVideo v)
 		return "input";
 	case ReturnVideo::None:
 		return "none";
+	case ReturnVideo::Screen:
+		return "screen";
 	}
 	return "program";
+}
+
+int Calls::ReturnVideoFromText(const std::string &text)
+{
+	std::string t;
+	for (unsigned char ch : text)
+		t += (char)std::tolower(ch);
+	for (int v = 0; v < kReturnVideoCount; v++)
+		if (t == ReturnVideoName((ReturnVideo)v))
+			return v;
+	if (t == "black" || t == "off")
+		return (int)ReturnVideo::None;
+	if (t == "nooverlays" || t == "programclean")
+		return (int)ReturnVideo::Clean;
+	if (t == "mv")
+		return (int)ReturnVideo::Multiview;
+	return -1;
+}
+
+int Calls::InputRemoved(obs_source_t *input)
+{
+	if (!input)
+		return 0;
+	int moved = 0;
+	for (obs_source_t *call : List()) {
+		if (call == input)
+			continue;
+		CallReturn r = Return(call);
+		if (r.source != ReturnVideo::Input || r.input != input)
+			continue;
+		r.source = ReturnVideo::Clean; /* drawn from the next frame on: no black, no reconnection */
+		r.input = nullptr;
+		SetReturn(call, r);
+		SaveReturnSettings(call, r);
+		blog(LOG_INFO, "[MyOBS call] %s: the input shown to the guest is deleted - he sees the program without overlays",
+		     StreamId(call).c_str());
+		moved++;
+	}
+	return moved;
+}
+
+void Calls::SaveReturnSettings(obs_source_t *call, const CallReturn &r)
+{
+	if (!call)
+		return;
+	obs_data_t *s = obs_data_create();
+	obs_data_set_bool(s, "myobs_return_video", r.video);
+	obs_data_set_int(s, "myobs_return_source", (int)r.source);
+	const char *name = r.source == ReturnVideo::Input && r.input ? obs_source_get_name(r.input) : "";
+	obs_data_set_string(s, "myobs_return_input", name ? name : "");
+	obs_data_set_int(s, "myobs_return_screen", r.screen);
+	obs_source_update(call, s);
+	obs_data_release(s);
+}
+
+void Calls::SetGuestSound(obs_source_t *call, int bus, bool minus)
+{
+	AudioBus *router = nullptr;
+	std::string sinkId;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		Call *c = Find(call);
+		if (!c)
+			return;
+		router = c->bus;
+		sinkId = c->sinkId;
+	}
+	if (router) {
+		router->SetSinkMinusEnabled(sinkId, minus);
+		for (int b = 0; b < kMaxBuses; b++)
+			router->SetBusToSink(b, sinkId, b == bus);
+	}
+	obs_data_t *s = obs_data_create();
+	obs_data_set_int(s, "myobs_return_bus", bus >= 0 ? bus : kGuestBusNone);
+	obs_data_set_bool(s, "myobs_return_minus", minus);
+	obs_source_update(call, s);
+	obs_data_release(s);
+	blog(LOG_INFO, "[MyOBS call] %s: sound to the guest: %s%s", StreamId(call).c_str(),
+	     bus >= 0 ? ("bus " + std::to_string(bus)).c_str() : "silence", bus >= 0 && minus ? " minus the guest" : "");
+}
+
+int Calls::GuestSoundBus(obs_source_t *call) const
+{
+	AudioBus *router = nullptr;
+	std::string sinkId;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		const Call *c = Find(call);
+		if (!c || !c->bus)
+			return kGuestBusNone;
+		router = c->bus;
+		sinkId = c->sinkId;
+	}
+	for (int b = 0; b < kMaxBuses; b++)
+		if (router->BusToSink(b, sinkId))
+			return b;
+	return kGuestBusNone;
+}
+
+bool Calls::GuestSoundMinus(obs_source_t *call) const
+{
+	AudioBus *router = nullptr;
+	std::string sinkId;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		const Call *c = Find(call);
+		if (!c || !c->bus)
+			return true;
+		router = c->bus;
+		sinkId = c->sinkId;
+	}
+	return router->SinkMinusEnabled(sinkId);
+}
+
+bool Calls::ApplySavedGuestSound(obs_source_t *call)
+{
+	obs_data_t *s = obs_source_get_settings(call);
+	const bool has = s && obs_data_has_user_value(s, "myobs_return_bus");
+	const int bus = has ? (int)obs_data_get_int(s, "myobs_return_bus") : kGuestBusNone;
+	const bool minus = !obs_data_has_user_value(s, "myobs_return_minus") || obs_data_get_bool(s, "myobs_return_minus");
+	obs_data_release(s);
+	if (!has)
+		return false;
+	SetGuestSound(call, bus >= 0 && bus < kMaxBuses ? bus : kGuestBusNone, minus);
+	return true;
+}
+
+CallReturn Calls::ReturnFromSettings(obs_source_t *call, const std::function<obs_source_t *(const std::string &)> &findInput)
+{
+	CallReturn r;
+	if (!call)
+		return r;
+	obs_data_t *s = obs_source_get_settings(call);
+	r.video = true; /* always a picture now (the link has no &novideo); «nothing» = black */
+	r.source = (ReturnVideo)std::clamp((int)obs_data_get_int(s, "myobs_return_source"), 0, kReturnVideoCount - 1);
+	r.screen = std::clamp((int)obs_data_get_int(s, "myobs_return_screen"), 0, 63);
+	const std::string input = obs_data_get_string(s, "myobs_return_input");
+	obs_data_release(s);
+	if (r.source == ReturnVideo::Input) {
+		r.input = findInput && !input.empty() ? findInput(input) : nullptr;
+		if (r.input == call)
+			r.input = nullptr;
+		if (!r.input)
+			r.source = ReturnVideo::Clean; /* the input is gone: the program without overlays */
+	}
+	return r;
 }
 
 bool Calls::ApplyGuestFeed(obs_source_t *call, ReturnVideo video, obs_source_t *input, int bus)
@@ -632,6 +788,8 @@ bool Calls::StartReturn(Call &c, std::string *error)
 	calldata_free(&cd);
 	std::lock_guard<std::mutex> lock(mutex_);
 	c.returnRunning = ok;
+	if (ok)
+		c.returnStarts++;
 	c.returnError = ok ? std::string() : (e && *e ? e : "the call input has no return feed");
 	if (error)
 		*error = c.returnError;
@@ -663,8 +821,9 @@ void Calls::StopReturn(Call &c)
 void Calls::Update()
 {
 	for (obs_source_t *call : List()) {
-		/* the return runs while a bus goes to the call (its picture, if any, comes with it) */
-		const bool want = ReturnBuses(call) != 0;
+		/* the return runs while a bus goes to the call or the guest is there (then also for «silence»:
+		 * switching the guest's picture or sound never restarts the connection) */
+		const bool want = ReturnBuses(call) != 0 || Status(call).guest;
 		Call *c = nullptr;
 		bool running = false, wanted = false;
 		{
@@ -706,6 +865,13 @@ bool Calls::ReturnRunning(obs_source_t *call, std::string *error) const
 	}
 	calldata_free(&cd);
 	return running;
+}
+
+uint64_t Calls::ReturnStarts(obs_source_t *call) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	const Call *c = Find(call);
+	return c ? c->returnStarts : 0;
 }
 
 double Calls::ReturnPeak(obs_source_t *call) const
@@ -844,8 +1010,14 @@ std::string Calls::GuestLink(obs_source_t *call, const CallReturn &r)
 	/* the same page also plays the return feed (two-way: push + view in one tab keeps echo
 	 * cancellation working); without return video the page asks for sound only */
 	link += "&view=" + UrlEncode(ReturnStreamId(call));
-	if (!r.video)
-		link += "&novideo";
+	(void)r; /* the return always carries a picture (black for «nothing»): the link never depends on it */
+	/* the format the guest's page is asked for, and the hint how to hold the phone */
+	obs_video_info ovi = {};
+	obs_get_video_info(&ovi);
+	std::string lang = CallGuestLanguage(call);
+	if (lang.empty())
+		lang = DefaultGuestLanguage();
+	link += GuestFormatLinkParams(CallGuestFormat(call), ovi.base_width, ovi.base_height, lang);
 	return link;
 }
 
