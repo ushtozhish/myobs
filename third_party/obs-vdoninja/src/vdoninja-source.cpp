@@ -4138,8 +4138,13 @@ VDONinjaSource::CallStatus VDONinjaSource::callStatus() const
 		obs_source_t *child = acquireActiveChildSource();
 		CallStatus status;
 		if (child) {
-			if (auto *native = static_cast<VDONinjaSource *>(obs_obj_get_data(child)))
-				status = native->callStatus();
+			const char *id = obs_source_get_unversioned_id(child); /* the browser child is not ours */
+			if (id && std::strcmp(id, kInternalNativeSourceId) == 0) {
+				if (auto *native = static_cast<VDONinjaSource *>(obs_obj_get_data(child)))
+					status = native->callStatus();
+			} else {
+				status.event = "browser receiver";
+			}
 			obs_source_release(child);
 		} else {
 			status.event = settings_.streamId.empty() ? "no stream id" : "not started";
@@ -4186,8 +4191,13 @@ int VDONinjaSource::guestRotation() const
 		obs_source_t *child = acquireActiveChildSource();
 		int rotation = 0;
 		if (child) {
-			if (auto *native = static_cast<VDONinjaSource *>(obs_obj_get_data(child)))
-				rotation = native->guestRotation();
+			/* only our own native receiver is a VDONinjaSource: the browser child (no native receiver) is
+			 * obs-browser's object - read as ours it was garbage (a lock on a random «mutex»: the engine hung,
+			 * or crashed with 0xC0000409) */
+			const char *id = obs_source_get_unversioned_id(child);
+			if (id && std::strcmp(id, kInternalNativeSourceId) == 0)
+				if (auto *native = static_cast<VDONinjaSource *>(obs_obj_get_data(child)))
+					rotation = native->guestRotation();
 			obs_source_release(child);
 		}
 		return rotation;

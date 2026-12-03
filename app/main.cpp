@@ -617,6 +617,11 @@ public:
 			if (*finished)
 				return;
 			*finished = true;
+			/* the countdown of the titles show stops here: its triggers at zero (studio camera to air, recording)
+			 * must not fire in the middle of the later checks */
+			for (int i = 0; i < switcher_->InputCount(); i++)
+				if (myobs::IsTitle(switcher_->InputSource(i)))
+					myobs::TitleTimerControl(switcher_->InputSource(i), myobs::TimerOp::Pause);
 			/* the layers and colour windows last, then the checks */
 			/* NDI / SRT outputs first (short), then the layers and colour windows, then the checks */
 			DemoDialogs(dir); /* the windows at 100 % first (the show after them is long) */
@@ -1581,10 +1586,12 @@ public:
 						check(myobs::ZoomReturnVideoRunning() && st.returnFrames > 0 && myobs::ZoomReturnAudioWanted(),
 						      QString("zoom: the return feed runs (program picture %1 frames, sound from bus A)").arg(st.returnFrames));
 						check(!(switcher_->Audio().Routes(switcher_->InputSource(first)) & 0x2u), "zoom: mix-minus — the Zoom inputs left bus A");
-						int title = -1;
-						for (int i = 0; i < switcher_->InputCount(); i++)
+						int title = -1; /* the first title (the lower third), not the countdown */
+						for (int i = 0; i < switcher_->InputCount() && title < 0; i++)
 							if (myobs::IsTitle(switcher_->InputSource(i)))
 								title = i;
+						blog(LOG_INFO, "demo zoom: title input %d, %d chat line(s), program %d", title,
+						     (int)z::Client::Get().Chat().size(), switcher_->Program());
 						check(title >= 0 && myobs::Commands().Run("zoom/chat", {title + 1}), "zoom: the chat message goes into a title");
 						/* a trigger: when Вика becomes the active speaker, her input goes to air */
 						myobs::TriggerAction air;
@@ -1999,6 +2006,11 @@ private:
 		const int ideal = std::max(160, (int)(monW / aspect) + titleH + 2);
 		if (topRow_->maximumHeight() != ideal)
 			topRow_->setMaximumHeight(ideal);
+		/* the monitors come first: on a low window (1080 at 125 %: 793 px) the tiles scroll, the monitors keep at
+		 * least 40 % of the height instead of shrinking to stamps */
+		const int least = std::min(ideal, std::max(160, (int)(left_->height() * 0.4)));
+		if (topRow_->minimumHeight() != least)
+			topRow_->setMinimumHeight(least);
 	}
 
 	/* bottom right: «Мультивью» (its own window) and «Аналитика» (the table of everything) */

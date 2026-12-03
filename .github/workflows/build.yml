@@ -104,6 +104,11 @@ jobs:
             Wait-Demo $p 90000 "size $($m[0])"
           }
           Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
+          # a demo run that crashed: where (the program's own minidumps, analysed by cdb)
+          Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/crashes') -Filter *.dmp -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object {
+            Write-Host "==== demo crash dump $($_.Name)"
+            if ($cdb) { & $cdb -z $_.FullName -y "$(Split-Path $exe);srv*" -lines -c '.ecxr; kn 40; q' 2>&1 | Select-Object -Last 70 | ForEach-Object { Write-Host $_ } }
+          }
           Get-ChildItem $out -Recurse -Filter *.png -ErrorAction SilentlyContinue | Format-Table FullName, Length
           $log = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
           if ($log) { Get-Content $log.FullName | Select-Object -Last 40 }

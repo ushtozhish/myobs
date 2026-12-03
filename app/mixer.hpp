@@ -853,7 +853,9 @@ protected:
 	{
 		QFrame::resizeEvent(e);
 		/* buses take about a third of a tall panel, never less than a usable fader */
-		const int busH = std::clamp(height() * 34 / 100, 250, 340);
+		/* (a strip needs ~300 px: title, meter, fader, «Звук», S / M, destination - less squeezed its buttons) */
+		const int need = buses_.empty() ? 300 : std::max(300, buses_.front()->minimumSizeHint().height() + 12 + style()->pixelMetric(QStyle::PM_ScrollBarExtent));
+		const int busH = std::clamp(height() * 34 / 100, std::min(need, std::max(250, height() * 45 / 100)), std::max(340, need));
 		busArea_->setFixedHeight(busH);
 		if (busHost_)
 			busHost_->setFixedHeight(busH - style()->pixelMetric(QStyle::PM_ScrollBarExtent) - 2);
