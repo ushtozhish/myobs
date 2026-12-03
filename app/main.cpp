@@ -2131,10 +2131,12 @@ public:
 	 * «On top» off -> a window of its own. dpi<percent>_mixer_window.png */
 	void DemoMixerWindow(const QString &dir, const QString &tag, const std::function<void(bool, const QString &)> &check)
 	{
-		auto fader = [this]() -> audioui::FaderWidget * { /* the big fader of the first channel strip in sight */
+		auto fader = [this]() -> audioui::FaderWidget * { /* the big fader of the first channel strip in sight (else a bus's) */
 			audioui::FaderWidget *any = nullptr;
 			for (QWidget *w : mixer_->findChildren<QWidget *>()) /* FaderWidget has no Q_OBJECT: dynamic_cast */
-				if (auto *f = dynamic_cast<audioui::FaderWidget *>(w); f && f->isVisible() && !f->visibleRegion().isEmpty() && f->height() > 60) {
+				if (auto *f = dynamic_cast<audioui::FaderWidget *>(w);
+				    f && f->isVisible() && f->height() > 60 && /* the whole drag (centre ± 40 px) in sight, not under the scroll edge */
+				    f->visibleRegion().contains(QRect(f->width() / 2, f->height() / 2 - 42, 1, 84))) {
 					for (QWidget *p = f->parentWidget(); p && p != mixer_; p = p->parentWidget())
 						if (p->objectName() == "chStrip")
 							return f;
@@ -2181,7 +2183,9 @@ public:
 			      !(mixer_->windowFlags() & Qt::WindowDoesNotAcceptFocus) && mixer_->parentWidget() == this,
 		      "mixer unpinned: a window of its own with a title bar, over the MyOBS window");
 		const QRect a = (screen() ? screen() : QGuiApplication::primaryScreen())->availableGeometry();
-		const QRect want(a.left() + 60, a.top() + 70, std::min(640, a.width() - 120), std::min(720, a.height() - 140));
+		const QSize least = mixer_->minimumSizeHint().expandedTo(mixer_->minimumSize());
+		const QRect want(a.left() + 60, a.top() + 70, std::max(least.width(), std::min(640, a.width() - 120)),
+				 std::max(least.height(), std::min(720, a.height() - 140)));
 		mixer_->setGeometry(want);
 		settle();
 		const QRect moved = mixer_->geometry();
@@ -2204,16 +2208,17 @@ public:
 		demoui::CornerClicks(mixer_, buttons, check);
 		faders(mixer_, "window");
 
+		const QRect placed = mixer_->geometry(); /* the operator's place, as the window has it now (its layout may have grown it) */
 		mixer_->SetPinned(true);
 		settle();
 		check(!mixer_->isWindow() && mixer_->parentWidget() == splitter_ && mixer_->isVisible(), "mixer pinned again: back in the main window");
 		mixer_->SetPinned(false);
 		settle();
 		const QRect again = mixer_->geometry();
-		check(mixer_->isWindow() && std::abs(again.x() - moved.x()) <= 2 && std::abs(again.y() - moved.y()) <= 2 &&
-			      std::abs(again.width() - moved.width()) <= 2 && std::abs(again.height() - moved.height()) <= 2,
+		check(mixer_->isWindow() && std::abs(again.x() - placed.x()) <= 2 && std::abs(again.y() - placed.y()) <= 2 &&
+			      std::abs(again.width() - placed.width()) <= 2 && std::abs(again.height() - placed.height()) <= 2,
 		      QString("mixer unpinned again: at its place %1,%2 %3x%4 (is %5,%6 %7x%8)")
-			      .arg(moved.x()).arg(moved.y()).arg(moved.width()).arg(moved.height())
+			      .arg(placed.x()).arg(placed.y()).arg(placed.width()).arg(placed.height())
 			      .arg(again.x()).arg(again.y()).arg(again.width()).arg(again.height()));
 
 		QSettings().setValue("mixer/floatOnTop", false);
