@@ -855,6 +855,8 @@ public:
 		if (note_->isVisible() && QDateTime::currentMSecsSinceEpoch() > noteUntil_)
 			note_->hide();
 		ElideNote();
+		if (layout()) /* a new name / the bold «shown» font: the buttons take their new width now, never cut for a moment */
+			layout()->activate();
 	}
 
 	/* «S1», or «S1 → monitor 2» / «S1 → no monitor» when the operator chose its monitor */

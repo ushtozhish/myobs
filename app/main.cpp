@@ -1862,6 +1862,13 @@ public:
 		const bool mainMonitor = m1 && m1->mainWindow;
 		check(!mainMonitor || !strip->NoteText().isEmpty(), "screens strip: S1 on the monitor of the MyOBS window -> a note");
 		check(strip->height() <= h0 + 1, QString("screens strip: the note keeps the strip one line high (%1 -> %2 px)").arg(h0).arg(strip->height()));
+		strip->Refresh(); /* what the window timer does: names and lights as they are now */
+		QApplication::processEvents();
+		QStringList cut;
+		for (QPushButton *b : strip->findChildren<QPushButton *>())
+			if (b->isVisible() && b->fontMetrics().horizontalAdvance(b->text()) > b->width() - 4)
+				cut << QString("«%1» %2 px in %3 px").arg(b->text()).arg(b->fontMetrics().horizontalAdvance(b->text())).arg(b->width());
+		check(cut.isEmpty(), QString("screens strip: no button text cut %1").arg(cut.join("; ")));
 		strip->grab().save(dir + "/" + tag + "_screens_strip.png");
 		blog(LOG_INFO, "demo screenshot %s_screens_strip.png: note «%s»", tag.toUtf8().constData(), strip->NoteText().toUtf8().constData());
 		if (plan.what == ScreenOutputs::SendPlan::What::AskMain) { /* the question of the first click, answered «No» */
