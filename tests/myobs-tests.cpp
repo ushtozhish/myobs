@@ -763,8 +763,10 @@ void TestHeadphones()
 		};
 		settle();
 		Check(a.MonitorBus() == 0 && !a.AnySolo(), "headphones: Master by default, nothing soloed");
+		Check(a.GetSoloMode() == myobs::AudioBus::SoloMode::Pfl, "headphones: the «PFL» buttons listen before the fader by default (PFL)");
 		expect(hp->meter.Recent(), 0.5, "nothing soloed: the headphones hear Master (1 + 3)");
 		obs_source_set_volume(sw.InputSource(1), 0.5f);
+		a.SetSoloMode(myobs::AudioBus::SoloMode::Afl);
 		a.SetSolo(sw.InputSource(1), true);
 		settle();
 		expect(hp->meter.Recent(), 0.1, "solo AFL input 2 (fader 0.5): only it, after the fader");
@@ -846,6 +848,34 @@ void TestHeadphones()
 		std::this_thread::sleep_for(std::chrono::milliseconds(200));
 		a.TakeInputLevels(sw.InputSource(0), pre, post);
 		Check(std::fabs(pre[0] - 0.1f) < 0.01f && std::fabs(post[0] - 0.05f) < 0.01f, "meter: fader −6 dB — pre 0.1, to the mix 0.05");
+
+		/* PFL (the default mode) of an input with «Звук» off, the fader at −∞, Automix on and off air: the
+		 * headphones get exactly its pre-fader signal (the grey meter layer), after its gain; Master none */
+		a.SetSoloMode(myobs::AudioBus::SoloMode::Pfl);
+		obs_source_t *const s3 = sw.InputSource(2);
+		obs_source_set_volume(s3, 0.0f);
+		obs_source_set_muted(s3, true);
+		sw.SetAudioAutomix(2, true);
+		Check(sw.Program() != 2, "PFL: input 3 is off air");
+		settle();
+		expect(g_mix[0].Recent(), 0.05, "input 3 off, −∞, off air: Master has only input 1 (0.1 x 0.5)");
+		a.SetSolo(s3, true);
+		settle();
+		a.TakeInputLevels(s3, pre, post);
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		a.TakeInputLevels(s3, pre, post);
+		expect(hp->meter.Recent(), 0.4, "PFL: «Звук» off, fader −∞, off air - the headphones hear it");
+		Check(std::fabs(hp->meter.Recent() - pre[0]) < 0.02, "PFL: the headphones get the level of the grey (pre-fader) meter");
+		Check(post[0] == 0.0f, "PFL: its post-fader meter stays at −∞");
+		expect(g_mix[0].Recent(), 0.05, "PFL: Master gets nothing of it");
+		a.SetTrim(s3, 0.5f);
+		settle();
+		expect(hp->meter.Recent(), 0.2, "PFL is after the input's gain (trim −6 dB)");
+		a.SetTrim(s3, 1.0f);
+		a.ClearSolo();
+		obs_source_set_muted(s3, false);
+		sw.SetAudioAutomix(2, false);
+		obs_source_set_volume(s3, 1.0f);
 	}
 	obs_remove_raw_audio_callback(0, OnMix, &g_mix[0]);
 	for (obs_source_t *s : in)
@@ -2642,6 +2672,27 @@ void TestClipEffects()
 		std::printf("  clip effects: sound %.0f ms after the CUT, with a 300 ms delay %.0f ms\n", d0, d1);
 		Check(d0 >= 0 && d1 >= 0 && d1 - d0 > 230 && d1 - d0 < 370, "clip effects: the delay («Задержка») delays the clip's sound");
 		obs_source_set_sync_offset(clip, 0);
+
+		/* PFL of the clip (its sound renders itself): «Звук» off and the fader at −∞ - the headphones
+		 * still hear it before the fader, the program nothing */
+		auto hp = std::make_shared<MemorySink>();
+		myobs::AudioBus &au = sw.Audio();
+		au.AddSink("pfl-clip", hp);
+		au.SetHeadphonesSink("pfl-clip");
+		au.SetMonitorBus(-1);
+		obs_source_set_muted(clip, true);
+		obs_source_set_volume(clip, 0.0f);
+		au.SetSolo(clip, true);
+		const double prog = SettledLevel();
+		wait(300);
+		std::printf("  clip PFL: headphones %.3f, program %.3f\n", hp->meter.Recent(), prog);
+		Check(std::fabs(hp->meter.Recent() - 0.2) < 0.03, "clip PFL: muted at −∞, the headphones hear the clip before its fader");
+		Check(prog < 0.01, "clip PFL: the program gets nothing of the muted clip");
+		au.ClearSolo();
+		au.SetHeadphonesSink("");
+		au.RemoveSink("pfl-clip");
+		obs_source_set_muted(clip, false);
+		obs_source_set_volume(clip, 1.0f);
 	}
 	obs_remove_raw_audio_callback(0, OnAudio, nullptr);
 	obs_source_release(other);

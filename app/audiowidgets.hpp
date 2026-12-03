@@ -50,6 +50,12 @@ inline QString DbText(double db)
 	return db > 0.04 ? "+" + t : t.startsWith('-') ? QString::fromUtf8("−") + t.mid(1) : t;
 }
 
+/* the «PFL» button of an input (mixer strip and tile) */
+inline QString PflTip()
+{
+	return TR("Mixer", "PFL: listen to the channel in the headphones (the broadcast does not change). PFL (default): the channel's own signal before the fader — heard also with «Audio» off, the fader at −∞ and the input off air (the grey meter). Click — only this channel; Ctrl+click or right click — add it to the channels already on PFL. AFL (after the fader) instead: Settings → Sound.");
+}
+
 /* Buses: M (Мастер-стрим), A … G - how many the operator uses (3..8, the mixer's ⚙ menu) */
 inline QString BusLetter(int b)
 {

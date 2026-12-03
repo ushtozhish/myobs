@@ -665,11 +665,11 @@ private:
 		hpSource_->setCurrentIndex(std::max(0, hpSource_->findData(sound::HeadphonesSource())));
 		f->addRow(TR("Settings", "Headphones hear"), hpSource_);
 		soloMode_ = new QComboBox(w);
+		soloMode_->addItem(TR("Settings", "PFL — before the fader and «Audio» (default)"), false);
 		soloMode_->addItem(TR("Settings", "AFL — after the fader (as the channel sounds)"), true);
-		soloMode_->addItem(TR("Settings", "PFL — before the fader"), false);
-		soloMode_->setCurrentIndex(sound::SoloAfl() ? 0 : 1);
-		f->addRow(TR("Settings", "Solo of a channel"), soloMode_);
-		f->addRow(Note(TR("Settings", "The sound engineer's headphones, like on a console: they hear Master (or the source chosen above). While «S» (solo) is pressed on channels or buses, they hear only those; releasing every solo brings the source back. Solo never changes the broadcast."),
+		soloMode_->setCurrentIndex(sound::SoloAfl() ? 1 : 0);
+		f->addRow(TR("Settings", "Channel «PFL» button"), soloMode_);
+		f->addRow(Note(TR("Settings", "The sound engineer's headphones, like on a console: they hear Master (or the source chosen above). While «PFL» is pressed on channels or buses, they hear only those; releasing every PFL brings the source back. PFL never changes the broadcast. PFL hears the channel before its fader, «Audio» and Automix — also a muted channel off air; AFL hears it as it sounds after the fader."),
 			       w));
 		cutRamp_ = new QSpinBox(w);
 		cutRamp_->setRange(5, 500);

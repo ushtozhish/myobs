@@ -164,7 +164,11 @@ public:
 			col->setContentsMargins(0, 0, 0, 0);
 			col->setSpacing(3);
 			fader_ = new audioui::FaderWidget(Qt::Horizontal, audioui::FaderWidget::Size::Compact, sound_);
-			col->addWidget(fader_);
+			auto *faderRow = new QHBoxLayout();
+			faderRow->setSpacing(4);
+			faderRow->addWidget(PflButton(sound_), 0, Qt::AlignVCenter);
+			faderRow->addWidget(fader_, 1);
+			col->addLayout(faderRow);
 			auto *row = new QHBoxLayout();
 			/* every bus the operator uses (3..6): compact when there are more than three */
 			const bool compact = busCount_ > 3;
@@ -315,6 +319,21 @@ public:
 		row->addWidget(mute_);
 	}
 
+	/* «PFL»: listen to this input in the headphones (before its fader and «Звук», like the mixer's) */
+	QPushButton *PflButton(QWidget *parent)
+	{
+		pfl_ = new QPushButton("PFL", parent);
+		pfl_->setObjectName("tilePfl");
+		pfl_->setCheckable(true);
+		pfl_->setFocusPolicy(Qt::NoFocus);
+		pfl_->setFixedHeight(20);
+		pfl_->ensurePolished();
+		pfl_->setMinimumWidth(pfl_->fontMetrics().horizontalAdvance(pfl_->text()) + 10);
+		pfl_->setToolTip(audioui::PflTip());
+		pfl_->setContextMenuPolicy(Qt::CustomContextMenu);
+		return pfl_;
+	}
+	QPushButton *Pfl() const { return pfl_; }
 	QPushButton *Automix() const { return afv_; }
 	QPushButton *AudioOn() const { return mute_; } /* «Звук»: checked = the sound goes (not muted) */
 	audioui::StereoMeter *Meter() const { return meter_; }
@@ -484,14 +503,21 @@ private:
 		top->addWidget(thumb_);
 		auto *column = new QWidget(this);
 		column->setFixedSize(kVSoundW, kVThumbH);
-		auto *cl = new QHBoxLayout(column);
+		auto *cv = new QVBoxLayout(column); /* fader + meter, «PFL» under them over the column's width */
+		cv->setContentsMargins(0, 0, 0, 0);
+		cv->setSpacing(3);
+		auto *cl = new QHBoxLayout();
 		cl->setContentsMargins(0, 0, 0, 0);
 		cl->setSpacing(4);
+		cv->addLayout(cl, 1);
 		if (hasAudio) {
 			fader_ = new audioui::FaderWidget(Qt::Vertical, audioui::FaderWidget::Size::Compact, column);
 			cl->addWidget(fader_, 1);
 			meter_ = new audioui::StereoMeter(column, 8);
 			cl->addWidget(meter_);
+			QPushButton *pfl = PflButton(column);
+			pfl->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+			cv->addWidget(pfl);
 		}
 		top->addWidget(column);
 		outer->addLayout(top);
@@ -542,6 +568,7 @@ private:
 	int busCount_ = 3;
 	QPushButton *afv_ = nullptr;
 	QPushButton *mute_ = nullptr;
+	QPushButton *pfl_ = nullptr;
 	QPushButton *ov_[4] = {};
 	QPushButton *rec_ = nullptr;
 	QString recTip_;
@@ -1018,6 +1045,13 @@ public:
 			if (tile->AudioOn()->isChecked() != !muted) {
 				const QSignalBlocker block(tile->AudioOn());
 				tile->AudioOn()->setChecked(!muted);
+			}
+			if (QPushButton *pfl = tile->Pfl()) {
+				const bool solo = sw_->Audio().Solo(in.source);
+				if (pfl->isChecked() != solo) {
+					const QSignalBlocker block(pfl);
+					pfl->setChecked(solo);
+				}
 			}
 			tile->Fader()->SetDb(audioui::DbFromLin(obs_source_get_volume(in.source)));
 			tile->Fader()->SetAccent(muted ? QColor("#e0312b") : QColor());
@@ -1748,6 +1782,18 @@ private:
 					obs_source_set_muted(src, !v);
 					ScheduleSave();
 				});
+				if (QPushButton *pfl = t->Pfl()) {
+					/* like the mixer's «PFL»: click — only this input; Ctrl+click / right click — add */
+					auto solo = [this, i, src, pfl](bool add) {
+						const bool on = sw_->Audio().Solo(src);
+						myobs::Commands().Run("solo", {i + 1, add ? (on ? "off" : "add") : "toggle"});
+						const QSignalBlocker block(pfl);
+						pfl->setChecked(sw_->Audio().Solo(src));
+					};
+					pfl->setChecked(sw_->Audio().Solo(src));
+					connect(pfl, &QPushButton::clicked, this, [solo]() { solo(QApplication::keyboardModifiers() & Qt::ControlModifier); });
+					connect(pfl, &QWidget::customContextMenuRequested, this, [solo]() { solo(true); });
+				}
 				t->ShowSound(tileSoundBtn_->isChecked());
 			}
 			if (myobs::IsTitle(in.source)) { /* ✎ text; timers: ▶/⏸ ↺ −10 +10 */
