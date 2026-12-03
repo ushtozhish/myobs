@@ -2159,7 +2159,9 @@ public:
 			for (QWidget *w : mixer_->findChildren<QWidget *>()) /* FaderWidget has no Q_OBJECT: dynamic_cast */
 				if (auto *f = dynamic_cast<audioui::FaderWidget *>(w);
 				    f && f->isVisible() && f->height() > 60 && /* the whole drag (centre ± 40 px) in sight, not under the scroll edge */
-				    f->visibleRegion().contains(QRect(f->width() / 2, f->height() / 2 - 42, 1, 84))) {
+				    f->visibleRegion().contains(QRect(f->width() / 2, f->height() / 2 - 42, 1, 84)) &&
+				    mixer_->rect().contains(QRect(f->mapTo(mixer_, QPoint(f->width() / 2, f->height() / 2 - 42)), QSize(1, 84)))) {
+					/* (and inside the panel: on a low screen the panel's content may reach below its window) */
 					for (QWidget *p = f->parentWidget(); p && p != mixer_; p = p->parentWidget())
 						if (p->objectName() == "chStrip")
 							return f;
