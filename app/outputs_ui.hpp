@@ -765,6 +765,7 @@ public:
 		auto *line = new QFrame(this);
 		line->setFrameShape(QFrame::HLine);
 		line->setStyleSheet("color: #33373e;");
+		v->addWidget(line);
 		v->addWidget(new QLabel(TR("Outputs", "<b>SRT outputs</b>"), this));
 		v->addWidget(Note(TR("Outputs", "Caller: MyOBS calls the receiver at its address and port. Listener: MyOBS waits on the port, the receiver calls this computer. The encoder settings are those of «Stream»."),
 				  this));
