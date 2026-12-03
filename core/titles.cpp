@@ -20,16 +20,27 @@ uniform float4x4 ViewProj;
 uniform texture2d image;
 uniform texture2d image2;
 uniform float4 color_a;
-uniform float4 color_b;
 uniform float2 size;
 uniform float radius;
-uniform float gradient;
+uniform float grad_mode;   /* < 0 solid colour_a; 0 linear, 1 radial, 2 diamond, 3 conic */
+uniform float2 grad_center;
+uniform float2 grad_dir;
+uniform float grad_len;
+uniform float grad_angle;
+uniform float ramp_n;
+uniform texture2d ramp;
 uniform float opacity;
 uniform float mix_val;
 uniform float wipe;
 uniform float wipe_soft;
 
 sampler_state def {
+	Filter    = Linear;
+	AddressU  = Clamp;
+	AddressV  = Clamp;
+};
+
+sampler_state rampsamp {
 	Filter    = Linear;
 	AddressU  = Clamp;
 	AddressV  = Clamp;
@@ -57,8 +68,28 @@ float4 PSBox(VertData v_in) : TARGET
 	float2 q = abs(p - h) - (h - r);
 	float d = length(max(q, float2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - r;
 	float a = saturate(0.5 - d);
-	float t = gradient > 1.5 ? v_in.uv.y : v_in.uv.x;
-	float4 c = gradient > 0.5 ? lerp(color_a, color_b, t) : color_a;
+	float4 c = color_a;
+	if (grad_mode > -0.5) {
+		float2 cp = grad_center * size;
+		float t = 0.0;
+		if (grad_mode < 0.5) {
+			t = 0.5 + dot(p - cp, grad_dir) / grad_len;
+		} else if (grad_mode < 2.5) {
+			float2 q = (v_in.uv - grad_center) * 2.0 / grad_len;
+			t = grad_mode < 1.5 ? length(q) : abs(q.x) + abs(q.y);
+		} else {
+			float ang = atan2(cp.y - p.y, p.x - cp.x) - grad_angle;
+			t = frac(ang / 6.2831853);
+		}
+		t = saturate(t);
+		c = ramp.Sample(rampsamp, float2((t * (ramp_n - 1.0) + 0.5) / ramp_n, 0.5));
+		/* dithering (interleaved gradient noise, +-0.5 of a code value): no bands in 8 bits */
+		float2 fp = floor(p) + float2(0.5, 0.5);
+		float n = frac(52.9829189 * frac(dot(fp, float2(0.06711056, 0.00583715)))) - 0.5;
+		if (c.a < 0.998)
+			c.a = saturate(c.a + n / 255.0);
+		c.rgb = clamp(c.rgb + float3(n, n, n) / 255.0, float3(0.0, 0.0, 0.0), float3(c.a, c.a, c.a));
+	}
 	return c * a;
 }
 
@@ -106,6 +137,8 @@ technique Final
 }
 )";
 
+constexpr int kRampN = 1024; /* texels of the gradient ramp */
+
 enum Anim { AnimNone = 0, AnimFade = 1, AnimSlide = 2, AnimWipe = 3 };
 
 struct Style {
@@ -118,7 +151,8 @@ struct Style {
 	int offsetX = 0, offsetY = 0;
 	int safe = 5; // % of the canvas
 	bool box = true, boxGradient = false, fullWidth = false;
-	uint32_t boxColor = 0xE0201A16, boxColor2 = 0xE0402020;
+	uint32_t boxColor = 0xFF201A16, boxColor2 = 0xFF402020;
+	TitleGradient grad;
 	int boxRadius = 6, boxPadding = 22, boxWidth = 0;
 	bool accent = true;
 	uint32_t accentColor = 0xFF2B31E0;
@@ -181,6 +215,8 @@ struct Title {
 	uint32_t cw = 1920, ch = 1080;
 	/* graphics */
 	gs_texrender_t *comp = nullptr, *prev = nullptr, *layer = nullptr;
+	gs_texture_t *ramp = nullptr;
+	std::string rampSig;
 	uint64_t ticks = 0, renderedTick = (uint64_t)-1;
 };
 
@@ -480,6 +516,7 @@ void ReadStyle(Style &st, obs_data_t *s)
 	st.fullWidth = obs_data_get_bool(s, "full_width");
 	st.boxColor = (uint32_t)obs_data_get_int(s, "box_color");
 	st.boxColor2 = (uint32_t)obs_data_get_int(s, "box_color2");
+	st.grad = ReadTitleGradient(s);
 	st.boxRadius = (int)obs_data_get_int(s, "box_radius");
 	st.boxPadding = (int)obs_data_get_int(s, "box_padding");
 	st.boxWidth = (int)obs_data_get_int(s, "box_width");
@@ -525,8 +562,13 @@ void Defaults(obs_data_t *s)
 	obs_data_set_default_int(s, "position", 0);
 	obs_data_set_default_int(s, "safe", 5);
 	obs_data_set_default_bool(s, "box", true);
-	obs_data_set_default_int(s, "box_color", 0xE0201A16);
-	obs_data_set_default_int(s, "box_color2", 0xE0402020);
+	obs_data_set_default_int(s, "box_color", 0xFF201A16);
+	obs_data_set_default_int(s, "box_color2", 0xFF402020);
+	obs_data_set_default_int(s, "grad_type", 0);
+	obs_data_set_default_double(s, "grad_angle", 0.0);
+	obs_data_set_default_double(s, "grad_cx", 0.5);
+	obs_data_set_default_double(s, "grad_cy", 0.5);
+	obs_data_set_default_double(s, "grad_scale", 1.0);
 	obs_data_set_default_int(s, "box_radius", 6);
 	obs_data_set_default_int(s, "box_padding", 22);
 	obs_data_set_default_bool(s, "accent", true);
@@ -686,20 +728,57 @@ void Compose(Title &t)
 	gs_enable_framebuffer_srgb(false);
 	gs_blend_state_push();
 	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
-	auto box = [&](float x, float y, float w, float h, uint32_t c1, uint32_t c2, int gradient, float radius) {
+	/* the gradient's ramp (only when its stops change) */
+	if (st.box && st.boxGradient) {
+		char sig[64];
+		std::string key;
+		for (const GradientStop &gs : st.grad.stops) {
+			std::snprintf(sig, sizeof(sig), "%.5f:%08x;", gs.pos, gs.color);
+			key += sig;
+		}
+		if (!t.ramp || key != t.rampSig) {
+			static thread_local std::vector<float> data;
+			data.resize(kRampN * 4);
+			TitleGradientRamp(st.grad, kRampN, data.data());
+			if (t.ramp)
+				gs_texture_destroy(t.ramp);
+			const uint8_t *planes[1] = {reinterpret_cast<const uint8_t *>(data.data())};
+			t.ramp = gs_texture_create(kRampN, 1, GS_RGBA32F, 1, planes, 0);
+			t.rampSig = key;
+		}
+	}
+	auto box = [&](float x, float y, float w, float h, uint32_t c1, const TitleGradient *g, float radius) {
 		if (w <= 0 || h <= 0)
 			return;
-		vec4 a, b;
+		vec4 a;
 		Premul(c1, 1.0f, a);
-		Premul(c2, 1.0f, b);
 		vec2 size;
 		size.x = w;
 		size.y = h;
 		gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "color_a"), &a);
-		gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "color_b"), &b);
 		gs_effect_set_vec2(gs_effect_get_param_by_name(fx, "size"), &size);
 		gs_effect_set_float(gs_effect_get_param_by_name(fx, "radius"), radius);
-		gs_effect_set_float(gs_effect_get_param_by_name(fx, "gradient"), (float)gradient);
+		float mode = -1.0f;
+		if (g && t.ramp) {
+			mode = (float)(int)g->type;
+			const float rad = g->angle * 3.14159265f / 180.0f;
+			vec2 dir, c;
+			dir.x = std::cos(rad);
+			dir.y = -std::sin(rad);
+			c.x = g->cx;
+			c.y = g->cy;
+			const float sc = std::max(0.01f, g->scale);
+			float len = sc;
+			if (g->type == GradientType::Linear)
+				len = std::max(1.0f, sc * (std::fabs(w * dir.x) + std::fabs(h * dir.y)));
+			gs_effect_set_vec2(gs_effect_get_param_by_name(fx, "grad_dir"), &dir);
+			gs_effect_set_vec2(gs_effect_get_param_by_name(fx, "grad_center"), &c);
+			gs_effect_set_float(gs_effect_get_param_by_name(fx, "grad_len"), len);
+			gs_effect_set_float(gs_effect_get_param_by_name(fx, "grad_angle"), rad);
+			gs_effect_set_float(gs_effect_get_param_by_name(fx, "ramp_n"), (float)kRampN);
+			gs_effect_set_texture(gs_effect_get_param_by_name(fx, "ramp"), t.ramp);
+		}
+		gs_effect_set_float(gs_effect_get_param_by_name(fx, "grad_mode"), mode);
 		gs_matrix_push();
 		gs_matrix_translate3f(x, y, 0.0f);
 		while (gs_effect_loop(fx, "Box"))
@@ -708,9 +787,9 @@ void Compose(Title &t)
 	};
 	if (st.box) {
 		const float r = st.fullWidth ? 0.0f : st.boxRadius * scale;
-		box(t.boxX, t.boxY, t.boxW, t.boxH, st.boxColor, st.boxColor2, st.boxGradient ? 1 : 0, r);
+		box(t.boxX, t.boxY, t.boxW, t.boxH, st.boxColor, st.boxGradient ? &st.grad : nullptr, r);
 		if (st.accent && t.accentW > 0)
-			box(t.boxX, t.boxY, t.accentW, t.boxH, st.accentColor, st.accentColor, 0, std::min(r, t.accentW / 2));
+			box(t.boxX, t.boxY, t.accentW, t.boxH, st.accentColor, nullptr, std::min(r, t.accentW / 2));
 	}
 	gs_texture_t *layer = shadow ? gs_texrender_get_texture(t.layer) : nullptr;
 	if (layer) {
@@ -835,6 +914,8 @@ void Destroy(Title *t)
 		gs_texrender_destroy(t->prev);
 	if (t->layer)
 		gs_texrender_destroy(t->layer);
+	if (t->ramp)
+		gs_texture_destroy(t->ramp);
 	obs_leave_graphics();
 	delete t;
 }
@@ -868,6 +949,187 @@ void Advance(Title &t, uint64_t frameNs, double &prev, double &now)
 }
 
 } // namespace
+
+TitleGradient ReadTitleGradient(obs_data_t *s)
+{
+	TitleGradient g;
+	g.type = (GradientType)std::clamp((int)obs_data_get_int(s, "grad_type"), 0, 3);
+	const double angle = obs_data_get_double(s, "grad_angle");
+	g.angle = std::isfinite(angle) ? (float)std::fmod(std::fmod(angle, 360.0) + 360.0, 360.0) : 0.0f;
+	auto unit = [](double v, double lo, double hi, double def) { return std::isfinite(v) ? (float)std::clamp(v, lo, hi) : (float)def; };
+	g.cx = unit(obs_data_get_double(s, "grad_cx"), -1.0, 2.0, 0.5);
+	g.cy = unit(obs_data_get_double(s, "grad_cy"), -1.0, 2.0, 0.5);
+	g.scale = unit(obs_data_get_double(s, "grad_scale"), 0.05, 10.0, 1.0);
+	obs_data_array_t *arr = obs_data_get_array(s, "grad_stops");
+	if (arr) {
+		const size_t n = obs_data_array_count(arr);
+		for (size_t i = 0; i < n && (int)g.stops.size() < kMaxGradientStops; i++) {
+			obs_data_t *o = obs_data_array_item(arr, i);
+			GradientStop st;
+			st.pos = unit(obs_data_get_double(o, "pos"), 0.0, 1.0, 0.0);
+			st.color = (uint32_t)obs_data_get_int(o, "color");
+			g.stops.push_back(st);
+			obs_data_release(o);
+		}
+		obs_data_array_release(arr);
+	}
+	if (g.stops.size() < 2) {
+		/* made before the gradient editor: the box colour to the second colour, left to right */
+		g.stops.clear();
+		g.stops.push_back({0.0f, (uint32_t)obs_data_get_int(s, "box_color")});
+		g.stops.push_back({1.0f, (uint32_t)obs_data_get_int(s, "box_color2")});
+	}
+	std::stable_sort(g.stops.begin(), g.stops.end(), [](const GradientStop &a, const GradientStop &b) { return a.pos < b.pos; });
+	return g;
+}
+
+void WriteTitleGradient(obs_data_t *s, const TitleGradient &g)
+{
+	obs_data_set_int(s, "grad_type", (int)g.type);
+	obs_data_set_double(s, "grad_angle", g.angle);
+	obs_data_set_double(s, "grad_cx", g.cx);
+	obs_data_set_double(s, "grad_cy", g.cy);
+	obs_data_set_double(s, "grad_scale", g.scale);
+	obs_data_array_t *arr = obs_data_array_create();
+	std::vector<GradientStop> stops = g.stops;
+	std::stable_sort(stops.begin(), stops.end(), [](const GradientStop &a, const GradientStop &b) { return a.pos < b.pos; });
+	for (const GradientStop &st : stops) {
+		obs_data_t *o = obs_data_create();
+		obs_data_set_double(o, "pos", std::clamp(st.pos, 0.0f, 1.0f));
+		obs_data_set_int(o, "color", st.color);
+		obs_data_array_push_back(arr, o);
+		obs_data_release(o);
+	}
+	obs_data_set_array(s, "grad_stops", arr);
+	obs_data_array_release(arr);
+	/* the first and last stop also as the box colours (older versions, templates' look) */
+	if (!stops.empty()) {
+		obs_data_set_int(s, "box_color", stops.front().color);
+		obs_data_set_int(s, "box_color2", stops.back().color);
+	}
+}
+
+float TitleGradientT(const TitleGradient &g, float x, float y, float w, float h)
+{
+	if (w <= 0 || h <= 0)
+		return 0.0f;
+	const float cx = g.cx * w, cy = g.cy * h;
+	const float sc = std::max(0.01f, g.scale);
+	const float rad = g.angle * 3.14159265f / 180.0f;
+	float t = 0.0f;
+	switch (g.type) {
+	case GradientType::Linear: {
+		const float dx = std::cos(rad), dy = -std::sin(rad);
+		const float len = std::max(1.0f, sc * (std::fabs(w * dx) + std::fabs(h * dy)));
+		t = 0.5f + ((x - cx) * dx + (y - cy) * dy) / len;
+		break;
+	}
+	case GradientType::Radial:
+	case GradientType::Diamond: {
+		const float qx = (x / w - g.cx) * 2.0f / sc, qy = (y / h - g.cy) * 2.0f / sc;
+		t = g.type == GradientType::Radial ? std::sqrt(qx * qx + qy * qy) : std::fabs(qx) + std::fabs(qy);
+		break;
+	}
+	case GradientType::Conic: {
+		const float a = std::atan2(cy - y, x - cx) - rad;
+		const float f = a / 6.2831853f;
+		t = f - std::floor(f);
+		break;
+	}
+	}
+	return std::clamp(t, 0.0f, 1.0f);
+}
+
+void TitleGradientRamp(const TitleGradient &g, int n, float *rgba)
+{
+	std::vector<GradientStop> stops = g.stops;
+	std::stable_sort(stops.begin(), stops.end(), [](const GradientStop &a, const GradientStop &b) { return a.pos < b.pos; });
+	if (stops.empty())
+		stops.push_back({0.0f, 0xFF000000});
+	for (int i = 0; i < n; i++) {
+		const float t = n > 1 ? (float)i / (float)(n - 1) : 0.0f;
+		vec4 c;
+		if (t <= stops.front().pos) {
+			Premul(stops.front().color, 1.0f, c);
+		} else if (t >= stops.back().pos) {
+			Premul(stops.back().color, 1.0f, c);
+		} else {
+			size_t k = 1;
+			while (k < stops.size() - 1 && stops[k].pos < t)
+				k++;
+			const GradientStop &a = stops[k - 1], &b = stops[k];
+			const float span = b.pos - a.pos;
+			const float f = span > 1e-6f ? (t - a.pos) / span : 1.0f;
+			vec4 ca, cb;
+			Premul(a.color, 1.0f, ca);
+			Premul(b.color, 1.0f, cb);
+			/* premultiplied: a transparent stop fades without a dark or light fringe */
+			c.x = ca.x + (cb.x - ca.x) * f;
+			c.y = ca.y + (cb.y - ca.y) * f;
+			c.z = ca.z + (cb.z - ca.z) * f;
+			c.w = ca.w + (cb.w - ca.w) * f;
+		}
+		rgba[i * 4 + 0] = c.x;
+		rgba[i * 4 + 1] = c.y;
+		rgba[i * 4 + 2] = c.z;
+		rgba[i * 4 + 3] = c.w;
+	}
+}
+
+bool TitleBoxRect(obs_source_t *s, float &x, float &y, float &w, float &h)
+{
+	Title *t = Of(s);
+	if (!t)
+		return false;
+	std::lock_guard<std::mutex> lock(t->m);
+	x = t->boxX;
+	y = t->boxY;
+	w = t->boxW;
+	h = t->boxH;
+	return true;
+}
+
+TitleDragResult TitleDragMove(const TitleDragStart &st, float dx, float dy, float snap, bool lock)
+{
+	if (lock) {
+		if (std::fabs(dx) >= std::fabs(dy))
+			dy = 0.0f;
+		else
+			dx = 0.0f;
+	}
+	const float cw = (float)st.cw, ch = (float)st.ch;
+	float x = st.boxX + dx, y = st.boxY + dy;
+	TitleDragResult r;
+	/* snapping: the box's left / centre / right edge to the canvas edges, the safe areas, the centre */
+	auto snapAxis = [snap](float pos, float size, float full, float &guide) {
+		if (snap <= 0.0f)
+			return pos;
+		const float lines[] = {0.0f, full * 0.05f, full * 0.10f, full * 0.5f, full * 0.90f, full * 0.95f, full};
+		float best = snap + 1.0f, out = pos;
+		for (float l : lines) {
+			const float cand[3] = {l, l - size / 2, l - size}; /* left, centre, right edge on the line */
+			for (int k = 0; k < 3; k++) {
+				const float d = std::fabs(pos - cand[k]);
+				if (d <= snap && d < best) {
+					best = d;
+					out = cand[k];
+					guide = l;
+				}
+			}
+		}
+		return out;
+	};
+	if (dx != 0.0f || !lock)
+		x = snapAxis(x, st.boxW, cw, r.snapX);
+	if (dy != 0.0f || !lock)
+		y = snapAxis(y, st.boxH, ch, r.snapY);
+	const float scale = (float)std::min(st.cw, st.ch) / 1080.0f;
+	r.offsetX = st.offsetX + (int)std::lround((x - st.boxX) / scale);
+	r.offsetY = st.offsetY + (int)std::lround((y - st.boxY) / scale);
+	r.boxX = st.boxX + (r.offsetX - st.offsetX) * scale;
+	r.boxY = st.boxY + (r.offsetY - st.offsetY) * scale;
+	return r;
+}
 
 const char *TitleTextModule()
 {
@@ -1190,11 +1452,18 @@ void ApplyTitleTemplate(obs_data_t *s, const std::string &id)
 	flag("box", true);
 	flag("box_gradient", false);
 	flag("full_width", false);
-	set("box_color", 0xE0201A16);
-	set("box_color2", 0xE0402020);
+	set("box_color", 0xFF201A16);
+	set("box_color2", 0xFF402020);
 	set("box_radius", 6);
 	set("box_padding", 22);
 	set("box_width", 0);
+	/* the gradient: left to right from box_color to box_color2 (the editor makes more stops) */
+	set("grad_type", 0);
+	obs_data_set_double(s, "grad_angle", 0.0);
+	obs_data_set_double(s, "grad_cx", 0.5);
+	obs_data_set_double(s, "grad_cy", 0.5);
+	obs_data_set_double(s, "grad_scale", 1.0);
+	obs_data_erase(s, "grad_stops");
 	flag("accent", true);
 	set("accent_color", 0xFF2B31E0);
 	flag("outline", false);
@@ -1203,7 +1472,7 @@ void ApplyTitleTemplate(obs_data_t *s, const std::string &id)
 	set("anim_out", AnimSlide);
 	set("anim_ms", 500);
 	if (id == "lower_light") {
-		set("box_color", 0xF2FFFFFF);
+		set("box_color", 0xFFFFFFFF);
 		set("title_color", 0xFF201A16);
 		set("sub_color", 0xFF5A524C);
 		set("accent_color", 0xFFE0902B);
@@ -1212,8 +1481,8 @@ void ApplyTitleTemplate(obs_data_t *s, const std::string &id)
 		set("anim_out", AnimWipe);
 	} else if (id == "lower_gradient") {
 		flag("box_gradient", true);
-		set("box_color", 0xF0B0461E); /* blue */
-		set("box_color2", 0xF0A02C7A); /* violet */
+		set("box_color", 0xFFB0461E); /* blue */
+		set("box_color2", 0xFFA02C7A); /* violet */
 		flag("accent", false);
 		set("box_radius", 18);
 		set("sub_color", 0xFFF0E6E6);
@@ -1233,7 +1502,7 @@ void ApplyTitleTemplate(obs_data_t *s, const std::string &id)
 		set("align", 1);
 		flag("full_width", true);
 		flag("accent", false);
-		set("box_color", 0xB0000000);
+		set("box_color", 0xFF000000);
 		set("title_size", 72);
 		set("sub_size", 40);
 		set("box_padding", 36);
@@ -1242,7 +1511,7 @@ void ApplyTitleTemplate(obs_data_t *s, const std::string &id)
 	} else if (id == "live") {
 		set("position", 6);
 		set("align", 1);
-		set("box_color", 0xF02B31E0); /* red */
+		set("box_color", 0xFF2B31E0); /* red */
 		flag("accent", false);
 		set("title_size", 34);
 		set("box_padding", 12);
@@ -1252,7 +1521,7 @@ void ApplyTitleTemplate(obs_data_t *s, const std::string &id)
 	} else if (id == "clock") {
 		set("position", 6);
 		set("align", 1);
-		set("box_color", 0xD0201A16);
+		set("box_color", 0xFF201A16);
 		set("accent_color", 0xFF2B31E0);
 		set("title_size", 40);
 		set("box_padding", 14);
@@ -1261,7 +1530,7 @@ void ApplyTitleTemplate(obs_data_t *s, const std::string &id)
 	} else if (id == "countdown") {
 		set("position", 3);
 		set("align", 1);
-		set("box_color", 0xD0201A16);
+		set("box_color", 0xFF201A16);
 		flag("accent", false);
 		set("title_size", 150);
 		set("sub_size", 40);

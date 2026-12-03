@@ -8,6 +8,7 @@
 #pragma once
 
 #include "i18n.hpp"
+#include "glyphs.hpp"
 
 #include <obs.hpp>
 
@@ -361,13 +362,15 @@ public:
 				row->addWidget(b);
 				return b;
 			};
-			button(QString::fromUtf8("⏮"), TR("Clips", "From the start (in point; reverse — out point)"),
-			       [](obs_source_t *s) { obs_source_media_restart(s); });
+			glyphs::Set(button(QString(), TR("Clips", "From the start (in point; reverse — out point)"),
+					   [](obs_source_t *s) { obs_source_media_restart(s); }),
+				    glyphs::G::ToStart, 14, QColor("#d8dade"));
 			button("-1", TR("Clips", "One frame back (pauses)"), [](obs_source_t *s) { clip::Step(s, -1); });
-			play_ = button(QString::fromUtf8("▶"), TR("Clips", "Play / pause"), [](obs_source_t *s) {
+			play_ = button(QString(), TR("Clips", "Play / pause"), [](obs_source_t *s) {
 				const clip::Info i = clip::Get(s);
 				obs_source_media_play_pause(s, i.playing);
 			});
+			glyphs::Set(play_, glyphs::G::Play, 14, QColor("#d8dade"));
 			button("+1", TR("Clips", "One frame forward (pauses)"), [](obs_source_t *s) { clip::Step(s, 1); });
 			button("[", TR("Clips", "In point at the current frame (key I on the track)"),
 			       [](obs_source_t *s) { clip::SetIn(s, clip::Get(s).frame); });
@@ -480,9 +483,10 @@ public:
 			gop_->setToolTip(LongGopTip(i.gop));
 		}
 		if (play_) {
-			const QString pt = i.playing ? QString::fromUtf8("❚❚") : QString::fromUtf8("▶");
-			if (play_->text() != pt)
-				play_->setText(pt);
+			if (playShown_ != (int)i.playing) {
+				playShown_ = (int)i.playing;
+				glyphs::Set(play_, i.playing ? glyphs::G::Pause : glyphs::G::Play, 14, QColor("#d8dade"));
+			}
 		}
 		if (mode_ && !mode_->view()->isVisible()) {
 			const int mi = ModeIndex(i.mode, i.loop);
@@ -531,6 +535,7 @@ private:
 	QLabel *empty_ = nullptr;
 	SeekTrack *track_ = nullptr;
 	QPushButton *play_ = nullptr;
+	int playShown_ = -1;
 	QComboBox *mode_ = nullptr;
 	QLabel *modeText_ = nullptr;
 	QLabel *gop_ = nullptr;

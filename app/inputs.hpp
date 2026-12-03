@@ -923,6 +923,7 @@ public:
 		bar->addWidget(mixerBtn_);
 		tileSoundBtn_ = new QPushButton(TR("Inputs", "🔊 Sound on tiles"), this);
 		tileSoundBtn_->setObjectName("mixerToggle");
+		glyphs::Lead(tileSoundBtn_, glyphs::G::Speaker, QColor("#d8dade"));
 		tileSoundBtn_->setCheckable(true);
 		tileSoundBtn_->setChecked(QSettings().value("mixer/tileSound", true).toBool());
 		tileSoundBtn_->setToolTip(TR("Inputs", "Show or hide the level and fader on the input tiles"));
@@ -1300,12 +1301,13 @@ public:
 
 	/* titles: «Изменить текст»; the editor at its «Таймер» tab */
 	void OpenTitleText(int index) { EditTitleText(index); }
-	void OpenTimerProperties(int index)
+	void OpenTimerProperties(int index) { OpenTitleTab(index, 3); }
+	void OpenTitleTab(int index, int tab)
 	{
 		if (index < 0 || index >= (int)inputs_.size() || !myobs::IsTitle(inputs_[index].source))
 			return;
 		titlesui::TitleEditor d(inputs_[index].source, TR("Inputs", "Properties — %1").arg(inputs_[index].name), this);
-		d.ShowTab(3);
+		d.ShowTab(tab);
 		if (d.exec() == QDialog::Accepted)
 			SaveInputs();
 	}
@@ -1843,9 +1845,11 @@ private:
 		row->setContentsMargins(0, 0, 0, 4);
 		auto *b = new QPushButton(TR("Browser", "🖱 Interact with the page…"), box);
 		b->setObjectName("browserInteractButton");
+		glyphs::Lead(b, glyphs::G::Pointer, QColor("#d8dade"));
 		b->setToolTip(TR("Browser", "Click, scroll and type on the page: log in, press play, close a cookie banner"));
 		auto *r = new QPushButton(TR("Browser", "⟳ Refresh"), box);
 		r->setToolTip(TR("Browser", "Load the page again, without the cache (command browser/refresh)"));
+		glyphs::Lead(r, glyphs::G::Refresh, QColor("#d8dade"));
 		row->addWidget(b);
 		row->addWidget(r);
 		row->addStretch(1);

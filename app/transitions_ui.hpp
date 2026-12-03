@@ -12,6 +12,7 @@
 #pragma once
 
 #include "i18n.hpp"
+#include "glyphs.hpp"
 
 #include "commands.hpp"
 #include "project.hpp"
@@ -430,8 +431,9 @@ public:
 			row->addWidget(b);
 			stingers_[slot] = b;
 		}
-		auto *gear = new QPushButton(QString::fromUtf8("⚙"), this);
+		auto *gear = new QPushButton(this);
 		gear->setObjectName("transitionsGear");
+		glyphs::Set(gear, glyphs::G::Gear, 15, QColor("#d8dade"));
 		gear->setToolTip(TR("Transitions", "Transition settings: MERGE (easing, the rest, z-order), stingers (files, cut points, sound)"));
 		connect(gear, &QPushButton::clicked, this, [this]() { Settings(0); });
 		row->addWidget(gear);

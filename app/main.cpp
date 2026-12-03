@@ -132,6 +132,10 @@ QPushButton#tileMute { padding: 0 4px; font-size: 10px; font-weight: bold; color
 QPushButton#tileMute { color: #ff6b5a; border-color: #7a2a26; }
 QPushButton#tileMute:checked { background: #1f6f35; border-color: #3fb950; color: #fff; }
 QPushButton#mixerToggle:checked { background: #2a3a4f; border-color: #3a8ee6; color: #fff; }
+QPushButton#tileTitleBtn { padding: 0 6px; min-height: 0; font-size: 11px; color: #e6e8eb; background: #24282d; border: 1px solid #3a3f47; }
+QPushButton#tileTitleBtn:hover { background: #2e333a; border-color: #5c6168; }
+QPushButton#tileTitleBtn[running="true"] { background: #1f4f2c; border-color: #3fb950; }
+QLabel#titleHint { color: #8a8f97; font-size: 11px; }
 QSplitter::handle { background: #2c3036; }
 QSlider::groove:horizontal { height: 4px; background: #33373e; }
 QSlider::handle:horizontal { width: 10px; margin: -5px 0; background: #c9ccd1; }
@@ -201,6 +205,7 @@ public:
 		leftLayout->addWidget(clipRow_);
 
 		switcher_ = std::make_unique<myobs::Switcher>();
+		titlesui::PreviewBackground() = [this]() { return switcher_ ? switcher_->CleanProgram() : nullptr; };
 		Thumbs::Get().Start();
 		multiview_ = std::make_unique<mvui::Host>(switcher_.get()); /* before the inputs: screens may show it */
 		inputs_ = new InputsPanel(switcher_.get(), left);
@@ -687,6 +692,20 @@ public:
 				myobs::Commands().Run("timer", {timer + 1, "start"});
 				QTimer::singleShot(2500, this, [this, dir, shot, grabModal, finish, third, timer]() {
 					shot("25_countdown_overlay.png");
+					/* the title / timer tiles drawn at 150 % (the operator's Windows scale): drawn icons */
+					int n = 0;
+					for (QWidget *row : findChildren<QWidget *>("titleTileRow")) {
+						QWidget *tile = row->parentWidget();
+						while (tile && tile->objectName() != "tile")
+							tile = tile->parentWidget();
+						if (!tile)
+							tile = row->parentWidget();
+						QPixmap pm(tile->size() * 1.5);
+						pm.setDevicePixelRatio(1.5);
+						pm.fill(QColor("#16181b"));
+						tile->render(&pm);
+						pm.save(dir + QString("/25b_title_tile_150_%1.png").arg(++n));
+					}
 					myobs::TimerInfo info;
 					myobs::TitleTimerGet(switcher_->InputSource(timer), info);
 					blog(LOG_INFO, "demo timer: %s, %s, text module %s", info.text.c_str(), info.running ? "running" : "NOT RUNNING",
@@ -697,6 +716,19 @@ public:
 					inputs_->OpenProperties(third);
 					grabModal("27b_timer_editor.png", 900);
 					inputs_->OpenTimerProperties(timer);
+					/* the box tab with a radial gradient (two stops + a transparent one) */
+					if (obs_source_t *src = switcher_->InputSource(third)) {
+						OBSDataAutoRelease ts = obs_source_get_settings(src);
+						obs_data_set_bool(ts, "box_gradient", true);
+						myobs::TitleGradient g;
+						g.type = myobs::GradientType::Linear;
+						g.angle = 20.0f;
+						g.stops = {{0.0f, 0xFF7A3A12}, {0.55f, 0xFFB0461E}, {1.0f, 0x30A02C7A}};
+						myobs::WriteTitleGradient(ts, g);
+						obs_source_update(src, ts);
+					}
+					grabModal("27c_title_gradient.png", 900);
+					inputs_->OpenTitleTab(third, 1);
 					grabModal("28_title_quick_edit.png", 500);
 					inputs_->OpenTitleText(third);
 					myobs::Commands().Run("overlay", {2, "hide"});

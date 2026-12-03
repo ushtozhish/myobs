@@ -5672,6 +5672,122 @@ Cut point %3 ms, sound %4</source>
         <source>✎ Text</source>
         <translation>✎ Текст</translation>
     </message>
+    <message>
+        <source>Choose the colour (the dialog also has the transparency)</source>
+        <translation>Выбрать цвет (в окне есть и прозрачность)</translation>
+    </message>
+    <message>
+        <source>Opacity: 100 % — solid, 50 % — half transparent, 0 % — invisible</source>
+        <translation>Непрозрачность: 100 % — сплошной, 50 % — наполовину прозрачный, 0 % — невидимый</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Непрозрачность</translation>
+    </message>
+    <message>
+        <source>Drag the round handle — the centre; the square handle — the direction and length (radius). Shift — angle in 15° steps. Double click — back to the middle.</source>
+        <translation>Тяните круглую ручку — центр; квадратную — направление и длину (радиус). Shift — угол шагами по 15°. Двойной щелчок — обратно в середину.</translation>
+    </message>
+    <message>
+        <source>Colour stops: click a marker to choose it, drag it to move. Double click on the bar — a new stop.</source>
+        <translation>Цветовые точки: щелчок по метке — выбрать, перетаскивание — сдвинуть. Двойной щелчок по полосе — новая точка.</translation>
+    </message>
+    <message>
+        <source>linear</source>
+        <translation>линейный</translation>
+    </message>
+    <message>
+        <source>radial (from the centre)</source>
+        <translation>радиальный (от центра)</translation>
+    </message>
+    <message>
+        <source>diamond</source>
+        <translation>ромб</translation>
+    </message>
+    <message>
+        <source>conic (around the centre)</source>
+        <translation>конический (вокруг центра)</translation>
+    </message>
+    <message>
+        <source>Gradient type</source>
+        <translation>Тип градиента</translation>
+    </message>
+    <message>
+        <source>Direction: 0° — left to right, 90° — bottom to top, 180° — right to left, 270° — top to bottom</source>
+        <translation>Направление: 0° — слева направо, 90° — снизу вверх, 180° — справа налево, 270° — сверху вниз</translation>
+    </message>
+    <message>
+        <source> °</source>
+        <translation> °</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>Угол</translation>
+    </message>
+    <message>
+        <source>Linear: the length of the transition (100 % — across the whole box). Radial, diamond: the radius (100 % — to the box edges).</source>
+        <translation>Линейный: длина перехода (100 % — на всю плашку). Радиальный, ромб: радиус (100 % — до краёв плашки).</translation>
+    </message>
+    <message>
+        <source>Length / radius</source>
+        <translation>Длина / радиус</translation>
+    </message>
+    <message>
+        <source>Stop colour</source>
+        <translation>Цвет точки</translation>
+    </message>
+    <message>
+        <source>Where the stop is on the bar: 0 % — the start, 100 % — the end</source>
+        <translation>Где точка на полосе: 0 % — начало, 100 % — конец</translation>
+    </message>
+    <message>
+        <source>Stop position</source>
+        <translation>Положение точки</translation>
+    </message>
+    <message>
+        <source>+ Stop</source>
+        <translation>+ Точка</translation>
+    </message>
+    <message>
+        <source>A new colour stop in the middle of the widest gap (up to 8)</source>
+        <translation>Новая цветовая точка посередине самого широкого промежутка (до 8)</translation>
+    </message>
+    <message>
+        <source>Remove the stop</source>
+        <translation>Убрать точку</translation>
+    </message>
+    <message>
+        <source>Remove the chosen stop (at least two stay)</source>
+        <translation>Убрать выбранную точку (минимум две остаются)</translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation>Развернуть</translation>
+    </message>
+    <message>
+        <source>The colours in the opposite order</source>
+        <translation>Цвета в обратном порядке</translation>
+    </message>
+    <message>
+        <source>Drag the title to place it (it snaps to the edges, safe areas and centre lines; Shift — one axis). Corners — size, side handles — box width. Arrows — 1 px, Shift + arrows — 10 px.</source>
+        <translation>Перетащите титр, чтобы поставить его (прилипает к краям, безопасным зонам и центральным линиям; Shift — только по одной оси). Углы — размер, боковые ручки — ширина плашки. Стрелки — 1 px, Shift + стрелки — 10 px.</translation>
+    </message>
+    <message>
+        <source>Drag the title on the picture to place it; corners — size. Arrows — 1 px, Shift — 10 px.</source>
+        <translation>Перетащите титр на картинке, чтобы поставить его; углы — размер. Стрелки — 1 px, Shift — 10 px.</translation>
+    </message>
+    <message>
+        <source>The box (or the band across the width) in a gradient: type, direction and colour stops below</source>
+        <translation>Плашка (или полоса во всю ширину) градиентом: тип, направление и цветовые точки — ниже</translation>
+    </message>
+    <message>
+        <source>Easier: drag the title on the picture</source>
+        <translation>Проще: перетащите титр на картинке</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Сброс</translation>
+    </message>
 </context>
 <context>
     <name>Triggers</name>

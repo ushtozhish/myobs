@@ -3951,7 +3951,7 @@ void TestTitles()
 	Check(!module.empty(), "titles: a text module (obs-text / text-freetype2) draws the title texts");
 	Check(obs_source_get_display_name(myobs::kTitleSourceId) != nullptr, "titles: «Титр» input registered (myobs_title)");
 
-	/* a lower third, no animation: box (dark, translucent), red accent bar, white text, the rest clear */
+	/* a lower third, no animation: box (dark, opaque - new titles), red accent bar, white text, the rest clear */
 	obs_source_t *title = MakeTitle("lower_modern", "MyOBS Title", "Lower third", [](obs_data_t *s) {
 		obs_data_set_int(s, "anim_in", 0);
 		obs_data_set_int(s, "anim_out", 0);
@@ -3971,7 +3971,7 @@ void TestTitles()
 		for (int y = (int)(kH * 0.6); y < bottom; y++)
 			for (int x = left; x < (int)kW; x++) {
 				const uint8_t *p = Px(img, x, y);
-				if (p[3] >= 200 && p[3] <= 235 && p[0] < 60 && p[1] < 60)
+				if (p[3] >= 250 && p[0] < 60 && p[1] < 60)
 					boxPx++, maxX = std::max(maxX, x);
 				if (p[3] > 240 && p[0] > 200 && p[1] > 200 && p[2] > 200)
 					textPx++;
@@ -3988,7 +3988,7 @@ void TestTitles()
 	std::printf("  accent pixel RGBA %d %d %d %d\n", accent[0], accent[1], accent[2], accent[3]);
 	Check(accent[3] > 240 && accent[0] > 180 && accent[1] < 90, "titles: the accent bar is solid red");
 	std::printf("  box pixels %d (to x %d), text pixels %d, after %d ms\n", boxPx, maxX, textPx, waited);
-	Check(boxPx > 500, "titles: the box is translucent (alpha ~0.88) and dark");
+	Check(boxPx > 500, "titles: a new title's box is opaque (alpha 100 %) and dark");
 	Check(module.empty() || textPx > 60, "titles: the title text is drawn (white, opaque)");
 	Check(maxX > left + 60 && maxX < (int)kW - 10, "titles: the box is as wide as its text (not the whole width)");
 
@@ -4044,6 +4044,204 @@ void TestTitles()
 		obs_source_release(cam);
 	}
 	obs_source_release(title);
+}
+
+/* the box: its opacity, the gradient (type, direction, centre), placing by dragging. A box 800 x 200
+ * (1080-line units) without texts in the middle of the canvas, no accent, no rounding. */
+void TestTitleBackground()
+{
+	auto make = [](const std::function<void(obs_data_t *)> &more) {
+		return MakeTitle("lower_modern", "", "", [&](obs_data_t *s) {
+			obs_data_set_int(s, "anim_in", 0);
+			obs_data_set_int(s, "anim_out", 0);
+			obs_data_set_int(s, "position", 3);
+			obs_data_set_bool(s, "accent", false);
+			obs_data_set_int(s, "box_radius", 0);
+			obs_data_set_int(s, "box_width", 800);
+			obs_data_set_int(s, "box_padding", 100);
+			if (more)
+				more(s);
+		});
+	};
+	struct Shot {
+		std::vector<uint8_t> img;
+		float x = 0, y = 0, w = 0, h = 0;
+	};
+	auto shoot = [](obs_source_t *t) {
+		Shot r;
+		for (int i = 0; i < 10; i++) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(200));
+			myobs::TitleBoxRect(t, r.x, r.y, r.w, r.h);
+			if (r.w > 50 && r.h > 20)
+				break;
+		}
+		r.img = RenderRGBA(t);
+		return r;
+	};
+	/* at (fx, fy) of the box, 0..1 */
+	auto at = [](const Shot &s, float fx, float fy) { return Px(s.img, (int)(s.x + fx * s.w), (int)(s.y + fy * s.h)); };
+	auto luma = [](const uint8_t *p) { return (p[0] + p[1] + p[2]) / 3; };
+
+	/* new titles: the background is opaque */
+	{
+		obs_source_t *t = make({});
+		const Shot s = shoot(t);
+		std::printf("  box %.0f,%.0f %.0fx%.0f; alpha in the box %d\n", s.x, s.y, s.w, s.h, at(s, 0.5f, 0.5f)[3]);
+		Check(s.w > 100 && at(s, 0.5f, 0.5f)[3] == 255 && at(s, 0.1f, 0.2f)[3] == 255,
+		      "title box: a new title's background is opaque (alpha 255)");
+		obs_source_release(t);
+	}
+	/* opacity 100 % / 50 % of the box colour */
+	for (int pct : {100, 50}) {
+		obs_source_t *t = make([pct](obs_data_t *s) {
+			const uint32_t a = (uint32_t)std::lround(pct * 255.0 / 100.0);
+			obs_data_set_int(s, "box_color", (long long)((a << 24) | 0x00FFFFFFu));
+		});
+		const Shot s = shoot(t);
+		const uint8_t *p = at(s, 0.5f, 0.5f);
+		std::printf("  box colour opacity %d %%: RGBA %d %d %d %d\n", pct, p[0], p[1], p[2], p[3]);
+		if (pct == 100)
+			Check(p[3] == 255 && p[0] >= 250, "title box: opacity 100 % - the pixels are opaque");
+		else
+			Check(p[3] >= 120 && p[3] <= 136 && std::abs((int)p[0] - (int)p[3]) <= 3,
+			      "title box: opacity 50 % - the pixels are half transparent (premultiplied)");
+		obs_source_release(t);
+	}
+	/* linear gradient black -> white: 0° left to right, 90° bottom to top */
+	auto linear = [&](float angle) {
+		return make([angle](obs_data_t *s) {
+			obs_data_set_bool(s, "box_gradient", true);
+			myobs::TitleGradient g;
+			g.type = myobs::GradientType::Linear;
+			g.angle = angle;
+			g.stops = {{0.0f, 0xFF000000}, {1.0f, 0xFFFFFFFF}};
+			myobs::WriteTitleGradient(s, g);
+		});
+	};
+	{
+		obs_source_t *t = linear(0.0f);
+		const Shot s = shoot(t);
+		const int l = luma(at(s, 0.1f, 0.5f)), m = luma(at(s, 0.5f, 0.5f)), r = luma(at(s, 0.9f, 0.5f));
+		const int top = luma(at(s, 0.5f, 0.15f)), bottom = luma(at(s, 0.5f, 0.85f));
+		std::printf("  linear 0°: left %d, middle %d, right %d; top %d, bottom %d; alpha %d\n", l, m, r, top, bottom, at(s, 0.5f, 0.5f)[3]);
+		Check(l < m - 60 && m < r - 60 && std::abs(top - bottom) <= 3 && std::abs(m - 128) <= 12,
+		      "title gradient: linear 0° goes left (dark) to right (light), the same top to bottom");
+		Check(at(s, 0.1f, 0.5f)[3] == 255 && at(s, 0.9f, 0.5f)[3] == 255, "title gradient: opaque stops stay opaque (dithering keeps alpha)");
+		obs_source_release(t);
+	}
+	/* dithering: a gentle gradient (8 code values over the box) has no flat bands of one value */
+	{
+		obs_source_t *t = make([](obs_data_t *s) {
+			obs_data_set_bool(s, "box_gradient", true);
+			myobs::TitleGradient g;
+			g.stops = {{0.0f, 0xFF404040}, {1.0f, 0xFF484848}};
+			myobs::WriteTitleGradient(s, g);
+		});
+		const Shot s = shoot(t);
+		int maxRun = 0, run = 0, last = -1, lo = 255, hi = 0;
+		const int y = (int)(s.y + s.h * 0.5f);
+		for (int x = (int)s.x + 2; x < (int)(s.x + s.w) - 2; x++) {
+			const int v = Px(s.img, x, y)[0];
+			run = v == last ? run + 1 : 1;
+			last = v;
+			maxRun = std::max(maxRun, run);
+			lo = std::min(lo, v);
+			hi = std::max(hi, v);
+		}
+		std::printf("  dithering: values %d..%d, longest run of one value %d px over %.0f px (bands would be ~%.0f)\n", lo, hi, maxRun, s.w, s.w / 8);
+		Check(lo >= 0x3E && hi <= 0x4A && maxRun < s.w / 16, "title gradient: dithered - no flat bands in a gentle gradient");
+		obs_source_release(t);
+	}
+	{
+		obs_source_t *t = linear(90.0f);
+		const Shot s = shoot(t);
+		const int l = luma(at(s, 0.1f, 0.5f)), r = luma(at(s, 0.9f, 0.5f));
+		const int top = luma(at(s, 0.5f, 0.1f)), bottom = luma(at(s, 0.5f, 0.9f));
+		std::printf("  linear 90°: left %d, right %d; top %d, bottom %d\n", l, r, top, bottom);
+		Check(bottom < top - 100 && std::abs(l - r) <= 3, "title gradient: linear 90° goes bottom (dark) to top (light)");
+		obs_source_release(t);
+	}
+	/* radial: white centre -> black edge, and the other way */
+	for (int inv = 0; inv < 2; inv++) {
+		obs_source_t *t = make([inv](obs_data_t *s) {
+			obs_data_set_bool(s, "box_gradient", true);
+			myobs::TitleGradient g;
+			g.type = myobs::GradientType::Radial;
+			g.cx = 0.3f;
+			g.cy = 0.5f;
+			g.stops = {{0.0f, inv ? 0xFF000000u : 0xFFFFFFFFu}, {1.0f, inv ? 0xFFFFFFFFu : 0xFF000000u}};
+			myobs::WriteTitleGradient(s, g);
+		});
+		const Shot s = shoot(t);
+		const int c = luma(at(s, 0.3f, 0.5f)), e = luma(at(s, 0.95f, 0.5f)), mid = luma(at(s, 0.6f, 0.5f));
+		std::printf("  radial (%s centre at 30 %%): centre %d, between %d, edge %d\n", inv ? "dark" : "light", c, mid, e);
+		if (!inv)
+			Check(c > 230 && e < 40 && mid < c && mid > e, "title gradient: radial - the centre (where set) is light, the edge dark");
+		else
+			Check(c < 25 && e > 215 && mid > c && mid < e, "title gradient: radial reversed - the centre is dark, the edge light");
+		obs_source_release(t);
+	}
+	/* CPU maths = GPU: the editor's picture */
+	{
+		myobs::TitleGradient g;
+		g.angle = 90.0f;
+		Check(myobs::TitleGradientT(g, 50, 99, 100, 100) < 0.05f && myobs::TitleGradientT(g, 50, 0, 100, 100) > 0.95f,
+		      "title gradient: CPU maths - 90° from bottom (0) to top (1)");
+		obs_data_t *d = obs_data_create();
+		obs_data_set_int(d, "box_color", 0xFF112233);
+		obs_data_set_int(d, "box_color2", 0xFF445566);
+		const myobs::TitleGradient old = myobs::ReadTitleGradient(d);
+		Check(old.stops.size() == 2 && old.stops[0].color == 0xFF112233 && old.stops[1].color == 0xFF445566 && old.type == myobs::GradientType::Linear &&
+			      old.angle == 0.0f,
+		      "title gradient: a title saved before (no stops) keeps its box colour -> second colour left to right");
+		g.stops = {{0.0f, 0x80FF0000}, {0.4f, 0xFF00FF00}, {1.0f, 0xFF0000FF}};
+		g.type = myobs::GradientType::Conic;
+		myobs::WriteTitleGradient(d, g);
+		const myobs::TitleGradient back = myobs::ReadTitleGradient(d);
+		Check(back.stops.size() == 3 && back.stops[1].color == 0xFF00FF00 && std::fabs(back.stops[1].pos - 0.4f) < 1e-4f &&
+			      back.type == myobs::GradientType::Conic && back.angle == 90.0f,
+		      "title gradient: type, angle and stops (colour + opacity + position) are saved and read back");
+		obs_data_release(d);
+	}
+	/* placing by dragging: the drag maths gives the offsets, the box is drawn there */
+	{
+		obs_source_t *t = make({});
+		const Shot s0 = shoot(t);
+		uint32_t cw = 1920, ch = 1080;
+		obs_video_info ovi = {};
+		if (obs_get_video_info(&ovi))
+			cw = ovi.base_width, ch = ovi.base_height;
+		myobs::TitleDragStart st;
+		st.boxX = s0.x;
+		st.boxY = s0.y;
+		st.boxW = s0.w;
+		st.boxH = s0.h;
+		st.cw = cw;
+		st.ch = ch;
+		/* drag 60 px right and 3 px down with Shift: only right */
+		const myobs::TitleDragResult r = myobs::TitleDragMove(st, 60.0f, 3.0f, 0.0f, true);
+		const float scale = (float)std::min(cw, ch) / 1080.0f;
+		Check(r.offsetY == 0 && std::abs(r.offsetX - (int)std::lround(60.0f / scale)) <= 1, "title drag: Shift keeps one axis; offsets in 1080-line px");
+		/* near the left safe area (5 %): snaps there */
+		const myobs::TitleDragResult sn = myobs::TitleDragMove(st, cw * 0.05f + 3.0f - st.boxX, 0.0f, 8.0f, false);
+		Check(std::fabs(sn.boxX - cw * 0.05f) <= 1.0f && std::fabs(sn.snapX - cw * 0.05f) < 0.01f, "title drag: the box snaps to the safe area (90 %)");
+		obs_data_t *d = obs_source_get_settings(t);
+		obs_data_set_int(d, "offset_x", r.offsetX);
+		obs_data_set_int(d, "offset_y", r.offsetY);
+		obs_source_update(t, d);
+		obs_data_release(d);
+		const Shot s1 = shoot(t);
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		const Shot s2 = shoot(t);
+		const int leftOld = (int)s0.x + 2, newLeft = (int)std::lround(s0.x + r.offsetX * scale);
+		std::printf("  drag: box x %.0f -> %.0f (expected %d); pixel at old left alpha %d, at new left %d\n", s0.x, s2.x, newLeft,
+			    Px(s2.img, leftOld, (int)(s0.y + s0.h / 2))[3], Px(s2.img, newLeft + 2, (int)(s0.y + s0.h / 2))[3]);
+		Check(std::fabs(s2.x - newLeft) <= 1.0f && Px(s2.img, leftOld, (int)(s0.y + s0.h / 2))[3] == 0 &&
+			      Px(s2.img, newLeft + 2, (int)(s0.y + s0.h / 2))[3] == 255,
+		      "title drag: the saved offsets move the drawn box (pixels)");
+		(void)s1;
+		obs_source_release(t);
+	}
 }
 
 struct TimerProbe {
@@ -4322,6 +4520,7 @@ int main()
 		TestMergeLayers();
 		TestBaseTransform();
 		TestTitles();
+		TestTitleBackground();
 		TestTimers();
 		trig::Run();
 		midie::Run();

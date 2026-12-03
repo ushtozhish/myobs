@@ -21,6 +21,7 @@
 #include "soundstate.hpp"
 #include "devices.hpp"
 #include "inputs.hpp"
+#include "glyphs.hpp"
 #include "switcher.hpp"
 
 #include <QApplication>
@@ -254,8 +255,9 @@ public:
 				   TR("Mixer", "Automix (auto mixing): on — the input's sound follows its picture: it comes in smoothly when the input goes on air and goes away when it leaves. Off — the sound does not depend on the picture."), this);
 		connect(afv_, &QPushButton::toggled, this, [this](bool on) { ip_->SetInputAutomix(index_, on); });
 		v->addWidget(afv_);
-		auto *cog = new QPushButton(QString::fromUtf8("⚙"), this);
+		auto *cog = new QPushButton(this);
 		cog->setObjectName("chCog");
+		glyphs::Set(cog, glyphs::G::Gear, 11, QColor("#a3a8b0"));
 		cog->setFocusPolicy(Qt::NoFocus);
 		cog->setToolTip(TR("Mixer", "Audio settings: gain (trim), balance, delay, send levels to the buses, processing (gate, parametric EQ, compressor, limiter)"));
 		cog->setFixedSize(narrow ? 16 : 20, 16);
@@ -653,13 +655,15 @@ public:
 		title->setObjectName("mixerTitle");
 		head->addWidget(title);
 		head->addStretch(1);
-		auto *gear = new QPushButton(QString::fromUtf8("⚙"), this);
+		auto *gear = new QPushButton(this);
 		gear->setObjectName("mixTool");
+		glyphs::Set(gear, glyphs::G::Gear, 14, QColor("#d8dade"));
 		gear->setToolTip(TR("Mixer", "Number of buses, routing and devices, monitoring device"));
 		connect(gear, &QPushButton::clicked, this, [this, gear]() { GearMenu(gear); });
 		head->addWidget(gear);
-		pin_ = new QPushButton(QString::fromUtf8("📌"), this);
+		pin_ = new QPushButton(this);
 		pin_->setObjectName("mixTool");
+		glyphs::Set(pin_, glyphs::G::Pin, 14, QColor("#d8dade"));
 		pin_->setCheckable(true);
 		pin_->setChecked(QSettings().value("mixer/pinned", true).toBool());
 		pin_->setToolTip(TR("Mixer", "Pin: the panel stays on the right and takes its place.\nUnpinned: opens on top and hides on a click outside it."));
@@ -682,8 +686,9 @@ public:
 		/* the headphones: what they hear, their volume, device and source */
 		auto *hp = new QHBoxLayout();
 		hp->setSpacing(6);
-		auto *hpBtn = new QPushButton(QString::fromUtf8("🎧"), this);
+		auto *hpBtn = new QPushButton(this);
 		hpBtn->setObjectName("mixTool");
+		glyphs::Set(hpBtn, glyphs::G::Headphones, 14, QColor("#d8dade"));
 		hpBtn->setToolTip(TR("Mixer", "Headphones: device, what they hear when nothing is soloed, solo mode"));
 		connect(hpBtn, &QPushButton::clicked, this, [this, hpBtn]() { HeadphonesMenu(hpBtn); });
 		hp->addWidget(hpBtn);

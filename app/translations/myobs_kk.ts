@@ -5672,6 +5672,122 @@ Cut point %3 ms, sound %4</source>
         <source>✎ Text</source>
         <translation>✎ Мәтін</translation>
     </message>
+    <message>
+        <source>Choose the colour (the dialog also has the transparency)</source>
+        <translation>Түсті таңдау (терезеде мөлдірлік те бар)</translation>
+    </message>
+    <message>
+        <source>Opacity: 100 % — solid, 50 % — half transparent, 0 % — invisible</source>
+        <translation>Мөлдір еместік: 100 % — тұтас, 50 % — жартылай мөлдір, 0 % — көрінбейді</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Мөлдір еместік</translation>
+    </message>
+    <message>
+        <source>Drag the round handle — the centre; the square handle — the direction and length (radius). Shift — angle in 15° steps. Double click — back to the middle.</source>
+        <translation>Дөңгелек тұтқаны сүйреңіз — орталық; шаршы тұтқаны — бағыт пен ұзындық (радиус). Shift — бұрыш 15° қадаммен. Қос шерту — ортаға қайтару.</translation>
+    </message>
+    <message>
+        <source>Colour stops: click a marker to choose it, drag it to move. Double click on the bar — a new stop.</source>
+        <translation>Түс нүктелері: белгіні шерту — таңдау, сүйреу — жылжыту. Жолақты қос шерту — жаңа нүкте.</translation>
+    </message>
+    <message>
+        <source>linear</source>
+        <translation>сызықтық</translation>
+    </message>
+    <message>
+        <source>radial (from the centre)</source>
+        <translation>радиалды (орталықтан)</translation>
+    </message>
+    <message>
+        <source>diamond</source>
+        <translation>ромб</translation>
+    </message>
+    <message>
+        <source>conic (around the centre)</source>
+        <translation>конустық (орталықты айнала)</translation>
+    </message>
+    <message>
+        <source>Gradient type</source>
+        <translation>Градиент түрі</translation>
+    </message>
+    <message>
+        <source>Direction: 0° — left to right, 90° — bottom to top, 180° — right to left, 270° — top to bottom</source>
+        <translation>Бағыт: 0° — солдан оңға, 90° — төменнен жоғары, 180° — оңнан солға, 270° — жоғарыдан төмен</translation>
+    </message>
+    <message>
+        <source> °</source>
+        <translation> °</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>Бұрыш</translation>
+    </message>
+    <message>
+        <source>Linear: the length of the transition (100 % — across the whole box). Radial, diamond: the radius (100 % — to the box edges).</source>
+        <translation>Сызықтық: өту ұзындығы (100 % — бүкіл тақтаға). Радиалды, ромб: радиус (100 % — тақта шетіне дейін).</translation>
+    </message>
+    <message>
+        <source>Length / radius</source>
+        <translation>Ұзындық / радиус</translation>
+    </message>
+    <message>
+        <source>Stop colour</source>
+        <translation>Нүкте түсі</translation>
+    </message>
+    <message>
+        <source>Where the stop is on the bar: 0 % — the start, 100 % — the end</source>
+        <translation>Нүкте жолақтың қай жерінде: 0 % — басы, 100 % — соңы</translation>
+    </message>
+    <message>
+        <source>Stop position</source>
+        <translation>Нүкте орны</translation>
+    </message>
+    <message>
+        <source>+ Stop</source>
+        <translation>+ Нүкте</translation>
+    </message>
+    <message>
+        <source>A new colour stop in the middle of the widest gap (up to 8)</source>
+        <translation>Ең кең аралықтың ортасына жаңа түс нүктесі (8-ге дейін)</translation>
+    </message>
+    <message>
+        <source>Remove the stop</source>
+        <translation>Нүктені алып тастау</translation>
+    </message>
+    <message>
+        <source>Remove the chosen stop (at least two stay)</source>
+        <translation>Таңдалған нүктені алып тастау (кемінде екеуі қалады)</translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation>Кері аудару</translation>
+    </message>
+    <message>
+        <source>The colours in the opposite order</source>
+        <translation>Түстер кері ретпен</translation>
+    </message>
+    <message>
+        <source>Drag the title to place it (it snaps to the edges, safe areas and centre lines; Shift — one axis). Corners — size, side handles — box width. Arrows — 1 px, Shift + arrows — 10 px.</source>
+        <translation>Титрді орнына сүйреп қойыңыз (шеттерге, қауіпсіз аймақтарға және орталық сызықтарға жабысады; Shift — бір ось бойынша). Бұрыштар — өлшем, бүйір тұтқалар — тақта ені. Көрсеткілер — 1 px, Shift + көрсеткілер — 10 px.</translation>
+    </message>
+    <message>
+        <source>Drag the title on the picture to place it; corners — size. Arrows — 1 px, Shift — 10 px.</source>
+        <translation>Титрді суретте сүйреп орналастырыңыз; бұрыштар — өлшем. Көрсеткілер — 1 px, Shift — 10 px.</translation>
+    </message>
+    <message>
+        <source>The box (or the band across the width) in a gradient: type, direction and colour stops below</source>
+        <translation>Тақта (немесе толық ендегі жолақ) градиентпен: түрі, бағыты және түс нүктелері — төменде</translation>
+    </message>
+    <message>
+        <source>Easier: drag the title on the picture</source>
+        <translation>Оңайырақ: титрді суретте сүйреңіз</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Қалпына келтіру</translation>
+    </message>
 </context>
 <context>
     <name>Triggers</name>

@@ -76,4 +76,47 @@ const std::vector<TitleTemplate> &TitleTemplates();
 // the template's style into the settings (texts are kept); unknown id: nothing
 void ApplyTitleTemplate(obs_data_t *settings, const std::string &id);
 
+// ---- the box gradient (GPU: a ramp texture of the stops, dithered; the same maths on the CPU here for
+// the editor and the tests). Settings: grad_type, grad_angle (deg), grad_cx / grad_cy (0..1 of the box),
+// grad_scale (1 = the whole box), grad_stops [{pos 0..1, color 0xAABBGGRR}]. A title without grad_stops
+// (made before) uses box_color -> box_color2 left to right, as it always did.
+enum class GradientType { Linear = 0, Radial = 1, Diamond = 2, Conic = 3 };
+struct GradientStop {
+	float pos = 0.0f;
+	uint32_t color = 0xFF000000;
+};
+struct TitleGradient {
+	GradientType type = GradientType::Linear;
+	float angle = 0.0f;           // degrees: 0 = left to right, 90 = bottom to top (counter-clockwise)
+	float cx = 0.5f, cy = 0.5f;   // centre, 0..1 of the box (x right, y down)
+	float scale = 1.0f;           // linear: length (1 = across the box); radial / diamond: radius (1 = to the edges)
+	std::vector<GradientStop> stops; // sorted by pos, 2..8
+};
+constexpr int kMaxGradientStops = 8;
+TitleGradient ReadTitleGradient(obs_data_t *settings);
+void WriteTitleGradient(obs_data_t *settings, const TitleGradient &g);
+// position 0..1 in the gradient of the pixel (x, y) of a box w x h (pixels, y down)
+float TitleGradientT(const TitleGradient &g, float x, float y, float w, float h);
+// n premultiplied RGBA floats (0..1, sRGB values) of the gradient from t = 0 to 1 into rgba (4 n)
+void TitleGradientRamp(const TitleGradient &g, int n, float *rgba);
+
+// The box as drawn now (canvas pixels, after layout; without animation). false: no title.
+bool TitleBoxRect(obs_source_t *s, float &x, float &y, float &w, float &h);
+
+// ---- placing the title by dragging it (the editor's preview; the same maths in the tests) ----
+struct TitleDragStart {
+	float boxX = 0, boxY = 0, boxW = 0, boxH = 0; // canvas px when the drag began
+	int offsetX = 0, offsetY = 0;                 // the settings then (px of a 1080-line picture)
+	uint32_t cw = 1920, ch = 1080;
+};
+struct TitleDragResult {
+	int offsetX = 0, offsetY = 0;
+	float boxX = 0, boxY = 0;   // where the box goes (canvas px)
+	float snapX = -1, snapY = -1; // the guide it snapped to (canvas px), -1 = none
+};
+// Move by (dx, dy) canvas px. snap: distance in canvas px to snap the box edges / centre to the canvas
+// edges, the safe areas 90 % and 80 % and the centre lines (0 = no snapping). lock: Shift - only the
+// axis moved more. The offsets are of a 1080-line picture (as the settings keep them).
+TitleDragResult TitleDragMove(const TitleDragStart &start, float dx, float dy, float snap, bool lock);
+
 } // namespace myobs
