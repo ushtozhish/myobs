@@ -6,9 +6,23 @@
 
 **A live production program for Windows: vMix-style switching, broadcast-hardware reliability.**
 
-> Version **0.10.0 (beta)**. Everything described below works end to end and is checked by automatic
+> Version **0.11.0 (beta)**. Everything described below works end to end and is checked by automatic
 > tests on every build. The program is being tested on real broadcast hardware now.
 > Download: [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
+
+### What's new in 0.11
+
+- **Stability**: a call whose guest is received through the browser no longer hangs or crashes the engine
+  (the «what to send to the guest» trigger did that); fast colour changes (LUT, curves) can no longer corrupt
+  memory; the program no longer crashes on exit with the mixer pinned.
+- **T-bar like vMix**: after a manual transition (mouse, MIDI fader) the former Program is in Preview, as after
+  TAKE; a Preview chosen just before the bar moves is the one that goes on air.
+- **No more short pauses of the buttons**: the load of the computer (GPU counters of Windows, 50–150 ms each
+  time) is measured on its own thread.
+- **The monitors stay large** on a low window (1920×1080 at 125 %), the bus faders get their full height.
+- An audio file keeps playing when the multiview opens (tested on and off air).
+- Checked on every build: the main window at 1920×1080 and 1920×1200 at 100 / 125 % and 4K at 150 %, every
+  text fits; a crash or hang of a test prints where it happened.
 
 ### What's new in 0.10
 
