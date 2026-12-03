@@ -172,6 +172,9 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path screenshots/1_work.png)) { Write-Host 'no screenshots'; exit 0 }
+          # only the newest commit of main publishes (a run of an older commit that ends later must not replace them)
+          $head = (git ls-remote origin refs/heads/main).Split()[0]
+          if ($head -ne '${{ github.sha }}') { Write-Host "not the newest commit ($head), screenshots not published"; exit 0 }
           Set-Location screenshots
           git init -q -b screenshots
           git config user.name 'myobs-ci'
