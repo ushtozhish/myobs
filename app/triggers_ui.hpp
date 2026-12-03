@@ -293,9 +293,8 @@ public:
 		scroll->setWidgetResizable(true);
 		host_ = new QWidget(scroll);
 		scroll->setWidget(host_);
-		grid_ = new QGridLayout(host_);
-		grid_->setHorizontalSpacing(6);
-		grid_->setVerticalSpacing(4);
+		list_ = new QVBoxLayout(host_);
+		list_->setSpacing(4);
 
 		auto *side = new QFrame(split);
 		side->setObjectName("triggerPicker");
@@ -314,11 +313,16 @@ public:
 				Commit();
 		};
 		sv->addWidget(picker_, 1);
+		if (auto *cats = picker_->findChild<QWidget *>("hkCategories")) /* the functions get the room */
+		{
+			cats->setMinimumWidth(100);
+			cats->setMaximumWidth(150);
+		}
 		split->addWidget(scroll);
 		split->addWidget(side);
 		split->setStretchFactor(0, 3);
 		split->setStretchFactor(1, 2);
-		split->setSizes({760, 440});
+		split->setSizes({640, 400});
 		Rebuild();
 		/* the first command action is selected: the picker shows it */
 		for (size_t g = 0; g < groups_.size() && sel_.first < 0; g++)
@@ -503,7 +507,7 @@ private:
 		return w;
 	}
 
-	void TypedParams(A *a, QComboBox *target, int row)
+	void TypedParams(A *a, QComboBox *target, QHBoxLayout *line)
 	{
 		if (a->kind == A::Kind::Volume) {
 			auto *level = new QComboBox(host_);
@@ -525,10 +529,10 @@ private:
 			ramp->setPrefix(TR("Triggers", "over "));
 			ramp->setSuffix(TR("Triggers", " s"));
 			ramp->setValue(a->rampSec);
-			grid_->addWidget(level, row, 5);
-			grid_->addWidget(db, row, 6);
-			grid_->addWidget(fromSilence, row, 7);
-			grid_->addWidget(ramp, row, 8);
+			line->addWidget(level);
+			line->addWidget(db);
+			line->addWidget(fromSilence);
+			line->addWidget(ramp);
 			QObject::connect(level, &QComboBox::currentIndexChanged, this, [a, level, db]() {
 				a->level = (A::Level)level->currentData().toInt();
 				db->setEnabled(a->level == A::Level::Db);
@@ -559,8 +563,8 @@ private:
 				a->transitionMs = a->airTransition == T::Merge ? 1000 : 500;
 			tr->setValue(a->transitionMs ? (int)a->transitionMs : 500);
 			tr->setEnabled(timed);
-			grid_->addWidget(how, row, 5);
-			grid_->addWidget(tr, row, 6);
+			line->addWidget(how);
+			line->addWidget(tr);
 			QObject::connect(how, &QComboBox::currentIndexChanged, this, [a, how, tr]() {
 				a->airTransition = (A::AirTransition)how->currentData().toInt();
 				const bool timedNow = a->airTransition == T::Fade || a->airTransition == T::Merge;
@@ -600,8 +604,8 @@ private:
 			bus->addItem(TR("Triggers", "sound: none"), myobs::kGuestBusNone);
 			bus->setCurrentIndex(std::max(0, bus->findData(a->guestBus)));
 			bus->setToolTip(TR("Triggers", "What the guest hears (the call itself is taken off that bus: mix-minus)"));
-			grid_->addWidget(video, row, 5, 1, 2);
-			grid_->addWidget(bus, row, 7, 1, 2);
+			line->addWidget(video);
+			line->addWidget(bus);
 			const auto *inputs = &inputs_;
 			QObject::connect(video, &QComboBox::currentIndexChanged, this, [a, video, inputs]() {
 				const int v = video->currentData().toInt();
@@ -624,8 +628,8 @@ private:
 			op->addItem(TR("Triggers", "take off"), false);
 			op->setCurrentIndex(a->overlayShow ? 0 : 1);
 			op->setToolTip(TR("Triggers", "«show the target» puts the input from «Target» into the channel and shows it; «take off» takes the channel off (the target does not matter). The transition is a channel setting."));
-			grid_->addWidget(channel, row, 5);
-			grid_->addWidget(op, row, 6);
+			line->addWidget(channel);
+			line->addWidget(op);
 			QObject::connect(channel, &QComboBox::currentIndexChanged, this, [a, channel]() { a->overlayChannel = channel->currentData().toInt(); });
 			QObject::connect(op, &QComboBox::currentIndexChanged, this, [a, op]() { a->overlayShow = op->currentData().toBool(); });
 		} else if (a->kind == A::Kind::OverlaysOff) {
@@ -645,7 +649,7 @@ private:
 				chs.push_back(c);
 			}
 			box->setToolTip(TR("Triggers", "These overlay channels go out, each with its own out transition"));
-			grid_->addWidget(box, row, 5, 1, 3);
+			line->addWidget(box);
 			auto sync = [a, chs, all]() {
 				uint32_t m = 0;
 				for (size_t i = 0; i < chs.size(); i++)
@@ -675,8 +679,8 @@ private:
 			op->addItem(TR("Triggers", "toggle"), (int)A::LayerOp::Toggle);
 			op->setCurrentIndex(std::max(0, op->findData((int)a->layerOp)));
 			op->setToolTip(TR("Triggers", "A layer of the input from «Target» (Layers window) comes in or goes away with the layer's own transition"));
-			grid_->addWidget(layer, row, 5);
-			grid_->addWidget(op, row, 6);
+			line->addWidget(layer);
+			line->addWidget(op);
 			QObject::connect(layer, &QComboBox::currentIndexChanged, this, [a, layer]() { a->layer = layer->currentData().toInt(); });
 			QObject::connect(op, &QComboBox::currentIndexChanged, this, [a, op]() { a->layerOp = (A::LayerOp)op->currentData().toInt(); });
 		} else if (a->kind == A::Kind::Route) {
@@ -689,8 +693,8 @@ private:
 			op->addItem(TR("Triggers", "off"), false);
 			op->setCurrentIndex(a->routeOn ? 0 : 1);
 			op->setToolTip(TR("Triggers", "The sound of the input from «Target» goes to the bus (on) or is taken off it (off) — like the M / A / B buttons"));
-			grid_->addWidget(bus, row, 5);
-			grid_->addWidget(op, row, 6);
+			line->addWidget(bus);
+			line->addWidget(op);
 			QObject::connect(bus, &QComboBox::currentIndexChanged, this, [a, bus]() { a->bus = bus->currentData().toInt(); });
 			QObject::connect(op, &QComboBox::currentIndexChanged, this, [a, op]() { a->routeOn = op->currentData().toBool(); });
 		} else if (a->kind == A::Kind::Record) { /* older projects only (now a command) */
@@ -700,7 +704,7 @@ private:
 			op->addItem(TR("Triggers", "separate recording of the target: start"), (int)A::RecordOp::InputStart);
 			op->addItem(TR("Triggers", "separate recording of the target: stop"), (int)A::RecordOp::InputStop);
 			op->setCurrentIndex(std::max(0, op->findData((int)a->recordOp)));
-			grid_->addWidget(op, row, 5, 1, 2);
+			line->addWidget(op);
 			QObject::connect(op, &QComboBox::currentIndexChanged, this, [a, op]() { a->recordOp = (A::RecordOp)op->currentData().toInt(); });
 		} else if (a->kind == A::Kind::ShowScreen) {
 			auto *screen = new QComboBox(host_);
@@ -709,7 +713,7 @@ private:
 			screen->setCurrentIndex(std::max(0, screen->findData(QString::fromStdString(a->screen))));
 			if (a->screen.empty() && screen->count())
 				a->screen = screen->currentData().toString().toStdString();
-			grid_->addWidget(screen, row, 5, 1, 2);
+			line->addWidget(screen);
 			QObject::connect(screen, &QComboBox::currentIndexChanged, this,
 					 [a, screen]() { a->screen = screen->currentData().toString().toStdString(); });
 		}
@@ -718,12 +722,11 @@ private:
 	void Rebuild()
 	{
 		commandButton_ = nullptr;
-		while (QLayoutItem *item = grid_->takeAt(0)) {
+		while (QLayoutItem *item = list_->takeAt(0)) {
 			if (item->widget())
 				item->widget()->deleteLater();
 			delete item;
 		}
-		int row = 0;
 		for (size_t g = 0; g < groups_.size(); g++) {
 			Group &grp = groups_[g];
 			const E ev = grp.event;
@@ -732,8 +735,11 @@ private:
 			/* header: title, «one after another», «▶ Test», «+ Action», «+ Command» */
 			auto *head = new QWidget(host_);
 			head->setObjectName("triggerSection");
-			auto *hl = new QHBoxLayout(head);
-			hl->setContentsMargins(0, 6, 0, 0);
+			auto *hv = new QVBoxLayout(head);
+			hv->setContentsMargins(0, 8, 0, 0);
+			hv->setSpacing(3);
+			auto *hl = new QHBoxLayout();
+			hv->addLayout(hl);
 			if (ev == E::TimerLeft) { /* «Когда осталось [10] с» */
 				hl->addWidget(new QLabel(QString("<b>%1</b>").arg(TR("Triggers", "When the timer has")), head));
 				auto *sec = new QSpinBox(head);
@@ -757,6 +763,9 @@ private:
 				hl->addWidget(title, 1);
 			}
 			hl->addStretch(0);
+			hl = new QHBoxLayout(); /* the section's buttons on a line of their own (narrow windows) */
+			hv->addLayout(hl);
+			hl->addSpacing(22);
 			auto *chain = new QCheckBox(TR("Triggers", "one after another"), head);
 			chain->setChecked(grp.chain);
 			chain->setToolTip(TR("Triggers", "Like vMix: each action waits for the one before it plus its own delay. Off: every delay counts from the event."));
@@ -802,18 +811,31 @@ private:
 				groups_[g].actions.push_back(a);
 				Select((int)g, (int)groups_[g].actions.size() - 1);
 			});
-			grid_->addWidget(head, row++, 0, 1, 11);
+			hl->addStretch(1);
+			list_->addWidget(head);
 
 			for (size_t k = 0; k < grp.actions.size(); k++) {
 				A *a = &grp.actions[k];
 				const bool selected = sel_.first == (int)g && sel_.second == (int)k;
+				/* line 1: on, number, ▲▼, kind, target / command, delay, ×; line 2: the parameters */
+				auto *rowW = new QWidget(host_);
+				auto *rv = new QVBoxLayout(rowW);
+				rv->setContentsMargins(0, 0, 0, 0);
+				rv->setSpacing(2);
+				auto *line1 = new QHBoxLayout();
+				line1->setSpacing(4);
+				auto *line2 = new QHBoxLayout();
+				line2->setSpacing(4);
+				line2->addSpacing(64);
+				rv->addLayout(line1);
+				rv->addLayout(line2);
 				auto *on = new QCheckBox(host_);
 				on->setChecked(a->enabled);
 				on->setToolTip(TR("Triggers", "On: the action runs. Off: kept, does not run."));
-				grid_->addWidget(on, row, 0);
+				line1->addWidget(on);
 				QObject::connect(on, &QCheckBox::toggled, this, [a](bool v) { a->enabled = v; });
 				auto *num = new QLabel(QString::number(k + 1) + ".", host_);
-				grid_->addWidget(num, row, 1);
+				line1->addWidget(num);
 				auto *move = new QWidget(host_);
 				auto *ml = new QHBoxLayout(move);
 				ml->setContentsMargins(0, 0, 0, 0);
@@ -828,7 +850,7 @@ private:
 				down->setToolTip(TR("Triggers", "Later in the list"));
 				up->setEnabled(k > 0);
 				down->setEnabled(k + 1 < grp.actions.size());
-				grid_->addWidget(move, row, 2);
+				line1->addWidget(move);
 				auto moveBy = [this, g, k](int d) {
 					Commit();
 					auto &v = groups_[g].actions;
@@ -856,7 +878,7 @@ private:
 						kind->addItem(TR("Triggers", "Recording"), (int)A::Kind::Record);
 				}
 				kind->setCurrentIndex(std::max(0, kind->findData((int)a->kind)));
-				grid_->addWidget(kind, row, 3);
+				line1->addWidget(kind);
 				QObject::connect(kind, &QComboBox::currentIndexChanged, this, [this, a, kind, g, k]() {
 					Commit();
 					a->kind = (A::Kind)kind->currentData().toInt();
@@ -872,8 +894,8 @@ private:
 					cmd->setStyleSheet(selected ? "text-align: left; padding: 3px 8px; border: 2px solid #3d8bfd; font-weight: bold;"
 								    : "text-align: left; padding: 3px 8px;");
 					cmd->setToolTip(TR("Triggers", "Click: edit the function and its parameters on the right"));
-					cmd->setMinimumWidth(260);
-					grid_->addWidget(cmd, row, 4, 1, 5);
+					cmd->setMinimumWidth(200);
+					line1->addWidget(cmd, 1);
 					if (selected)
 						commandButton_ = cmd;
 					QObject::connect(cmd, &QPushButton::clicked, this, [this, g, k]() { Select((int)g, (int)k); });
@@ -884,19 +906,19 @@ private:
 						target->addItem(inputs_[i].name, (int)i);
 					target->setCurrentIndex(std::max(0, target->findData(a->target ? IndexOf(inputs_, a->target) : -1)));
 					target->setEnabled(a->kind != A::Kind::OverlaysOff); /* channels, not an input */
-					grid_->addWidget(target, row, 4);
+					line1->addWidget(target, 1);
 					const auto *inputs = &inputs_;
 					QObject::connect(target, &QComboBox::currentIndexChanged, this, [a, target, inputs]() {
 						const int i = target->currentData().toInt();
 						a->target = i >= 0 ? (*inputs)[(size_t)i].source : nullptr;
 					});
-					TypedParams(a, target, row);
+					TypedParams(a, target, line2);
 				}
-				grid_->addWidget(DelayWidget(a), row, 9);
+				line1->addWidget(DelayWidget(a));
 				auto *del = new QPushButton("×", host_);
 				del->setStyleSheet("padding: 2px 8px;"); /* the window's button padding would hide the × */
 				del->setToolTip(TR("Triggers", "Delete the action"));
-				grid_->addWidget(del, row, 10);
+				line1->addWidget(del);
 				QObject::connect(del, &QPushButton::clicked, this, [this, g, k]() {
 					Commit();
 					groups_[g].actions.erase(groups_[g].actions.begin() + (long)k);
@@ -909,11 +931,11 @@ private:
 					UpdatePicker();
 					QueueRebuild();
 				});
-				row++;
+				line2->addStretch(1);
+				list_->addWidget(rowW);
 			}
 		}
-		grid_->setRowStretch(row, 1);
-		grid_->setColumnStretch(4, 1);
+		list_->addStretch(1);
 	}
 
 	std::vector<E> events_;
@@ -924,7 +946,7 @@ private:
 	std::function<bool(E)> shown_;
 	std::function<void(const myobs::Trigger &)> testFire_;
 	QWidget *host_ = nullptr;
-	QGridLayout *grid_ = nullptr;
+	QVBoxLayout *list_ = nullptr;
 	hotkeys::FunctionPicker *picker_ = nullptr;
 	QLabel *pickerTitle_ = nullptr;
 	QPushButton *commandButton_ = nullptr;

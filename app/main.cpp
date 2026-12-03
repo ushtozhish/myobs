@@ -768,7 +768,14 @@ public:
 						{ /* the clip tile shows its play mode (ping-pong) and the in / out badge */
 							bool mode = false;
 							for (QPushButton *b : findChildren<QPushButton *>("tileClipMode"))
-								mode = mode || (b->isVisible() && b->text().startsWith("PING-PONG"));
+								if (b->text().startsWith("PING-PONG")) {
+									mode = mode || b->isVisible();
+									QWidget *tile = b;
+									while (tile && tile->objectName() != "tile")
+										tile = tile->parentWidget();
+									if (tile) /* the clip tile at a glance: mode, [ ], off-air mode, ⚡ */
+										tile->grab().save(dir + "/21c_clip_tile.png");
+								}
 							blog(mode ? LOG_INFO : LOG_WARNING, "demo check %s: %s", mode ? "OK" : "FAIL",
 							     "clip tile shows its play mode (PING-PONG)");
 						}
