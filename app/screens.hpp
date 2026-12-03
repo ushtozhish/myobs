@@ -26,6 +26,7 @@
 #include "display.hpp"
 #include "multiview_ui.hpp"
 #include "screenfeeds.hpp"
+#include "monitors.hpp"
 #include "screenmap.hpp"
 #include "switcher.hpp"
 
@@ -42,6 +43,7 @@
 #include <QLabel>
 #include <QScreen>
 #include <QSettings>
+#include <QPointer>
 
 #include "project.hpp"
 #include <QTimer>
@@ -78,17 +80,23 @@ public:
 		l->addWidget(display_);
 	}
 
-	/* full screen on that monitor, in its own pixels whatever its scaling (and the main window's) */
-	void PlaceOn(QScreen *screen)
+	/* full screen on monitor `monitorId` (its Windows device name \\.\DISPLAY2), in its own pixels whatever its
+	 * scaling (and the main window's). Not Qt's «full screen»: Qt puts such a window on the screen it believes it
+	 * is on and converts the rectangle with that screen's scale (a window made on a 150 % monitor for a 100 %
+	 * one landed off the target). The native window is put on the monitor's rectangle by its HMONITOR. */
+	void PlaceOn(QScreen *screen, const QString &monitorId)
 	{
 		screen_ = screen;
+		monitor_ = monitorId;
 		create(); /* the native window first, put on the target screen before it gets a size */
-		if (windowHandle())
+		if (windowHandle() && screen)
 			windowHandle()->setScreen(screen);
-		setGeometry(screen->geometry());
-		showFullScreen();
+		if (screen)
+			setGeometry(screen->geometry());
+		show();
 		ApplyNative();
 		QTimer::singleShot(200, this, [this]() { ApplyNative(); }); /* after Qt's own DPI adjustment */
+		QTimer::singleShot(600, this, [this]() { Verify("placed"); });
 	}
 
 	void SetOnTop(bool on)
@@ -105,6 +113,17 @@ public:
 	}
 	bool OnTop() const { return onTop_; }
 	SourceDisplay *Display() const { return display_; }
+	QString MonitorId() const { return monitor_; }
+
+	/* where the window really is (GetWindowRect + MonitorFromWindow) against its monitor, into the log */
+	monitors::Where Verify(const char *why)
+	{
+		const monitors::Where w = monitors::WhereIs(this, monitor_);
+		blog(w.ok ? LOG_INFO : LOG_WARNING, "[MyOBS Screens] %s: output window (%s) at %d,%d %dx%d px on %s - %s", monitor_.toUtf8().constData(),
+		     why, w.rect.x(), w.rect.y(), w.rect.width(), w.rect.height(),
+		     w.monitor.isEmpty() ? "no monitor" : w.monitor.toUtf8().constData(), w.ok ? "OK" : "WRONG MONITOR");
+		return w;
+	}
 
 	/* the native window: exactly the monitor's rectangle, no activation, topmost or not */
 	void ApplyNative()
@@ -118,47 +137,42 @@ public:
 		if (want != ex)
 			SetWindowLongPtrW(h, GWL_EXSTYLE, want);
 		RECT r = {};
-		bool haveMonitor = false;
-		if (screen_) { /* the monitor by its device name (\\.\DISPLAY2) */
-			struct Find {
-				std::wstring name;
-				RECT rect;
-				bool found;
-			} f = {screen_->name().toStdWString(), {}, false};
-			EnumDisplayMonitors(
-				nullptr, nullptr,
-				[](HMONITOR m, HDC, LPRECT, LPARAM p) -> BOOL {
-					auto *f = reinterpret_cast<Find *>(p);
-					MONITORINFOEXW mi = {};
-					mi.cbSize = sizeof(mi);
-					if (GetMonitorInfoW(m, &mi) && f->name == mi.szDevice) {
-						f->rect = mi.rcMonitor;
-						f->found = true;
-						return FALSE;
-					}
-					return TRUE;
-				},
-				(LPARAM)&f);
-			r = f.rect;
-			haveMonitor = f.found;
+		const bool haveMonitor = monitors::FindMonitor(monitor_, &r) != nullptr;
+		if (!haveMonitor && !missingLogged_) {
+			missingLogged_ = true;
+			blog(LOG_WARNING, "[MyOBS Screens] %s: no such monitor in Windows - the output window is not placed", monitor_.toUtf8().constData());
 		}
 		RECT have = {};
 		GetWindowRect(h, &have);
 		const bool place = haveMonitor && (have.left != r.left || have.top != r.top || have.right != r.right || have.bottom != r.bottom);
 		if (place)
-			blog(LOG_INFO, "[MyOBS Screens] %s: window %ld,%ld %ldx%ld put on the monitor %ld,%ld %ldx%ld",
-			     screen_->name().toUtf8().constData(), have.left, have.top, have.right - have.left, have.bottom - have.top, r.left,
-			     r.top, r.right - r.left, r.bottom - r.top);
+			blog(LOG_INFO, "[MyOBS Screens] %s: window %ld,%ld %ldx%ld put on the monitor %ld,%ld %ldx%ld", monitor_.toUtf8().constData(),
+			     have.left, have.top, have.right - have.left, have.bottom - have.top, r.left, r.top, r.right - r.left, r.bottom - r.top);
 		SetWindowPos(h, onTop_ ? HWND_TOPMOST : HWND_NOTOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top,
 			     SWP_NOACTIVATE | SWP_NOOWNERZORDER | (place ? 0 : (SWP_NOMOVE | SWP_NOSIZE)));
 #endif
 	}
 
+protected:
+#ifdef _WIN32
+	/* moved onto a monitor of another scale, or the monitors changed: Qt resizes the window by the scale of
+	 * the move (WM_DPICHANGED) - put it back on its monitor's rectangle */
+	bool nativeEvent(const QByteArray &type, void *message, qintptr *result) override
+	{
+		const MSG *m = static_cast<const MSG *>(message);
+		if (m && (m->message == WM_DPICHANGED || m->message == WM_DISPLAYCHANGE))
+			QTimer::singleShot(0, this, [this]() { ApplyNative(); });
+		return QWidget::nativeEvent(type, message, result);
+	}
+#endif
+
 private:
 	SourceDisplay *display_;
 	QScreen *screen_ = nullptr;
+	QString monitor_;
 	bool onTop_ = false;
 	bool hideCursor_ = true;
+	bool missingLogged_ = false;
 };
 
 class ScreenOutputs {
@@ -175,9 +189,16 @@ public:
 		QObject::connect(timer_, &QTimer::timeout, [this]() { Refresh(); });
 		timer_->start(250);
 		/* monitors come, go, change order or the primary: windows stay with their device names */
-		QObject::connect(qGuiApp, &QGuiApplication::screenAdded, timer_, [this](QScreen *sc) { MonitorAdded(sc->name()); });
-		QObject::connect(qGuiApp, &QGuiApplication::screenRemoved, timer_, [this](QScreen *sc) { MonitorRemoved(sc->name()); });
+		QObject::connect(qGuiApp, &QGuiApplication::screenAdded, timer_, [this](QScreen *sc) {
+			monitors::Log("a monitor connected");
+			MonitorAdded(monitors::IdOf(sc));
+		});
+		QObject::connect(qGuiApp, &QGuiApplication::screenRemoved, timer_, [this](QScreen *sc) {
+			auto it = idOf_.find(sc); /* Qt's list may not have it any more: the id it had */
+			MonitorRemoved(it != idOf_.end() ? it->second : sc->name());
+		});
 		QObject::connect(qGuiApp, &QGuiApplication::primaryScreenChanged, timer_, [this](QScreen *) { UpdateMonitors(); });
+		monitors::Log("start");
 		LoadRouting();
 	}
 
@@ -219,9 +240,8 @@ public:
 	{
 		for (QWidget *w : QApplication::topLevelWidgets())
 			if (w->objectName() == "MyOBS" && w->screen())
-				return w->screen()->name();
-		QScreen *p = QGuiApplication::primaryScreen();
-		return p ? p->name() : QString();
+				return monitors::IdOf(w->screen());
+		return monitors::IdOf(QGuiApplication::primaryScreen());
 	}
 	/* ---- monitors (numbers as in Windows, core/screenmap.hpp) ---- */
 	using Monitor = myobs::screenmap::Monitor;
@@ -299,6 +319,15 @@ public:
 		if (note)
 			*note = PlanNote(n, p);
 		blog(LOG_INFO, "[MyOBS Screens] send S%d -> %s (monitor %d, %d)", n + 1, p.monitor.c_str(), p.number, (int)p.what);
+		monitors::Log("send");
+		if (ScreenWindow *w = WindowOf(QString::fromStdString(p.monitor))) {
+			w->Verify("send");
+			QPointer<ScreenWindow> later(w);
+			QTimer::singleShot(700, timer_, [later]() {
+				if (later)
+					later->Verify("send, after placing");
+			});
+		}
 		if (r == myobs::ScreenBuses::SendResult::RestartsProgram && note)
 			*note = TR("Screens", "«%1» is on the program: «from the start» restarted it there too (one playback). Use «from where it is» to keep the program running.")
 					.arg(QString::fromStdString(sw_->InputName(input)));
@@ -322,8 +351,9 @@ public:
 	}
 
 	/* index: input for Kind::Input */
-	void Set(const QString &screenId, Kind kind, int index = -1, bool save = true)
+	void Set(const QString &monitorId, Kind kind, int index = -1, bool save = true)
 	{
+		const QString screenId = monitors::Canon(monitorId); /* a Qt name (0.11 projects, triggers) -> \\.\DISPLAYn */
 		QScreen *screen = Find(screenId);
 		if (kind == Kind::Bus) /* a monitor shows only its own bus (an old binding becomes it) */
 			index = routing_.SetShown(screenId.toStdString(), index);
@@ -350,7 +380,7 @@ public:
 				w->Display()->SetSource(buses_->Source(index)); /* the screen's own switcher */
 			w->SetOnTop(OnTop(screenId));
 			w->SetHideCursor(HideCursor(screenId));
-			w->PlaceOn(screen);
+			w->PlaceOn(screen, screenId);
 			windows_[screenId] = std::move(w);
 		}
 		if (save)
@@ -360,8 +390,8 @@ public:
 	void Restore()
 	{
 		LoadRouting();
-		for (QScreen *sc : QGuiApplication::screens())
-			RestoreMonitor(sc->name());
+		for (const monitors::Screen &sc : monitors::List())
+			RestoreMonitor(sc.id);
 	}
 
 	/* command «screen <n> <what>»: n = monitor number from 1 (as in Windows and the «Экраны» window);
@@ -400,20 +430,26 @@ public:
 	/* «Поверх всех окон»: by default on for a monitor other than the main window's (saved per screen) */
 	static bool OnTop(const QString &screenId)
 	{
-		const QVariant v = proj::Store().value("screens/" + screenId + "/ontop");
+		const QVariant v = Stored(screenId, "/ontop");
 		if (v.isValid())
 			return v.toBool();
-		QScreen *primary = QGuiApplication::primaryScreen();
-		for (QWidget *w : QApplication::topLevelWidgets())
-			if (w->objectName() == "MyOBS" && w->screen()) {
-				primary = w->screen();
-				break;
-			}
-		return !primary || primary->name() != screenId;
+		return MainScreenName() != screenId;
 	}
 	static bool HideCursor(const QString &screenId)
 	{
-		return proj::Store().value("screens/" + screenId + "/hidecursor", true).toBool();
+		const QVariant v = Stored(screenId, "/hidecursor");
+		return v.isValid() ? v.toBool() : true;
+	}
+	/* a monitor's saved value; 0.11 saved it under Qt's name of the monitor («DELL U2720Q») */
+	static QVariant Stored(const QString &id, const QString &suffix)
+	{
+		const QVariant v = proj::Store().value("screens/" + id + suffix);
+		if (v.isValid() && !(v.typeId() == QMetaType::QString && v.toString().isEmpty()))
+			return v;
+		if (QScreen *sc = monitors::ScreenOf(id))
+			if (sc->name() != id)
+				return proj::Store().value("screens/" + sc->name() + suffix);
+		return {};
 	}
 	void SetOnTop(const QString &screenId, bool on)
 	{
@@ -578,22 +614,21 @@ private:
 		}
 		return Kind::Off;
 	}
-	static QScreen *Find(const QString &id)
-	{
-		for (QScreen *sc : QGuiApplication::screens())
-			if (sc->name() == id)
-				return sc;
-		return nullptr;
-	}
+	static QScreen *Find(const QString &id) { return monitors::ScreenOf(id); }
 
 	/* the project's explicit monitors of the buses and the answers for the MyOBS monitor */
 	void LoadRouting()
 	{
 		for (int n = 0; n < myobs::ScreenBuses::kMax; n++)
-			routing_.SetTarget(n, proj::Store().value(QString("screenbus/%1/monitor").arg(n + 1)).toString().toStdString());
+		{
+			QString t = proj::Store().value(QString("screenbus/%1/monitor").arg(n + 1)).toString();
+			if (!t.isEmpty() && t != myobs::screenmap::Routing::kNone)
+				t = monitors::Canon(t); /* saved by Qt's name (0.11): its device name */
+			routing_.SetTarget(n, t.toStdString());
+		}
 		UpdateMonitors(true);
 		for (const Monitor &m : routing_.Monitors()) {
-			const int p = proj::Store().value(QString::fromStdString("screens/" + m.id + "/overwindow"), 0).toInt();
+			const int p = Stored(QString::fromStdString(m.id), "/overwindow").toInt();
 			routing_.SetPolicy(m.id, (MainPolicy)std::clamp(p, 0, 2));
 		}
 	}
@@ -604,15 +639,15 @@ private:
 		const QString main = MainScreenName();
 		QStringList sig{main};
 		std::vector<Monitor> list;
-		for (QScreen *sc : QGuiApplication::screens()) {
+		for (const monitors::Screen &sc : monitors::List()) {
 			Monitor m;
-			m.id = sc->name().toStdString();
-			const QString model = !sc->model().isEmpty() ? sc->model() : !sc->manufacturer().isEmpty() ? sc->manufacturer() : sc->name();
-			m.model = model.toStdString();
-			m.width = (int)std::lround(sc->size().width() * sc->devicePixelRatio());
-			m.height = (int)std::lround(sc->size().height() * sc->devicePixelRatio());
-			m.mainWindow = sc->name() == main;
-			sig << sc->name() + QString("@%1x%2").arg(m.width).arg(m.height);
+			m.id = sc.id.toStdString();
+			m.model = sc.model.toStdString();
+			m.width = sc.widthPx;
+			m.height = sc.heightPx;
+			m.mainWindow = sc.id == main;
+			sig << sc.id + QString("@%1x%2").arg(m.width).arg(m.height);
+			idOf_[sc.qt] = sc.id;
 			list.push_back(std::move(m));
 		}
 		if (!force && sig == monitorsSig_)
@@ -621,7 +656,7 @@ private:
 		routing_.SetMonitors(std::move(list));
 		for (const Monitor &m : routing_.Monitors()) /* a monitor seen for the first time: its saved answer */
 			if (routing_.Policy(m.id) == MainPolicy::Ask) {
-				const int p = proj::Store().value(QString::fromStdString("screens/" + m.id + "/overwindow"), 0).toInt();
+				const int p = Stored(QString::fromStdString(m.id), "/overwindow").toInt();
 				routing_.SetPolicy(m.id, (MainPolicy)std::clamp(p, 0, 2));
 			}
 		SyncShown();
@@ -643,7 +678,7 @@ private:
 	/* what the project keeps for a monitor comes back on it (start, a monitor plugged in) */
 	void RestoreMonitor(const QString &id)
 	{
-		const QString v = proj::Store().value("screens/" + id).toString();
+		const QString v = Stored(id, "").toString();
 		int index = -1;
 		const Kind kind = Decode(v, index);
 		if (kind == Kind::Off)
@@ -695,6 +730,7 @@ private:
 	std::map<QString, std::pair<Kind, int>> chosen_;
 	myobs::screenmap::Routing routing_{myobs::ScreenBuses::kMax};
 	QStringList monitorsSig_;
+	std::map<QScreen *, QString> idOf_; // Qt's screen -> monitor id (a screen being removed is no longer listed)
 	QTimer *timer_ = nullptr;
 };
 

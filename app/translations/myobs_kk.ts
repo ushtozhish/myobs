@@ -3185,10 +3185,22 @@ Double click — full screen. On a separate monitor: «Screens» → «Multiview
         <translation>Шиналар саны, маршруттау және құрылғылар, тыңдау құрылғысы</translation>
     </message>
     <message>
-        <source>Pin: the panel stays on the right and takes its place.
-Unpinned: opens on top and hides on a click outside it.</source>
-        <translation>Бекіту: панель оң жақта тұрып, орын алады.
-Бекітілмесе: үстінен ашылады және сыртын шерткенде жасырылады.</translation>
+        <source>Pin: the panel stays on the right of the main window and takes its place.
+Unpinned: a window of its own - move it by its title bar, resize it, put it on any monitor; its place is remembered.</source>
+        <translation>Бекіту: панель негізгі терезенің оң жағында тұрып, орын алады.
+Бекітілмесе: жеке терезе — тақырыбынан сүйреңіз, өлшемін өзгертіңіз, кез келген мониторға апарыңыз; орны есте сақталады.</translation>
+    </message>
+    <message>
+        <source>On top</source>
+        <translation>Үстінде</translation>
+    </message>
+    <message>
+        <source>On: the mixer window stays over the MyOBS window. Off: an ordinary window, the MyOBS window may cover it.</source>
+        <translation>Қосулы: микшер терезесі әрқашан MyOBS терезесінің үстінде. Өшірулі: қарапайым терезе, MyOBS терезесі оны жаба алады.</translation>
+    </message>
+    <message>
+        <source>Mixer — MyOBS</source>
+        <translation>Микшер — MyOBS</translation>
     </message>
     <message>
         <source>Close the mixer (the «Mixer» button opens it again)</source>

@@ -162,7 +162,10 @@ Each input is in one tab or in none.
 ## Mixer
 
 The **«Mixer»** button opens the panel on the right, **📌** pins it (then the monitors and tiles get
-narrower); unpinned, the panel lies over the window and hides on a click outside it. Sound works like in vMix.
+narrower). Unpinned, the mixer is a window of its own with a title bar: move it, resize it, put it on any
+monitor; **«On top»** keeps it over the MyOBS window (off: an ordinary window). Its place and size are remembered;
+if that monitor is gone, it opens on the monitor of the MyOBS window. 📌 again puts it back into the main
+window. Sound works like in vMix.
 
 - **Buses**: **Master** and **A–G** (with ⚙ — up to 8). Each has a meter, a big fader, **Audio** (lit
   green — the bus sounds), **S** (solo: hear the bus alone in the headphones), **M** (mix the bus into
@@ -406,6 +409,10 @@ monitors) showing what is on it, blue when it shows something:
   shows only its own screen; an old binding from an earlier project is corrected when it is loaded. Right click →
   **«Monitor: …»** sends a screen to any other monitor (the strip then says **«S1 → monitor 2»**) or to none; the
   menu and the tooltip show the monitor's name, resolution and «MyOBS main window».
+- A screen's window is put on its monitor by the Windows monitor handle (HMONITOR), not by a name: Qt 6 names a
+  monitor by its friendly name («DELL U2720Q»), which made 0.11 leave every output on the main monitor. The log
+  lists the monitors at start and at every send (Qt name, Windows device, number, rectangle, DPI) and where the
+  screen's window really is (OK or WRONG MONITOR).
 - A send switches that monitor to the screen's own switching. On the **monitor of the MyOBS window** the first
   click asks «Monitor 1 is the screen of the MyOBS window. Show S1 over it?» (remembered for the monitor); the
   menu item **«Show on the monitor of the MyOBS window»** changes it at any time. Otherwise the screen runs and

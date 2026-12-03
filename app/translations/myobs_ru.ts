@@ -3185,10 +3185,22 @@ Double click — full screen. On a separate monitor: «Screens» → «Multiview
         <translation>Число шин, маршрутизация и устройства, устройство прослушки</translation>
     </message>
     <message>
-        <source>Pin: the panel stays on the right and takes its place.
-Unpinned: opens on top and hides on a click outside it.</source>
-        <translation>Закрепить: панель стоит справа и занимает место.
-Не закреплена: открывается поверх и прячется по клику вне её.</translation>
+        <source>Pin: the panel stays on the right of the main window and takes its place.
+Unpinned: a window of its own - move it by its title bar, resize it, put it on any monitor; its place is remembered.</source>
+        <translation>Закрепить: панель стоит справа в главном окне и занимает место.
+Откреплена: отдельное окно — двигайте за заголовок, меняйте размер, переносите на любой монитор; место запоминается.</translation>
+    </message>
+    <message>
+        <source>On top</source>
+        <translation>Поверх</translation>
+    </message>
+    <message>
+        <source>On: the mixer window stays over the MyOBS window. Off: an ordinary window, the MyOBS window may cover it.</source>
+        <translation>Вкл.: окно микшера всегда поверх окна MyOBS. Выкл.: обычное окно, окно MyOBS может его закрыть.</translation>
+    </message>
+    <message>
+        <source>Mixer — MyOBS</source>
+        <translation>Микшер — MyOBS</translation>
     </message>
     <message>
         <source>Close the mixer (the «Mixer» button opens it again)</source>

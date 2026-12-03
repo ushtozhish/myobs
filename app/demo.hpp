@@ -329,6 +329,8 @@ inline void Prepare(const QString &dir, bool vertical = false)
 	}
 	s.setValue("mixer/open", false);
 	s.setValue("mixer/pinned", true);
+	s.remove("mixer/floatRect"); /* the unpinned mixer window at its first place, over the MyOBS window */
+	s.setValue("mixer/floatOnTop", true);
 }
 
 } // namespace demo

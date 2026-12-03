@@ -2605,10 +2605,8 @@ private:
 		std::vector<std::pair<QString, QString>> out; /* numbered as in Windows, like the strip «Экраны» */
 		std::vector<myobs::screenmap::Monitor> list;
 		const QString main = ScreenOutputs::MainScreenName();
-		for (QScreen *sc : QGuiApplication::screens())
-			list.push_back({sc->name().toStdString(), (sc->model().isEmpty() ? sc->name() : sc->model()).toStdString(),
-					(int)std::lround(sc->size().width() * sc->devicePixelRatio()),
-					(int)std::lround(sc->size().height() * sc->devicePixelRatio()), sc->name() == main});
+		for (const monitors::Screen &sc : monitors::List()) /* ids = Windows device names (app/monitors.hpp) */
+			list.push_back({sc.id.toStdString(), sc.model.toStdString(), sc.widthPx, sc.heightPx, sc.id == main});
 		myobs::screenmap::Routing r;
 		r.SetMonitors(std::move(list));
 		for (const auto &m : r.Monitors())

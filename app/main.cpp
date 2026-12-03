@@ -508,7 +508,7 @@ public:
 			shot("9_mixer_many.png");
 			mixer_->grab().save(dir + "/10_mixer_many_panel.png");
 		});
-		/* unpinned: the mixer over the right side of the window */
+		/* unpinned: the mixer window (first place: the right side of the MyOBS window's monitor) */
 		QTimer::singleShot(11650, this, [this, dir]() {
 			/* in one go: later timers (re-pin) must not run inside the shot's event processing */
 			mixer_->SetPinned(false);
@@ -519,8 +519,13 @@ public:
 			const size_t thumbs = targets.size();
 			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
 			QImage img = demo::Shot(this, targets, true, program_, thumbs);
-			QPainter g(&img);
-			g.drawPixmap(mixer_->mapToGlobal(QPoint(0, 0)) - mapToGlobal(QPoint(0, 0)), mixer_->grab());
+			QPainter g(&img); /* the mixer window over the main window where it is (its own title bar: the real shot) */
+			const QImage real = demoui::RealShot(mixer_);
+			const QPoint at = mixer_->frameGeometry().topLeft() - mapToGlobal(QPoint(0, 0));
+			if (!real.isNull())
+				g.drawImage(QRect(at, mixer_->frameGeometry().size()), real);
+			else
+				g.drawPixmap(mixer_->mapToGlobal(QPoint(0, 0)) - mapToGlobal(QPoint(0, 0)), mixer_->grab());
 			g.end();
 			img.save(dir + "/9b_mixer_unpinned.png");
 			blog(LOG_INFO, "demo screenshot 9b_mixer_unpinned.png (pinned: %d)", (int)mixer_->Pinned());
@@ -591,13 +596,13 @@ public:
 			switcher_->SetPreview(3);
 		});
 		QTimer::singleShot(17600, this, [this, dir]() {
-			QScreen *primary = QGuiApplication::primaryScreen();
-			if (primary && inputs_->Screens()) {
-				inputs_->Screens()->Set(primary->name(), ScreenOutputs::Kind::Multiview, -1, false);
+			const QString primary = monitors::IdOf(QGuiApplication::primaryScreen());
+			if (!primary.isEmpty() && inputs_->Screens()) {
+				inputs_->Screens()->Set(primary, ScreenOutputs::Kind::Multiview, -1, false);
 				QApplication::processEvents();
-				if (ScreenWindow *w = inputs_->Screens()->WindowOf(primary->name()))
+				if (ScreenWindow *w = inputs_->Screens()->WindowOf(primary))
 					demo::Shot(w, {{w->Display(), mvui::Source()}}, false, nullptr).save(dir + "/14_screen_multiview.png");
-				inputs_->Screens()->Set(primary->name(), ScreenOutputs::Kind::Off, -1, false);
+				inputs_->Screens()->Set(primary, ScreenOutputs::Kind::Off, -1, false);
 			}
 			multiview_->ShowWindow(this);
 			if (mvui::Window *w = multiview_->WindowWidget()) { /* interactive: a tile under the mouse, the T-bar mid-way */
@@ -1819,6 +1824,8 @@ public:
 			demoui::CornerClicks(this, buttons, check);
 			DemoDialogs(dir);
 			DemoScreenStrip(dir, tag, check);
+			DemoScreenPlacement(check);
+			DemoMixerWindow(dir, tag, check);
 			const QImage after = demoui::RealShot(this);
 			if (!after.isNull())
 				after.save(dir + "/" + tag + "_real_after_clicks.png");
@@ -1863,6 +1870,222 @@ public:
 			QTimer::singleShot(200, this, []() { QApplication::quit(); });
 		});
 		QTimer::singleShot(45000, this, []() { QApplication::quit(); });
+	}
+
+	/* a fader dragged 40 px by Qt's routing of the window (os = false) or by the mouse of Windows (os = true):
+	 * true = it moved; *skipped = the mouse cannot reach it here (off screen, another window over it) */
+	static bool DragFader(QWidget *top, audioui::FaderWidget *f, bool os, bool *skipped = nullptr)
+	{
+		if (skipped)
+			*skipped = false;
+		const double before = f->Db();
+		const QPoint c = f->rect().center();
+		const int dy = std::min(40, std::max(8, f->height() / 4)) * (before > -30.0 ? 1 : -1); /* down from a high level, else up */
+		const QPoint c2 = c + QPoint(0, dy);
+		if (!os) {
+			QWindow *win = top->windowHandle();
+			if (!win)
+				return false;
+			auto send = [&](QEvent::Type t, const QPoint &at, Qt::MouseButton b, Qt::MouseButtons bs) {
+				const QPointF local(f->mapTo(top, at)), global(f->mapToGlobal(at));
+				QMouseEvent ev(t, local, local, global, b, bs, Qt::NoModifier);
+				QApplication::sendEvent(win, &ev);
+			};
+			send(QEvent::MouseButtonPress, c, Qt::LeftButton, Qt::LeftButton);
+			send(QEvent::MouseMove, c + QPoint(0, dy / 2), Qt::NoButton, Qt::LeftButton);
+			send(QEvent::MouseMove, c2, Qt::NoButton, Qt::LeftButton);
+			send(QEvent::MouseButtonRelease, c2, Qt::LeftButton, Qt::NoButton);
+		} else {
+#ifdef _WIN32
+			const POINT p = demoui::ScreenPoint(top, f->mapTo(top, c)), p2 = demoui::ScreenPoint(top, f->mapTo(top, c2));
+			bool child = false;
+			if (!demoui::OwnWindowAt(top, p, child) || !demoui::OwnWindowAt(top, p2, child)) {
+				if (skipped)
+					*skipped = true;
+				return false;
+			}
+			auto input = [](DWORD flags) {
+				INPUT in = {};
+				in.type = INPUT_MOUSE;
+				in.mi.dwFlags = flags;
+				SendInput(1, &in, sizeof(INPUT));
+			};
+			SetCursorPos(p.x, p.y);
+			demoui::Wait(30);
+			input(MOUSEEVENTF_LEFTDOWN);
+			demoui::Wait(40);
+			for (int k = 1; k <= 8; k++) {
+				SetCursorPos(p.x, p.y + (p2.y - p.y) * k / 8);
+				input(MOUSEEVENTF_MOVE); /* a move of 0: the mouse message at the new place */
+				demoui::Wait(15);
+			}
+			input(MOUSEEVENTF_LEFTUP);
+			demoui::Wait(60);
+#else
+			if (skipped)
+				*skipped = true;
+			return false;
+#endif
+		}
+		QApplication::processEvents();
+		const bool moved = std::fabs(f->Db() - before) > 0.5;
+		f->SetDb(before); /* back where it was */
+		if (f->onChanged)
+			f->onChanged(before);
+		return moved;
+	}
+
+	/* the mixer as its own window: unpinned -> a window with a title bar, moved and resized; every button of its
+	 * strips and a fader react there (Qt and the mouse of Windows); pinned again -> back in the main window;
+	 * unpinned again -> at the place it had; a remembered place on no monitor -> the MyOBS window's monitor;
+	 * «On top» off -> a window of its own. dpi<percent>_mixer_window.png */
+	void DemoMixerWindow(const QString &dir, const QString &tag, const std::function<void(bool, const QString &)> &check)
+	{
+		auto fader = [this]() -> audioui::FaderWidget * { /* the big fader of the first channel strip in sight */
+			audioui::FaderWidget *any = nullptr;
+			for (QWidget *w : mixer_->findChildren<QWidget *>()) /* FaderWidget has no Q_OBJECT: dynamic_cast */
+				if (auto *f = dynamic_cast<audioui::FaderWidget *>(w); f && f->isVisible() && !f->visibleRegion().isEmpty() && f->height() > 60) {
+					for (QWidget *p = f->parentWidget(); p && p != mixer_; p = p->parentWidget())
+						if (p->objectName() == "chStrip")
+							return f;
+					if (!any)
+						any = f;
+				}
+			return any;
+		};
+		auto faders = [&](QWidget *top, const QString &mode) {
+			audioui::FaderWidget *f = fader();
+			check(f && DragFader(top, f, false), QString("mixer %1: a fader moves (Qt)").arg(mode));
+			if (!f)
+				return;
+#ifdef _WIN32
+			top->raise();
+			top->activateWindow();
+			SetForegroundWindow((HWND)top->winId());
+			demoui::Wait(200);
+			if (GetForegroundWindow() == (HWND)top->winId()) {
+				bool skipped = false;
+				const bool moved = DragFader(top, f, true, &skipped);
+				if (!skipped)
+					check(moved, QString("mixer %1: a fader moves (mouse of Windows)").arg(mode));
+				else
+					blog(LOG_INFO, "demo mixer %s: the fader is not reachable by the mouse on this screen", mode.toUtf8().constData());
+			}
+#endif
+		};
+		auto settle = []() {
+			for (int k = 0; k < 3; k++)
+				QApplication::processEvents();
+			demoui::Wait(300);
+		};
+		const QVariant savedRect = QSettings().value("mixer/floatRect");
+		ShowMixer(true);
+		mixer_->SetPinned(true);
+		settle();
+		faders(this, "pinned");
+
+		QSettings().remove("mixer/floatRect");
+		mixer_->SetPinned(false);
+		settle();
+		check(mixer_->isWindow() && mixer_->isVisible() && !(mixer_->windowFlags() & Qt::FramelessWindowHint) &&
+			      !(mixer_->windowFlags() & Qt::WindowDoesNotAcceptFocus) && mixer_->parentWidget() == this,
+		      "mixer unpinned: a window of its own with a title bar, over the MyOBS window");
+		const QRect a = (screen() ? screen() : QGuiApplication::primaryScreen())->availableGeometry();
+		const QRect want(a.left() + 60, a.top() + 70, std::min(640, a.width() - 120), std::min(720, a.height() - 140));
+		mixer_->setGeometry(want);
+		settle();
+		const QRect moved = mixer_->geometry();
+		check(moved == want, QString("mixer window: moved and resized to %1,%2 %3x%4 (is %5,%6 %7x%8)")
+					     .arg(want.x()).arg(want.y()).arg(want.width()).arg(want.height())
+					     .arg(moved.x()).arg(moved.y()).arg(moved.width()).arg(moved.height()));
+		const QImage real = demoui::RealShot(mixer_);
+		(real.isNull() ? mixer_->grab().toImage() : real).save(dir + "/" + tag + "_mixer_window.png");
+		blog(LOG_INFO, "demo screenshot %s_mixer_window.png", tag.toUtf8().constData());
+		std::vector<std::pair<QString, QAbstractButton *>> buttons;
+		for (QAbstractButton *b : mixer_->findChildren<QAbstractButton *>()) {
+			if (!b->isCheckable())
+				continue;
+			for (QWidget *p = b->parentWidget(); p && p != mixer_; p = p->parentWidget())
+				if (p->objectName() == "chStrip" || p->objectName() == "busStrip") {
+					buttons.push_back({"mixer window " + (b->objectName().isEmpty() ? QString("button") : b->objectName()) + " «" + b->text() + "»", b});
+					break;
+				}
+		}
+		demoui::CornerClicks(mixer_, buttons, check);
+		faders(mixer_, "window");
+
+		mixer_->SetPinned(true);
+		settle();
+		check(!mixer_->isWindow() && mixer_->parentWidget() == splitter_ && mixer_->isVisible(), "mixer pinned again: back in the main window");
+		mixer_->SetPinned(false);
+		settle();
+		const QRect again = mixer_->geometry();
+		check(mixer_->isWindow() && std::abs(again.x() - moved.x()) <= 2 && std::abs(again.y() - moved.y()) <= 2 &&
+			      std::abs(again.width() - moved.width()) <= 2 && std::abs(again.height() - moved.height()) <= 2,
+		      QString("mixer unpinned again: at its place %1,%2 %3x%4 (is %5,%6 %7x%8)")
+			      .arg(moved.x()).arg(moved.y()).arg(moved.width()).arg(moved.height())
+			      .arg(again.x()).arg(again.y()).arg(again.width()).arg(again.height()));
+
+		QSettings().setValue("mixer/floatOnTop", false);
+		PlaceMixer();
+		settle();
+		check(mixer_->isWindow() && !mixer_->parentWidget() && mixer_->isVisible() && mixer_->geometry().topLeft() == again.topLeft(),
+		      "mixer window, «On top» off: a window of its own at the same place");
+		faders(mixer_, "window, not on top");
+		QSettings().setValue("mixer/floatOnTop", true);
+		PlaceMixer();
+		settle();
+
+		mixer_->SetPinned(true); /* a remembered place on a monitor that is not connected any more */
+		settle();
+		QSettings().setValue("mixer/floatRect", QRect(-32000, -32000, 600, 700));
+		mixer_->SetPinned(false);
+		settle();
+		check(a.contains(mixer_->geometry().center()), "mixer window: its monitor gone -> on the monitor of the MyOBS window");
+
+		mixer_->SetPinned(true);
+		if (savedRect.isValid())
+			QSettings().setValue("mixer/floatRect", savedRect);
+		else
+			QSettings().remove("mixer/floatRect");
+		settle();
+	}
+
+	/* every monitor: its Qt screen matched to a Windows monitor (app/monitors.hpp), and an output window put on it
+	 * is really there - MonitorFromWindow gives that monitor, GetWindowRect its rectangle (0.11 left every output
+	 * on the main monitor: Qt's friendly screen names were looked up among the device names) */
+	void DemoScreenPlacement(const std::function<void(bool, const QString &)> &check)
+	{
+		ScreenOutputs *out = inputs_->Screens();
+		if (!out)
+			return;
+		monitors::Log("demo");
+		for (const monitors::Screen &s : monitors::List()) {
+			check(s.by != myobs::screenmap::MatchedBy::None, QString("screens: Qt screen «%1» is Windows monitor %2 (by %3)")
+										 .arg(s.qt->name(), s.id, myobs::screenmap::MatchedByName(s.by)));
+			out->Set(s.id, ScreenOutputs::Kind::Program, -1, false);
+			demoui::Wait(800);
+			ScreenWindow *w = out->WindowOf(s.id);
+			const monitors::Where where = w ? w->Verify("demo") : monitors::Where{};
+			const QRect want(s.native.x, s.native.y, s.native.width, s.native.height);
+#ifdef _WIN32
+			const bool rectOk = where.rect == want;
+#else
+			const bool rectOk = true;
+#endif
+			check(w && where.ok && rectOk, QString("screens: the output window for %1 is on it (MonitorFromWindow: %2; window %3,%4 %5x%6, monitor %7,%8 %9x%10)")
+							       .arg(s.id, where.monitor.isEmpty() ? QString("none") : where.monitor)
+							       .arg(where.rect.x())
+							       .arg(where.rect.y())
+							       .arg(where.rect.width())
+							       .arg(where.rect.height())
+							       .arg(want.x())
+							       .arg(want.y())
+							       .arg(want.width())
+							       .arg(want.height()));
+			out->Set(s.id, ScreenOutputs::Kind::Off, -1, false);
+			QApplication::processEvents();
+		}
 	}
 
 	/* the strip «Экраны» at this scale: S1 goes to monitor 1 (on CI the monitor of the MyOBS window): a note of
@@ -1975,19 +2198,6 @@ protected:
 		if (mixer_)
 			QTimer::singleShot(0, this, [this]() { PlaceMixer(); });
 	}
-	void resizeEvent(QResizeEvent *e) override
-	{
-		QWidget::resizeEvent(e);
-		if (mixer_ && !mixer_->Pinned())
-			PlaceMixer();
-	}
-	/* the unpinned mixer (a tool window) moves with the main window */
-	void moveEvent(QMoveEvent *e) override
-	{
-		QWidget::moveEvent(e);
-		if (mixer_ && !mixer_->Pinned() && mixer_->isVisible())
-			PlaceMixer();
-	}
 
 	/* closing during a show asks first; files are finished before the program ends */
 	void closeEvent(QCloseEvent *e) override
@@ -2031,7 +2241,6 @@ public:
 	}
 
 protected:
-	/* unpinned mixer: a click outside it hides it */
 	bool eventFilter(QObject *obj, QEvent *e) override
 	{
 		if (obj == left_ && e->type() == QEvent::Resize)
@@ -2040,6 +2249,9 @@ protected:
 		 * never «press the button clicked last» (e.g. the recording button) */
 		if (e->type() == QEvent::FocusIn) {
 			auto *w = qobject_cast<QWidget *>(obj);
+			if (w && mixer_ && mixer_->isWindow() && w->window() == mixer_ && /* the mixer window: same rule */
+			    (qobject_cast<QAbstractButton *>(w) || qobject_cast<QSlider *>(w)))
+				w->setFocusPolicy(Qt::NoFocus);
 			if (w && w->window() == this &&
 			    (qobject_cast<QAbstractButton *>(w) || qobject_cast<QTabBar *>(w) || qobject_cast<QSlider *>(w))) {
 				w->setFocusPolicy(Qt::NoFocus);
@@ -2050,11 +2262,15 @@ protected:
 			ShowAnalytics();
 			return true;
 		}
-		if (e->type() == QEvent::MouseButtonPress && mixer_ && mixer_->isVisible() && !mixer_->Pinned() &&
-		    !QApplication::activePopupWidget()) {
-			auto *w = qobject_cast<QWidget *>(obj);
-			if (w && w->window() == this && w != mixer_ && !mixer_->isAncestorOf(w) && w != inputs_->MixerButton())
-				ShowMixer(false);
+		/* the mixer window: its place remembered; closed by its title bar = «Микшер» off */
+		if (mixer_ && obj == mixer_ && mixer_->isWindow() && !floatGuard_) {
+			if ((e->type() == QEvent::Move || e->type() == QEvent::Resize) && mixer_->isVisible())
+				QSettings().setValue("mixer/floatRect", mixer_->geometry());
+			else if (e->type() == QEvent::Close)
+				QTimer::singleShot(0, this, [this]() {
+					if (mixer_ && !mixer_->isVisible())
+						ShowMixer(false);
+				});
 		}
 		return QWidget::eventFilter(obj, e);
 	}
@@ -2241,6 +2457,7 @@ private:
 		inputs_->onMixerToggled = [this](bool on) { ShowMixer(on); };
 		mixer_->onClose = [this]() { ShowMixer(false); };
 		mixer_->onPinned = [this](bool) { PlaceMixer(); };
+		mixer_->onFloatOnTop = [this](bool) { PlaceMixer(); };
 		mixer_->onPflSettings = [this]() { OpenSettings(appsettings::SettingsDialog::TabAudio); };
 		connect(splitter_, &QSplitter::splitterMoved, this, [this]() {
 			if (mixer_->Pinned() && mixer_->isVisible() && splitter_->sizes().size() > 1)
@@ -2258,14 +2475,19 @@ private:
 		inputs_->SetMixerButton(on);
 		mixer_->setVisible(on);
 		PlaceMixer();
+		if (on && mixer_->isWindow()) {
+			NoRoundCorners(mixer_);
+			mixer_->raise();
+		}
 	}
 
-	/* pinned: the right pane of the splitter; unpinned: over the right side of the window */
+	/* pinned: the right pane of the splitter; unpinned: a window of its own (FloatMixer) */
 	void PlaceMixer()
 	{
 		const int w = MixerWidth();
 		if (mixer_->Pinned()) {
 			if (mixer_->parentWidget() != splitter_) {
+				mixer_->setStyleSheet(mixerui::kMixerStyle);
 				splitter_->addWidget(mixer_);
 				splitter_->setStretchFactor(0, 1); /* a bigger window gives the room to the monitors */
 				splitter_->setStretchFactor(1, 0);
@@ -2276,16 +2498,84 @@ private:
 				splitter_->setSizes({std::max(200, total - w), w});
 			}
 		} else {
-			if (!mixer_->isWindow()) {
-				mixer_->setParent(this, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus);
-				mixer_->setAttribute(Qt::WA_ShowWithoutActivating);
-				mixer_->setVisible(QSettings().value("mixer/open", false).toBool());
-			}
-			const QRect area = splitter_->geometry();
-			const QPoint at = mapToGlobal(QPoint(area.right() - std::min(w, area.width()) + 1, area.top()));
-			mixer_->setGeometry(at.x(), at.y(), std::min(w, area.width()), area.height());
+			FloatMixer();
+		}
+	}
+
+	/* Unpinned: an ordinary window with a title bar - moved, resized, put on any monitor (Qt rescales it on a
+	 * monitor of another scale); «On top» (mixer header): a tool window owned by the main window (always over it),
+	 * else a window of its own in the taskbar. Its place is remembered (mixer/floatRect); a place on a monitor
+	 * that is not connected any more puts it on the monitor of the MyOBS window. A top-level window maps the mouse
+	 * itself, so every button and fader in it is clicked where it is drawn (a native CHILD window did not). */
+	void FloatMixer()
+	{
+		const bool onTop = QSettings().value("mixer/floatOnTop", true).toBool();
+		if (mixer_->isWindow() && floatOnTop_ == onTop)
+			return;
+		const bool open = QSettings().value("mixer/open", false).toBool();
+		floatGuard_ = true; /* the moves of the change itself are not the operator's */
+		mixer_->hide();
+		mixer_->setParent(onTop ? this : nullptr, onTop ? Qt::Tool : Qt::Window);
+		mixer_->setAttribute(Qt::WA_QuitOnClose, false); /* never keeps MyOBS running after its main window */
+		mixer_->setAttribute(Qt::WA_ShowWithoutActivating, false);
+		mixer_->setProperty("myobsHotkeys", true); /* hot keys work while the mixer window is active */
+		mixer_->setWindowTitle(TR("Mixer", "Mixer — MyOBS"));
+		/* without the main window as parent it has none of the main window's style: its own copy */
+		mixer_->setStyleSheet(onTop ? QString(mixerui::kMixerStyle) : QString(kStyle) + mixerui::kMixerStyle);
+		mixer_->setGeometry(FloatRect());
+		floatOnTop_ = onTop;
+		if (open) {
+			mixer_->show();
 			mixer_->raise();
 		}
+		NoRoundCorners(mixer_);
+		floatGuard_ = false;
+	}
+
+	/* where the mixer window goes: its remembered place if a monitor still has its title bar, else the right
+	 * side of the MyOBS window's monitor; never larger than the monitor it is on */
+	QRect FloatRect() const
+	{
+		QRect r = QSettings().value("mixer/floatRect").toRect();
+		QScreen *on = nullptr;
+		if (r.isValid() && r.width() > 50 && r.height() > 50)
+			for (QScreen *sc : QGuiApplication::screens())
+				if (sc->availableGeometry().contains(QPoint(r.center().x(), r.top() + 8))) {
+					on = sc;
+					break;
+				}
+		if (!on) {
+			on = screen() ? screen() : QGuiApplication::primaryScreen();
+			const QRect a = on ? on->availableGeometry() : QRect(0, 0, 1280, 720);
+			const int w = std::min(MixerWidth(), a.width() - 40);
+			const int h = std::min(std::max(600, height() - 80), a.height() - 80);
+			if (r.isValid())
+				blog(LOG_INFO, "mixer window: its place %d,%d %dx%d is on no monitor now - put on the monitor of the MyOBS window", r.x(), r.y(),
+				     r.width(), r.height());
+			return QRect(a.right() - w - 20, a.top() + 50, w, h);
+		}
+		const QRect a = on->availableGeometry();
+		r.setWidth(std::min(r.width(), a.width()));
+		r.setHeight(std::min(r.height(), a.height() - 30));
+		return r;
+	}
+
+	/* strict style: a window of the program is never rounded (Windows 11 rounds every window by default) */
+	static void NoRoundCorners(QWidget *w)
+	{
+#ifdef _WIN32
+		using SetAttr = HRESULT(WINAPI *)(HWND, DWORD, LPCVOID, DWORD);
+		static SetAttr set = []() -> SetAttr {
+			HMODULE dwm = LoadLibraryW(L"dwmapi.dll");
+			return dwm ? (SetAttr)(void *)GetProcAddress(dwm, "DwmSetWindowAttribute") : nullptr;
+		}();
+		if (set && w->testAttribute(Qt::WA_WState_Created)) {
+			const int doNotRound = 1; /* DWMWCP_DONOTROUND */
+			set((HWND)w->winId(), 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &doNotRound, sizeof(doNotRound));
+		}
+#else
+		(void)w;
+#endif
 	}
 
 	void OpenSettings(int tab)
@@ -2439,6 +2729,8 @@ private:
 	bool demo_ = false;
 	appsettings::Hooks hooks_;
 	appsettings::HotkeyManager *hotkeys_ = nullptr;
+	bool floatGuard_ = false; /* the mixer window is being made: its moves are not saved */
+	bool floatOnTop_ = true;
 	appsettings::MainMenu *menu_ = nullptr;
 	projui::FileMenu *fileMenu_ = nullptr;
 };

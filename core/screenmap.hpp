@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <iterator>
 #include <map>
 #include <string>
@@ -53,6 +54,127 @@ inline int WindowsNumber(const std::string &id)
 			return 0;
 	}
 	return n;
+}
+
+/* ---- which Windows monitor a Qt screen is ----
+ * Qt 6 names a screen by the monitor's FRIENDLY name when Windows gives one («DELL U2720Q», two of the same
+ * model: «DELL U2720Q (1)», «DELL U2720Q (2)», a clone group «A|B»), and by the device name «\\.\DISPLAY2» only
+ * when there is none (virtual displays, CI). So QScreen::name() can never be compared with
+ * MONITORINFOEX.szDevice: a screen is matched to its monitor by the HMONITOR Qt has for it, else by the
+ * device name, else by its rectangle on the desktop (Qt keeps a screen's origin in physical pixels), else by
+ * the friendly name and its «(k)» (k-th monitor of that name in EnumDisplayMonitors order). */
+struct NativeMonitor {
+	std::string device;   // \\.\DISPLAY2 (MONITORINFOEX.szDevice)
+	std::string friendly; // «DELL U2720Q» (DisplayConfig target name), may be empty
+	std::string adapter;  // the graphics card (EnumDisplayDevices), may be empty
+	unsigned long long handle = 0; // HMONITOR
+	int x = 0, y = 0, width = 0, height = 0; // physical pixels on the virtual desktop
+	int dpi = 96;
+	bool primary = false;
+};
+struct ScreenRef {         // what Qt says of a screen
+	std::string name;  // QScreen::name()
+	unsigned long long handle = 0; // HMONITOR from Qt's native interface (0: not known)
+	int x = 0, y = 0, width = 0, height = 0; // physical pixels (origin as Windows has it)
+};
+enum class MatchedBy { None = 0, Handle, DeviceName, Geometry, FriendlyName };
+inline const char *MatchedByName(MatchedBy b)
+{
+	switch (b) {
+	case MatchedBy::Handle:
+		return "HMONITOR";
+	case MatchedBy::DeviceName:
+		return "device name";
+	case MatchedBy::Geometry:
+		return "desktop rectangle";
+	case MatchedBy::FriendlyName:
+		return "friendly name";
+	default:
+		return "NOT FOUND";
+	}
+}
+struct ScreenMatch {
+	int native = -1; // index in the native list, -1: none
+	MatchedBy by = MatchedBy::None;
+};
+
+inline std::string Upper(const std::string &s)
+{
+	std::string up;
+	for (char c : s)
+		up += (char)std::toupper((unsigned char)c);
+	return up;
+}
+/* «DELL U2720Q (2)» -> «DELL U2720Q», 2; no index -> the name, 0; a clone group «A|B» -> «A» */
+inline std::string SplitIndex(const std::string &name, int &index)
+{
+	index = 0;
+	std::string base = name;
+	if (base.size() > 4 && base.back() == ')') {
+		const size_t open = base.rfind(" (");
+		if (open != std::string::npos && open + 2 < base.size() - 1) {
+			int n = 0;
+			bool digits = true;
+			for (size_t i = open + 2; i < base.size() - 1; i++) {
+				if (!std::isdigit((unsigned char)base[i])) {
+					digits = false;
+					break;
+				}
+				n = n * 10 + (base[i] - '0');
+			}
+			if (digits && n > 0 && n < 1000) {
+				index = n;
+				base = base.substr(0, open);
+			}
+		}
+	}
+	const size_t bar = base.find('|');
+	if (bar != std::string::npos)
+		base = base.substr(0, bar);
+	return base;
+}
+
+/* every Qt screen -> its monitor (one monitor per screen) */
+inline std::vector<ScreenMatch> MatchScreens(const std::vector<ScreenRef> &qt, const std::vector<NativeMonitor> &native)
+{
+	std::vector<ScreenMatch> out(qt.size());
+	std::vector<bool> used(native.size(), false);
+	auto take = [&](size_t q, size_t n, MatchedBy by) {
+		out[q] = {(int)n, by};
+		used[n] = true;
+	};
+	for (size_t q = 0; q < qt.size(); q++) /* 1: the same HMONITOR */
+		for (size_t n = 0; n < native.size() && qt[q].handle; n++)
+			if (!used[n] && native[n].handle == qt[q].handle) {
+				take(q, n, MatchedBy::Handle);
+				break;
+			}
+	for (size_t q = 0; q < qt.size(); q++) /* 2: Qt named it by the device name */
+		for (size_t n = 0; n < native.size() && out[q].native < 0; n++)
+			if (!used[n] && !native[n].device.empty() && Upper(native[n].device) == Upper(qt[q].name))
+				take(q, n, MatchedBy::DeviceName);
+	for (size_t q = 0; q < qt.size(); q++) /* 3: the same place and size on the desktop (± 2 px: rounding of a scale) */
+		for (size_t n = 0; n < native.size() && out[q].native < 0; n++)
+			if (!used[n] && qt[q].width > 0 && native[n].x == qt[q].x && native[n].y == qt[q].y &&
+			    std::abs(native[n].width - qt[q].width) <= 2 && std::abs(native[n].height - qt[q].height) <= 2)
+				take(q, n, MatchedBy::Geometry);
+	for (size_t q = 0; q < qt.size(); q++) { /* 4: the friendly name, «(k)» = the k-th of that name */
+		if (out[q].native >= 0)
+			continue;
+		int k = 0;
+		const std::string base = Upper(SplitIndex(qt[q].name, k));
+		int seen = 0;
+		for (size_t n = 0; n < native.size(); n++) {
+			if (native[n].friendly.empty() || Upper(native[n].friendly) != base)
+				continue;
+			seen++;
+			if ((k == 0 || seen == k) && !used[n]) {
+				take(q, n, MatchedBy::FriendlyName);
+				break;
+			}
+		}
+	}
+	return out;
 }
 
 enum class MainPolicy { Ask = 0, Show = 1, Never = 2 }; // a bus on the monitor of the MyOBS window

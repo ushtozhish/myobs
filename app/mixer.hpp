@@ -1,7 +1,7 @@
 /* MyOBS mixer panel (like vMix), docked on the right of the main window.
  *
- * Opened / closed by «Микшер»; 📌 pins it (docked, takes its room); unpinned it floats over the right
- * side and hides on a click outside. Top: Мастер (bus M), buses A, B (up to 6): stereo meter after the
+ * Opened / closed by «Микшер»; 📌 pins it (docked, takes its room); unpinned it is a window of its own (title
+ * bar, moved and resized, onto any monitor, over the main window or not: «On top»), its place remembered. Top: Мастер (bus M), buses A, B (up to 6): stereo meter after the
  * bus fader, big fader, MUTE and the destination (стрим и запись / audio devices / a call / all calls).
  * Below: a channel strip for every input with sound - name, stereo meter, big fader in dB (the same
  * value as the tile fader: both are the source's volume), «Звук» (on = the sound goes: the source's mute
@@ -666,9 +666,24 @@ public:
 		glyphs::Set(pin_, glyphs::G::Pin, 14, QColor("#d8dade"));
 		pin_->setCheckable(true);
 		pin_->setChecked(QSettings().value("mixer/pinned", true).toBool());
-		pin_->setToolTip(TR("Mixer", "Pin: the panel stays on the right and takes its place.\nUnpinned: opens on top and hides on a click outside it."));
+		pin_->setToolTip(TR("Mixer", "Pin: the panel stays on the right of the main window and takes its place.\nUnpinned: a window of its own - move it by its title bar, resize it, put it on any monitor; its place is remembered."));
+		/* unpinned: over the main window or an ordinary window (the main window may cover it) */
+		onTop_ = new QPushButton(TR("Mixer", "On top"), this);
+		onTop_->setObjectName("mixTool");
+		onTop_->setCheckable(true);
+		onTop_->setFocusPolicy(Qt::NoFocus);
+		onTop_->setChecked(QSettings().value("mixer/floatOnTop", true).toBool());
+		onTop_->setToolTip(TR("Mixer", "On: the mixer window stays over the MyOBS window. Off: an ordinary window, the MyOBS window may cover it."));
+		onTop_->setVisible(!pin_->isChecked());
+		connect(onTop_, &QPushButton::toggled, this, [this](bool on) {
+			QSettings().setValue("mixer/floatOnTop", on);
+			if (onFloatOnTop)
+				onFloatOnTop(on);
+		});
+		head->addWidget(onTop_);
 		connect(pin_, &QPushButton::toggled, this, [this](bool on) {
 			QSettings().setValue("mixer/pinned", on);
+			onTop_->setVisible(!on);
 			if (onPinned)
 				onPinned(on);
 		});
@@ -783,6 +798,7 @@ public:
 
 	std::function<void()> onClose;
 	std::function<void(bool)> onPinned;
+	std::function<void(bool)> onFloatOnTop; /* unpinned window: over the main window or not */
 	/* calls agent: the display name of a call sink («call:…»); default: its id */
 	std::function<QString(const QString &)> callName;
 
@@ -1096,6 +1112,7 @@ private:
 	audioui::FaderWidget *hpFader_ = nullptr;
 	QString hpShown_;
 	QPushButton *pin_ = nullptr;
+	QPushButton *onTop_ = nullptr;
 	QFrame *busArea_ = nullptr;
 	QWidget *busHost_ = nullptr;
 	QHBoxLayout *busRow_ = nullptr;

@@ -23,7 +23,8 @@ Inputs: clip (own myobs-clip), image, colour, camera (dshow), DeckLink, NDI (own
 Clips: loop, three off-air modes (pause & resume / from start / keep playing), precise seek, click-free sound.
 
 Sound (like vMix 28 Audio Mixer)
-- Mixer panel on the right, opened by «Микшер», 📌 pins it. Top: Master + buses A..G (up to 8; libobs has 6 mixes,
+- Mixer panel on the right, opened by «Микшер», 📌 pins it; unpinned = an ordinary window (title bar, any monitor, «On top» =
+  owned by the main window; place in mixer/floatRect, off-screen -> the MyOBS window's monitor; main.cpp FloatMixer). Top: Master + buses A..G (up to 8; libobs has 6 mixes,
   so only M..E can go to «стрим и запись»): meter, BIG fader, «Звук» on/off, S (bus solo), «M» (bus also into
   Master), destination (stream & record / audio devices / a call / all calls).
 - Headphones (🎧): device, own volume, source while nothing is soloed (Master default / a bus / nothing); while any
@@ -99,7 +100,10 @@ Screen buses (core/screenfeeds.* ScreenBuses, app/screens.hpp ScreenOutputs + sc
 own switcher (Send/Black queued, executed in the engine tick; CUT / FADE / MERGE = eased fade on the GPU; source
 `myobs_screen_bus`). Monitor N shows bus N (Kind::Bus); monitor numbers = Windows \\.\DISPLAYn, never Qt list
 order; which monitor shows which bus = core/screenmap.hpp Routing (explicit «S1 → monitor 2», one bus per monitor, old
-bindings corrected, MyOBS-window monitor asked once; tests/screenmap-unit.hpp in control-test). ONE playback: a screen keeps the input active, so program /
+bindings corrected, MyOBS-window monitor asked once; tests/screenmap-unit.hpp in control-test). Monitor ids = Windows device names: app/monitors.hpp
+matches every QScreen to its HMONITOR (Qt 6 QScreen::name() is the FRIENDLY name «DELL U2720Q» on a real PC, never compare it
+with szDevice); ScreenWindow is placed natively on that HMONITOR (no Qt full screen), re-placed after WM_DPICHANGED; log
+«[MyOBS Screens]» lists monitors at start / every send and «OK / WRONG MONITOR» of each output window. ONE playback: a screen keeps the input active, so program /
 overlay never restart or pause it; Restart on a program-visible clip -> SendResult::RestartsProgram (strip warns).
 Sound: AudioBus::SetScreenSound(input, busMask, rampMs) - into the screen's bus without automix, max() with routes.
 Commands screen/send|fade|black|sound; Alt+1..4. Tests: tests/screenbus-tests.hpp. Multiview: SetExtraTiles.
