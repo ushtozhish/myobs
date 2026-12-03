@@ -104,7 +104,7 @@ void TestCommandOrder()
 			const long long da = (long long)(a->frame - log.cutFrame), db = (long long)(b->frame - a->frame),
 				       dc = (long long)(c->frame - a->frame);
 			std::printf("  ticks: first +%lld after the CUT, second +%lld, third +%lld (30 fps: 6, 15)\n", da, db, dc);
-			Check(da >= 0 && da <= 2, "triggers: no delay = the tick right after the CUT");
+			Check(da >= 0 && da <= 1, "triggers: no delay = the CUT's own tick");
 			Check(db >= 4 && db <= 8, "triggers: 200 ms later = 6 ticks later");
 			Check(dc >= 13 && dc <= 17, "triggers: 500 ms later = 15 ticks later");
 		}

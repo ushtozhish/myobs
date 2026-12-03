@@ -273,6 +273,7 @@ private:
 	void FireEndLocked(int oldProgram, int newProgram);
 	void CheckOffAirLocked();
 	void TickLocked();
+	void RunDueLocked();
 	std::function<void(const std::string &, int)> onScreen_;
 	std::function<void(TriggerAction::RecordOp, int)> onRecord_;
 	std::function<void(int, const TriggerAction &)> onGuest_;

@@ -1431,6 +1431,7 @@ void Switcher::Tick()
 			lastPreview_ = pvSrc;
 		}
 		CheckOffAirLocked();
+		RunDueLocked(); /* actions of events of this very tick without a delay: on this frame */
 		commands.swap(commandsDue_);
 		handler = onCommand_;
 		frame = frame_;
@@ -1441,29 +1442,33 @@ void Switcher::Tick()
 			handler(line, frame);
 }
 
+/* mutex held: the scheduled actions due on this tick (within half a frame: delays land on the nearest
+ * frame), in time order, the same time in list order */
+void Switcher::RunDueLocked()
+{
+	if (scheduled_.empty())
+		return;
+	const uint64_t now = tickNs_ + obs_get_frame_interval_ns() / 2;
+	std::vector<Scheduled> due;
+	for (auto it = scheduled_.begin(); it != scheduled_.end();)
+		if (it->due <= now) {
+			due.push_back(*it);
+			it = scheduled_.erase(it);
+		} else {
+			++it;
+		}
+	std::stable_sort(due.begin(), due.end(), [](const Scheduled &a, const Scheduled &b) { return a.due < b.due; });
+	for (const Scheduled &x : due)
+		RunAction(x.action, x.self);
+}
+
 void Switcher::TickLocked()
 {
 	frame_++;
 	CheckBaseSizesLocked();
 	CheckMediaEnded();
 	CheckTimers();
-	if (!scheduled_.empty()) {
-		/* due on this tick: within half a frame (delays land on the nearest frame) */
-		const uint64_t half = obs_get_frame_interval_ns() / 2;
-		const uint64_t now = tickNs_ + half;
-		std::vector<Scheduled> due;
-		for (auto it = scheduled_.begin(); it != scheduled_.end();)
-			if (it->due <= now) {
-				due.push_back(*it);
-				it = scheduled_.erase(it);
-			} else {
-				++it;
-			}
-		/* in time order; the same time: in list order */
-		std::stable_sort(due.begin(), due.end(), [](const Scheduled &a, const Scheduled &b) { return a.due < b.due; });
-		for (const Scheduled &x : due)
-			RunAction(x.action, x.self);
-	}
+	RunDueLocked();
 
 	/* titles that played their out animation in an overlay channel: the channel goes now */
 	for (int ch = 0; ch < kOverlayChannels; ch++)
