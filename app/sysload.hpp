@@ -1,4 +1,6 @@
 /* MyOBS: load of the computer for the status line (header-only).
+ * Measured on its own thread twice a second: the GPU counters of Windows (PDH) take 50-150 ms to collect on a
+ * machine with many processes, which on the UI thread was a pause of the buttons every half second.
  * CPU: whole machine (GetSystemTimes) and MyOBS itself (libobs os_cpu_usage_info).
  * GPU: 3D engine utilization of the render GPU, from the Windows "GPU Engine" counters (PDH,
  *      the same numbers Task Manager shows), summed over all processes; video encoder (NVENC) apart.
@@ -6,8 +8,14 @@
 #pragma once
 
 #include <util/platform.h>
+#include <util/threading.h>
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <string>
+#include <thread>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -19,6 +27,54 @@
 class SysLoad {
 public:
 	SysLoad()
+	{
+		thread_ = std::thread([this]() {
+			os_set_thread_name("myobs-sysload");
+			Init();
+			std::unique_lock<std::mutex> lock(m_);
+			while (!quit_) {
+				lock.unlock();
+				Measure();
+				lock.lock();
+				wake_.wait_for(lock, std::chrono::milliseconds(500), [this]() { return quit_; });
+			}
+			lock.unlock();
+			Done();
+		});
+	}
+	~SysLoad()
+	{
+		{
+			std::lock_guard<std::mutex> lock(m_);
+			quit_ = true;
+		}
+		wake_.notify_all();
+		if (thread_.joinable())
+			thread_.join();
+	}
+	SysLoad(const SysLoad &) = delete;
+	SysLoad &operator=(const SysLoad &) = delete;
+
+	/* UI thread, about twice a second: the latest values of the measuring thread; percent, -1 if unknown */
+	void Sample()
+	{
+		cpu = cpu_.load();
+		myobsCpu = myobsCpu_.load();
+		gpu = gpu_.load();
+		encoder = encoder_.load();
+	}
+
+	double cpu = -1.0, myobsCpu = -1.0, gpu = -1.0, encoder = -1.0;
+
+private:
+	std::thread thread_;
+	std::mutex m_;
+	std::condition_variable wake_;
+	bool quit_ = false;
+	std::atomic<double> cpu_{-1.0}, myobsCpu_{-1.0}, gpu_{-1.0}, encoder_{-1.0};
+
+	/* the measuring thread */
+	void Init()
 	{
 		proc_ = os_cpu_usage_info_start();
 #ifdef _WIN32
@@ -42,7 +98,7 @@ public:
 		}
 #endif
 	}
-	~SysLoad()
+	void Done()
 	{
 		os_cpu_usage_info_destroy(proc_);
 #ifdef _WIN32
@@ -52,32 +108,26 @@ public:
 			FreeLibrary(pdh_);
 #endif
 	}
-	SysLoad(const SysLoad &) = delete;
-	SysLoad &operator=(const SysLoad &) = delete;
 
-	/* call about twice a second; values in percent, -1 if unknown */
-	void Sample()
+	void Measure()
 	{
-		myobsCpu = proc_ ? os_cpu_usage_info_query(proc_) : -1.0;
+		myobsCpu_ = proc_ ? os_cpu_usage_info_query(proc_) : -1.0;
 #ifdef _WIN32
 		FILETIME i, k, u;
 		if (GetSystemTimes(&i, &k, &u)) {
 			const ULONGLONG idle = Ticks(i), total = Ticks(k) + Ticks(u);
 			const ULONGLONG dt = total - lastTotal_;
-			cpu = dt ? 100.0 * (double)(dt - (idle - lastIdle_)) / (double)dt : -1.0;
+			cpu_ = dt ? 100.0 * (double)(dt - (idle - lastIdle_)) / (double)dt : -1.0;
 			lastIdle_ = idle;
 			lastTotal_ = total;
 		}
 		if (query_ && collect_(query_) == ERROR_SUCCESS) {
-			gpu = MaxPerAdapter(gpu3d_);
-			encoder = MaxPerAdapter(gpuEnc_);
+			gpu_ = MaxPerAdapter(gpu3d_);
+			encoder_ = MaxPerAdapter(gpuEnc_);
 		}
 #endif
 	}
 
-	double cpu = -1.0, myobsCpu = -1.0, gpu = -1.0, encoder = -1.0;
-
-private:
 	os_cpu_usage_info_t *proc_ = nullptr;
 #ifdef _WIN32
 	using OpenFn = PDH_STATUS(WINAPI *)(LPCWSTR, DWORD_PTR, PDH_HQUERY *);

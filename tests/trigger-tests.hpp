@@ -322,11 +322,40 @@ void TestOffAirAudio()
 			    (int)obs_source_media_get_state(music));
 		Check(sw.Program() == 1 && sw.PlayingOffAir(2), "off air: the trigger started the audio file, the placeholder is on air");
 		Check(during > 0.27 && during < 0.33, "off air: its sound reaches Master while its picture is not on air");
+		/* the multiview opened (it draws every input, in its window and on screens): the audio file goes on, it
+		 * never starts again from the beginning */
+		auto multiviewKeepsPlaying = [&](const char *what) {
+			const int64_t t0 = obs_source_media_get_time(music);
+			{
+				::myobs::Multiview mv(&sw);
+				uint32_t stride = 0;
+				for (int k = 0; k < 8; k++) {
+					ReadSource(mv.Source(), kW, kH, stride);
+					std::this_thread::sleep_for(std::chrono::milliseconds(100));
+				}
+			}
+			std::this_thread::sleep_for(std::chrono::milliseconds(200));
+			const int64_t t1 = obs_source_media_get_time(music);
+			std::printf("  audio file %s with the multiview open: %lld ms -> %lld ms (state %d)\n", what, (long long)t0,
+				    (long long)t1, (int)obs_source_media_get_state(music));
+			return t1 >= t0 + 700 && obs_source_media_get_state(music) == OBS_MEDIA_STATE_PLAYING;
+		};
+		Check(multiviewKeepsPlaying("played off air") && sw.PlayingOffAir(2),
+		      "off air: the multiview opened does not start the audio file again (it plays on)");
 		::myobs::Commands().RunLine("media/stop 3");
 		std::this_thread::sleep_for(std::chrono::milliseconds(1200));
 		const double after = LevelNow();
 		std::printf("  Master after media/stop: %.3f\n", after);
 		Check(!sw.PlayingOffAir(2) && after < 0.02, "off air: media/stop ends it, Automix silences it again");
+		/* on air (it starts from the beginning when it goes on air), then the multiview: it plays on */
+		sw.SetPreview(2);
+		sw.Cut();
+		Wait([&sw]() { return sw.Program() == 2 && !sw.Transitioning(); }, 2000);
+		std::this_thread::sleep_for(std::chrono::milliseconds(800));
+		Check(multiviewKeepsPlaying("on air"), "on air: the multiview opened does not start the audio file again (it plays on)");
+		sw.SetPreview(0);
+		sw.Cut();
+		Wait([&sw]() { return sw.Program() == 0 && !sw.Transitioning(); }, 2000);
 		sw.SetCommandHandler(nullptr);
 		for (const char *n : {"media/play", "media/pause", "media/stop", "media/restart", "media/toggle", "overlay/off"})
 			::myobs::Commands().Unregister(n);

@@ -94,6 +94,15 @@ jobs:
             $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$out`"", '--demo-dpi' -WorkingDirectory (Split-Path $exe) -PassThru
             Wait-Demo $p 150000 "dpi $scale"
           }
+          # the main window as it fills a monitor (maximized: taskbar and title bar off the height), larger than the CI
+          # screen is drawn without being mapped: main_<monitor>_<scale>.png and the check that nothing is cut
+          foreach ($m in @(@('1920x1080_100', '1', '1920x1009'), @('1920x1200_100', '1', '1920x1129'),
+                           @('1920x1080_125', '1.25', '1536x793'), @('1920x1200_125', '1.25', '1536x889'),
+                           @('3840x2160_150', '1.5', '2560x1369'))) {
+            $env:QT_SCALE_FACTOR = $m[1]
+            $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$out`"", '--demo-size', "$($m[0]):$($m[2])" -WorkingDirectory (Split-Path $exe) -PassThru
+            Wait-Demo $p 90000 "size $($m[0])"
+          }
           Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
           Get-ChildItem $out -Recurse -Filter *.png -ErrorAction SilentlyContinue | Format-Table FullName, Length
           $log = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1

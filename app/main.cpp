@@ -1766,6 +1766,37 @@ public:
 		QTimer::singleShot(60000, this, []() { QApplication::quit(); });
 	}
 
+	/* --demo-screenshots <folder> --demo-size <name>:<w>x<h> (with QT_SCALE_FACTOR): the main window as it fills a
+	 * monitor - 1920x1080 / 1920x1200 at 100 and 125 %, 4K at 150 % (the operator's) - with the mixer pinned;
+	 * main_<name>.png and the check that no button or label is cut and nothing sticks out of the window */
+	void RunDemoSize(const QString &dir, const QString &name)
+	{
+		QTimer::singleShot(1500, this, [this]() {
+			switcher_->SetPreview(1);
+			ShowMixer(true);
+			mixer_->SetPinned(true);
+		});
+		QTimer::singleShot(3500, this, [this, dir, name]() {
+			QApplication::processEvents();
+			RefreshSwitch();
+			Tick();
+			QApplication::processEvents();
+			auto targets = inputs_->ThumbTargets();
+			const size_t thumbs = targets.size();
+			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+			demo::Shot(this, targets, true, program_, thumbs).save(dir + "/main_" + name + ".png");
+			const QStringList cut = demoui::CutTexts(this);
+			for (const QString &c : cut)
+				blog(LOG_WARNING, "demo main_%s: %s", name.toUtf8().constData(), c.toUtf8().constData());
+			blog(cut.isEmpty() ? LOG_INFO : LOG_WARNING, "demo check %s: main window %s (%dx%d logical): no button or label cut, nothing outside the window%s",
+			     cut.isEmpty() ? "OK" : "FAIL", name.toUtf8().constData(), width(), height(),
+			     cut.isEmpty() ? "" : QString(" (%1 found)").arg(cut.size()).toUtf8().constData());
+			blog(LOG_INFO, "demo screenshot main_%s.png done", name.toUtf8().constData());
+			QTimer::singleShot(200, this, []() { QApplication::quit(); });
+		});
+		QTimer::singleShot(45000, this, []() { QApplication::quit(); });
+	}
+
 	/* the strip «Экраны» at this scale: S1 goes to monitor 1 (on CI the monitor of the MyOBS window): a note of
 	 * ONE line (the strip keeps its height), the question «show over the window?», the screen's menu with its
 	 * monitor (number as in Windows, name, resolution, «MyOBS main window»); dpi<percent>_screens_*.png */
@@ -2186,9 +2217,14 @@ private:
 
 	void RefreshSwitch()
 	{
-		inputs_->Refresh();
-		if (mixer_)
+		{
+			uiwatch::Step step("switch state: input tiles");
+			inputs_->Refresh();
+		}
+		if (mixer_) {
+			uiwatch::Step step("switch state: mixer");
 			mixer_->Refresh();
+		}
 		const int pv = switcher_->Preview(), pg = switcher_->Program();
 		/* the picture follows the scene itself (an input removed or added keeps the count and index the
 		 * same while the scene changes): title and picture always name the same input */
@@ -2201,7 +2237,10 @@ private:
 		}
 		const QString pvName = QString::fromStdString(switcher_->InputName(pv));
 		const QString pgName = QString::fromStdString(switcher_->InputName(pg));
-		clipRow_->Refresh(switcher_->InputSource(pv), switcher_->InputSource(pg));
+		{
+			uiwatch::Step step("switch state: clip bars");
+			clipRow_->Refresh(switcher_->InputSource(pv), switcher_->InputSource(pg));
+		}
 		previewTitle_->setText(pvName.isEmpty() ? "PREVIEW" : "PREVIEW  ·  " + pvName);
 		programTitle_->setText(pgName.isEmpty() ? "PROGRAM" : "PROGRAM  ·  " + pgName);
 	}
@@ -2229,10 +2268,13 @@ private:
 		if (obs_get_video_info(&ovi) && ovi.base_width && ovi.base_height)
 			for (AspectHolder *h : holders_)
 				h->SetAspect((double)ovi.base_width / ovi.base_height);
-		FitMonitorRow();
-		preview_->Sync(visible);
-		program_->Sync(visible);
-		inputs_->SyncDisplays(visible);
+		{
+			uiwatch::Step step("status: displays");
+			FitMonitorRow();
+			preview_->Sync(visible);
+			program_->Sync(visible);
+			inputs_->SyncDisplays(visible);
+		}
 
 		const double budget = ovi.fps_num ? 1000.0 * ovi.fps_den / ovi.fps_num : 0.0;
 		const double renderMs = obs_get_average_frame_time_ns() / 1000000.0;
@@ -2246,8 +2288,11 @@ private:
 		load_->setObjectName(bad ? "loadBad" : "load");
 		load_->style()->unpolish(load_);
 		load_->style()->polish(load_);
-		sys_.Sample();
-		perf_.Sample(sys_, switcher_.get());
+		sys_.Sample(); /* measured on its own thread */
+		{
+			uiwatch::Step step("status: performance warnings");
+			perf_.Sample(sys_, switcher_.get());
+		}
 		{
 			const QString line = perf_.Line();
 			if (!line.isEmpty()) {
@@ -2363,6 +2408,7 @@ int main(int argc, char *argv[])
 	theme::ApplyDark(app);
 	QString demoDir, language;
 	bool demoVertical = false, smoke = false, demoDpi = false;
+	QString demoSize; /* --demo-size <name>:<width>x<height>: the main window at a monitor's logical size */
 	for (int i = 1; i < argc; i++) {
 		if (QString(argv[i]) == "--demo-screenshots" && i + 1 < argc)
 			demoDir = QString::fromLocal8Bit(argv[i + 1]);
@@ -2375,6 +2421,8 @@ int main(int argc, char *argv[])
 			demoVertical = true;
 		if (QString(argv[i]) == "--demo-dpi") /* with QT_SCALE_FACTOR: the interface at 125 / 150 % */
 			demoDpi = true;
+		if (QString(argv[i]) == "--demo-size" && i + 1 < argc)
+			demoSize = QString::fromLocal8Bit(argv[i + 1]);
 		/* interface language for this start only (demo screenshots): en | ru | kk */
 		if (QString(argv[i]) == "--lang" && i + 1 < argc)
 			language = QString(argv[i + 1]);
@@ -2509,6 +2557,14 @@ int main(int argc, char *argv[])
 				blog(LOG_INFO, "smoke test: ok (window shown: %d, %dx%d)", (int)w->isVisible(), w->width(), w->height());
 				QApplication::quit();
 			});
+		} else if (!demoDir.isEmpty() && !demoSize.isEmpty()) {
+			/* a monitor larger than the CI screen (4K at 150 % = 2560 x 1440 logical): drawn, not mapped */
+			const QString name = demoSize.section(':', 0, 0);
+			const QStringList wh = demoSize.section(':', 1).split('x');
+			const QSize size(wh.value(0).toInt(), wh.value(1).toInt());
+			window->setAttribute(Qt::WA_DontShowOnScreen);
+			window->resize(size.isValid() && !size.isEmpty() ? size : QSize(1920, 1009));
+			window->RunDemoSize(QDir(demoDir).absolutePath(), name);
 		} else if (!demoDir.isEmpty() && demoDpi) {
 			/* on the screen as a whole (Windows' own mouse clicks need it): as large as the screen allows */
 			const QRect avail = QGuiApplication::primaryScreen() ? QGuiApplication::primaryScreen()->availableGeometry()

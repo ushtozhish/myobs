@@ -16,6 +16,14 @@
 
 #include <QAbstractButton>
 #include <QApplication>
+#include <QCheckBox>
+#include <QLabel>
+#include <QPushButton>
+#include <QRadioButton>
+#include <QScrollArea>
+#include <QStringList>
+#include <QTextDocument>
+#include <QToolButton>
 #include <QCursor>
 #include <QEventLoop>
 #include <QImage>
@@ -26,6 +34,7 @@
 #include <QWidget>
 #include <QWindow>
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -304,6 +313,61 @@ inline void CornerClicks(QWidget *top, const std::vector<std::pair<QString, QAbs
 	check(qtTotal > 0 && qtMissed == 0, QString("buttons react on their whole area (Qt: %1 corner clicks)").arg(qtTotal));
 	if (osTotal > 0)
 		check(osMissed == 0, QString("buttons react on their whole area (mouse of Windows: %1 corner clicks)").arg(osTotal));
+}
+
+/* the texts of a window that do not fit (a button or label narrower or lower than its text needs) and the
+ * controls sticking out of the window (or sideways out of their scroll area); what is scrolled out of sight
+ * vertically is not counted. One line per problem. */
+inline QStringList CutTexts(QWidget *top)
+{
+	QStringList out;
+	for (QWidget *c : top->findChildren<QWidget *>()) {
+		if (c->isWindow() || !c->isVisibleTo(top) || c->width() <= 0 || c->height() <= 0)
+			continue;
+		auto *label = qobject_cast<QLabel *>(c);
+		auto *button = qobject_cast<QAbstractButton *>(c);
+		if (!label && !button)
+			continue;
+		bool hidden = false; /* in a window of its own, a collapsed part or a combo's list */
+		for (QWidget *p = c->parentWidget(); p && p != top && !hidden; p = p->parentWidget())
+			hidden = p->isWindow() || p->width() <= 0 || p->height() <= 0;
+		if (hidden)
+			continue;
+		const QString text = label ? label->text() : button->text();
+		const QString name = (c->objectName().isEmpty() ? QString::fromUtf8(c->metaObject()->className()) : c->objectName()) +
+				     (text.isEmpty() ? QString() : " «" + QString(text).replace('\n', ' ').left(40) + "»");
+		QScrollArea *area = nullptr;
+		for (QWidget *p = c->parentWidget(); p && p != top && !area; p = p->parentWidget())
+			area = qobject_cast<QScrollArea *>(p);
+		QWidget *frame = area && area->viewport() ? area->viewport() : top;
+		const QRect r(c->mapTo(frame, QPoint(0, 0)), c->size());
+		const QRect v = frame->rect();
+		if (r.bottom() < v.top() || r.top() > v.bottom())
+			continue; /* scrolled out of sight (or below the window: the window scrolls there) */
+		if (r.left() < v.left() - 1 || r.right() > v.right() + 1) {
+			out << QString("%1 at %2,%3 %4x%5 sticks out of %6 (%7 px wide)")
+				       .arg(name).arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height())
+				       .arg(area ? "its scroll area" : "the window").arg(v.width());
+			continue;
+		}
+		if (text.trimmed().isEmpty())
+			continue;
+		QSize need;
+		if (label) {
+			if (!label->pixmap().isNull() || label->textFormat() == Qt::RichText || Qt::mightBeRichText(text))
+				continue;
+			need = label->wordWrap() ? QSize(0, label->heightForWidth(label->width())) : label->sizeHint();
+		} else if (qobject_cast<QPushButton *>(c) || qobject_cast<QToolButton *>(c) || qobject_cast<QCheckBox *>(c) ||
+			   qobject_cast<QRadioButton *>(c)) {
+			need = c->sizeHint();
+		} else {
+			continue;
+		}
+		if (need.width() > c->width() + 1 || need.height() > c->height() + 1)
+			out << QString("%1 is %2x%3, its text needs %4x%5").arg(name).arg(c->width()).arg(c->height())
+				       .arg(std::max(need.width(), 0)).arg(need.height());
+	}
+	return out;
 }
 
 } // namespace demoui
