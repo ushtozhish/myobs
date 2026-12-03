@@ -2684,9 +2684,14 @@ void TestClipEffects()
 		obs_source_set_volume(clip, 0.0f);
 		au.SetSolo(clip, true);
 		const double prog = SettledLevel();
-		wait(300);
-		std::printf("  clip PFL: headphones %.3f, program %.3f\n", hp->meter.Recent(), prog);
-		Check(std::fabs(hp->meter.Recent() - 0.2) < 0.03, "clip PFL: muted at −∞, the headphones hear the clip before its fader");
+		/* the 3 s test clip loops with soft edges: the best 400 ms window over 1.5 s */
+		double heard = 0.0;
+		for (int k = 0; k < 10; k++) {
+			wait(150);
+			heard = std::max(heard, hp->meter.Recent());
+		}
+		std::printf("  clip PFL: headphones %.3f, program %.3f\n", heard, prog);
+		Check(std::fabs(heard - 0.2) < 0.03, "clip PFL: muted at −∞, the headphones hear the clip before its fader");
 		Check(prog < 0.01, "clip PFL: the program gets nothing of the muted clip");
 		au.ClearSolo();
 		au.SetHeadphonesSink("");
