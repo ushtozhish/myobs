@@ -4598,6 +4598,9 @@ int main()
 				Check(false, std::string("the engine still renders frames after «") + t.name + "»");
 				crashreport::DumpAllThreads((std::string("engine stalled after ") + t.name).c_str());
 				std::printf("FAILED: %d failure(s) (the engine stalled, the rest not run)\n", g_failures);
+#ifdef _WIN32
+				TerminateProcess(GetCurrentProcess(), 1); /* no module unloading: a stuck engine cannot be shut down */
+#endif
 				std::_Exit(1);
 			}
 		}

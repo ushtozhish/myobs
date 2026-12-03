@@ -75,6 +75,7 @@ inline void Report(const char *what, EXCEPTION_POINTERS *ep)
 {
 	EnterCriticalSection(&g_lock);
 	InterlockedIncrement(&g_reported);
+	SymRefreshModuleList(GetCurrentProcess()); /* plugins loaded after the start */
 	std::printf("\n!!!! CRASH: %s, thread %lu\n", what, GetCurrentThreadId());
 	CONTEXT ctx;
 	if (ep && ep->ExceptionRecord) {
@@ -96,6 +97,7 @@ inline void Report(const char *what, EXCEPTION_POINTERS *ep)
 inline void DumpAllThreads(const char *why)
 {
 	EnterCriticalSection(&g_lock);
+	SymRefreshModuleList(GetCurrentProcess()); /* plugins loaded after the start */
 	std::printf("\n!!!! %s - the stacks of all threads:\n", why);
 	const DWORD self = GetCurrentThreadId(), pid = GetCurrentProcessId();
 	HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);

@@ -53,8 +53,9 @@ if (-not $call.WaitForExit(300000)) { $call.Kill(); Write-Host 'myobs-call-test 
 Write-Host "myobs-call-test exit code: $callCode"
 Show-Crash
 # diagnosis: the engine tests once more under full page heap (every allocation ends on a guard page: a write past
-# its end or into a freed block faults at the guilty instruction, not later); at most 25 minutes, does not decide
-if ($env:MYOBS_PAGEHEAP -ne '0') {
+# its end or into a freed block faults at the guilty instruction, not later); at most 25 minutes, does not decide.
+# Only when the normal run crashed (an exit code other than 0 = passed, 1 = failures) or when asked for.
+if ($env:MYOBS_PAGEHEAP -eq '1' -or ($code -ne 0 -and $code -ne 1)) {
     Copy-Item (Join-Path $bin 'myobs-tests.exe') (Join-Path $bin 'myobs-tests-ph.exe') -Force
     $ifeo = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\myobs-tests-ph.exe'
     New-Item -Path $ifeo -Force | Out-Null
