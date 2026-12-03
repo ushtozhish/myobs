@@ -722,6 +722,7 @@ void InputDestroyed(void *, calldata_t *cd)
 
 struct FilterData {
 	std::shared_ptr<Chain> chain;
+	obs_source_t *self = nullptr;
 };
 
 } // namespace
@@ -758,9 +759,9 @@ void RegisterFxFilter()
 	info.type = OBS_SOURCE_TYPE_FILTER;
 	info.output_flags = OBS_SOURCE_AUDIO | OBS_SOURCE_CAP_DISABLED;
 	info.get_name = [](void *) { return "MyOBS sound processing"; };
-	info.create = [](obs_data_t *settings, obs_source_t *) -> void * {
+	info.create = [](obs_data_t *settings, obs_source_t *self) -> void * {
 		auto *input = reinterpret_cast<obs_source_t *>((uintptr_t)obs_data_get_int(settings, "input"));
-		return new FilterData{FindInputChain(input)};
+		return new FilterData{FindInputChain(input), self};
 	};
 	info.destroy = [](void *data) { delete static_cast<FilterData *>(data); };
 	info.filter_audio = [](void *data, obs_audio_data *audio) -> obs_audio_data * {
@@ -778,6 +779,13 @@ void RegisterFxFilter()
 		return audio;
 	};
 	obs_register_source(&info);
+	/* the same on an input with a picture: a video filter that passes the picture through untouched
+	 * (obs_source_skip_video_filter: an async parent drawn the way libobs draws it), so it never
+	 * changes how the input and its other filters (layers, opacity, colour) render */
+	info.id = "myobs_input_fx_av";
+	info.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_AUDIO | OBS_SOURCE_CAP_DISABLED;
+	info.video_render = [](void *data, gs_effect_t *) { obs_source_skip_video_filter(static_cast<FilterData *>(data)->self); };
+	obs_register_source(&info);
 }
 
 void AttachInputFilter(obs_source_t *input)
@@ -792,7 +800,8 @@ void AttachInputFilter(obs_source_t *input)
 	}
 	obs_data_t *s = obs_data_create();
 	obs_data_set_int(s, "input", (long long)(uintptr_t)input);
-	obs_source_t *f = obs_source_create_private("myobs_input_fx", kFilterName, s);
+	const bool video = (obs_source_get_output_flags(input) & OBS_SOURCE_VIDEO) != 0;
+	obs_source_t *f = obs_source_create_private(video ? "myobs_input_fx_av" : "myobs_input_fx", kFilterName, s);
 	obs_data_release(s);
 	if (f) {
 		obs_source_filter_add(input, f);
