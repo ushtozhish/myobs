@@ -1931,6 +1931,13 @@ void VDONinjaOutput::startThread(OutputSettings settingsSnap)
 			self->connected_ = true;
 			self->connectTimeMs_ = currentTimeMs() - self->startTimeMs_;
 
+			std::lock_guard<std::mutex> captureLock(self->captureMutex_);
+			if (!self->running_) {
+				// stop() has begun: never start the encoders of an output that is going away (they would
+				// stay active after its end of data capture and be destroyed while still encoding).
+				self->connected_ = false;
+				return;
+			}
 			if (!self->capturing_) {
 				if (obs_output_begin_data_capture(self->output_, 0)) {
 					self->capturing_ = true;
@@ -2366,6 +2373,11 @@ void VDONinjaOutput::stop(bool signalStop)
 	std::lock_guard<std::mutex> startStopLock(startStopMutex_);
 
 	const bool wasRunning = running_.exchange(false);
+	{
+		// A connect callback that is beginning data capture right now finishes first; any later one sees
+		// running_ false. capturing_ is final from here on.
+		std::lock_guard<std::mutex> captureLock(captureMutex_);
+	}
 	const bool wasCapturing = capturing_.load();
 	if (!wasRunning && !wasCapturing) {
 		connected_ = false;

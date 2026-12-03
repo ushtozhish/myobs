@@ -1375,12 +1375,19 @@ public:
 		inputs_->SelectTab("0");
 		myobs::Commands().Run("screen/sound", {2, "B"});
 		myobs::Commands().Run("preview", {clip + 1});
-		QTimer::singleShot(400, this, [=, this]() {
+		/* Preview changes on the engine tick (and waits while a transition runs): S2 takes Preview only once it is the clip */
+		WaitFor([this, clip]() { return switcher_->Preview() == clip; }, [=, this]() {
+			blog(LOG_INFO, "demo screens: preview %d (clip %d), program %d, transitioning %d, manual %d, T-bar %.2f",
+			     switcher_->Preview(), clip, switcher_->Program(), (int)switcher_->Transitioning(),
+			     (int)switcher_->ManualTransition(), switcher_->TBar());
 			const bool sent = myobs::Commands().Run("screen/send", {2}); /* = the S2 button / Alt+2 */
 			const int other = splash >= 0 && splash != clip ? splash : (clip + 1) % switcher_->InputCount();
 			myobs::Commands().Run("screen/send", {1, other + 1, "cut"});
 			check(sent, "screens: «screen/send 2» sends Preview to screen 2");
-			QTimer::singleShot(2500, this, [=, this]() {
+			WaitFor([buses, clip]() { return buses->Input(1) == clip && (buses->ScreensOf(clip) & 2u) != 0; }, [=, this]() {
+			QTimer::singleShot(1000, this, [=, this]() { /* the screen's FADE (500 ms) has ended */
+				blog(LOG_INFO, "demo screens: screen 2 shows input %d, screens of the clip 0x%x",
+				     buses->Input(1), buses->ScreensOf(clip));
 				check(buses->Input(1) == clip, "screens: screen 2 shows the clip from Preview");
 				check(switcher_->Program() == program, "screens: the program did not change");
 				check((buses->ScreensOf(clip) & 2u) != 0, "screens: the clip's tile gets the badge «S2»");
@@ -1412,7 +1419,8 @@ public:
 					done();
 				});
 			});
-		});
+			}, 8000);
+		}, 8000);
 	}
 
 	/* NDI / SRT outputs and the «+ SRT» input: an «+ SRT» input (listener, port 19500)

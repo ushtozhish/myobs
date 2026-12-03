@@ -149,6 +149,9 @@ private:
 	// return early while another thread is still tearing down, leaving joinable
 	// threads behind for the destructor (std::terminate).
 	std::mutex startStopMutex_;
+	// Held while data capture begins (signaling thread) and by stop() once running_ is false: a connect
+	// that races a stop either begins before stop() reads capturing_, or sees running_ false and does not begin.
+	std::mutex captureMutex_;
 	std::thread startStopThread_;
 	std::thread mediaSendThread_;
 	std::mutex mediaSendMutex_;
