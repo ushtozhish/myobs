@@ -400,9 +400,13 @@ void TestSoundCrossfade()
 
 void Run()
 {
+	std::printf("  -- call format: pure\n");
 	TestPure();
+	std::printf("  -- call format: filter on the GPU\n");
 	TestFilter();
+	std::printf("  -- call return: choices\n");
 	TestReturnChoices();
+	std::printf("  -- call return: sound crossfade\n");
 	TestSoundCrossfade();
 }
 

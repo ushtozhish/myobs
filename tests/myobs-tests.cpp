@@ -4497,6 +4497,7 @@ void TestPlugins()
 int main()
 {
 	base_set_log_handler(LogHandler, nullptr);
+	std::setvbuf(stdout, nullptr, _IONBF, 0); /* a crash loses no line: the last step is always in the log */
 	std::printf("MyOBS tests\n");
 	TestColorMath(); /* CPU only */
 	TestInteractMapping(); /* CPU only */
@@ -4536,7 +4537,9 @@ int main()
 		TestSoundFx();
 		TestClipEffects();
 		TestClipChaos();
+		std::printf("  -- guest feed\n");
 		TestGuestFeed();
+		std::printf("  -- call format and return\n");
 		callfmt::Run();
 		TestBrowser();
 		TestBrowserInteract();
