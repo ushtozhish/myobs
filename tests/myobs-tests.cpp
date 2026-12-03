@@ -4505,6 +4505,7 @@ int main()
 		TestOverlays();
 		TestOverlaySound();
 		TestMultiview();
+		mvtest::Run(); /* the interactive multiview: clicks, T-bar, MIDI desk */
 		TestRecording();
 		TestInputRecording();
 		TestStreaming();
@@ -4529,7 +4530,6 @@ int main()
 		TestTimers();
 		trig::Run();
 		midie::Run();
-		mvtest::Run();
 	} else {
 		Check(false, "engine start");
 	}
