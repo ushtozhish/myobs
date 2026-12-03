@@ -483,6 +483,10 @@ private:
 					if (text && *text) {
 						const QString t = QString::fromUtf8(text);
 						/* "hardware|CPU, decoded N, shown N, late N[, error: …]" (English words of the plugin) */
+						static const char *const kWords[] = {QT_TRANSLATE_NOOP("Plugins", "hardware"), QT_TRANSLATE_NOOP("Plugins", "CPU"),
+										     QT_TRANSLATE_NOOP("Plugins", "decoded"), QT_TRANSLATE_NOOP("Plugins", "shown"),
+										     QT_TRANSLATE_NOOP("Plugins", "late"), QT_TRANSLATE_NOOP("Plugins", "error:")};
+						(void)kWords;
 						QStringList parts;
 						for (const QString &part : t.split(", ")) {
 							const int space = part.indexOf(' ');

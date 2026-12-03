@@ -565,8 +565,10 @@ inline QWidget *LinkBox(QWidget *parent, obs_source_t *call, const Ctx &ctx, std
 	});
 	auto update = [link, state, net, warn, call]() {
 		const QString l = Link(call);
-		if (link->text() != l)
+		if (link->text() != l) {
 			link->setText(l.isEmpty() ? TR("Calls", "Enter the Stream ID below") : l);
+			link->setCursorPosition(0); /* the beginning of the link (https://vdo.ninja/?push=…) is what the operator reads */
+		}
 		QString tip;
 		QColor c;
 		const QString text = StatusText(call, &tip, &c);

@@ -717,6 +717,7 @@ inline void SetFlag(QWidget *w, const char *name, bool on)
 	w->setProperty(name, on);
 	w->style()->unpolish(w);
 	w->style()->polish(w);
+	w->updateGeometry(); /* «shown» is bold: the button grows with its text, never cuts it */
 }
 
 inline QString TransitionText(myobs::ScreenTransition t)

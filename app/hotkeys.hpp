@@ -229,8 +229,15 @@ inline QString Describe(const QString &line, QString *function = nullptr, QStrin
 				v = TR("Hotkeys", "%1 dB").arg(v);
 			else if (p.type == myobs::CommandParamType::OnOff)
 				v = v == "on" || v == "1" ? TR("Hotkeys", "on") : v == "off" || v == "0" ? TR("Hotkeys", "off") : TR("Hotkeys", "toggle");
-			else
+			else {
+				if (p.type == myobs::CommandParamType::Choice) /* «show» -> «показать», as in the picker's list */
+					for (const std::string &ch : p.choices)
+						if (QString::fromStdString(ch).compare(v, Qt::CaseInsensitive) == 0) {
+							v = TR("Commands", ch.c_str());
+							break;
+						}
 				v = TR("Commands", p.name.c_str()) + " " + v;
+			}
 		}
 		parts << v;
 	}

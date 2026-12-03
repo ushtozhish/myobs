@@ -1010,11 +1010,7 @@ Return feed to the guest: %7</source>
     </message>
     <message>
         <source>clip input (or preview / program)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>time: s, m:s, m:s:frames or f&lt;frame&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>клип кірісі (немесе preview / program)</translation>
     </message>
     <message>
         <source>Transitions</source>
@@ -1366,91 +1362,11 @@ Return feed to the guest: %7</source>
     </message>
     <message>
         <source>Clip: play (off air it is cued and plays on air, unless it keeps playing off air)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip: play</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip: pause</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip: play / pause</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip: from the start (the in point; reverse — the out point)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip: restart</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>&lt;input&gt; &lt;time&gt;</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip: go to a time — seconds (12.5), m:s (1:02), m:s:frames (0:12:05) or a frame (f250)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip: go to time</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>&lt;input&gt; &lt;frames&gt;</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip: frames back (-1) or forward (1); the clip pauses</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip: step frames</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>frames</source>
-        <translation type="unfinished"></translation>
+        <translation>Клип: ойнату (эфирден тыс дайын тұрады, эфирде ойнайды)</translation>
     </message>
     <message>
         <source>&lt;input&gt; [set|clear|&lt;time&gt;]</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip in point: at the current frame (set), removed (clear) or at a time</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip: in point</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip out point: at the current frame (set), removed (clear) or at a time</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip: out point</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>&lt;input&gt; once|loop|pingpong|reverse|reverseloop</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip play mode: once, loop, ping-pong (forward and back), reverse once, reverse in a loop</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip: play mode</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>mode</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;кіріс&gt; [set|clear|&lt;уақыт&gt;]</translation>
     </message>
     <message>
         <source>Run triggers</source>
@@ -1491,6 +1407,8 @@ Return feed to the guest: %7</source>
     <message>
         <source>Copy guest link</source>
         <translation>Қонақ сілтемесін көшіру</translation>
+    </message>
+    <message>
         <source>Colour</source>
         <translation>Түс</translation>
     </message>
@@ -3167,11 +3085,11 @@ Double click — full screen. On a separate monitor: «Screens» → «Multiview
     <name>Menu</name>
     <message>
         <source>Stinger 1</source>
-        <translation>Stinger 1</translation>
+        <translation>1-стингер</translation>
     </message>
     <message>
         <source>Stinger 2</source>
-        <translation>Stinger 2</translation>
+        <translation>2-стингер</translation>
     </message>
 </context>
 <context>
@@ -3694,27 +3612,7 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ping-pong</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Reverse</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>In point (frame)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Out point (frame, -1 = end)</source>
-        <translation type="unfinished"></translation>
+        <translation>Ойнату</translation>
     </message>
 </context>
 <context>
@@ -6217,11 +6115,11 @@ Cut point %3 ms, sound %4</source>
     </message>
     <message>
         <source>Stinger 1</source>
-        <translation>Stinger 1</translation>
+        <translation>1-стингер</translation>
     </message>
     <message>
         <source>Stinger 2</source>
-        <translation>Stinger 2</translation>
+        <translation>2-стингер</translation>
     </message>
     <message>
         <source>How the target goes on air; a stinger uses its own file and cut point (⚙ next to the stinger buttons)</source>
@@ -6988,11 +6886,11 @@ On air the clip continues from where it stands</source>
     <name>Take</name>
     <message>
         <source>Stinger 1</source>
-        <translation>Stinger 1</translation>
+        <translation>1-стингер</translation>
     </message>
     <message>
         <source>Stinger 2</source>
-        <translation>Stinger 2</translation>
+        <translation>2-стингер</translation>
     </message>
     <message>
         <source>Default</source>
@@ -9514,6 +9412,30 @@ The program does not change.</source>
     <message>
         <source>the passphrase must be 10 to 79 characters</source>
         <translation>құпия сөз 10–79 таңба болуы керек</translation>
+    </message>
+    <message>
+        <source>hardware</source>
+        <translation>бейнекарта</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>процессор</translation>
+    </message>
+    <message>
+        <source>decoded</source>
+        <translation>декодталды</translation>
+    </message>
+    <message>
+        <source>shown</source>
+        <translation>көрсетілді</translation>
+    </message>
+    <message>
+        <source>late</source>
+        <translation>кешікті</translation>
+    </message>
+    <message>
+        <source>error:</source>
+        <translation>қате:</translation>
     </message>
 </context>
 <context>

@@ -514,7 +514,7 @@ public:
 		}
 		ms_->setEnabled(takeui::Timed(s.kind));
 		const QString take = takeui::Timed(s.kind) ? QString("%1\n%2 %3").arg(takeui::KindTitle(s.kind)).arg(ms).arg(TR("Take", " ms").trimmed())
-							   : takeui::KindTitle(s.kind);
+							   : QString("TAKE\n%1").arg(takeui::KindTitle(s.kind)); /* never a second «CUT» beside CUT */
 		if (take_->text() != take)
 			take_->setText(take);
 		const QString tt = TR("MultiviewUi", "T-BAR · %1").arg(sw_->TBarTransition() == myobs::MixTransition::Merge ? "MERGE" : "FADE");

@@ -267,6 +267,42 @@ struct Options {
 
 /* ---- one tab: the sections of events, the function picker on the right ---- */
 
+/* The command of an action: its text wraps onto more lines instead of being cut (the button grows). */
+class CommandButton : public QPushButton {
+public:
+	CommandButton(const QString &text, bool selected, QWidget *parent) : QPushButton(parent)
+	{
+		label_ = new QLabel(text, this);
+		label_->setWordWrap(true);
+		label_->setAttribute(Qt::WA_TransparentForMouseEvents);
+		label_->setStyleSheet(selected ? "font-weight: bold; background: transparent;" : "background: transparent;");
+		auto *l = new QHBoxLayout(this);
+		l->setContentsMargins(8, 3, 8, 3);
+		l->addWidget(label_);
+		setStyleSheet(selected ? "QPushButton { border: 2px solid #3d8bfd; }" : QString());
+		setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
+	}
+	void setText(const QString &t)
+	{
+		label_->setText(t);
+		updateGeometry();
+	}
+	QString text() const { return label_->text(); }
+	QSize sizeHint() const override
+	{
+		return QSize(std::max(200, label_->sizeHint().width() + 16), heightForWidth(std::max(200, width())));
+	}
+	QSize minimumSizeHint() const override { return QSize(200, heightForWidth(std::max(200, width()))); }
+	bool hasHeightForWidth() const override { return true; }
+	int heightForWidth(int w) const override
+	{
+		return std::max(QPushButton::sizeHint().height(), label_->heightForWidth(std::max(40, w - 16)) + 6);
+	}
+
+private:
+	QLabel *label_ = nullptr;
+};
+
 class EventsEditor : public QWidget {
 public:
 	using A = myobs::TriggerAction;
@@ -313,11 +349,15 @@ public:
 				Commit();
 		};
 		sv->addWidget(picker_, 1);
-		if (auto *cats = picker_->findChild<QWidget *>("hkCategories")) /* the functions get the room */
+		if (auto *cats = picker_->findChild<QListWidget *>("hkCategories")) /* the functions get the room */
 		{
-			cats->setMinimumWidth(100);
-			cats->setMaximumWidth(150);
+			/* exactly the width of the longest category: a min..max range left the splitter's slot wider than the
+			 * list (an empty gap) and the function names were cut */
+			cats->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+			cats->setFixedWidth(cats->sizeHintForColumn(0) + 2 * cats->frameWidth() + 12);
 		}
+		if (auto *fns = picker_->findChild<QListWidget *>("hkFunctions")) /* long names wrap, never a sideways cut */
+			fns->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 		split->addWidget(scroll);
 		split->addWidget(side);
 		split->setStretchFactor(0, 3);
@@ -889,12 +929,9 @@ private:
 					QueueRebuild();
 				});
 				if (a->kind == A::Kind::Command) {
-					auto *cmd = new QPushButton(CommandText(*a), host_);
+					auto *cmd = new CommandButton(CommandText(*a), selected, host_);
 					cmd->setObjectName(selected ? "triggerCommandSelected" : "triggerCommand");
-					cmd->setStyleSheet(selected ? "text-align: left; padding: 3px 8px; border: 2px solid #3d8bfd; font-weight: bold;"
-								    : "text-align: left; padding: 3px 8px;");
 					cmd->setToolTip(TR("Triggers", "Click: edit the function and its parameters on the right"));
-					cmd->setMinimumWidth(200);
 					line1->addWidget(cmd, 1);
 					if (selected)
 						commandButton_ = cmd;
@@ -949,7 +986,7 @@ private:
 	QVBoxLayout *list_ = nullptr;
 	hotkeys::FunctionPicker *picker_ = nullptr;
 	QLabel *pickerTitle_ = nullptr;
-	QPushButton *commandButton_ = nullptr;
+	CommandButton *commandButton_ = nullptr;
 	std::pair<int, int> sel_{-1, -1};
 	bool loading_ = false;
 };
