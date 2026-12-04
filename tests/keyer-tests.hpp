@@ -436,6 +436,49 @@ void Run()
 	Check(bgWorst <= 5, "key GPU: the green background is removed (alpha " + std::to_string(bgWorst) + "/255 < 2 %)");
 	Check(objWorst >= 250, "key GPU: the objects stay (alpha " + std::to_string(objWorst) + "/255 > 98 %)");
 	Check(soft >= 3, "key GPU: a soft edge (" + std::to_string(soft) + " partly transparent pixels across the 12 px mixed edge)");
+	{ /* the matte pass itself, and the window's views (Source / Matte) */
+		std::vector<float> m;
+		uint32_t mw = 0, mh = 0;
+		const bool read = myobs::ReadKeyMatte(src, m, mw, mh);
+		std::printf("  key matte texture: %s %ux%u, centre %.3f, corner %.3f\n", read ? "read" : "not read", mw, mh,
+			    read ? m[(size_t)(mh / 2) * mw + mw / 2] : -1.0f, read ? m[5 * (size_t)mw + 5] : -1.0f);
+		auto view = [&](myobs::KeyView v) {
+			obs_enter_graphics();
+			gs_texrender_t *tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+			gs_stagesurf_t *stage = gs_stagesurface_create(kW, kH, GS_RGBA);
+			std::vector<uint8_t> out;
+			uint32_t ls = 0;
+			if (tr && stage && gs_texrender_begin(tr, kW, kH)) {
+				vec4 clear;
+				vec4_zero(&clear);
+				gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+				myobs::DrawKeyView(src, v, kW, kH);
+				gs_texrender_end(tr);
+				gs_stage_texture(stage, gs_texrender_get_texture(tr));
+				uint8_t *d = nullptr;
+				if (gs_stagesurface_map(stage, &d, &ls)) {
+					out.assign(d, d + (size_t)ls * kH);
+					gs_stagesurface_unmap(stage);
+				}
+			}
+			if (stage)
+				gs_stagesurface_destroy(stage);
+			if (tr)
+				gs_texrender_destroy(tr);
+			obs_leave_graphics();
+			return std::pair{out, ls};
+		};
+		const auto [sv, sls] = view(myobs::KeyView::Source);
+		const auto [mv, mls] = view(myobs::KeyView::Matte);
+		const bool views = !sv.empty() && !mv.empty();
+		const Px s0 = views ? At(sv, sls, 5, 5) : Px{}, s1 = views ? At(sv, sls, cx, cy) : Px{};
+		const Px m0 = views ? At(mv, mls, 5, 5) : Px{}, m1 = views ? At(mv, mls, cx, cy) : Px{};
+		std::printf("  key views: source corner %d,%d,%d,%d centre %d,%d,%d,%d; matte corner %d centre %d\n", s0.r, s0.g, s0.b, s0.a, s1.r, s1.g,
+			    s1.b, s1.a, m0.r, m1.r);
+		Check(read && m[5 * (size_t)mw + 5] < 0.02f && m[(size_t)(mh / 2) * mw + mw / 2] > 0.98f, "key GPU: the matte pass (16-bit float texture)");
+		Check(views && std::abs(s0.g - kBg[1]) <= 3 && s0.a == 255 && std::abs(s1.r - kSkin[0]) <= 3 && m0.r <= 5 && m1.r >= 250,
+		      "key GPU: the window's views - the input as it comes in, the matte (white stays)");
+	}
 	{ /* the shader against the CPU reference along the edge */
 		const myobs::KeyParams p = myobs::MakeKeyParams(GreenKey());
 		const std::vector<uint8_t> in = MakePixels(0, kW, kH);

@@ -134,6 +134,8 @@ void SetInputKeyBypass(obs_source_t *input, bool bypass);
 // into the key, the matte (masks included, white = stays), or the result (the input as everywhere).
 enum class KeyView { Source = 0, Matte = 1, Result = 2 };
 void DrawKeyView(obs_source_t *input, KeyView view, uint32_t w, uint32_t h);
+// tests: the matte texture of the last render (before the masks), read back (graphics context entered inside)
+bool ReadKeyMatte(obs_source_t *input, std::vector<float> &out, uint32_t &w, uint32_t &h);
 
 // What the keys cost («Аналитика»): per keyed input, GPU time of one key render (measured while
 // SetKeyTiming(true), -1 = not measured / not possible), CPU time of its render calls per frame.

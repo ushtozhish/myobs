@@ -1373,6 +1373,44 @@ void DrawKeyView(obs_source_t *input, KeyView view, uint32_t w, uint32_t h)
 	obs_source_release(filter);
 }
 
+bool ReadKeyMatte(obs_source_t *input, std::vector<float> &out, uint32_t &w, uint32_t &h)
+{
+	out.clear();
+	w = h = 0;
+	obs_source_t *filter = input ? FindFilter(input, kKeyFilterId) : nullptr;
+	auto *f = filter ? static_cast<KeyFilter *>(obs_obj_get_data(filter)) : nullptr;
+	bool ok = false;
+	obs_enter_graphics();
+	gs_texture_t *tex = f && f->ta ? gs_texrender_get_texture(f->ta) : nullptr;
+	if (tex) {
+		w = gs_texture_get_width(tex);
+		h = gs_texture_get_height(tex);
+		gs_stagesurf_t *stage = gs_stagesurface_create(w, h, GS_R16F);
+		if (stage) {
+			gs_stage_texture(stage, tex);
+			uint8_t *data = nullptr;
+			uint32_t linesize = 0;
+			if (gs_stagesurface_map(stage, &data, &linesize)) {
+				out.resize((size_t)w * h);
+				for (uint32_t y = 0; y < h; y++)
+					for (uint32_t x = 0; x < w; x++) {
+						uint16_t v;
+						std::memcpy(&v, data + (size_t)y * linesize + x * 2, 2);
+						const int e = (v >> 10) & 31, m = v & 1023;
+						float r = e == 0 ? m / 1024.0f * std::ldexp(1.0f, -14) : e == 31 ? 65504.0f : (1.0f + m / 1024.0f) * std::ldexp(1.0f, e - 15);
+						out[(size_t)y * w + x] = (v & 0x8000) ? -r : r;
+					}
+				gs_stagesurface_unmap(stage);
+				ok = true;
+			}
+			gs_stagesurface_destroy(stage);
+		}
+	}
+	obs_leave_graphics();
+	obs_source_release(filter);
+	return ok;
+}
+
 std::vector<KeyCost> KeyCosts()
 {
 	std::vector<KeyCost> out;
