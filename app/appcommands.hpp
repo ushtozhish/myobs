@@ -500,7 +500,7 @@ inline void RegisterCommands(const Context &c)
 		OBSSourceAutoRelease src = obs_source_get_ref(sw->InputSource(i));
 		if (!src)
 			return false;
-		const float target = (std::isinf(db) && db < 0) || db <= -89.99 ? 0.0f : (float)std::pow(10.0, std::min(db, 20.0) / 20.0);
+		const float target = (std::isinf(db) && db < 0) || db <= -89.99 ? 0.0f : (float)std::pow(10.0, std::min(db, myobs::kFaderMaxDb) / 20.0);
 		/* the fader itself moves (engine, a step per audio tick), as with triggers */
 		sw->Audio().RampVolume(src, target, (uint32_t)(std::clamp(myobs::ArgNumber(a, 2, 0.0), 0.0, 600.0) * 1000.0));
 		return true;
@@ -530,7 +530,7 @@ inline void RegisterCommands(const Context &c)
 		const double db = myobs::ArgNumber(a, 1, std::nan(""));
 		if (b < 0 || std::isnan(db))
 			return false;
-		const float target = std::isinf(db) && db < 0 ? 0.0f : (float)std::pow(10.0, std::min(db, 20.0) / 20.0);
+		const float target = std::isinf(db) && db < 0 ? 0.0f : (float)std::pow(10.0, std::min(db, myobs::kFaderMaxDb) / 20.0);
 		Ramps::Get().Start("bus:" + std::to_string(b), target, myobs::ArgNumber(a, 2, 0.0),
 				   [sw, b]() { return sw->Audio().BusLevel(b); },
 				   [sw, b](float v) { sw->Audio().SetBusLevel(b, v); });

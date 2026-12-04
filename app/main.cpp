@@ -437,6 +437,15 @@ public:
 			QApplication::processEvents();
 			d.grab().save(dir + "/6b_settings_control.png");
 			if (auto *form = d.findChild<QWidget *>("oscSendForm")) { /* the devices and «Try: send an OSC command now» */
+				/* devices in the table as the operator adds them: «+ Resolume», «+ QLab» (an empty table showed nothing) */
+				if (auto *table = d.findChild<QTableWidget *>("oscTargets"); table && table->rowCount() < 2)
+					for (QPushButton *b : d.findChildren<QPushButton *>())
+						if (b->text() == "+ Resolume Arena" || b->text() == "+ QLab")
+							b->click();
+				QApplication::processEvents();
+				if (auto *table = d.findChild<QTableWidget *>("oscTargets"))
+					blog(table->rowCount() >= 2 ? LOG_INFO : LOG_WARNING, "demo check %s: Settings → OSC: devices in the table (%d)",
+					     table->rowCount() >= 2 ? "OK" : "FAIL", table->rowCount());
 				for (QScrollArea *area : d.findChildren<QScrollArea *>())
 					if (area->isVisible() && area->widget() && area->widget()->isAncestorOf(form))
 						area->ensureWidgetVisible(form, 0, 40);
@@ -2218,6 +2227,14 @@ public:
 		check(moved == want, QString("mixer window: moved and resized to %1,%2 %3x%4 (is %5,%6 %7x%8)")
 					     .arg(want.x()).arg(want.y()).arg(want.width()).arg(want.height())
 					     .arg(moved.x()).arg(moved.y()).arg(moved.width()).arg(moved.height()));
+		{ /* a low screen: the buses scroll, nothing goes below the window's edge */
+			const QStringList out = demoui::CutTexts(mixer_);
+			for (const QString &c : out)
+				blog(LOG_WARNING, "demo %s_mixer_window: %s", tag.toUtf8().constData(), c.toUtf8().constData());
+			check(out.isEmpty() && mixer_->height() >= mixer_->minimumSizeHint().height(),
+			      QString("mixer window %1x%2 (least %3): every control inside the window, no text cut")
+				      .arg(mixer_->width()).arg(mixer_->height()).arg(mixer_->minimumSizeHint().height()));
+		}
 		const QImage real = demoui::RealShot(mixer_);
 		(real.isNull() ? mixer_->grab().toImage() : real).save(dir + "/" + tag + "_mixer_window.png");
 		blog(LOG_INFO, "demo screenshot %s_mixer_window.png", tag.toUtf8().constData());

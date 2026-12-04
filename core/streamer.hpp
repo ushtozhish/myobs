@@ -96,6 +96,8 @@ private:
 	struct Platform;
 	void Supervise();
 	void Connect(Platform &p);        // under mutex_
+	bool CreateOutput(Platform &p);   // under mutex_
+	void RenewOutput(Platform &p);    // under mutex_: SRT / RIST after a stop of its own
 	static void Release(Platform &p); // stops and frees the output (outside mutex_)
 	static void OnStart(void *data, calldata_t *cd);
 	static void OnStop(void *data, calldata_t *cd);

@@ -729,12 +729,13 @@ public:
 			auto *bl = new QVBoxLayout(busArea_);
 			bl->setContentsMargins(0, 0, 0, 0);
 			auto *busScroll = new QScrollArea(busArea_);
+			busScroll_ = busScroll;
 			busScroll->setFrameShape(QFrame::NoFrame);
 			busScroll->setWidgetResizable(true);
 			busScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 			busScroll->setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }");
 			auto *busHost = new QWidget(busScroll);
-			busHost_ = busHost; /* its height = the bus area's (resizeEvent): only sideways it scrolls */
+			busHost_ = busHost; /* its height = the bus area's (resizeEvent): sideways it scrolls; up / down only in a low window */
 			busRow_ = new QHBoxLayout(busHost);
 			busRow_->setContentsMargins(4, 4, 4, 4);
 			busRow_->setSpacing(6);
@@ -864,6 +865,15 @@ public:
 			hpFader_->SetDb(sound::DbFromLin(sw_->Audio().HeadphonesLevel()));
 	}
 
+	/* the least the panel needs: everything at its minimum, the buses' area at kBusAreaMin (they scroll then) */
+	QSize minimumSizeHint() const override
+	{
+		QSize s = QFrame::minimumSizeHint();
+		if (busArea_)
+			s.setHeight(s.height() - busArea_->minimumHeight() + kBusAreaMin);
+		return s;
+	}
+
 protected:
 	void resizeEvent(QResizeEvent *e) override
 	{
@@ -871,10 +881,22 @@ protected:
 		/* buses take about a third of a tall panel, never less than a usable fader */
 		/* (a strip needs ~300 px: title, meter, fader, «Звук», S / M, destination - less squeezed its buttons) */
 		const int need = buses_.empty() ? 300 : std::max(300, buses_.front()->minimumSizeHint().height() + 12 + style()->pixelMetric(QStyle::PM_ScrollBarExtent));
-		const int busH = std::clamp(height() * 34 / 100, std::min(need, std::max(250, height() * 45 / 100)), std::max(340, need));
+		int busH = std::clamp(height() * 34 / 100, std::min(need, std::max(250, height() * 45 / 100)), std::max(340, need));
+		/* a low window (a low screen at 150 %, the mixer as its own window): the rest of the panel keeps its
+		 * minimum and the buses give way - they scroll up / down - so nothing goes below the window's edge */
+		const int rest = QFrame::minimumSizeHint().height() - busArea_->minimumHeight();
+		busH = std::max(kBusAreaMin, std::min(busH, height() - rest));
+		const int ext = style()->pixelMetric(QStyle::PM_ScrollBarExtent);
 		busArea_->setFixedHeight(busH);
 		if (busHost_)
-			busHost_->setFixedHeight(busH - style()->pixelMetric(QStyle::PM_ScrollBarExtent) - 2);
+			busHost_->setFixedHeight(std::max(busH, need) - ext - 2);
+		if (busScroll_)
+			busScroll_->setVerticalScrollBarPolicy(need > busH ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+		if (isWindow()) { /* its own window: never smaller than that minimum (Qt keeps the size we set: the panel's minimum width) */
+			const int least = minimumSizeHint().height();
+			if (minimumHeight() != least)
+				setMinimumHeight(least);
+		}
 		/* after the layout has given the channel area its new size */
 		QTimer::singleShot(0, this, [this]() { Layout(false); });
 	}
@@ -1115,6 +1137,8 @@ private:
 	QPushButton *onTop_ = nullptr;
 	QFrame *busArea_ = nullptr;
 	QWidget *busHost_ = nullptr;
+	QScrollArea *busScroll_ = nullptr;
+	static constexpr int kBusAreaMin = 150; /* a low window: the buses' area at least this, its strips scroll */
 	QHBoxLayout *busRow_ = nullptr;
 	QScrollArea *scroll_ = nullptr;
 	QWidget *host_ = nullptr;

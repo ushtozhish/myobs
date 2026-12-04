@@ -192,20 +192,11 @@ bool Streamer::Start(const StreamTarget &t)
 		return false;
 	}
 	const char *type = ts ? "ffmpeg_mpegts_muxer" : "rtmp_output";
-	p->output = obs_output_create(type, ("MyOBS stream " + t.name).c_str(), nullptr, nullptr);
-	if (!p->output) {
+	if (!CreateOutput(*p)) {
 		error_ = Fill(kMsgOutputUnavailable, type);
 		Release(*p);
 		return false;
 	}
-	obs_output_set_service(p->output, p->service);
-	obs_output_set_video_encoder(p->output, p->video);
-	obs_output_set_audio_encoder(p->output, p->audio, 0);
-	/* the engine's own reconnect is off: this platform reconnects by the supervisor below, with no limit */
-	obs_output_set_reconnect_settings(p->output, 0, 0);
-	signal_handler_t *sh = obs_output_get_signal_handler(p->output);
-	signal_handler_connect(sh, "start", OnStart, p.get());
-	signal_handler_connect(sh, "stop", OnStop, p.get());
 
 	/* the address without its parameters in the log (SRT passphrase) */
 	const std::string shown = t.server.substr(0, t.server.find('?'));
@@ -217,8 +208,50 @@ bool Streamer::Start(const StreamTarget &t)
 	return true;
 }
 
+/* the platform's output object (signals connected, the engine's own reconnect off: the supervisor reconnects) */
+bool Streamer::CreateOutput(Platform &p)
+{
+	const char *type = IsMpegTs(p.target.server) ? "ffmpeg_mpegts_muxer" : "rtmp_output";
+	p.output = obs_output_create(type, ("MyOBS stream " + p.target.name).c_str(), nullptr, nullptr);
+	if (!p.output)
+		return false;
+	obs_output_set_service(p.output, p.service);
+	obs_output_set_video_encoder(p.output, p.video);
+	obs_output_set_audio_encoder(p.output, p.audio, 0);
+	obs_output_set_reconnect_settings(p.output, 0, 0);
+	signal_handler_t *sh = obs_output_get_signal_handler(p.output);
+	signal_handler_connect(sh, "start", OnStart, &p);
+	signal_handler_connect(sh, "stop", OnStop, &p);
+	return true;
+}
+
+/* an SRT / RIST output that stopped by itself (the receiver went away) gets a NEW output object before it
+ * connects again. OBS's MPEG-TS muxer output (obs-ffmpeg-mpegts.c) does not clean up after a write error: its
+ * old FFmpeg context and queued packets stay, and a start on the same object wrote old packets into the new
+ * context while it was set up (integer division by zero in avformat, myobs-tests SrtLoopback on CI). A new
+ * object = the plugin's own full stop (destroy) + a clean state. */
+void Streamer::RenewOutput(Platform &p)
+{
+	if (!p.output || !IsMpegTs(p.target.server))
+		return;
+	signal_handler_t *sh = obs_output_get_signal_handler(p.output);
+	signal_handler_disconnect(sh, "start", OnStart, &p);
+	signal_handler_disconnect(sh, "stop", OnStop, &p);
+	if (obs_output_active(p.output))
+		obs_output_force_stop(p.output);
+	obs_output_release(p.output); /* destroy: stop without draining, threads joined, FFmpeg freed */
+	p.output = nullptr;
+	if (!CreateOutput(p))
+		blog(LOG_WARNING, "[MyOBS] stream «%s»: a new output object could not be made", p.target.name.c_str());
+}
+
 void Streamer::Connect(Platform &p)
 {
+	if (!p.output) {
+		p.state = (int)StreamState::Waiting;
+		p.retryAtMs = NowMs() + (int64_t)retryMaxMs_;
+		return;
+	}
 	p.stopped = false;
 	p.started = false;
 	p.state = (int)StreamState::Connecting;
@@ -288,7 +321,8 @@ void Streamer::Supervise()
 				p.error.clear();
 			}
 			if (p.stopped.exchange(false)) {
-				p.error = StopText(p.stopCode, obs_output_get_last_error(p.output));
+				p.error = StopText(p.stopCode, p.output ? obs_output_get_last_error(p.output) : nullptr);
+				RenewOutput(p);
 				p.reconnects++;
 				const double delay = std::min<double>(
 					retryMaxMs_, retryFirstMs_ * std::pow(retryFactor_, std::max(0, p.reconnects - 1)));
@@ -297,8 +331,11 @@ void Streamer::Supervise()
 				blog(LOG_WARNING, "[MyOBS] stream «%s»: %s; attempt %d in %.1f s", p.target.name.c_str(),
 				     p.error.c_str(), p.reconnects, delay / 1000.0);
 			}
-			if (p.state == (int)StreamState::Waiting && now >= p.retryAtMs && !obs_output_active(p.output))
+			if (p.state == (int)StreamState::Waiting && now >= p.retryAtMs && !(p.output && obs_output_active(p.output))) {
+				if (!p.output)
+					CreateOutput(p);
 				Connect(p);
+			}
 		}
 	}
 }
@@ -398,7 +435,7 @@ std::vector<StreamStatus> Streamer::Status()
 		s.sharedVideo = p.sharedVideo;
 		if (s.state == StreamState::Waiting)
 			s.retryInSec = std::max<int64_t>(0, p.retryAtMs - now) / 1000.0;
-		if (s.state == StreamState::Live) {
+		if (s.state == StreamState::Live && p.output) {
 			s.bytes = obs_output_get_total_bytes(p.output);
 			s.dropped = obs_output_get_frames_dropped(p.output);
 			s.total = obs_output_get_total_frames(p.output);

@@ -3287,6 +3287,10 @@ Double click — full screen. On a separate monitor: «Screens» → «Multiview
         <translation>Жолақтың кез келген жерінен тартыңыз (секірусіз) · дөңгелек — ±1 дБ · қос шерту — 0 дБ · Ctrl — дәл</translation>
     </message>
     <message>
+        <source>Fader up to +10 dB, like on a mixing console · more headroom — the input&apos;s gain (up to +40 dB, ⚙ sound settings)</source>
+        <translation>Фейдер — +10 дБ дейін, пульттегідей · дыбыс қоры — кірістің күшейтуімен (+40 дБ дейін, ⚙ дыбыс баптаулары)</translation>
+    </message>
+    <message>
         <source>Bus </source>
         <translation>Шина </translation>
     </message>

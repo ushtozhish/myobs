@@ -226,7 +226,8 @@ public:
 	{
 		setFocusPolicy(Qt::WheelFocus);
 		setCursor(o == Qt::Vertical ? Qt::SizeVerCursor : Qt::SizeHorCursor);
-		setToolTip(TR("Mixer", "Drag anywhere on the strip (no jump) · wheel — ±1 dB · double click — 0 dB · Ctrl — fine"));
+		setToolTip(TR("Mixer", "Drag anywhere on the strip (no jump) · wheel — ±1 dB · double click — 0 dB · Ctrl — fine") + "\n" +
+			   TR("Mixer", "Fader up to +10 dB, like on a mixing console · more headroom — the input's gain (up to +40 dB, ⚙ sound settings)"));
 		if (o == Qt::Vertical) {
 			setMinimumSize(size == Size::Big ? 52 : 34, size == Size::Big ? 90 : 70);
 			setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);

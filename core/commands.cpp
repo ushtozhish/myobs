@@ -67,6 +67,8 @@ CommandParam C(const char *name, std::vector<std::string> choices, bool optional
 /* names of parameters (translatable) */
 const char *const kInput = QT_TRANSLATE_NOOP("Commands", "input");
 const char *const kBus = QT_TRANSLATE_NOOP("Commands", "bus");
+/* volume / bus move the fader: its top, +10 dB like a console (audiobus.hpp kFaderMaxDb); more level = gain (+40) */
+constexpr double kFaderTopDb = 10.0;
 const char *const kMs = QT_TRANSLATE_NOOP("Commands", "duration, ms");
 const char *const kSec = QT_TRANSLATE_NOOP("Commands", "over, s");
 const char *const kDb = QT_TRANSLATE_NOOP("Commands", "level, dB");
@@ -211,7 +213,7 @@ const std::vector<CommandDef> &CommandCatalog()
 		 {N(QT_TRANSLATE_NOOP("Commands", "screen"), T::Screen, false, 1, 8, 1),
 		  C(kBus, {"off", "M", "A", "B", "C", "D", "E", "F", "G"})}},
 		{"volume", QT_TRANSLATE_NOOP("Commands", "<input> <dB> [over s]"), QT_TRANSLATE_NOOP("Commands", "Input volume in dB (fader), smoothly over N seconds"), QT_TRANSLATE_NOOP("Commands", "volume \"Microphone\" -6 2"),
-		 "sound", QT_TRANSLATE_NOOP("Commands", "Input volume (fader)"), {P(kInput, T::Input), N(kDb, T::Db, false, -96, 20, 0), N(kSec, T::Seconds, true, 0, 600, 0)}},
+		 "sound", QT_TRANSLATE_NOOP("Commands", "Input volume (fader)"), {P(kInput, T::Input), N(kDb, T::Db, false, -96, kFaderTopDb, 0), N(kSec, T::Seconds, true, 0, 600, 0)}},
 		{"audio", QT_TRANSLATE_NOOP("Commands", "<input> [on|off|toggle]"), QT_TRANSLATE_NOOP("Commands", "Input sound on / off (the «Audio» button; no word — toggle)"), "audio 2 off",
 		 "sound", QT_TRANSLATE_NOOP("Commands", "Audio on / off"), {P(kInput, T::Input), P(kState, T::OnOff, true)}},
 		{"automix", QT_TRANSLATE_NOOP("Commands", "<input> [on|off|toggle]"),
@@ -220,7 +222,7 @@ const std::vector<CommandDef> &CommandCatalog()
 		{"route", QT_TRANSLATE_NOOP("Commands", "<input> <M|A|B…> [on|off|toggle]"), QT_TRANSLATE_NOOP("Commands", "Send the input sound to a bus / take it off the bus (buttons M A B on the tile)"),
 		 "route 2 A on", "sound", QT_TRANSLATE_NOOP("Commands", "Input to bus"), {P(kInput, T::Input), P(kBus, T::Bus), P(kState, T::OnOff, true)}},
 		{"bus", QT_TRANSLATE_NOOP("Commands", "<M|A|B…|number 0–7> <dB> [over s]"), QT_TRANSLATE_NOOP("Commands", "Bus volume (M or 0 — Master stream), smoothly over N seconds"),
-		 "bus A -10", "sound", QT_TRANSLATE_NOOP("Commands", "Bus volume"), {P(kBus, T::Bus), N(kDb, T::Db, false, -96, 20, 0), N(kSec, T::Seconds, true, 0, 600, 0)}},
+		 "bus A -10", "sound", QT_TRANSLATE_NOOP("Commands", "Bus volume"), {P(kBus, T::Bus), N(kDb, T::Db, false, -96, kFaderTopDb, 0), N(kSec, T::Seconds, true, 0, 600, 0)}},
 		{"bus/mute", QT_TRANSLATE_NOOP("Commands", "<M|A|B…|number 0–7> [1|0]"), QT_TRANSLATE_NOOP("Commands", "Mute / unmute a bus (no number — toggle)"), "bus/mute B 1",
 		 "sound", QT_TRANSLATE_NOOP("Commands", "Bus mute"), {P(kBus, T::Bus), P(kState, T::OnOff, true)}},
 		{"bus/device", QT_TRANSLATE_NOOP("Commands", "<M|A|B…> <device|stream|calls> [on|off|toggle]"),

@@ -831,7 +831,7 @@ void Switcher::RunAction(const TriggerAction &a, obs_source_t *self)
 		if (a.level == TriggerAction::Level::Restore)
 			bus_->RestoreVolume(target, ms, a.fromSilence);
 		else
-			bus_->RampVolume(target, a.level == TriggerAction::Level::Off ? 0.0f : (float)std::pow(10.0, std::min(a.db, 20.0) / 20.0),
+			bus_->RampVolume(target, a.level == TriggerAction::Level::Off ? 0.0f : (float)std::pow(10.0, std::min(a.db, kFaderMaxDb) / 20.0),
 					 ms, a.fromSilence, true);
 		break;
 	}

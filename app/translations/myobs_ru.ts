@@ -3287,6 +3287,10 @@ Double click — full screen. On a separate monitor: «Screens» → «Multiview
         <translation>Тяните в любом месте полосы (без скачка) · колесо — ±1 дБ · двойной клик — 0 дБ · Ctrl — точно</translation>
     </message>
     <message>
+        <source>Fader up to +10 dB, like on a mixing console · more headroom — the input&apos;s gain (up to +40 dB, ⚙ sound settings)</source>
+        <translation>Фейдер — до +10 дБ, как на пульте · запас громкости — усилением входа (до +40 дБ, ⚙ настройки звука)</translation>
+    </message>
+    <message>
         <source>Bus </source>
         <translation>Шина </translation>
     </message>

@@ -2291,23 +2291,41 @@ public:
 				src = t;
 		if (!src || tiles_.empty())
 			return -1;
-		if (QScrollBar *bar = scroll_->verticalScrollBar()) { /* the first row in sight, as the operator sees it */
-			bar->setValue(0);
-			QApplication::processEvents();
-		}
 		InputTile *dst = beforeTile >= 0 && beforeTile < (int)tiles_.size() ? tiles_[beforeTile] : tiles_.back();
 		QLabel *nameBar = src->findChild<QLabel *>("tileName");
-		const QPoint press = nameBar ? nameBar->mapToGlobal(nameBar->rect().center()) : src->mapToGlobal(QPoint(src->width() / 2, src->height() - 8));
-		const QPoint drop = beforeTile >= 0 && beforeTile < (int)tiles_.size() ? dst->mapToGlobal(QPoint(12, dst->height() / 2))
-										      : dst->mapToGlobal(QPoint(dst->width() - 12, dst->height() / 2));
+		/* where on the tile the mouse holds it (the name bar), in the tile's coordinates */
+		const int holdY = nameBar ? nameBar->mapTo(src, nameBar->rect().center()).y() : src->height() - 8;
+		const int holdX = nameBar ? nameBar->mapTo(src, nameBar->rect().center()).x() : src->width() / 2;
+		/* the held point in the middle of the tiles area: a tile can be taller than the area (a low screen at
+		 * 150 %), and a point in the top / bottom 28 px scrolls the tiles while dragging (the drop place moved
+		 * away: no move or a wrong place) */
+		auto centre = [this, src, holdY]() {
+			if (QScrollBar *bar = scroll_->verticalScrollBar()) {
+				const int y = src->mapTo(host_, QPoint(0, holdY)).y();
+				bar->setValue(std::clamp(y - scroll_->viewport()->height() / 2, bar->minimum(), bar->maximum()));
+				QApplication::processEvents();
+			}
+		};
+		centre();
 		auto send = [src](QEvent::Type type, const QPoint &g, Qt::MouseButton b, Qt::MouseButtons held) {
 			QMouseEvent e(type, QPointF(src->mapFromGlobal(g)), QPointF(g), b, held, Qt::NoModifier);
 			QApplication::sendEvent(src, &e);
 		};
 		const std::string name = inputs_[fromInput].name.toStdString();
-		send(QEvent::MouseButtonPress, press, Qt::LeftButton, Qt::LeftButton);
+		send(QEvent::MouseButtonPress, src->mapToGlobal(QPoint(holdX, holdY)), Qt::LeftButton, Qt::LeftButton);
+		QApplication::processEvents(); /* the press put the input in Preview: whatever that refreshes, before the moves */
+		centre();
+		/* points from the widgets' places now (never from places before an event that may scroll) */
+		const QPoint press = src->mapToGlobal(QPoint(holdX, holdY));
+		auto dropAt = [dst, src, holdY, beforeTile, this]() {
+			const int y = dst->mapFromGlobal(src->mapToGlobal(QPoint(0, holdY))).y();
+			const bool before = beforeTile >= 0 && beforeTile < (int)tiles_.size();
+			return dst->mapToGlobal(QPoint(before ? 12 : dst->width() - 12, std::clamp(y, 8, dst->height() - 8)));
+		};
 		for (int k = 1; k <= 8; k++)
-			send(QEvent::MouseMove, press + (drop - press) * k / 8, Qt::NoButton, Qt::LeftButton);
+			send(QEvent::MouseMove, press + (dropAt() - press) * k / 8, Qt::NoButton, Qt::LeftButton);
+		const QPoint drop = dropAt();
+		send(QEvent::MouseMove, drop, Qt::NoButton, Qt::LeftButton);
 		if (markerShown)
 			*markerShown = DropMarkerShown() && dragGhost_ && dragGhost_->isVisible();
 		if (during)

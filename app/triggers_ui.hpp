@@ -548,7 +548,7 @@ private:
 			level->addItem(TR("Triggers", "level, dB"), (int)A::Level::Db);
 			level->setCurrentIndex(level->findData((int)a->level));
 			auto *db = new QDoubleSpinBox(host_);
-			db->setRange(-60.0, 12.0);
+			db->setRange(-60.0, myobs::kFaderMaxDb); /* the fader's top (+10 dB) */
 			db->setSuffix(TR("Triggers", " dB"));
 			db->setValue(a->db);
 			db->setEnabled(a->level == A::Level::Db);
