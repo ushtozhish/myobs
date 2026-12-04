@@ -3,6 +3,7 @@
 #include "colorsource.hpp"
 #include "clipcontrol.hpp"
 #include "colorgrade.hpp"
+#include "keyer.hpp"
 #include "titles.hpp"
 
 #include <util/platform.h>
@@ -18,6 +19,7 @@ Switcher::Switcher()
 	RegisterBlankSource(); /* «Пустой»: a canvas of its own for layers (blank.hpp) */
 	RegisterColorSource(); /* «Цвет»: a solid colour or a gradient (colorsource.hpp) */
 	RegisterGradeFilter();
+	RegisterKeyFilter();
 	mix_ = std::make_unique<ProgramMix>();
 	bus_ = std::make_unique<AudioBus>();
 	stingerSound_ = std::make_unique<StingerSound>();

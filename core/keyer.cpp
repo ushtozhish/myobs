@@ -1,0 +1,1412 @@
+#include "keyer.hpp"
+
+#include "colorgrade.hpp"
+
+#include <graphics/graphics.h>
+#include <graphics/vec2.h>
+#include <graphics/vec3.h>
+#include <graphics/vec4.h>
+#include <util/platform.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstring>
+#include <mutex>
+
+#ifndef QT_TRANSLATE_NOOP
+#define QT_TRANSLATE_NOOP(ctx, text) text
+#endif
+
+namespace myobs {
+
+/* ---- maths (the CPU reference of the shader) ---- */
+
+namespace {
+constexpr float kKr = 0.2126f, kKg = 0.7152f, kKb = 0.0722f;
+
+inline float Sat(float v)
+{
+	return std::clamp(v, 0.0f, 1.0f);
+}
+
+inline float Finite(float v, float fallback)
+{
+	return std::isfinite(v) ? v : fallback;
+}
+
+void RgbOf(float y, float cb, float cr, float out[3])
+{
+	const float r = y + 1.5748f * cr;
+	const float b = y + 1.8556f * cb;
+	out[0] = r;
+	out[1] = (y - kKr * r - kKb * b) / kKg;
+	out[2] = b;
+}
+} // namespace
+
+void KeyYCbCr(const float rgb[3], float &y, float &cb, float &cr)
+{
+	y = kKr * rgb[0] + kKg * rgb[1] + kKb * rgb[2];
+	cb = (rgb[2] - y) / 1.8556f;
+	cr = (rgb[0] - y) / 1.5748f;
+}
+
+KeyParams MakeKeyParams(const Key &k)
+{
+	KeyParams p = {};
+	p.mode = k.mode == KeyMode::Luma ? 1 : 0;
+	for (int c = 0; c < 3; c++)
+		p.scr[c] = Sat(Finite(k.screen[c], 0.0f));
+	float y, cb, cr;
+	KeyYCbCr(p.scr, y, cb, cr);
+	const float len = std::sqrt(cb * cb + cr * cr);
+	if (len > 1e-4f) {
+		p.u[0] = cb / len;
+		p.u[1] = cr / len;
+		p.scrLen = len;
+	} else { /* a grey "screen": no chroma to key on - everything stays */
+		p.u[0] = p.u[1] = 0.0f;
+		p.scrLen = 1.0f;
+	}
+	p.gain = std::clamp(Finite(k.gain, 1.0f), 0.0f, 4.0f);
+	p.balance = std::clamp(Finite(k.balance, 0.7f), 0.0f, 2.0f);
+	const float range = Sat(Finite(k.range, 0.12f));
+	const float soft = std::max(Sat(Finite(k.softness, 0.7f)), 0.001f);
+	p.hi = 1.0f - range;
+	p.lo = p.hi - soft;
+	p.clipBlack = Sat(Finite(k.clipBlack, 0.0f));
+	p.clipWhite = Sat(Finite(k.clipWhite, 1.0f));
+	if (p.clipWhite < p.clipBlack + 0.001f)
+		p.clipWhite = std::min(p.clipBlack + 0.001f, 1.001f);
+	p.spill = Sat(Finite(k.spill, 1.0f));
+	float tone[3];
+	for (int c = 0; c < 3; c++)
+		tone[c] = Sat(Finite(k.spillTone[c], 0.5f));
+	float ty, tcb, tcr;
+	KeyYCbCr(tone, ty, tcb, tcr);
+	p.tone[0] = tcb / p.scrLen;
+	p.tone[1] = tcr / p.scrLen;
+	p.lumaSoft = std::max(Sat(Finite(k.lumaSoftness, 0.1f)), 0.001f);
+	p.lumaLo = Sat(Finite(k.lumaThreshold, 0.5f)) - p.lumaSoft * 0.5f;
+	p.lumaInvert = k.lumaInvert;
+	return p;
+}
+
+float KeyMatte(const KeyParams &p, const float rgb[3])
+{
+	float y, cb, cr, a;
+	KeyYCbCr(rgb, y, cb, cr);
+	if (p.mode == 1) {
+		a = Sat((y - p.lumaLo) / p.lumaSoft);
+		if (p.lumaInvert)
+			a = 1.0f - a;
+	} else {
+		const float along = cb * p.u[0] + cr * p.u[1];
+		const float px = cb - along * p.u[0], py = cr - along * p.u[1];
+		const float k = p.gain * (along - p.balance * std::sqrt(px * px + py * py)) / p.scrLen;
+		a = 1.0f - Sat((k - p.lo) / (p.hi - p.lo));
+	}
+	return Sat((a - p.clipBlack) / (p.clipWhite - p.clipBlack));
+}
+
+void KeyPixel(const KeyParams &p, float a, const float rgb[3], float out[3])
+{
+	if (p.mode == 1) {
+		for (int c = 0; c < 3; c++)
+			out[c] = rgb[c];
+		return;
+	}
+	float C[3];
+	for (int c = 0; c < 3; c++)
+		C[c] = std::max(rgb[c] - (1.0f - a) * p.scr[c], 0.0f);
+	float y, cb, cr;
+	KeyYCbCr(C, y, cb, cr);
+	const float along = cb * p.u[0] + cr * p.u[1];
+	const float px = cb - along * p.u[0], py = cr - along * p.u[1];
+	const float s = p.spill * std::max(0.0f, along - 0.5f * p.balance * std::sqrt(px * px + py * py));
+	cb += s * (p.tone[0] - p.u[0]);
+	cr += s * (p.tone[1] - p.u[1]);
+	RgbOf(y, cb, cr, C);
+	const float top = std::max(1.0f, std::max(rgb[0], std::max(rgb[1], rgb[2])));
+	for (int c = 0; c < 3; c++)
+		out[c] = std::min(std::max(C[c], 0.0f) / std::max(a, 0.001f), top);
+}
+
+/* ---- masks ---- */
+
+void KeySegmentPoint(const KeyPoint &a, const KeyPoint &b, float t, float &x, float &y)
+{
+	if (!a.curve && !b.curve) {
+		x = a.x + (b.x - a.x) * t;
+		y = a.y + (b.y - a.y) * t;
+		return;
+	}
+	const float p0x = a.x, p0y = a.y;
+	const float p1x = a.x + (a.curve ? a.outX : 0.0f), p1y = a.y + (a.curve ? a.outY : 0.0f);
+	const float p2x = b.x + (b.curve ? b.inX : 0.0f), p2y = b.y + (b.curve ? b.inY : 0.0f);
+	const float p3x = b.x, p3y = b.y;
+	const float u = 1.0f - t;
+	const float w0 = u * u * u, w1 = 3.0f * u * u * t, w2 = 3.0f * u * t * t, w3 = t * t * t;
+	x = w0 * p0x + w1 * p1x + w2 * p2x + w3 * p3x;
+	y = w0 * p0y + w1 * p1y + w2 * p2y + w3 * p3y;
+}
+
+std::vector<std::pair<float, float>> KeyMaskOutline(const KeyMask &m, int w, int h, float tolerancePx)
+{
+	std::vector<std::pair<float, float>> out;
+	const size_t n = m.points.size();
+	if (n < 3 || w <= 0 || h <= 0)
+		return out;
+	tolerancePx = std::max(tolerancePx, 0.01f);
+	for (size_t i = 0; i < n; i++) {
+		const KeyPoint &a = m.points[i], &b = m.points[(i + 1) % n];
+		out.push_back({a.x * w, a.y * h});
+		if (!a.curve && !b.curve)
+			continue;
+		/* the control polygon's length (pixels) decides the steps: error ~ L / steps², under the tolerance */
+		const float c1x = (a.x + (a.curve ? a.outX : 0)) * w, c1y = (a.y + (a.curve ? a.outY : 0)) * h;
+		const float c2x = (b.x + (b.curve ? b.inX : 0)) * w, c2y = (b.y + (b.curve ? b.inY : 0)) * h;
+		const float len = std::hypot(c1x - a.x * w, c1y - a.y * h) + std::hypot(c2x - c1x, c2y - c1y) + std::hypot(b.x * w - c2x, b.y * h - c2y);
+		const int steps = std::clamp((int)std::ceil(std::sqrt(len / tolerancePx)), 2, 1024);
+		for (int s = 1; s < steps; s++) {
+			float x, y;
+			KeySegmentPoint(a, b, (float)s / steps, x, y);
+			out.push_back({x * w, y * h});
+		}
+	}
+	return out;
+}
+
+namespace {
+
+/* box blur of one line (clamped ends), radius r, in place through a scratch line */
+void BoxLine(float *data, int n, int stride, int r, std::vector<float> &tmp)
+{
+	tmp.resize((size_t)n);
+	for (int i = 0; i < n; i++)
+		tmp[(size_t)i] = data[(size_t)i * stride];
+	auto at = [&](int i) { return tmp[(size_t)std::clamp(i, 0, n - 1)]; };
+	double sum = 0.0;
+	for (int j = -r; j <= r; j++)
+		sum += at(j);
+	const double norm = 1.0 / (2 * r + 1);
+	for (int i = 0; i < n; i++) {
+		data[(size_t)i * stride] = (float)(sum * norm);
+		sum += at(i + r + 1) - at(i - r);
+	}
+}
+
+/* feather: three box passes per axis ≈ a Gaussian; `width` = the 10-90 % width of the edge in pixels */
+void Feather(std::vector<float> &px, int w, int h, float width)
+{
+	if (width < 0.75f)
+		return;
+	const float sigma = width / 2.5631f;
+	const int r = std::max(1, (int)std::lround((std::sqrt(4.0f * sigma * sigma + 1.0f) - 1.0f) * 0.5f));
+	std::vector<float> tmp;
+	for (int pass = 0; pass < 3; pass++) {
+		for (int y = 0; y < h; y++)
+			BoxLine(&px[(size_t)y * w], w, 1, r, tmp);
+		for (int x = 0; x < w; x++)
+			BoxLine(&px[(size_t)x], h, w, r, tmp);
+	}
+}
+
+} // namespace
+
+void RasterKeyMask(const KeyMask &m, int w, int h, std::vector<float> &out)
+{
+	out.assign((size_t)std::max(0, w) * std::max(0, h), 0.0f);
+	const auto poly = KeyMaskOutline(m, w, h);
+	if (poly.size() >= 3) {
+		/* even-odd scan conversion: 8 sub-scanlines per row, exact horizontal coverage of each span */
+		constexpr int kSub = 8;
+		const size_t n = poly.size();
+		std::vector<float> xs;
+		std::vector<float> acc((size_t)w + 2), diff((size_t)w + 2);
+		for (int y = 0; y < h; y++) {
+			std::fill(acc.begin(), acc.end(), 0.0f);
+			std::fill(diff.begin(), diff.end(), 0.0f);
+			for (int s = 0; s < kSub; s++) {
+				const float sy = y + (s + 0.5f) / kSub;
+				xs.clear();
+				for (size_t i = 0; i < n; i++) {
+					const auto &a = poly[i], &b = poly[(i + 1) % n];
+					if ((a.second <= sy) == (b.second <= sy))
+						continue;
+					xs.push_back(a.first + (sy - a.second) * (b.first - a.first) / (b.second - a.second));
+				}
+				std::sort(xs.begin(), xs.end());
+				for (size_t i = 0; i + 1 < xs.size(); i += 2) {
+					const float x0 = std::clamp(xs[i], 0.0f, (float)w), x1 = std::clamp(xs[i + 1], 0.0f, (float)w);
+					if (x1 <= x0)
+						continue;
+					const int i0 = (int)x0, i1 = (int)x1;
+					const float wgt = 1.0f / kSub;
+					if (i0 == i1) {
+						acc[(size_t)i0] += (x1 - x0) * wgt;
+						continue;
+					}
+					acc[(size_t)i0] += ((float)(i0 + 1) - x0) * wgt;
+					diff[(size_t)i0 + 1] += wgt; /* whole pixels i0+1 .. i1-1 */
+					diff[(size_t)i1] -= wgt;
+					if (i1 < w)
+						acc[(size_t)i1] += (x1 - (float)i1) * wgt;
+				}
+			}
+			float run = 0.0f;
+			float *row = &out[(size_t)y * w];
+			for (int x = 0; x < w; x++) {
+				run += diff[(size_t)x];
+				row[x] = std::min(1.0f, acc[(size_t)x] + run);
+			}
+		}
+		Feather(out, w, h, std::max(0.0f, Finite(m.feather, 0.0f)) * h / 1080.0f);
+	}
+	if (m.invert)
+		for (float &v : out)
+			v = 1.0f - v;
+}
+
+bool KeyHasMasks(const std::vector<KeyMask> &masks, MaskKind kind)
+{
+	for (const KeyMask &m : masks)
+		if (m.enabled && m.kind == kind && m.points.size() >= 3)
+			return true;
+	return false;
+}
+
+void RasterKeyMasks(const std::vector<KeyMask> &masks, int w, int h, std::vector<float> &garbage, std::vector<float> &holdout)
+{
+	garbage.clear();
+	holdout.clear();
+	std::vector<float> one;
+	for (const KeyMask &m : masks) {
+		if (!m.enabled || m.points.size() < 3)
+			continue;
+		std::vector<float> &acc = m.kind == MaskKind::Holdout ? holdout : garbage;
+		if (acc.empty())
+			acc.assign((size_t)w * h, 0.0f);
+		RasterKeyMask(m, w, h, one);
+		if (m.subtract)
+			for (size_t i = 0; i < acc.size(); i++)
+				acc[i] *= 1.0f - one[i];
+		else
+			for (size_t i = 0; i < acc.size(); i++)
+				acc[i] = std::max(acc[i], one[i]);
+	}
+}
+
+/* ---- presets ---- */
+
+Key KeyPreset(int which)
+{
+	Key k;
+	switch (which) {
+	case 1:
+		k.screen[0] = 0.15f;
+		k.screen[1] = 0.28f;
+		k.screen[2] = 0.75f;
+		break;
+	case 2:
+		k.mode = KeyMode::Luma;
+		k.lumaThreshold = 0.85f;
+		k.lumaSoftness = 0.15f;
+		k.lumaInvert = true;
+		break;
+	case 3:
+		k.mode = KeyMode::Luma;
+		k.lumaThreshold = 0.12f;
+		k.lumaSoftness = 0.12f;
+		k.lumaInvert = false;
+		break;
+	default:
+		break;
+	}
+	return k;
+}
+
+const char *KeyPresetName(int which)
+{
+	switch (which) {
+	case 1:
+		return QT_TRANSLATE_NOOP("Core", "Blue screen");
+	case 2:
+		return QT_TRANSLATE_NOOP("Core", "Luma: white background");
+	case 3:
+		return QT_TRANSLATE_NOOP("Core", "Luma: black background");
+	default:
+		return QT_TRANSLATE_NOOP("Core", "Green screen");
+	}
+}
+
+/* ---- settings ---- */
+
+obs_data_t *KeyToData(const Key &k)
+{
+	obs_data_t *d = obs_data_create();
+	obs_data_set_int(d, "mode", (int)k.mode);
+	obs_data_set_bool(d, "bypass", k.bypass);
+	const char *sc[3] = {"screen_r", "screen_g", "screen_b"}, *tc[3] = {"tone_r", "tone_g", "tone_b"};
+	for (int c = 0; c < 3; c++) {
+		obs_data_set_double(d, sc[c], k.screen[c]);
+		obs_data_set_double(d, tc[c], k.spillTone[c]);
+	}
+	obs_data_set_double(d, "range", k.range);
+	obs_data_set_double(d, "softness", k.softness);
+	obs_data_set_double(d, "gain", k.gain);
+	obs_data_set_double(d, "balance", k.balance);
+	obs_data_set_double(d, "spill", k.spill);
+	obs_data_set_double(d, "luma_threshold", k.lumaThreshold);
+	obs_data_set_double(d, "luma_softness", k.lumaSoftness);
+	obs_data_set_bool(d, "luma_invert", k.lumaInvert);
+	obs_data_set_double(d, "clip_black", k.clipBlack);
+	obs_data_set_double(d, "clip_white", k.clipWhite);
+	obs_data_set_double(d, "choke", k.choke);
+	obs_data_set_double(d, "blur", k.blur);
+	obs_data_array_t *masks = obs_data_array_create();
+	for (const KeyMask &m : k.masks) {
+		obs_data_t *o = obs_data_create();
+		obs_data_set_string(o, "name", m.name.c_str());
+		obs_data_set_int(o, "kind", (int)m.kind);
+		obs_data_set_bool(o, "enabled", m.enabled);
+		obs_data_set_bool(o, "invert", m.invert);
+		obs_data_set_bool(o, "subtract", m.subtract);
+		obs_data_set_double(o, "feather", m.feather);
+		obs_data_array_t *pts = obs_data_array_create();
+		for (const KeyPoint &p : m.points) {
+			obs_data_t *q = obs_data_create();
+			obs_data_set_double(q, "x", p.x);
+			obs_data_set_double(q, "y", p.y);
+			obs_data_set_double(q, "ix", p.inX);
+			obs_data_set_double(q, "iy", p.inY);
+			obs_data_set_double(q, "ox", p.outX);
+			obs_data_set_double(q, "oy", p.outY);
+			obs_data_set_bool(q, "curve", p.curve);
+			obs_data_array_push_back(pts, q);
+			obs_data_release(q);
+		}
+		obs_data_set_array(o, "points", pts);
+		obs_data_array_release(pts);
+		obs_data_array_push_back(masks, o);
+		obs_data_release(o);
+	}
+	obs_data_set_array(d, "masks", masks);
+	obs_data_array_release(masks);
+	return d;
+}
+
+Key KeyFromData(obs_data_t *d)
+{
+	Key k;
+	if (!d)
+		return k;
+	auto num = [](obs_data_t *o, const char *n, float def) {
+		const float v = obs_data_has_user_value(o, n) ? (float)obs_data_get_double(o, n) : def;
+		return std::isfinite(v) ? v : def;
+	};
+	k.mode = obs_data_get_int(d, "mode") == 1 ? KeyMode::Luma : KeyMode::Chroma;
+	k.bypass = obs_data_get_bool(d, "bypass");
+	const char *sc[3] = {"screen_r", "screen_g", "screen_b"}, *tc[3] = {"tone_r", "tone_g", "tone_b"};
+	for (int c = 0; c < 3; c++) {
+		k.screen[c] = Sat(num(d, sc[c], k.screen[c]));
+		k.spillTone[c] = Sat(num(d, tc[c], k.spillTone[c]));
+	}
+	k.range = Sat(num(d, "range", k.range));
+	k.softness = Sat(num(d, "softness", k.softness));
+	k.gain = std::clamp(num(d, "gain", k.gain), 0.0f, 4.0f);
+	k.balance = std::clamp(num(d, "balance", k.balance), 0.0f, 2.0f);
+	k.spill = Sat(num(d, "spill", k.spill));
+	k.lumaThreshold = Sat(num(d, "luma_threshold", k.lumaThreshold));
+	k.lumaSoftness = Sat(num(d, "luma_softness", k.lumaSoftness));
+	k.lumaInvert = obs_data_get_bool(d, "luma_invert");
+	k.clipBlack = Sat(num(d, "clip_black", k.clipBlack));
+	k.clipWhite = Sat(num(d, "clip_white", k.clipWhite));
+	k.choke = std::clamp(num(d, "choke", k.choke), -100.0f, 100.0f);
+	k.blur = std::clamp(num(d, "blur", k.blur), 0.0f, 100.0f);
+	obs_data_array_t *masks = obs_data_get_array(d, "masks");
+	const size_t nm = masks ? obs_data_array_count(masks) : 0;
+	for (size_t i = 0; i < nm; i++) {
+		obs_data_t *o = obs_data_array_item(masks, i);
+		KeyMask m;
+		m.name = obs_data_get_string(o, "name");
+		m.kind = obs_data_get_int(o, "kind") == 1 ? MaskKind::Holdout : MaskKind::Garbage;
+		m.enabled = obs_data_has_user_value(o, "enabled") ? obs_data_get_bool(o, "enabled") : true;
+		m.invert = obs_data_get_bool(o, "invert");
+		m.subtract = obs_data_get_bool(o, "subtract");
+		m.feather = std::clamp(num(o, "feather", 0.0f), 0.0f, 500.0f);
+		obs_data_array_t *pts = obs_data_get_array(o, "points");
+		const size_t np = pts ? obs_data_array_count(pts) : 0;
+		for (size_t j = 0; j < np; j++) {
+			obs_data_t *q = obs_data_array_item(pts, j);
+			KeyPoint p;
+			p.x = std::clamp(num(q, "x", 0.0f), -4.0f, 5.0f);
+			p.y = std::clamp(num(q, "y", 0.0f), -4.0f, 5.0f);
+			p.inX = std::clamp(num(q, "ix", 0.0f), -8.0f, 8.0f);
+			p.inY = std::clamp(num(q, "iy", 0.0f), -8.0f, 8.0f);
+			p.outX = std::clamp(num(q, "ox", 0.0f), -8.0f, 8.0f);
+			p.outY = std::clamp(num(q, "oy", 0.0f), -8.0f, 8.0f);
+			p.curve = obs_data_get_bool(q, "curve");
+			m.points.push_back(p);
+			obs_data_release(q);
+		}
+		obs_data_array_release(pts);
+		k.masks.push_back(std::move(m));
+		obs_data_release(o);
+	}
+	obs_data_array_release(masks);
+	return k;
+}
+
+std::string KeyToJson(const Key &k)
+{
+	obs_data_t *d = KeyToData(k);
+	std::string s = obs_data_get_json(d);
+	obs_data_release(d);
+	return s;
+}
+
+Key KeyFromJson(const std::string &json)
+{
+	obs_data_t *d = obs_data_create_from_json(json.c_str());
+	Key k = KeyFromData(d);
+	obs_data_release(d);
+	return k;
+}
+
+/* ---- the filter ---- */
+
+namespace {
+
+const char *kKeyEffect = R"(
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform texture2d mtex;
+uniform texture2d mask_tex;
+uniform float use_mask;
+uniform float2 texel;
+uniform int radius;
+uniform float grow;
+uniform float sigma;
+uniform float mode;
+uniform float3 scr;
+uniform float2 dir_u;
+uniform float scr_len;
+uniform float gain;
+uniform float bal;
+uniform float klo;
+uniform float khi;
+uniform float clip_b;
+uniform float clip_w;
+uniform float spill;
+uniform float2 tone;
+uniform float luma_lo;
+uniform float luma_soft;
+uniform float luma_inv;
+
+sampler_state linSampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+sampler_state ptSampler {
+	Filter   = Point;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData vert_out;
+	vert_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv = v_in.uv;
+	return vert_out;
+}
+
+float enc1(float u)
+{
+	float a = abs(u);
+	float e = (a <= 0.0031308) ? (12.92 * a) : (1.055 * pow(a, 1.0 / 2.4) - 0.055);
+	return (u < 0.0) ? -e : e;
+}
+
+float dec1(float u)
+{
+	float a = abs(u);
+	float d = (a <= 0.04045) ? (a / 12.92) : pow((a + 0.055) / 1.055, 2.4);
+	return (u < 0.0) ? -d : d;
+}
+
+float3 enc3(float3 v)
+{
+	return float3(enc1(v.x), enc1(v.y), enc1(v.z));
+}
+
+float3 dec3(float3 v)
+{
+	return float3(dec1(v.x), dec1(v.y), dec1(v.z));
+}
+
+float3 unpremul(float4 c)
+{
+	return (c.a > 0.0) ? (c.rgb / c.a) : float3(0.0, 0.0, 0.0);
+}
+
+float3 ycc(float3 c)
+{
+	float y = dot(c, float3(0.2126, 0.7152, 0.0722));
+	return float3(y, (c.b - y) / 1.8556, (c.r - y) / 1.5748);
+}
+
+float3 rgb_of(float3 v)
+{
+	float r = v.x + 1.5748 * v.z;
+	float b = v.x + 1.8556 * v.y;
+	float g = (v.x - 0.2126 * r - 0.0722 * b) / 0.7152;
+	return float3(r, g, b);
+}
+
+float matte_of(float3 g)
+{
+	float3 v = ycc(g);
+	float a;
+	if (mode > 0.5) {
+		a = saturate((v.x - luma_lo) / luma_soft);
+		if (luma_inv > 0.5)
+			a = 1.0 - a;
+	} else {
+		float along = dot(v.yz, dir_u);
+		float2 pv = v.yz - along * dir_u;
+		float k = gain * (along - bal * length(pv)) / scr_len;
+		a = 1.0 - saturate((k - klo) / (khi - klo));
+	}
+	return saturate((a - clip_b) / (clip_w - clip_b));
+}
+
+float key_alpha(float2 uv)
+{
+	float a = mtex.Sample(linSampler, uv).r;
+	if (use_mask > 0.5) {
+		float4 mk = mask_tex.Sample(linSampler, uv);
+		a = max(a * (1.0 - mk.r), mk.g);
+	}
+	return a;
+}
+
+float4 PSMatte(VertData v_in) : TARGET
+{
+	float4 c = image.Sample(ptSampler, v_in.uv);
+	float m = matte_of(enc3(unpremul(c)));
+	return float4(m, m, m, 1.0);
+}
+
+float4 PSMorph(VertData v_in) : TARGET
+{
+	float m = mtex.SampleLevel(ptSampler, v_in.uv, 0).r;
+	for (int i = 1; i <= radius; i++) {
+		float a = mtex.SampleLevel(ptSampler, v_in.uv + texel * float(i), 0).r;
+		float b = mtex.SampleLevel(ptSampler, v_in.uv - texel * float(i), 0).r;
+		if (grow > 0.0)
+			m = max(m, max(a, b));
+		else
+			m = min(m, min(a, b));
+	}
+	return float4(m, m, m, 1.0);
+}
+
+float4 PSBlur(VertData v_in) : TARGET
+{
+	float sum = mtex.SampleLevel(ptSampler, v_in.uv, 0).r;
+	float wsum = 1.0;
+	for (int i = 1; i <= radius; i++) {
+		float fi = float(i);
+		float w = exp(-0.5 * fi * fi / (sigma * sigma));
+		sum += w * (mtex.SampleLevel(ptSampler, v_in.uv + texel * fi, 0).r + mtex.SampleLevel(ptSampler, v_in.uv - texel * fi, 0).r);
+		wsum += 2.0 * w;
+	}
+	float m = sum / wsum;
+	return float4(m, m, m, 1.0);
+}
+
+float4 PSFinal(VertData v_in) : TARGET
+{
+	float4 c = image.Sample(linSampler, v_in.uv);
+	float a = key_alpha(v_in.uv);
+	float3 g = enc3(unpremul(c));
+	float3 f = g;
+	if (mode < 0.5) {
+		float3 cc = max(g - (1.0 - a) * scr, float3(0.0, 0.0, 0.0));
+		float3 v = ycc(cc);
+		float along = dot(v.yz, dir_u);
+		float2 pv = v.yz - along * dir_u;
+		float s = spill * max(0.0, along - 0.5 * bal * length(pv));
+		v.yz = v.yz + s * (tone - dir_u);
+		cc = max(rgb_of(v), float3(0.0, 0.0, 0.0));
+		float top = max(1.0, max(g.r, max(g.g, g.b)));
+		f = min(cc / max(a, 0.001), float3(top, top, top));
+	}
+	float oa = a * c.a;
+	return float4(dec3(f) * oa, oa);
+}
+
+float4 PSCopy(VertData v_in) : TARGET
+{
+	return image.Sample(linSampler, v_in.uv);
+}
+
+float4 PSShowSource(VertData v_in) : TARGET
+{
+	float4 c = image.Sample(linSampler, v_in.uv);
+	return float4(enc3(unpremul(c)) * c.a, c.a);
+}
+
+float4 PSShowMatte(VertData v_in) : TARGET
+{
+	float a = key_alpha(v_in.uv);
+	return float4(a, a, a, 1.0);
+}
+
+technique Matte
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSMatte(v_in);
+	}
+}
+
+technique Morph
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSMorph(v_in);
+	}
+}
+
+technique Blur
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSBlur(v_in);
+	}
+}
+
+technique Final
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSFinal(v_in);
+	}
+}
+
+technique Copy
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSCopy(v_in);
+	}
+}
+
+technique ShowSource
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSShowSource(v_in);
+	}
+}
+
+technique ShowMatte
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSShowMatte(v_in);
+	}
+}
+)";
+
+/* GPU time of one key render, measured on request («Аналитика» open): a timer inside its own
+ * disjoint range, read three frames later (never waits for the GPU) */
+struct GpuSlot {
+	gs_timer_range_t *range = nullptr;
+	gs_timer_t *timer = nullptr;
+	uint64_t frame = 0;
+	bool busy = false;
+};
+constexpr int kGpuSlots = 4;
+std::atomic<bool> g_timing{false};
+bool g_rangeOpen = false; /* graphics thread: a range of ours is open (no nesting) */
+
+struct KeyFilter {
+	obs_source_t *self = nullptr;
+	/* settings side (Apply, any thread) <-> drawing side; held only to copy */
+	std::mutex m;
+	Key key;
+	KeyParams params = {};
+	std::vector<uint8_t> mask; /* RGBA: R garbage, G holdout */
+	int maskW = 0, maskH = 0;
+	uint64_t maskSerial = 0;
+	bool hasMasks = false;
+	std::atomic<uint32_t> srcW{0}, srcH{0};
+	std::atomic<uint64_t> captureUntil{0};
+	/* graphics thread only */
+	gs_effect_t *effect = nullptr;
+	bool effectFailed = false;
+	gs_texrender_t *ta = nullptr, *tb = nullptr, *cap = nullptr;
+	gs_texture_t *maskTex = nullptr;
+	uint64_t maskTexSerial = 0;
+	bool capValid = false;
+	bool lastUseMask = false;
+	GpuSlot gpu[kGpuSlots];
+	uint64_t gpuFrame = 0;
+	/* statistics (graphics thread writes, KeyCosts reads under statsM) */
+	std::mutex statsM;
+	uint64_t statFrame = 0, statFrames = 0, statRenders = 0, statCpuNs = 0, statStart = 0;
+	double cpuMs = 0.0, renders = 0.0, gpuMs = -1.0;
+	uint64_t gpuStamp = 0;
+};
+
+std::mutex g_listM;
+std::vector<KeyFilter *> g_list;
+
+void Sanitize(Key &k)
+{
+	const KeyParams p = MakeKeyParams(k); /* clamps */
+	for (int c = 0; c < 3; c++)
+		k.screen[c] = p.scr[c];
+	k.range = Sat(Finite(k.range, 0.12f));
+	k.softness = Sat(Finite(k.softness, 0.7f));
+	k.gain = p.gain;
+	k.balance = p.balance;
+	k.spill = p.spill;
+	for (float &t : k.spillTone)
+		t = Sat(Finite(t, 0.5f));
+	k.lumaThreshold = Sat(Finite(k.lumaThreshold, 0.5f));
+	k.lumaSoftness = Sat(Finite(k.lumaSoftness, 0.1f));
+	k.clipBlack = p.clipBlack;
+	k.clipWhite = Sat(Finite(k.clipWhite, 1.0f));
+	k.choke = std::clamp(Finite(k.choke, 0.0f), -100.0f, 100.0f);
+	k.blur = std::clamp(Finite(k.blur, 0.0f), 0.0f, 100.0f);
+	for (KeyMask &m : k.masks) {
+		m.feather = std::clamp(Finite(m.feather, 0.0f), 0.0f, 500.0f);
+		for (KeyPoint &q : m.points) {
+			q.x = Finite(q.x, 0.5f);
+			q.y = Finite(q.y, 0.5f);
+			q.inX = Finite(q.inX, 0.0f);
+			q.inY = Finite(q.inY, 0.0f);
+			q.outX = Finite(q.outX, 0.0f);
+			q.outY = Finite(q.outY, 0.0f);
+		}
+	}
+}
+
+bool SameMasks(const std::vector<KeyMask> &a, const std::vector<KeyMask> &b)
+{
+	if (a.size() != b.size())
+		return false;
+	for (size_t i = 0; i < a.size(); i++) {
+		const KeyMask &x = a[i], &y = b[i];
+		if (x.kind != y.kind || x.enabled != y.enabled || x.invert != y.invert || x.subtract != y.subtract || x.feather != y.feather ||
+		    x.points.size() != y.points.size())
+			return false;
+		for (size_t j = 0; j < x.points.size(); j++) {
+			const KeyPoint &p = x.points[j], &q = y.points[j];
+			if (p.x != q.x || p.y != q.y || p.inX != q.inX || p.inY != q.inY || p.outX != q.outX || p.outY != q.outY || p.curve != q.curve)
+				return false;
+		}
+	}
+	return true;
+}
+
+/* the mask raster size for a picture: the picture's own, at most ~1920 x 1080 pixels of area */
+void MaskSize(uint32_t w, uint32_t h, int &mw, int &mh)
+{
+	if (!w || !h) {
+		obs_video_info ovi = {};
+		if (obs_get_video_info(&ovi)) {
+			w = ovi.base_width;
+			h = ovi.base_height;
+		}
+		if (!w || !h) {
+			w = 1920;
+			h = 1080;
+		}
+	}
+	const double scale = std::min(1.0, std::sqrt(1920.0 * 1080.0 / ((double)w * h)));
+	mw = std::max(2, (int)std::lround(w * scale));
+	mh = std::max(2, (int)std::lround(h * scale));
+}
+
+std::vector<uint8_t> MaskPixels(const std::vector<KeyMask> &masks, int w, int h)
+{
+	std::vector<float> g, hold;
+	RasterKeyMasks(masks, w, h, g, hold);
+	std::vector<uint8_t> px((size_t)w * h * 4, 0);
+	for (size_t i = 0; i < (size_t)w * h; i++) {
+		px[i * 4 + 0] = g.empty() ? 0 : (uint8_t)std::lround(Sat(g[i]) * 255.0f);
+		px[i * 4 + 1] = hold.empty() ? 0 : (uint8_t)std::lround(Sat(hold[i]) * 255.0f);
+		px[i * 4 + 3] = 255;
+	}
+	return px;
+}
+
+/* the caller's thread: the key to draw (masks rasterised here, never on the graphics thread unless the
+ * picture changes size) */
+void Apply(KeyFilter *f, Key k)
+{
+	Sanitize(k);
+	const KeyParams params = MakeKeyParams(k);
+	const bool masks = KeyHasMasks(k.masks, MaskKind::Garbage) || KeyHasMasks(k.masks, MaskKind::Holdout);
+	bool masksChanged;
+	{
+		std::lock_guard<std::mutex> lock(f->m);
+		masksChanged = !SameMasks(f->key.masks, k.masks) || (masks && f->mask.empty());
+	}
+	std::vector<uint8_t> px;
+	int mw = 0, mh = 0;
+	if (masks && masksChanged) {
+		MaskSize(f->srcW.load(), f->srcH.load(), mw, mh);
+		px = MaskPixels(k.masks, mw, mh);
+	}
+	std::lock_guard<std::mutex> lock(f->m);
+	f->key = std::move(k);
+	f->params = params;
+	f->hasMasks = masks;
+	if (masks && masksChanged) {
+		f->mask = std::move(px);
+		f->maskW = mw;
+		f->maskH = mh;
+		f->maskSerial++;
+	} else if (!masks && !f->mask.empty()) {
+		f->mask.clear();
+		f->maskW = f->maskH = 0;
+		f->maskSerial++;
+	}
+}
+
+void *Create(obs_data_t *settings, obs_source_t *source)
+{
+	auto *f = new KeyFilter();
+	f->self = source;
+	Apply(f, KeyFromData(settings));
+	{
+		std::lock_guard<std::mutex> lock(g_listM);
+		g_list.push_back(f);
+	}
+	return f;
+}
+
+void Destroy(void *data)
+{
+	auto *f = static_cast<KeyFilter *>(data);
+	{
+		std::lock_guard<std::mutex> lock(g_listM);
+		g_list.erase(std::remove(g_list.begin(), g_list.end(), f), g_list.end());
+	}
+	obs_enter_graphics();
+	if (f->ta)
+		gs_texrender_destroy(f->ta);
+	if (f->tb)
+		gs_texrender_destroy(f->tb);
+	if (f->cap)
+		gs_texrender_destroy(f->cap);
+	if (f->maskTex)
+		gs_texture_destroy(f->maskTex);
+	for (GpuSlot &s : f->gpu) {
+		if (s.timer)
+			gs_timer_destroy(s.timer);
+		if (s.range)
+			gs_timer_range_destroy(s.range);
+	}
+	if (f->effect)
+		gs_effect_destroy(f->effect);
+	obs_leave_graphics();
+	delete f;
+}
+
+gs_eparam_t *P(gs_effect_t *e, const char *name)
+{
+	return gs_effect_get_param_by_name(e, name);
+}
+
+void SetParams(gs_effect_t *e, const KeyParams &p)
+{
+	gs_effect_set_float(P(e, "mode"), (float)p.mode);
+	vec3 s;
+	vec3_set(&s, p.scr[0], p.scr[1], p.scr[2]);
+	gs_effect_set_vec3(P(e, "scr"), &s);
+	vec2 u;
+	vec2_set(&u, p.u[0], p.u[1]);
+	gs_effect_set_vec2(P(e, "dir_u"), &u);
+	gs_effect_set_float(P(e, "scr_len"), p.scrLen);
+	gs_effect_set_float(P(e, "gain"), p.gain);
+	gs_effect_set_float(P(e, "bal"), p.balance);
+	gs_effect_set_float(P(e, "klo"), p.lo);
+	gs_effect_set_float(P(e, "khi"), p.hi);
+	gs_effect_set_float(P(e, "clip_b"), p.clipBlack);
+	gs_effect_set_float(P(e, "clip_w"), p.clipWhite);
+	gs_effect_set_float(P(e, "spill"), p.spill);
+	vec2 t;
+	vec2_set(&t, p.tone[0], p.tone[1]);
+	gs_effect_set_vec2(P(e, "tone"), &t);
+	gs_effect_set_float(P(e, "luma_lo"), p.lumaLo);
+	gs_effect_set_float(P(e, "luma_soft"), p.lumaSoft);
+	gs_effect_set_float(P(e, "luma_inv"), p.lumaInvert ? 1.0f : 0.0f);
+}
+
+/* one full-picture pass of a matte texture into a matte texture */
+void MattePass(gs_effect_t *e, const char *tech, gs_texture_t *src, gs_texrender_t *dst, uint32_t cx, uint32_t cy)
+{
+	gs_texrender_reset(dst);
+	if (!src || !gs_texrender_begin_with_color_space(dst, cx, cy, GS_CS_SRGB_16F))
+		return;
+	vec4 clear;
+	vec4_zero(&clear);
+	gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+	gs_ortho(0.0f, (float)cx, 0.0f, (float)cy, -100.0f, 100.0f);
+	gs_blend_state_push();
+	gs_enable_blending(false);
+	gs_effect_set_texture(P(e, "mtex"), src);
+	while (gs_effect_loop(e, tech))
+		gs_draw_sprite(src, 0, cx, cy);
+	gs_blend_state_pop();
+	gs_texrender_end(dst);
+}
+
+/* the input (the filter's own texture) through a technique into a texture of ours */
+void InputPass(KeyFilter *f, const char *tech, gs_texrender_t *dst, uint32_t cx, uint32_t cy)
+{
+	gs_texrender_reset(dst);
+	if (!gs_texrender_begin_with_color_space(dst, cx, cy, GS_CS_SRGB_16F))
+		return;
+	vec4 clear;
+	vec4_zero(&clear);
+	gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+	gs_ortho(0.0f, (float)cx, 0.0f, (float)cy, -100.0f, 100.0f);
+	gs_blend_state_push();
+	gs_enable_blending(false);
+	obs_source_process_filter_tech_end(f->self, f->effect, cx, cy, tech);
+	gs_blend_state_pop();
+	gs_texrender_end(dst);
+}
+
+void CollectGpu(KeyFilter *f, uint64_t frame)
+{
+	for (GpuSlot &s : f->gpu) {
+		if (!s.busy || frame < s.frame + 3)
+			continue;
+		s.busy = false;
+		bool disjoint = true;
+		uint64_t freq = 0, ticks = 0;
+		if (gs_timer_range_get_data(s.range, &disjoint, &freq) && !disjoint && freq && gs_timer_get_data(s.timer, &ticks)) {
+			const double ms = (double)ticks * 1000.0 / (double)freq;
+			std::lock_guard<std::mutex> lock(f->statsM);
+			f->gpuMs = f->gpuMs < 0.0 ? ms : f->gpuMs * 0.8 + ms * 0.2;
+			f->gpuStamp = os_gettime_ns();
+		}
+	}
+}
+
+/* graphics thread (inside the graphics context) */
+void Render(void *data, gs_effect_t *)
+{
+	auto *f = static_cast<KeyFilter *>(data);
+	const uint64_t t0 = os_gettime_ns();
+	obs_source_t *target = obs_filter_get_target(f->self);
+	const uint32_t cx = target ? obs_source_get_base_width(target) : 0, cy = target ? obs_source_get_base_height(target) : 0;
+	if (!cx || !cy) {
+		obs_source_skip_video_filter(f->self);
+		return;
+	}
+	f->srcW = cx;
+	f->srcH = cy;
+	KeyParams p;
+	bool bypass, hasMasks, needRaster = false;
+	float choke, blur;
+	std::vector<uint8_t> mask;
+	int mw = 0, mh = 0;
+	uint64_t maskSerial;
+	std::vector<KeyMask> masksToRaster;
+	{
+		std::lock_guard<std::mutex> lock(f->m);
+		p = f->params;
+		bypass = f->key.bypass;
+		hasMasks = f->hasMasks;
+		choke = f->key.choke;
+		blur = f->key.blur;
+		maskSerial = f->maskSerial;
+		if (hasMasks) {
+			int ew, eh;
+			MaskSize(cx, cy, ew, eh);
+			if (ew != f->maskW || eh != f->maskH) { /* the picture changed size since the masks were drawn */
+				needRaster = true;
+				masksToRaster = f->key.masks;
+				mw = ew;
+				mh = eh;
+			} else if (maskSerial != f->maskTexSerial) {
+				mask = f->mask;
+				mw = f->maskW;
+				mh = f->maskH;
+			}
+		}
+	}
+	if (needRaster) {
+		mask = MaskPixels(masksToRaster, mw, mh);
+		std::lock_guard<std::mutex> lock(f->m);
+		f->mask = mask;
+		f->maskW = mw;
+		f->maskH = mh;
+		maskSerial = ++f->maskSerial;
+	}
+	const bool capture = os_gettime_ns() < f->captureUntil.load();
+	if (!f->effect && !f->effectFailed) {
+		char *err = nullptr;
+		f->effect = gs_effect_create(kKeyEffect, "myobs_key.effect", &err);
+		if (!f->effect) {
+			f->effectFailed = true;
+			blog(LOG_ERROR, "[MyOBS Key] shader: %s", err ? err : "?");
+		}
+		bfree(err);
+	}
+	if (!f->effect || (bypass && !capture)) {
+		f->capValid = false;
+		obs_source_skip_video_filter(f->self);
+		return;
+	}
+	if (!mask.empty()) {
+		if (f->maskTex && (gs_texture_get_width(f->maskTex) != (uint32_t)mw || gs_texture_get_height(f->maskTex) != (uint32_t)mh)) {
+			gs_texture_destroy(f->maskTex);
+			f->maskTex = nullptr;
+		}
+		if (!f->maskTex)
+			f->maskTex = gs_texture_create((uint32_t)mw, (uint32_t)mh, GS_RGBA, 1, nullptr, GS_DYNAMIC);
+		if (f->maskTex)
+			gs_texture_set_image(f->maskTex, mask.data(), (uint32_t)mw * 4, false);
+		f->maskTexSerial = maskSerial;
+	}
+	const bool useMask = hasMasks && f->maskTex;
+
+	/* GPU timing on request: the first render of a frame, in a range of its own */
+	const uint64_t frame = obs_get_video_frame_time();
+	CollectGpu(f, frame);
+	GpuSlot *slot = nullptr;
+	if (g_timing.load() && !g_rangeOpen && frame != f->gpuFrame) {
+		for (GpuSlot &s : f->gpu)
+			if (!s.busy) {
+				slot = &s;
+				break;
+			}
+		if (slot) {
+			if (!slot->range)
+				slot->range = gs_timer_range_create();
+			if (!slot->timer)
+				slot->timer = gs_timer_create();
+			if (!slot->range || !slot->timer)
+				slot = nullptr;
+		}
+		if (slot) {
+			f->gpuFrame = frame;
+			g_rangeOpen = true;
+			gs_timer_range_begin(slot->range);
+			gs_timer_begin(slot->timer);
+		}
+	}
+
+	const enum gs_color_space spaces[] = {GS_CS_SRGB, GS_CS_SRGB_16F, GS_CS_709_EXTENDED};
+	const enum gs_color_space space = obs_source_get_color_space(target, 3, spaces);
+	bool drawn = false;
+	if (obs_source_process_filter_begin_with_color_space(f->self, GS_RGBA16F, space == GS_CS_709_EXTENDED ? GS_CS_709_EXTENDED : GS_CS_SRGB_16F,
+							     OBS_NO_DIRECT_RENDERING)) {
+		gs_effect_t *e = f->effect;
+		if (!f->ta)
+			f->ta = gs_texrender_create(GS_R16F, GS_ZS_NONE);
+		if (!f->tb)
+			f->tb = gs_texrender_create(GS_R16F, GS_ZS_NONE);
+		SetParams(e, p);
+		gs_effect_set_float(P(e, "use_mask"), useMask ? 1.0f : 0.0f);
+		gs_effect_set_texture(P(e, "mask_tex"), useMask ? f->maskTex : nullptr);
+		f->lastUseMask = useMask;
+		/* 1. the matte */
+		InputPass(f, "Matte", f->ta, cx, cy);
+		/* 2. shrink / grow: min / max, horizontal then vertical */
+		const float scale = cy / 1080.0f;
+		const int r = (int)std::lround(std::fabs(choke) * scale);
+		if (r >= 1) {
+			gs_effect_set_int(P(e, "radius"), std::min(r, 200));
+			gs_effect_set_float(P(e, "grow"), choke > 0.0f ? 1.0f : -1.0f);
+			vec2 t;
+			vec2_set(&t, 1.0f / cx, 0.0f);
+			gs_effect_set_vec2(P(e, "texel"), &t);
+			MattePass(e, "Morph", gs_texrender_get_texture(f->ta), f->tb, cx, cy);
+			vec2_set(&t, 0.0f, 1.0f / cy);
+			gs_effect_set_vec2(P(e, "texel"), &t);
+			MattePass(e, "Morph", gs_texrender_get_texture(f->tb), f->ta, cx, cy);
+		}
+		/* 3. edge blur: Gaussian, sigma = half the asked width */
+		const float sigma = blur * scale * 0.5f;
+		if (sigma >= 0.3f) {
+			gs_effect_set_int(P(e, "radius"), std::min((int)std::ceil(sigma * 3.0f), 150));
+			gs_effect_set_float(P(e, "sigma"), sigma);
+			vec2 t;
+			vec2_set(&t, 1.0f / cx, 0.0f);
+			gs_effect_set_vec2(P(e, "texel"), &t);
+			MattePass(e, "Blur", gs_texrender_get_texture(f->ta), f->tb, cx, cy);
+			vec2_set(&t, 0.0f, 1.0f / cy);
+			gs_effect_set_vec2(P(e, "texel"), &t);
+			MattePass(e, "Blur", gs_texrender_get_texture(f->tb), f->ta, cx, cy);
+		}
+		/* the «Кей» window: the input as it came in */
+		if (capture) {
+			if (!f->cap)
+				f->cap = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
+			InputPass(f, "Copy", f->cap, cx, cy);
+			f->capValid = true;
+		} else {
+			f->capValid = false;
+		}
+		/* 4. the picture: masks, screen subtraction, spill */
+		gs_effect_set_texture(P(e, "mtex"), gs_texrender_get_texture(f->ta));
+		gs_blend_state_push();
+		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+		obs_source_process_filter_tech_end(f->self, e, cx, cy, bypass ? "Copy" : "Final");
+		gs_blend_state_pop();
+		drawn = true;
+	}
+	if (slot) {
+		gs_timer_end(slot->timer);
+		gs_timer_range_end(slot->range);
+		g_rangeOpen = false;
+		slot->frame = frame;
+		slot->busy = true;
+	}
+	(void)drawn;
+	/* CPU time of the render calls, per engine frame */
+	const uint64_t now = os_gettime_ns();
+	std::lock_guard<std::mutex> lock(f->statsM);
+	if (!f->statStart)
+		f->statStart = now;
+	if (frame != f->statFrame) {
+		f->statFrame = frame;
+		f->statFrames++;
+	}
+	f->statRenders++;
+	f->statCpuNs += now - t0;
+	if (now - f->statStart >= 1000000000ULL && f->statFrames) {
+		f->cpuMs = f->statCpuNs / 1e6 / f->statFrames;
+		f->renders = (double)f->statRenders / f->statFrames;
+		f->statFrames = f->statRenders = f->statCpuNs = 0;
+		f->statStart = now;
+	}
+}
+
+enum gs_color_space ColorSpace(void *data, size_t, const enum gs_color_space *)
+{
+	auto *f = static_cast<KeyFilter *>(data);
+	const enum gs_color_space spaces[] = {GS_CS_SRGB, GS_CS_SRGB_16F, GS_CS_709_EXTENDED};
+	return obs_source_get_color_space(obs_filter_get_target(f->self), 3, spaces);
+}
+
+obs_source_t *FindFilter(obs_source_t *input, const char *id)
+{
+	struct Find {
+		const char *id;
+		obs_source_t *found;
+	} find = {id, nullptr};
+	obs_source_enum_filters(
+		input,
+		[](obs_source_t *, obs_source_t *filter, void *param) {
+			auto *f = static_cast<Find *>(param);
+			if (!f->found && std::strcmp(obs_source_get_id(filter), f->id) == 0)
+				f->found = obs_source_get_ref(filter);
+		},
+		&find);
+	return find.found; /* new reference or nullptr */
+}
+
+/* first the key, then the colour: the key below the colour correction in the filter list (index 0 is
+ * drawn last) */
+void PlaceUnderGrade(obs_source_t *input, obs_source_t *key)
+{
+	obs_source_t *grade = FindFilter(input, kGradeFilterId);
+	if (!grade)
+		return;
+	const int ki = obs_source_filter_get_index(input, key), gi = obs_source_filter_get_index(input, grade);
+	if (ki >= 0 && gi >= 0 && ki < gi)
+		obs_source_filter_set_index(input, key, (size_t)gi);
+	obs_source_release(grade);
+}
+
+} // namespace
+
+void RegisterKeyFilter()
+{
+	static bool done = false;
+	if (done)
+		return;
+	done = true;
+	obs_source_info info = {};
+	info.id = kKeyFilterId;
+	info.type = OBS_SOURCE_TYPE_FILTER;
+	info.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_SRGB;
+	info.get_name = [](void *) { return "MyOBS Key"; };
+	info.create = Create;
+	info.destroy = Destroy;
+	info.update = nullptr; /* changes come through SetInputKey (Apply), never from the settings on the graphics thread */
+	info.video_render = Render;
+	info.video_get_color_space = ColorSpace;
+	obs_register_source(&info);
+}
+
+void SetInputKey(obs_source_t *input, const Key &k)
+{
+	if (!input)
+		return;
+	obs_data_t *d = KeyToData(k);
+	obs_source_t *f = FindFilter(input, kKeyFilterId);
+	if (f) {
+		obs_source_update(f, d); /* what the project saves */
+		if (auto *kf = static_cast<KeyFilter *>(obs_obj_get_data(f)))
+			Apply(kf, k); /* what is drawn */
+	} else {
+		f = obs_source_create_private(kKeyFilterId, "MyOBS Key", d);
+		if (f)
+			obs_source_filter_add(input, f);
+	}
+	if (f)
+		PlaceUnderGrade(input, f);
+	obs_source_release(f);
+	obs_data_release(d);
+}
+
+Key InputKey(obs_source_t *input)
+{
+	obs_source_t *f = input ? FindFilter(input, kKeyFilterId) : nullptr;
+	if (!f)
+		return Key();
+	obs_data_t *d = obs_source_get_settings(f);
+	Key k = KeyFromData(d);
+	obs_data_release(d);
+	obs_source_release(f);
+	return k;
+}
+
+bool HasInputKey(obs_source_t *input)
+{
+	obs_source_t *f = input ? FindFilter(input, kKeyFilterId) : nullptr;
+	obs_source_release(f);
+	return f != nullptr;
+}
+
+void RemoveInputKey(obs_source_t *input)
+{
+	obs_source_t *f = input ? FindFilter(input, kKeyFilterId) : nullptr;
+	if (f)
+		obs_source_filter_remove(input, f);
+	obs_source_release(f);
+}
+
+void SetInputKeyBypass(obs_source_t *input, bool bypass)
+{
+	if (!HasInputKey(input))
+		return;
+	Key k = InputKey(input);
+	k.bypass = bypass;
+	SetInputKey(input, k);
+}
+
+void DrawKeyView(obs_source_t *input, KeyView view, uint32_t w, uint32_t h)
+{
+	if (!input || !w || !h)
+		return;
+	obs_source_t *filter = FindFilter(input, kKeyFilterId);
+	auto *f = filter ? static_cast<KeyFilter *>(obs_obj_get_data(filter)) : nullptr;
+	if (f)
+		f->captureUntil = os_gettime_ns() + 1500000000ULL;
+	const uint32_t sw = obs_source_get_width(input), sh = obs_source_get_height(input);
+	if (sw && sh) {
+		/* the input as everywhere (the key runs and keeps what the window shows) */
+		gs_ortho(0.0f, (float)sw, 0.0f, (float)sh, -100.0f, 100.0f);
+		gs_blend_state_push();
+		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+		obs_source_video_render(input);
+		gs_blend_state_pop();
+	}
+	if (view != KeyView::Result && f && f->effect && f->ta && (view == KeyView::Matte || (f->capValid && f->cap))) {
+		vec4 clear;
+		vec4_zero(&clear);
+		gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+		gs_ortho(0.0f, (float)w, 0.0f, (float)h, -100.0f, 100.0f);
+		gs_blend_state_push();
+		gs_enable_blending(false);
+		const bool srgb = gs_framebuffer_srgb_enabled();
+		gs_enable_framebuffer_srgb(false);
+		gs_effect_t *e = f->effect;
+		gs_texture_t *tex = view == KeyView::Source ? gs_texrender_get_texture(f->cap) : gs_texrender_get_texture(f->ta);
+		if (tex) {
+			if (view == KeyView::Source) {
+				gs_effect_set_texture(P(e, "image"), tex);
+				while (gs_effect_loop(e, "ShowSource"))
+					gs_draw_sprite(tex, 0, w, h);
+			} else {
+				gs_effect_set_texture(P(e, "mtex"), tex);
+				gs_effect_set_float(P(e, "use_mask"), f->lastUseMask ? 1.0f : 0.0f);
+				gs_effect_set_texture(P(e, "mask_tex"), f->lastUseMask ? f->maskTex : nullptr);
+				while (gs_effect_loop(e, "ShowMatte"))
+					gs_draw_sprite(tex, 0, w, h);
+			}
+		}
+		gs_enable_framebuffer_srgb(srgb);
+		gs_blend_state_pop();
+	}
+	obs_source_release(filter);
+}
+
+std::vector<KeyCost> KeyCosts()
+{
+	std::vector<KeyCost> out;
+	std::lock_guard<std::mutex> lock(g_listM);
+	const uint64_t now = os_gettime_ns();
+	for (KeyFilter *f : g_list) {
+		obs_source_t *parent = obs_filter_get_parent(f->self);
+		if (!parent)
+			continue;
+		KeyCost c;
+		c.input = obs_source_get_name(parent) ? obs_source_get_name(parent) : "";
+		{
+			std::lock_guard<std::mutex> k(f->m);
+			c.luma = f->key.mode == KeyMode::Luma;
+			c.masks = (int)f->key.masks.size();
+			if (f->key.bypass)
+				continue;
+		}
+		c.width = f->srcW.load();
+		c.height = f->srcH.load();
+		std::lock_guard<std::mutex> s(f->statsM);
+		if (!f->statRenders && !f->renders)
+			continue; /* not drawn anywhere */
+		c.cpuMs = f->cpuMs;
+		c.renders = f->renders;
+		c.gpuMs = f->gpuStamp && now - f->gpuStamp < 3000000000ULL ? f->gpuMs : -1.0;
+		out.push_back(c);
+	}
+	return out;
+}
+
+void SetKeyTiming(bool on)
+{
+	g_timing = on;
+}
+
+} // namespace myobs

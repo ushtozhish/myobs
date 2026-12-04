@@ -63,6 +63,7 @@ extern "C" {
 #include "stinger.hpp"
 #include "clipcontrol.hpp"
 #include "colorgrade.hpp"
+#include "keyer.hpp"
 #include "audiofx.hpp"
 #include "layers.hpp"
 #include "interact.hpp"
@@ -4578,6 +4579,7 @@ void TestPlugins()
 #include "callformat-tests.hpp" /* calls: the guest's format (crop / fit, turned phone), return picture and sound */
 #include "clipoffair-tests.hpp" /* clips: the on-air play mode and the off-air rule are independent */
 #include "colorinput-tests.hpp" /* the «Цвет» input: solid, opacity, gradients by pixels, saved, older projects */
+#include "keyer-tests.hpp" /* the keyer: chroma / luma key, despill, masks, order with the colour, cost */
 
 /* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
 struct NamedTest {
@@ -4603,6 +4605,7 @@ int main()
 	std::setvbuf(stdout, nullptr, _IONBF, 0); /* a crash loses no line: the last step is always in the log */
 	std::printf("MyOBS tests\n");
 	TestColorMath(); /* CPU only */
+	keytest::Math(); /* CPU only */
 	TestInteractMapping(); /* CPU only */
 	TestNdiFramePath(); /* CPU only */
 	TestNdiAvSync(); /* CPU only: 10 minutes of engine time simulated */
@@ -4651,6 +4654,7 @@ int main()
 		{"ColorGpu", TestColorGpu},
 		{"ColorLutLive", TestColorLutLive},
 		{"ColorFuzz", TestColorFuzz},
+		{"Key", keytest::Run},
 		{"Layers", TestLayers},
 		{"Blank", TestBlank},
 		{"OverlayPreview", TestOverlayPreview},
