@@ -1929,6 +1929,66 @@ Return feed to the guest: %7</source>
         <source>preset name</source>
         <translation>имя пресета</translation>
     </message>
+    <message>
+        <source>&lt;input&gt; &lt;field&gt; &lt;text&gt;</source>
+        <translation>&lt;вход&gt; &lt;поле&gt; &lt;текст&gt;</translation>
+    </message>
+    <message>
+        <source>A data field of a title (made in the Title Designer) gets a new text: the field by its name or number from 1; changes smoothly on air</source>
+        <translation>Поле данных титра (сделанного в дизайнере) получает новый текст: поле по имени или номеру с 1; в эфире меняется плавно</translation>
+    </message>
+    <message>
+        <source>title/set 4 Name &quot;Anna Ivanova&quot;</source>
+        <translation>title/set 4 Имя &quot;Анна Иванова&quot;</translation>
+    </message>
+    <message>
+        <source>Title: field text</source>
+        <translation>Титр: текст поля</translation>
+    </message>
+    <message>
+        <source>field</source>
+        <translation>поле</translation>
+    </message>
+    <message>
+        <source>text</source>
+        <translation>текст</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt;</source>
+        <translation>&lt;вход&gt;</translation>
+    </message>
+    <message>
+        <source>The next row of a title&apos;s data list (names typed in or read from a CSV file): all its fields at once</source>
+        <translation>Следующая строка списка данных титра (имена, введённые вручную или из файла CSV): все поля сразу</translation>
+    </message>
+    <message>
+        <source>Title: next row</source>
+        <translation>Титр: следующая строка</translation>
+    </message>
+    <message>
+        <source>The previous row of a title&apos;s data list</source>
+        <translation>Предыдущая строка списка данных титра</translation>
+    </message>
+    <message>
+        <source>Title: previous row</source>
+        <translation>Титр: предыдущая строка</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;row from 1|first|last&gt;</source>
+        <translation>&lt;вход&gt; &lt;строка с 1|first|last&gt;</translation>
+    </message>
+    <message>
+        <source>A row of a title&apos;s data list by its number</source>
+        <translation>Строка списка данных титра по номеру</translation>
+    </message>
+    <message>
+        <source>Title: data row</source>
+        <translation>Титр: строка данных</translation>
+    </message>
+    <message>
+        <source>row</source>
+        <translation>строка</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -6038,6 +6098,14 @@ Cut point %3 ms, sound %4</source>
         <source>«as it was» brings the fader back to where it was before the triggers moved it. «Command»: any function of the hot key list.</source>
         <translation>«как было» возвращает фейдер туда, где он был до триггеров. «Команда»: любая функция из списка горячих клавиш.</translation>
     </message>
+    <message>
+        <source>When the title has appeared (its In has played)</source>
+        <translation>Когда титр появился (появление сыграло)</translation>
+    </message>
+    <message>
+        <source>When the title has gone (its Out has played)</source>
+        <translation>Когда титр ушёл (уход сыграл)</translation>
+    </message>
 </context>
 <context>
     <name>ColorInput</name>
@@ -6759,6 +6827,1022 @@ Cut point %3 ms, sound %4</source>
     <message>
         <source>Reset</source>
         <translation>Сброс</translation>
+    </message>
+    <message>
+        <source>In</source>
+        <translation>Появление</translation>
+    </message>
+    <message>
+        <source>Hold (loop)</source>
+        <translation>Стоит (по кругу)</translation>
+    </message>
+    <message>
+        <source>Hold</source>
+        <translation>Стоит</translation>
+    </message>
+    <message>
+        <source>Out</source>
+        <translation>Уход</translation>
+    </message>
+    <message>
+        <source>Curve to the next key</source>
+        <translation>Кривая до следующего ключа</translation>
+    </message>
+    <message>
+        <source>Copy keys</source>
+        <translation>Копировать ключи</translation>
+    </message>
+    <message>
+        <source>Paste at the play head</source>
+        <translation>Вставить у курсора</translation>
+    </message>
+    <message>
+        <source>Delete keys</source>
+        <translation>Удалить ключи</translation>
+    </message>
+    <message>
+        <source>Add a key at the play head</source>
+        <translation>Ключ у курсора</translation>
+    </message>
+    <message>
+        <source>Title Designer — %1</source>
+        <translation>Дизайнер титров — %1</translation>
+    </message>
+    <message>
+        <source>Layer</source>
+        <translation>Слой</translation>
+    </message>
+    <message>
+        <source>Animation</source>
+        <translation>Анимация</translation>
+    </message>
+    <message>
+        <source>Data</source>
+        <translation>Данные</translation>
+    </message>
+    <message>
+        <source>Title and timer</source>
+        <translation>Титр и таймер</translation>
+    </message>
+    <message>
+        <source>Put the title into the input now (on air it changes at once); the window stays</source>
+        <translation>Записать титр во вход сейчас (в эфире он сразу изменится); окно остаётся</translation>
+    </message>
+    <message>
+        <source>Templates ▾</source>
+        <translation>Шаблоны ▾</translation>
+    </message>
+    <message>
+        <source>Ready titles and your own saved ones; open / save a «.myobstitle» file</source>
+        <translation>Готовые титры и ваши сохранённые; открыть / сохранить файл «.myobstitle»</translation>
+    </message>
+    <message>
+        <source>+ Layer ▾</source>
+        <translation>+ Слой ▾</translation>
+    </message>
+    <message>
+        <source>A new layer: text, rectangle, ellipse, line, picture, logo, timer / clock, group</source>
+        <translation>Новый слой: текст, прямоугольник, эллипс, линия, картинка, логотип, таймер / часы, группа</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Undo the last change (Ctrl+Z)</source>
+        <translation>Отменить последнее изменение (Ctrl+Z)</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Redo (Ctrl+Y, Ctrl+Shift+Z)</source>
+        <translation>Повторить (Ctrl+Y, Ctrl+Shift+Z)</translation>
+    </message>
+    <message>
+        <source>Align:</source>
+        <translation>Выровнять:</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Масштаб</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation>По окну</translation>
+    </message>
+    <message>
+        <source>The picture&apos;s size; Ctrl + wheel on the picture also zooms</source>
+        <translation>Размер картинки; Ctrl + колесо на картинке тоже меняет масштаб</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>Фон</translation>
+    </message>
+    <message>
+        <source>Checkerboard</source>
+        <translation>Шахматка</translation>
+    </message>
+    <message>
+        <source>Program</source>
+        <translation>Программа</translation>
+    </message>
+    <message>
+        <source>What is under the title in the picture</source>
+        <translation>Что под титром на картинке</translation>
+    </message>
+    <message>
+        <source>Safe areas</source>
+        <translation>Безопасные зоны</translation>
+    </message>
+    <message>
+        <source>Dashed frames: 90 % (action safe) and 80 % (title safe) of the picture, the centre lines</source>
+        <translation>Пунктирные рамки: 90 % (зона действия) и 80 % (зона титров) кадра, линии центра</translation>
+    </message>
+    <message>
+        <source>Layers (top = in front)</source>
+        <translation>Слои (верхний — впереди)</translation>
+    </message>
+    <message>
+        <source>Shown</source>
+        <translation>Видим</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Замок</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Выше</translation>
+    </message>
+    <message>
+        <source>Move the layer up (in front of the one above)</source>
+        <translation>Слой выше (перед верхним)</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>Ниже</translation>
+    </message>
+    <message>
+        <source>Move the layer down (behind)</source>
+        <translation>Слой ниже (назад)</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Копия</translation>
+    </message>
+    <message>
+        <source>A copy of the selected layers (Ctrl+D)</source>
+        <translation>Копия выбранных слоёв (Ctrl+D)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Delete the selected layers (Del)</source>
+        <translation>Удалить выбранные слои (Del)</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>Группа</translation>
+    </message>
+    <message>
+        <source>Put the selected layers into a new group (moved, faded and cropped together)</source>
+        <translation>Выбранные слои в новую группу (двигаются, гаснут и обрезаются вместе)</translation>
+    </message>
+    <message>
+        <source>Ungroup</source>
+        <translation>Разгруппировать</translation>
+    </message>
+    <message>
+        <source>Take the layers out of the selected group</source>
+        <translation>Вынуть слои из выбранной группы</translation>
+    </message>
+    <message>
+        <source>▶ Play In</source>
+        <translation>▶ Появление</translation>
+    </message>
+    <message>
+        <source>Plays the title as on air: In, then Hold (Space)</source>
+        <translation>Играет титр как в эфире: появление, потом стоит (Пробел)</translation>
+    </message>
+    <message>
+        <source>Play Out ▶</source>
+        <translation>Уход ▶</translation>
+    </message>
+    <message>
+        <source>Plays the Out from the Hold, as when the title leaves the air</source>
+        <translation>Играет уход, как когда титр уходит из эфира</translation>
+    </message>
+    <message>
+        <source>■ Stop</source>
+        <translation>■ Стоп</translation>
+    </message>
+    <message>
+        <source>Stops; the picture shows the play head&apos;s time again</source>
+        <translation>Останавливает; картинка снова показывает время курсора</translation>
+    </message>
+    <message>
+        <source>|◀ Start</source>
+        <translation>|◀ Начало</translation>
+    </message>
+    <message>
+        <source>The play head to 0</source>
+        <translation>Курсор на 0</translation>
+    </message>
+    <message>
+        <source>In end</source>
+        <translation>Конец появления</translation>
+    </message>
+    <message>
+        <source>The play head to the end of the In (the title as it stands)</source>
+        <translation>Курсор на конец появления (титр как стоит)</translation>
+    </message>
+    <message>
+        <source>Out start</source>
+        <translation>Начало ухода</translation>
+    </message>
+    <message>
+        <source>The play head to the start of the Out</source>
+        <translation>Курсор на начало ухода</translation>
+    </message>
+    <message>
+        <source>Diamonds — key frames (hollow: made by «Animation»). Drag them; Ctrl+C / Ctrl+V; double click on a row — a key; right click — curve. The green / red lines end the In / start the Out.</source>
+        <translation>Ромбики — ключевые кадры (пустые: сделаны «Анимацией»). Перетаскивайте; Ctrl+C / Ctrl+V; двойной клик по строке — ключ; правый клик — кривая. Зелёная / красная линии — конец появления / начало ухода.</translation>
+    </message>
+    <message>
+        <source>A key frame of this property at the play head: set (lit) / take away</source>
+        <translation>Ключевой кадр этого свойства у курсора: поставить (горит) / убрать</translation>
+    </message>
+    <message>
+        <source>Select a layer on the picture or in the list. «+ Layer» adds one.</source>
+        <translation>Выберите слой на картинке или в списке. «+ Слой» добавляет новый.</translation>
+    </message>
+    <message>
+        <source>%1 layers selected: the values below change all of them; «Align» lines them up.</source>
+        <translation>Выбрано слоёв: %1 — значения ниже меняют все; «Выровнять» выстраивает их.</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>The text; a new line — Enter. {timer} — the input&apos;s timer, {clock} — the time of day</source>
+        <translation>Текст; новая строка — Enter. {timer} — таймер входа, {clock} — время суток</translation>
+    </message>
+    <message>
+        <source>Insert the timer (its settings: «Title and timer» tab)</source>
+        <translation>Вставить таймер (настройки — вкладка «Титр и таймер»)</translation>
+    </message>
+    <message>
+        <source>not a field</source>
+        <translation>не поле</translation>
+    </message>
+    <message>
+        <source>A data field: its name («Name», «Position»). The text then changes without the designer: the tile&apos;s «Text» button, command title/set, the data rows.</source>
+        <translation>Поле данных: его имя («Имя», «Должность»). Тогда текст меняется без дизайнера: кнопка «Текст» на плитке, команда title/set, строки данных.</translation>
+    </message>
+    <message>
+        <source>Data field</source>
+        <translation>Поле данных</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Размер</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Жирный</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>Курсив</translation>
+    </message>
+    <message>
+        <source>CAPITALS</source>
+        <translation>ЗАГЛАВНЫЕ</translation>
+    </message>
+    <message>
+        <source>Letter spacing</source>
+        <translation>Межбуквенный интервал</translation>
+    </message>
+    <message>
+        <source>Line spacing</source>
+        <translation>Межстрочный интервал</translation>
+    </message>
+    <message>
+        <source> ×</source>
+        <translation> ×</translation>
+    </message>
+    <message>
+        <source>top</source>
+        <translation>сверху</translation>
+    </message>
+    <message>
+        <source>middle</source>
+        <translation>по центру</translation>
+    </message>
+    <message>
+        <source>bottom</source>
+        <translation>снизу</translation>
+    </message>
+    <message>
+        <source>Vertical</source>
+        <translation>По вертикали</translation>
+    </message>
+    <message>
+        <source>Smaller until it fits the box</source>
+        <translation>Уменьшать, пока не влезет</translation>
+    </message>
+    <message>
+        <source>Word wrap</source>
+        <translation>Перенос по словам</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Заливка</translation>
+    </message>
+    <message>
+        <source>Gradient fill</source>
+        <translation>Заливка градиентом</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>Обводка</translation>
+    </message>
+    <message>
+        <source>Stroke width</source>
+        <translation>Толщина обводки</translation>
+    </message>
+    <message>
+        <source>Rounded corners</source>
+        <translation>Скругление углов</translation>
+    </message>
+    <message>
+        <source>Choose a picture…</source>
+        <translation>Выбрать картинку…</translation>
+    </message>
+    <message>
+        <source>PNG, JPG, BMP, GIF, WebP: it is kept inside the title (and the template file)</source>
+        <translation>PNG, JPG, BMP, GIF, WebP: хранится внутри титра (и файла шаблона)</translation>
+    </message>
+    <message>
+        <source>no picture</source>
+        <translation>нет картинки</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>Картинка</translation>
+    </message>
+    <message>
+        <source>stretch to the box</source>
+        <translation>растянуть по рамке</translation>
+    </message>
+    <message>
+        <source>fit inside the box</source>
+        <translation>вписать в рамку</translation>
+    </message>
+    <message>
+        <source>fill the box (crop)</source>
+        <translation>заполнить рамку (обрезать)</translation>
+    </message>
+    <message>
+        <source>Picture in the box</source>
+        <translation>Картинка в рамке</translation>
+    </message>
+    <message>
+        <source>Position and size</source>
+        <translation>Положение и размер</translation>
+    </message>
+    <message>
+        <source>Position X</source>
+        <translation>Позиция X</translation>
+    </message>
+    <message>
+        <source>Position Y</source>
+        <translation>Позиция Y</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>Ширина</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Высота</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>Поворот</translation>
+    </message>
+    <message>
+        <source>Anchor X</source>
+        <translation>Точка опоры X</translation>
+    </message>
+    <message>
+        <source>Anchor Y</source>
+        <translation>Точка опоры Y</translation>
+    </message>
+    <message>
+        <source>The anchor point here (the layer stays where it is)</source>
+        <translation>Точка опоры сюда (слой остаётся на месте)</translation>
+    </message>
+    <message>
+        <source>Anchor</source>
+        <translation>Точка опоры</translation>
+    </message>
+    <message>
+        <source>Scale X</source>
+        <translation>Масштаб X</translation>
+    </message>
+    <message>
+        <source>Scale Y</source>
+        <translation>Масштаб Y</translation>
+    </message>
+    <message>
+        <source>Crop, blur, typewriter</source>
+        <translation>Обрезка, размытие, печать</translation>
+    </message>
+    <message>
+        <source>Crop left</source>
+        <translation>Обрезка слева</translation>
+    </message>
+    <message>
+        <source>Crop top</source>
+        <translation>Обрезка сверху</translation>
+    </message>
+    <message>
+        <source>Crop right</source>
+        <translation>Обрезка справа</translation>
+    </message>
+    <message>
+        <source>Crop bottom</source>
+        <translation>Обрезка снизу</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation>Размытие</translation>
+    </message>
+    <message>
+        <source>Letters shown</source>
+        <translation>Видно букв</translation>
+    </message>
+    <message>
+        <source>Width follows the text</source>
+        <translation>Ширина по тексту</translation>
+    </message>
+    <message>
+        <source>(no text layers)</source>
+        <translation>(нет текстовых слоёв)</translation>
+    </message>
+    <message>
+        <source>Space on each side</source>
+        <translation>Отступ с каждой стороны</translation>
+    </message>
+    <message>
+        <source>Extra width</source>
+        <translation>Добавочная ширина</translation>
+    </message>
+    <message>
+        <source>Shadow and outline</source>
+        <translation>Тень и контур</translation>
+    </message>
+    <message>
+        <source>Shadow direction</source>
+        <translation>Направление тени</translation>
+    </message>
+    <message>
+        <source>°</source>
+        <translation>°</translation>
+    </message>
+    <message>
+        <source>Shadow softness</source>
+        <translation>Мягкость тени</translation>
+    </message>
+    <message>
+        <source>Select a layer: its appearing, leaving and loop are set here.</source>
+        <translation>Выберите слой: его появление, уход и цикл задаются здесь.</translation>
+    </message>
+    <message>
+        <source>The simple level: a ready motion for In, Out and the Hold loop. It makes key frames on the time line (hollow diamonds) - move one and it becomes your own key.</source>
+        <translation>Простой уровень: готовое движение для появления, ухода и цикла. Оно делает ключевые кадры на таймлайне (пустые ромбики) — сдвиньте один, и он станет вашим ключом.</translation>
+    </message>
+    <message>
+        <source>Motion</source>
+        <translation>Движение</translation>
+    </message>
+    <message>
+        <source>One cycle</source>
+        <translation>Один цикл</translation>
+    </message>
+    <message>
+        <source>Delay</source>
+        <translation>Задержка</translation>
+    </message>
+    <message>
+        <source>How big the motion is: % for pulse / blink, px for floating, degrees for sway; 0 — the motion&apos;s own</source>
+        <translation>Сила движения: % для пульса / мигания, px для покачивания вверх-вниз, градусы для раскачивания; 0 — своё у движения</translation>
+    </message>
+    <message>
+        <source>Amount</source>
+        <translation>Сила</translation>
+    </message>
+    <message>
+        <source>Curve</source>
+        <translation>Сглаживание</translation>
+    </message>
+    <message>
+        <source>Appearing (In)</source>
+        <translation>Появление</translation>
+    </message>
+    <message>
+        <source>Leaving (Out)</source>
+        <translation>Уход</translation>
+    </message>
+    <message>
+        <source>Loop while it stands (Hold)</source>
+        <translation>Цикл, пока стоит</translation>
+    </message>
+    <message>
+        <source>Same animation for all layers</source>
+        <translation>Такая же анимация всем слоям</translation>
+    </message>
+    <message>
+        <source>The selected layer&apos;s In, Out and loop go to every layer of the title</source>
+        <translation>Появление, уход и цикл выбранного слоя — всем слоям титра</translation>
+    </message>
+    <message>
+        <source>Fields: text layers with a field name. Their text changes without the designer — the tile&apos;s «Text», hot keys, OSC / commands «title/set &lt;input&gt; &lt;field&gt; &lt;text&gt;», triggers. Rows: a list of names; «title/next» / «title/prev» show the next / previous row.</source>
+        <translation>Поля: текстовые слои с именем поля. Их текст меняется без дизайнера — «Текст» на плитке, горячие клавиши, OSC / команды «title/set &lt;вход&gt; &lt;поле&gt; &lt;текст&gt;», триггеры. Строки: список имён; «title/next» / «title/prev» показывают следующую / предыдущую строку.</translation>
+    </message>
+    <message>
+        <source>+ Row</source>
+        <translation>+ Строка</translation>
+    </message>
+    <message>
+        <source>A new row at the end</source>
+        <translation>Новая строка в конец</translation>
+    </message>
+    <message>
+        <source>Delete row</source>
+        <translation>Удалить строку</translation>
+    </message>
+    <message>
+        <source>Delete the selected row</source>
+        <translation>Удалить выбранную строку</translation>
+    </message>
+    <message>
+        <source>Load CSV…</source>
+        <translation>Загрузить CSV…</translation>
+    </message>
+    <message>
+        <source>Rows from a CSV file (first line: the field names; separator , ; or tab)</source>
+        <translation>Строки из файла CSV (первая строка — имена полей; разделитель , ; или табуляция)</translation>
+    </message>
+    <message>
+        <source>Show this row</source>
+        <translation>Показать строку</translation>
+    </message>
+    <message>
+        <source>The selected row&apos;s values into the fields (in the picture and, after «Apply», on air)</source>
+        <translation>Значения выбранной строки в поля (на картинке, а после «Применить» — в эфире)</translation>
+    </message>
+    <message>
+        <source>Rows from a CSV file</source>
+        <translation>Строки из файла CSV</translation>
+    </message>
+    <message>
+        <source>CSV (*.csv *.txt);;All files (*)</source>
+        <translation>CSV (*.csv *.txt);;Все файлы (*)</translation>
+    </message>
+    <message>
+        <source>CSV</source>
+        <translation>CSV</translation>
+    </message>
+    <message>
+        <source>No rows in the file.</source>
+        <translation>В файле нет строк.</translation>
+    </message>
+    <message>
+        <source>Canvas</source>
+        <translation>Холст</translation>
+    </message>
+    <message>
+        <source>The project&apos;s format</source>
+        <translation>Формат проекта</translation>
+    </message>
+    <message>
+        <source>Phases</source>
+        <translation>Фазы</translation>
+    </message>
+    <message>
+        <source>In ends at</source>
+        <translation>Появление до</translation>
+    </message>
+    <message>
+        <source>Out starts at</source>
+        <translation>Уход с</translation>
+    </message>
+    <message>
+        <source>Out ends at</source>
+        <translation>Уход до</translation>
+    </message>
+    <message>
+        <source>Hold loops</source>
+        <translation>Стоит по кругу</translation>
+    </message>
+    <message>
+        <source>Hold plays its part of the time line again and again (the «Loop» motions of the layers)</source>
+        <translation>Пока титр стоит, его часть таймлайна играет снова и снова (движения «Цикл» слоёв)</translation>
+    </message>
+    <message>
+        <source>On air</source>
+        <translation>В эфире</translation>
+    </message>
+    <message>
+        <source>wait until its Out has played</source>
+        <translation>ждать, пока сыграет уход</translation>
+    </message>
+    <message>
+        <source>cut it off at once</source>
+        <translation>обрывать сразу</translation>
+    </message>
+    <message>
+        <source>The title is on the program and a CUT / FADE takes another input: the switch waits for the title&apos;s Out, or the title goes at once. An overlay channel always plays the Out.</source>
+        <translation>Титр в программе, и CUT / FADE берёт другой вход: переключение ждёт ухода титра, или титр пропадает сразу. Канал оверлея всегда играет уход.</translation>
+    </message>
+    <message>
+        <source>CUT / FADE away from the title</source>
+        <translation>CUT / FADE с титра</translation>
+    </message>
+    <message>
+        <source>A new text crossfades</source>
+        <translation>Новый текст наплывом</translation>
+    </message>
+    <message>
+        <source>Timer ({timer})</source>
+        <translation>Таймер ({timer})</translation>
+    </message>
+    <message>
+        <source>auto (M:SS / H:MM:SS)</source>
+        <translation>авто (М:СС / Ч:ММ:СС)</translation>
+    </message>
+    <message>
+        <source>Before the time</source>
+        <translation>Перед временем</translation>
+    </message>
+    <message>
+        <source>After the time</source>
+        <translation>После времени</translation>
+    </message>
+    <message>
+        <source>shows 00:00</source>
+        <translation>показывает 00:00</translation>
+    </message>
+    <message>
+        <source>the title hides</source>
+        <translation>титр скрывается</translation>
+    </message>
+    <message>
+        <source>counts on in red (+00:05)</source>
+        <translation>считает дальше красным (+00:05)</translation>
+    </message>
+    <message>
+        <source>Starts when the title goes on air</source>
+        <translation>Запуск, когда титр выходит в эфир</translation>
+    </message>
+    <message>
+        <source>Clock ({clock})</source>
+        <translation>Часы ({clock})</translation>
+    </message>
+    <message>
+        <source> · field «%1»</source>
+        <translation> · поле «%1»</translation>
+    </message>
+    <message>
+        <source>A picture for the title</source>
+        <translation>Картинка для титра</translation>
+    </message>
+    <message>
+        <source>Pictures (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tga);;All files (*)</source>
+        <translation>Картинки (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tga);;Все файлы (*)</translation>
+    </message>
+    <message>
+        <source> copy</source>
+        <translation> копия</translation>
+    </message>
+    <message>
+        <source>Ready templates</source>
+        <translation>Готовые шаблоны</translation>
+    </message>
+    <message>
+        <source>My templates</source>
+        <translation>Мои шаблоны</translation>
+    </message>
+    <message>
+        <source>(none yet: «Save as a template…»)</source>
+        <translation>(пока нет: «Сохранить как шаблон…»)</translation>
+    </message>
+    <message>
+        <source>Save as a template…</source>
+        <translation>Сохранить как шаблон…</translation>
+    </message>
+    <message>
+        <source>Open a title file…</source>
+        <translation>Открыть файл титра…</translation>
+    </message>
+    <message>
+        <source>Open a title</source>
+        <translation>Открыть титр</translation>
+    </message>
+    <message>
+        <source>MyOBS title (*.myobstitle)</source>
+        <translation>Титр MyOBS (*.myobstitle)</translation>
+    </message>
+    <message>
+        <source>Save to a file…</source>
+        <translation>Сохранить в файл…</translation>
+    </message>
+    <message>
+        <source>Save the title</source>
+        <translation>Сохранить титр</translation>
+    </message>
+    <message>
+        <source>Open the templates folder</source>
+        <translation>Открыть папку шаблонов</translation>
+    </message>
+    <message>
+        <source>Not a MyOBS title: %1</source>
+        <translation>Это не титр MyOBS: %1</translation>
+    </message>
+    <message>
+        <source>Cannot write %1</source>
+        <translation>Не удалось записать %1</translation>
+    </message>
+    <message>
+        <source>Save as a template</source>
+        <translation>Сохранить как шаблон</translation>
+    </message>
+    <message>
+        <source>Template name:</source>
+        <translation>Имя шаблона:</translation>
+    </message>
+    <message>
+        <source>▶ Playing…</source>
+        <translation>▶ Играет…</translation>
+    </message>
+    <message>
+        <source>Align the left edges (one layer: to the canvas)</source>
+        <translation>Выровнять по левому краю (один слой — по холсту)</translation>
+    </message>
+    <message>
+        <source>Align the centres across (one layer: to the canvas)</source>
+        <translation>Выровнять по центру по горизонтали (один слой — по холсту)</translation>
+    </message>
+    <message>
+        <source>Align the right edges (one layer: to the canvas)</source>
+        <translation>Выровнять по правому краю (один слой — по холсту)</translation>
+    </message>
+    <message>
+        <source>Align the top edges (one layer: to the canvas)</source>
+        <translation>Выровнять по верху (один слой — по холсту)</translation>
+    </message>
+    <message>
+        <source>Align the middles (one layer: to the canvas)</source>
+        <translation>Выровнять по середине по вертикали (один слой — по холсту)</translation>
+    </message>
+    <message>
+        <source>Align the bottom edges (one layer: to the canvas)</source>
+        <translation>Выровнять по низу (один слой — по холсту)</translation>
+    </message>
+    <message>
+        <source>Distribute across: equal gaps between three or more layers</source>
+        <translation>Распределить по горизонтали: равные промежутки между тремя и более слоями</translation>
+    </message>
+    <message>
+        <source>Distribute down: equal gaps between three or more layers</source>
+        <translation>Распределить по вертикали: равные промежутки между тремя и более слоями</translation>
+    </message>
+    <message>
+        <source>This title has no data fields: give a text layer a field name in the designer («Properties»).</source>
+        <translation>У этого титра нет полей данных: задайте текстовому слою имя поля в дизайнере («Свойства»).</translation>
+    </message>
+    <message>
+        <source>◀ Previous</source>
+        <translation>◀ Предыдущая</translation>
+    </message>
+    <message>
+        <source>Next ▶</source>
+        <translation>Следующая ▶</translation>
+    </message>
+    <message>
+        <source>Row</source>
+        <translation>Строка</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>Прямоугольник</translation>
+    </message>
+    <message>
+        <source>Ellipse</source>
+        <translation>Эллипс</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>Линия</translation>
+    </message>
+    <message>
+        <source>Logo</source>
+        <translation>Логотип</translation>
+    </message>
+    <message>
+        <source>Timer / clock</source>
+        <translation>Таймер / часы</translation>
+    </message>
+    <message>
+        <source>Typewriter</source>
+        <translation>Печатная машинка</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Линейно</translation>
+    </message>
+    <message>
+        <source>Ease in</source>
+        <translation>Плавный старт</translation>
+    </message>
+    <message>
+        <source>Ease out</source>
+        <translation>Плавное окончание</translation>
+    </message>
+    <message>
+        <source>Ease in and out</source>
+        <translation>Плавно в начале и в конце</translation>
+    </message>
+    <message>
+        <source>Back (start)</source>
+        <translation>С отскоком (в начале)</translation>
+    </message>
+    <message>
+        <source>Back (end)</source>
+        <translation>С отскоком (в конце)</translation>
+    </message>
+    <message>
+        <source>Elastic (start)</source>
+        <translation>Упруго (в начале)</translation>
+    </message>
+    <message>
+        <source>Elastic (end)</source>
+        <translation>Упруго (в конце)</translation>
+    </message>
+    <message>
+        <source>Hold (jump)</source>
+        <translation>Скачком</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Fade out</source>
+        <translation>Растворение</translation>
+    </message>
+    <message>
+        <source>Fade in</source>
+        <translation>Проявление</translation>
+    </message>
+    <message>
+        <source>Slide out to the left</source>
+        <translation>Уезд влево</translation>
+    </message>
+    <message>
+        <source>Slide in from the left</source>
+        <translation>Выезд слева</translation>
+    </message>
+    <message>
+        <source>Slide out to the right</source>
+        <translation>Уезд вправо</translation>
+    </message>
+    <message>
+        <source>Slide in from the right</source>
+        <translation>Выезд справа</translation>
+    </message>
+    <message>
+        <source>Slide out to the top</source>
+        <translation>Уезд вверх</translation>
+    </message>
+    <message>
+        <source>Slide in from the top</source>
+        <translation>Выезд сверху</translation>
+    </message>
+    <message>
+        <source>Slide out to the bottom</source>
+        <translation>Уезд вниз</translation>
+    </message>
+    <message>
+        <source>Slide in from the bottom</source>
+        <translation>Выезд снизу</translation>
+    </message>
+    <message>
+        <source>Wipe to the left</source>
+        <translation>Шторка влево</translation>
+    </message>
+    <message>
+        <source>Wipe from the left</source>
+        <translation>Шторка слева</translation>
+    </message>
+    <message>
+        <source>Wipe to the right</source>
+        <translation>Шторка вправо</translation>
+    </message>
+    <message>
+        <source>Wipe from the right</source>
+        <translation>Шторка справа</translation>
+    </message>
+    <message>
+        <source>Wipe to the top</source>
+        <translation>Шторка вверх</translation>
+    </message>
+    <message>
+        <source>Wipe from the top</source>
+        <translation>Шторка сверху</translation>
+    </message>
+    <message>
+        <source>Wipe to the bottom</source>
+        <translation>Шторка вниз</translation>
+    </message>
+    <message>
+        <source>Wipe from the bottom</source>
+        <translation>Шторка снизу</translation>
+    </message>
+    <message>
+        <source>Scale down</source>
+        <translation>Уменьшение</translation>
+    </message>
+    <message>
+        <source>Scale up</source>
+        <translation>Увеличение</translation>
+    </message>
+    <message>
+        <source>Rotate out</source>
+        <translation>Уход с поворотом</translation>
+    </message>
+    <message>
+        <source>Rotate in</source>
+        <translation>Появление с поворотом</translation>
+    </message>
+    <message>
+        <source>Typewriter back, by letters</source>
+        <translation>Печатная машинка назад, по буквам</translation>
+    </message>
+    <message>
+        <source>Typewriter, by letters</source>
+        <translation>Печатная машинка, по буквам</translation>
+    </message>
+    <message>
+        <source>Typewriter back, by words</source>
+        <translation>Печатная машинка назад, по словам</translation>
+    </message>
+    <message>
+        <source>Typewriter, by words</source>
+        <translation>Печатная машинка, по словам</translation>
+    </message>
+    <message>
+        <source>Blur out</source>
+        <translation>Уход в размытие</translation>
+    </message>
+    <message>
+        <source>Blur in</source>
+        <translation>Из размытия</translation>
+    </message>
+    <message>
+        <source>Pulse (scale)</source>
+        <translation>Пульс (масштаб)</translation>
+    </message>
+    <message>
+        <source>Blink (opacity)</source>
+        <translation>Мигание (прозрачность)</translation>
+    </message>
+    <message>
+        <source>Float up and down</source>
+        <translation>Покачивание вверх-вниз</translation>
+    </message>
+    <message>
+        <source>Spin</source>
+        <translation>Вращение</translation>
+    </message>
+    <message>
+        <source>Sway</source>
+        <translation>Раскачивание</translation>
+    </message>
+    <message>
+        <source>Back (overshoot)</source>
+        <translation>С отскоком</translation>
+    </message>
+    <message>
+        <source>Elastic</source>
+        <translation>Упруго</translation>
     </message>
 </context>
 <context>

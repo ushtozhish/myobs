@@ -1929,6 +1929,66 @@ Return feed to the guest: %7</source>
         <source>preset name</source>
         <translation>пресет атауы</translation>
     </message>
+    <message>
+        <source>&lt;input&gt; &lt;field&gt; &lt;text&gt;</source>
+        <translation>&lt;кіріс&gt; &lt;өріс&gt; &lt;мәтін&gt;</translation>
+    </message>
+    <message>
+        <source>A data field of a title (made in the Title Designer) gets a new text: the field by its name or number from 1; changes smoothly on air</source>
+        <translation>Титрдің (дизайнерде жасалған) деректер өрісі жаңа мәтін алады: өріс аты немесе 1-ден бастап нөмірі бойынша; эфирде біртіндеп өзгереді</translation>
+    </message>
+    <message>
+        <source>title/set 4 Name &quot;Anna Ivanova&quot;</source>
+        <translation>title/set 4 Аты &quot;Анна Иванова&quot;</translation>
+    </message>
+    <message>
+        <source>Title: field text</source>
+        <translation>Титр: өріс мәтіні</translation>
+    </message>
+    <message>
+        <source>field</source>
+        <translation>өріс</translation>
+    </message>
+    <message>
+        <source>text</source>
+        <translation>мәтін</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt;</source>
+        <translation>&lt;кіріс&gt;</translation>
+    </message>
+    <message>
+        <source>The next row of a title&apos;s data list (names typed in or read from a CSV file): all its fields at once</source>
+        <translation>Титр деректер тізімінің келесі жолы (қолмен енгізілген немесе CSV файлынан алынған аттар): барлық өрістер бірден</translation>
+    </message>
+    <message>
+        <source>Title: next row</source>
+        <translation>Титр: келесі жол</translation>
+    </message>
+    <message>
+        <source>The previous row of a title&apos;s data list</source>
+        <translation>Титр деректер тізімінің алдыңғы жолы</translation>
+    </message>
+    <message>
+        <source>Title: previous row</source>
+        <translation>Титр: алдыңғы жол</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; &lt;row from 1|first|last&gt;</source>
+        <translation>&lt;кіріс&gt; &lt;1-ден жол|first|last&gt;</translation>
+    </message>
+    <message>
+        <source>A row of a title&apos;s data list by its number</source>
+        <translation>Титр деректер тізімінің жолы нөмірі бойынша</translation>
+    </message>
+    <message>
+        <source>Title: data row</source>
+        <translation>Титр: деректер жолы</translation>
+    </message>
+    <message>
+        <source>row</source>
+        <translation>жол</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -6038,6 +6098,14 @@ Cut point %3 ms, sound %4</source>
         <source>«as it was» brings the fader back to where it was before the triggers moved it. «Command»: any function of the hot key list.</source>
         <translation>«бұрынғыдай» фейдерді триггерлерге дейінгі орнына қайтарады. «Команда»: ыстық пернелер тізіміндегі кез келген функция.</translation>
     </message>
+    <message>
+        <source>When the title has appeared (its In has played)</source>
+        <translation>Титр пайда болғанда (пайда болу ойнап болды)</translation>
+    </message>
+    <message>
+        <source>When the title has gone (its Out has played)</source>
+        <translation>Титр кеткенде (кету ойнап болды)</translation>
+    </message>
 </context>
 <context>
     <name>ColorInput</name>
@@ -6759,6 +6827,1022 @@ Cut point %3 ms, sound %4</source>
     <message>
         <source>Reset</source>
         <translation>Қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>In</source>
+        <translation>Пайда болу</translation>
+    </message>
+    <message>
+        <source>Hold (loop)</source>
+        <translation>Тұр (айналмалы)</translation>
+    </message>
+    <message>
+        <source>Hold</source>
+        <translation>Тұр</translation>
+    </message>
+    <message>
+        <source>Out</source>
+        <translation>Кету</translation>
+    </message>
+    <message>
+        <source>Curve to the next key</source>
+        <translation>Келесі кілтке дейінгі қисық</translation>
+    </message>
+    <message>
+        <source>Copy keys</source>
+        <translation>Кілттерді көшіру</translation>
+    </message>
+    <message>
+        <source>Paste at the play head</source>
+        <translation>Курсорға қою</translation>
+    </message>
+    <message>
+        <source>Delete keys</source>
+        <translation>Кілттерді жою</translation>
+    </message>
+    <message>
+        <source>Add a key at the play head</source>
+        <translation>Курсорда кілт қосу</translation>
+    </message>
+    <message>
+        <source>Title Designer — %1</source>
+        <translation>Титр дизайнері — %1</translation>
+    </message>
+    <message>
+        <source>Layer</source>
+        <translation>Қабат</translation>
+    </message>
+    <message>
+        <source>Animation</source>
+        <translation>Анимация</translation>
+    </message>
+    <message>
+        <source>Data</source>
+        <translation>Деректер</translation>
+    </message>
+    <message>
+        <source>Title and timer</source>
+        <translation>Титр және таймер</translation>
+    </message>
+    <message>
+        <source>Put the title into the input now (on air it changes at once); the window stays</source>
+        <translation>Титрді кіріске қазір жазу (эфирде бірден өзгереді); терезе қалады</translation>
+    </message>
+    <message>
+        <source>Templates ▾</source>
+        <translation>Үлгілер ▾</translation>
+    </message>
+    <message>
+        <source>Ready titles and your own saved ones; open / save a «.myobstitle» file</source>
+        <translation>Дайын титрлер және сіз сақтағандар; «.myobstitle» файлын ашу / сақтау</translation>
+    </message>
+    <message>
+        <source>+ Layer ▾</source>
+        <translation>+ Қабат ▾</translation>
+    </message>
+    <message>
+        <source>A new layer: text, rectangle, ellipse, line, picture, logo, timer / clock, group</source>
+        <translation>Жаңа қабат: мәтін, тіктөртбұрыш, эллипс, сызық, сурет, логотип, таймер / сағат, топ</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <source>Undo the last change (Ctrl+Z)</source>
+        <translation>Соңғы өзгерісті болдырмау (Ctrl+Z)</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Қайталау</translation>
+    </message>
+    <message>
+        <source>Redo (Ctrl+Y, Ctrl+Shift+Z)</source>
+        <translation>Қайталау (Ctrl+Y, Ctrl+Shift+Z)</translation>
+    </message>
+    <message>
+        <source>Align:</source>
+        <translation>Туралау:</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Масштаб</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation>Терезеге</translation>
+    </message>
+    <message>
+        <source>The picture&apos;s size; Ctrl + wheel on the picture also zooms</source>
+        <translation>Сурет өлшемі; суретте Ctrl + дөңгелек те масштабты өзгертеді</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>Фон</translation>
+    </message>
+    <message>
+        <source>Checkerboard</source>
+        <translation>Шахмат</translation>
+    </message>
+    <message>
+        <source>Program</source>
+        <translation>Бағдарлама</translation>
+    </message>
+    <message>
+        <source>What is under the title in the picture</source>
+        <translation>Суретте титрдің астында не тұр</translation>
+    </message>
+    <message>
+        <source>Safe areas</source>
+        <translation>Қауіпсіз аймақтар</translation>
+    </message>
+    <message>
+        <source>Dashed frames: 90 % (action safe) and 80 % (title safe) of the picture, the centre lines</source>
+        <translation>Пунктир жақтаулар: кадрдың 90 % (әрекет аймағы) және 80 % (титр аймағы), орталық сызықтар</translation>
+    </message>
+    <message>
+        <source>Layers (top = in front)</source>
+        <translation>Қабаттар (жоғарғысы — алдында)</translation>
+    </message>
+    <message>
+        <source>Shown</source>
+        <translation>Көрінеді</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Құлып</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Жоғары</translation>
+    </message>
+    <message>
+        <source>Move the layer up (in front of the one above)</source>
+        <translation>Қабатты жоғары (үстіңгісінің алдына)</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>Төмен</translation>
+    </message>
+    <message>
+        <source>Move the layer down (behind)</source>
+        <translation>Қабатты төмен (артқа)</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Көшірме</translation>
+    </message>
+    <message>
+        <source>A copy of the selected layers (Ctrl+D)</source>
+        <translation>Таңдалған қабаттардың көшірмесі (Ctrl+D)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <source>Delete the selected layers (Del)</source>
+        <translation>Таңдалған қабаттарды жою (Del)</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>Топ</translation>
+    </message>
+    <message>
+        <source>Put the selected layers into a new group (moved, faded and cropped together)</source>
+        <translation>Таңдалған қабаттарды жаңа топқа (бірге қозғалады, сөнеді, кесіледі)</translation>
+    </message>
+    <message>
+        <source>Ungroup</source>
+        <translation>Топты тарату</translation>
+    </message>
+    <message>
+        <source>Take the layers out of the selected group</source>
+        <translation>Қабаттарды таңдалған топтан шығару</translation>
+    </message>
+    <message>
+        <source>▶ Play In</source>
+        <translation>▶ Пайда болу</translation>
+    </message>
+    <message>
+        <source>Plays the title as on air: In, then Hold (Space)</source>
+        <translation>Титрді эфирдегідей ойнатады: пайда болу, содан кейін тұр (Бос орын)</translation>
+    </message>
+    <message>
+        <source>Play Out ▶</source>
+        <translation>Кету ▶</translation>
+    </message>
+    <message>
+        <source>Plays the Out from the Hold, as when the title leaves the air</source>
+        <translation>Титр эфирден кеткендегідей кетуді ойнатады</translation>
+    </message>
+    <message>
+        <source>■ Stop</source>
+        <translation>■ Тоқта</translation>
+    </message>
+    <message>
+        <source>Stops; the picture shows the play head&apos;s time again</source>
+        <translation>Тоқтатады; сурет қайтадан курсор уақытын көрсетеді</translation>
+    </message>
+    <message>
+        <source>|◀ Start</source>
+        <translation>|◀ Басы</translation>
+    </message>
+    <message>
+        <source>The play head to 0</source>
+        <translation>Курсор 0-ге</translation>
+    </message>
+    <message>
+        <source>In end</source>
+        <translation>Пайда болу соңы</translation>
+    </message>
+    <message>
+        <source>The play head to the end of the In (the title as it stands)</source>
+        <translation>Курсор пайда болу соңына (титр тұрғандай)</translation>
+    </message>
+    <message>
+        <source>Out start</source>
+        <translation>Кету басы</translation>
+    </message>
+    <message>
+        <source>The play head to the start of the Out</source>
+        <translation>Курсор кетудің басына</translation>
+    </message>
+    <message>
+        <source>Diamonds — key frames (hollow: made by «Animation»). Drag them; Ctrl+C / Ctrl+V; double click on a row — a key; right click — curve. The green / red lines end the In / start the Out.</source>
+        <translation>Ромбтар — кілттік кадрлар (бос: «Анимация» жасаған). Сүйреңіз; Ctrl+C / Ctrl+V; жолды екі рет басу — кілт; оң жақ батырма — қисық. Жасыл / қызыл сызықтар — пайда болу соңы / кету басы.</translation>
+    </message>
+    <message>
+        <source>A key frame of this property at the play head: set (lit) / take away</source>
+        <translation>Осы қасиеттің курсордағы кілттік кадры: қою (жанады) / алу</translation>
+    </message>
+    <message>
+        <source>Select a layer on the picture or in the list. «+ Layer» adds one.</source>
+        <translation>Суреттен немесе тізімнен қабат таңдаңыз. «+ Қабат» жаңасын қосады.</translation>
+    </message>
+    <message>
+        <source>%1 layers selected: the values below change all of them; «Align» lines them up.</source>
+        <translation>Таңдалған қабаттар: %1 — төмендегі мәндер бәрін өзгертеді; «Туралау» оларды тураландырады.</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Аты</translation>
+    </message>
+    <message>
+        <source>The text; a new line — Enter. {timer} — the input&apos;s timer, {clock} — the time of day</source>
+        <translation>Мәтін; жаңа жол — Enter. {timer} — кірістің таймері, {clock} — тәулік уақыты</translation>
+    </message>
+    <message>
+        <source>Insert the timer (its settings: «Title and timer» tab)</source>
+        <translation>Таймерді қою (баптаулары — «Титр және таймер» қойындысы)</translation>
+    </message>
+    <message>
+        <source>not a field</source>
+        <translation>өріс емес</translation>
+    </message>
+    <message>
+        <source>A data field: its name («Name», «Position»). The text then changes without the designer: the tile&apos;s «Text» button, command title/set, the data rows.</source>
+        <translation>Деректер өрісі: оның аты («Аты», «Лауазымы»). Сонда мәтін дизайнерсіз өзгереді: тақтайшадағы «Мәтін» батырмасы, title/set командасы, деректер жолдары.</translation>
+    </message>
+    <message>
+        <source>Data field</source>
+        <translation>Деректер өрісі</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Өлшемі</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Жуан</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>Көлбеу</translation>
+    </message>
+    <message>
+        <source>CAPITALS</source>
+        <translation>БАС ӘРІПТЕР</translation>
+    </message>
+    <message>
+        <source>Letter spacing</source>
+        <translation>Әріп аралығы</translation>
+    </message>
+    <message>
+        <source>Line spacing</source>
+        <translation>Жол аралығы</translation>
+    </message>
+    <message>
+        <source> ×</source>
+        <translation> ×</translation>
+    </message>
+    <message>
+        <source>top</source>
+        <translation>жоғарыда</translation>
+    </message>
+    <message>
+        <source>middle</source>
+        <translation>ортада</translation>
+    </message>
+    <message>
+        <source>bottom</source>
+        <translation>төменде</translation>
+    </message>
+    <message>
+        <source>Vertical</source>
+        <translation>Тігінен</translation>
+    </message>
+    <message>
+        <source>Smaller until it fits the box</source>
+        <translation>Сыйғанша кішірейту</translation>
+    </message>
+    <message>
+        <source>Word wrap</source>
+        <translation>Сөз бойынша тасымалдау</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Құю</translation>
+    </message>
+    <message>
+        <source>Gradient fill</source>
+        <translation>Градиентпен құю</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>Жиек</translation>
+    </message>
+    <message>
+        <source>Stroke width</source>
+        <translation>Жиек қалыңдығы</translation>
+    </message>
+    <message>
+        <source>Rounded corners</source>
+        <translation>Бұрыштарды дөңгелету</translation>
+    </message>
+    <message>
+        <source>Choose a picture…</source>
+        <translation>Сурет таңдау…</translation>
+    </message>
+    <message>
+        <source>PNG, JPG, BMP, GIF, WebP: it is kept inside the title (and the template file)</source>
+        <translation>PNG, JPG, BMP, GIF, WebP: титрдің (және үлгі файлының) ішінде сақталады</translation>
+    </message>
+    <message>
+        <source>no picture</source>
+        <translation>сурет жоқ</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>Сурет</translation>
+    </message>
+    <message>
+        <source>stretch to the box</source>
+        <translation>жақтауға созу</translation>
+    </message>
+    <message>
+        <source>fit inside the box</source>
+        <translation>жақтауға сыйғызу</translation>
+    </message>
+    <message>
+        <source>fill the box (crop)</source>
+        <translation>жақтауды толтыру (кесу)</translation>
+    </message>
+    <message>
+        <source>Picture in the box</source>
+        <translation>Сурет жақтауда</translation>
+    </message>
+    <message>
+        <source>Position and size</source>
+        <translation>Орны және өлшемі</translation>
+    </message>
+    <message>
+        <source>Position X</source>
+        <translation>X орны</translation>
+    </message>
+    <message>
+        <source>Position Y</source>
+        <translation>Y орны</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>Ені</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Биіктігі</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>Бұру</translation>
+    </message>
+    <message>
+        <source>Anchor X</source>
+        <translation>Тірек нүкте X</translation>
+    </message>
+    <message>
+        <source>Anchor Y</source>
+        <translation>Тірек нүкте Y</translation>
+    </message>
+    <message>
+        <source>The anchor point here (the layer stays where it is)</source>
+        <translation>Тірек нүкте осында (қабат орнында қалады)</translation>
+    </message>
+    <message>
+        <source>Anchor</source>
+        <translation>Тірек нүкте</translation>
+    </message>
+    <message>
+        <source>Scale X</source>
+        <translation>Масштаб X</translation>
+    </message>
+    <message>
+        <source>Scale Y</source>
+        <translation>Масштаб Y</translation>
+    </message>
+    <message>
+        <source>Crop, blur, typewriter</source>
+        <translation>Кесу, бұлыңғырлау, басу</translation>
+    </message>
+    <message>
+        <source>Crop left</source>
+        <translation>Сол жақтан кесу</translation>
+    </message>
+    <message>
+        <source>Crop top</source>
+        <translation>Жоғарыдан кесу</translation>
+    </message>
+    <message>
+        <source>Crop right</source>
+        <translation>Оң жақтан кесу</translation>
+    </message>
+    <message>
+        <source>Crop bottom</source>
+        <translation>Төменнен кесу</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation>Бұлыңғырлау</translation>
+    </message>
+    <message>
+        <source>Letters shown</source>
+        <translation>Көрінетін әріптер</translation>
+    </message>
+    <message>
+        <source>Width follows the text</source>
+        <translation>Ені мәтін бойынша</translation>
+    </message>
+    <message>
+        <source>(no text layers)</source>
+        <translation>(мәтін қабаттары жоқ)</translation>
+    </message>
+    <message>
+        <source>Space on each side</source>
+        <translation>Әр жақтағы шегініс</translation>
+    </message>
+    <message>
+        <source>Extra width</source>
+        <translation>Қосымша ені</translation>
+    </message>
+    <message>
+        <source>Shadow and outline</source>
+        <translation>Көлеңке және контур</translation>
+    </message>
+    <message>
+        <source>Shadow direction</source>
+        <translation>Көлеңке бағыты</translation>
+    </message>
+    <message>
+        <source>°</source>
+        <translation>°</translation>
+    </message>
+    <message>
+        <source>Shadow softness</source>
+        <translation>Көлеңке жұмсақтығы</translation>
+    </message>
+    <message>
+        <source>Select a layer: its appearing, leaving and loop are set here.</source>
+        <translation>Қабат таңдаңыз: оның пайда болуы, кетуі және циклы осында орнатылады.</translation>
+    </message>
+    <message>
+        <source>The simple level: a ready motion for In, Out and the Hold loop. It makes key frames on the time line (hollow diamonds) - move one and it becomes your own key.</source>
+        <translation>Қарапайым деңгей: пайда болу, кету және цикл үшін дайын қозғалыс. Ол уақыт сызығында кілттік кадрлар жасайды (бос ромбтар) — біреуін жылжытсаңыз, ол сіздің кілтіңізге айналады.</translation>
+    </message>
+    <message>
+        <source>Motion</source>
+        <translation>Қозғалыс</translation>
+    </message>
+    <message>
+        <source>One cycle</source>
+        <translation>Бір цикл</translation>
+    </message>
+    <message>
+        <source>Delay</source>
+        <translation>Кідіріс</translation>
+    </message>
+    <message>
+        <source>How big the motion is: % for pulse / blink, px for floating, degrees for sway; 0 — the motion&apos;s own</source>
+        <translation>Қозғалыс күші: пульс / жыпылықтау үшін %, жоғары-төмен тербелу үшін px, шайқалу үшін градус; 0 — қозғалыстың өзінікі</translation>
+    </message>
+    <message>
+        <source>Amount</source>
+        <translation>Күші</translation>
+    </message>
+    <message>
+        <source>Curve</source>
+        <translation>Қисық</translation>
+    </message>
+    <message>
+        <source>Appearing (In)</source>
+        <translation>Пайда болу</translation>
+    </message>
+    <message>
+        <source>Leaving (Out)</source>
+        <translation>Кету</translation>
+    </message>
+    <message>
+        <source>Loop while it stands (Hold)</source>
+        <translation>Тұрғанда цикл</translation>
+    </message>
+    <message>
+        <source>Same animation for all layers</source>
+        <translation>Барлық қабатқа осындай анимация</translation>
+    </message>
+    <message>
+        <source>The selected layer&apos;s In, Out and loop go to every layer of the title</source>
+        <translation>Таңдалған қабаттың пайда болуы, кетуі және циклы — титрдің барлық қабатына</translation>
+    </message>
+    <message>
+        <source>Fields: text layers with a field name. Their text changes without the designer — the tile&apos;s «Text», hot keys, OSC / commands «title/set &lt;input&gt; &lt;field&gt; &lt;text&gt;», triggers. Rows: a list of names; «title/next» / «title/prev» show the next / previous row.</source>
+        <translation>Өрістер: өріс аты бар мәтін қабаттары. Олардың мәтіні дизайнерсіз өзгереді — тақтайшадағы «Мәтін», жылдам пернелер, OSC / «title/set &lt;кіріс&gt; &lt;өріс&gt; &lt;мәтін&gt;» командалары, триггерлер. Жолдар: аттар тізімі; «title/next» / «title/prev» келесі / алдыңғы жолды көрсетеді.</translation>
+    </message>
+    <message>
+        <source>+ Row</source>
+        <translation>+ Жол</translation>
+    </message>
+    <message>
+        <source>A new row at the end</source>
+        <translation>Соңына жаңа жол</translation>
+    </message>
+    <message>
+        <source>Delete row</source>
+        <translation>Жолды жою</translation>
+    </message>
+    <message>
+        <source>Delete the selected row</source>
+        <translation>Таңдалған жолды жою</translation>
+    </message>
+    <message>
+        <source>Load CSV…</source>
+        <translation>CSV жүктеу…</translation>
+    </message>
+    <message>
+        <source>Rows from a CSV file (first line: the field names; separator , ; or tab)</source>
+        <translation>CSV файлынан жолдар (бірінші жол — өріс аттары; бөлгіш , ; немесе табуляция)</translation>
+    </message>
+    <message>
+        <source>Show this row</source>
+        <translation>Жолды көрсету</translation>
+    </message>
+    <message>
+        <source>The selected row&apos;s values into the fields (in the picture and, after «Apply», on air)</source>
+        <translation>Таңдалған жолдың мәндері өрістерге (суретте, ал «Қолдану»-дан кейін — эфирде)</translation>
+    </message>
+    <message>
+        <source>Rows from a CSV file</source>
+        <translation>CSV файлынан жолдар</translation>
+    </message>
+    <message>
+        <source>CSV (*.csv *.txt);;All files (*)</source>
+        <translation>CSV (*.csv *.txt);;Барлық файлдар (*)</translation>
+    </message>
+    <message>
+        <source>CSV</source>
+        <translation>CSV</translation>
+    </message>
+    <message>
+        <source>No rows in the file.</source>
+        <translation>Файлда жол жоқ.</translation>
+    </message>
+    <message>
+        <source>Canvas</source>
+        <translation>Кенеп</translation>
+    </message>
+    <message>
+        <source>The project&apos;s format</source>
+        <translation>Жоба форматы</translation>
+    </message>
+    <message>
+        <source>Phases</source>
+        <translation>Фазалар</translation>
+    </message>
+    <message>
+        <source>In ends at</source>
+        <translation>Пайда болу соңы</translation>
+    </message>
+    <message>
+        <source>Out starts at</source>
+        <translation>Кету басы</translation>
+    </message>
+    <message>
+        <source>Out ends at</source>
+        <translation>Кету соңы</translation>
+    </message>
+    <message>
+        <source>Hold loops</source>
+        <translation>Тұрғанда айналады</translation>
+    </message>
+    <message>
+        <source>Hold plays its part of the time line again and again (the «Loop» motions of the layers)</source>
+        <translation>Титр тұрғанда уақыт сызығының оның бөлігі қайта-қайта ойнайды (қабаттардың «Цикл» қозғалыстары)</translation>
+    </message>
+    <message>
+        <source>On air</source>
+        <translation>Эфирде</translation>
+    </message>
+    <message>
+        <source>wait until its Out has played</source>
+        <translation>кету ойнап біткенше күту</translation>
+    </message>
+    <message>
+        <source>cut it off at once</source>
+        <translation>бірден үзу</translation>
+    </message>
+    <message>
+        <source>The title is on the program and a CUT / FADE takes another input: the switch waits for the title&apos;s Out, or the title goes at once. An overlay channel always plays the Out.</source>
+        <translation>Титр бағдарламада, ал CUT / FADE басқа кірісті алады: ауысу титрдің кетуін күтеді, немесе титр бірден жоғалады. Оверлей арнасы әрқашан кетуді ойнатады.</translation>
+    </message>
+    <message>
+        <source>CUT / FADE away from the title</source>
+        <translation>Титрден CUT / FADE</translation>
+    </message>
+    <message>
+        <source>A new text crossfades</source>
+        <translation>Жаңа мәтін біртіндеп</translation>
+    </message>
+    <message>
+        <source>Timer ({timer})</source>
+        <translation>Таймер ({timer})</translation>
+    </message>
+    <message>
+        <source>auto (M:SS / H:MM:SS)</source>
+        <translation>авто (М:СС / С:ММ:СС)</translation>
+    </message>
+    <message>
+        <source>Before the time</source>
+        <translation>Уақыт алдында</translation>
+    </message>
+    <message>
+        <source>After the time</source>
+        <translation>Уақыттан кейін</translation>
+    </message>
+    <message>
+        <source>shows 00:00</source>
+        <translation>00:00 көрсетеді</translation>
+    </message>
+    <message>
+        <source>the title hides</source>
+        <translation>титр жасырылады</translation>
+    </message>
+    <message>
+        <source>counts on in red (+00:05)</source>
+        <translation>қызылмен әрі қарай санайды (+00:05)</translation>
+    </message>
+    <message>
+        <source>Starts when the title goes on air</source>
+        <translation>Титр эфирге шыққанда іске қосылады</translation>
+    </message>
+    <message>
+        <source>Clock ({clock})</source>
+        <translation>Сағат ({clock})</translation>
+    </message>
+    <message>
+        <source> · field «%1»</source>
+        <translation> · өріс «%1»</translation>
+    </message>
+    <message>
+        <source>A picture for the title</source>
+        <translation>Титрге сурет</translation>
+    </message>
+    <message>
+        <source>Pictures (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tga);;All files (*)</source>
+        <translation>Суреттер (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tga);;Барлық файлдар (*)</translation>
+    </message>
+    <message>
+        <source> copy</source>
+        <translation> көшірме</translation>
+    </message>
+    <message>
+        <source>Ready templates</source>
+        <translation>Дайын үлгілер</translation>
+    </message>
+    <message>
+        <source>My templates</source>
+        <translation>Менің үлгілерім</translation>
+    </message>
+    <message>
+        <source>(none yet: «Save as a template…»)</source>
+        <translation>(әзірге жоқ: «Үлгі ретінде сақтау…»)</translation>
+    </message>
+    <message>
+        <source>Save as a template…</source>
+        <translation>Үлгі ретінде сақтау…</translation>
+    </message>
+    <message>
+        <source>Open a title file…</source>
+        <translation>Титр файлын ашу…</translation>
+    </message>
+    <message>
+        <source>Open a title</source>
+        <translation>Титрді ашу</translation>
+    </message>
+    <message>
+        <source>MyOBS title (*.myobstitle)</source>
+        <translation>MyOBS титрі (*.myobstitle)</translation>
+    </message>
+    <message>
+        <source>Save to a file…</source>
+        <translation>Файлға сақтау…</translation>
+    </message>
+    <message>
+        <source>Save the title</source>
+        <translation>Титрді сақтау</translation>
+    </message>
+    <message>
+        <source>Open the templates folder</source>
+        <translation>Үлгілер қалтасын ашу</translation>
+    </message>
+    <message>
+        <source>Not a MyOBS title: %1</source>
+        <translation>Бұл MyOBS титрі емес: %1</translation>
+    </message>
+    <message>
+        <source>Cannot write %1</source>
+        <translation>%1 жазу мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>Save as a template</source>
+        <translation>Үлгі ретінде сақтау</translation>
+    </message>
+    <message>
+        <source>Template name:</source>
+        <translation>Үлгі аты:</translation>
+    </message>
+    <message>
+        <source>▶ Playing…</source>
+        <translation>▶ Ойнап жатыр…</translation>
+    </message>
+    <message>
+        <source>Align the left edges (one layer: to the canvas)</source>
+        <translation>Сол жиек бойынша туралау (бір қабат — кенеп бойынша)</translation>
+    </message>
+    <message>
+        <source>Align the centres across (one layer: to the canvas)</source>
+        <translation>Көлденең орталық бойынша туралау (бір қабат — кенеп бойынша)</translation>
+    </message>
+    <message>
+        <source>Align the right edges (one layer: to the canvas)</source>
+        <translation>Оң жиек бойынша туралау (бір қабат — кенеп бойынша)</translation>
+    </message>
+    <message>
+        <source>Align the top edges (one layer: to the canvas)</source>
+        <translation>Жоғарғы жиек бойынша туралау (бір қабат — кенеп бойынша)</translation>
+    </message>
+    <message>
+        <source>Align the middles (one layer: to the canvas)</source>
+        <translation>Тік орталық бойынша туралау (бір қабат — кенеп бойынша)</translation>
+    </message>
+    <message>
+        <source>Align the bottom edges (one layer: to the canvas)</source>
+        <translation>Төменгі жиек бойынша туралау (бір қабат — кенеп бойынша)</translation>
+    </message>
+    <message>
+        <source>Distribute across: equal gaps between three or more layers</source>
+        <translation>Көлденең тарату: үш не одан көп қабат арасында бірдей аралық</translation>
+    </message>
+    <message>
+        <source>Distribute down: equal gaps between three or more layers</source>
+        <translation>Тігінен тарату: үш не одан көп қабат арасында бірдей аралық</translation>
+    </message>
+    <message>
+        <source>This title has no data fields: give a text layer a field name in the designer («Properties»).</source>
+        <translation>Бұл титрде деректер өрісі жоқ: дизайнерде мәтін қабатына өріс атын беріңіз («Қасиеттер»).</translation>
+    </message>
+    <message>
+        <source>◀ Previous</source>
+        <translation>◀ Алдыңғы</translation>
+    </message>
+    <message>
+        <source>Next ▶</source>
+        <translation>Келесі ▶</translation>
+    </message>
+    <message>
+        <source>Row</source>
+        <translation>Жол</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>Тіктөртбұрыш</translation>
+    </message>
+    <message>
+        <source>Ellipse</source>
+        <translation>Эллипс</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>Сызық</translation>
+    </message>
+    <message>
+        <source>Logo</source>
+        <translation>Логотип</translation>
+    </message>
+    <message>
+        <source>Timer / clock</source>
+        <translation>Таймер / сағат</translation>
+    </message>
+    <message>
+        <source>Typewriter</source>
+        <translation>Жазу машинкасы</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Сызықтық</translation>
+    </message>
+    <message>
+        <source>Ease in</source>
+        <translation>Баяу бастау</translation>
+    </message>
+    <message>
+        <source>Ease out</source>
+        <translation>Баяу аяқтау</translation>
+    </message>
+    <message>
+        <source>Ease in and out</source>
+        <translation>Басы мен соңы баяу</translation>
+    </message>
+    <message>
+        <source>Back (start)</source>
+        <translation>Серпіліспен (басында)</translation>
+    </message>
+    <message>
+        <source>Back (end)</source>
+        <translation>Серпіліспен (соңында)</translation>
+    </message>
+    <message>
+        <source>Elastic (start)</source>
+        <translation>Серпімді (басында)</translation>
+    </message>
+    <message>
+        <source>Elastic (end)</source>
+        <translation>Серпімді (соңында)</translation>
+    </message>
+    <message>
+        <source>Hold (jump)</source>
+        <translation>Секіріспен</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Жоқ</translation>
+    </message>
+    <message>
+        <source>Fade out</source>
+        <translation>Біртіндеп сөну</translation>
+    </message>
+    <message>
+        <source>Fade in</source>
+        <translation>Біртіндеп пайда болу</translation>
+    </message>
+    <message>
+        <source>Slide out to the left</source>
+        <translation>Солға шығу</translation>
+    </message>
+    <message>
+        <source>Slide in from the left</source>
+        <translation>Сол жақтан кіру</translation>
+    </message>
+    <message>
+        <source>Slide out to the right</source>
+        <translation>Оңға шығу</translation>
+    </message>
+    <message>
+        <source>Slide in from the right</source>
+        <translation>Оң жақтан кіру</translation>
+    </message>
+    <message>
+        <source>Slide out to the top</source>
+        <translation>Жоғары шығу</translation>
+    </message>
+    <message>
+        <source>Slide in from the top</source>
+        <translation>Жоғарыдан кіру</translation>
+    </message>
+    <message>
+        <source>Slide out to the bottom</source>
+        <translation>Төмен шығу</translation>
+    </message>
+    <message>
+        <source>Slide in from the bottom</source>
+        <translation>Төменнен кіру</translation>
+    </message>
+    <message>
+        <source>Wipe to the left</source>
+        <translation>Перде солға</translation>
+    </message>
+    <message>
+        <source>Wipe from the left</source>
+        <translation>Перде сол жақтан</translation>
+    </message>
+    <message>
+        <source>Wipe to the right</source>
+        <translation>Перде оңға</translation>
+    </message>
+    <message>
+        <source>Wipe from the right</source>
+        <translation>Перде оң жақтан</translation>
+    </message>
+    <message>
+        <source>Wipe to the top</source>
+        <translation>Перде жоғары</translation>
+    </message>
+    <message>
+        <source>Wipe from the top</source>
+        <translation>Перде жоғарыдан</translation>
+    </message>
+    <message>
+        <source>Wipe to the bottom</source>
+        <translation>Перде төмен</translation>
+    </message>
+    <message>
+        <source>Wipe from the bottom</source>
+        <translation>Перде төменнен</translation>
+    </message>
+    <message>
+        <source>Scale down</source>
+        <translation>Кішірею</translation>
+    </message>
+    <message>
+        <source>Scale up</source>
+        <translation>Үлкею</translation>
+    </message>
+    <message>
+        <source>Rotate out</source>
+        <translation>Бұрылып кету</translation>
+    </message>
+    <message>
+        <source>Rotate in</source>
+        <translation>Бұрылып пайда болу</translation>
+    </message>
+    <message>
+        <source>Typewriter back, by letters</source>
+        <translation>Жазу машинкасы кері, әріппен</translation>
+    </message>
+    <message>
+        <source>Typewriter, by letters</source>
+        <translation>Жазу машинкасы, әріппен</translation>
+    </message>
+    <message>
+        <source>Typewriter back, by words</source>
+        <translation>Жазу машинкасы кері, сөзбен</translation>
+    </message>
+    <message>
+        <source>Typewriter, by words</source>
+        <translation>Жазу машинкасы, сөзбен</translation>
+    </message>
+    <message>
+        <source>Blur out</source>
+        <translation>Бұлыңғырланып кету</translation>
+    </message>
+    <message>
+        <source>Blur in</source>
+        <translation>Бұлыңғырдан шығу</translation>
+    </message>
+    <message>
+        <source>Pulse (scale)</source>
+        <translation>Пульс (масштаб)</translation>
+    </message>
+    <message>
+        <source>Blink (opacity)</source>
+        <translation>Жыпылықтау (мөлдірлік)</translation>
+    </message>
+    <message>
+        <source>Float up and down</source>
+        <translation>Жоғары-төмен тербелу</translation>
+    </message>
+    <message>
+        <source>Spin</source>
+        <translation>Айналу</translation>
+    </message>
+    <message>
+        <source>Sway</source>
+        <translation>Шайқалу</translation>
+    </message>
+    <message>
+        <source>Back (overshoot)</source>
+        <translation>Серпіліспен</translation>
+    </message>
+    <message>
+        <source>Elastic</source>
+        <translation>Серпімді</translation>
     </message>
 </context>
 <context>

@@ -26,6 +26,7 @@
 #include "titledoc.hpp"
 
 #include <QApplication>
+#include <QBuffer>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDesktopServices>
@@ -1286,6 +1287,17 @@ public:
 			tabs_->setCurrentIndex(3);
 	}
 
+	/* the demo: the window keeps its (private) title; a layer selected, a tab shown */
+	void Own(obs_source_t *s) { owned_ = obs_source_get_ref(s); }
+	void DemoShow(const std::string &layer, int tab, double time)
+	{
+		if (st_.Index(layer) >= 0)
+			st_.sel = {layer};
+		st_.time = time;
+		OnChanged(DesignState::Selection | DesignState::Time);
+		tabs_->setCurrentIndex(tab);
+	}
+
 	void accept() override
 	{
 		Apply();
@@ -1318,12 +1330,12 @@ private:
 		canvasScroll_->setWidget(canvas_);
 		canvasScroll_->setWidgetResizable(true);
 		canvasScroll_->setAlignment(Qt::AlignCenter);
-		canvasScroll_->setMinimumWidth(480);
+		canvasScroll_->setMinimumWidth(340);
 		canvas_->onZoom = [this](double z) { SetZoom(z); };
 		hsplit->addWidget(canvasScroll_);
 		tabs_ = new QTabWidget(hsplit);
 		tabs_->setObjectName("titleTabs");
-		tabs_->setMinimumWidth(400);
+		tabs_->setMinimumWidth(520);
 		propsScroll_ = Scroller();
 		animScroll_ = Scroller();
 		tabs_->addTab(propsScroll_, TT("Layer"));
@@ -1334,7 +1346,7 @@ private:
 		hsplit->setStretchFactor(0, 0);
 		hsplit->setStretchFactor(1, 1);
 		hsplit->setStretchFactor(2, 0);
-		hsplit->setSizes({250, 820, 440});
+		hsplit->setSizes({240, 760, 540});
 
 		auto *tlBox = new QWidget(vsplit);
 		auto *tl = new QVBoxLayout(tlBox);
@@ -1495,7 +1507,7 @@ private:
 		layers_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
 		layers_->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
 		layers_->setSelectionMode(QAbstractItemView::ExtendedSelection);
-		layers_->setMinimumWidth(230);
+		layers_->setMinimumWidth(200);
 		layers_->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
 		v->addWidget(layers_, 1);
 		auto *grid = new QGridLayout();
@@ -1556,7 +1568,7 @@ private:
 		return w;
 	}
 
-	QLayout *Transport()
+	QVBoxLayout *Transport()
 	{
 		auto *h = new QHBoxLayout();
 		h->setSpacing(4);
@@ -1590,11 +1602,14 @@ private:
 		h->addSpacing(10);
 		h->addWidget(timeLabel_);
 		h->addStretch(1);
+		auto *v = new QVBoxLayout();
+		v->setSpacing(2);
+		v->addLayout(h);
 		auto *hint = new QLabel(TT("Diamonds — key frames (hollow: made by «Animation»). Drag them; Ctrl+C / Ctrl+V; double click on a row — a key; right click — curve. The green / red lines end the In / start the Out."), this);
 		hint->setWordWrap(true);
 		hint->setObjectName("titleHint");
-		h->addWidget(hint, 2);
-		return h;
+		v->addWidget(hint);
+		return v;
 	}
 
 	/* ---- the layer's properties ---- */
@@ -1618,6 +1633,7 @@ private:
 		h->setContentsMargins(0, 0, 0, 0);
 		h->setSpacing(4);
 		auto *k = new knobui::Knob(QString(), sp, row, look);
+		k->FaceWidget()->setMinimumWidth(look == knobui::Look::Slider ? 90 : k->FaceWidget()->minimumWidth());
 		h->addWidget(k, 1);
 		/* the key at the play head: set / take away (◆ lit = a key here) */
 		auto *key = new QPushButton(QString::fromUtf8("◆"), row);
@@ -1702,7 +1718,7 @@ private:
 				     std::function<void(td::Layer &, uint32_t)> set)
 	{
 		td::Layer *l = st_.Sel();
-		auto *c = new gradui::ColorField(Abgr(l ? get(*l) : 0xFFFFFFFF), w, true);
+		auto *c = new gradui::ColorField(Abgr(l ? get(*l) : 0xFFFFFFFF), w);
 		f->addRow(RowLabel(label, w), c);
 		c->onChanged = [this, set, label](const QColor &q) { Style("colour " + label, [&](td::Layer &x) { set(x, ToAbgrU(q)); }); };
 		return c;
@@ -1719,6 +1735,8 @@ private:
 		sp.dec = dec;
 		sp.unit = unit;
 		auto *k = new knobui::Knob(QString(), sp, w, look);
+		if (look == knobui::Look::Slider)
+			k->FaceWidget()->setMinimumWidth(90);
 		if (td::Layer *l = st_.Sel())
 			k->SetValue(get(*l));
 		f->addRow(RowLabel(label, w), k);
@@ -2287,7 +2305,8 @@ private:
 		phaseKnob(TT("In ends at"), &st_.doc.inEnd);
 		phaseKnob(TT("Out starts at"), &st_.doc.outStart);
 		phaseKnob(TT("Out ends at"), &st_.doc.end);
-		auto *loop = new QCheckBox(TT("Hold plays its part of the time line again and again (loop)"), w);
+		auto *loop = new QCheckBox(TT("Hold loops"), w);
+		loop->setToolTip(TT("Hold plays its part of the time line again and again (the «Loop» motions of the layers)"));
 		loop->setChecked(st_.doc.loopHold);
 		pf->addRow("", loop);
 		connect(loop, &QCheckBox::toggled, this, [this](bool on) {
@@ -3037,6 +3056,7 @@ private:
 		applied_ = true;
 	}
 
+	OBSSourceAutoRelease owned_; /* the demo's own title (declared first: released last) */
 	obs_source_t *source_;
 	obs_source_t *preview_ = nullptr;
 	OBSDataAutoRelease backup_, settings_;
@@ -3058,5 +3078,104 @@ private:
 	bool syncing_ = false, dirty_ = true, applied_ = false, myobsPlaying_ = false;
 	int idle_ = 0;
 };
+
+/* the demo's windows (main.cpp DemoDialogs, screenshots dpi<scale>_dlg_titledesigner*.png): a lower third
+ * with a logo, a clock, a typewriter line in Kazakh, own key frames and data rows */
+inline std::vector<std::pair<QString, QDialog *>> DesignerDemoDialogs(QWidget *parent)
+{
+	std::vector<std::pair<QString, QDialog *>> out;
+	obs_video_info ovi = {};
+	obs_get_video_info(&ovi);
+	const uint32_t cw = ovi.base_width ? ovi.base_width : 1920, ch = ovi.base_height ? ovi.base_height : 1080;
+	td::Doc d = td::BuiltinTemplate("lower_modern", cw, ch);
+	d.tpl = "demo";
+	{ /* a logo: a picture made here */
+		QImage logo(256, 256, QImage::Format_ARGB32_Premultiplied);
+		logo.fill(Qt::transparent);
+		QPainter g(&logo);
+		g.setRenderHint(QPainter::Antialiasing, true);
+		g.setBrush(QColor("#e0312b"));
+		g.setPen(Qt::NoPen);
+		g.drawEllipse(QRectF(8, 8, 240, 240));
+		g.setPen(Qt::white);
+		g.setFont(QFont("Segoe UI", 54, QFont::Bold));
+		g.drawText(QRect(0, 0, 256, 256), Qt::AlignCenter, "TV");
+		g.end();
+		QByteArray png;
+		QBuffer buf(&png);
+		buf.open(QIODevice::WriteOnly);
+		logo.save(&buf, "PNG");
+		d.assets.push_back({"logo", "logo.png", td::Base64Encode(std::vector<uint8_t>(png.begin(), png.end()))});
+		td::Layer l = td::NewLayer(d, td::LayerType::Logo);
+		l.id = "logo";
+		l.name = S(QString::fromUtf8("Логотип"));
+		l.asset = "logo";
+		l.Set(td::Prop::W, cw * 0.075);
+		l.Set(td::Prop::H, cw * 0.075);
+		l.Set(td::Prop::X, cw * 0.95 - cw * 0.0375);
+		l.Set(td::Prop::Y, ch * 0.05 + cw * 0.0375);
+		l.in.preset = (int)td::Preset::Scale;
+		l.in.ease = td::SimpleEase::Back;
+		l.loop.preset = (int)td::LoopPreset::Pulse;
+		d.layers.push_back(l);
+	}
+	{
+		td::Layer c = td::NewLayer(d, td::LayerType::Timer);
+		c.id = "clock";
+		c.name = S(QString::fromUtf8("Часы"));
+		c.text = "{clock}";
+		c.size = ch * 0.045;
+		c.Set(td::Prop::W, cw * 0.15);
+		c.Set(td::Prop::H, ch * 0.07);
+		c.Set(td::Prop::X, cw * 0.95 - cw * 0.075 - cw * 0.09);
+		c.Set(td::Prop::Y, ch * 0.05 + cw * 0.0375);
+		c.shadow = true;
+		d.layers.push_back(c);
+	}
+	{
+		td::Layer t = td::NewLayer(d, td::LayerType::Text);
+		t.id = "ticker";
+		t.name = S(QString::fromUtf8("Строка"));
+		t.text = S(QString::fromUtf8("Тікелей эфир · Прямой эфир · Алматы"));
+		t.size = ch * 0.04;
+		t.Set(td::Prop::W, cw * 0.6);
+		t.Set(td::Prop::H, ch * 0.06);
+		t.Set(td::Prop::AnchorX, 0);
+		t.Set(td::Prop::X, cw * 0.05);
+		t.Set(td::Prop::Y, ch * 0.08);
+		t.in.preset = (int)td::Preset::TypeLetters;
+		t.in.dur = 0.8;
+		t.outline = true;
+		t.outlineW = 2;
+		d.layers.push_back(t);
+		/* own key frames: a small sway in the Hold */
+		td::Layer &l = d.layers.back();
+		td::SetKey(l, td::Prop::Rotation, d.inEnd, 0.0);
+		td::SetKey(l, td::Prop::Rotation, d.inEnd + 0.6, -3.0, td::Ease::BackOut);
+		td::SetKey(l, td::Prop::Rotation, d.inEnd + 1.4, 0.0);
+	}
+	td::RegenerateAll(d);
+	d.data.columns = {S(QString::fromUtf8("Имя")), S(QString::fromUtf8("Должность"))};
+	d.data.rows = {{S(QString::fromUtf8("Анна Иванова")), S(QString::fromUtf8("Режиссёр"))},
+		       {S(QString::fromUtf8("Ерлан Сапаров")), S(QString::fromUtf8("Оператор"))},
+		       {S(QString::fromUtf8("Әсел Қанатқызы")), S(QString::fromUtf8("Продюсер"))}};
+	struct View {
+		const char *tag;
+		const char *layer;
+		int tab;
+	};
+	for (const View &v : {View{"titledesigner", "title_text", 0}, View{"titledesigner_anim", "title", 1}, View{"titledesigner_data", "ticker", 2}}) {
+		OBSDataAutoRelease s = obs_data_create();
+		myobs::TitleWriteDocument(s, d);
+		OBSSourceAutoRelease src = obs_source_create_private(myobs::kTitleSourceId, "Title Designer demo", s);
+		if (!src)
+			continue;
+		auto *dlg = new TitleEditor(src, QString::fromUtf8("Титр 1"), parent);
+		dlg->Own(src);
+		dlg->DemoShow(v.layer, v.tab, d.inEnd + 0.3);
+		out.push_back({v.tag, dlg});
+	}
+	return out;
+}
 
 } // namespace titlesui

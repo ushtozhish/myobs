@@ -3190,6 +3190,8 @@ public:
 			}
 		for (auto &d : colorinputui::DemoDialogs(this)) /* «Цвет»: solid and gradient */
 			out.push_back(d);
+		for (auto &d : titlesui::DesignerDemoDialogs(this)) /* Title Designer: layers, properties, time line */
+			out.push_back(d);
 		return out;
 	}
 	void DemoDone()
