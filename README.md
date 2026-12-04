@@ -6,30 +6,12 @@
 
 **A live production program for Windows: vMix-style switching, broadcast-hardware reliability.**
 
-> Version **0.11.2 (beta)**. Everything described below works end to end and is checked by automatic
+> Version **0.11.1 (beta)**. Everything described below works end to end and is checked by automatic
 > tests on every build. The program is being tested on real broadcast hardware now.
 > Download: [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
 
 ### What's new in 0.11.2
 
-- **A new main window layout**: the load line moved to the very bottom (one thin line, the font gets smaller
-  in a narrow window, the graphics card as «NVIDIA GPU»), the monitors went up. **● Record** and **● Live ▾**
-  sit over the right corner of PROGRAM: grey while off, the red of CUT with the time while running; the arrow
-  ▾ (or a right click) opens the platforms window (the «Stream» button is gone).
-- **One switching row**: transitions on the left, the **overlay cubes 1–4** on the right — coloured like vMix
-  (blue, green, yellow, violet), the one on air bright with a white frame; the numbers 1–4 on the tiles have the
-  same colours. What a channel holds is in the cube's tooltip.
-- **Overlay in PREVIEW, as in vMix**: a right click on a cube (or on 1–4 of a tile) shows the overlay over PREVIEW
-  exactly as it would be on air, not on air (the cube is yellow); again — out of PREVIEW. A left click takes it on
-  air with its own transition; the next CUT / FADE / MERGE / stinger takes previewed overlays on air with the input
-  (vMix does the same). Command `overlay/preview <channel> [input] [on|off|toggle]`; channel settings — Shift + right click.
-- **The strip of buttons at the bottom**: **+ Sources ▴** (one compact menu of every input type) on the left;
-  Analytics, Multiview, **Screens ▴** (S1…S4 with what they show: click — Preview to it, right click — its
-  settings; «Set up screens…»), Layers, Colour, Mixer on the right. «Sound on tiles» is a speaker icon right of
-  the input tabs. Hot keys, MIDI, OSC and commands work as before.
-- **New input «Blank»** (like vMix Blank): a transparent canvas of its own — the project's size or 1920×1080,
-  1080×1920, 1080×1080, 3840×2160, any — with a transparent or coloured background (with opacity). Its layers
-  lie inside its canvas and end at its edge; on air the canvas is fitted into the project's frame.
 - **Input «Colour»: solid or gradient.** Its window opens right after adding: a colour with opacity, an eyedropper
   (any pixel of the screen) and the last colours used — or a gradient with the titles' editor (linear, radial,
   diamond, conic, 2–8 stops with opacity) and the presets «Top to bottom», «Vignette», «Diagonal». Colour inputs of
