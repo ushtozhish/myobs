@@ -75,6 +75,7 @@ extern "C" {
 #include <thread>
 #include <vector>
 
+#include "frameclock.hpp"
 #include "hwadapter.hpp"
 
 OBS_DECLARE_MODULE()
@@ -811,11 +812,16 @@ public:
 
 	/* ---- every video frame (graphics thread) ---- */
 
-	void Tick(float seconds)
+	void Tick(float rawSeconds)
 	{
 		const double fps = fps_.load();
 		if (fps <= 0.0)
 			return;
+		/* the exact time of the project frames this tick (29.97: 1001/30000 s), not libobs' rounded float:
+		 * no frame shown twice, no drift over a long clip (plugins/common/frameclock.hpp) */
+		obs_video_info ovi = {};
+		const double seconds = obs_get_video_info(&ovi) ? myobs::frameclock::TickSeconds(rawSeconds, ovi.fps_num, ovi.fps_den)
+								: (double)rawSeconds;
 
 		int64_t idx;
 		bool playing, jumped, shuttle = false;

@@ -4191,6 +4191,10 @@ MyOBS restarts with the new project.</source>
         <translation>. Тоқтатып, басқа жобаны ашу керек пе?
 MyOBS жаңа жобамен қайта іске қосылады.</translation>
     </message>
+    <message>
+        <source>Frame size</source>
+        <translation>Кадр өлшемі</translation>
+    </message>
 </context>
 <context>
     <name>Properties</name>
@@ -4863,6 +4867,92 @@ MyOBS жаңа жобамен қайта іске қосылады.</translation
     <message>
         <source>Actions when the recording or the stream starts or stops</source>
         <translation>Жазу немесе стрим басталғанда не тоқтағанда орындалатын әрекеттер</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Жоба</translation>
+    </message>
+    <message>
+        <source>Vertical</source>
+        <translation>Тік</translation>
+    </message>
+    <message>
+        <source>Width and height change places: 1920×1080 ⇄ 1080×1920 (for any size)</source>
+        <translation>Ені мен биіктігі орын ауыстырады: 1920×1080 ⇄ 1080×1920 (кез келген өлшем үшін)</translation>
+    </message>
+    <message>
+        <source>Frame size</source>
+        <translation>Кадр өлшемі</translation>
+    </message>
+    <message>
+        <source>Custom size</source>
+        <translation>Өз өлшемі</translation>
+    </message>
+    <message>
+        <source>Custom size…</source>
+        <translation>Өз өлшемі…</translation>
+    </message>
+    <message>
+        <source>Frame rate</source>
+        <translation>Кадр жиілігі</translation>
+    </message>
+    <message>
+        <source>One format per project. 29.97, 59.94 and 23.976 are exact (30000/1001, 60000/1001, 24000/1001). After a new size every input is fitted into the whole frame again (a picture in the centre stays in the centre); layers placed by hand keep their place relative to the frame; titles keep their corner; tiles, multiview and screens follow the new format.</source>
+        <translation>Бір жобаға бір формат. 29.97, 59.94 және 23.976 — дәл (30000/1001, 60000/1001, 24000/1001). Өлшем өзгергенде әр кіріс бүкіл кадрға қайта сыйғызылады (ортадағы сурет ортада қалады); қолмен қойылған қабаттар кадрға қатысты орнын сақтайды; титрлер өз бұрышында қалады; плиткалар, мультивью және экрандар жаңа форматқа көшеді.</translation>
+    </message>
+    <message>
+        <source>Apply to all inputs</source>
+        <translation>Барлық кірістерге қолдану</translation>
+    </message>
+    <message>
+        <source>Sets this «Picture in the frame» on every input of the project (asks first)</source>
+        <translation>Осы «Кадрдағы суретті» жобаның барлық кірістеріне қояды (алдымен сұрайды)</translation>
+    </message>
+    <message>
+        <source>Default picture in the frame</source>
+        <translation>Әдепкі сыйғызу</translation>
+    </message>
+    <message>
+        <source>For inputs added from now on; each input keeps its own choice in its properties («Picture in the frame»).</source>
+        <translation>Осы сәттен бастап қосылған кірістер үшін; әр кірістің өз таңдауы оның қасиеттерінде қалады («Кадрдағы сурет»).</translation>
+    </message>
+    <message>
+        <source>A new size, frame rate or GPU is applied by a restart of MyOBS (a few seconds), only after you confirm it; the project opens again as it was. The engine cannot change the format while recording, the stream, calls, NDI or screen outputs run.</source>
+        <translation>Жаңа өлшем, кадр жиілігі немесе бейнекарта MyOBS-ты қайта іске қосу арқылы (бірнеше секунд) және тек сіз растағаннан кейін қолданылады; жоба сол күйінде қайта ашылады. Жазу, эфир, қоңыраулар, NDI немесе экрандарға шығару жүріп жатқанда қозғалтқыш форматты өзгертпейді.</translation>
+    </message>
+    <message>
+        <source>Set «%1» as «Picture in the frame» of every input of the project?
+Pictures on air change at once.</source>
+        <translation>Жобаның барлық кірістеріне «Кадрдағы сурет» ретінде «%1» қою керек пе?
+Эфирдегі сурет бірден өзгереді.</translation>
+    </message>
+    <message>
+        <source>New format: %1×%2, %3 fps.</source>
+        <translation>Жаңа формат: %1×%2, %3 кадр/с.</translation>
+    </message>
+    <message>
+        <source>the stream («● Live»)</source>
+        <translation>эфир («● Эфир»)</translation>
+    </message>
+    <message>
+        <source>the recording</source>
+        <translation>жазу</translation>
+    </message>
+    <message>
+        <source>MyOBS restarts to apply it (a few seconds); the project opens again as it was.</source>
+        <translation>Қолдану үшін MyOBS қайта іске қосылады (бірнеше секунд); жоба сол күйінде ашылады.</translation>
+    </message>
+    <message>
+        <source>⚠ Running now: %1. They stop for the restart (the recording file is finished and closed) and are not started again by themselves.</source>
+        <translation>⚠ Қазір жүріп жатыр: %1. Қайта іске қосу үшін олар тоқтайды (жазу файлы аяқталып, жабылады) және өздігінен қайта басталмайды.</translation>
+    </message>
+    <message>
+        <source>Restart now</source>
+        <translation>Қазір қайта іске қосу</translation>
+    </message>
+    <message>
+        <source>At the next start</source>
+        <translation>Келесі іске қосқанда</translation>
     </message>
 </context>
 <context>
@@ -8713,6 +8803,10 @@ Add these bindings (a control already bound gets the preset&apos;s function)?</s
         <source>Click: «Analytics» with every number.</source>
         <translation>Шерту — барлық сандары бар «Аналитика».</translation>
     </message>
+    <message>
+        <source>The stream and the recording go on. Check the output in Settings → «NDI / SRT outputs», then press its Start button.</source>
+        <translation>Эфир мен жазу жалғасады. Шығысты Баптаулар → «NDI / SRT шығыстары» ішінде тексеріп, оның «Бастау» батырмасын басыңыз.</translation>
+    </message>
 </context>
 <context>
     <name>Transitions</name>
@@ -9833,6 +9927,46 @@ The program does not change.</source>
     <message>
         <source>no address</source>
         <translation>мекенжай жоқ</translation>
+    </message>
+    <message>
+        <source>By hand — the Start / Stop button</source>
+        <translation>Қолмен — «Бастау» / «Тоқтату» батырмасы</translation>
+    </message>
+    <message>
+        <source>When MyOBS starts</source>
+        <translation>MyOBS іске қосылғанда</translation>
+    </message>
+    <message>
+        <source>Together with «● Live» (starts and stops with it)</source>
+        <translation>«Эфирмен» бірге (онымен бірге басталып, тоқтайды)</translation>
+    </message>
+    <message>
+        <source>Together with «● Record» (starts and stops with it)</source>
+        <translation>«Жазумен» бірге (онымен бірге басталып, тоқтайды)</translation>
+    </message>
+    <message>
+        <source>The Start / Stop button and the commands work in every mode</source>
+        <translation>«Бастау» / «Тоқтату» батырмасы мен командалар кез келген режимде жұмыс істейді</translation>
+    </message>
+    <message>
+        <source>When it starts</source>
+        <translation>Іске қосу</translation>
+    </message>
+    <message>
+        <source>NDI «%1» did not start</source>
+        <translation>NDI «%1» іске қосылмады</translation>
+    </message>
+    <message>
+        <source>SRT «%1» did not start</source>
+        <translation>SRT «%1» іске қосылмады</translation>
+    </message>
+    <message>
+        <source>NDI «%1»</source>
+        <translation>NDI «%1»</translation>
+    </message>
+    <message>
+        <source>SRT «%1»</source>
+        <translation>SRT «%1»</translation>
     </message>
 </context>
 <context>

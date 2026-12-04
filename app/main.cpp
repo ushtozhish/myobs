@@ -1357,7 +1357,37 @@ public:
 		}
 		inputs_->DemoDone();
 		appsettings::SettingsDialog sd(this, hooks_, hotkeys_);
-		look(&sd, "settings");
+		look(&sd, "settings"); /* opens on «Проект» */
+		{ /* «Проект»: the full list of frame rates, «Вертикальный» turns the size, the default fit of new inputs */
+			auto *size = sd.findChild<QComboBox *>("projectSize");
+			auto *fps = sd.findChild<QComboBox *>("projectFps");
+			auto *vertical = sd.findChild<QPushButton *>("projectVertical");
+			auto *fit = sd.findChild<QComboBox *>("projectDefaultFit");
+			auto *fitAll = sd.findChild<QPushButton *>("projectFitAll");
+			check(fps && fps->count() >= 9 && fps->isEnabled(), QString("«Project» at %1: every frame rate can be chosen (%2)").arg(tag).arg(fps ? fps->count() : 0));
+			check(fit && fit->count() == 3 && fitAll && fitAll->isVisible(), QString("«Project» at %1: default picture in the frame and «Apply to all inputs» shown").arg(tag));
+			if (size && vertical) {
+				const QString before = size->currentText();
+				vertical->click();
+				QApplication::processEvents();
+				const QString after = size->currentText();
+				check(vertical->isChecked() != (before == after) && after.startsWith("1080×1920") == before.startsWith("1920×1080"),
+				      QString("«Vertical» at %1: «%2» -> «%3»").arg(tag, before, after));
+				demoui::Wait(150);
+				sd.grab().save(dir + "/" + tag + "_dlg_settings_vertical.png");
+				const QStringList cut = CutLabels(&sd);
+				check(cut.isEmpty(), QString("«Project» at %1 with «Vertical» on: no label cut%2").arg(tag, cut.isEmpty() ? QString() : ": " + cut.mid(0, 4).join("; ")));
+				vertical->click();
+				QApplication::processEvents();
+				check(size->currentText() == before, QString("«Vertical» at %1 off again: «%2»").arg(tag, size->currentText()));
+			} else {
+				check(false, "«Project»: the frame size and «Vertical» are there");
+			}
+			if (tag == "dpi100") {
+				const QString got = inputs_->DemoDefaultFit("fill");
+				check(got == "fill", QString("default picture in the frame «Fill»: a new input gets «%1»").arg(got));
+			}
+		}
 		sd.hide();
 		/* the «Кей» window: a green-screen picture keyed, its matte, a garbage mask with Bezier handles */
 		keyui::demo::Run(this, switcher_.get(), [&](QDialog *d, const QString &name) { look(d, name); }, check);
@@ -1572,7 +1602,7 @@ public:
 		outputsui::NdiCfg a;
 		a.id = "demo-ndi-pgm";
 		a.name = "MyOBS Program";
-		a.autostart = true;
+		a.start = myobs::projfmt::StartMode::WithProgram;
 		ndi.push_back(a);
 		outputsui::NdiCfg b;
 		b.id = "demo-ndi-pvw";
@@ -1586,6 +1616,7 @@ public:
 		c.feed = "bus";
 		c.index = 1;
 		c.bus = 1;
+		c.start = myobs::projfmt::StartMode::WithLive; /* «Запуск»: every mode on the demo page */
 		ndi.push_back(c);
 		outputsui::SaveNdi(ndi);
 		const bool ndiOn = myobs::Commands().Run("ndi/start", {"MyOBS Program"});
@@ -1604,7 +1635,7 @@ public:
 		srt.latency = 120;
 		srt.streamId = "studio";
 		srt.passphrase = "demo-srt-passphrase";
-		srt.autostart = true;
+		srt.start = myobs::projfmt::StartMode::WithProgram;
 		srts.push_back(srt);
 		outputsui::SrtCfg pvw;
 		pvw.id = "demo-srt-pvw";
@@ -1612,6 +1643,7 @@ public:
 		pvw.feed = "preview";
 		pvw.mode = "listener";
 		pvw.port = 19600;
+		pvw.start = myobs::projfmt::StartMode::WithRecord; /* starts and stops with «● Record» (DemoCornerStates) */
 		pvw.bus = 1;
 		srts.push_back(pvw);
 		outputsui::SaveSrt(srts);
@@ -2271,6 +2303,10 @@ public:
 		holders_[1]->Relayout();
 		QApplication::processEvents();
 		check(rec->State() == "on" && !rec->Small().isEmpty(), QString("«● Record»: recording - red and its time «%1»").arg(rec->Small()));
+		if (srt_) {
+			const bool on = srt_->IsOn("demo-srt-pvw");
+			check(on, "SRT output «with «● Record»» started with the recording" + (on ? QString() : ": " + srt_->LastError("demo-srt-pvw")));
+		}
 		check(rec->text() == TR("Inputs", "● Record"), "«● Record»: one word while recording");
 		programCorner_->grab().save(dir + "/main_" + name + "_rec_live_on.png");
 		blog(LOG_INFO, "demo screenshot main_%s_rec_live_off.png, main_%s_rec_live_on.png", name.toUtf8().constData(), name.toUtf8().constData());
@@ -2278,6 +2314,11 @@ public:
 		inputs_->Streams()->LiveButton()->SetState("", QString());
 		inputs_->Streams()->PanelButton()->setStyleSheet("QPushButton#liveArrow { padding: 5px 6px; border-left: none; }");
 		demoui::Wait(300);
+		if (srt_) {
+			for (int i = 0; i < 30 && srt_->IsOn("demo-srt-pvw"); i++)
+				demoui::Wait(100);
+			check(!srt_->IsOn("demo-srt-pvw"), "SRT output «with «● Record»» stopped with the recording");
+		}
 	}
 
 	/* «+ Источники ▴»: one compact column upwards; every item adds an input of its own type (dialogs accepted,
@@ -3096,6 +3137,8 @@ private:
 			close();
 			QApplication::quit();
 		};
+		hooks_.fitAllInputs = [this](const QString &fit) { return inputs_->SetFitAll(fit); };
+		hooks_.runningOutputs = []() { return outputsui::RunningNames(); };
 		hooks_.audioChanged = [this]() {
 			if (mixer_)
 				mixer_->ApplyPflDevice();
@@ -3365,6 +3408,11 @@ private:
 		{
 			uiwatch::Step step("status: performance warnings");
 			perf_.Sample(sys_, switcher_.get());
+			/* NDI / SRT outputs of «Вместе с «Эфиром» / «Записью»» that did not start: in the line and in «Аналитика» */
+			const bool live = inputs_->Streams() && inputs_->Streams()->AnyOn();
+			for (const QString &p : outputsui::FollowProblems(live, inputs_->Recording()))
+				perf_.Note("output:" + p.section(QString::fromUtf8("»"), 0, 0), p,
+					   TR("Perf", "The stream and the recording go on. Check the output in Settings → «NDI / SRT outputs», then press its Start button."));
 		}
 		{
 			const QString line = perf_.Line();
@@ -3393,7 +3441,7 @@ private:
 		}
 		/* the same numbers as always; the card by its maker (its whole name in the tooltip) */
 		const QString vendor = GpuVendor(gpu_);
-		const int fps = ovi.fps_den ? ovi.fps_num / ovi.fps_den : 0;
+		const QString fps = appsettings::FpsText(ovi.fps_num, ovi.fps_den); /* 29.97, not 29 */
 		const QStringList full = {
 			TR("Main", "CPU %1 (MyOBS %2)").arg(pct(sys_.cpu), pct(sys_.myobsCpu)),
 			TR("Main", "GPU %1, encoder %2").arg(pct(sys_.gpu), pct(sys_.encoder)),
@@ -3601,6 +3649,11 @@ int main(int argc, char *argv[])
 		QMessageBox::critical(nullptr, "MyOBS", TR("Main", "Video did not start (code %1).").arg(video));
 		obs_shutdown();
 		return 1;
+	}
+	{ /* the canvas changed since the last start (size, «Вертикальный»): hand-placed layers keep their place */
+		const int moved = appcfg::FitPlacementsToCanvas(format.width, format.height);
+		blog(LOG_INFO, "[MyOBS] project format %ux%u, %u/%u fps%s", format.width, format.height, format.fpsNum, format.fpsDen,
+		     moved ? (", " + std::to_string(moved) + " layer position(s) moved to the new canvas").c_str() : "");
 	}
 	obs_audio_info ai = {};
 	ai.samples_per_sec = appcfg::LoadSampleRate();

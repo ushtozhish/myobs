@@ -4191,6 +4191,10 @@ MyOBS restarts with the new project.</source>
         <translation>. Остановить и открыть другой проект?
 MyOBS перезапустится с новым проектом.</translation>
     </message>
+    <message>
+        <source>Frame size</source>
+        <translation>Размер кадра</translation>
+    </message>
 </context>
 <context>
     <name>Properties</name>
@@ -4863,6 +4867,92 @@ MyOBS перезапустится с новым проектом.</translation>
     <message>
         <source>Actions when the recording or the stream starts or stops</source>
         <translation>Действия, когда запись или стрим начинается или останавливается</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Проект</translation>
+    </message>
+    <message>
+        <source>Vertical</source>
+        <translation>Вертикальный</translation>
+    </message>
+    <message>
+        <source>Width and height change places: 1920×1080 ⇄ 1080×1920 (for any size)</source>
+        <translation>Ширина и высота меняются местами: 1920×1080 ⇄ 1080×1920 (для любого размера)</translation>
+    </message>
+    <message>
+        <source>Frame size</source>
+        <translation>Размер кадра</translation>
+    </message>
+    <message>
+        <source>Custom size</source>
+        <translation>Свой размер</translation>
+    </message>
+    <message>
+        <source>Custom size…</source>
+        <translation>Свой размер…</translation>
+    </message>
+    <message>
+        <source>Frame rate</source>
+        <translation>Частота кадров</translation>
+    </message>
+    <message>
+        <source>One format per project. 29.97, 59.94 and 23.976 are exact (30000/1001, 60000/1001, 24000/1001). After a new size every input is fitted into the whole frame again (a picture in the centre stays in the centre); layers placed by hand keep their place relative to the frame; titles keep their corner; tiles, multiview and screens follow the new format.</source>
+        <translation>Один формат на проект. 29.97, 59.94 и 23.976 — точные (30000/1001, 60000/1001, 24000/1001). После смены размера каждый вход заново вписывается во весь кадр (картинка по центру остаётся по центру); слои, поставленные вручную, сохраняют место относительно кадра; титры остаются в своём углу; плитки, мультивью и экраны переходят на новый формат.</translation>
+    </message>
+    <message>
+        <source>Apply to all inputs</source>
+        <translation>Применить ко всем входам</translation>
+    </message>
+    <message>
+        <source>Sets this «Picture in the frame» on every input of the project (asks first)</source>
+        <translation>Ставит эту «Картинку в кадре» всем входам проекта (сначала спросит)</translation>
+    </message>
+    <message>
+        <source>Default picture in the frame</source>
+        <translation>Вписывание по умолчанию</translation>
+    </message>
+    <message>
+        <source>For inputs added from now on; each input keeps its own choice in its properties («Picture in the frame»).</source>
+        <translation>Для входов, добавленных с этого момента; у каждого входа свой выбор остаётся в его свойствах («Картинка в кадре»).</translation>
+    </message>
+    <message>
+        <source>A new size, frame rate or GPU is applied by a restart of MyOBS (a few seconds), only after you confirm it; the project opens again as it was. The engine cannot change the format while recording, the stream, calls, NDI or screen outputs run.</source>
+        <translation>Новый размер, частота кадров или видеокарта применяются перезапуском MyOBS (несколько секунд) и только после вашего подтверждения; проект откроется таким же. Движок не меняет формат, пока идут запись, эфир, звонки, NDI или вывод на экраны.</translation>
+    </message>
+    <message>
+        <source>Set «%1» as «Picture in the frame» of every input of the project?
+Pictures on air change at once.</source>
+        <translation>Поставить «%1» как «Картинку в кадре» всем входам проекта?
+Картинка в эфире изменится сразу.</translation>
+    </message>
+    <message>
+        <source>New format: %1×%2, %3 fps.</source>
+        <translation>Новый формат: %1×%2, %3 к/с.</translation>
+    </message>
+    <message>
+        <source>the stream («● Live»)</source>
+        <translation>эфир («● Эфир»)</translation>
+    </message>
+    <message>
+        <source>the recording</source>
+        <translation>запись</translation>
+    </message>
+    <message>
+        <source>MyOBS restarts to apply it (a few seconds); the project opens again as it was.</source>
+        <translation>Чтобы применить, MyOBS перезапустится (несколько секунд); проект откроется таким же.</translation>
+    </message>
+    <message>
+        <source>⚠ Running now: %1. They stop for the restart (the recording file is finished and closed) and are not started again by themselves.</source>
+        <translation>⚠ Сейчас идут: %1. Для перезапуска они остановятся (файл записи будет завершён и закрыт) и сами заново не запустятся.</translation>
+    </message>
+    <message>
+        <source>Restart now</source>
+        <translation>Перезапустить сейчас</translation>
+    </message>
+    <message>
+        <source>At the next start</source>
+        <translation>При следующем запуске</translation>
     </message>
 </context>
 <context>
@@ -8725,6 +8815,10 @@ Add these bindings (a control already bound gets the preset&apos;s function)?</s
         <source>Click: «Analytics» with every number.</source>
         <translation>Щелчок — «Аналитика» со всеми цифрами.</translation>
     </message>
+    <message>
+        <source>The stream and the recording go on. Check the output in Settings → «NDI / SRT outputs», then press its Start button.</source>
+        <translation>Эфир и запись продолжаются. Проверьте выход в Настройки → «NDI / SRT выходы» и нажмите у него «Запустить».</translation>
+    </message>
 </context>
 <context>
     <name>Transitions</name>
@@ -9845,6 +9939,46 @@ The program does not change.</source>
     <message>
         <source>no address</source>
         <translation>нет адреса</translation>
+    </message>
+    <message>
+        <source>By hand — the Start / Stop button</source>
+        <translation>Вручную — кнопка «Запустить» / «Остановить»</translation>
+    </message>
+    <message>
+        <source>When MyOBS starts</source>
+        <translation>При запуске MyOBS</translation>
+    </message>
+    <message>
+        <source>Together with «● Live» (starts and stops with it)</source>
+        <translation>Вместе с «Эфиром» (стартует и останавливается вместе с ним)</translation>
+    </message>
+    <message>
+        <source>Together with «● Record» (starts and stops with it)</source>
+        <translation>Вместе с «Записью» (стартует и останавливается вместе с ней)</translation>
+    </message>
+    <message>
+        <source>The Start / Stop button and the commands work in every mode</source>
+        <translation>Кнопка «Запустить» / «Остановить» и команды работают в любом режиме</translation>
+    </message>
+    <message>
+        <source>When it starts</source>
+        <translation>Запуск</translation>
+    </message>
+    <message>
+        <source>NDI «%1» did not start</source>
+        <translation>NDI «%1» не запустился</translation>
+    </message>
+    <message>
+        <source>SRT «%1» did not start</source>
+        <translation>SRT «%1» не запустился</translation>
+    </message>
+    <message>
+        <source>NDI «%1»</source>
+        <translation>NDI «%1»</translation>
+    </message>
+    <message>
+        <source>SRT «%1»</source>
+        <translation>SRT «%1»</translation>
     </message>
 </context>
 <context>

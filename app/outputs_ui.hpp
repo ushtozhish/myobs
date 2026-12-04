@@ -1,6 +1,7 @@
 /* «NDI / SRT выходы»: NDI and SRT outputs, each with its own picture (Program, Preview, clean program,
  * multiview, a screen, any input) and a sound bus, their settings page (one tab, cards),
- * start / stop of each, autostart with the program, the commands of the category «Выходы»
+ * start / stop of each, «Запуск» of each (by hand / when MyOBS starts / with «● Эфир» / with «● Запись»,
+ * core/projectformat.hpp StartMode; FollowShow), the commands of the category «Выходы»
  * (ndi/start|stop, srt/start|stop, input/reconnect), and the network inputs «+ SRT» / «+ URL»
  * (state on the tile, numbers in «Аналитика»).
  *
@@ -12,6 +13,7 @@
 #include <obs.h>
 
 #include "commands.hpp"
+#include "projectformat.hpp" /* StartMode */
 #include "ndiout.hpp"
 #include "osc.hpp" /* LocalIPv4 */
 #include "screenfeeds.hpp"
@@ -73,7 +75,7 @@ struct NdiCfg {
 	int index = 0;            // bus: screen from 0
 	QString input;            // input: its name (kept when inputs move)
 	int bus = 0;              // 0 Master, 1 A, 2 B; -1 = no sound
-	bool autostart = false;
+	myobs::projfmt::StartMode start = myobs::projfmt::StartMode::Manual; // «Запуск»
 	QString groups;
 };
 
@@ -92,7 +94,7 @@ inline std::vector<NdiCfg> LoadNdi()
 		c.index = o["index"].toInt(0);
 		c.input = o["input"].toString();
 		c.bus = std::clamp(o["bus"].toInt(0), -1, 2);
-		c.autostart = o["autostart"].toBool(false);
+		c.start = myobs::projfmt::StartModeFrom(o["start"].toString().toStdString(), o["autostart"].toBool(false));
 		c.groups = o["groups"].toString();
 		out.push_back(c);
 	}
@@ -111,7 +113,8 @@ inline void SaveNdi(const std::vector<NdiCfg> &list)
 		if (!c.input.isEmpty())
 			o["input"] = c.input;
 		o["bus"] = c.bus;
-		o["autostart"] = c.autostart;
+		o["start"] = myobs::projfmt::StartModeKey(c.start);
+		o["autostart"] = c.start == myobs::projfmt::StartMode::WithProgram; /* older versions */
 		if (!c.groups.isEmpty())
 			o["groups"] = c.groups;
 		arr.append(o);
@@ -228,12 +231,12 @@ public:
 		return it == errors_.end() ? QString() : it->second;
 	}
 
-	/* «with the program»: at the start of MyOBS */
+	/* «При запуске MyOBS» */
 	QStringList StartAutostart()
 	{
 		QStringList errors;
 		for (const NdiCfg &c : LoadNdi())
-			if (c.autostart) {
+			if (c.start == myobs::projfmt::StartMode::WithProgram) {
 				QString e;
 				if (!StartCfg(c, &e))
 					errors << c.name + ": " + e;
@@ -350,7 +353,7 @@ struct SrtCfg {
 	int keyLen = 0;    // 0 auto, 16 / 24 / 32
 	QString streamId;
 	QString passphrase;
-	bool autostart = false;
+	myobs::projfmt::StartMode start = myobs::projfmt::StartMode::Manual; // «Запуск»
 };
 
 /* the address MyOBS's SRT output opens (FFmpeg / OBS SRT: latency in microseconds) */
@@ -398,7 +401,7 @@ inline SrtCfg SrtFromJson(const QJsonObject &o)
 	c.latency = std::clamp(o["latency"].toInt(200), 20, 8000);
 	c.keyLen = o["keylen"].toInt(0);
 	c.streamId = o["streamid"].toString();
-	c.autostart = o["autostart"].toBool(false);
+	c.start = myobs::projfmt::StartModeFrom(o["start"].toString().toStdString(), o["autostart"].toBool(false));
 	return c;
 }
 
@@ -418,7 +421,8 @@ inline QJsonObject SrtToJson(const SrtCfg &c)
 	o["latency"] = c.latency;
 	o["keylen"] = c.keyLen;
 	o["streamid"] = c.streamId;
-	o["autostart"] = c.autostart;
+	o["start"] = myobs::projfmt::StartModeKey(c.start);
+	o["autostart"] = c.start == myobs::projfmt::StartMode::WithProgram; /* older versions */
 	return o;
 }
 
@@ -446,7 +450,7 @@ inline bool SrtFromPlatform(const appstreams::PlatformCfg &p, SrtCfg &c)
 	c.id = p.id;
 	c.name = p.name.isEmpty() ? QString("SRT") : p.name;
 	c.bus = p.bus;
-	c.autostart = p.autostart;
+	c.start = p.autostart ? myobs::projfmt::StartMode::WithProgram : myobs::projfmt::StartMode::Manual;
 	if (p.IsSrt()) {
 		c.mode = p.srtMode;
 		c.host = p.srtHost;
@@ -635,7 +639,7 @@ public:
 	{
 		QStringList errors;
 		for (const SrtCfg &c : LoadSrt())
-			if (c.autostart) {
+			if (c.start == myobs::projfmt::StartMode::WithProgram) {
 				QString e;
 				if (!StartCfg(c, &e))
 					errors << c.name + ": " + e;
@@ -837,7 +841,7 @@ private:
 	struct NdiCard {
 		QString id;
 		QPointer<QFrame> frame;
-		QCheckBox *autostart = nullptr;
+		QComboBox *start = nullptr;
 		QLineEdit *name = nullptr;
 		QComboBox *feed = nullptr, *bus = nullptr;
 		QPushButton *button = nullptr;
@@ -846,7 +850,7 @@ private:
 	struct SrtCard {
 		QString id;
 		QPointer<QFrame> frame;
-		QCheckBox *autostart = nullptr;
+		QComboBox *start = nullptr;
 		QLineEdit *name = nullptr, *host = nullptr, *passphrase = nullptr, *streamId = nullptr;
 		QComboBox *feed = nullptr, *bus = nullptr, *mode = nullptr, *keyLen = nullptr;
 		QSpinBox *port = nullptr, *latency = nullptr;
@@ -901,7 +905,7 @@ private:
 			n.name = c.name->text().trimmed();
 			FeedFromKey(c.feed->currentData().toString(), n.feed, n.index, n.input);
 			n.bus = c.bus->currentData().toInt();
-			n.autostart = c.autostart->isChecked();
+			n.start = (myobs::projfmt::StartMode)c.start->currentData().toInt();
 			for (const NdiCfg &old : LoadNdi())
 				if (old.id == n.id)
 					n.groups = old.groups;
@@ -924,7 +928,7 @@ private:
 		n.keyLen = c.keyLen->currentData().toInt();
 		n.streamId = c.streamId->text().trimmed();
 		n.passphrase = c.passphrase->text().trimmed();
-		n.autostart = c.autostart->isChecked();
+		n.start = (myobs::projfmt::StartMode)c.start->currentData().toInt();
 		return n;
 	}
 
@@ -937,7 +941,24 @@ private:
 		return list;
 	}
 
-	/* the top row of a card: «with the program», the name, Delete */
+	/* «Запуск» of an output */
+	static QComboBox *StartCombo(myobs::projfmt::StartMode mode, QWidget *parent)
+	{
+		auto *c = new QComboBox(parent);
+		c->setObjectName("outputStart");
+		c->addItem(TR("Outputs", "By hand — the Start / Stop button"), (int)myobs::projfmt::StartMode::Manual);
+		c->addItem(TR("Outputs", "When MyOBS starts"), (int)myobs::projfmt::StartMode::WithProgram);
+		c->addItem(TR("Outputs", "Together with «● Live» (starts and stops with it)"), (int)myobs::projfmt::StartMode::WithLive);
+		c->addItem(TR("Outputs", "Together with «● Record» (starts and stops with it)"), (int)myobs::projfmt::StartMode::WithRecord);
+		c->setCurrentIndex(std::max(0, c->findData((int)mode)));
+		c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+		c->setMinimumContentsLength(14);
+		c->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+		c->setToolTip(TR("Outputs", "The Start / Stop button and the commands work in every mode"));
+		return c;
+	}
+
+	/* the top row of a card: the name, Delete */
 	QFrame *CardFrame(QWidget *host, const char *objectName, QGridLayout *&g)
 	{
 		auto *frame = new QFrame(host);
@@ -955,9 +976,7 @@ private:
 		QGridLayout *g = nullptr;
 		QFrame *frame = CardFrame(ndiHost_, "ndiCard", g);
 		c.frame = frame;
-		c.autostart = new QCheckBox(TR("Outputs", "With the program"), frame);
-		c.autostart->setToolTip(TR("Outputs", "Starts when MyOBS starts"));
-		c.autostart->setChecked(cfg.autostart);
+		c.start = StartCombo(cfg.start, frame);
 		c.name = new QLineEdit(cfg.name, frame);
 		c.name->setPlaceholderText(TR("Outputs", "NDI name, e.g. MyOBS Program"));
 		c.name->setToolTip(TR("Outputs", "Receivers see «COMPUTER (name)»"));
@@ -965,10 +984,11 @@ private:
 		remove->setAutoDefault(false);
 		auto *top = new QHBoxLayout();
 		top->addWidget(new QLabel("<b>NDI</b>", frame));
-		top->addWidget(c.autostart);
 		top->addWidget(c.name, 1);
 		top->addWidget(remove);
 		g->addLayout(top, 0, 0, 1, 3);
+		g->addWidget(RowText(TR("Outputs", "When it starts"), frame), 3, 0);
+		g->addWidget(c.start, 3, 1, 1, 2);
 
 		g->addWidget(RowText(TR("Outputs", "Picture"), frame), 1, 0);
 		c.feed = new QComboBox(frame);
@@ -993,7 +1013,7 @@ private:
 		g->addLayout(busRow, 2, 1, 1, 2);
 		c.state = new QLabel(frame);
 		c.state->setWordWrap(true);
-		g->addWidget(c.state, 3, 0, 1, 3);
+		g->addWidget(c.state, 4, 0, 1, 3);
 
 		const size_t index = ndiList_.size();
 		ndiList_.push_back(c);
@@ -1031,9 +1051,7 @@ private:
 		QGridLayout *g = nullptr;
 		QFrame *frame = CardFrame(srtHost_, "srtCard", g);
 		c.frame = frame;
-		c.autostart = new QCheckBox(TR("Outputs", "With the program"), frame);
-		c.autostart->setToolTip(TR("Outputs", "Starts when MyOBS starts"));
-		c.autostart->setChecked(cfg.autostart);
+		c.start = StartCombo(cfg.start, frame);
 		c.name = new QLineEdit(cfg.name, frame);
 		c.name->setPlaceholderText(TR("Outputs", "Name, e.g. SRT studio B"));
 		c.name->setToolTip(TR("Outputs", "For you and for the commands srt/start, srt/stop"));
@@ -1041,7 +1059,6 @@ private:
 		remove->setAutoDefault(false);
 		auto *top = new QHBoxLayout();
 		top->addWidget(new QLabel("<b>SRT</b>", frame));
-		top->addWidget(c.autostart);
 		top->addWidget(c.name, 1);
 		top->addWidget(remove);
 		g->addLayout(top, 0, 0, 1, 3);
@@ -1068,6 +1085,7 @@ private:
 			c.bus->addItem(TR("Stream", appstreams::kBusNames[b]), b);
 		c.bus->setCurrentIndex(std::max(0, c.bus->findData(cfg.bus)));
 		row(TR("Outputs", "Sound"), c.bus);
+		row(TR("Outputs", "When it starts"), c.start);
 
 		c.mode = new QComboBox(frame);
 		c.mode->setObjectName("srtMode");
@@ -1381,7 +1399,7 @@ inline void RegisterCommands(std::function<obs_source_t *(const myobs::CommandAr
 	bus.Register("input/reconnect", [findInput](const CommandArgs &a) { return Reconnect(findInput(a, 0)); });
 }
 
-/* at the start of MyOBS: the NDI and SRT outputs marked «with the program» */
+/* at the start of MyOBS: the NDI and SRT outputs of «При запуске MyOBS» */
 inline void Autostart()
 {
 	if (Ndi()) {
@@ -1399,6 +1417,92 @@ inline void Autostart()
 		for (const appstreams::PlatformCfg &p : appstreams::LoadPlatforms())
 			if (p.autostart)
 				st->StartOne(p.id);
+}
+
+/* ---- «Запуск»: outputs that follow «● Эфир» / «● Запись» ---- */
+
+inline myobs::projfmt::ShowEvents &ShowState()
+{
+	static myobs::projfmt::ShowEvents e;
+	return e;
+}
+
+/* «● Эфир» (the stream platforms) or «● Запись» went on / off (polled by the window, InputsPanel::CheckGlobalEvents):
+ * the outputs of those modes start / stop with it. An output that cannot start never stops the stream or the
+ * recording: its error stays on its card, in the warning line and in «Аналитика» (FollowProblems). */
+inline void FollowShow(bool live, bool recording)
+{
+	using myobs::projfmt::StartAction;
+	for (myobs::projfmt::ShowEvent ev : ShowState().Update(live, recording)) {
+		if (Ndi())
+			for (const NdiCfg &c : LoadNdi()) {
+				const int a = StartAction(c.start, ev);
+				QString e;
+				if (a > 0 && !Ndi()->StartCfg(c, &e))
+					blog(LOG_WARNING, "[MyOBS] NDI output «%s» did not start with %s: %s", c.name.toUtf8().constData(),
+					     c.start == myobs::projfmt::StartMode::WithLive ? "Live" : "Record", e.toUtf8().constData());
+				else if (a > 0)
+					blog(LOG_INFO, "[MyOBS] NDI output «%s» started with %s", c.name.toUtf8().constData(),
+					     c.start == myobs::projfmt::StartMode::WithLive ? "Live" : "Record");
+				else if (a < 0 && Ndi()->IsOn(c.id)) {
+					Ndi()->Stop(c.id);
+					blog(LOG_INFO, "[MyOBS] NDI output «%s» stopped with %s", c.name.toUtf8().constData(),
+					     c.start == myobs::projfmt::StartMode::WithLive ? "Live" : "Record");
+				}
+			}
+		if (Srt())
+			for (const SrtCfg &c : LoadSrt()) {
+				const int a = StartAction(c.start, ev);
+				QString e;
+				if (a > 0 && !Srt()->StartCfg(c, &e))
+					blog(LOG_WARNING, "[MyOBS] SRT output «%s» did not start with %s: %s", c.name.toUtf8().constData(),
+					     c.start == myobs::projfmt::StartMode::WithLive ? "Live" : "Record", e.toUtf8().constData());
+				else if (a > 0)
+					blog(LOG_INFO, "[MyOBS] SRT output «%s» started with %s", c.name.toUtf8().constData(),
+					     c.start == myobs::projfmt::StartMode::WithLive ? "Live" : "Record");
+				else if (a < 0 && Srt()->IsOn(c.id)) {
+					Srt()->Stop(c.id);
+					blog(LOG_INFO, "[MyOBS] SRT output «%s» stopped with %s", c.name.toUtf8().constData(),
+					     c.start == myobs::projfmt::StartMode::WithLive ? "Live" : "Record");
+				}
+			}
+	}
+}
+
+/* outputs that should run now with «● Эфир» / «● Запись» and do not: «NDI «MyOBS Program»: <why>» */
+inline QStringList FollowProblems(bool live, bool recording)
+{
+	using myobs::projfmt::StartMode;
+	QStringList out;
+	auto due = [&](StartMode m) { return (m == StartMode::WithLive && live) || (m == StartMode::WithRecord && recording); };
+	if (Ndi())
+		for (const NdiCfg &c : LoadNdi())
+			if (due(c.start) && !Ndi()->IsOn(c.id)) {
+				const QString e = Ndi()->LastError(c.id);
+				out << TR("Outputs", "NDI «%1» did not start").arg(c.name) + (e.isEmpty() ? QString() : ": " + e);
+			}
+	if (Srt())
+		for (const SrtCfg &c : LoadSrt())
+			if (due(c.start) && !Srt()->IsOn(c.id)) {
+				const QString e = Srt()->LastError(c.id);
+				out << TR("Outputs", "SRT «%1» did not start").arg(c.name) + (e.isEmpty() ? QString() : ": " + e);
+			}
+	return out;
+}
+
+/* the outputs running now (Settings: what a restart interrupts) */
+inline QStringList RunningNames()
+{
+	QStringList out;
+	if (Ndi())
+		for (const NdiCfg &c : LoadNdi())
+			if (Ndi()->IsOn(c.id))
+				out << TR("Outputs", "NDI «%1»").arg(c.name);
+	if (Srt())
+		for (const SrtCfg &c : LoadSrt())
+			if (Srt()->IsOn(c.id))
+				out << TR("Outputs", "SRT «%1»").arg(c.name);
+	return out;
 }
 
 } // namespace outputsui

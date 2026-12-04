@@ -1,8 +1,12 @@
 /* «Настройки» window, the menu bar (Файл / Эфир / Справка), «О программе» and the hot keys.
  *
- * Project format, render GPU and sample rate are applied at the next start: the engine refuses
- * obs_reset_video while any output runs (recording, calls, NDI, screen feeds), and the render GPU
- * can only be chosen when the engine starts - so these are saved and «Перезапустить» restarts.
+ * «Проект»: frame size, «Вертикальный» (width and height change places), frame rate (exact fractions,
+ * core/projectformat.hpp), «Вписывание по умолчанию» of new inputs. The format, render GPU and sample
+ * rate are applied by a restart of the program, only after the operator confirms it (a warning when
+ * the stream, the recording or NDI / SRT outputs run): the engine refuses obs_reset_video while any
+ * output runs, and the render GPU can only be chosen when the engine starts. After the restart every
+ * part reads the new format from the engine (clips, transitions in ms, timers, encoders, NDI, SRT,
+ * recording, sound); hand-placed layers move to the new canvas (appcfg::FitPlacementsToCanvas).
  * Recording settings apply to the next recording; hot keys apply at once.
  *
  * Hot keys are application-wide QShortcuts that are live only while the main window is the active
@@ -23,6 +27,7 @@
 #include "streams.hpp"
 #include "outputs_ui.hpp"
 #include "hwadapter.hpp"
+#include "props.hpp" /* RowLabel */
 #include "devices.hpp"
 #ifdef _WIN32
 #include "gpu.hpp"
@@ -49,11 +54,13 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QPoint>
 #include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QShortcut>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QTextEdit>
@@ -114,6 +121,8 @@ struct Hooks {
 	std::function<void()> restart;      // stop everything, start the program again
 	std::function<void()> hotkeysChanged;
 	std::function<void()> audioChanged; // Звук: the PFL monitoring device changed
+	std::function<int(const QString &)> fitAllInputs; // «Применить ко всем входам»: fit / fill / stretch; inputs changed
+	std::function<QStringList()> runningOutputs;      // what a restart interrupts (stream, recording, NDI / SRT outputs)
 };
 
 /* ---- hot keys ---- */
@@ -233,49 +242,79 @@ inline QFormLayout *Form(QWidget *w)
 	return f;
 }
 
-struct FormatPreset {
+/* frame sizes of the list (landscape; «Вертикальный» turns them) */
+struct SizePreset {
 	const char *title;
-	uint32_t w, h, num, den;
+	uint32_t w, h;
 };
 
-inline const std::vector<FormatPreset> &FormatPresets()
+inline const std::vector<SizePreset> &SizePresets()
 {
-	static const std::vector<FormatPreset> list = {
-		{QT_TRANSLATE_NOOP("Settings", "1920×1080  25 fps (1080p25)"), 1920, 1080, 25, 1},
-		{QT_TRANSLATE_NOOP("Settings", "1920×1080  50 fps (1080p50)"), 1920, 1080, 50, 1},
-		{QT_TRANSLATE_NOOP("Settings", "1920×1080  29.97 fps"), 1920, 1080, 30000, 1001},
-		{QT_TRANSLATE_NOOP("Settings", "1920×1080  59.94 fps"), 1920, 1080, 60000, 1001},
-		{QT_TRANSLATE_NOOP("Settings", "1920×1080  30 fps"), 1920, 1080, 30, 1},
-		{QT_TRANSLATE_NOOP("Settings", "1920×1080  60 fps"), 1920, 1080, 60, 1},
-		{QT_TRANSLATE_NOOP("Settings", "1280×720  50 fps (720p50)"), 1280, 720, 50, 1},
-		{QT_TRANSLATE_NOOP("Settings", "1280×720  59.94 fps"), 1280, 720, 60000, 1001},
-		{QT_TRANSLATE_NOOP("Settings", "1280×720  60 fps"), 1280, 720, 60, 1},
-		{QT_TRANSLATE_NOOP("Settings", "3840×2160  25 fps (UHD)"), 3840, 2160, 25, 1},
-		{QT_TRANSLATE_NOOP("Settings", "3840×2160  30 fps (UHD)"), 3840, 2160, 30, 1},
-		{QT_TRANSLATE_NOOP("Settings", "3840×2160  50 fps (UHD)"), 3840, 2160, 50, 1},
-		{QT_TRANSLATE_NOOP("Settings", "3840×2160  60 fps (UHD)"), 3840, 2160, 60, 1},
-	};
+	static const std::vector<SizePreset> list = {
+		{"Full HD", 1920, 1080}, {"HD", 1280, 720}, {"QHD", 2560, 1440}, {"4K UHD", 3840, 2160}};
 	return list;
 }
 
-struct FpsChoice {
-	const char *title;
-	uint32_t num, den;
-};
-
-inline const std::vector<FpsChoice> &FpsChoices()
+inline QString SizeTitle(const SizePreset &p, bool vertical)
 {
-	static const std::vector<FpsChoice> list = {{"23.976", 24000, 1001}, {"24", 24, 1},	  {"25", 25, 1},
-						    {"29.97", 30000, 1001},  {"30", 30, 1},	  {"50", 50, 1},
-						    {"59.94", 60000, 1001},  {"60", 60, 1}};
-	return list;
+	const uint32_t w = vertical ? p.h : p.w, h = vertical ? p.w : p.h;
+	return QString("%1×%2 (%3)").arg(w).arg(h).arg(QString::fromUtf8(p.title));
 }
 
 inline QString FpsText(uint32_t num, uint32_t den)
 {
+	if (!num || !den)
+		return "0";
 	if (den == 1)
 		return QString::number(num);
-	return QString::number((double)num / den, 'g', 5);
+	const int i = myobs::projfmt::RateIndex(num, den);
+	return i >= 0 ? QString::fromUtf8(myobs::projfmt::Rates()[(size_t)i].title) : QString::number((double)num / den, 'f', 3);
+}
+
+/* the frame rates of a project: the whole list, the current one chosen (a rate of an older project that is
+ * not in the list is added at the end) */
+inline void FillRates(QComboBox *c, uint32_t num, uint32_t den)
+{
+	c->clear();
+	const auto &rates = myobs::projfmt::Rates();
+	for (size_t i = 0; i < rates.size(); i++) {
+		const auto &r = rates[i];
+		QString text = QString::fromUtf8(r.title) + TR("Settings", " fps");
+		if (r.den == 1001)
+			text += QString(" (%1/%2)").arg(r.num).arg(r.den);
+		c->addItem(text, (int)i);
+	}
+	int at = myobs::projfmt::RateIndex(num, den);
+	if (at < 0 && num && den) {
+		c->addItem(FpsText(num, den) + TR("Settings", " fps"), QVariant::fromValue(QPoint((int)num, (int)den)));
+		at = c->count() - 1;
+	}
+	c->setCurrentIndex(std::max(0, at));
+}
+
+inline bool RateOf(const QComboBox *c, uint32_t &num, uint32_t &den)
+{
+	const QVariant v = c->currentData();
+	if (v.metaType().id() == QMetaType::QPoint) {
+		num = (uint32_t)v.toPoint().x();
+		den = (uint32_t)v.toPoint().y();
+		return num && den;
+	}
+	const int i = v.toInt();
+	if (i < 0 || i >= (int)myobs::projfmt::Rates().size())
+		return false;
+	num = myobs::projfmt::Rates()[(size_t)i].num;
+	den = myobs::projfmt::Rates()[(size_t)i].den;
+	return true;
+}
+
+/* «Картинка в кадре» / «Вписывание по умолчанию»: the same words as in the input's properties */
+inline void FillFitModes(QComboBox *c, const QString &current)
+{
+	c->addItem(TR("Properties", "Fit — the whole picture, bands where the format differs"), "fit");
+	c->addItem(TR("Properties", "Fill — fills the frame, the edges are cropped"), "fill");
+	c->addItem(TR("Properties", "Stretch — fills the frame out of proportion"), "stretch");
+	c->setCurrentIndex(std::max(0, c->findData(current)));
 }
 
 /* ---- the settings window ---- */
@@ -291,7 +330,7 @@ public:
 		auto *root = new QVBoxLayout(this);
 		tabs_ = new QTabWidget(this);
 		tabs_->setDocumentMode(true);
-		tabs_->addTab(Page(VideoPage(), this), TR("Settings", "Project / Video"));
+		tabs_->addTab(Page(VideoPage(), this), TR("Settings", "Project"));
 		tabs_->addTab(Page(RecordPage(), this), TR("Settings", "Recording"));
 		streamPage_ = new appstreams::StreamSettingsPage(this);
 		tabs_->addTab(Page(streamPage_, this), TR("Settings", "Stream"));
@@ -326,8 +365,13 @@ public:
 			if (auto *pb = qobject_cast<QPushButton *>(b))
 				pb->setAutoDefault(false);
 		connect(bb, &QDialogButtonBox::accepted, this, [this]() {
-			if (Save())
-				accept();
+			if (!Save())
+				return;
+			if (VideoChanged() || GpuOrRateChanged()) { /* a new format: now (after a question) or at the next start */
+				SaveAndRestart(true);
+				return;
+			}
+			accept();
 		});
 		connect(bb, &QDialogButtonBox::rejected, this, &QDialog::reject);
 		connect(bb->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, [this]() { Save(); });
@@ -356,10 +400,11 @@ public:
 	midiui::MidiPage *Midi() const { return midiPage_; }
 
 private:
-	/* ---- Проект / Видео ---- */
+	/* ---- Проект: frame size, «Вертикальный», frame rate, «Вписывание по умолчанию», GPU ---- */
 	QWidget *VideoPage()
 	{
 		auto *w = new QWidget(this);
+		w->setObjectName("projectPage");
 		auto *f = Form(w);
 		obs_video_info ovi = {};
 		obs_get_video_info(&ovi);
@@ -375,60 +420,107 @@ private:
 				       .arg(proj::Store().Name().toHtmlEscaped(),
 					    QDir::toNativeSeparators(proj::Store().Path()).toHtmlEscaped()),
 			       w));
-		f->addRow(Note(TR("Settings", "Running now: <b>%1×%2, %3 fps</b>")
-				       .arg(running_.width)
-				       .arg(running_.height)
-				       .arg(FpsText(running_.fpsNum, running_.fpsDen)),
-			       w));
+		auto *now = Note(TR("Settings", "Running now: <b>%1×%2, %3 fps</b>")
+					 .arg(running_.width)
+					 .arg(running_.height)
+					 .arg(FpsText(running_.fpsNum, running_.fpsDen)),
+				 w);
+		now->setObjectName("projectRunning");
+		f->addRow(now);
 
-		format_ = new QComboBox(w);
-		Narrow(format_);
-		int current = -1;
-		for (size_t i = 0; i < FormatPresets().size(); i++) {
-			const FormatPreset &p = FormatPresets()[i];
-			format_->addItem(TR("Settings", p.title), (int)i);
-			if (p.w == saved.width && p.h == saved.height && p.num * saved.fpsDen == saved.fpsNum * p.den)
-				current = (int)i;
-		}
-		format_->addItem(TR("Settings", "Custom format…"), -1);
-		format_->setCurrentIndex(current >= 0 ? current : format_->count() - 1);
-		f->addRow(TR("Settings", "Project format"), format_);
+		/* frame size + «Вертикальный» in one row; the custom size under it */
+		auto *sizeHost = new QWidget(w);
+		auto *sl = new QHBoxLayout(sizeHost);
+		sl->setContentsMargins(0, 0, 0, 0);
+		size_ = new QComboBox(sizeHost);
+		size_->setObjectName("projectSize");
+		Narrow(size_);
+		vertical_ = new QPushButton(TR("Settings", "Vertical"), sizeHost);
+		vertical_->setObjectName("projectVertical");
+		vertical_->setCheckable(true);
+		vertical_->setAutoDefault(false);
+		vertical_->setToolTip(TR("Settings", "Width and height change places: 1920×1080 ⇄ 1080×1920 (for any size)"));
+		vertical_->setStyleSheet("QPushButton:checked { background: #4a2c0c; border-color: #f28c1e; }");
+		vertical_->setChecked(saved.Vertical());
+		sl->addWidget(size_, 1);
+		sl->addWidget(vertical_);
+		f->addRow(RowLabel(TR("Settings", "Frame size"), w), sizeHost);
 
 		customHost_ = new QWidget(w);
 		auto *cl = new QHBoxLayout(customHost_);
 		cl->setContentsMargins(0, 0, 0, 0);
 		width_ = new QSpinBox(customHost_);
+		width_->setObjectName("projectWidth");
 		width_->setRange(64, 7680);
 		width_->setSingleStep(2);
 		width_->setValue((int)saved.width);
 		height_ = new QSpinBox(customHost_);
-		height_->setRange(64, 4320);
+		height_->setObjectName("projectHeight");
+		height_->setRange(64, 7680);
 		height_->setSingleStep(2);
 		height_->setValue((int)saved.height);
-		fps_ = new QComboBox(customHost_);
-		int fpsIndex = 5;
-		for (size_t i = 0; i < FpsChoices().size(); i++) {
-			const FpsChoice &c = FpsChoices()[i];
-			fps_->addItem(QString::fromUtf8(c.title) + TR("Settings", " fps"), (int)i);
-			if (c.num * saved.fpsDen == saved.fpsNum * c.den)
-				fpsIndex = (int)i;
-		}
-		fps_->setCurrentIndex(fpsIndex);
 		cl->addWidget(width_);
 		cl->addWidget(new QLabel("×", customHost_));
 		cl->addWidget(height_);
-		cl->addWidget(fps_);
 		cl->addStretch(1);
-		f->addRow(TR("Settings", "Custom format"), customHost_);
-		auto syncCustom = [this]() { customHost_->setEnabled(format_->currentData().toInt() < 0); };
-		connect(format_, &QComboBox::currentIndexChanged, this, [this, syncCustom]() {
-			syncCustom();
+		f->addRow(RowLabel(TR("Settings", "Custom size"), w), customHost_);
+		FillSizes(saved);
+		connect(size_, &QComboBox::currentIndexChanged, this, [this]() {
+			SyncCustom();
+			UpdateRestartNote();
+		});
+		connect(vertical_, &QPushButton::toggled, this, [this](bool on) {
+			/* the size list stands up / lies down; a custom size: width and height change places */
+			const int keep = size_->currentData().toInt();
+			{
+				const QSignalBlocker b1(size_), b2(width_), b3(height_);
+				const int cw = width_->value(), ch = height_->value();
+				if ((ch > cw) != on && cw != ch) {
+					width_->setValue(ch);
+					height_->setValue(cw);
+				}
+				for (int i = 0; i < size_->count(); i++) {
+					const int p = size_->itemData(i).toInt();
+					if (p >= 0)
+						size_->setItemText(i, SizeTitle(SizePresets()[(size_t)p], on));
+				}
+				size_->setCurrentIndex(std::max(0, size_->findData(keep)));
+			}
 			UpdateRestartNote();
 		});
 		connect(width_, &QSpinBox::valueChanged, this, [this]() { UpdateRestartNote(); });
 		connect(height_, &QSpinBox::valueChanged, this, [this]() { UpdateRestartNote(); });
+		SyncCustom();
+
+		fps_ = new QComboBox(w);
+		fps_->setObjectName("projectFps");
+		Narrow(fps_);
+		FillRates(fps_, saved.fpsNum, saved.fpsDen);
 		connect(fps_, &QComboBox::currentIndexChanged, this, [this]() { UpdateRestartNote(); });
-		syncCustom();
+		f->addRow(RowLabel(TR("Settings", "Frame rate"), w), fps_);
+		f->addRow(Note(TR("Settings", "One format per project. 29.97, 59.94 and 23.976 are exact (30000/1001, 60000/1001, 24000/1001). After a new size every input is fitted into the whole frame again (a picture in the centre stays in the centre); layers placed by hand keep their place relative to the frame; titles keep their corner; tiles, multiview and screens follow the new format."),
+			       w));
+
+		/* «Вписывание по умолчанию»: «Картинка в кадре» of every input added from now on */
+		auto *fitHost = new QWidget(w);
+		auto *fl = new QVBoxLayout(fitHost);
+		fl->setContentsMargins(0, 0, 0, 0);
+		defaultFit_ = new QComboBox(fitHost);
+		defaultFit_->setObjectName("projectDefaultFit");
+		Narrow(defaultFit_);
+		FillFitModes(defaultFit_, appcfg::DefaultFit());
+		fl->addWidget(defaultFit_);
+		auto *fitAll = new QPushButton(TR("Settings", "Apply to all inputs"), fitHost);
+		fitAll->setObjectName("projectFitAll");
+		fitAll->setAutoDefault(false);
+		fitAll->setToolTip(TR("Settings", "Sets this «Picture in the frame» on every input of the project (asks first)"));
+		auto *fitRow = new QHBoxLayout();
+		fitRow->addWidget(fitAll);
+		fitRow->addStretch(1);
+		fl->addLayout(fitRow);
+		connect(fitAll, &QPushButton::clicked, this, [this]() { FitAllInputs(); });
+		f->addRow(RowLabel(TR("Settings", "Default picture in the frame"), w), fitHost);
+		f->addRow(Note(TR("Settings", "For inputs added from now on; each input keeps its own choice in its properties («Picture in the frame»)."), w));
 
 		gpu_ = new QComboBox(w);
 		Narrow(gpu_);
@@ -448,7 +540,7 @@ private:
 			gpu_->addItem(savedGpu.isEmpty() ? TR("Settings", "Default GPU") : savedGpu, savedGpu);
 		gpu_->setCurrentIndex(std::max(0, gpu_->findData(savedGpu)));
 		connect(gpu_, &QComboBox::currentIndexChanged, this, [this]() { UpdateRestartNote(); });
-		f->addRow(TR("Settings", "Render GPU"), gpu_);
+		f->addRow(RowLabel(TR("Settings", "Render GPU"), w), gpu_);
 		{ /* which card draws now (libobs' adapter) and every card of the computer */
 			const int now = myobs::hw::RenderAdapter();
 			QStringList cards;
@@ -461,29 +553,62 @@ private:
 			f->addRow(drawing);
 		}
 		f->addRow(Note(TR("Settings", "Rendering always runs on a discrete GPU; the integrated one is not in the list."), w));
-		f->addRow(Note(TR("Settings", "The project format and the GPU apply after the program restarts: the engine does not change the format while recording, calls, NDI or screen outputs run."),
+		f->addRow(Note(TR("Settings", "A new size, frame rate or GPU is applied by a restart of MyOBS (a few seconds), only after you confirm it; the project opens again as it was. The engine cannot change the format while recording, the stream, calls, NDI or screen outputs run."),
 			       w));
 		return w;
 	}
 
+	void FillSizes(const appcfg::VideoFormat &v)
+	{
+		const bool vertical = v.Vertical();
+		int current = -1;
+		for (size_t i = 0; i < SizePresets().size(); i++) {
+			const SizePreset &p = SizePresets()[i];
+			size_->addItem(SizeTitle(p, vertical), (int)i);
+			if (std::max(p.w, p.h) == std::max(v.width, v.height) && std::min(p.w, p.h) == std::min(v.width, v.height))
+				current = (int)i;
+		}
+		size_->addItem(TR("Settings", "Custom size…"), -1);
+		size_->setCurrentIndex(current >= 0 ? current : size_->count() - 1);
+	}
+
+	void SyncCustom() { customHost_->setEnabled(size_->currentData().toInt() < 0); }
+
 	appcfg::VideoFormat ChosenVideo() const
 	{
-		appcfg::VideoFormat v;
-		const int p = format_->currentData().toInt();
+		appcfg::VideoFormat v = running_;
+		const int p = size_->currentData().toInt();
+		const bool vertical = vertical_->isChecked();
 		if (p >= 0) {
-			const FormatPreset &fp = FormatPresets()[(size_t)p];
-			v.width = fp.w;
-			v.height = fp.h;
-			v.fpsNum = fp.num;
-			v.fpsDen = fp.den;
+			v.width = SizePresets()[(size_t)p].w;
+			v.height = SizePresets()[(size_t)p].h;
+			v = myobs::projfmt::Oriented(v, vertical);
 		} else {
-			const FpsChoice &c = FpsChoices()[(size_t)fps_->currentData().toInt()];
 			v.width = (uint32_t)width_->value() & ~1u;
 			v.height = (uint32_t)height_->value() & ~1u;
-			v.fpsNum = c.num;
-			v.fpsDen = c.den;
+		}
+		uint32_t num = 0, den = 0;
+		if (RateOf(fps_, num, den)) {
+			v.fpsNum = num;
+			v.fpsDen = den;
 		}
 		return v;
+	}
+
+	/* «Применить ко всем входам»: after a question */
+	void FitAllInputs()
+	{
+		const QString fit = defaultFit_->currentData().toString();
+		const auto answer = QMessageBox::question(
+			this, TR("Settings", "Apply to all inputs"),
+			TR("Settings", "Set «%1» as «Picture in the frame» of every input of the project?\nPictures on air change at once.")
+				.arg(defaultFit_->currentText()),
+			QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+		if (answer != QMessageBox::Yes)
+			return;
+		appcfg::SetDefaultFit(fit);
+		const int n = hooks_.fitAllInputs ? hooks_.fitAllInputs(fit) : 0;
+		blog(LOG_INFO, "[MyOBS] «Apply to all inputs»: %s on %d input(s)", fit.toUtf8().constData(), n);
 	}
 
 	/* ---- Запись ---- */
@@ -743,15 +868,19 @@ private:
 
 	/* ---- saving ---- */
 
-	bool NeedsRestart() const
+	bool VideoChanged() const
 	{
 		const appcfg::VideoFormat v = ChosenVideo();
-		const bool video = v.width != running_.width || v.height != running_.height ||
-				   (uint64_t)v.fpsNum * running_.fpsDen != (uint64_t)running_.fpsNum * v.fpsDen;
-		const bool gpu = gpu_->currentData().toString() != runningGpu_;
-		const bool audio = (uint32_t)rate48_->currentData().toInt() != runningRate_;
-		return video || gpu || audio || LanguageChanged();
+		return v.width != running_.width || v.height != running_.height ||
+		       !myobs::projfmt::SameRate(v.fpsNum, v.fpsDen, running_.fpsNum, running_.fpsDen);
 	}
+
+	bool GpuOrRateChanged() const
+	{
+		return gpu_->currentData().toString() != runningGpu_ || (uint32_t)rate48_->currentData().toInt() != runningRate_;
+	}
+
+	bool NeedsRestart() const { return VideoChanged() || GpuOrRateChanged() || LanguageChanged(); }
 
 	bool LanguageChanged() const
 	{
@@ -760,18 +889,17 @@ private:
 
 	void UpdateRestartNote()
 	{
-		if (!format_ || !gpu_ || !rate48_ || !restartNote_ || !restartBtn_)
+		if (!size_ || !fps_ || !gpu_ || !rate48_ || !restartNote_ || !restartBtn_)
 			return;
 		const bool need = NeedsRestart();
-		const bool onlyLanguage = LanguageChanged() && ![this]() {
+		const bool onlyLanguage = LanguageChanged() && !VideoChanged() && !GpuOrRateChanged();
+		QString text = onlyLanguage ? TR("Settings", "The interface language changes after the program restarts.")
+					    : TR("Settings", "The project format, the GPU, the sample rate and the interface language apply after the program restarts.");
+		if (VideoChanged()) {
 			const appcfg::VideoFormat v = ChosenVideo();
-			return v.width != running_.width || v.height != running_.height ||
-			       (uint64_t)v.fpsNum * running_.fpsDen != (uint64_t)running_.fpsNum * v.fpsDen ||
-			       gpu_->currentData().toString() != runningGpu_ ||
-			       (uint32_t)rate48_->currentData().toInt() != runningRate_;
-		}();
-		restartNote_->setText(onlyLanguage ? TR("Settings", "The interface language changes after the program restarts.")
-						   : TR("Settings", "The project format, the GPU, the sample rate and the interface language apply after the program restarts."));
+			text += " " + TR("Settings", "New format: %1×%2, %3 fps.").arg(v.width).arg(v.height).arg(FpsText(v.fpsNum, v.fpsDen));
+		}
+		restartNote_->setText(text);
 		restartNote_->setVisible(need);
 		restartBtn_->setVisible(need);
 	}
@@ -780,6 +908,7 @@ private:
 	{
 		auto &s = proj::Store(); /* format, sound and recording: the project's; the GPU: the computer's */
 		appcfg::SaveVideo(ChosenVideo());
+		appcfg::SetDefaultFit(defaultFit_->currentData().toString());
 		if (!gpu_->currentData().toString().isEmpty())
 			QSettings().setValue("video/renderGpu", gpu_->currentData().toString());
 		s.setValue("audio/sampleRate", rate48_->currentData().toInt());
@@ -827,17 +956,46 @@ private:
 		return true;
 	}
 
-	void SaveAndRestart()
+	/* what a restart interrupts: the operator confirms first (always when something runs) */
+	QStringList Running() const
+	{
+		QStringList what;
+		if (hooks_.streaming && hooks_.streaming())
+			what << TR("Settings", "the stream («● Live»)");
+		if (hooks_.recording && hooks_.recording())
+			what << TR("Settings", "the recording");
+		if (hooks_.runningOutputs)
+			what << hooks_.runningOutputs();
+		return what;
+	}
+
+	/* asked: from OK (the new format may also wait for the next start) or from «Сохранить и перезапустить» */
+	void SaveAndRestart(bool fromOk = false)
 	{
 		if (!Save())
 			return;
-		if (hooks_.recording && hooks_.recording()) {
-			const auto answer = QMessageBox::question(
-				this, TR("Settings", "Restart"), TR("Settings", "Recording is running. Stop the recording and restart the program?"),
-				QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-			if (answer != QMessageBox::Yes)
-				return;
+		const QStringList running = Running();
+		const appcfg::VideoFormat v = ChosenVideo();
+		QString text = VideoChanged() ? TR("Settings", "New format: %1×%2, %3 fps.").arg(v.width).arg(v.height).arg(FpsText(v.fpsNum, v.fpsDen)) + "\n\n"
+					      : QString();
+		text += TR("Settings", "MyOBS restarts to apply it (a few seconds); the project opens again as it was.");
+		if (!running.isEmpty())
+			text += "\n\n" + TR("Settings", "⚠ Running now: %1. They stop for the restart (the recording file is finished and closed) and are not started again by themselves.")
+						 .arg(running.join(", "));
+		QMessageBox box(running.isEmpty() ? QMessageBox::Question : QMessageBox::Warning, TR("Settings", "Restart"), text,
+				QMessageBox::NoButton, this);
+		QPushButton *now = box.addButton(TR("Settings", "Restart now"), QMessageBox::AcceptRole);
+		QPushButton *later = fromOk ? box.addButton(TR("Settings", "At the next start"), QMessageBox::RejectRole) : nullptr;
+		QPushButton *cancel = box.addButton(TR("Settings", "Cancel"), QMessageBox::RejectRole);
+		box.setDefaultButton(running.isEmpty() ? now : cancel);
+		box.exec();
+		if (box.clickedButton() == later) {
+			accept(); /* saved: applied when MyOBS starts next time */
+			return;
 		}
+		if (box.clickedButton() != now)
+			return;
+		(void)cancel;
 		accept();
 		if (hooks_.restart)
 			hooks_.restart();
@@ -851,7 +1009,8 @@ private:
 	appcfg::VideoFormat running_;
 	QString runningGpu_;
 	uint32_t runningRate_ = 48000;
-	QComboBox *format_ = nullptr, *fps_ = nullptr, *gpu_ = nullptr;
+	QComboBox *size_ = nullptr, *fps_ = nullptr, *gpu_ = nullptr, *defaultFit_ = nullptr;
+	QPushButton *vertical_ = nullptr;
 	QWidget *customHost_ = nullptr;
 	QSpinBox *width_ = nullptr, *height_ = nullptr;
 	QLineEdit *folder_ = nullptr, *pattern_ = nullptr;

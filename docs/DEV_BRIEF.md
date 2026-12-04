@@ -275,6 +275,15 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
   feeds «Аналитика». Never NDIlib_send_timecode_synthesize for one stream and a sample count for the other.
   Test: myobs-tests «NDI sound and picture» (10 min simulated, < 1 frame, no build-up).
 
+## Project format (Settings → «Проект», core/projectformat.hpp, app/settings.hpp VideoPage)
+- One format per project (keys video/width|height|fpsNum|fpsDen, exact fractions: 29.97 = 30000/1001). Size + «Вертикальный»
+  (width and height swap), 9 frame rates, «Вписывание по умолчанию» (video/defaultFit -> Switcher::kFitKey of NEW inputs,
+  InputsPanel::Add; «Применить ко всем входам» = SetFitAll). A new format = restart after a confirmation (warning while
+  stream / recording / NDI-SRT outputs run). At start appcfg::FitPlacementsToCanvas moves hand-placed layer positions /
+  crops to the new canvas (relative; video/placedFor). Clip clock: plugins/common/frameclock.hpp (exact tick, no drift).
+- NDI / SRT outputs «Запуск» (StartMode manual / program / live / record, key «start», old «autostart» = program):
+  outputsui::FollowShow from InputsPanel::CheckGlobalEvents; failures -> perfmon Note + «Аналитика». Tests: tests/project-tests.hpp.
+
 ## Engineering rules
 - Repo /home/claude/myobs, remote GitHub ushtozhish/myobs, branch main. Several agents work in parallel:
   `git pull --rebase origin main` before every commit and push; keep to your area; resolve conflicts keeping both sides.

@@ -88,9 +88,14 @@ public:
 		ol->addStretch(1);
 		f->addRow(TR("Project", "Format"), orientHost);
 
-		format_ = new QComboBox(this);
-		appsettings::Narrow(format_);
-		f->addRow(TR("Project", "Size and frame rate"), format_);
+		size_ = new QComboBox(this);
+		size_->setObjectName("newProjectSize");
+		appsettings::Narrow(size_);
+		f->addRow(TR("Project", "Frame size"), size_);
+		fps_ = new QComboBox(this);
+		fps_->setObjectName("newProjectFps");
+		appsettings::Narrow(fps_);
+		f->addRow(TR("Settings", "Frame rate"), fps_);
 
 		copy_ = new QCheckBox(TR("Project", "Take the inputs, sound and settings from the current project"), this);
 		f->addRow(copy_);
@@ -101,6 +106,7 @@ public:
 		const bool vertical = now.height > now.width;
 		(vertical ? vertical_ : horizontal_)->setChecked(true);
 		FillFormats(now);
+		appsettings::FillRates(fps_, now.fpsNum, now.fpsDen);
 		connect(horizontal_, &QRadioButton::toggled, this, [this]() { FillFormats(Chosen()); });
 
 		auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -125,45 +131,40 @@ public:
 
 	appcfg::VideoFormat Chosen() const
 	{
-		appcfg::VideoFormat v;
-		const int p = format_->currentData().toInt();
-		if (p < 0 || p >= (int)appsettings::FormatPresets().size())
-			return appcfg::LoadVideo();
-		const appsettings::FormatPreset &fp = appsettings::FormatPresets()[(size_t)p];
-		const bool vertical = vertical_->isChecked();
-		v.width = vertical ? fp.h : fp.w;
-		v.height = vertical ? fp.w : fp.h;
-		v.fpsNum = fp.num;
-		v.fpsDen = fp.den;
+		appcfg::VideoFormat v = appcfg::LoadVideo();
+		const int p = size_->currentData().toInt();
+		if (p >= 0 && p < (int)appsettings::SizePresets().size()) {
+			v.width = appsettings::SizePresets()[(size_t)p].w;
+			v.height = appsettings::SizePresets()[(size_t)p].h;
+		}
+		v = myobs::projfmt::Oriented(v, vertical_->isChecked());
+		const int r = fps_->currentData().toInt();
+		if (r >= 0 && r < (int)myobs::projfmt::Rates().size()) {
+			v.fpsNum = myobs::projfmt::Rates()[(size_t)r].num;
+			v.fpsDen = myobs::projfmt::Rates()[(size_t)r].den;
+		}
 		return v;
 	}
 
 private:
-	/* the settings' presets; for 9:16 the same sizes stood up */
+	/* the sizes of the settings; for 9:16 the same sizes stood up */
 	void FillFormats(const appcfg::VideoFormat &keep)
 	{
 		const bool vertical = vertical_->isChecked();
-		format_->clear();
-		int select = -1, fallback = -1;
-		for (size_t i = 0; i < appsettings::FormatPresets().size(); i++) {
-			const appsettings::FormatPreset &p = appsettings::FormatPresets()[i];
-			const uint32_t w = vertical ? p.h : p.w, h = vertical ? p.w : p.h;
-			const QString title = vertical ? TR("Project", "%1×%2  %3 fps").arg(w).arg(h).arg(appsettings::FpsText(p.num, p.den))
-						       : TR("Settings", p.title);
-			format_->addItem(title, (int)i);
-			const bool sameSize = std::max(w, h) == std::max(keep.width, keep.height) &&
-					      std::min(w, h) == std::min(keep.width, keep.height);
-			if (sameSize && (uint64_t)p.num * keep.fpsDen == (uint64_t)keep.fpsNum * p.den)
-				select = format_->count() - 1;
-			if (p.w == 1920 && p.num == 50 && p.den == 1)
-				fallback = format_->count() - 1;
+		size_->clear();
+		int select = 0;
+		for (size_t i = 0; i < appsettings::SizePresets().size(); i++) {
+			const appsettings::SizePreset &p = appsettings::SizePresets()[i];
+			size_->addItem(appsettings::SizeTitle(p, vertical), (int)i);
+			if (std::max(p.w, p.h) == std::max(keep.width, keep.height) && std::min(p.w, p.h) == std::min(keep.width, keep.height))
+				select = size_->count() - 1;
 		}
-		format_->setCurrentIndex(select >= 0 ? select : std::max(0, fallback));
+		size_->setCurrentIndex(select);
 	}
 
 	QLineEdit *name_ = nullptr, *folder_ = nullptr;
 	QRadioButton *horizontal_ = nullptr, *vertical_ = nullptr;
-	QComboBox *format_ = nullptr;
+	QComboBox *size_ = nullptr, *fps_ = nullptr;
 	QCheckBox *copy_ = nullptr;
 };
 
@@ -226,11 +227,7 @@ public:
 			data = proj::Store().Data();
 		}
 		const appcfg::VideoFormat v = d.Chosen();
-		data.Set("video/width", std::to_string(v.width));
-		data.Set("video/height", std::to_string(v.height));
-		data.Set("video/fpsNum", std::to_string(v.fpsNum));
-		data.Set("video/fpsDen", std::to_string(v.fpsDen));
-		data.Set("video/fps", std::to_string((uint32_t)(v.Fps() + 0.5)));
+		myobs::projfmt::WriteFormat(v, [&data](const char *key, double n) { data.Set(key, std::to_string(std::llround(n))); });
 		const QString path = proj::FreePath(d.Folder(), d.Name());
 		QString err;
 		if (!proj::Model::Write(path, data, &err)) {

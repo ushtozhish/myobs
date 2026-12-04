@@ -7,52 +7,100 @@
 
 #include "recorder.hpp"
 #include "project.hpp" // app/project.hpp
+#include "projectformat.hpp"
 
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeySequence>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QString>
 
 #include <algorithm>
+#include <cmath>
+#include <optional>
 #include <vector>
 
 namespace appcfg {
 
 /* ---- project format ---- */
 
-struct VideoFormat {
-	uint32_t width = 1920, height = 1080;
-	uint32_t fpsNum = 50, fpsDen = 1;
-	double Fps() const { return fpsDen ? (double)fpsNum / fpsDen : 0.0; }
-};
+/* the project's format: core/projectformat.hpp (exact frame rates, «Вертикальный»), keys video/... */
+using VideoFormat = myobs::projfmt::Format;
 
 inline VideoFormat LoadVideo()
 {
 	auto &s = proj::Store();
-	VideoFormat f;
-	f.width = std::max(16u, s.value("video/width", 1920).toUInt());
-	f.height = std::max(16u, s.value("video/height", 1080).toUInt());
-	if (s.contains("video/fpsNum")) {
-		f.fpsNum = std::max(1u, s.value("video/fpsNum").toUInt());
-		f.fpsDen = std::max(1u, s.value("video/fpsDen", 1).toUInt());
-	} else {
-		f.fpsNum = std::max(1u, s.value("video/fps", 50).toUInt());
-		f.fpsDen = 1;
-	}
-	return f;
+	return myobs::projfmt::ReadFormat([&s](const char *key) -> std::optional<double> {
+		if (!s.contains(key))
+			return std::nullopt;
+		bool ok = false;
+		const double v = s.value(key).toDouble(&ok);
+		return ok ? std::optional<double>(v) : std::nullopt;
+	});
 }
 
 inline void SaveVideo(const VideoFormat &f)
 {
 	auto &s = proj::Store();
-	s.setValue("video/width", f.width);
-	s.setValue("video/height", f.height);
-	s.setValue("video/fpsNum", f.fpsNum);
-	s.setValue("video/fpsDen", f.fpsDen);
-	s.setValue("video/fps", (uint32_t)(f.Fps() + 0.5));
+	myobs::projfmt::WriteFormat(f, [&s](const char *key, double v) { s.setValue(key, (qint64)std::llround(v)); });
+}
+
+/* «Вписывание по умолчанию»: «Картинка в кадре» of every input added from now on (fit / fill / stretch) */
+inline QString DefaultFit()
+{
+	return QString::fromStdString(
+		myobs::projfmt::ValidFit(proj::Store().value(myobs::projfmt::kDefaultFitKey, "fit").toString().toStdString()));
+}
+
+inline void SetDefaultFit(const QString &fit)
+{
+	proj::Store().setValue(myobs::projfmt::kDefaultFitKey, QString::fromStdString(myobs::projfmt::ValidFit(fit.toStdString())));
+}
+
+/* A new canvas size (another size or «Вертикальный»): the positions and crops placed by hand in canvas pixels
+ * (layers and the base picture, input JSON «layers») keep their place relative to the canvas; «centre» stays
+ * the centre; every input is fitted into the whole new canvas anyway (Switcher::ApplyFit). Run at start, before
+ * the inputs are restored: «video/placedFor» is the canvas the saved positions were made on. */
+inline int FitPlacementsToCanvas(uint32_t W, uint32_t H)
+{
+	auto &s = proj::Store();
+	const QString now = QString("%1x%2").arg(W).arg(H);
+	const QStringList was = s.value("video/placedFor").toString().split('x');
+	s.setValue("video/placedFor", now);
+	if (was.size() != 2)
+		return 0; /* first start of this version: the positions are made for this canvas */
+	const uint32_t w0 = was[0].toUInt(), h0 = was[1].toUInt();
+	if (!w0 || !h0 || (w0 == W && h0 == H))
+		return 0;
+	QJsonArray list = QJsonDocument::fromJson(s.value("inputs/list").toByteArray()).array();
+	int moved = 0;
+	for (qsizetype i = 0; i < list.size(); i++) {
+		QJsonObject in = list[i].toObject();
+		QJsonArray layers = in["layers"].toArray();
+		if (layers.isEmpty())
+			continue;
+		for (qsizetype k = 0; k < layers.size(); k++) {
+			QJsonObject l = layers[k].toObject();
+			l["x"] = myobs::projfmt::MapPos((float)l["x"].toDouble(-1), w0, W);
+			l["y"] = myobs::projfmt::MapPos((float)l["y"].toDouble(-1), h0, H);
+			const QJsonArray c = l["crop"].toArray();
+			if (c.size() == 4)
+				l["crop"] = QJsonArray{myobs::projfmt::MapCrop(c[0].toInt(), w0, W), myobs::projfmt::MapCrop(c[1].toInt(), h0, H),
+						       myobs::projfmt::MapCrop(c[2].toInt(), w0, W), myobs::projfmt::MapCrop(c[3].toInt(), h0, H)};
+			layers[k] = l;
+			moved++;
+		}
+		in["layers"] = layers;
+		list[i] = in;
+	}
+	if (moved)
+		s.setValue("inputs/list", QJsonDocument(list).toJson(QJsonDocument::Compact));
+	return moved;
 }
 
 inline uint32_t LoadSampleRate()

@@ -139,6 +139,23 @@ everything from the open project.
   computer, so the project file can be given to others.
 - Hotkeys, the GPU, OSC, folders and the interface language are settings of the computer, the same for all projects.
 
+**Settings → «Project»** (one format per project):
+
+- **Frame size** (Full HD, HD, QHD, 4K UHD or your own) and next to it **«Vertical»**: one press turns the
+  frame, 1920×1080 ⇄ 1080×1920 (width and height change places for any size).
+- **Frame rate**: 23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60. The NTSC rates are exact fractions
+  (29.97 = 30000/1001, 59.94 = 60000/1001, 23.976 = 24000/1001); clips step frame by frame on them with no
+  error building up (a test plays 10 minutes).
+- A new size or rate is applied by a restart of MyOBS (a few seconds) after you confirm it: OK asks «Restart
+  now / At the next start», with a warning when the stream, the recording or NDI / SRT outputs run. After the
+  restart every part works in the new format (clips, transitions in ms, timers, titles, triggers, encoders,
+  NDI, SRT, recording, sound). Every input is fitted into the whole new frame (a picture in the centre stays
+  in the centre); layers placed by hand keep their place relative to the frame; titles keep their corner;
+  tiles, multiview and screens follow the format.
+- **Default picture in the frame** for inputs added from now on: Fit (bands), Fill (edges cut off), Stretch —
+  the same choice as «Picture in the frame» of each input. **«Apply to all inputs»** sets it on every input
+  (after a question).
+
 ## Inputs
 
 **+ Sources ▴** at the bottom left opens the menu of input types: **Blank, Clip, Image, Colour, Camera, DeckLink, NDI, SRT, URL, Call, Browser, Title, Timer, Audio file, Microphone**.
@@ -582,7 +599,9 @@ same numbers are in «Analytics». Right click → «Reconnect» (command `input
 
 - **NDI outputs** — the program, Preview, the program without overlays, the multiview, any screen or one
   input as an NDI source on the network (receivers see «COMPUTER (name)»), with one sound bus (or none).
-  Start / Stop for each, «With the program» starts it with MyOBS. Any input also has «NDI out» in its tile
+  Start / Stop for each. **«When it starts»**: By hand, When MyOBS starts, Together with «● Live», Together
+  with «● Record» (starts and stops with it; if it cannot start, the warning line and «Analytics» say so — the
+  stream and the recording go on). Any input also has «NDI out» in its tile
   menu. Needs the NDI Runtime (NDI Tools) installed. Program goes out as the engine renders it; every other
   picture is rendered once more (graphics card load), «Analytics» shows each output's receivers, tally,
   frame rate and its cost per frame.
@@ -591,7 +610,7 @@ same numbers are in «Analytics». Right click → «Reconnect» (command `input
   passphrase, key length, stream id, each field with an example; the receiver's full address (with this
   computer's IP) and **«Copy the address for the receiver»**. MPEG-TS (headers at every key frame) with the
   encoder settings of «Stream»; Program shares the encoder of the recording, any other picture is rendered and
-  encoded on its own. Each reconnects by itself; «With the program» starts it with MyOBS. The «SRT (own server)»
+  encoded on its own. Each reconnects by itself; «When it starts» as for NDI. The «SRT (own server)»
   platforms of older versions (and custom `srt://` addresses) moved here with all their settings.
 - **NDI sound and picture** carry time codes of one clock (the engine's frame and sound time stamps), so they
   do not drift apart on long shows; «Analytics» shows sound against picture and its drift since the start
@@ -754,7 +773,8 @@ that start). Send both files.
 - Calls need the internet and the public VDO.Ninja server. If the guest's network blocks a direct
   connection, the call may not connect.
 - An Instagram key works for one broadcast; not every TikTok account has a key.
-- The project format (size, frame rate, 16:9 / 9:16) changes only with a restart; the program does it by itself.
+- The project format (size, frame rate, 16:9 / 9:16) changes only with a restart; the program does it by itself
+  after you confirm it.
 - The build is checked by automatic tests on a virtual machine without a GPU (software rendering).
   NVENC, DeckLink, NDI and real cameras are checked on real hardware.
 

@@ -136,6 +136,10 @@ public:
 				warnings_.end());
 	}
 
+	/* a warning from elsewhere (an NDI / SRT output that did not start with «● Эфир»): shown like the others,
+	 * while it is raised again, 10 s after the last time */
+	void Note(const QString &key, const QString &what, const QString &advice) { Raise(key, os_gettime_ns(), what, advice); }
+
 	const std::vector<Warning> &Warnings() const { return warnings_; }
 	const std::vector<Cost> &Costs() const { return costs_; }
 	bool Profiling() const

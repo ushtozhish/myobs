@@ -1630,6 +1630,24 @@ public:
 		Add(type, name, settings, QString(), 1.0, 0x1, automix, true, {}, sourceId);
 	}
 
+	/* demo check of Settings → Project «Вписывание по умолчанию»: a new input gets it, a restored one keeps its own;
+	 * the input is taken away again. Returns the new input's «Картинка в кадре». */
+	QString DemoDefaultFit(const QString &fit)
+	{
+		const QString was = appcfg::DefaultFit();
+		appcfg::SetDefaultFit(fit);
+		OBSDataAutoRelease s = obs_data_create();
+		QString got;
+		if (Add("color", "Default fit test", s, QString(), 1.0, 0x1, false, true)) {
+			const int index = (int)inputs_.size() - 1;
+			OBSDataAutoRelease now = obs_source_get_settings(inputs_[index].source);
+			got = QString::fromUtf8(obs_data_get_string(now, myobs::Switcher::kFitKey));
+			Remove(index);
+		}
+		appcfg::SetDefaultFit(was);
+		return got;
+	}
+
 	/* Window timer, 2 Hz: keep tile displays bound to their windows. */
 	void SyncDisplays(bool visible)
 	{
@@ -1722,6 +1740,9 @@ private:
 		 uint32_t routes, bool automix, bool save = true, const QStringList &devices = {}, const QString &sourceId = {})
 	{
 		const QByteArray id = sourceId.isEmpty() ? QByteArray(SourceId(type)) : sourceId.toUtf8();
+		/* a NEW input: «Картинка в кадре» = the project's «Вписывание по умолчанию» (Settings → Project) */
+		if (!restoring_ && settings && !obs_data_has_user_value(settings, myobs::Switcher::kFitKey))
+			obs_data_set_string(settings, myobs::Switcher::kFitKey, appcfg::DefaultFit().toUtf8().constData());
 		OBSSourceAutoRelease src = obs_source_create(id.constData(), name.toUtf8().constData(), settings, nullptr);
 		if (!src) {
 			QMessageBox::warning(this, "MyOBS", TR("Inputs", "Could not create input «%1».").arg(name));
@@ -3150,6 +3171,24 @@ public:
 		demoCall_ = nullptr;
 	}
 
+	/* Settings → Project «Применить ко всем входам»: «Картинка в кадре» of every input; how many changed */
+	int SetFitAll(const QString &fit)
+	{
+		int n = 0;
+		for (int i = 0; i < (int)inputs_.size(); i++) {
+			OBSDataAutoRelease s = obs_source_get_settings(inputs_[i].source);
+			if (QString::fromUtf8(obs_data_get_string(s, myobs::Switcher::kFitKey)) == fit)
+				continue;
+			obs_data_set_string(s, myobs::Switcher::kFitKey, fit.toUtf8().constData());
+			obs_source_update(inputs_[i].source, s);
+			sw_->ApplyFit(i);
+			n++;
+		}
+		if (n)
+			SaveInputs();
+		return n;
+	}
+
 	/* recording / stream started or stopped: the global triggers (polled by the window timer) */
 	void CheckGlobalEvents()
 	{
@@ -3160,6 +3199,7 @@ public:
 			sw_->FireGlobalTriggers(live ? myobs::TriggerEvent::StreamStarted : myobs::TriggerEvent::StreamStopped);
 		wasRecording_ = rec;
 		wasStreaming_ = live;
+		outputsui::FollowShow(live, rec); /* NDI / SRT outputs «with Live» / «with Recording» */
 	}
 
 private:
@@ -3506,6 +3546,7 @@ private:
 		std::vector<triggersui::InputRef> saved;
 		std::vector<std::pair<int, QJsonArray>> triggers; /* (restored index, triggers) */
 		std::vector<std::pair<int, QJsonArray>> layers;   /* (restored index, layers) */
+		restoring_ = true; /* saved inputs keep their own «Картинка в кадре» */
 		for (const auto &v : arr) {
 			const QJsonObject o = v.toObject();
 			const QByteArray json = QJsonDocument(o["settings"].toObject()).toJson(QJsonDocument::Compact);
@@ -3526,6 +3567,7 @@ private:
 				saved.push_back({o["name"].toString(), nullptr});
 			}
 		}
+		restoring_ = false;
 		for (auto &[index, json] : triggers)
 			sw_->SetTriggers(index, triggersui::FromJson(json, saved));
 		sw_->SetGlobalTriggers(triggersui::FromJson(QJsonDocument::fromJson(proj::Store().value("triggers/global").toByteArray()).array(), saved));
@@ -3543,6 +3585,7 @@ private:
 
 	myobs::Switcher *sw_;
 	unsigned refreshN_ = 0;
+	bool restoring_ = false; /* RestoreInputs: inputs of the project, not new ones */
 	bool wasRecording_ = false, wasStreaming_ = false;
 	std::map<obs_source_t *, bool> guestThere_; /* calls: the guest was connected (GuestJoined / GuestLeft) */
 	std::vector<Input> inputs_;

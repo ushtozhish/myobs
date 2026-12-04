@@ -73,6 +73,8 @@ extern "C" {
 #include "titles.hpp"
 #include "commands.hpp"
 #include "projectdata.hpp"
+#include "projectformat.hpp"
+#include "../plugins/common/frameclock.hpp"
 #include "triggers.hpp"
 #include "osc.hpp"
 #include "midi.hpp"
@@ -4581,6 +4583,7 @@ void TestPlugins()
 #include "clipoffair-tests.hpp" /* clips: the on-air play mode and the off-air rule are independent */
 #include "colorinput-tests.hpp" /* the «Цвет» input: solid, opacity, gradients by pixels, saved, older projects */
 #include "keyer-tests.hpp" /* the keyer: chroma / luma key, despill, masks, order with the colour, cost */
+#include "project-tests.hpp" /* Settings → «Проект»: exact rates, «Вертикальный», default fit, the clip clock, outputs «Запуск» */
 
 /* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
 struct NamedTest {
@@ -4610,6 +4613,7 @@ int main()
 	TestInteractMapping(); /* CPU only */
 	TestNdiFramePath(); /* CPU only */
 	TestNdiAvSync(); /* CPU only: 10 minutes of engine time simulated */
+	projtest::Cpu(); /* CPU only: rates, format save / load, the clip clock over 10 minutes, outputs «Запуск» */
 	static const NamedTest tests[] = {
 		{"Pipeline", TestPipeline},
 		{"Plugins", TestPlugins},
@@ -4668,6 +4672,7 @@ int main()
 		{"Timers", TestTimers},
 		{"trig", trig::Run},
 		{"midie", midie::Run},
+		{"ProjectFormat", projtest::Run}, /* last: it resets the engine's format (29.97, 59.94, turned canvas) and back */
 	};
 	const char *only = std::getenv("MYOBS_TESTS");
 	if (StartEngine()) {
