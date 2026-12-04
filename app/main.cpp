@@ -343,7 +343,7 @@ public:
 			RefreshSwitch(); /* titles of this very moment (late timers may have run just now) */
 			auto targets = inputs_->ThumbTargets();
 			const size_t thumbs = targets.size();
-			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+			targets.push_back({preview_, PreviewPicture()});
 			const QImage img = demo::Shot(this, targets, true, program_, thumbs);
 			img.save(dir + "/" + name);
 			blog(LOG_INFO, "demo screenshot %s", name.toUtf8().constData());
@@ -587,7 +587,7 @@ public:
 			/* the engine pictures go into the monitors first, the floating panel lies over them */
 			auto targets = inputs_->ThumbTargets();
 			const size_t thumbs = targets.size();
-			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+			targets.push_back({preview_, PreviewPicture()});
 			QImage img = demo::Shot(this, targets, true, program_, thumbs);
 			QPainter g(&img); /* the mixer window over the main window where it is (its own title bar: the real shot) */
 			const QImage real = demoui::RealShot(mixer_);
@@ -1460,7 +1460,7 @@ public:
 					RefreshSwitch();
 					auto targets = inputs_->ThumbTargets();
 					const size_t thumbs = targets.size();
-					targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+					targets.push_back({preview_, PreviewPicture()});
 					demo::Shot(this, targets, true, program_, thumbs).save(dir + "/32_layers_color_main.png");
 					blog(LOG_INFO, "demo screenshot 32_layers_color_main.png");
 					inputs_->SaveState();
@@ -1529,7 +1529,7 @@ public:
 				RefreshSwitch();
 				auto targets = inputs_->ThumbTargets();
 				const size_t thumbs = targets.size();
-				targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+				targets.push_back({preview_, PreviewPicture()});
 				demo::Shot(this, targets, true, program_, thumbs).save(dir + "/33_screens_main.png");
 				blog(LOG_INFO, "demo screenshot 33_screens_main.png");
 				/* what screen 2 shows (its own full-screen window on an LED; here a window of the same picture) */
@@ -1667,7 +1667,7 @@ public:
 				RefreshSwitch();
 				auto targets = inputs_->ThumbTargets();
 				const size_t thumbs = targets.size();
-				targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+				targets.push_back({preview_, PreviewPicture()});
 				demo::Shot(this, targets, true, program_, thumbs).save(dir + "/40_srt_input.png");
 				blog(LOG_INFO, "demo screenshot 40_srt_input.png");
 				{
@@ -1770,7 +1770,7 @@ public:
 						RefreshSwitch();
 						auto targets = inputs_->ThumbTargets();
 						const size_t thumbs = targets.size();
-						targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+						targets.push_back({preview_, PreviewPicture()});
 						demo::Shot(this, targets, true, program_, thumbs).save(dir + "/27_zoom_inputs.png");
 						blog(LOG_INFO, "demo screenshot 27_zoom_inputs.png");
 						const char *names[3] = {"Анна Смирнова", "Борис Ким", "Вика Ли"};
@@ -1884,7 +1884,7 @@ public:
 		RefreshSwitch();
 		auto targets = inputs_->ThumbTargets();
 		const size_t thumbs = targets.size();
-		targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+		targets.push_back({preview_, PreviewPicture()});
 		demo::Shot(this, targets, true, program_, thumbs).save(dir + "/38b_tile_dragged_main.png");
 		blog(LOG_INFO, "demo screenshot 38b_tile_dragged_main.png");
 		const bool click = inputs_->DemoClick(2);
@@ -2027,7 +2027,7 @@ public:
 			program_->Sync(true);
 			auto targets = inputs_->ThumbTargets();
 			const size_t thumbs = targets.size();
-			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+			targets.push_back({preview_, PreviewPicture()});
 			demo::Shot(this, targets, true, program_, thumbs).save(dir + "/" + tag + "_work.png");
 			demoui::Wait(300);
 			const QImage real = demoui::RealShot(this);
@@ -2088,7 +2088,7 @@ public:
 			QApplication::processEvents();
 			auto targets = inputs_->ThumbTargets();
 			const size_t thumbs = targets.size();
-			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+			targets.push_back({preview_, PreviewPicture()});
 			demo::Shot(this, targets, true, program_, thumbs).save(dir + "/main_" + name + ".png");
 			auto check = [name](bool ok, const QString &what) {
 				blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: main %s: %s", ok ? "OK" : "FAIL", name.toUtf8().constData(),
@@ -2110,7 +2110,8 @@ public:
 			}
 			QTimer::singleShot(200, this, []() { QApplication::quit(); });
 		});
-		QTimer::singleShot(45000, this, []() { QApplication::quit(); });
+		/* the run with the controls' checks takes longer (CI waits 90 s) */
+		QTimer::singleShot(name == "1920x1080_100" ? 85000 : 45000, this, []() { QApplication::quit(); });
 	}
 
 	/* the layout of the main window (docs LAYOUT 2026-12-05): the strip at the bottom in its order and pushed
@@ -2196,8 +2197,13 @@ public:
 		}
 		for (int ch = 0; ch < myobs::kOverlayChannels; ch++)
 			myobs::Commands().Run("overlay", {ch + 1, "input", input + 1});
+		demoui::Wait(300); /* the engine takes the contents on its next ticks */
 		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
 			QPushButton *b = bar->Button(ch);
+			if (switcher_->OverlayInput(ch) != input) { /* an empty channel's click opens a menu: never here */
+				check(false, QString("overlay cube %1: the channel holds the input").arg(ch + 1));
+				continue;
+			}
 			b->click();
 			demoui::Wait(900);
 			bar->Refresh();
@@ -2210,7 +2216,7 @@ public:
 				bar->grab().save(dir + "/main_" + name + "_cubes.png");
 				auto targets = inputs_->ThumbTargets();
 				const size_t thumbs = targets.size();
-				targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+				targets.push_back({preview_, PreviewPicture()});
 				demo::Shot(this, targets, true, program_, thumbs).save(dir + "/main_" + name + "_overlay3.png");
 			}
 			b->click();
@@ -2218,6 +2224,31 @@ public:
 			bar->Refresh();
 			const bool off = !switcher_->OverlayOnAir(ch) && !b->property("onair").toBool();
 			check(on && others && off, QString("overlay cube %1: click shows channel %1 only (lit), again takes it off").arg(ch + 1));
+		}
+		/* right click (vMix): channel 2 in PREVIEW only - the cube yellow, PREVIEW shows it, the program not */
+		if (switcher_->OverlayInput(1) == input) {
+			QPushButton *b = bar->Button(1);
+			emit b->customContextMenuRequested(QPoint(4, 4));
+			demoui::Wait(400);
+			bar->Refresh();
+			RefreshSwitch();
+			check(switcher_->OverlayPreviewInput(1) == input && !switcher_->OverlayOnAir(1) && b->property("preview").toBool() &&
+				      !b->property("onair").toBool(),
+			      "overlay cube 2: right click shows it in PREVIEW only (yellow), not on air");
+			check(shownScene_ == switcher_->PreviewView(), "overlay preview: the PREVIEW monitor shows the previewed overlay");
+			bar->grab().save(dir + "/main_" + name + "_cube_preview.png");
+			auto targets = inputs_->ThumbTargets();
+			const size_t thumbs = targets.size();
+			targets.push_back({preview_, PreviewPicture()});
+			demo::Shot(this, targets, true, program_, thumbs).save(dir + "/main_" + name + "_overlay_preview.png");
+			blog(LOG_INFO, "demo screenshot main_%s_overlay_preview.png, main_%s_cube_preview.png", name.toUtf8().constData(), name.toUtf8().constData());
+			b->click(); /* left click: on air, out of PREVIEW */
+			demoui::Wait(900);
+			bar->Refresh();
+			check(switcher_->OverlayOnAir(1) && switcher_->OverlayPreviewInput(1) < 0 && b->property("onair").toBool() && !b->property("preview").toBool(),
+			      "overlay cube 2: a left click takes the previewed overlay on air and out of PREVIEW");
+			b->click();
+			demoui::Wait(900);
 		}
 	}
 
@@ -2274,7 +2305,9 @@ public:
 				x0 = r.x();
 			oneColumn = oneColumn && r.x() == x0;
 		}
-		const QStringList expected = {"blank", "clip", "image", "color", "camera", "decklink", "ndi", "srt", "url", "call", "browser", "title", "timer", "audio", "mic"};
+		QStringList expected = {"blank", "clip", "image", "color", "camera", "decklink", "ndi", "srt", "url", "call", "browser", "title", "timer", "audio", "mic"};
+		if (zoomui::BridgeAvailable()) /* a build with the Zoom bridge: «Zoom» after «Call» */
+			expected.insert(expected.indexOf("call") + 1, "zoom");
 		check(types == expected, QString("«+ Sources ▴»: %1 items in order (%2)").arg(expected.size()).arg(types.join(", ")));
 		check(oneColumn, "«+ Sources ▴»: one column");
 		const int buttonTop = button->mapToGlobal(QPoint(0, 0)).y();
@@ -2351,6 +2384,7 @@ public:
 		OBSDataAutoRelease st = obs_source_get_settings(b);
 		obs_data_set_string(st, "canvas", "1080x1080");
 		obs_source_update(b, st);
+		demoui::Wait(200); /* a video source takes new settings on the next frame */
 		check(obs_source_get_width(b) == 1080 && obs_source_get_height(b) == 1080, "Blank: canvas 1080 × 1080 from its settings");
 		int other = -1;
 		for (int i = 0; i < switcher_->InputCount() && other < 0; i++)
@@ -2716,7 +2750,7 @@ public:
 			RefreshSwitch();
 			auto targets = inputs_->ThumbTargets();
 			const size_t thumbs = targets.size();
-			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+			targets.push_back({preview_, PreviewPicture()});
 			demo::Shot(this, targets, true, program_, thumbs).save(dir + "/" + name);
 			blog(LOG_INFO, "demo screenshot %s", name.toUtf8().constData());
 		};
@@ -3252,7 +3286,7 @@ private:
 		const int pv = switcher_->Preview(), pg = switcher_->Program();
 		/* the picture follows the scene itself (an input removed or added keeps the count and index the
 		 * same while the scene changes): title and picture always name the same input */
-		obs_source_t *pvScene = switcher_->InputScene(pv);
+		obs_source_t *pvScene = PreviewPicture(); /* the input, or with overlays previewed over it */
 		if (pvScene != shownScene_ || pv != shownPreview_ || switcher_->InputCount() != shownCount_) {
 			shownPreview_ = pv;
 			shownCount_ = switcher_->InputCount();
@@ -3273,6 +3307,13 @@ private:
 			for (AspectHolder *h : holders_) /* a longer name: the title row may take two lines over PROGRAM */
 				h->Relayout();
 		}
+	}
+
+	/* what PREVIEW shows: the Preview input, or (overlays previewed, vMix right click) the switcher's view of it
+	 * with those overlay channels over it */
+	obs_source_t *PreviewPicture() const
+	{
+		return switcher_->AnyOverlayPreview() ? switcher_->PreviewView() : switcher_->InputScene(switcher_->Preview());
 	}
 
 	QWidget *Monitor(QLabel *&label, SourceDisplay *display, const char *color)

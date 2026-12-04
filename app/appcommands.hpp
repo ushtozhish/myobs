@@ -391,6 +391,38 @@ inline void RegisterCommands(const Context &c)
 			overlaysui::SaveSettings(sw, ch, i);
 		return true;
 	});
+	/* overlay/preview <channel> [input] [on|off|toggle]: the channel over PREVIEW only (vMix: right click) */
+	bus.Register("overlay/preview", [sw](const CommandArgs &a) {
+		const int ch = myobs::ArgInt(a, 0, 0) - 1;
+		if (ch < 0 || ch >= myobs::kOverlayChannels)
+			return false;
+		auto stateOf = [](const std::string &text) {
+			const QString w = QString::fromStdString(text).trimmed().toLower();
+			return w == "on" ? 1 : w == "off" ? 0 : w == "toggle" || w.isEmpty() ? 2 : -1;
+		};
+		int index = -1, op = 2;
+		size_t next = 1;
+		if (a.size() > 1) {
+			const std::string w = myobs::ArgText(a, 1, "");
+			if (stateOf(w) >= 0 && !QString::fromStdString(w).trimmed().isEmpty()) {
+				op = stateOf(w); /* overlay/preview 2 on */
+				next = a.size();
+			} else {
+				if (!QString::fromStdString(w).trimmed().isEmpty()) {
+					index = FindInput(sw, a, 1);
+					if (index < 0)
+						return false;
+				}
+				next = 2;
+			}
+		}
+		if (a.size() > next) {
+			op = stateOf(myobs::ArgText(a, next, "toggle"));
+			if (op < 0)
+				return false;
+		}
+		return sw->OverlayPreview(ch, index, op);
+	});
 	/* input/move <input> <position>: like dragging its tile (numbers = positions, like vMix MoveInput) */
 	bus.Register("input/move", [sw, inputs](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);

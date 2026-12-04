@@ -190,6 +190,17 @@ public:
 	bool OverlayOnAir(int ch) const;         // shown or coming in (as of the last frame)
 	bool OverlayDrawn(int ch) const;         // anything of it on the picture (also going out)
 	bool InOverlay(int index) const;         // the input is on air in some overlay channel
+	// Overlay preview (vMix: right click on an overlay button): the channel shown over PREVIEW as it would be
+	// on air, never on air. op 0 off, 1 on, 2 toggle; index -1 = the channel's content. Showing the channel on
+	// air takes it out of the preview; the next CUT / FADE / MERGE / stinger / T-bar takes every previewed
+	// channel on air with its own transition, like vMix («an overlay that is being previewed will be sent to
+	// the output automatically when the next transition or cut occurs»). Any thread.
+	bool OverlayPreview(int ch, int index, int op);
+	int OverlayPreviewInput(int ch) const; // -1 = not previewed
+	bool AnyOverlayPreview() const;
+	// PREVIEW as the operator sees it: the Preview input and the previewed overlay channels over it (a private
+	// source; follows on the next frame; valid while the switcher lives)
+	obs_source_t *PreviewView() const { return previewView_; }
 	// The program without overlays (screens, multiview): a private source, valid while the switcher lives.
 	obs_source_t *CleanProgram() const { return mix_->CleanSource(); }
 
@@ -369,6 +380,13 @@ private:
 	OverlayState overlays_[kOverlayChannels];
 	std::atomic<bool> overlayOn_[kOverlayChannels] = {};
 	std::atomic<bool> overlayDrawn_[kOverlayChannels] = {};
+	obs_source_t *overlayPreview_[kOverlayChannels] = {}; // previewed input per channel; not referenced
+	std::atomic<int> previewCount_{0};
+	void TakePreviewOverlaysLocked(); // a transition starts: previewed channels go on air (vMix)
+	void UpdatePreviewViewLocked();   // tick: what PreviewView draws
+	obs_source_t *previewView_ = nullptr;
+	static obs_source_t *CreatePreviewView();
+	static void PreviewViewSet(obs_source_t *view, obs_source_t *base, const std::vector<obs_source_t *> &overlays);
 	std::function<void(const Event &)> onEvent_;
 	std::atomic<int> program_{-1};
 	std::atomic<int> preview_{-1};

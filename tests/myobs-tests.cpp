@@ -4651,6 +4651,7 @@ int main()
 		{"ColorFuzz", TestColorFuzz},
 		{"Layers", TestLayers},
 		{"Blank", TestBlank},
+		{"OverlayPreview", TestOverlayPreview},
 		{"MergeLayers", TestMergeLayers},
 		{"BaseTransform", TestBaseTransform},
 		{"Titles", TestTitles},

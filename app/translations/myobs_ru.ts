@@ -10258,4 +10258,49 @@ Transition and duration — right click on the cube %1 of the same colour right 
         <translation>Цвет фона и непрозрачность</translation>
     </message>
 </context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>&lt;channel 1–4&gt; [input] [on|off|toggle]</source>
+        <translation>&lt;канал 1–4&gt; [вход] [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>Overlay in PREVIEW (as in vMix, right click on the overlay cube): the channel over the Preview picture as it would be on air, not on air; the next transition takes it on air</source>
+        <translation>Оверлей в PREVIEW (как в vMix, правый клик по кубику оверлея): канал поверх картинки Preview так, как он будет в эфире, но не в эфире; следующий переход выводит его в эфир</translation>
+    </message>
+    <message>
+        <source>Overlay in Preview</source>
+        <translation>Оверлей в превью</translation>
+    </message>
+</context>
+<context>
+    <name>Inputs</name>
+    <message>
+        <source>Overlay %1: show this input over the program; again — take it off.
+Right click — this input in overlay %1 in PREVIEW only (yellow), again — out of PREVIEW.
+Transition and duration — Shift + right click on the cube %1 of the same colour right of the transitions.</source>
+        <translation>Оверлей %1: показать этот вход поверх программы; ещё раз — убрать.
+Правый клик — этот вход в оверлее %1 только в PREVIEW (жёлтый), ещё раз — убрать из PREVIEW.
+Переход и длительность — Shift + правый клик по кубику %1 того же цвета справа от переходов.</translation>
+    </message>
+</context>
+<context>
+    <name>Overlays</name>
+    <message>
+        <source>Overlay %1: %2
+Transition: %3 %4 ms
+Click — show / take off. Right click — in PREVIEW only (yellow), again — out of PREVIEW; the next transition takes it on air.
+Shift + right click or Ctrl + click — what to show, transition.
+An input goes into a channel with the buttons 1–4 under the tile picture.</source>
+        <translation>Оверлей %1: %2
+Переход: %3 %4 мс
+Клик — показать / убрать. Правый клик — только в PREVIEW (жёлтый), ещё раз — убрать из PREVIEW; следующий переход выводит его в эфир.
+Shift + правый клик или Ctrl + клик — что показывать, переход.
+Вход ставится в канал кнопками 1–4 под картинкой плитки.</translation>
+    </message>
+    <message>
+        <source>In PREVIEW: %1</source>
+        <translation>В PREVIEW: %1</translation>
+    </message>
+</context>
 </TS>

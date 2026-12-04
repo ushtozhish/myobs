@@ -10246,4 +10246,49 @@ Transition and duration — right click on the cube %1 of the same colour right 
         <translation>Фон түсі және мөлдірсіздігі</translation>
     </message>
 </context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>&lt;channel 1–4&gt; [input] [on|off|toggle]</source>
+        <translation>&lt;арна 1–4&gt; [кіріс] [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>Overlay in PREVIEW (as in vMix, right click on the overlay cube): the channel over the Preview picture as it would be on air, not on air; the next transition takes it on air</source>
+        <translation>PREVIEW-дегі оверлей (vMix-тегідей, оверлей текшесін оң жақ шерту): арна Preview суретінің үстінде эфирдегідей көрінеді, бірақ эфирге шықпайды; келесі ауысу оны эфирге шығарады</translation>
+    </message>
+    <message>
+        <source>Overlay in Preview</source>
+        <translation>Превьюдегі оверлей</translation>
+    </message>
+</context>
+<context>
+    <name>Inputs</name>
+    <message>
+        <source>Overlay %1: show this input over the program; again — take it off.
+Right click — this input in overlay %1 in PREVIEW only (yellow), again — out of PREVIEW.
+Transition and duration — Shift + right click on the cube %1 of the same colour right of the transitions.</source>
+        <translation>Оверлей %1: бұл кірісті бағдарлама үстінен көрсету; қайта басу — алып тастау.
+Оң жақ шерту — бұл кіріс %1 оверлейінде тек PREVIEW-де (сары), қайта — PREVIEW-ден алу.
+Өтпе мен ұзақтығы — өтпелердің оң жағындағы сол түсті %1 текшесіне Shift + оң жақ шерту.</translation>
+    </message>
+</context>
+<context>
+    <name>Overlays</name>
+    <message>
+        <source>Overlay %1: %2
+Transition: %3 %4 ms
+Click — show / take off. Right click — in PREVIEW only (yellow), again — out of PREVIEW; the next transition takes it on air.
+Shift + right click or Ctrl + click — what to show, transition.
+An input goes into a channel with the buttons 1–4 under the tile picture.</source>
+        <translation>Оверлей %1: %2
+Өтпе: %3 %4 мс
+Шерту — көрсету / алып тастау. Оң жақ шерту — тек PREVIEW-де (сары), қайта — PREVIEW-ден алу; келесі ауысу оны эфирге шығарады.
+Shift + оң жақ шерту немесе Ctrl + шерту — не көрсету, өтпе.
+Кіріс арнаға тақтайша суретінің астындағы 1–4 түймелерімен қойылады.</translation>
+    </message>
+    <message>
+        <source>In PREVIEW: %1</source>
+        <translation>PREVIEW-де: %1</translation>
+    </message>
+</context>
 </TS>

@@ -218,10 +218,11 @@ public:
 	}
 
 	/* overlay buttons: content = this input is in channel ch; onAir = shown there now */
-	void SetOverlay(int ch, bool content, bool onAir)
+	void SetOverlay(int ch, bool content, bool onAir, bool preview = false)
 	{
 		overlaysui::SetFlag(ov_[ch], "content", content && !onAir);
 		overlaysui::SetFlag(ov_[ch], "onair", content && onAir);
+		overlaysui::SetFlag(ov_[ch], "preview", preview); /* this input in the channel in PREVIEW */
 	}
 	/* saving: the recording was stopped, its file is being finished (the button waits) */
 	void SetRecording(bool on, const QString &time, bool saving = false)
@@ -528,6 +529,7 @@ public:
 	/* browser inputs: Alt + double click on the picture = «Взаимодействие» (nullptr for other inputs) */
 	std::function<void(int)> onInteract;
 	std::function<void(int, int)> onOverlay;
+	std::function<void(int, int)> onOverlayPreview; /* right click on 1–4: the channel in PREVIEW (vMix) */
 	/* dragging the tile (input index, cursor in global coordinates); onDragEnd: drop = released over the tiles */
 	std::function<void(int, QPoint)> onDragMove;
 	std::function<void(int, QPoint, bool)> onDragEnd;
@@ -666,11 +668,16 @@ private:
 			ov_[ch]->setObjectName("tileOv");
 			ov_[ch]->setProperty("ch", ch + 1); /* the colour of overlay channel ch (overlays_ui.hpp) */
 			ov_[ch]->setFixedSize(21, 20);
-			ov_[ch]->setToolTip(TR("Inputs", "Overlay %1: show this input over the program; again — take it off.\nTransition and duration — right click on the cube %1 of the same colour right of the transitions.")
+			ov_[ch]->setToolTip(TR("Inputs", "Overlay %1: show this input over the program; again — take it off.\nRight click — this input in overlay %1 in PREVIEW only (yellow), again — out of PREVIEW.\nTransition and duration — Shift + right click on the cube %1 of the same colour right of the transitions.")
 						    .arg(ch + 1));
 			connect(ov_[ch], &QPushButton::clicked, this, [this, ch]() {
 				if (onOverlay)
 					onOverlay(index_, ch);
+			});
+			ov_[ch]->setContextMenuPolicy(Qt::CustomContextMenu);
+			connect(ov_[ch], &QPushButton::customContextMenuRequested, this, [this, ch]() {
+				if (onOverlayPreview)
+					onOverlayPreview(index_, ch);
 			});
 			tools->addWidget(ov_[ch]);
 		}
@@ -1251,11 +1258,12 @@ public:
 		overlayBar_->Refresh();
 		if (screenStrip_)
 			screenStrip_->Refresh();
-		int ovInput[myobs::kOverlayChannels];
+		int ovInput[myobs::kOverlayChannels], ovPreview[myobs::kOverlayChannels];
 		bool ovOn[myobs::kOverlayChannels];
 		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
 			ovInput[ch] = sw_->OverlayInput(ch);
 			ovOn[ch] = sw_->OverlayOnAir(ch);
+			ovPreview[ch] = sw_->OverlayPreviewInput(ch);
 		}
 		const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
 		const auto refs = InputRefs();
@@ -1266,7 +1274,7 @@ public:
 			tile->SetState(i == program, i == preview);
 			const Input &in = inputs_[i];
 			for (int ch = 0; ch < myobs::kOverlayChannels; ch++)
-				tile->SetOverlay(ch, ovInput[ch] == i, ovOn[ch]);
+				tile->SetOverlay(ch, ovInput[ch] == i, ovOn[ch], ovPreview[ch] == i);
 			{
 				auto it = inputRec_.find(in.source.Get());
 				const bool rec = it != inputRec_.end() && it->second.rec->Active();
@@ -2104,6 +2112,7 @@ private:
 			t->onClick = [](int idx) { myobs::Commands().Run("preview", {idx + 1}); };
 			t->onPicture = [](int idx) { myobs::Commands().Run("program", {idx + 1}); };
 			t->onOverlay = [](int idx, int ch) { myobs::Commands().Run("overlay", {ch + 1, "toggle", idx + 1}); };
+			t->onOverlayPreview = [](int idx, int ch) { myobs::Commands().Run("overlay/preview", {ch + 1, idx + 1, "toggle"}); };
 			t->onRecord = [this](int idx) {
 				QMetaObject::invokeMethod(this, [this, idx]() { SetInputRecording(idx, !InputRecording(idx)); },
 							  Qt::QueuedConnection);

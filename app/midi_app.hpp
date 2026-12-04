@@ -1052,6 +1052,12 @@ private:
 			const int k = a.size() > 2 ? control::FindInput(sw, a, 2) : -1;
 			return on && (k < 0 || sw->OverlayInput(ch) == k) ? 1.0 : 0.0;
 		}
+		if (name == "overlay/preview") { /* lit while the channel is shown in PREVIEW */
+			const int ch = myobs::ArgInt(a, 0, 0) - 1;
+			if (ch < 0 || ch >= myobs::kOverlayChannels)
+				return std::nullopt;
+			return sw->OverlayPreviewInput(ch) >= 0 ? 1.0 : 0.0;
+		}
 		if (name.rfind("record/", 0) == 0 && name != "record/input")
 			return recording_ && recording_() ? 1.0 : 0.0;
 		if (name.rfind("stream/", 0) == 0)

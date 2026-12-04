@@ -16,6 +16,7 @@
 #include "switcher.hpp"
 
 #include <QAction>
+#include <QApplication>
 #include <QActionGroup>
 #include <QCursor>
 #include <QHBoxLayout>
@@ -75,10 +76,15 @@ inline QString ChannelStyle()
 			     .arg(sel, c.dim, c.fill);
 		s += QString("QPushButton#ovChannel%1:hover { border-color: #ffffff; }\n").arg(sel);
 		s += QString("QPushButton#ovChannel%1[going=\"true\"] { background: %2; color: %3; border: 2px solid %2; }\n").arg(sel, c.fill, c.text);
+		/* in PREVIEW only (right click, vMix): an even muted yellow, the number white */
+		s += QString("QPushButton#ovChannel%1[preview=\"true\"] { background: #7a6524; color: #ffffff; border: 2px solid #b8992e; }\n").arg(sel);
 		s += QString("QPushButton#ovChannel%1[onair=\"true\"] { background: %2; color: %3; border: 3px solid #ffffff; }\n").arg(sel, c.fill, c.text);
+		/* on air and in PREVIEW too: on air as always, a yellow bar under it */
+		s += QString("QPushButton#ovChannel%1[onair=\"true\"][preview=\"true\"] { border-bottom: 6px solid #b8992e; }\n").arg(sel);
 		/* the number under a tile picture: the channel's colour; holds this input - framed; on air - filled */
 		s += QString("QPushButton#tileOv%1 { color: %2; }\n").arg(sel, c.fill);
 		s += QString("QPushButton#tileOv%1[content=\"true\"] { border: 1px solid %2; background: %3; }\n").arg(sel, c.fill, c.dim);
+		s += QString("QPushButton#tileOv%1[preview=\"true\"] { background: #7a6524; border: 1px solid #b8992e; color: #ffffff; }\n").arg(sel);
 		s += QString("QPushButton#tileOv%1[onair=\"true\"] { background: %2; border: 1px solid #ffffff; color: %3; }\n").arg(sel, c.fill, c.text);
 	}
 	return s;
@@ -135,17 +141,30 @@ public:
 			b->setAccessibleName(TR("Overlays", "Overlay %1").arg(ch + 1));
 			/* a square cube as high as the switching buttons, the number in the middle */
 			b->ensurePolished();
-			const int side = std::max(30, b->fontMetrics().height() + 14);
+			const QSize hint = b->sizeHint(); /* the style's own minimum: the number never cut */
+			const int side = std::max({34, b->fontMetrics().height() + 14, hint.width() + 4, hint.height() + 4}); /* room for the 3 px frame on air */
 			b->setFixedSize(side, side);
 			b->setContextMenuPolicy(Qt::CustomContextMenu);
-			/* a channel with content: show / take off; an empty one: choose what it shows first */
+			/* a channel with content: show / take off (the one in PREVIEW: on air, out of PREVIEW); an empty
+			 * one: choose what it shows first. Ctrl + click: its settings */
 			connect(b, &QPushButton::clicked, this, [this, ch]() {
-				if (sw_->OverlayInput(ch) < 0)
+				if (QApplication::keyboardModifiers() & Qt::ControlModifier)
+					Menu(ch);
+				else if (const int pv = sw_->OverlayPreviewInput(ch); pv >= 0)
+					myobs::Commands().Run("overlay", {ch + 1, "show", pv + 1});
+				else if (sw_->OverlayInput(ch) < 0)
 					QuickChoose(ch);
 				else
 					myobs::Commands().Run("overlay", {ch + 1, "toggle"});
 			});
-			connect(b, &QPushButton::customContextMenuRequested, this, [this, ch]() { Menu(ch); });
+			/* right click: the channel in PREVIEW only (vMix), again - out; Shift + right click (or an empty
+			 * channel): what it shows, transition, duration */
+			connect(b, &QPushButton::customContextMenuRequested, this, [this, ch]() {
+				if ((QApplication::keyboardModifiers() & Qt::ShiftModifier) || sw_->OverlayInput(ch) < 0)
+					Menu(ch);
+				else
+					myobs::Commands().Run("overlay/preview", {ch + 1, "toggle"});
+			});
 			row->addWidget(b);
 			buttons_[ch] = b;
 		}
@@ -160,16 +179,20 @@ public:
 			const int input = sw_->OverlayInput(ch);
 			const QString full = input >= 0 ? QString::fromStdString(sw_->InputName(input)) : TR("Overlays", "empty");
 			/* the cube shows its number only: what it holds is in the tooltip */
-			const QString tip = TR("Overlays", "Overlay %1: %2\nTransition: %3 %4 ms\nClick — show / take off. Right click — what to show, transition.\nAn input goes into a channel with the buttons 1–4 under the tile picture.")
+			const int pvIn = sw_->OverlayPreviewInput(ch);
+			QString tip = TR("Overlays", "Overlay %1: %2\nTransition: %3 %4 ms\nClick — show / take off. Right click — in PREVIEW only (yellow), again — out of PREVIEW; the next transition takes it on air.\nShift + right click or Ctrl + click — what to show, transition.\nAn input goes into a channel with the buttons 1–4 under the tile picture.")
 						    .arg(ch + 1)
 						    .arg(full)
 						    .arg(TransitionName(sw_->OverlayTransitionOf(ch)))
 						    .arg(sw_->OverlayMs(ch));
+			if (pvIn >= 0)
+				tip = TR("Overlays", "In PREVIEW: %1").arg(QString::fromStdString(sw_->InputName(pvIn))) + "\n" + tip;
 			if (b->toolTip() != tip)
 				b->setToolTip(tip);
 			const bool on = sw_->OverlayOnAir(ch);
 			SetFlag(b, "onair", on);
 			SetFlag(b, "going", !on && sw_->OverlayDrawn(ch));
+			SetFlag(b, "preview", pvIn >= 0);
 		}
 	}
 

@@ -19,6 +19,10 @@
 - **One switching row**: transitions on the left, the **overlay cubes 1–4** on the right — coloured like vMix
   (blue, green, yellow, violet), the one on air bright with a white frame; the numbers 1–4 on the tiles have the
   same colours. What a channel holds is in the cube's tooltip.
+- **Overlay in PREVIEW, as in vMix**: a right click on a cube (or on 1–4 of a tile) shows the overlay over PREVIEW
+  exactly as it would be on air, not on air (the cube is yellow); again — out of PREVIEW. A left click takes it on
+  air with its own transition; the next CUT / FADE / MERGE / stinger takes previewed overlays on air with the input
+  (vMix does the same). Command `overlay/preview <channel> [input] [on|off|toggle]`; channel settings — Shift + right click.
 - **The strip of buttons at the bottom**: **+ Sources ▴** (one compact menu of every input type) on the left;
   Analytics, Multiview, **Screens ▴** (S1…S4 with what they show: click — Preview to it, right click — its
   settings; «Set up screens…»), Layers, Colour, Mixer on the right. «Sound on tiles» is a speaker icon right of
@@ -340,6 +344,10 @@ On-Behalf token. Step by step (Russian): [docs/ZOOM_SETUP.md](docs/ZOOM_SETUP.md
 (blue, green, yellow, violet; what is in the channel — in the tooltip). A click shows or takes off the channel's content. Right click — which input is in the channel, the
 transition CUT / FADE / SLIDE and its duration. An input goes into a channel with the buttons **1–4**
 under the tile picture (again — take it off), coloured like their cubes. A channel on air is bright with a white frame.
+A **right click** on a cube (or on 1–4 of a tile) shows the channel in **PREVIEW** only — as it would look on air, the
+cube yellow; again — out of PREVIEW. A left click takes it on air; the next transition of the program takes it on air
+too (as vMix: «an overlay that is being previewed will be sent to the output automatically when the next transition
+or cut occurs»). Channel settings (input, transition, duration): Shift + right click or Ctrl + click on the cube.
 
 ## Titles and timers
 

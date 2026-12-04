@@ -960,6 +960,7 @@ void TestBlank()
 		obs_data_set_int(st, "width", 360);
 		obs_data_set_int(st, "height", 360);
 		obs_source_update(blank, st);
+		std::this_thread::sleep_for(std::chrono::milliseconds(200)); /* a video source takes its settings on the next frame */
 		Check(obs_source_get_width(blank) == 360 && obs_source_get_height(blank) == 360, "blank: canvas of its own size (360 × 360)");
 		Check(myobs::BlankScene(blank) != nullptr, "blank: has the scene its layers go into");
 
@@ -1018,6 +1019,83 @@ void TestBlank()
 		obs_source_release(bg);
 	}
 	obs_source_release(square);
+}
+
+/* ---- overlay preview (vMix: right click on an overlay button): the channel over PREVIEW only; a left click
+ * (show) takes it on air and out of the preview; the next transition takes it on air (vMix) ---- */
+
+void TestOverlayPreview()
+{
+	RegisterSwatch();
+	auto px = [](const std::vector<uint8_t> &img, uint32_t stride, int x, int y) {
+		const uint8_t *p = &img[(size_t)y * stride + (size_t)x * 4];
+		return std::array<int, 3>{p[0], p[1], p[2]};
+	};
+	auto is = [](std::array<int, 3> c, int r, int g, int b) {
+		return std::abs(c[0] - r) <= 8 && std::abs(c[1] - g) <= 8 && std::abs(c[2] - b) <= 8;
+	};
+	obs_source_t *blue = MakeRect(0, 0, kW, kH, 0x0000FF);
+	obs_source_t *green = MakeRect(0, 0, kW, kH, 0x00FF00);
+	obs_source_t *red = MakeRect(0, 0, 100, 100, 0xFF0000, true); /* the overlay: a red square top left */
+	{
+		myobs::Switcher sw;
+		sw.AddInput(blue, "Program");
+		sw.AddInput(green, "Preview");
+		sw.AddInput(red, "Lower third");
+		for (int i = 0; i < 100 && sw.Program() != 0; i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		sw.SetPreview(1);
+		sw.SetOverlayTransition(0, myobs::OverlayTransition::Cut, 1);
+		sw.OverlaySetInput(0, 2);
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		uint32_t stride = 0;
+		/* the program as the stream and the recording get it (output channel 0) */
+		auto program = [&]() {
+			obs_source_t *out = obs_get_output_source(0);
+			auto img = ReadSource(out, kW, kH, stride);
+			obs_source_release(out);
+			return img;
+		};
+		auto preview = [&]() { return ReadSource(sw.PreviewView(), kW, kH, stride); };
+		auto settle = [](int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); };
+
+		Check(sw.OverlayPreview(0, -1, 1) && sw.OverlayPreviewInput(0) == 2 && sw.AnyOverlayPreview(), "overlay preview: channel 1 in PREVIEW");
+		settle(200);
+		auto pv = preview(), pg = program();
+		Check(!pv.empty() && is(px(pv, stride, 50, 50), 255, 0, 0) && is(px(pv, stride, 300, 200), 0, 255, 0),
+		      "overlay preview: the overlay is drawn over the Preview picture in PREVIEW");
+		Check(!pg.empty() && is(px(pg, stride, 50, 50), 0, 0, 255) && !sw.OverlayOnAir(0),
+		      "overlay preview: not on air - the program (stream, recording) is unchanged");
+		/* a left click on the cube: on air with its transition, out of the preview */
+		sw.OverlayShow(0, sw.OverlayPreviewInput(0));
+		settle(300);
+		pv = preview();
+		pg = program();
+		Check(sw.OverlayOnAir(0) && sw.OverlayPreviewInput(0) == -1 && is(px(pg, stride, 50, 50), 255, 0, 0) && is(px(pv, stride, 50, 50), 0, 255, 0),
+		      "overlay preview: a left click takes it on air and out of PREVIEW");
+		sw.OverlayHide(0);
+		settle(300);
+		Check(!sw.OverlayOnAir(0), "overlay preview: taken off air");
+		/* toggled twice: gone from PREVIEW */
+		sw.OverlayPreview(0, 2, 2);
+		sw.OverlayPreview(0, 2, 2);
+		Check(sw.OverlayPreviewInput(0) == -1 && !sw.AnyOverlayPreview(), "overlay preview: a second right click takes it out of PREVIEW");
+		/* vMix: «an overlay that is being previewed will be sent to the output automatically when the next
+		 * transition or cut occurs» */
+		sw.OverlayPreview(0, 2, 1);
+		settle(100);
+		sw.Cut();
+		settle(400);
+		pg = program();
+		Check(sw.Program() == 1 && sw.OverlayOnAir(0) && sw.OverlayPreviewInput(0) == -1 && is(px(pg, stride, 50, 50), 255, 0, 0) &&
+			      is(px(pg, stride, 300, 200), 0, 255, 0),
+		      "overlay preview: the next CUT takes the previewed overlay on air with the input (as vMix)");
+		sw.OverlayHide(0);
+		settle(300);
+	}
+	obs_source_release(blue);
+	obs_source_release(green);
+	obs_source_release(red);
 }
 
 /* ---- MERGE (vMix-like): matching inputs move between Program and Preview, the rest fades ---- */

@@ -21,12 +21,16 @@ Switcher::Switcher()
 	stingerSound_ = std::make_unique<StingerSound>();
 	if (stingerSound_->Source()) /* only Мастер-стрим, sounds whenever a stinger plays (not AFV) */
 		bus_->Add(stingerSound_->Source(), 0x1, false);
+	previewView_ = CreatePreviewView();
 	obs_add_tick_callback(TickCallback, this);
 }
 
 Switcher::~Switcher()
 {
 	obs_remove_tick_callback(TickCallback, this);
+	PreviewViewSet(previewView_, nullptr, {});
+	obs_source_release(previewView_);
+	previewView_ = nullptr;
 	bus_.reset();
 	mix_.reset();
 	stingerSound_.reset();
@@ -386,6 +390,9 @@ bool Switcher::RemoveInput(int index)
 		if (overlays_[ch].content == sources_[index] && (overlays_[ch].on || overlayDrawn_[ch]))
 			return false;
 	obs_scene_t *scene = scenes_[index];
+	for (int ch = 0; ch < kOverlayChannels; ch++) /* previewed in an overlay: out of the preview */
+		if (overlayPreview_[ch] == sources_[index])
+			overlayPreview_[ch] = nullptr;
 	DropLayersOfLocked(index); /* its layers and every layer showing it */
 	layers_.erase(layers_.begin() + index);
 	if (base_[index].opacity) {
@@ -1028,6 +1035,8 @@ void Switcher::OverlayGo(int ch, bool in)
 		const int index = IndexOf(st.content);
 		if (index < 0)
 			return;
+		if (overlayPreview_[ch]) /* on air now: out of the preview */
+			overlayPreview_[ch] = nullptr;
 		obs_source_t *scene = obs_scene_get_source(scenes_[index]);
 		if (st.on && mix_->OverlayScene(ch) == scene)
 			return; /* already on with this content */
@@ -1314,6 +1323,7 @@ void Switcher::TBarMove(float pos)
 			return;
 		const MixTransition kind = TBarTransition();
 		mix_->StartManual(obs_scene_get_source(scenes_[target]), kind);
+		TakePreviewOverlaysLocked();
 		if (kind == MixTransition::Merge)
 			StartMergeLocked(program_, target, mergeDefaults_);
 		manual_ = true;
@@ -1440,6 +1450,163 @@ void Switcher::SetEventCallback(std::function<void(const Event &)> cb)
 	onEvent_ = std::move(cb);
 }
 
+/* ---- overlay preview (vMix: right click on an overlay button) ---- */
+
+namespace {
+/* PREVIEW with the previewed overlay channels over it: what the view draws, set on the engine tick */
+struct PreviewViewData {
+	std::mutex m;
+	obs_source_t *base = nullptr; // referenced
+	std::vector<obs_source_t *> overlays; // referenced, channel order (1 lowest)
+};
+
+void *PreviewViewCreate(obs_data_t *, obs_source_t *)
+{
+	return new PreviewViewData();
+}
+
+void PreviewViewDestroy(void *data)
+{
+	auto *d = static_cast<PreviewViewData *>(data);
+	obs_source_release(d->base);
+	for (obs_source_t *s : d->overlays)
+		obs_source_release(s);
+	delete d;
+}
+
+uint32_t PreviewViewWidth(void *)
+{
+	obs_video_info ovi = {};
+	return obs_get_video_info(&ovi) ? ovi.base_width : 0;
+}
+
+uint32_t PreviewViewHeight(void *)
+{
+	obs_video_info ovi = {};
+	return obs_get_video_info(&ovi) ? ovi.base_height : 0;
+}
+
+void PreviewViewRender(void *data, gs_effect_t *)
+{
+	auto *d = static_cast<PreviewViewData *>(data);
+	std::vector<obs_source_t *> draw;
+	{
+		std::lock_guard<std::mutex> lock(d->m);
+		if (d->base)
+			draw.push_back(obs_source_get_ref(d->base));
+		for (obs_source_t *s : d->overlays)
+			draw.push_back(obs_source_get_ref(s));
+	}
+	for (obs_source_t *s : draw) {
+		if (s)
+			obs_source_video_render(s);
+		obs_source_release(s);
+	}
+}
+} // namespace
+
+obs_source_t *Switcher::CreatePreviewView()
+{
+	static bool registered = false;
+	if (!registered) {
+		registered = true;
+		obs_source_info info = {};
+		info.id = "myobs_preview_view";
+		info.type = OBS_SOURCE_TYPE_INPUT;
+		info.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_CAP_DISABLED;
+		info.get_name = [](void *) { return "MyOBS preview"; };
+		info.create = PreviewViewCreate;
+		info.destroy = PreviewViewDestroy;
+		info.get_width = PreviewViewWidth;
+		info.get_height = PreviewViewHeight;
+		info.video_render = PreviewViewRender;
+		obs_register_source(&info);
+	}
+	return obs_source_create_private("myobs_preview_view", "MyOBS preview", nullptr);
+}
+
+void Switcher::PreviewViewSet(obs_source_t *view, obs_source_t *base, const std::vector<obs_source_t *> &overlays)
+{
+	auto *d = view ? static_cast<PreviewViewData *>(obs_obj_get_data(view)) : nullptr;
+	if (!d)
+		return;
+	std::lock_guard<std::mutex> lock(d->m);
+	if (d->base != base) {
+		obs_source_release(d->base);
+		d->base = base ? obs_source_get_ref(base) : nullptr;
+	}
+	if (d->overlays != overlays) {
+		for (obs_source_t *s : d->overlays)
+			obs_source_release(s);
+		d->overlays.clear();
+		for (obs_source_t *s : overlays)
+			d->overlays.push_back(obs_source_get_ref(s));
+	}
+}
+
+/* mutex held (tick): the Preview input's scene and the previewed channels' scenes */
+void Switcher::UpdatePreviewViewLocked()
+{
+	const int pv = preview_.load();
+	obs_source_t *base = pv >= 0 && pv < (int)scenes_.size() ? obs_scene_get_source(scenes_[pv]) : nullptr;
+	std::vector<obs_source_t *> ov;
+	int n = 0;
+	for (int ch = 0; ch < kOverlayChannels; ch++) {
+		const int i = overlayPreview_[ch] ? IndexOf(overlayPreview_[ch]) : -1;
+		if (i < 0) {
+			overlayPreview_[ch] = nullptr;
+			continue;
+		}
+		n++;
+		ov.push_back(obs_scene_get_source(scenes_[i]));
+	}
+	previewCount_ = n;
+	PreviewViewSet(previewView_, base, ov);
+}
+
+/* mutex held: a program transition starts - every previewed channel goes on air with its own transition */
+void Switcher::TakePreviewOverlaysLocked()
+{
+	for (int ch = 0; ch < kOverlayChannels; ch++) {
+		obs_source_t *in = overlayPreview_[ch];
+		if (!in || IndexOf(in) < 0)
+			continue;
+		RunOverlay({OverlayRequest::Kind::Show, ch, in}); /* takes it out of the preview too */
+		overlayPreview_[ch] = nullptr;
+	}
+}
+
+bool Switcher::OverlayPreview(int ch, int index, int op)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (ch < 0 || ch >= kOverlayChannels)
+		return false;
+	obs_source_t *want = index >= 0 && index < (int)sources_.size() ? sources_[index] : overlays_[ch].content;
+	if (index >= (int)sources_.size())
+		return false;
+	const bool now = overlayPreview_[ch] != nullptr && (index < 0 || overlayPreview_[ch] == want);
+	const bool on = op == 2 ? !now : op == 1;
+	if (on && !want)
+		return false; /* nothing to preview */
+	overlayPreview_[ch] = on ? want : nullptr;
+	int n = 0;
+	for (obs_source_t *s : overlayPreview_)
+		n += s ? 1 : 0;
+	previewCount_ = n;
+	return true;
+}
+
+int Switcher::OverlayPreviewInput(int ch) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	return ch >= 0 && ch < kOverlayChannels && overlayPreview_[ch] ? IndexOf(overlayPreview_[ch]) : -1;
+}
+
+bool Switcher::AnyOverlayPreview() const
+{
+	return previewCount_.load() > 0;
+}
+
 void Switcher::TickCallback(void *data, float)
 {
 	static_cast<Switcher *>(data)->Tick();
@@ -1472,6 +1639,7 @@ void Switcher::Tick()
 		}
 		CheckOffAirLocked();
 		RunDueLocked(); /* actions of events of this very tick without a delay: on this frame */
+		UpdatePreviewViewLocked();
 		commands.swap(commandsDue_);
 		handler = onCommand_;
 		frame = frame_;
@@ -1620,6 +1788,7 @@ void Switcher::TickLocked()
 			if (stCut_ > 0)
 				bus_->SetPicture(nullptr, nullptr, std::max(cutRampMs_.load(), (uint32_t)(stCut_ * 1000.0 / stProgFps_)));
 			Emit(Event::Kind::StingerStart);
+			TakePreviewOverlaysLocked();
 			if (stCut_ == 0)
 				StingerCut();
 			break;
@@ -1640,6 +1809,7 @@ void Switcher::TickLocked()
 			FireTriggers(old, target);
 			FireEndLocked(old, target); /* a CUT is finished on its frame */
 			Emit(Event::Kind::Cut);
+			TakePreviewOverlaysLocked();
 		} else {
 			mix_->StartFade(scene, frames, r.kind == Request::Kind::Merge ? MixTransition::Merge : MixTransition::Fade);
 			if (r.kind == Request::Kind::Merge)
@@ -1650,6 +1820,7 @@ void Switcher::TickLocked()
 			bus_->SetPicture(sources_[target], nullptr, std::max(cutRampMs_.load(), r.ms));
 			FireTriggers(program_, target);
 			Emit(Event::Kind::FadeStart);
+			TakePreviewOverlaysLocked();
 		}
 		break; /* one on-air change per frame */
 	}
