@@ -228,7 +228,8 @@ jobs:
           Орнату: MyOBS-Setup.zip — ашып, MyOBS-Setup.exe іске қосыңыз («Бастау» мәзірінде белгіше, жою — «Қолданбалар» арқылы). Орнатусыз: MyOBS-test-build.zip — ашып, bin/64bit/myobs.exe іске қосыңыз.
           Интерфейс: ағылшын, орыс, қазақ тілдері (Баптаулар → Интерфейс).
           "@
-          gh release create test-build @files --prerelease --target ${{ github.sha }} --title "MyOBS 0.11 (beta) — test build / тестовая сборка / тестілік құрастыру" --notes $notes
+          $ver = (Select-String -Path CMakeLists.txt -Pattern 'project\(myobs VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          gh release create test-build @files --prerelease --target ${{ github.sha }} --title "MyOBS $ver (beta) — test build / тестовая сборка / тестілік құрастыру" --notes $notes
 
       - name: Upload MyOBS
         if: always()
