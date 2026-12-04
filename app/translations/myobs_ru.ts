@@ -364,6 +364,22 @@
         <source>program, Preview, tile, multiview, layers and colour of this input together</source>
         <translation>программа, превью, плитка, мультивью, слои и цвет этого входа вместе</translation>
     </message>
+    <message>
+        <source>%1 ms GPU</source>
+        <translation>%1 мс GPU</translation>
+    </message>
+    <message>
+        <source>%1×%2, %3 render(s) per frame (program, Preview, tile, multiview…), masks: %4, CPU %5 ms per frame</source>
+        <translation>%1×%2, отрисовок за кадр: %3 (программа, Preview, плитка, мультивью…), масок: %4, CPU %5 мс за кадр</translation>
+    </message>
+    <message>
+        <source>Keys (Chroma / Luma Key): render cost</source>
+        <translation>Кеи (Chroma / Luma Key): стоимость отрисовки</translation>
+    </message>
+    <message>
+        <source>measuring…</source>
+        <translation>измеряется…</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -1808,6 +1824,22 @@ Return feed to the guest: %7</source>
         <source>out</source>
         <translation>выход</translation>
     </message>
+    <message>
+        <source>&lt;input&gt; [on|off|toggle] | preset &lt;name&gt; | remove</source>
+        <translation>&lt;вход&gt; [on|off|toggle] | preset &lt;имя&gt; | remove</translation>
+    </message>
+    <message>
+        <source>Key of the input (Chroma / Luma Key): on / off / toggle, apply a preset (Green screen, Blue screen, Luma: white background, Luma: black background or your own), remove</source>
+        <translation>Кей входа (Chroma / Luma Key): вкл / выкл / переключить, применить пресет (Зелёный фон, Синий фон, Luma: белый фон, Luma: чёрный фон или свой), снять</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Кей</translation>
+    </message>
+    <message>
+        <source>preset name</source>
+        <translation>имя пресета</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -2282,6 +2314,22 @@ Return feed to the guest: %7</source>
         <source>the output did not start</source>
         <translation>не запустился выход</translation>
     </message>
+    <message>
+        <source>Green screen</source>
+        <translation>Зелёный фон</translation>
+    </message>
+    <message>
+        <source>Blue screen</source>
+        <translation>Синий фон</translation>
+    </message>
+    <message>
+        <source>Luma: white background</source>
+        <translation>Luma: белый фон</translation>
+    </message>
+    <message>
+        <source>Luma: black background</source>
+        <translation>Luma: чёрный фон</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -2392,6 +2440,18 @@ Return feed to the guest: %7</source>
     <message>
         <source>Jingle</source>
         <translation>Джингл</translation>
+    </message>
+    <message>
+        <source>Presenter on a green screen</source>
+        <translation>Ведущий на зелёном фоне</translation>
+    </message>
+    <message>
+        <source>Light stand</source>
+        <translation>Стойка света</translation>
+    </message>
+    <message>
+        <source>Logo on the desk</source>
+        <translation>Логотип на столе</translation>
     </message>
 </context>
 <context>
@@ -3280,6 +3340,18 @@ Master stream</source>
     <message>
         <source>Off air it does not play this way: the off-air rule decides (the badge on the right).</source>
         <translation>Вне эфира клип так не играет: решает правило «вне эфира» (значок справа).</translation>
+    </message>
+    <message>
+        <source>Chroma Key / Luma Key of the input with garbage and holdout masks</source>
+        <translation>Chroma Key / Luma Key входа с масками garbage и holdout</translation>
+    </message>
+    <message>
+        <source>Key… (on)</source>
+        <translation>Кей… (вкл)</translation>
+    </message>
+    <message>
+        <source>Key…</source>
+        <translation>Кей…</translation>
     </message>
 </context>
 <context>
@@ -7201,6 +7273,26 @@ On air the clip continues from where it stands</source>
         <source>This input cannot be a layer here: it is this input itself or it already shows this input in its own layers.</source>
         <translation>Этот вход не может быть здесь слоем: это сам вход, или он уже показывает этот вход в своих слоях.</translation>
     </message>
+    <message>
+        <source>Chroma / Luma Key of the input itself</source>
+        <translation>Chroma / Luma Key самого входа</translation>
+    </message>
+    <message>
+        <source>Chroma / Luma Key of the layer&apos;s input (a green-screen camera, graphics on black): what is keyed shows this input under it</source>
+        <translation>Chroma / Luma Key входа этого слоя (камера на зелёном фоне, графика на чёрном): где кей убрал фон, виден этот вход</translation>
+    </message>
+    <message>
+        <source>Chroma / Luma Key of the layer&apos;s input (everywhere this input is shown)</source>
+        <translation>Chroma / Luma Key входа слоя (везде, где показан этот вход)</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Кей</translation>
+    </message>
+    <message>
+        <source>Key…</source>
+        <translation>Кей…</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>
@@ -10553,6 +10645,409 @@ Shift + правый клик или Ctrl + клик — что показыва
     <message>
         <source>Layer colour correction</source>
         <translation>Цветокоррекция слоя</translation>
+    </message>
+</context>
+<context>
+    <name>Key</name>
+    <message>
+        <source> (off)</source>
+        <translation> (выкл)</translation>
+    </message>
+    <message>
+        <source> (place at least 3 points)</source>
+        <translation> (поставьте минимум 3 точки)</translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation> пкс</translation>
+    </message>
+    <message>
+        <source>+ Garbage</source>
+        <translation>+ Garbage</translation>
+    </message>
+    <message>
+        <source>+ Holdout</source>
+        <translation>+ Holdout</translation>
+    </message>
+    <message>
+        <source>A corner: straight lines to its neighbours</source>
+        <translation>Угол: прямые линии к соседним точкам</translation>
+    </message>
+    <message>
+        <source>A smooth point with handles (double click on the point)</source>
+        <translation>Гладкая точка с ручками (двойной клик по точке)</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Добавить</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <source>Background colour</source>
+        <translation>Цвет фона</translation>
+    </message>
+    <message>
+        <source>Background colour:</source>
+        <translation>Цвет фона:</translation>
+    </message>
+    <message>
+        <source>Balance</source>
+        <translation>Баланс</translation>
+    </message>
+    <message>
+        <source>Bezier</source>
+        <translation>Безье</translation>
+    </message>
+    <message>
+        <source>Brightness (Y&apos;) where the picture starts to stay</source>
+        <translation>Яркость (Y&apos;), с которой картинка начинает оставаться</translation>
+    </message>
+    <message>
+        <source>Chroma Key</source>
+        <translation>Chroma Key</translation>
+    </message>
+    <message>
+        <source>Cleans the background: matte values below this become fully transparent</source>
+        <translation>Чистит фон: значения матта ниже этого становятся полностью прозрачными</translation>
+    </message>
+    <message>
+        <source>Cleans the object: matte values above this become fully opaque</source>
+        <translation>Чистит объект: значения матта выше этого становятся полностью непрозрачными</translation>
+    </message>
+    <message>
+        <source>Click the background or drag a rectangle over it: its average colour becomes the key colour</source>
+        <translation>Щёлкните по фону или растяните по нему прямоугольник: его средний цвет станет цветом кея</translation>
+    </message>
+    <message>
+        <source>Clip black</source>
+        <translation>Чистка чёрного</translation>
+    </message>
+    <message>
+        <source>Clip white</source>
+        <translation>Чистка белого</translation>
+    </message>
+    <message>
+        <source>Close the outline</source>
+        <translation>Замкнуть контур</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Copy key</source>
+        <translation>Копировать кей</translation>
+    </message>
+    <message>
+        <source>Copy the whole key with its masks to paste it on another input</source>
+        <translation>Скопировать весь кей с масками, чтобы вставить на другой вход</translation>
+    </message>
+    <message>
+        <source>Delete mask</source>
+        <translation>Удалить маску</translation>
+    </message>
+    <message>
+        <source>Delete point</source>
+        <translation>Удалить точку</translation>
+    </message>
+    <message>
+        <source>Delete your preset (the ready ones stay)</source>
+        <translation>Удалить свой пресет (готовые остаются)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Edge blur</source>
+        <translation>Размытие края</translation>
+    </message>
+    <message>
+        <source>Eyedropper</source>
+        <translation>Пипетка</translation>
+    </message>
+    <message>
+        <source>Feather</source>
+        <translation>Растушёвка</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation>Вписать</translation>
+    </message>
+    <message>
+        <source>Garbage %1</source>
+        <translation>Garbage %1</translation>
+    </message>
+    <message>
+        <source>Garbage mask: what is inside is cut out (a light stand, the edge of the screen). Then click its points on the picture</source>
+        <translation>Маска garbage: всё внутри вырезается (стойка света, край фона). Потом щёлкайте её точки на картинке</translation>
+    </message>
+    <message>
+        <source>Garbage — cut out</source>
+        <translation>Garbage — вырезать</translation>
+    </message>
+    <message>
+        <source>Garbage</source>
+        <translation>Garbage</translation>
+    </message>
+    <message>
+        <source>Holdout %1</source>
+        <translation>Holdout %1</translation>
+    </message>
+    <message>
+        <source>Holdout mask: what is inside is protected from the key (a green logo, a part of the clothes). Then click its points on the picture</source>
+        <translation>Маска holdout: всё внутри защищено от кея (зелёный логотип, часть одежды). Потом щёлкайте её точки на картинке</translation>
+    </message>
+    <message>
+        <source>Holdout — protect</source>
+        <translation>Holdout — защитить</translation>
+    </message>
+    <message>
+        <source>Holdout</source>
+        <translation>Holdout</translation>
+    </message>
+    <message>
+        <source>How far from the background colour still counts as background: more — more is removed</source>
+        <translation>Насколько далёкий от цвета фона цвет ещё считается фоном: больше — убирается больше</translation>
+    </message>
+    <message>
+        <source>Input:</source>
+        <translation>Вход:</translation>
+    </message>
+    <message>
+        <source>Invert (remove the bright part)</source>
+        <translation>Инверсия (убрать светлое)</translation>
+    </message>
+    <message>
+        <source>Invert</source>
+        <translation>Инверсия</translation>
+    </message>
+    <message>
+        <source>Key on</source>
+        <translation>Кей включён</translation>
+    </message>
+    <message>
+        <source>Key — %1</source>
+        <translation>Кей — %1</translation>
+    </message>
+    <message>
+        <source>Luma Key</source>
+        <translation>Luma Key</translation>
+    </message>
+    <message>
+        <source>Masks</source>
+        <translation>Маски</translation>
+    </message>
+    <message>
+        <source>Matte</source>
+        <translation>Матт</translation>
+    </message>
+    <message>
+        <source>Neutral</source>
+        <translation>Нейтральный</translation>
+    </message>
+    <message>
+        <source>No key on this input yet: any change creates it (switched off until «Key on»).</source>
+        <translation>На этом входе кея ещё нет: любое изменение создаст его (выключенным, пока не нажата «Кей включён»).</translation>
+    </message>
+    <message>
+        <source>No picture yet</source>
+        <translation>Картинки пока нет</translation>
+    </message>
+    <message>
+        <source>Off: dark is removed (black background). On: bright is removed (white background)</source>
+        <translation>Выкл: убирается тёмное (чёрный фон). Вкл: убирается светлое (белый фон)</translation>
+    </message>
+    <message>
+        <source>Off: the input goes everywhere without the key (the settings stay); the window still shows the matte</source>
+        <translation>Выкл: вход идёт везде без кея (настройки сохраняются); окно всё равно показывает матт</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Вкл</translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation>Наложение</translation>
+    </message>
+    <message>
+        <source>Paste key</source>
+        <translation>Вставить кей</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>Картинка</translation>
+    </message>
+    <message>
+        <source>Point:</source>
+        <translation>Точка:</translation>
+    </message>
+    <message>
+        <source>Preset name:</source>
+        <translation>Имя пресета:</translation>
+    </message>
+    <message>
+        <source>Preset:</source>
+        <translation>Пресет:</translation>
+    </message>
+    <message>
+        <source>Protects colours of other hues (yellow, cyan, skin): more — safer, less — more of the background&apos;s neighbours removed</source>
+        <translation>Защищает цвета других оттенков (жёлтый, голубой, кожа): больше — надёжнее, меньше — убирается больше соседних с фоном цветов</translation>
+    </message>
+    <message>
+        <source>Put the copied key on this input</source>
+        <translation>Поставить скопированный кей на этот вход</translation>
+    </message>
+    <message>
+        <source>Range</source>
+        <translation>Диапазон</translation>
+    </message>
+    <message>
+        <source>Ready keys and your own (all projects); the masks of the input stay</source>
+        <translation>Готовые кеи и ваши (для всех проектов); маски входа остаются</translation>
+    </message>
+    <message>
+        <source>Remove a coloured background (green / blue screen)</source>
+        <translation>Убрать цветной фон (зелёный / синий)</translation>
+    </message>
+    <message>
+        <source>Remove by brightness (a black or white background, graphics without alpha)</source>
+        <translation>Убрать по яркости (чёрный или белый фон, графика без альфы)</translation>
+    </message>
+    <message>
+        <source>Remove the key</source>
+        <translation>Снять кей</translation>
+    </message>
+    <message>
+        <source>Removes the background&apos;s colour reflected on the edges, hair and skin</source>
+        <translation>Убирает цвет фона, отражённый на краях, волосах и коже</translation>
+    </message>
+    <message>
+        <source>Replacement tone</source>
+        <translation>Заменяющий тон</translation>
+    </message>
+    <message>
+        <source>Reset settings</source>
+        <translation>Сбросить настройки</translation>
+    </message>
+    <message>
+        <source>Save as…</source>
+        <translation>Сохранить как…</translation>
+    </message>
+    <message>
+        <source>Save preset</source>
+        <translation>Сохранить пресет</translation>
+    </message>
+    <message>
+        <source>Screen gain: more — shadows and dark parts of the background go too</source>
+        <translation>Усиление фона: больше — уходят и тени, и тёмные части фона</translation>
+    </message>
+    <message>
+        <source>Shrink / grow</source>
+        <translation>Стянуть / расширить</translation>
+    </message>
+    <message>
+        <source>Softens the matte&apos;s edge; pixels of a 1080-line picture</source>
+        <translation>Смягчает край матта; пиксели картинки в 1080 строк</translation>
+    </message>
+    <message>
+        <source>Softness</source>
+        <translation>Мягкость</translation>
+    </message>
+    <message>
+        <source>Spill (reflections of the background)</source>
+        <translation>Отражения фона (spill)</translation>
+    </message>
+    <message>
+        <source>Straight</source>
+        <translation>Прямая</translation>
+    </message>
+    <message>
+        <source>Strength</source>
+        <translation>Сила</translation>
+    </message>
+    <message>
+        <source>Subtract</source>
+        <translation>Вычесть</translation>
+    </message>
+    <message>
+        <source>Suppression</source>
+        <translation>Подавление</translation>
+    </message>
+    <message>
+        <source>Take the key and its masks off the input</source>
+        <translation>Снять кей и его маски с входа</translation>
+    </message>
+    <message>
+        <source>The colour that is removed. Click to choose it; or the eyedropper on the picture</source>
+        <translation>Цвет, который убирается. Щёлкните, чтобы выбрать; или пипеткой по картинке</translation>
+    </message>
+    <message>
+        <source>The input as it comes into the key</source>
+        <translation>Вход таким, каким он приходит в кей</translation>
+    </message>
+    <message>
+        <source>The key is off: the input goes on air without it. The window shows the matte.</source>
+        <translation>Кей выключен: вход идёт в эфир без него. Окно показывает матт.</translation>
+    </message>
+    <message>
+        <source>The key&apos;s settings back to the green screen preset; the masks stay</source>
+        <translation>Настройки кея — к пресету «Зелёный фон»; маски остаются</translation>
+    </message>
+    <message>
+        <source>The matte: white stays, black is removed, grey is partly transparent</source>
+        <translation>Матт: белое остаётся, чёрное убирается, серое частично прозрачно</translation>
+    </message>
+    <message>
+        <source>The outside of the outline instead of the inside</source>
+        <translation>Снаружи контура вместо внутри</translation>
+    </message>
+    <message>
+        <source>The result over a checkerboard</source>
+        <translation>Результат на шахматке</translation>
+    </message>
+    <message>
+        <source>Threshold</source>
+        <translation>Порог</translation>
+    </message>
+    <message>
+        <source>What replaces the removed reflection: grey — neutral (brightness kept), or a tone (skin, warm light)</source>
+        <translation>Чем заменить убранное отражение: серый — нейтрально (яркость сохраняется), или тон (кожа, тёплый свет)</translation>
+    </message>
+    <message>
+        <source>Wheel — zoom, middle button / Space / right button + drag — move. Masks: click points, drag while placing — a curve, click the first point or Enter — close. Drag points and handles (Alt — handles apart), click a line — new point, double click — curve / straight, right click or Delete — remove, Shift — finer, Ctrl — no snapping to the edges.</source>
+        <translation>Колесо — зум, средняя кнопка / пробел / правая кнопка + перетаскивание — сдвиг. Маски: щёлкайте точки, перетаскивание при постановке — кривая, щелчок по первой точке или Enter — замкнуть. Тащите точки и ручки (Alt — ручки раздельно), щелчок по линии — новая точка, двойной щелчок — кривая / прямая, правый щелчок или Delete — удалить, Shift — точнее, Ctrl — без прилипания к краям.</translation>
+    </message>
+    <message>
+        <source>Width of the mask&apos;s soft edge; pixels of a 1080-line picture</source>
+        <translation>Ширина мягкого края маски; пиксели картинки в 1080 строк</translation>
+    </message>
+    <message>
+        <source>Width of the soft transition around the threshold</source>
+        <translation>Ширина мягкого перехода вокруг порога</translation>
+    </message>
+    <message>
+        <source>Width of the soft transition at the edges (hair, motion blur)</source>
+        <translation>Ширина мягкого перехода на краях (волосы, смаз движения)</translation>
+    </message>
+    <message>
+        <source>With the masks of its kind above it in the list: add its area or cut it out of them</source>
+        <translation>С масками того же вида выше по списку: добавить свою область или вырезать её из них</translation>
+    </message>
+    <message>
+        <source>↶ Undo</source>
+        <translation>↶ Отменить</translation>
+    </message>
+    <message>
+        <source>↷ Redo</source>
+        <translation>↷ Вернуть</translation>
+    </message>
+    <message>
+        <source>− shrinks the matte (cuts a fringe), + grows it; pixels of a 1080-line picture</source>
+        <translation>− стягивает матт (срезает кайму), + расширяет; пиксели картинки в 1080 строк</translation>
     </message>
 </context>
 </TS>

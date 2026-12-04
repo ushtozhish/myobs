@@ -364,6 +364,22 @@
         <source>program, Preview, tile, multiview, layers and colour of this input together</source>
         <translation>осы кірістің бағдарламасы, превьюі, плиткасы, мультивьюі, қабаттары мен түсі бірге</translation>
     </message>
+    <message>
+        <source>%1 ms GPU</source>
+        <translation>%1 мс GPU</translation>
+    </message>
+    <message>
+        <source>%1×%2, %3 render(s) per frame (program, Preview, tile, multiview…), masks: %4, CPU %5 ms per frame</source>
+        <translation>%1×%2, кадрдағы сызулар: %3 (бағдарлама, Preview, тақта, мультивью…), маскалар: %4, CPU кадрға %5 мс</translation>
+    </message>
+    <message>
+        <source>Keys (Chroma / Luma Key): render cost</source>
+        <translation>Кейлер (Chroma / Luma Key): сызу құны</translation>
+    </message>
+    <message>
+        <source>measuring…</source>
+        <translation>өлшенуде…</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -1808,6 +1824,22 @@ Return feed to the guest: %7</source>
         <source>out</source>
         <translation>шығу</translation>
     </message>
+    <message>
+        <source>&lt;input&gt; [on|off|toggle] | preset &lt;name&gt; | remove</source>
+        <translation>&lt;кіріс&gt; [on|off|toggle] | preset &lt;атауы&gt; | remove</translation>
+    </message>
+    <message>
+        <source>Key of the input (Chroma / Luma Key): on / off / toggle, apply a preset (Green screen, Blue screen, Luma: white background, Luma: black background or your own), remove</source>
+        <translation>Кірістің кейі (Chroma / Luma Key): қосу / өшіру / ауыстыру, пресет қолдану (Жасыл фон, Көк фон, Luma: ақ фон, Luma: қара фон немесе өзіңіздікі), алып тастау</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Кей</translation>
+    </message>
+    <message>
+        <source>preset name</source>
+        <translation>пресет атауы</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -2282,6 +2314,22 @@ Return feed to the guest: %7</source>
         <source>the output did not start</source>
         <translation>шығыс іске қосылмады</translation>
     </message>
+    <message>
+        <source>Green screen</source>
+        <translation>Жасыл фон</translation>
+    </message>
+    <message>
+        <source>Blue screen</source>
+        <translation>Көк фон</translation>
+    </message>
+    <message>
+        <source>Luma: white background</source>
+        <translation>Luma: ақ фон</translation>
+    </message>
+    <message>
+        <source>Luma: black background</source>
+        <translation>Luma: қара фон</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -2392,6 +2440,18 @@ Return feed to the guest: %7</source>
     <message>
         <source>Jingle</source>
         <translation>Джингл</translation>
+    </message>
+    <message>
+        <source>Presenter on a green screen</source>
+        <translation>Жасыл фондағы жүргізуші</translation>
+    </message>
+    <message>
+        <source>Light stand</source>
+        <translation>Жарық тірегі</translation>
+    </message>
+    <message>
+        <source>Logo on the desk</source>
+        <translation>Үстелдегі логотип</translation>
     </message>
 </context>
 <context>
@@ -3280,6 +3340,18 @@ Master stream</source>
     <message>
         <source>Off air it does not play this way: the off-air rule decides (the badge on the right).</source>
         <translation>Эфирден тыс клип бұлай ойнамайды: «эфирден тыс» ережесі шешеді (оң жақтағы белгі).</translation>
+    </message>
+    <message>
+        <source>Chroma Key / Luma Key of the input with garbage and holdout masks</source>
+        <translation>Кірістің Chroma Key / Luma Key-і, garbage және holdout маскаларымен</translation>
+    </message>
+    <message>
+        <source>Key… (on)</source>
+        <translation>Кей… (қосулы)</translation>
+    </message>
+    <message>
+        <source>Key…</source>
+        <translation>Кей…</translation>
     </message>
 </context>
 <context>
@@ -7201,6 +7273,26 @@ On air the clip continues from where it stands</source>
         <source>This input cannot be a layer here: it is this input itself or it already shows this input in its own layers.</source>
         <translation>Бұл кіріс мұнда қабат бола алмайды: бұл кірістің өзі немесе ол бұл кірісті өз қабаттарында көрсетіп тұр.</translation>
     </message>
+    <message>
+        <source>Chroma / Luma Key of the input itself</source>
+        <translation>Кірістің өз Chroma / Luma Key-і</translation>
+    </message>
+    <message>
+        <source>Chroma / Luma Key of the layer&apos;s input (a green-screen camera, graphics on black): what is keyed shows this input under it</source>
+        <translation>Осы қабат кірісінің Chroma / Luma Key-і (жасыл фондағы камера, қарадағы графика): кей фонды алған жерде осы кіріс көрінеді</translation>
+    </message>
+    <message>
+        <source>Chroma / Luma Key of the layer&apos;s input (everywhere this input is shown)</source>
+        <translation>Қабат кірісінің Chroma / Luma Key-і (бұл кіріс көрсетілетін барлық жерде)</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Кей</translation>
+    </message>
+    <message>
+        <source>Key…</source>
+        <translation>Кей…</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>
@@ -10541,6 +10633,409 @@ Shift + оң жақ шерту немесе Ctrl + шерту — не көрс�
     <message>
         <source>Layer colour correction</source>
         <translation>Қабаттың түс түзетуі</translation>
+    </message>
+</context>
+<context>
+    <name>Key</name>
+    <message>
+        <source> (off)</source>
+        <translation> (өшірулі)</translation>
+    </message>
+    <message>
+        <source> (place at least 3 points)</source>
+        <translation> (кемінде 3 нүкте қойыңыз)</translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation> пкс</translation>
+    </message>
+    <message>
+        <source>+ Garbage</source>
+        <translation>+ Garbage</translation>
+    </message>
+    <message>
+        <source>+ Holdout</source>
+        <translation>+ Holdout</translation>
+    </message>
+    <message>
+        <source>A corner: straight lines to its neighbours</source>
+        <translation>Бұрыш: көрші нүктелерге түзу сызықтар</translation>
+    </message>
+    <message>
+        <source>A smooth point with handles (double click on the point)</source>
+        <translation>Тұтқалары бар тегіс нүкте (нүктеге қос шерту)</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Қосу</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Қолдану</translation>
+    </message>
+    <message>
+        <source>Background colour</source>
+        <translation>Фон түсі</translation>
+    </message>
+    <message>
+        <source>Background colour:</source>
+        <translation>Фон түсі:</translation>
+    </message>
+    <message>
+        <source>Balance</source>
+        <translation>Баланс</translation>
+    </message>
+    <message>
+        <source>Bezier</source>
+        <translation>Безье</translation>
+    </message>
+    <message>
+        <source>Brightness (Y&apos;) where the picture starts to stay</source>
+        <translation>Сурет қала бастайтын жарықтық (Y&apos;)</translation>
+    </message>
+    <message>
+        <source>Chroma Key</source>
+        <translation>Chroma Key</translation>
+    </message>
+    <message>
+        <source>Cleans the background: matte values below this become fully transparent</source>
+        <translation>Фонды тазалайды: осыдан төмен матт мәндері толық мөлдір болады</translation>
+    </message>
+    <message>
+        <source>Cleans the object: matte values above this become fully opaque</source>
+        <translation>Нысанды тазалайды: осыдан жоғары матт мәндері толық мөлдір емес болады</translation>
+    </message>
+    <message>
+        <source>Click the background or drag a rectangle over it: its average colour becomes the key colour</source>
+        <translation>Фонды шертіңіз немесе үстінен тіктөртбұрыш созыңыз: оның орташа түсі кей түсі болады</translation>
+    </message>
+    <message>
+        <source>Clip black</source>
+        <translation>Қараны тазалау</translation>
+    </message>
+    <message>
+        <source>Clip white</source>
+        <translation>Ақты тазалау</translation>
+    </message>
+    <message>
+        <source>Close the outline</source>
+        <translation>Контурды тұйықтау</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Жабу</translation>
+    </message>
+    <message>
+        <source>Copy key</source>
+        <translation>Кейді көшіру</translation>
+    </message>
+    <message>
+        <source>Copy the whole key with its masks to paste it on another input</source>
+        <translation>Басқа кіріске қою үшін бүкіл кейді маскаларымен көшіру</translation>
+    </message>
+    <message>
+        <source>Delete mask</source>
+        <translation>Масканы жою</translation>
+    </message>
+    <message>
+        <source>Delete point</source>
+        <translation>Нүктені жою</translation>
+    </message>
+    <message>
+        <source>Delete your preset (the ready ones stay)</source>
+        <translation>Өз пресетіңізді жою (дайындары қалады)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <source>Edge blur</source>
+        <translation>Шетін бұлыңғырлау</translation>
+    </message>
+    <message>
+        <source>Eyedropper</source>
+        <translation>Тамызғыш</translation>
+    </message>
+    <message>
+        <source>Feather</source>
+        <translation>Жұмсарту</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation>Сыйдыру</translation>
+    </message>
+    <message>
+        <source>Garbage %1</source>
+        <translation>Garbage %1</translation>
+    </message>
+    <message>
+        <source>Garbage mask: what is inside is cut out (a light stand, the edge of the screen). Then click its points on the picture</source>
+        <translation>Garbage маскасы: ішіндегінің бәрі кесіледі (жарық тірегі, фонның шеті). Содан кейін суретте нүктелерін шертіңіз</translation>
+    </message>
+    <message>
+        <source>Garbage — cut out</source>
+        <translation>Garbage — кесу</translation>
+    </message>
+    <message>
+        <source>Garbage</source>
+        <translation>Garbage</translation>
+    </message>
+    <message>
+        <source>Holdout %1</source>
+        <translation>Holdout %1</translation>
+    </message>
+    <message>
+        <source>Holdout mask: what is inside is protected from the key (a green logo, a part of the clothes). Then click its points on the picture</source>
+        <translation>Holdout маскасы: ішіндегінің бәрі кейден қорғалады (жасыл логотип, киімнің бөлігі). Содан кейін суретте нүктелерін шертіңіз</translation>
+    </message>
+    <message>
+        <source>Holdout — protect</source>
+        <translation>Holdout — қорғау</translation>
+    </message>
+    <message>
+        <source>Holdout</source>
+        <translation>Holdout</translation>
+    </message>
+    <message>
+        <source>How far from the background colour still counts as background: more — more is removed</source>
+        <translation>Фон түсінен қаншалық алыс түс әлі фон саналады: көбірек — көбірек алынады</translation>
+    </message>
+    <message>
+        <source>Input:</source>
+        <translation>Кіріс:</translation>
+    </message>
+    <message>
+        <source>Invert (remove the bright part)</source>
+        <translation>Инверсия (ашықты алу)</translation>
+    </message>
+    <message>
+        <source>Invert</source>
+        <translation>Инверсия</translation>
+    </message>
+    <message>
+        <source>Key on</source>
+        <translation>Кей қосулы</translation>
+    </message>
+    <message>
+        <source>Key — %1</source>
+        <translation>Кей — %1</translation>
+    </message>
+    <message>
+        <source>Luma Key</source>
+        <translation>Luma Key</translation>
+    </message>
+    <message>
+        <source>Masks</source>
+        <translation>Маскалар</translation>
+    </message>
+    <message>
+        <source>Matte</source>
+        <translation>Матт</translation>
+    </message>
+    <message>
+        <source>Neutral</source>
+        <translation>Бейтарап</translation>
+    </message>
+    <message>
+        <source>No key on this input yet: any change creates it (switched off until «Key on»).</source>
+        <translation>Бұл кірісте әлі кей жоқ: кез келген өзгеріс оны жасайды («Кей қосулы» басылғанша өшірулі).</translation>
+    </message>
+    <message>
+        <source>No picture yet</source>
+        <translation>Әзірге сурет жоқ</translation>
+    </message>
+    <message>
+        <source>Off: dark is removed (black background). On: bright is removed (white background)</source>
+        <translation>Өшірулі: қараңғы алынады (қара фон). Қосулы: ашық алынады (ақ фон)</translation>
+    </message>
+    <message>
+        <source>Off: the input goes everywhere without the key (the settings stay); the window still shows the matte</source>
+        <translation>Өшірулі: кіріс барлық жерге кейсіз барады (баптаулар сақталады); терезе бәрібір маттты көрсетеді</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Қосулы</translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation>Беттестіру</translation>
+    </message>
+    <message>
+        <source>Paste key</source>
+        <translation>Кейді қою</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>Сурет</translation>
+    </message>
+    <message>
+        <source>Point:</source>
+        <translation>Нүкте:</translation>
+    </message>
+    <message>
+        <source>Preset name:</source>
+        <translation>Пресет атауы:</translation>
+    </message>
+    <message>
+        <source>Preset:</source>
+        <translation>Пресет:</translation>
+    </message>
+    <message>
+        <source>Protects colours of other hues (yellow, cyan, skin): more — safer, less — more of the background&apos;s neighbours removed</source>
+        <translation>Басқа реңктердің түстерін қорғайды (сары, көгілдір, тері): көбірек — сенімдірек, азырақ — фонға жақын түстер көбірек алынады</translation>
+    </message>
+    <message>
+        <source>Put the copied key on this input</source>
+        <translation>Көшірілген кейді осы кіріске қою</translation>
+    </message>
+    <message>
+        <source>Range</source>
+        <translation>Ауқым</translation>
+    </message>
+    <message>
+        <source>Ready keys and your own (all projects); the masks of the input stay</source>
+        <translation>Дайын кейлер және сіздікі (барлық жобалар үшін); кірістің маскалары қалады</translation>
+    </message>
+    <message>
+        <source>Remove a coloured background (green / blue screen)</source>
+        <translation>Түсті фонды алу (жасыл / көк)</translation>
+    </message>
+    <message>
+        <source>Remove by brightness (a black or white background, graphics without alpha)</source>
+        <translation>Жарықтық бойынша алу (қара немесе ақ фон, альфасыз графика)</translation>
+    </message>
+    <message>
+        <source>Remove the key</source>
+        <translation>Кейді алу</translation>
+    </message>
+    <message>
+        <source>Removes the background&apos;s colour reflected on the edges, hair and skin</source>
+        <translation>Шеттерде, шашта және теріде шағылған фон түсін алады</translation>
+    </message>
+    <message>
+        <source>Replacement tone</source>
+        <translation>Алмастыратын реңк</translation>
+    </message>
+    <message>
+        <source>Reset settings</source>
+        <translation>Баптауларды тастау</translation>
+    </message>
+    <message>
+        <source>Save as…</source>
+        <translation>Басқаша сақтау…</translation>
+    </message>
+    <message>
+        <source>Save preset</source>
+        <translation>Пресетті сақтау</translation>
+    </message>
+    <message>
+        <source>Screen gain: more — shadows and dark parts of the background go too</source>
+        <translation>Фонды күшейту: көбірек — көлеңкелер мен фонның қараңғы бөліктері де кетеді</translation>
+    </message>
+    <message>
+        <source>Shrink / grow</source>
+        <translation>Тарылту / кеңейту</translation>
+    </message>
+    <message>
+        <source>Softens the matte&apos;s edge; pixels of a 1080-line picture</source>
+        <translation>Матт шетін жұмсартады; 1080 жолдық суреттің пикселдері</translation>
+    </message>
+    <message>
+        <source>Softness</source>
+        <translation>Жұмсақтық</translation>
+    </message>
+    <message>
+        <source>Spill (reflections of the background)</source>
+        <translation>Фон шағылыстары (spill)</translation>
+    </message>
+    <message>
+        <source>Straight</source>
+        <translation>Түзу</translation>
+    </message>
+    <message>
+        <source>Strength</source>
+        <translation>Күш</translation>
+    </message>
+    <message>
+        <source>Subtract</source>
+        <translation>Азайту</translation>
+    </message>
+    <message>
+        <source>Suppression</source>
+        <translation>Басу</translation>
+    </message>
+    <message>
+        <source>Take the key and its masks off the input</source>
+        <translation>Кейді және оның маскаларын кірістен алу</translation>
+    </message>
+    <message>
+        <source>The colour that is removed. Click to choose it; or the eyedropper on the picture</source>
+        <translation>Алынатын түс. Таңдау үшін шертіңіз; немесе суреттен тамызғышпен</translation>
+    </message>
+    <message>
+        <source>The input as it comes into the key</source>
+        <translation>Кейге келген күйіндегі кіріс</translation>
+    </message>
+    <message>
+        <source>The key is off: the input goes on air without it. The window shows the matte.</source>
+        <translation>Кей өшірулі: кіріс эфирге онсыз барады. Терезе маттты көрсетеді.</translation>
+    </message>
+    <message>
+        <source>The key&apos;s settings back to the green screen preset; the masks stay</source>
+        <translation>Кей баптаулары «Жасыл фон» пресетіне қайтады; маскалар қалады</translation>
+    </message>
+    <message>
+        <source>The matte: white stays, black is removed, grey is partly transparent</source>
+        <translation>Матт: ақ қалады, қара алынады, сұр ішінара мөлдір</translation>
+    </message>
+    <message>
+        <source>The outside of the outline instead of the inside</source>
+        <translation>Контурдың ішінің орнына сырты</translation>
+    </message>
+    <message>
+        <source>The result over a checkerboard</source>
+        <translation>Нәтиже шахмат тақтасының үстінде</translation>
+    </message>
+    <message>
+        <source>Threshold</source>
+        <translation>Шек</translation>
+    </message>
+    <message>
+        <source>What replaces the removed reflection: grey — neutral (brightness kept), or a tone (skin, warm light)</source>
+        <translation>Алынған шағылысты немен алмастыру: сұр — бейтарап (жарықтық сақталады), немесе реңк (тері, жылы жарық)</translation>
+    </message>
+    <message>
+        <source>Wheel — zoom, middle button / Space / right button + drag — move. Masks: click points, drag while placing — a curve, click the first point or Enter — close. Drag points and handles (Alt — handles apart), click a line — new point, double click — curve / straight, right click or Delete — remove, Shift — finer, Ctrl — no snapping to the edges.</source>
+        <translation>Дөңгелек — масштаб, ортаңғы батырма / бос орын / оң батырма + сүйреу — жылжыту. Маскалар: нүктелерді шертіңіз, қою кезінде сүйреу — қисық, бірінші нүктені шерту немесе Enter — тұйықтау. Нүктелер мен тұтқаларды сүйреңіз (Alt — тұтқалар бөлек), сызықты шерту — жаңа нүкте, қос шерту — қисық / түзу, оң шерту немесе Delete — жою, Shift — дәлірек, Ctrl — шеттерге жабыспау.</translation>
+    </message>
+    <message>
+        <source>Width of the mask&apos;s soft edge; pixels of a 1080-line picture</source>
+        <translation>Маска жұмсақ шетінің ені; 1080 жолдық суреттің пикселдері</translation>
+    </message>
+    <message>
+        <source>Width of the soft transition around the threshold</source>
+        <translation>Шек айналасындағы жұмсақ өтудің ені</translation>
+    </message>
+    <message>
+        <source>Width of the soft transition at the edges (hair, motion blur)</source>
+        <translation>Шеттердегі жұмсақ өтудің ені (шаш, қозғалыс бұлыңғырлығы)</translation>
+    </message>
+    <message>
+        <source>With the masks of its kind above it in the list: add its area or cut it out of them</source>
+        <translation>Тізімде жоғарыдағы осы түрдегі маскалармен: өз аймағын қосу немесе олардан кесу</translation>
+    </message>
+    <message>
+        <source>↶ Undo</source>
+        <translation>↶ Болдырмау</translation>
+    </message>
+    <message>
+        <source>↷ Redo</source>
+        <translation>↷ Қайтару</translation>
+    </message>
+    <message>
+        <source>− shrinks the matte (cuts a fringe), + grows it; pixels of a 1080-line picture</source>
+        <translation>− маттты тарылтады (жиекті кеседі), + кеңейтеді; 1080 жолдық суреттің пикселдері</translation>
     </message>
 </context>
 </TS>

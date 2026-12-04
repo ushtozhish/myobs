@@ -14,6 +14,7 @@
 #include <util/platform.h>
 
 #include "calls.hpp"
+#include "keyer.hpp"
 #include "multiview_ui.hpp"
 #include "outputs_ui.hpp"
 #include "perfmon.hpp"
@@ -217,7 +218,11 @@ public:
 		Update();
 	}
 
-	~Dialog() override { probes_.Clear(); }
+	~Dialog() override
+	{
+		probes_.Clear();
+		myobs::SetKeyTiming(false);
+	}
 
 	const QString &Text() const { return text_; }
 
@@ -238,6 +243,7 @@ protected:
 	void closeEvent(QCloseEvent *e) override
 	{
 		probes_.Clear();
+		myobs::SetKeyTiming(false); /* the GPU timers of the keys only while this window is open */
 		QDialog::closeEvent(e);
 	}
 
@@ -311,6 +317,24 @@ private:
 				Add(c.name, TR("Analytics", "%1 ms").arg(c.ms, 0, 'f', 2), "", "",
 				    TR("Analytics", "program, Preview, tile, multiview, layers and colour of this input together"),
 				    c.ms > 5.0 ? Bad() : c.ms > 2.0 ? Warn() : QColor());
+			}
+		}
+		/* what every key costs: GPU time of one key render (measured while this window is open) */
+		myobs::SetKeyTiming(true);
+		const std::vector<myobs::KeyCost> keys = myobs::KeyCosts();
+		if (!keys.empty()) {
+			Section(TR("Analytics", "Keys (Chroma / Luma Key): render cost"));
+			for (const myobs::KeyCost &k : keys) {
+				const double one = k.gpuMs >= 0.0 ? k.gpuMs : -1.0;
+				const QString state = one >= 0.0 ? TR("Analytics", "%1 ms GPU").arg(one, 0, 'f', 2) : TR("Analytics", "measuring…");
+				Add(QString::fromStdString(k.input) + " · " + (k.luma ? "Luma Key" : "Chroma Key"), state, "", "",
+				    TR("Analytics", "%1×%2, %3 render(s) per frame (program, Preview, tile, multiview…), masks: %4, CPU %5 ms per frame")
+					    .arg(k.width)
+					    .arg(k.height)
+					    .arg(k.renders, 0, 'f', 1)
+					    .arg(k.masks)
+					    .arg(k.cpuMs, 0, 'f', 2),
+				    one * std::max(1.0, k.renders) > 4.0 ? Bad() : one * std::max(1.0, k.renders) > 1.5 ? Warn() : QColor());
 			}
 		}
 	}

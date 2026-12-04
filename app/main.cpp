@@ -1359,6 +1359,8 @@ public:
 		appsettings::SettingsDialog sd(this, hooks_, hotkeys_);
 		look(&sd, "settings");
 		sd.hide();
+		/* the «Кей» window: a green-screen picture keyed, its matte, a garbage mask with Bezier handles */
+		keyui::demo::Run(this, switcher_.get(), [&](QDialog *d, const QString &name) { look(d, name); }, check);
 	}
 
 	/* checks after the demo show (CI fails on «demo check FAIL»): the project file holds the whole show

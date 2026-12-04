@@ -15,6 +15,7 @@
 #pragma once
 
 #include "color_ui.hpp"
+#include "key_ui.hpp"
 #include "i18n.hpp"
 #include "sourcegrab.hpp"
 
@@ -562,6 +563,7 @@ public:
 		header(3, "🔊", TR("Layers", "The layer's sound goes with this input (on air together with it)"));
 		header(6, TR("Layers", "Colour"), TR("Layers", "Colour correction of the layer only (inside this input, after the layer input's own grade). "
 							    "◆ = the layer has its own grade. Right click: copy / paste / reset"));
+		header(8, TR("Layers", "Key"), TR("Layers", "Chroma / Luma Key of the layer's input (everywhere this input is shown)"));
 		for (int s = myobs::kMaxLayers - 1; s >= 0; s--) {
 			const int row = myobs::kMaxLayers - s;
 			Row &r = rows_[s];
@@ -595,6 +597,10 @@ public:
 			grid->addWidget(r.down, row, 5);
 			grid->addWidget(r.color, row, 6);
 			grid->addWidget(r.badge, row, 7, Qt::AlignCenter);
+			r.key = new QPushButton(TR("Layers", "Key…"), slotsBox);
+			r.key->setToolTip(TR("Layers", "Chroma / Luma Key of the layer's input (a green-screen camera, graphics on black): what is keyed shows this input under it"));
+			grid->addWidget(r.key, row, 8);
+			connect(r.key, &QPushButton::clicked, this, [this, s]() { OpenKey(IndexOf(sw_->Layer(host(), s).input)); });
 			connect(r.color, &QPushButton::clicked, this, [this, s]() { OpenLayerColor(s); });
 			connect(r.color, &QPushButton::customContextMenuRequested, this, [this, s](const QPoint &at) { ColorMenu(s, rows_[s].color->mapToGlobal(at)); });
 			connect(r.pick, &QPushButton::clicked, this, [this, s]() { Select(s); });
@@ -635,6 +641,10 @@ public:
 		baseColor_ = new QPushButton(TR("Layers", "Colour"), slotsBox);
 		baseColor_->setToolTip(TR("Layers", "Colour correction of the input itself (everywhere it is shown)"));
 		grid->addWidget(baseColor_, myobs::kMaxLayers + 1, 6);
+		auto *baseKey = new QPushButton(TR("Layers", "Key…"), slotsBox);
+		baseKey->setToolTip(TR("Layers", "Chroma / Luma Key of the input itself"));
+		grid->addWidget(baseKey, myobs::kMaxLayers + 1, 8);
+		connect(baseKey, &QPushButton::clicked, this, [this]() { OpenKey(host()); });
 		connect(baseColor_, &QPushButton::clicked, this, [this]() {
 			if (auto *p = Panel())
 				p->Open(host());
@@ -835,6 +845,7 @@ private:
 		QPushButton *up = nullptr, *down = nullptr;
 		QPushButton *color = nullptr;
 		QLabel *badge = nullptr;
+		QPushButton *key = nullptr; /* «Кей…» of the layer's input */
 	};
 
 	/* CI demo (--demo-screenshots <dir>), the first time the window opens on an input with two layers: layer 2
@@ -1003,6 +1014,14 @@ private:
 				return i;
 		return -1;
 	}
+	void OpenKey(int input)
+	{
+		if (input < 0)
+			return;
+		if (!keyui::KeyWindow::Instance())
+			new keyui::KeyWindow(sw_, saved_, parentWidget() ? parentWidget() : this);
+		keyui::KeyWindow::Instance()->Open(input);
+	}
 	/* what the slots show now: refilled only when it changed (an open list is not closed under the mouse) */
 	QString StateSignature() const
 	{
@@ -1061,6 +1080,8 @@ private:
 			r.up->setEnabled(s + 1 < myobs::kMaxLayers);
 			r.down->setEnabled(s > 0);
 			r.color->setEnabled(sp.input != nullptr);
+			r.key->setEnabled(sp.input != nullptr);
+			r.key->setStyleSheet(sp.input && myobs::HasInputKey(sp.input) && !myobs::InputKey(sp.input).bypass ? "QPushButton { border-color: #3ea85c; }" : QString());
 			const bool graded = sp.input && sw_->HasLayerGrade(host(), s);
 			r.badge->setText(graded ? "◆" : QString());
 			r.color->setStyleSheet(graded ? "QPushButton { border-color: #ff9a3c; }" : QString());

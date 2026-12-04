@@ -199,6 +199,7 @@ inline void RegisterCommands(const Context &c)
 	};
 	layersui::RegisterCommands(sw, find, save);
 	colorui::RegisterCommands(sw, find, save);
+	keyui::RegisterCommands(sw, find, save);
 
 	bus.Register("cut", [sw](const CommandArgs &) {
 		sw->Cut();

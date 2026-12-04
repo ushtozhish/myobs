@@ -39,6 +39,7 @@
 #include "clips_ui.hpp"
 #include "layers_ui.hpp"
 #include "color_ui.hpp"
+#include "key_ui.hpp"
 
 #include <QDateTime>
 #include <QSignalBlocker>
@@ -1413,6 +1414,15 @@ public:
 	}
 	QWidget *LayersWin() const { return layersWin_; }
 	QWidget *ColorWin() const { return colorWin_; }
+	/* «Кей» window (one, it switches between inputs) */
+	void OpenKey(int index)
+	{
+		if (index < 0 || index >= (int)inputs_.size())
+			return;
+		if (!keyui::KeyWindow::Instance())
+			new keyui::KeyWindow(sw_, [this]() { ScheduleSave(); }, window());
+		keyui::KeyWindow::Instance()->Open(index);
+	}
 
 	void OpenTriggers(int index)
 	{
@@ -2425,6 +2435,10 @@ private:
 		QAction *colorAct = menu.addAction(myobs::HasInputGrade(inputs_[index].source) && !myobs::InputGrade(inputs_[index].source).IsIdentity()
 							   ? TR("Inputs", "Colour… (graded)")
 							   : TR("Inputs", "Colour…"));
+		QAction *keyAct = menu.addAction(myobs::HasInputKey(inputs_[index].source) && !myobs::InputKey(inputs_[index].source).bypass
+							 ? TR("Inputs", "Key… (on)")
+							 : TR("Inputs", "Key…"));
+		keyAct->setToolTip(TR("Inputs", "Chroma Key / Luma Key of the input with garbage and holdout masks"));
 		QAction *isoRec = menu.addAction(InputRecording(index) ? TR("Inputs", "Stop the separate recording of the input")
 								       : TR("Inputs", "Record this input separately (● REC)"));
 		QMenu *ovMenu = menu.addMenu(TR("Inputs", "To overlay"));
@@ -2596,6 +2610,8 @@ private:
 			OpenLayers(index);
 		} else if (chosen == colorAct) {
 			OpenColor(index);
+		} else if (chosen == keyAct) {
+			OpenKey(index);
 		} else if (chosen == rename) {
 			Rename(index);
 		} else if (chosen == remove) {
@@ -3466,6 +3482,8 @@ private:
 			const QJsonObject grade = colorui::ToJson(in.source);
 			if (!grade.isEmpty())
 				o["grade"] = grade;
+			if (const QJsonObject key = keyui::ToJson(in.source); !key.isEmpty())
+				o["key"] = key;
 			o["devices"] = QJsonArray::fromStringList(in.devices);
 			o["automix"] = in.automix;
 			if (in.audio)
@@ -3499,6 +3517,7 @@ private:
 				obs_source_set_muted(inputs_[index].source, o["muted"].toBool(false));
 				sound::InputFromJson(sw_->Audio(), inputs_[index].source, o["sound"].toObject());
 				colorui::FromJson(inputs_[index].source, o["grade"].toObject());
+				keyui::FromJson(inputs_[index].source, o["key"].toObject());
 				saved.push_back({o["name"].toString(), sw_->InputSource(index)});
 				triggers.push_back({index, o["triggers"].toArray()});
 				if (o.contains("layers"))

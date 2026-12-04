@@ -179,6 +179,21 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
   Panel: `ColorPanel::OpenLayer(host, slot)` (header + «Источник / Слой»), «Слои» rows: «Цвет», ◆, right click
   copy / paste / reset. Project: layer JSON `grade`. Command `layercolor`. Tests: video-tests.hpp TestLayerGrade.
 - Live pictures in Qt widgets without a native display: app/sourcegrab.hpp (CPU readback, ~15 fps).
+
+## Key (core/keyer.*, app/key_ui.hpp «Кей»)
+- Filter `myobs_key` on the input source, always UNDER the colour grade (first the key, then the colour:
+  PlaceUnderGrade on every SetInputKey). `SetInputKey / InputKey / HasInputKey / RemoveInputKey / SetInputKeyBypass`.
+  A new key from the window starts bypassed (on air only after «Кей включён»). Project: input JSON `key`.
+- Chroma: screen-relative colour difference in Rec.709 Y'CbCr (video gamma): k = gain·(along − balance·perp)/|S|,
+  alpha from range / softness, clip black / white; GPU passes in R16F: matte → shrink/grow (min/max) → Gaussian
+  blur → final (garbage / holdout mask texture, screen subtraction, spill in the chroma plane with a replacement tone).
+  Luma: Y' threshold / softness / invert. CPU reference: KeyMatte / KeyPixel / RasterKeyMasks (tests compare).
+- Masks: closed outlines of KeyPoint (frame 0..1, handles as offsets, per-point Bezier / straight), rasterised on
+  the caller's thread (8 sub-scanlines, exact span coverage, 3× box ≈ Gaussian feather), RGBA8 texture (R garbage,
+  G holdout). The window's picture: `DrawKeyView(input, Source | Matte | Result)` (the filter keeps the input it
+  received while the window asks, ~1.5 s). Costs: `KeyCosts()`, GPU timers only while «Аналитика» is open.
+- Command `key <input> [on|off|toggle] | preset <name> | remove`. Tests: tests/keyer-tests.hpp (keytest::Math,
+  engine test «Key»); demo screenshots dpi*_dlg_key_overlay / key_matte / key_mask.
 - Input «Цвет» (source `myobs_color`, core/colorsource.*, app/colorinput_ui.hpp): «Сплошной» (colour with opacity,
   screen eyedropper, recent colours QSettings `colorinput/recent`) or «Градиент»; always the project's size. Settings
   mode / color / grad_*; older projects' color_source_v3 settings (color, width, height) read as the same solid colour.

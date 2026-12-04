@@ -34,6 +34,11 @@
   (any pixel of the screen) and the last colours used — or a gradient with the titles' editor (linear, radial,
   diamond, conic, 2–8 stops with opacity) and the presets «Top to bottom», «Vignette», «Diagonal». Colour inputs of
   older projects open as before.
+- **Own keyer: Chroma Key and Luma Key** (right click on a tile → **«Key…»**, or «Key…» in the Layers window):
+  an eyedropper (a click or a rectangle over the background), range, softness, strength, balance, spill suppression
+  with a replacement tone, shrink / grow and edge blur of the matte, clip black / white; views Picture / Matte /
+  Overlay; **garbage and holdout masks** drawn on the picture (Bezier or straight points, handles, feather, invert,
+  add / subtract, zoom and pan). Real time on the GPU in 16-bit float, before the colour correction.
 
 ### What's new in 0.11.1
 
@@ -433,6 +438,34 @@ that shows the input — Program, tiles, layers, recordings.
   in the input «Blank 1»»); **Source / Layer** switches between the two. ◆ on the row = the layer has its own
   grade; right click on «Colour»: copy / paste / reset. Saved with the layer in the project; works in MERGE,
   overlays, screens and NDI. Commands `layercolor <input> <layer> preset <name> | bypass on | off | toggle | reset`.
+
+## Key (Chroma Key / Luma Key)
+
+Right click on a tile → **«Key…»** (or **«Key…»** on a row of the Layers window). The key works on the input itself,
+so wherever the input is shown — Program, Preview, tiles, layers of other inputs, overlays, MERGE, screens, NDI
+with alpha, recordings — its background is transparent. Order: first the key, then the colour correction.
+
+- **Chroma Key**: the **eyedropper** — click the background or drag a rectangle over it (its average colour).
+  **Range** — how far from that colour still counts as background, **Softness** — the soft transition (hair,
+  motion blur), **Strength** — takes out shadows on the screen too, **Balance** — protects colours of other hues
+  (yellow, cyan, skin). **Spill**: suppression of the background's colour reflected on edges and skin, replaced by
+  a neutral grey (brightness kept) or a tone of your choice.
+- **Luma Key**: threshold, softness, invert (black background — off, white background — on).
+- **Matte**: shrink / grow, edge blur, clip black / white. Views **Picture** (as it comes in, for the eyedropper),
+  **Matte** (white stays), **Overlay** (the result over a checkerboard).
+- **Masks** (as many as needed): **Garbage** cuts out what is inside (a light stand, the edge of the screen),
+  **Holdout** protects it from the key (a green logo). «+ Garbage» / «+ Holdout», then click the points; drag while
+  placing — a Bezier point with handles; click the first point or Enter — close. Drag points and handles (Alt —
+  handles apart), click a line — a new point (the shape is kept), double click — Bezier / straight, right click or
+  Delete — remove; points snap to the frame's edges (Ctrl — no snapping), Shift — finer. Feather, invert, add /
+  subtract, on / off for each mask. Wheel — zoom, middle button / Space / right button — pan.
+- Knobs: drag, Shift — finer, double click — reset, a click on the number — type it. Presets «Green screen»,
+  «Blue screen», «Luma: white background», «Luma: black background» and your own; copy / paste the key; Ctrl+Z.
+- A new key starts **off** (the picture on air changes only after **«Key on»**); the window shows the matte anyway.
+- Command `key <input> [on|off|toggle] | preset <name> | remove` (hot keys, MIDI, OSC, triggers).
+  «Analytics» shows what every key costs (GPU time of one render).
+- How it works: a screen-relative colour difference in Rec.709 Y'CbCr (as Keylight / IBK, for any screen colour),
+  screen subtraction and spill suppression in the same chroma plane; GPU passes in 16-bit float.
 
 ## Screens and multiview
 
