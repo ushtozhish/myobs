@@ -1060,11 +1060,11 @@ protected:
 		}
 		case Drag::None: {
 			const double ms[3] = {st_->doc.inEnd, st_->doc.outStart, st_->doc.end};
-			bool near = false;
+			bool nearMarker = false;
 			if (p.y() < kRuler)
 				for (double m : ms)
-					near = near || std::fabs(X(m) - p.x()) < 6.0;
-			setCursor(near ? Qt::SizeHorCursor : Qt::ArrowCursor);
+					nearMarker = nearMarker || std::fabs(X(m) - p.x()) < 6.0;
+			setCursor(nearMarker ? Qt::SizeHorCursor : Qt::ArrowCursor);
 			break;
 		}
 		}
@@ -1563,7 +1563,8 @@ private:
 				l.visible = it->checkState(1) == Qt::Checked;
 			else if (col == 2)
 				l.locked = it->checkState(2) == Qt::Checked;
-			OnChanged(DesignState::Values | (col == 0 ? DesignState::Structure : 0));
+			const int what = DesignState::Values | (col == 0 ? DesignState::Structure : 0);
+			QTimer::singleShot(0, this, [this, what]() { OnChanged(what); }); /* not while the list is in its signal */
 		});
 		return w;
 	}
@@ -2020,6 +2021,16 @@ private:
 		RebuildAnim();
 	}
 
+	void RebuildPropsLater()
+	{
+		if (propsPending_)
+			return;
+		propsPending_ = true;
+		QTimer::singleShot(0, this, [this]() {
+			propsPending_ = false;
+			RebuildProps();
+		});
+	}
 	void SyncProps()
 	{
 		for (auto &f : sync_)
@@ -2119,7 +2130,7 @@ private:
 			}
 			td::RegenerateAll(st_.doc);
 			OnChanged(DesignState::Values);
-			RebuildAnim();
+			RebuildPropsLater();
 		});
 		v->addWidget(apply);
 		v->addStretch(1);
@@ -2941,8 +2952,9 @@ private:
 			RebuildLayers();
 		else if ((what & DesignState::Selection) && !(what & 0x100))
 			SyncLayerSelection();
+		/* the panels are made again after this event: the control that changed may be one of them */
 		if (((what & (DesignState::Selection | DesignState::Structure)) && !(what & 0x200)))
-			RebuildProps();
+			RebuildPropsLater();
 		else
 			SyncProps();
 		if (what & DesignState::Time) {
@@ -3075,7 +3087,7 @@ private:
 	QString lastKey_;
 	QElapsedTimer clock_;
 	QTimer refresh_;
-	bool syncing_ = false, dirty_ = true, applied_ = false, myobsPlaying_ = false;
+	bool syncing_ = false, dirty_ = true, applied_ = false, myobsPlaying_ = false, propsPending_ = false;
 	int idle_ = 0;
 };
 
