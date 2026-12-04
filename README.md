@@ -6,9 +6,24 @@
 
 **A live production program for Windows: vMix-style switching, broadcast-hardware reliability.**
 
-> Version **0.11.0 (beta)**. Everything described below works end to end and is checked by automatic
+> Version **0.11.1 (beta)**. Everything described below works end to end and is checked by automatic
 > tests on every build. The program is being tested on real broadcast hardware now.
 > Download: [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
+
+### What's new in 0.11.1
+
+- **Screens**: every output goes to the monitor you chose (0.11 put them all on the main monitor).
+- **Clip tile**: four small icon buttons like Resolume — forwards once, backwards, loop, ping-pong; the active
+  one is lit. **Tiles are dragged with the mouse** to change their order; numbers follow the positions (vMix).
+- **Sound**: every gain goes to +40 dB; the fader tops at +10 dB like a console (commands `volume` / `bus` and
+  triggers too), more headroom is the input's gain. EQ: output gain, Q / slope handles on the graph, knobs.
+- **Mixer window**: unpinned it is a real window (move, resize, any monitor, place remembered); on a low screen
+  the buses scroll and nothing goes below the window's edge.
+- **OSC out in plain words**: computer (IP), port, command, value, ready devices (Resolume, QLab, Companion,
+  ETC Eos), «Send now». **NDI and SRT outputs on one tab**, each with its own picture and sound; SRT fields
+  show full examples.
+- Labels never cut (they wrap at any scale); «Decode video on» a chosen graphics card in plain words.
+- Stability: an SRT output whose receiver went away reconnects without crashing.
 
 ### What's new in 0.11
 
