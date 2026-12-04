@@ -4,6 +4,7 @@
 
 #include "audiobus.hpp"
 #include "commands.hpp"
+#include "editkeys.hpp"
 #include "midi.hpp"
 #include "osc.hpp"
 #include "projectdata.hpp"
@@ -165,6 +166,27 @@ void TestCommands()
 		}
 	}
 	Check(metaOk, "commands: every command has a category, a display name and typed parameters");
+	{ /* the Preview clip editing keys (core/editkeys.hpp): every default runs a catalogued command, keys unique */
+		bool ok = true;
+		std::set<std::string> keys;
+		for (const myobs::editkeys::Key &k : myobs::editkeys::Defaults()) {
+			std::string n;
+			myobs::CommandArgs a;
+			if (!myobs::CommandBus::Parse(k.command, n, a) || !myobs::FindCommandDef(n) || !keys.insert(k.key).second) {
+				ok = false;
+				std::printf("   bad edit key: %s -> %s\n", k.key, k.command);
+			}
+			/* never a key of the switcher's defaults (Space CUT, Return FADE, M MERGE, Escape, digits) */
+			for (const char *taken : {"Space", "Return", "M", "Esc", "Ctrl+R"})
+				if (std::strcmp(k.key, taken) == 0)
+					ok = false;
+		}
+		using myobs::editkeys::NextJog;
+		Check(ok, "edit keys: every default key runs a catalogued command, no key twice, none of the switcher's keys");
+		Check(NextJog(0, 1) == 1 && NextJog(1, 1) == 2 && NextJog(4, 1) == 8 && NextJog(8, 1) == 8 && NextJog(2, -1) == -1 &&
+			      NextJog(-1, -1) == -2 && NextJog(-8, -1) == -8 && NextJog(-2, 1) == 1 && NextJog(5, 0) == 0,
+		      "edit keys: J / L speeds 1×, 2×, 4×, 8× and back to 1× on the other key");
+	}
 	{ /* «take»: the action's own transition > the input's own > the default (Switcher::ResolveTake) */
 		using S = myobs::Switcher;
 		using K = S::TakeKind;

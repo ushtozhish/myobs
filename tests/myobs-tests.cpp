@@ -62,6 +62,7 @@ extern "C" {
 #include "callformat.hpp"
 #include "stinger.hpp"
 #include "clipcontrol.hpp"
+#include "clipkeys.hpp"
 #include "colorgrade.hpp"
 #include "keyer.hpp"
 #include "audiofx.hpp"

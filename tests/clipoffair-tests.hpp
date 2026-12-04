@@ -137,6 +137,8 @@ void WithClip(const std::string &path, int offair, int mode, bool loop, const st
 	obs_source_release(r.clip);
 }
 
+void Keys(const std::string &path);
+
 void Run()
 {
 	if (!obs_source_get_display_name("myobs_clip"))
@@ -307,6 +309,72 @@ void Run()
 		Wait(200);
 		Check(Still(r.clip, 600, at) && at == kIn, "clip: «keep playing» -> «from the start» off air - it stands on the in point at once (" +
 								 std::to_string(at) + ")");
+	});
+
+	Keys(path);
+}
+
+
+/* the editing keys on the Preview clip (core/clipkeys.hpp, default keys core/editkeys.hpp): frame steps, I / O on
+ * the right frames, J / K / L, and nothing at all on a clip that is on air */
+void Keys(const std::string &path)
+{
+	using namespace myobs::clipkeys;
+	using myobs::clip::Get;
+	WithClip(path, 1, myobs::clip::Forward, true, [&](Rig &r) {
+		r.sw->SetPreview(r.b);
+		Wait(300);
+		const myobs::Switcher &sw = *r.sw;
+		const bool steps = Nudge(sw, 1) == Result::Done && Get(r.clip).frame == kIn + 1 && Nudge(sw, 10) == Result::Done &&
+				   Get(r.clip).frame == kIn + 11 && Nudge(sw, -1) == Result::Done && Get(r.clip).frame == kIn + 10;
+		Check(steps, "clip keys: → / Shift+→ / ← step 1, 10, -1 frames on the Preview clip (frame " + std::to_string(Get(r.clip).frame) + ")");
+		Wait(400);
+		Check(Get(r.clip).frame == kIn + 10 && !Get(r.clip).playing, "clip keys: after a step the Preview clip stands");
+		Mark(sw, true);
+		Nudge(sw, 10);
+		Mark(sw, false);
+		myobs::clip::Info i = Get(r.clip);
+		Check(i.in == kIn + 10 && i.out == kIn + 20, "clip keys: I / O set the in / out points on the current frames (" + std::to_string(i.in) +
+								     " / " + std::to_string(i.out) + ")");
+		GoTo(sw, true);
+		const long long atIn = Get(r.clip).frame;
+		GoTo(sw, false);
+		const long long atOut = Get(r.clip).frame;
+		Check(atIn == kIn + 10 && atOut == kIn + 20, "clip keys: Home / End go to the in / out point (" + std::to_string(atIn) + " / " +
+								     std::to_string(atOut) + ")");
+		Mark(sw, true, true);
+		Mark(sw, false, true);
+		i = Get(r.clip);
+		Check(i.in == 0 && i.out == -1, "clip keys: Alt+I / Alt+O remove the points");
+		GoTo(sw, true);
+		DoJog(sw, Jog::Forward);
+		const double s1 = Get(r.clip).shuttle;
+		const std::vector<long long> f = Sample(r.clip, 500);
+		DoJog(sw, Jog::Forward);
+		const double s2 = Get(r.clip).shuttle;
+		DoJog(sw, Jog::Stop);
+		Wait(100);
+		long long stopAt = -1;
+		const bool stopped = Still(r.clip, 400, stopAt);
+		Check(s1 == 1.0 && s2 == 2.0 && f.size() > 2 && f.back() > f.front() && stopped,
+		      "clip keys: L plays forward, L again 2×, K stops (" + Text(f) + "-> " + std::to_string(stopAt) + ")");
+		DoJog(sw, Jog::Back);
+		const std::vector<long long> b = Sample(r.clip, 300);
+		DoJog(sw, Jog::Stop);
+		Check(Get(r.clip).shuttle == 0.0 && b.size() > 2 && b.back() < b.front(), "clip keys: J plays backwards (" + Text(b) + ")");
+
+		/* the same clip on air (and in Preview): the keys do nothing */
+		myobs::clip::SetInOut(r.clip, kIn, kOut);
+		r.OnAir();
+		r.sw->SetPreview(r.b);
+		Wait(300);
+		const myobs::clip::Info before = Get(r.clip);
+		const bool refused = Nudge(sw, 5) == Result::OnAir && Mark(sw, true) == Result::OnAir && Mark(sw, false, true) == Result::OnAir &&
+				     GoTo(sw, false) == Result::OnAir && DoJog(sw, Jog::Stop) == Result::OnAir && DoJog(sw, Jog::Back) == Result::OnAir;
+		Wait(300);
+		const myobs::clip::Info after = Get(r.clip);
+		Check(refused && after.in == before.in && after.out == before.out && after.playing && after.shuttle == 0.0,
+		      "clip keys: a clip on air (also in Preview) - every key refused, points and play untouched");
 	});
 }
 

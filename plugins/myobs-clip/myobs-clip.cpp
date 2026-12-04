@@ -656,7 +656,7 @@ public:
 		proc_handler_add(ph,
 				 "void get_clip_info(out int frame, out int count, out float fps, out int in, out int out, "
 				 "out int mode, out bool loop, out bool playing, out bool ended, out int gop, out bool scrubbing, out bool back, "
-				 "out bool on_air, out int offair, out bool offair_play)",
+				 "out bool on_air, out int offair, out bool offair_play, out float shuttle)",
 				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->Info(cd); }, this);
 		proc_handler_add(ph, "void seek_frame(in int frame)",
 				 [](void *data, calldata_t *cd) {
@@ -679,6 +679,9 @@ public:
 		proc_handler_add(ph, "void offair_play(in int op)",
 				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->OffAirPlay((int)calldata_int(cd, "op")); },
 				 this);
+		/* J / K / L (Preview): speed in times the normal rate, < 0 backwards, 0 stops; ignored on air */
+		proc_handler_add(ph, "void shuttle(in float speed)",
+				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->Shuttle(calldata_float(cd, "speed")); }, this);
 		proc_handler_add(ph, "void scrub(in bool on)",
 				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->Scrub(calldata_bool(cd, "on")); },
 				 this);
@@ -777,6 +780,7 @@ public:
 		std::lock_guard<std::mutex> lock(play_);
 		onAir_ = true;
 		forced_ = false; /* an off-air play ends here: on air the play mode rules */
+		shuttle_ = 0.0;
 		if (offair_ == 1) {
 			/* every time on air from the start - or from where the operator moved it off air (seek bar) */
 			if (!userMoved_ && !AtStart())
@@ -814,7 +818,8 @@ public:
 			return;
 
 		int64_t idx;
-		bool playing, jumped;
+		bool playing, jumped, shuttle = false;
+		double speed = 0.0;
 		Head head;
 		Course c;
 		int req;
@@ -827,6 +832,19 @@ public:
 				needStart_ = false;
 				jumped_ = true;
 			}
+			/* J / L shuttle (off air only): the head runs at the shuttle speed, backwards decoded GOP by GOP
+			 * like reverse, no loop - it stops at the in / out point; no sound */
+			if (shuttle_ != 0.0 && onAir_)
+				shuttle_ = 0.0;
+			shuttle = shuttle_ != 0.0;
+			speed = shuttle_;
+			if (shuttle) {
+				c.mode = speed < 0.0 ? kReverse : kForward;
+				c.loop = false;
+				const int d = speed < 0.0 ? -1 : 1;
+				if (head_.dir != d)
+					head_ = c.At(c.FrameOf(head_), d);
+			}
 			if (c.Clamp(head_))
 				jumped_ = true;
 			if (jumped_)
@@ -834,7 +852,7 @@ public:
 			/* After a jump (seek, restart, cue) the clock waits until the new frame is decoded
 			 * (at most 20 frames): the clip starts on that frame, never skips into the middle. */
 			bool hold = false;
-			if (playing_ && holdTicks_ > 0) {
+			if ((playing_ || shuttle) && holdTicks_ > 0) {
 				const int64_t want = c.FrameOf(head_);
 				bool ready;
 				{
@@ -850,7 +868,10 @@ public:
 					holdTicks_ = 0;
 				}
 			}
-			if (playing_ && !hold) {
+			if (shuttle && !hold) {
+				if (c.Step(head_, seconds * std::fabs(speed)) == 2)
+					shuttle_ = 0.0; /* at the in / out point: it stands there */
+			} else if (playing_ && !hold) {
 				const int r = c.Step(head_, seconds);
 				if (r == 1)
 					jumped_ = true;
@@ -860,7 +881,7 @@ public:
 				}
 			}
 			idx = c.FrameOf(head_);
-			playing = playing_ && !hold; /* holding: no sound either, it starts with the picture */
+			playing = playing_ && !hold && !shuttle; /* holding: no sound either, it starts with the picture */
 			head = head_;
 			jumped = jumped_;
 			jumped_ = false;
@@ -876,8 +897,9 @@ public:
 		window.push_back(idx);
 		{
 			Head h = head;
+			const double ahead = (shuttle ? std::max(1.0, std::fabs(speed)) : 1.0) / fps; /* a fast shuttle skips frames */
 			for (int k = 1; k < keep; k++) {
-				if (c.Step(h, 1.0 / fps) == 2)
+				if (c.Step(h, ahead) == 2)
 					break;
 				window.push_back(c.FrameOf(h));
 			}
@@ -1264,6 +1286,10 @@ public:
 	void PlayPause(bool pause)
 	{
 		std::lock_guard<std::mutex> lock(play_);
+		if (shuttle_ != 0.0) { /* ▶ / ⏸ during a shuttle: it stops; ▶ plays on at the normal rate */
+			shuttle_ = 0.0;
+			jumped_ = true;
+		}
 		if (!pause && ended_) {
 			Cue();
 			ended_ = false;
@@ -1284,6 +1310,7 @@ public:
 	void Restart()
 	{
 		std::lock_guard<std::mutex> lock(play_);
+		shuttle_ = 0.0;
 		Cue();
 		userPaused_ = false;
 		ended_ = false;
@@ -1372,6 +1399,7 @@ public:
 		needStart_ = false;
 		jumped_ = true;
 		ended_ = false;
+		shuttle_ = 0.0;
 		userMoved_ = !onAir_;
 		Resolve();
 	}
@@ -1387,8 +1415,29 @@ public:
 		needStart_ = false;
 		jumped_ = true;
 		ended_ = false;
-		userPaused_ = true;
+		shuttle_ = 0.0;
+		/* on air a step holds the clip; off air it only stops an off-air play (on air it plays as usual) */
+		if (onAir_)
+			userPaused_ = true;
+		else
+			forced_ = false;
 		userMoved_ = !onAir_;
+		Resolve();
+	}
+
+	/* J / L: the head runs at `speed` (off air only - Preview; on air it is ignored), K / 0 stops it */
+	void Shuttle(double speed)
+	{
+		std::lock_guard<std::mutex> lock(play_);
+		if (onAir_ || fps_.load() <= 0.0)
+			return;
+		speed = std::clamp(speed, -16.0, 16.0);
+		forced_ = false; /* the shuttle replaces an off-air play; K (0) stops both */
+		if (speed != 0.0)
+			ended_ = false;
+		shuttle_ = speed;
+		userMoved_ = true; /* «from the start» goes on air from where the operator left it */
+		jumped_ = true;
 		Resolve();
 	}
 
@@ -1420,6 +1469,7 @@ public:
 		calldata_set_bool(cd, "on_air", onAir_);
 		calldata_set_int(cd, "offair", offair_);
 		calldata_set_bool(cd, "offair_play", forced_);
+		calldata_set_float(cd, "shuttle", shuttle_);
 	}
 
 	int64_t DurationMs() const
@@ -1945,6 +1995,7 @@ private:
 	int offair_ = 0;
 	bool forced_ = false; /* played off air by the operator (▶, media/play, a trigger): until ⏸ / stop / its end / on air */
 	bool userMoved_ = false; /* the operator moved the head off air (seek, step): mode 1 goes on air from there */
+	double shuttle_ = 0.0;   /* J / L shuttle speed off air (0: none) */
 	int mode_ = kForward;
 	bool loop_ = false;
 	int64_t inF_ = 0;  /* in point (first frame played) */

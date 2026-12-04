@@ -136,7 +136,7 @@ public:
 		for (const hotkeys::Binding &b : hotkeys::Load()) {
 			auto *s = new QShortcut(b.key, window_);
 			s->setContext(Qt::ApplicationShortcut);
-			s->setAutoRepeat(false);
+			s->setAutoRepeat(b.line.startsWith("clip/nudge")); /* a held arrow steps on through the clip */
 			const QString line = b.line;
 			connect(s, &QShortcut::activated, this, [this, line]() {
 				if (Allowed())

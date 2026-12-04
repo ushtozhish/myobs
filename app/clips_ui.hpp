@@ -13,6 +13,7 @@
 #include <obs.hpp>
 
 #include "clipcontrol.hpp"
+#include "clipkeys.hpp"
 #include "commands.hpp"
 #include "switcher.hpp"
 
@@ -29,6 +30,7 @@
 #include <QResizeEvent>
 #include <QSignalBlocker>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <QWidget>
@@ -338,6 +340,8 @@ public:
 		outer->setContentsMargins(0, 0, 0, 0);
 		stack_ = new QStackedWidget(this);
 		outer->addWidget(stack_);
+		if (preview)
+			PreviewBar() = this; /* the editing keys (clip/jog, clip/nudge …) write their notes here */
 		/* no caption in the main window while there is no clip (only a tooltip) */
 		empty_ = new QLabel(stack_);
 		empty_->setToolTip(preview ? TR("Clips", "Seek bar: put a clip into Preview") : TR("Clips", "No clip on air"));
@@ -407,6 +411,14 @@ public:
 		gop_->setStyleSheet("color:#f2b01e;");
 		gop_->hide();
 		row->addWidget(gop_);
+		note_ = new QLabel(page);
+		note_->setStyleSheet("color:#f2b01e; font-weight: bold;");
+		note_->setWordWrap(true);
+		note_->hide();
+		row->addWidget(note_, 1);
+		noteTimer_ = new QTimer(this);
+		noteTimer_->setSingleShot(true);
+		connect(noteTimer_, &QTimer::timeout, note_, &QLabel::hide);
 		row->addStretch(1);
 		/* the times: at the end of the buttons row, or on a line of their own when the bar is narrow */
 		timeBox_ = new QWidget(page);
@@ -510,6 +522,24 @@ public:
 		}
 	}
 
+	/* the Preview bar (the editing keys' notes) */
+	static QPointer<ClipBar> &PreviewBar()
+	{
+		static QPointer<ClipBar> bar;
+		return bar;
+	}
+
+	/* a short note in the bar for 3 s (e.g. «the clip is on air: the keys do nothing») */
+	void Note(const QString &text)
+	{
+		if (!note_)
+			return;
+		note_->setText(text);
+		note_->setToolTip(text);
+		note_->show();
+		noteTimer_->start(3000);
+	}
+
 	static QString ModeName(const clip::Info &i)
 	{
 		switch (ModeIndex(i.mode, i.loop)) {
@@ -547,6 +577,8 @@ private:
 	QComboBox *mode_ = nullptr;
 	QLabel *modeText_ = nullptr;
 	QLabel *gop_ = nullptr;
+	QLabel *note_ = nullptr;
+	QTimer *noteTimer_ = nullptr;
 	QLabel *time_ = nullptr;
 	QLabel *left_ = nullptr;
 	QWidget *timeBox_ = nullptr;
@@ -725,6 +757,32 @@ inline void RegisterCommands(myobs::Switcher *sw)
 		clip::SetMode(s, mode, loop);
 		return true;
 	});
+
+	/* editing keys (J / K / L, arrows, I / O, Home / End; core/editkeys.hpp): the clip in PREVIEW only, never on air */
+	namespace keys = myobs::clipkeys;
+	auto done = [](keys::Result r) {
+		if (r == keys::Result::OnAir) {
+			if (ClipBar *bar = ClipBar::PreviewBar())
+				bar->Note(TR("Clips", "The clip in Preview is on air too — the keys do not touch it"));
+		}
+		if (ClipBar *bar = ClipBar::PreviewBar())
+			bar->Refresh();
+		return r == keys::Result::Done;
+	};
+	bus.Register("clip/jog", [sw, done](const CommandArgs &a) {
+		const std::string w = myobs::ArgText(a, 0, "toggle");
+		const keys::Jog op = w == "back"      ? keys::Jog::Back
+				     : w == "stop"    ? keys::Jog::Stop
+				     : w == "forward" ? keys::Jog::Forward
+						      : keys::Jog::Toggle;
+		return done(keys::DoJog(*sw, op));
+	});
+	bus.Register("clip/nudge", [sw, done](const CommandArgs &a) { return done(keys::Nudge(*sw, myobs::ArgInt(a, 0, 1))); });
+	bus.Register("clip/mark", [sw, done](const CommandArgs &a) { return done(keys::Mark(*sw, myobs::ArgText(a, 0, "in") != "out")); });
+	bus.Register("clip/unmark", [sw, done](const CommandArgs &a) {
+		return done(keys::Mark(*sw, myobs::ArgText(a, 0, "in") != "out", true));
+	});
+	bus.Register("clip/goto", [sw, done](const CommandArgs &a) { return done(keys::GoTo(*sw, myobs::ArgText(a, 0, "in") != "out")); });
 }
 
 } // namespace clipsui

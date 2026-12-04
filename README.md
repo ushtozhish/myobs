@@ -292,6 +292,12 @@ its tooltip lists them: event → actions). Like vMix Input Settings → Trigger
   that its off-air rule applies again. «From the start» + loop: off air it stands on the in point, on air it
   loops, off air again it stands on the in point. A clip sent to a screen plays there by the screen's rule; an
   overlay on air counts as on air. Preview never plays a clip by itself.
+- **Editing keys on the clip in Preview** (like editing programs; Settings → Hotkeys can change them):
+  **J / K / L** backwards / stop / forward (J or L again: 2×, 4×, 8×; no sound while shuttling), **← / →** one frame,
+  **Shift+← / →** 10 frames, **I / O** in / out point on the current frame, **Alt+I / Alt+O** remove it, **Home / End**
+  to the in / out point. They work only on the clip in **Preview**, never on air: a clip that is also on air is left
+  alone (a short note in the seek bar). Space stays CUT; play / pause of the Preview clip is `clip/jog toggle`
+  (no key by default). Commands `clip/jog`, `clip/nudge`, `clip/mark`, `clip/unmark`, `clip/goto`.
 - `screen/input <screen> <input>` shows any input (a clip, a picture…) on a screen output; `overlay/off
   [all|1–4]` takes overlays off; `trigger <input> <event>` / `trigger/global <event>` run triggers by hand.
 

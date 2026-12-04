@@ -293,6 +293,20 @@ const std::vector<CommandDef> &CommandCatalog()
 		 QT_TRANSLATE_NOOP("Commands", "Clip play mode: once, loop, ping-pong (forward and back), reverse once, reverse in a loop"), "clip/mode 3 pingpong",
 		 "clips", QT_TRANSLATE_NOOP("Commands", "Clip: play mode"),
 		 {P(kClip, T::Input), C(QT_TRANSLATE_NOOP("Commands", "mode"), {"once", "loop", "pingpong", "reverse", "reverseloop"})}},
+		/* editing keys on the clip in PREVIEW (core/clipkeys.hpp, default keys core/editkeys.hpp): never on air */
+		{"clip/jog", "back|stop|forward|toggle",
+		 QT_TRANSLATE_NOOP("Commands", "Preview clip: play backwards (J) / stop (K) / forward (L), again — faster; toggle — play / pause. Never on air"),
+		 "clip/jog forward", "clips", QT_TRANSLATE_NOOP("Commands", "Preview clip: J / K / L"),
+		 {C(QT_TRANSLATE_NOOP("Commands", "direction"), {"back", "stop", "forward", "toggle"})}},
+		{"clip/nudge", QT_TRANSLATE_NOOP("Commands", "<frames>"), QT_TRANSLATE_NOOP("Commands", "Preview clip: frames back (-1, -10) or forward (1, 10). Never on air"),
+		 "clip/nudge -10", "clips", QT_TRANSLATE_NOOP("Commands", "Preview clip: step frames"),
+		 {N(QT_TRANSLATE_NOOP("Commands", "frames"), T::Number, false, -1000, 1000, 1)}},
+		{"clip/mark", "in|out", QT_TRANSLATE_NOOP("Commands", "Preview clip: in / out point at the current frame (I / O). Never on air"),
+		 "clip/mark in", "clips", QT_TRANSLATE_NOOP("Commands", "Preview clip: set in / out"), {C(QT_TRANSLATE_NOOP("Commands", "point"), {"in", "out"})}},
+		{"clip/unmark", "in|out", QT_TRANSLATE_NOOP("Commands", "Preview clip: remove the in / out point (Alt+I / Alt+O). Never on air"),
+		 "clip/unmark out", "clips", QT_TRANSLATE_NOOP("Commands", "Preview clip: remove in / out"), {C(QT_TRANSLATE_NOOP("Commands", "point"), {"in", "out"})}},
+		{"clip/goto", "in|out", QT_TRANSLATE_NOOP("Commands", "Preview clip: to the in / out point (Home / End). Never on air"),
+		 "clip/goto in", "clips", QT_TRANSLATE_NOOP("Commands", "Preview clip: go to in / out"), {C(QT_TRANSLATE_NOOP("Commands", "point"), {"in", "out"})}},
 		/* off-air playback (Switcher::PlayOffAir): a clip or an audio file sounds in its buses, its picture
 		 * not on air, until stopped or its end */
 		{"media/play", QT_TRANSLATE_NOOP("Commands", "<input>"),

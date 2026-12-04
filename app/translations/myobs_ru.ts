@@ -1736,6 +1736,78 @@ Return feed to the guest: %7</source>
         <source>new position</source>
         <translation>новое место</translation>
     </message>
+    <message>
+        <source>Preview clip: play backwards (J) / stop (K) / forward (L), again — faster; toggle — play / pause. Never on air</source>
+        <translation>Клип в превью: назад (J) / стоп (K) / вперёд (L), ещё раз — быстрее; toggle — пуск / пауза. Эфир не трогает</translation>
+    </message>
+    <message>
+        <source>Preview clip: J / K / L</source>
+        <translation>Клип в превью: J / K / L</translation>
+    </message>
+    <message>
+        <source>direction</source>
+        <translation>направление</translation>
+    </message>
+    <message>
+        <source>&lt;frames&gt;</source>
+        <translation>&lt;кадры&gt;</translation>
+    </message>
+    <message>
+        <source>Preview clip: frames back (-1, -10) or forward (1, 10). Never on air</source>
+        <translation>Клип в превью: кадры назад (-1, -10) или вперёд (1, 10). Эфир не трогает</translation>
+    </message>
+    <message>
+        <source>Preview clip: step frames</source>
+        <translation>Клип в превью: шаг по кадрам</translation>
+    </message>
+    <message>
+        <source>Preview clip: in / out point at the current frame (I / O). Never on air</source>
+        <translation>Клип в превью: точка входа / выхода на текущем кадре (I / O). Эфир не трогает</translation>
+    </message>
+    <message>
+        <source>Preview clip: set in / out</source>
+        <translation>Клип в превью: поставить вход / выход</translation>
+    </message>
+    <message>
+        <source>point</source>
+        <translation>точка</translation>
+    </message>
+    <message>
+        <source>Preview clip: remove the in / out point (Alt+I / Alt+O). Never on air</source>
+        <translation>Клип в превью: убрать точку входа / выхода (Alt+I / Alt+O). Эфир не трогает</translation>
+    </message>
+    <message>
+        <source>Preview clip: remove in / out</source>
+        <translation>Клип в превью: убрать вход / выход</translation>
+    </message>
+    <message>
+        <source>Preview clip: to the in / out point (Home / End). Never on air</source>
+        <translation>Клип в превью: к точке входа / выхода (Home / End). Эфир не трогает</translation>
+    </message>
+    <message>
+        <source>Preview clip: go to in / out</source>
+        <translation>Клип в превью: к входу / выходу</translation>
+    </message>
+    <message>
+        <source>back</source>
+        <translation>назад</translation>
+    </message>
+    <message>
+        <source>stop</source>
+        <translation>стоп</translation>
+    </message>
+    <message>
+        <source>forward</source>
+        <translation>вперёд</translation>
+    </message>
+    <message>
+        <source>in</source>
+        <translation>вход</translation>
+    </message>
+    <message>
+        <source>out</source>
+        <translation>выход</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -6812,6 +6884,10 @@ On air the clip continues from where it stands</source>
     <message>
         <source>The play mode works on air only. Off air the clip plays only with «Keep playing», or when you play it yourself: ▶ under Preview, clip/play, media/play or a trigger — then it plays off air until it goes on air. A clip sent to a screen plays there by the screen's own rule; an overlay on air is on air.</source>
         <translation>Режим воспроизведения действует только в эфире. Вне эфира клип играет только при «Не останавливать проигрывание» или если вы запустили его сами: ▶ под Preview, clip/play, media/play или триггер — тогда он играет вне эфира до выхода в эфир. Клип, отправленный на экран, играет там по правилу экрана; оверлей в эфире — это эфир.</translation>
+    </message>
+    <message>
+        <source>The clip in Preview is on air too — the keys do not touch it</source>
+        <translation>Клип в превью сейчас и в эфире — клавиши его не трогают</translation>
     </message>
 </context>
 <context>

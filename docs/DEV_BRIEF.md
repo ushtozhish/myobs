@@ -32,6 +32,10 @@ Clip rules (plugins/myobs-clip): the play mode (once/backwards/loop/ping-pong) w
   Only rule 2 or an explicit off-air play (▶ under Preview, clip/play, media/play, a trigger: forced_) runs it off air;
   forced_ ends when the clip goes on air (asked on air: ignored), so a loop never keeps a clip running. On air = libobs
   active (program, overlay/layer on air, screen bus, NDI output, call return). Tests: tests/clipoffair-tests.hpp.
+Preview clip editing keys: shared layout core/editkeys.hpp (J/K/L, arrows, I/O, Alt+I/O, Home/End -> commands
+  clip/jog|nudge|mark|unmark|goto; default hot keys added once, «hotkeys/clipKeysAdded»), actions core/clipkeys.hpp:
+  Preview clip only, refused (Result::OnAir + note in the Preview seek bar) when the clip is on air anywhere.
+  Shuttle = clip proc «shuttle» (off air only, silent, stops at in/out). Space stays CUT.
 
 Sound (like vMix 28 Audio Mixer)
 - Mixer panel on the right, opened by «Микшер», 📌 pins it; unpinned = an ordinary window (title bar, any monitor, «On top» =

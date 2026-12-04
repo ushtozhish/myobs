@@ -37,6 +37,7 @@ struct Info {
 	bool onAir = false;      // shown on air now (program, overlay or layer on air, a screen bus, an output)
 	int offair = 0;          // the off-air rule: 0 pause, 1 from the start, 2 keep playing
 	bool offAirPlay = false; // played off air by the operator (▶, media/play, a trigger) until it goes on air
+	double shuttle = 0.0;    // J / L shuttle speed off air (0: none, < 0 backwards)
 
 	long long Last() const { return count > 0 ? count - 1 : 0; }
 	long long OutFrame() const { return out < 0 ? Last() : std::min(out, Last()); }
@@ -129,6 +130,7 @@ inline Info Get(obs_source_t *s)
 		i.onAir = calldata_bool(&cd, "on_air");
 		i.offair = (int)calldata_int(&cd, "offair");
 		i.offAirPlay = calldata_bool(&cd, "offair_play");
+		i.shuttle = calldata_float(&cd, "shuttle");
 		i.ok = i.fps > 0.0;
 	}
 	calldata_free(&cd);
@@ -167,6 +169,17 @@ inline void OffAirPlay(obs_source_t *s, OffAirOp op)
 	calldata_t cd = {};
 	calldata_set_int(&cd, "op", (long long)op);
 	proc_handler_call(obs_source_get_proc_handler(s), "offair_play", &cd);
+	calldata_free(&cd);
+}
+
+// J / L shuttle off air: speed in times the normal rate (< 0 backwards, 0 stops); the clip ignores it on air
+inline void Shuttle(obs_source_t *s, double speed)
+{
+	if (!IsClip(s))
+		return;
+	calldata_t cd = {};
+	calldata_set_float(&cd, "speed", speed);
+	proc_handler_call(obs_source_get_proc_handler(s), "shuttle", &cd);
 	calldata_free(&cd);
 }
 

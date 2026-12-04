@@ -16,6 +16,7 @@
 #include "audiowidgets.hpp"
 #include "commands.hpp"
 #include "devices.hpp"
+#include "editkeys.hpp"
 #include "osc_ui.hpp"
 
 #include <QAbstractItemView>
@@ -96,12 +97,30 @@ inline QString LegacyLine(const QString &id)
 	return {};
 }
 
+/* the editing keys of the Preview clip (core/editkeys.hpp: J / K / L, arrows, I / O, Home / End) - added only
+ * where neither the key nor the command is taken yet; true if any was added */
+inline bool AddEditKeys(std::vector<Binding> &l)
+{
+	bool added = false;
+	for (const myobs::editkeys::Key &e : myobs::editkeys::Defaults()) {
+		const QKeySequence k(QString::fromLatin1(e.key), QKeySequence::PortableText);
+		const QString line = QString::fromLatin1(e.command);
+		const bool used = std::any_of(l.begin(), l.end(), [&](const Binding &b) { return b.key == k || b.line == line; });
+		if (!used && !k.isEmpty()) {
+			l.push_back({k, line});
+			added = true;
+		}
+	}
+	return added;
+}
+
 inline std::vector<Binding> Defaults()
 {
 	std::vector<Binding> l;
 	for (const appcfg::HotkeyDef &h : appcfg::Hotkeys())
 		if (!h.def.isEmpty())
 			l.push_back({h.def, LegacyLine(h.id)});
+	AddEditKeys(l);
 	return l;
 }
 
@@ -152,6 +171,11 @@ inline std::vector<Binding> Load()
 			if (added)
 				Save(l);
 		}
+		if (!s.value("hotkeys/clipKeysAdded", false).toBool()) { /* 0.11.2+: the Preview clip editing keys, once */
+			s.setValue("hotkeys/clipKeysAdded", true);
+			if (AddEditKeys(l))
+				Save(l);
+		}
 		return l;
 	}
 	/* first start of this version: the keys set before (or their defaults) become bindings */
@@ -162,6 +186,8 @@ inline std::vector<Binding> Load()
 		if (!k.isEmpty() && !line.isEmpty())
 			l.push_back({k, line});
 	}
+	AddEditKeys(l);
+	s.setValue("hotkeys/clipKeysAdded", true);
 	Save(l);
 	return l;
 }

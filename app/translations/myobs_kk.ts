@@ -1736,6 +1736,78 @@ Return feed to the guest: %7</source>
         <source>new position</source>
         <translation>жаңа орын</translation>
     </message>
+    <message>
+        <source>Preview clip: play backwards (J) / stop (K) / forward (L), again — faster; toggle — play / pause. Never on air</source>
+        <translation>Превьюдегі клип: кері (J) / тоқтату (K) / алға (L), тағы бір рет — жылдамырақ; toggle — ойнату / кідірту. Эфирге тимейді</translation>
+    </message>
+    <message>
+        <source>Preview clip: J / K / L</source>
+        <translation>Превьюдегі клип: J / K / L</translation>
+    </message>
+    <message>
+        <source>direction</source>
+        <translation>бағыт</translation>
+    </message>
+    <message>
+        <source>&lt;frames&gt;</source>
+        <translation>&lt;кадрлар&gt;</translation>
+    </message>
+    <message>
+        <source>Preview clip: frames back (-1, -10) or forward (1, 10). Never on air</source>
+        <translation>Превьюдегі клип: кадрлар кері (-1, -10) немесе алға (1, 10). Эфирге тимейді</translation>
+    </message>
+    <message>
+        <source>Preview clip: step frames</source>
+        <translation>Превьюдегі клип: кадрмен қадам</translation>
+    </message>
+    <message>
+        <source>Preview clip: in / out point at the current frame (I / O). Never on air</source>
+        <translation>Превьюдегі клип: ағымдағы кадрда кіру / шығу нүктесі (I / O). Эфирге тимейді</translation>
+    </message>
+    <message>
+        <source>Preview clip: set in / out</source>
+        <translation>Превьюдегі клип: кіру / шығуды қою</translation>
+    </message>
+    <message>
+        <source>point</source>
+        <translation>нүкте</translation>
+    </message>
+    <message>
+        <source>Preview clip: remove the in / out point (Alt+I / Alt+O). Never on air</source>
+        <translation>Превьюдегі клип: кіру / шығу нүктесін алып тастау (Alt+I / Alt+O). Эфирге тимейді</translation>
+    </message>
+    <message>
+        <source>Preview clip: remove in / out</source>
+        <translation>Превьюдегі клип: кіру / шығуды алу</translation>
+    </message>
+    <message>
+        <source>Preview clip: to the in / out point (Home / End). Never on air</source>
+        <translation>Превьюдегі клип: кіру / шығу нүктесіне (Home / End). Эфирге тимейді</translation>
+    </message>
+    <message>
+        <source>Preview clip: go to in / out</source>
+        <translation>Превьюдегі клип: кіруге / шығуға</translation>
+    </message>
+    <message>
+        <source>back</source>
+        <translation>кері</translation>
+    </message>
+    <message>
+        <source>stop</source>
+        <translation>тоқтату</translation>
+    </message>
+    <message>
+        <source>forward</source>
+        <translation>алға</translation>
+    </message>
+    <message>
+        <source>in</source>
+        <translation>кіру</translation>
+    </message>
+    <message>
+        <source>out</source>
+        <translation>шығу</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -6812,6 +6884,10 @@ On air the clip continues from where it stands</source>
     <message>
         <source>The play mode works on air only. Off air the clip plays only with «Keep playing», or when you play it yourself: ▶ under Preview, clip/play, media/play or a trigger — then it plays off air until it goes on air. A clip sent to a screen plays there by the screen's own rule; an overlay on air is on air.</source>
         <translation>Ойнату режимі тек эфирде жұмыс істейді. Эфирден тыс клип тек «Ойнатуды тоқтатпау» кезінде немесе оны өзіңіз қоссаңыз ойнайды: Preview астындағы ▶, clip/play, media/play немесе триггер — сонда ол эфирге шыққанша эфирден тыс ойнайды. Экранға жіберілген клип онда экран ережесімен ойнайды; эфирдегі оверлей — бұл эфир.</translation>
+    </message>
+    <message>
+        <source>The clip in Preview is on air too — the keys do not touch it</source>
+        <translation>Превьюдегі клип эфирде де тұр — пернелер оған тимейді</translation>
     </message>
 </context>
 <context>
