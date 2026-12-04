@@ -32,7 +32,10 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPointer>
+#include <QPainter>
 #include <QPushButton>
+#include <QStyle>
+#include <QStyleOptionButton>
 #include <QSettings>
 #include <QSpinBox>
 #include <QTimer>
@@ -699,14 +702,98 @@ inline QString Hms(double sec)
 	return QString("%1:%2:%3").arg(s / 3600, 2, 10, QChar('0')).arg(s / 60 % 60, 2, 10, QChar('0')).arg(s % 60, 2, 10, QChar('0'));
 }
 
+/* «● Запись» / «● Эфир»: one word; while running the colours of CUT (dark red, red frame) and the time small
+ * beside the word in a quiet colour. state: "" off (an ordinary grey button), "on", "trouble" (a platform
+ * reconnects: the colours of FADE). The text() is the word only: the time is drawn, its room in sizeHint. */
+class StateButton : public QPushButton {
+public:
+	StateButton(const QString &word, QWidget *parent) : QPushButton(word, parent) {}
+
+	void SetState(const char *state, const QString &small)
+	{
+		const QString st = QString::fromLatin1(state);
+		if (st == state_ && small == small_)
+			return;
+		const bool resize = small.length() != small_.length() || st.isEmpty() != state_.isEmpty();
+		state_ = st;
+		small_ = small;
+		const QString name = objectName();
+		setStyleSheet(st == "on"	? QString("QPushButton#%1 { background: #5a1714; border-color: #e0312b; color: #d8dade; font-weight: bold; }").arg(name)
+			      : st == "trouble" ? QString("QPushButton#%1 { background: #4a2c0c; border-color: #f28c1e; color: #d8dade; font-weight: bold; }").arg(name)
+						: QString());
+		if (resize)
+			updateGeometry();
+		update();
+	}
+	QString State() const { return state_; }
+	QString Small() const { return small_; }
+
+	QSize sizeHint() const override
+	{
+		QSize s = QPushButton::sizeHint();
+		if (!small_.isEmpty())
+			s.rwidth() += SmallFont().horizontalAdvance(small_) + kGap;
+		return s;
+	}
+	QSize minimumSizeHint() const override { return sizeHint(); }
+
+protected:
+	void paintEvent(QPaintEvent *e) override
+	{
+		if (small_.isEmpty()) {
+			QPushButton::paintEvent(e);
+			return;
+		}
+		/* the frame and background of the style sheet, then the word and the small time side by side */
+		QStyleOptionButton opt;
+		initStyleOption(&opt);
+		opt.text.clear();
+		QPainter p(this);
+		style()->drawControl(QStyle::CE_PushButton, &opt, &p, this);
+		const QFontMetrics big = fontMetrics();
+		const QFontMetrics sm = SmallFont();
+		const int wBig = big.horizontalAdvance(text()), wSmall = sm.horizontalAdvance(small_);
+		int x = (width() - wBig - kGap - wSmall) / 2;
+		p.setPen(QColor("#d8dade"));
+		p.setFont(font());
+		p.drawText(QRect(x, 0, wBig, height()), Qt::AlignVCenter | Qt::AlignLeft, text());
+		x += wBig + kGap;
+		QFont f = font();
+		f.setPixelSize(SmallPx());
+		f.setBold(false);
+		p.setFont(f);
+		p.setPen(QColor("#c99a94"));
+		p.drawText(QRect(x, 0, wSmall + 2, height()), Qt::AlignVCenter | Qt::AlignLeft, small_);
+	}
+
+private:
+	static constexpr int kGap = 6;
+	int SmallPx() const { return std::max(8, QFontInfo(font()).pixelSize() - 2); }
+	QFontMetrics SmallFont() const
+	{
+		QFont f = font();
+		f.setPixelSize(SmallPx());
+		f.setBold(false);
+		return QFontMetrics(f);
+	}
+	QString state_, small_;
+};
+
 class StreamControl : public QObject {
 public:
 	explicit StreamControl(QWidget *parent) : QObject(parent), parent_(parent)
 	{
-		live_ = new QPushButton(TR("Stream", "● Live"), parent);
+		/* «● Эфир ▾»: the word starts / stops every platform, the arrow (or a right click) opens the window of
+		 * the platforms (state, bitrate, losses, reconnects; start and stop of each) */
+		group_ = new QWidget(parent);
+		auto *row = new QHBoxLayout(group_);
+		row->setContentsMargins(0, 0, 0, 0);
+		row->setSpacing(0);
+		live_ = new StateButton(TR("Stream", "● Live"), group_);
 		live_->setObjectName("live");
 		live_->setCheckable(true);
-		live_->setToolTip(TR("Stream", "Live: start / stop all platforms marked «Go live».\nRight click — the «Stream» window (state of every platform)."));
+		liveTip_ = TR("Stream", "Live: start / stop all platforms marked «Go live».\n▾ or a right click — the platforms window (state of every platform).");
+		live_->setToolTip(liveTip_);
 		live_->setContextMenuPolicy(Qt::CustomContextMenu);
 		connect(live_, &QPushButton::clicked, this, [this](bool on) {
 			if (on)
@@ -715,9 +802,15 @@ public:
 				StopAll();
 		});
 		connect(live_, &QPushButton::customContextMenuRequested, this, [this]() { ShowWindow(); });
-		panel_ = new QPushButton(TR("Stream", "Stream"), parent);
+		panel_ = new QPushButton(QString::fromUtf8("▾"), group_);
+		panel_->setObjectName("liveArrow");
+		panel_->setStyleSheet("QPushButton#liveArrow { padding: 5px 6px; border-left: none; }");
 		panel_->setToolTip(TR("Stream", "Live platforms: state, bitrate, losses, reconnects; start and stop of each"));
+		panel_->setContextMenuPolicy(Qt::CustomContextMenu);
 		connect(panel_, &QPushButton::clicked, this, [this]() { ShowWindow(); });
+		connect(panel_, &QPushButton::customContextMenuRequested, this, [this]() { ShowWindow(); });
+		row->addWidget(live_);
+		row->addWidget(panel_);
 		timer_ = new QTimer(this);
 		connect(timer_, &QTimer::timeout, this, [this]() { Refresh(); });
 		timer_->start(250);
@@ -730,8 +823,9 @@ public:
 		streamer_.reset();
 	}
 
-	QPushButton *LiveButton() const { return live_; }
-	QPushButton *PanelButton() const { return panel_; }
+	QWidget *LiveGroup() const { return group_; } /* «● Эфир» and its «▾» side by side */
+	StateButton *LiveButton() const { return live_; }
+	QPushButton *PanelButton() const { return panel_; } /* «▾»: the platforms window */
 	bool AnyOn() const { return streamer_ && streamer_->AnyOn(); }
 	/* every platform switched on («Аналитика») */
 	std::vector<myobs::StreamStatus> StatusList() { return streamer_ ? streamer_->Status() : std::vector<myobs::StreamStatus>(); }
@@ -1000,13 +1094,22 @@ private:
 			const QSignalBlocker block(live_);
 			live_->setChecked(on);
 		}
-		const char *color = !on ? "" : trouble == 0 ? "#e0312b" : live ? "#e07b1e" : "#b8860b";
-		live_->setStyleSheet(on ? QString("QPushButton#live { background: %1; border-color: %1; color: #fff; font-weight: bold; }")
-						  .arg(color)
-					: QString());
-		live_->setText(!on ? TR("Stream", "● Live")
-				   : trouble == 0 ? TR("Stream", "● LIVE ") + Hms(longest)
-						  : TR("Stream", "● LIVE %1/%2").arg(live).arg((int)st.size()));
+		/* one word; the state by colour (CUT's red: live; FADE's amber: a platform reconnects), the time
+		 * (or «live of all») small beside it, everything in the tooltip */
+		const char *state = !on ? "" : trouble == 0 ? "on" : "trouble";
+		const QString small = !on ? QString() : trouble == 0 ? Hms(longest) : QString("%1/%2").arg(live).arg((int)st.size());
+		live_->SetState(state, small);
+		if (arrowState_ != state) { /* the arrow in the colours of its word */
+			arrowState_ = state;
+			const QString colours = !on ? QString() : trouble == 0 ? "background: #5a1714; border-color: #e0312b; color: #d8dade;"
+										: "background: #4a2c0c; border-color: #f28c1e; color: #d8dade;";
+			panel_->setStyleSheet("QPushButton#liveArrow { padding: 5px 6px; border-left: none; " + colours + " }");
+		}
+		const QString tip = !on ? liveTip_
+				 : trouble == 0 ? TR("Stream", "Live for %1 on %2 platform(s).").arg(Hms(longest)).arg(live) + "\n" + liveTip_
+						: TR("Stream", "Live on %1 of %2 platforms, the others reconnect.").arg(live).arg((int)st.size()) + "\n" + liveTip_;
+		if (live_->toolTip() != tip)
+			live_->setToolTip(tip);
 		if (!window_)
 			return;
 		if (rows_.empty() && !st.empty())
@@ -1083,7 +1186,10 @@ private:
 	QWidget *parent_ = nullptr;
 	std::unique_ptr<myobs::Streamer> streamer_ = std::make_unique<myobs::Streamer>();
 	std::unique_ptr<myobs::RtmpSink> demoSink_;
-	QPushButton *live_ = nullptr, *panel_ = nullptr;
+	QWidget *group_ = nullptr;
+	StateButton *live_ = nullptr;
+	QPushButton *panel_ = nullptr;
+	QString liveTip_, arrowState_;
 	QTimer *timer_ = nullptr;
 	QPointer<QDialog> window_;
 	QLabel *summary_ = nullptr;

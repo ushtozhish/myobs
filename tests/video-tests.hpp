@@ -918,6 +918,108 @@ void TestLayers()
 	obs_source_release(white);
 }
 
+/* ---- «Пустой» (blank.hpp): a transparent canvas of its own; layers lie and end inside it; fitted into the
+ * project's frame; its settings saved and read back ---- */
+
+void TestBlank()
+{
+	RegisterSwatch();
+	auto px = [](const std::vector<uint8_t> &img, uint32_t stride, int x, int y) {
+		const uint8_t *p = &img[(size_t)y * stride + (size_t)x * 4];
+		return std::array<int, 4>{p[0], p[1], p[2], p[3]};
+	};
+	auto red = [](std::array<int, 4> c) { return c[0] > 240 && c[1] < 15 && c[2] < 15 && c[3] > 240; };
+	auto clear = [](std::array<int, 4> c) { return c[3] == 0; };
+	auto white = [](std::array<int, 4> c) { return c[0] > 240 && c[1] > 240 && c[2] > 240 && c[3] > 240; };
+	obs_source_t *square = MakeRect(0, 0, 100, 100, 0xFF0000, true); /* red square top left of the frame, transparent around */
+	{
+		myobs::Switcher sw; /* registers «Пустой» */
+		Check(obs_source_get_display_name(myobs::kBlankSourceId) != nullptr, "blank: «Blank» input registered (myobs_blank)");
+		obs_source_t *bg = MakeRect(0, 0, kW, kH, 0x202020); /* the program: something else */
+		sw.AddInput(bg, "Studio");
+		sw.AddInput(square, "Square");
+		obs_source_t *blank = obs_source_create_private(myobs::kBlankSourceId, "Blank", nullptr);
+		const int b = sw.AddInput(blank, "Blank");
+		uint32_t stride = 0;
+		auto read = [&](obs_source_t *s, uint32_t w, uint32_t h) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(200)); /* items take a transform on the next tick */
+			return ReadSource(s, w, h, stride);
+		};
+		Check(myobs::IsBlank(blank) && obs_source_get_width(blank) == kW && obs_source_get_height(blank) == kH,
+		      "blank: a new one has the project's canvas (" + std::to_string(obs_source_get_width(blank)) + "x" +
+			      std::to_string(obs_source_get_height(blank)) + ")");
+		auto img = read(sw.InputScene(b), kW, kH);
+		int maxAlpha = 0;
+		for (size_t i = 3; i < img.size(); i += 4)
+			maxAlpha = std::max(maxAlpha, (int)img[i]);
+		Check(!img.empty() && maxAlpha == 0, "blank: empty and transparent (alpha 0 everywhere, max " + std::to_string(maxAlpha) + ")");
+
+		/* a square canvas (360 x 360 in a 640 x 360 project = 1080 x 1080 in 1920 x 1080): fitted in the middle */
+		obs_data_t *st = obs_source_get_settings(blank);
+		obs_data_set_string(st, "canvas", "custom");
+		obs_data_set_int(st, "width", 360);
+		obs_data_set_int(st, "height", 360);
+		obs_source_update(blank, st);
+		Check(obs_source_get_width(blank) == 360 && obs_source_get_height(blank) == 360, "blank: canvas of its own size (360 × 360)");
+		Check(myobs::BlankScene(blank) != nullptr, "blank: has the scene its layers go into");
+
+		/* a layer inside the canvas: the square input's frame with its top left at the canvas's top left */
+		myobs::LayerSpec l;
+		l.input = square;
+		l.transition = myobs::LayerSpec::Transition::Cut;
+		l.x = kW / 2.0f; /* the layer's picture (640 x 360) centred at 320,180 of the canvas: its 0,0 at the canvas's 0,0 */
+		l.y = kH / 2.0f;
+		Check(sw.SetLayer(b, 0, l), "blank: an input as its layer");
+		img = read(sw.InputScene(b), kW, kH);
+		/* the canvas lies at x 140..500 of the frame: the square at 140..240 */
+		Check(red(px(img, stride, 190, 50)) && clear(px(img, stride, 100, 50)) && clear(px(img, stride, 260, 50)),
+		      "blank: the layer is drawn at its place in the canvas, the canvas in the middle of the frame");
+		/* moved 300 px right: the square at 300..400 of the canvas - cut at its edge (360) */
+		l.x = kW / 2.0f + 300.0f;
+		sw.SetLayer(b, 0, l);
+		img = read(sw.InputScene(b), kW, kH);
+		Check(red(px(img, stride, 470, 50)) && red(px(img, stride, 496, 50)) && clear(px(img, stride, 506, 50)) && clear(px(img, stride, 530, 50)),
+		      "blank: a layer past the canvas's edge is cut there (red up to 500, nothing at 506..540)");
+		auto own = read(blank, 360, 360);
+		Check(red(px(own, stride, 330, 50)) && clear(px(own, stride, 290, 50)), "blank: its own picture is its canvas (the square at 300..360)");
+		sw.ClearLayer(b, 0);
+
+		/* a background colour: the canvas is seen, fitted in the middle of the frame (bands left and right) */
+		obs_data_set_string(st, "background", "color");
+		obs_data_set_int(st, "color", 0xFFFFFFFF);
+		obs_source_update(blank, st);
+		img = read(sw.InputScene(b), kW, kH);
+		Check(white(px(img, stride, 320, 180)) && white(px(img, stride, 143, 10)) && white(px(img, stride, 496, 350)) &&
+			      clear(px(img, stride, 136, 180)) && clear(px(img, stride, 504, 180)),
+		      "blank: a 1:1 canvas in a 16:9 project is fitted in the middle (x 140..500, transparent bands)");
+		obs_data_set_int(st, "color", 0x80FF0000); /* blue at 50 % */
+		obs_source_update(blank, st);
+		own = read(blank, 360, 360);
+		const auto half = px(own, stride, 180, 180);
+		Check(half[3] > 100 && half[3] < 160 && half[2] > half[0] + 50, "blank: background colour with its opacity (alpha " + std::to_string(half[3]) + ")");
+
+		/* saved and read back: the same canvas and background */
+		const std::string json = obs_data_get_json(st);
+		obs_data_release(st);
+		obs_data_t *back = obs_data_create_from_json(json.c_str());
+		obs_source_t *again = obs_source_create_private(myobs::kBlankSourceId, "Blank 2", back);
+		obs_data_release(back);
+		const auto c2 = px(read(again, 360, 360), stride, 180, 180);
+		Check(obs_source_get_width(again) == 360 && obs_source_get_height(again) == 360 && std::abs(c2[3] - half[3]) <= 2 && std::abs(c2[2] - half[2]) <= 2,
+		      "blank: saved and read back - canvas 360 × 360 and the background the same");
+		obs_source_release(again);
+		obs_data_t *proj = obs_data_create_from_json(json.c_str());
+		Check(std::string(obs_data_get_string(proj, "canvas")) == "custom" && obs_data_get_int(proj, "width") == 360 &&
+			      std::string(obs_data_get_string(proj, "background")) == "color",
+		      "blank: its settings in the saved text");
+		obs_data_release(proj);
+		sw.RemoveInput(b);
+		obs_source_release(blank);
+		obs_source_release(bg);
+	}
+	obs_source_release(square);
+}
+
 /* ---- MERGE (vMix-like): matching inputs move between Program and Preview, the rest fades ---- */
 
 void TestMergeLayers()

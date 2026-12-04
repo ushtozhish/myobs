@@ -16,6 +16,7 @@
 
 #include <obs.hpp>
 
+#include "blank.hpp"
 #include "commands.hpp"
 #include "layers.hpp"
 #include "switcher.hpp"
@@ -64,12 +65,29 @@ inline bool Put(myobs::Switcher *sw, int host, int slot, const Spec &s)
 	return slot == kBase ? sw->SetBase(host, s) : sw->SetLayer(host, slot, s);
 }
 
-inline QSizeF CanvasSize()
+/* the project's frame: the size of every layer's picture (a layer shows an input's whole frame) */
+inline QSizeF ProjectSize()
 {
 	obs_video_info ovi = {};
 	if (!obs_get_video_info(&ovi) || !ovi.base_width || !ovi.base_height)
 		return QSizeF(1920, 1080);
 	return QSizeF(ovi.base_width, ovi.base_height);
+}
+/* where the layers of the host lie: the project's frame, or the canvas of a «Пустой» host (blank.hpp) */
+inline QSizeF &HostCanvas()
+{
+	static QSizeF s;
+	return s;
+}
+inline QSizeF CanvasSize()
+{
+	return HostCanvas().isValid() && !HostCanvas().isEmpty() ? HostCanvas() : ProjectSize();
+}
+inline void UseHost(obs_source_t *host)
+{
+	uint32_t w = 0, h = 0;
+	myobs::BlankCanvas(host, w, h);
+	HostCanvas() = w && h ? QSizeF(w, h) : QSizeF();
 }
 
 /* the layer's frame in canvas pixels: centre, half size, rotation */
@@ -80,10 +98,10 @@ struct Box {
 
 	static Box Of(const Spec &s)
 	{
-		const QSizeF cv = CanvasSize();
+		const QSizeF cv = CanvasSize(), pic = ProjectSize();
 		Box b;
-		b.cw = std::max(1.0, cv.width() - s.cropL - s.cropR);
-		b.ch = std::max(1.0, cv.height() - s.cropT - s.cropB);
+		b.cw = std::max(1.0, pic.width() - s.cropL - s.cropR);
+		b.ch = std::max(1.0, pic.height() - s.cropT - s.cropB);
 		b.c = QPointF(s.x < 0 ? cv.width() / 2 : s.x, s.y < 0 ? cv.height() / 2 : s.y);
 		b.hw = b.cw * s.scaleX / 2.0;
 		b.hh = b.ch * s.scaleY / 2.0;
@@ -133,7 +151,9 @@ public:
 	void SetHost(int host)
 	{
 		host_ = host;
-		grab_->SetSource(sw_->InputScene(host));
+		UseHost(sw_->InputSource(host));
+		/* a «Пустой» host: its own canvas (the layers end at its edge), else the input's frame */
+		grab_->SetSource(myobs::IsBlank(sw_->InputSource(host)) ? sw_->InputSource(host) : sw_->InputScene(host));
 		const QSizeF cv = CanvasSize();
 		const double k = std::min(960.0 / cv.width(), 540.0 / cv.height());
 		grab_->SetSize((uint32_t)std::max(16.0, cv.width() * k), (uint32_t)std::max(16.0, cv.height() * k));
@@ -900,6 +920,8 @@ private:
 			r.pick->setChecked(s == canvas_->Selected());
 		}
 		basePick_->setChecked(canvas_->Selected() == kBase);
+		/* a «Пустой» input: its canvas is the base (placed in the frame by «Картинка в кадре») */
+		basePick_->setEnabled(!myobs::IsBlank(sw_->InputSource(host())));
 		baseName_->setText(TR("Layers", "%1 (the input itself)").arg(QString::fromStdString(sw_->InputName(host()))));
 		filling_ = false;
 		FillFields();

@@ -6,9 +6,26 @@
 
 **A live production program for Windows: vMix-style switching, broadcast-hardware reliability.**
 
-> Version **0.11.1 (beta)**. Everything described below works end to end and is checked by automatic
+> Version **0.11.2 (beta)**. Everything described below works end to end and is checked by automatic
 > tests on every build. The program is being tested on real broadcast hardware now.
 > Download: [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
+
+### What's new in 0.11.2
+
+- **A new main window layout**: the load line moved to the very bottom (one thin line, the font gets smaller
+  in a narrow window, the graphics card as «NVIDIA GPU»), the monitors went up. **● Record** and **● Live ▾**
+  sit over the right corner of PROGRAM: grey while off, the red of CUT with the time while running; the arrow
+  ▾ (or a right click) opens the platforms window (the «Stream» button is gone).
+- **One switching row**: transitions on the left, the **overlay cubes 1–4** on the right — coloured like vMix
+  (blue, green, yellow, violet), the one on air bright with a white frame; the numbers 1–4 on the tiles have the
+  same colours. What a channel holds is in the cube's tooltip.
+- **The strip of buttons at the bottom**: **+ Sources ▴** (one compact menu of every input type) on the left;
+  Analytics, Multiview, **Screens ▴** (S1…S4 with what they show: click — Preview to it, right click — its
+  settings; «Set up screens…»), Layers, Colour, Mixer on the right. «Sound on tiles» is a speaker icon right of
+  the input tabs. Hot keys, MIDI, OSC and commands work as before.
+- **New input «Blank»** (like vMix Blank): a transparent canvas of its own — the project's size or 1920×1080,
+  1080×1920, 1080×1080, 3840×2160, any — with a transparent or coloured background (with opacity). Its layers
+  lie inside its canvas and end at its edge; on air the canvas is fitted into the project's frame.
 
 ### What's new in 0.11.1
 
@@ -111,12 +128,13 @@ everything from the open project.
 
 ## Inputs
 
-Buttons above the tiles: **+ Clip, + Image, + Colour, + Camera, + DeckLink, + NDI, + Call, + Browser, + Microphone**.
+**+ Sources ▴** at the bottom left opens the menu of input types: **Blank, Clip, Image, Colour, Camera, DeckLink, NDI, SRT, URL, Call, Browser, Title, Timer, Audio file, Microphone**.
 
 | Input | What it is |
 |---|---|
 | Clip | A video file (MP4, MOV, MKV, MXF and others). Properties: «Loop» and the off-air behaviour: pause and continue from the same frame, from the start when going on air, or keep playing |
 | Image | PNG, JPG and others, transparency kept (titles, logos) |
+| Blank | A transparent input with a canvas of its own: «As the project» (default), 1920×1080, 1080×1920, 1080×1080, 3840×2160 or any size; background transparent or a colour with opacity. Its layers («Layers») lie inside its canvas and are cut at its edge; on air the canvas is fitted into the frame («Picture in the frame»). It works like any input: overlays, MERGE, screens, NDI, triggers, colour, saved in the project |
 | Colour | A solid colour at the project size |
 | Camera | A camera or capture card (DirectShow) |
 | DeckLink | Blackmagic cards. The Blackmagic Desktop Video driver is needed |
@@ -136,7 +154,7 @@ Buttons above the tiles: **+ Clip, + Image, + Colour, + Camera, + DeckLink, + ND
 - under the picture: **1–4** — show the input in an overlay channel, **● REC** — record this input
   separately, **⚡** — the input's triggers (lit when it has some);
 - inputs with sound: level, fader, bus buttons **M A B …**, **Automix** and **Audio** (lit green while the input's sound goes).
-  «🔊 Sound on tiles» hides or shows the sound on all tiles.
+  The speaker icon right of the input tabs («Sound on tiles») hides or shows the sound on all tiles.
 - Transparent parts of a picture (title, logo) are shown on the thumbnail over a checkerboard.
 - An input on air, in a transition or in an overlay cannot be deleted: take it off air first.
 - **Drag a tile** (hold the button and move a few pixels) to change the order: a blue line shows where it
@@ -313,10 +331,10 @@ On-Behalf token. Step by step (Russian): [docs/ZOOM_SETUP.md](docs/ZOOM_SETUP.md
 
 ## Overlays
 
-4 channels over the program, as in vMix. The **«Overlays»** row next to CUT / FADE: «1 · Title» — a
-click shows or takes off the channel's content. Right click — which input is in the channel, the
+4 channels over the program, as in vMix: the coloured cubes **1–4** at the right end of the switching row
+(blue, green, yellow, violet; what is in the channel — in the tooltip). A click shows or takes off the channel's content. Right click — which input is in the channel, the
 transition CUT / FADE / SLIDE and its duration. An input goes into a channel with the buttons **1–4**
-under the tile picture (again — take it off). A channel on air is lit red.
+under the tile picture (again — take it off), coloured like their cubes. A channel on air is bright with a white frame.
 
 ## Titles and timers
 
@@ -409,13 +427,14 @@ that shows the input — Program, tiles, layers, recordings.
   X-Touch Mini and Korg nanoKONTROL2: row 1 — Preview, row 2 — Program, fader — T-bar (soft takeover).
 - **«Analytics»**: load, render, recording, every stream platform, frames of every input. The «Copy»
   button takes the whole table as text.
-- The load line at the top: CPU, GPU, encoder, frame render and drops. Red means overload.
+- The load line at the very bottom: CPU, GPU, encoder, frame render and drops — always one line (a smaller font
+  in a narrow window; the card's full name in its tooltip). Red means overload.
 
 ### Own switching per screen (screen buses)
 
 Each screen has a program channel of its own — for the case «the OB-van camera is on air, the LED wall gets
-its own clips». The **«Screens» strip** in the main window has a button per screen (S1–S4, more with more
-monitors) showing what is on it, blue when it shows something:
+its own clips». **«Screens ▴»** in the strip at the bottom lists every screen (S1–S4, more with more
+monitors) with what is on it, checked when it shows something (right click on a screen — its menu):
 
 - choose a clip in **Preview** → **click S2** (or **Alt+2**) → the clip goes to screen 2 and **starts playing at
   once**, with the screen's own transition (CUT / FADE / MERGE-like soft fade, frame-exact on the GPU). The
@@ -459,8 +478,8 @@ monitors) showing what is on it, blue when it shows something:
 
 ## Streaming
 
-**«Stream»** opens the platforms window: add a platform, server address and key, «Start all» /
-«Stop all» and Start / Stop for each. **● Live** in the main window starts all platforms.
+The arrow **▾** of **● Live** (or a right click on it) opens the platforms window: add a platform, server address and key, «Start all» /
+«Stop all» and Start / Stop for each. **● Live** over PROGRAM starts all platforms.
 The picture is encoded once and goes to all platforms. Each platform reconnects by itself; the window
 shows the state, bitrate, lost frames and congestion.
 

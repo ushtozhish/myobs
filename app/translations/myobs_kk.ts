@@ -10059,4 +10059,163 @@ The program does not change.</source>
         <translation>%1: порт %2. Мысал: %3 %4 — %5. %6</translation>
     </message>
 </context>
+<context>
+    <name>Inputs</name>
+    <message>
+        <source>+ Sources ▴</source>
+        <translation>+ Көздер ▴</translation>
+    </message>
+    <message>
+        <source>Add an input: blank, clip, image, colour, camera, DeckLink, NDI, SRT, URL, call, browser, title, timer, audio file, microphone</source>
+        <translation>Кіріс қосу: бос, клип, сурет, түс, камера, DeckLink, NDI, SRT, URL, қоңырау, браузер, титр, таймер, аудиофайл, микрофон</translation>
+    </message>
+    <message>
+        <source>Blank</source>
+        <translation>Бос</translation>
+    </message>
+    <message>
+        <source>A transparent input with a canvas of its own (the project's size or any other): put layers into it; on air it is fitted into the frame</source>
+        <translation>Өз кенебі бар мөлдір кіріс (жоба өлшемі немесе кез келген басқа): оған қабаттар жиналады; эфирде кадрға сыйғызылады</translation>
+    </message>
+    <message>
+        <source>Sound on tiles: show or hide the level and fader on the input tiles</source>
+        <translation>Тақтайшада дыбыс: кіріс тақтайшаларындағы деңгей мен фейдерді көрсету немесе жасыру</translation>
+    </message>
+    <message>
+        <source>Sound on tiles</source>
+        <translation>Тақтайшада дыбыс</translation>
+    </message>
+    <message>
+        <source>Recording: %1</source>
+        <translation>Жазу: %1</translation>
+    </message>
+    <message>
+        <source>Overlay %1: show this input over the program; again — take it off.
+Transition and duration — right click on the cube %1 of the same colour right of the transitions.</source>
+        <translation>Оверлей %1: бұл кірісті бағдарлама үстінен көрсету; қайта басу — алып тастау.
+Өтпе мен ұзақтығы — өтпелердің оң жағындағы сол түсті %1 текшесіне оң жақ шерту.</translation>
+    </message>
+</context>
+<context>
+    <name>Stream</name>
+    <message>
+        <source>Live: start / stop all platforms marked «Go live».
+▾ or a right click — the platforms window (state of every platform).</source>
+        <translation>Эфир: «Эфирге» белгісі бар барлық платформаны іске қосу / тоқтату.
+▾ немесе оң жақ шерту — платформалар терезесі (әрқайсысының күйі).</translation>
+    </message>
+    <message>
+        <source>Live for %1 on %2 platform(s).</source>
+        <translation>Эфирде %1, платформалар: %2.</translation>
+    </message>
+    <message>
+        <source>Live on %1 of %2 platforms, the others reconnect.</source>
+        <translation>%2 платформаның %1-і эфирде, қалғандары қайта қосылуда.</translation>
+    </message>
+</context>
+<context>
+    <name>Screens</name>
+    <message>
+        <source>Screens ▴</source>
+        <translation>Экрандар ▴</translation>
+    </message>
+    <message>
+        <source>Screens S1…S4: full-screen outputs to monitors and LED. Click on a screen in the menu — Preview to it; right click — its settings.</source>
+        <translation>S1…S4 экрандары: мониторлар мен LED-ке толық экранды шығыстар. Мәзірдегі экранды шерту — оған Preview; оң жақ шерту — оның баптаулары.</translation>
+    </message>
+    <message>
+        <source>Set up screens…</source>
+        <translation>Экрандарды баптау…</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>CPU %1 (MyOBS %2)</source>
+        <translation>ОП %1 (MyOBS %2)</translation>
+    </message>
+    <message>
+        <source>GPU %1, encoder %2</source>
+        <translation>ГП %1, кодер %2</translation>
+    </message>
+    <message>
+        <source>%1x%2 %3 fps</source>
+        <translation>%1x%2 %3 кадр/с</translation>
+    </message>
+    <message>
+        <source>render %1 / %2 ms</source>
+        <translation>рендер %1 / %2 мс</translation>
+    </message>
+    <message>
+        <source>render drops %1 of %2</source>
+        <translation>рендер өткізуі %2 ішінен %1</translation>
+    </message>
+    <message>
+        <source>encoder drops %1</source>
+        <translation>кодер өткізуі %1</translation>
+    </message>
+    <message>
+        <source>CPU %1 (%2)</source>
+        <translation>ОП %1 (%2)</translation>
+    </message>
+    <message>
+        <source>GPU %1, enc %2</source>
+        <translation>ГП %1, код %2</translation>
+    </message>
+    <message>
+        <source>rnd %1/%2 ms</source>
+        <translation>рнд %1/%2 мс</translation>
+    </message>
+    <message>
+        <source>rnd drops %1/%2</source>
+        <translation>рнд өтк. %1/%2</translation>
+    </message>
+    <message>
+        <source>enc drops %1</source>
+        <translation>код өтк. %1</translation>
+    </message>
+</context>
+<context>
+    <name>Plugins</name>
+    <message>
+        <source>Canvas size</source>
+        <translation>Кенеп өлшемі</translation>
+    </message>
+    <message>
+        <source>As the project</source>
+        <translation>Жобадағыдай</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Өзіндік</translation>
+    </message>
+    <message>
+        <source>The size of the input's own canvas: its layers lie and end inside it; on air the canvas is fitted into the project's frame</source>
+        <translation>Кірістің өз кенебінің өлшемі: оның қабаттары соның ішінде орналасады және шетінде кесіледі; эфирде кенеп жоба кадрына сыйғызылады</translation>
+    </message>
+    <message>
+        <source>Width, px</source>
+        <translation>Ені, пикс</translation>
+    </message>
+    <message>
+        <source>Height, px</source>
+        <translation>Биіктігі, пикс</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>Фон</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation>Мөлдір</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Түс</translation>
+    </message>
+    <message>
+        <source>Background colour and opacity</source>
+        <translation>Фон түсі және мөлдірсіздігі</translation>
+    </message>
+</context>
 </TS>

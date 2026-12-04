@@ -52,6 +52,8 @@
 
 #include <QInputDialog>
 #include <QMenu>
+#include <QMouseEvent>
+#include <QToolTip>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QHBoxLayout>
@@ -754,11 +756,6 @@ namespace screensui {
 
 /* style of the strip «Экраны» and the tile badge (added to the window's style); blue = screen tally */
 inline const char *kStyle = R"(
-QLabel#scrTitle { color: #8a8f97; font-size: 11px; }
-QPushButton#scrBus { background: #1b1d21; color: #c9ccd1; border: 1px solid #3a3f47; padding: 4px 8px; font-size: 11px; }
-QPushButton#scrBus[shown="true"] { background: #1f4f9e; border-color: #2f7bea; color: #fff; font-weight: bold; }
-QPushButton#scrBus[going="true"] { background: #173a72; border-color: #5b9bff; color: #fff; }
-QLabel#scrNote { color: #ffb347; font-size: 11px; }
 QLabel#tileScreens { background: #1f4f9e; color: #fff; border: 1px solid #2f7bea; font-size: 10px; font-weight: bold; padding: 0 3px; }
 )";
 
@@ -787,50 +784,76 @@ inline QString SoundText(int bus)
 	return bus < 0 ? TR("Screens", "silent") : bus == 0 ? TR("Screens", "into Master") : TR("Screens", "into bus %1").arg(audioui::BusLetter(bus));
 }
 
-/* «Экраны» in the main window: a button per screen S1..S4 (more with more monitors) with what it shows
- * and the blue tally. Click = Preview to that screen with its default transition; right click = input,
- * transition, play policy, sound, black, its monitor, the multiview. */
+/* «Экраны ▴» in the strip at the bottom of the main window: its menu lists S1..S4 (more with more monitors) with
+ * what each shows (a check mark = something is on it); a click sends Preview to that screen with its default
+ * transition, a right click on an item = that screen's own menu (input, transition, play policy, sound, black,
+ * its monitor, the multiview); «Настроить экраны…» = the screens window. */
 class Strip : public QWidget {
 public:
 	Strip(ScreenOutputs *out, myobs::Switcher *sw, QWidget *parent) : QWidget(parent), out_(out), sw_(sw)
 	{
 		auto *row = new QHBoxLayout(this);
 		row->setContentsMargins(0, 0, 0, 0);
-		row->setSpacing(4);
-		auto *title = new QLabel(TR("Screens", "Screens"), this);
-		title->setObjectName("scrTitle");
-		row->addWidget(title);
+		row->setSpacing(0);
+		button_ = new QPushButton(TR("Screens", "Screens ▴"), this);
+		button_->setObjectName("screensMenu");
+		button_->setToolTip(TR("Screens", "Screens S1…S4: full-screen outputs to monitors and LED. Click on a screen in the menu — Preview to it; right click — its settings."));
+		connect(button_, &QPushButton::clicked, this, [this]() { OpenMenu(); });
+		row->addWidget(button_);
 		const int monitors = std::max((int)QGuiApplication::screens().size(), out_->Routing().MaxNumber());
-		const int n = std::clamp(monitors, 4, myobs::ScreenBuses::kMax);
-		for (int i = 0; i < n; i++) {
-			auto *b = new QPushButton(this);
-			b->setObjectName("scrBus");
-			b->setContextMenuPolicy(Qt::CustomContextMenu);
-			connect(b, &QPushButton::clicked, this, [this, i]() { Click(i); });
-			connect(b, &QPushButton::customContextMenuRequested, this, [this, i]() { Menu(i); });
-			row->addWidget(b);
-			buttons_.push_back(b);
-		}
-		note_ = new QLabel(this);
-		note_->setObjectName("scrNote");
-		note_->setWordWrap(false); /* one line: the strip never grows (the whole text in the tooltip) */
-		note_->setFixedWidth(380);
-		note_->hide();
-		row->addWidget(note_);
+		count_ = std::clamp(monitors, 4, myobs::ScreenBuses::kMax);
 		Refresh();
 	}
 
-	/* a warning beside the buttons for a few seconds (restart on the program, the MyOBS monitor): one line,
-	 * elided to the room there is, the whole text in the tooltip */
+	QPushButton *Button() const { return button_; }
+	int Count() const { return count_; }
+
+	/* a warning for a few seconds (restart on the program, the MyOBS monitor): a tooltip over «Экраны ▴» and
+	 * in its tooltip until it ends */
 	void Note(const QString &text)
 	{
 		noteText_ = text;
-		note_->setToolTip(text);
-		note_->setVisible(!text.isEmpty());
-		ElideNote();
 		noteUntil_ = QDateTime::currentMSecsSinceEpoch() + 7000;
+		if (!text.isEmpty() && button_->isVisible())
+			QToolTip::showText(button_->mapToGlobal(QPoint(0, -button_->height())), text, button_, QRect(), 7000);
 	}
-	QString NoteText() const { return note_->isVisible() ? noteText_ : QString(); }
+	QString NoteText() const { return QDateTime::currentMSecsSinceEpoch() <= noteUntil_ ? noteText_ : QString(); }
+
+	/* the menu of the button: S1..Sn with what they show, then «Настроить экраны…» */
+	QMenu *BuildMenu(QWidget *parent)
+	{
+		auto *menu = new QMenu(parent);
+		menu->setObjectName("screensMenuList");
+		menu->setToolTipsVisible(true);
+		myobs::ScreenBuses *bus = out_->Buses();
+		for (int i = 0; i < count_; i++) {
+			const int input = bus ? bus->Input(i) : -1;
+			const QString full = input >= 0 ? QString::fromStdString(sw_->InputName(input)) : TR("Screens", "black");
+			QAction *a = menu->addAction(QString("%1 · %2").arg(BusTitle(i), full));
+			a->setCheckable(true);
+			a->setChecked(input >= 0); /* something is on this screen */
+			a->setData(i);
+			a->setToolTip(Tip(i, full));
+			connect(a, &QAction::triggered, this, [this, i]() { Click(i); });
+		}
+		menu->addSeparator();
+		QAction *setup = menu->addAction(TR("Screens", "Set up screens…"));
+		setup->setData(-1);
+		connect(setup, &QAction::triggered, this, [this]() { out_->Dialog(window()); });
+		/* a right click on S n: that screen's own menu */
+		menu->installEventFilter(this);
+		return menu;
+	}
+	void OpenMenu()
+	{
+		QMenu *menu = BuildMenu(this);
+		menu->setAttribute(Qt::WA_DeleteOnClose);
+		const QSize sz = menu->sizeHint();
+		const QPoint top = button_->mapToGlobal(QPoint(0, 0));
+		QScreen *screen = button_->screen();
+		const bool above = !screen || top.y() - sz.height() >= screen->availableGeometry().top();
+		menu->popup(above ? top - QPoint(0, sz.height()) : button_->mapToGlobal(QPoint(0, button_->height())));
+	}
 
 	/* a click on S n: on the monitor of the MyOBS window not decided yet - asked once, then sent */
 	void Click(int i) { SendAsking(i, {i + 1}); }
@@ -868,7 +891,7 @@ public:
 	}
 	QMessageBox *AskBox() const { return askBox_; } /* demo screenshot of the question */
 
-	/* window timer: names, lights, the multiview tiles, what the project keeps */
+	/* window timer: the multiview tiles, the note's end */
 	void Refresh()
 	{
 		myobs::ScreenBuses *bus = out_->Buses();
@@ -877,26 +900,9 @@ public:
 		std::vector<obs_source_t *> mvSources;
 		QStringList mvNames;
 		const bool mv = ShowInMultiview();
-		for (int i = 0; i < (int)buttons_.size(); i++) {
-			QPushButton *b = buttons_[i];
+		for (int i = 0; i < count_; i++) {
 			const int input = bus->Input(i);
 			const QString full = input >= 0 ? QString::fromStdString(sw_->InputName(input)) : TR("Screens", "black");
-			const QString shown = QString("%1 · %2").arg(BusTitle(i)).arg(b->fontMetrics().elidedText(full, Qt::ElideMiddle, 130));
-			if (b->text() != shown)
-				b->setText(shown);
-			const QString where = Where(i);
-			const QString tip = TR("Screens", "Screen S%1: %2\n%3\nClick — Preview to this screen: %4 %5 ms, %6; sound: %7.\nRight click — an input, transition, start of the clip, sound, black.\nThe program does not change.")
-						    .arg(i + 1)
-						    .arg(full)
-						    .arg(where)
-						    .arg(TransitionText(ScreenOutputs::DefaultTransition(i)))
-						    .arg(ScreenOutputs::DefaultMs(i))
-						    .arg(PlayText(ScreenOutputs::DefaultPlay(i)))
-						    .arg(SoundText(bus->SoundBus(i)));
-			if (b->toolTip() != tip)
-				b->setToolTip(tip);
-			SetFlag(b, "shown", input >= 0 && !bus->Transitioning(i));
-			SetFlag(b, "going", bus->Transitioning(i));
 			if (mv && (input >= 0 || out_->MonitorShowsBus(i))) {
 				mvSources.push_back(bus->Source(i));
 				mvNames << QString("S%1  ·  %2").arg(i + 1).arg(full);
@@ -904,11 +910,24 @@ public:
 		}
 		if (mvui::Host *h = mvui::Host::Instance())
 			h->SetScreenTiles(mvSources, mvNames);
-		if (note_->isVisible() && QDateTime::currentMSecsSinceEpoch() > noteUntil_)
-			note_->hide();
-		ElideNote();
-		if (layout()) /* a new name / the bold «shown» font: the buttons take their new width now, never cut for a moment */
-			layout()->activate();
+		const QString note = NoteText();
+		const QString tip = note.isEmpty() ? TR("Screens", "Screens S1…S4: full-screen outputs to monitors and LED. Click on a screen in the menu — Preview to it; right click — its settings.")
+						   : note;
+		if (button_->toolTip() != tip)
+			button_->setToolTip(tip);
+	}
+
+	QString Tip(int i, const QString &full) const
+	{
+		myobs::ScreenBuses *bus = out_->Buses();
+		return TR("Screens", "Screen S%1: %2\n%3\nClick — Preview to this screen: %4 %5 ms, %6; sound: %7.\nRight click — an input, transition, start of the clip, sound, black.\nThe program does not change.")
+			.arg(i + 1)
+			.arg(full)
+			.arg(Where(i))
+			.arg(TransitionText(ScreenOutputs::DefaultTransition(i)))
+			.arg(ScreenOutputs::DefaultMs(i))
+			.arg(PlayText(ScreenOutputs::DefaultPlay(i)))
+			.arg(SoundText(bus ? bus->SoundBus(i) : -1));
 	}
 
 	/* «S1», or «S1 → monitor 2» / «S1 → no monitor» when the operator chose its monitor */
@@ -1091,27 +1110,31 @@ public:
 		Refresh();
 	}
 
-	QPushButton *Button(int i) const { return i >= 0 && i < (int)buttons_.size() ? buttons_[i] : nullptr; }
+protected:
+	/* the menu of the button: a right click on S n opens that screen's own menu */
+	bool eventFilter(QObject *obj, QEvent *e) override
+	{
+		auto *menu = qobject_cast<QMenu *>(obj);
+		if (menu && (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::MouseButtonRelease) &&
+		    static_cast<QMouseEvent *>(e)->button() == Qt::RightButton) {
+			QAction *a = menu->actionAt(static_cast<QMouseEvent *>(e)->position().toPoint());
+			if (a && a->data().isValid() && a->data().toInt() >= 0) {
+				if (e->type() == QEvent::MouseButtonRelease) {
+					const int i = a->data().toInt();
+					menu->close();
+					QTimer::singleShot(0, this, [this, i]() { Menu(i); });
+				}
+				return true;
+			}
+		}
+		return QWidget::eventFilter(obj, e);
+	}
 
 private:
 	ScreenOutputs *out_;
 	myobs::Switcher *sw_;
-	void ElideNote()
-	{
-		if (!note_->isVisible())
-			return;
-		const QString e = note_->fontMetrics().elidedText(noteText_, Qt::ElideRight, note_->width() - 4);
-		if (note_->text() != e)
-			note_->setText(e);
-	}
-	void resizeEvent(QResizeEvent *e) override
-	{
-		QWidget::resizeEvent(e);
-		ElideNote();
-	}
-
-	std::vector<QPushButton *> buttons_;
-	QLabel *note_ = nullptr;
+	QPushButton *button_ = nullptr;
+	int count_ = 4;
 	QString noteText_;
 	qint64 noteUntil_ = 0;
 	QMessageBox *askBox_ = nullptr;

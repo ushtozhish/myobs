@@ -1,4 +1,5 @@
 #include "switcher.hpp"
+#include "blank.hpp"
 #include "clipcontrol.hpp"
 #include "colorgrade.hpp"
 #include "titles.hpp"
@@ -13,6 +14,7 @@ namespace myobs {
 Switcher::Switcher()
 {
 	RegisterLayerSource();
+	RegisterBlankSource(); /* «Пустой»: a canvas of its own for layers (blank.hpp) */
 	RegisterGradeFilter();
 	mix_ = std::make_unique<ProgramMix>();
 	bus_ = std::make_unique<AudioBus>();
@@ -1232,8 +1234,8 @@ std::vector<MergeElement> Switcher::MergeElementsLocked(int index) const
 			e.cropB = (float)std::max(0, p.cropB);
 		}
 		out.push_back(e);
-		if (i >= (int)layers_.size())
-			return;
+		if (i >= (int)layers_.size() || IsBlank(sources_[i]))
+			return; /* a blank draws its layers inside its own picture (its canvas): one element */
 		for (const LayerSlot &s : layers_[i]) { /* slot order = z-order (ReorderLayersLocked) */
 			if (!s.spec.input || !s.src)
 				continue;

@@ -56,6 +56,7 @@ extern "C" {
 #include "screenfeeds.hpp"
 #include "multiview.hpp"
 #include "switcher.hpp"
+#include "blank.hpp"
 #include "calls.hpp"
 #include "callformat.hpp"
 #include "stinger.hpp"
@@ -4647,6 +4648,7 @@ int main()
 		{"ColorLutLive", TestColorLutLive},
 		{"ColorFuzz", TestColorFuzz},
 		{"Layers", TestLayers},
+		{"Blank", TestBlank},
 		{"MergeLayers", TestMergeLayers},
 		{"BaseTransform", TestBaseTransform},
 		{"Titles", TestTitles},

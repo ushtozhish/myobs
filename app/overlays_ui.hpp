@@ -1,7 +1,8 @@
 /* Overlay bar of the main window (like vMix): 4 overlay channels over the program.
  *
- * Each channel is a button «1 · Титр»: click = show / hide its content (its own transition),
- * lit red while on air. Right button: which input is in it, transition CUT / FADE / SLIDE and its
+ * Each channel is a coloured cube «1»..«4» without a caption (blue, green, yellow, violet - the same
+ * colour as the channel's number under a tile picture): click = show / hide its content (its own
+ * transition), filled with its colour and a white frame while on air; what it holds is in the tooltip. Right button: which input is in it, transition CUT / FADE / SLIDE and its
  * length. An input goes into a channel by the buttons 1–4 under its tile picture (inputs.hpp).
  * Everything runs through the command «overlay» (core/commands.hpp), like hot keys, OSC and triggers.
  * Channel settings and contents are kept in the project («overlays/...»); nothing comes on air by
@@ -25,6 +26,7 @@
 #include <QStyle>
 #include <QWidget>
 
+#include <algorithm>
 #include <functional>
 
 namespace overlaysui {
@@ -32,13 +34,8 @@ namespace overlaysui {
 /* style sheet of the overlay bar and the tile row (added to the window's style) */
 inline const char *kStyle = R"(
 QLabel#ovTitle { color: #8a8f97; font-size: 11px; }
-QPushButton#ovChannel { background: #1b1d21; color: #c9ccd1; border: 1px solid #3a3f47; padding: 4px 8px; font-size: 11px; }
-QPushButton#ovChannel[onair="true"] { background: #e0312b; border-color: #ff5a4f; color: #fff; font-weight: bold; }
-QPushButton#ovChannel[going="true"] { background: #5a1714; border-color: #e0312b; color: #fff; }
 QPushButton#tileOv, QPushButton#tileRec, QPushButton#tileTrig { padding: 0 3px; font-size: 10px; font-weight: bold;
   color: #8a8f97; background: #1b1d21; border: 1px solid #3a3f47; }
-QPushButton#tileOv[onair="true"] { background: #e0312b; border-color: #ff5a4f; color: #fff; }
-QPushButton#tileOv[content="true"] { border-color: #e0312b; color: #e4e6ea; }
 QPushButton#tileRec[rec="true"] { background: #e0312b; border-color: #ff5a4f; color: #fff; }
 QPushButton#tileTrig[has="true"] { background: #4a3a0c; border-color: #f2c21e; color: #ffd84a; }
 QPushButton#tileClipMode { padding: 0; background: #1b1d21; border: 1px solid #3a3f47; }
@@ -48,6 +45,44 @@ QFrame#tile[dragging="true"] { border: 2px dashed #2f7bea; }
 QFrame#dropMarker { background: #2f7bea; border: none; }
 QLabel#dragGhost { background: #1d4f91; color: #ffffff; border: 1px solid #2f7bea; padding: 4px 8px; font-weight: bold; }
 )";
+
+/* the channels' colours (like vMix): far apart in hue, each readable on the dark window */
+struct ChannelColor {
+	const char *fill; /* the cube on air, the tile's number on air */
+	const char *dim;  /* the cube off air */
+	const char *text; /* text on the filled cube */
+};
+inline const ChannelColor &Color(int ch)
+{
+	static const ChannelColor colors[4] = {
+		{"#2f7bea", "#14284a", "#ffffff"}, /* 1 blue */
+		{"#2fbf4f", "#123a1d", "#0b0c0e"}, /* 2 green */
+		{"#f2c21e", "#3d3210", "#0b0c0e"}, /* 3 yellow */
+		{"#a35cf2", "#2e1a48", "#ffffff"}, /* 4 violet */
+	};
+	return colors[std::clamp(ch, 0, 3)];
+}
+
+/* the cubes and the tiles' numbers in their channel's colour (property «ch» = 1..4) */
+inline QString ChannelStyle()
+{
+	QString s;
+	for (int ch = 0; ch < 4; ch++) {
+		const ChannelColor &c = Color(ch);
+		const QString sel = QString("[ch=\"%1\"]").arg(ch + 1);
+		/* the cube: its colour always in sight; on air filled, a white frame - seen across the room */
+		s += QString("QPushButton#ovChannel%1 { background: %2; color: %3; border: 2px solid %3; padding: 0; font-size: 13px; font-weight: bold; }\n")
+			     .arg(sel, c.dim, c.fill);
+		s += QString("QPushButton#ovChannel%1:hover { border-color: #ffffff; }\n").arg(sel);
+		s += QString("QPushButton#ovChannel%1[going=\"true\"] { background: %2; color: %3; border: 2px solid %2; }\n").arg(sel, c.fill, c.text);
+		s += QString("QPushButton#ovChannel%1[onair=\"true\"] { background: %2; color: %3; border: 3px solid #ffffff; }\n").arg(sel, c.fill, c.text);
+		/* the number under a tile picture: the channel's colour; holds this input - framed; on air - filled */
+		s += QString("QPushButton#tileOv%1 { color: %2; }\n").arg(sel, c.fill);
+		s += QString("QPushButton#tileOv%1[content=\"true\"] { border: 1px solid %2; background: %3; }\n").arg(sel, c.fill, c.dim);
+		s += QString("QPushButton#tileOv%1[onair=\"true\"] { background: %2; border: 1px solid #ffffff; color: %3; }\n").arg(sel, c.fill, c.text);
+	}
+	return s;
+}
 
 inline const char *TransitionName(myobs::OverlayTransition t)
 {
@@ -93,12 +128,15 @@ public:
 		auto *row = new QHBoxLayout(this);
 		row->setContentsMargins(0, 0, 0, 0);
 		row->setSpacing(4);
-		auto *title = new QLabel(TR("Overlays", "Overlays"), this);
-		title->setObjectName("ovTitle");
-		row->addWidget(title);
 		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
-			auto *b = new QPushButton(this);
+			auto *b = new QPushButton(QString::number(ch + 1), this);
 			b->setObjectName("ovChannel");
+			b->setProperty("ch", ch + 1);
+			b->setAccessibleName(TR("Overlays", "Overlay %1").arg(ch + 1));
+			/* a square cube as high as the switching buttons, the number in the middle */
+			b->ensurePolished();
+			const int side = std::max(30, b->fontMetrics().height() + 14);
+			b->setFixedSize(side, side);
 			b->setContextMenuPolicy(Qt::CustomContextMenu);
 			/* a channel with content: show / take off; an empty one: choose what it shows first */
 			connect(b, &QPushButton::clicked, this, [this, ch]() {
@@ -121,10 +159,7 @@ public:
 			QPushButton *b = buttons_[ch];
 			const int input = sw_->OverlayInput(ch);
 			const QString full = input >= 0 ? QString::fromStdString(sw_->InputName(input)) : TR("Overlays", "empty");
-			/* long names: shortened in the middle, whole in the tooltip; the button grows with the text */
-			const QString shown = QString("%1 · %2").arg(ch + 1).arg(b->fontMetrics().elidedText(full, Qt::ElideMiddle, 150));
-			if (b->text() != shown)
-				b->setText(shown);
+			/* the cube shows its number only: what it holds is in the tooltip */
 			const QString tip = TR("Overlays", "Overlay %1: %2\nTransition: %3 %4 ms\nClick — show / take off. Right click — what to show, transition.\nAn input goes into a channel with the buttons 1–4 under the tile picture.")
 						    .arg(ch + 1)
 						    .arg(full)
@@ -238,6 +273,10 @@ private:
 	}
 
 	myobs::Switcher *sw_;
+public:
+	QPushButton *Button(int ch) const { return ch >= 0 && ch < myobs::kOverlayChannels ? buttons_[ch] : nullptr; }
+
+private:
 	QPushButton *buttons_[myobs::kOverlayChannels] = {};
 };
 

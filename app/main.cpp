@@ -14,6 +14,7 @@
 #include "plugins.hpp"
 #include "switcher.hpp"
 #include "inputs.hpp"
+#include "blank.hpp"
 #include "mixer.hpp"
 #include "perfmon.hpp"
 #include "demo.hpp"
@@ -108,8 +109,8 @@ void OpenLog()
 const char *kStyle = R"(
 QWidget#MyOBS { background: #15171a; color: #d8dade; font-size: 12px; }
 QLabel#monitorTitle { color: #c9ccd1; font-size: 12px; padding: 1px 0; }
-QLabel#load { color: #8a8f97; font-family: Consolas, monospace; font-size: 11px; }
-QLabel#loadBad { color: #ff6b5a; font-family: Consolas, monospace; font-size: 11px; }
+QLabel#load { color: #8a8f97; }
+QLabel#loadBad { color: #ff6b5a; }
 QLabel#perfWarn { background: #5a1714; color: #fff; border: 1px solid #e0312b; padding: 3px 8px; font-size: 12px; font-weight: bold; }
 QPushButton { background: #22252a; color: #d8dade; border: 1px solid #33373e; padding: 5px 12px; }
 QPushButton:hover { background: #2a2e34; }
@@ -144,6 +145,13 @@ QPushButton#tileTitleBtn:hover { background: #2e333a; border-color: #5c6168; }
 QPushButton#tileTitleBtn[running="true"] { background: #1f4f2c; border-color: #3fb950; }
 QLabel#titleHint { color: #8a8f97; font-size: 11px; }
 QSplitter::handle { background: #2c3036; }
+QWidget#bottomBar { background: #1c222a; border-top: 1px solid #2c3846; }
+QWidget#bottomBar QPushButton { background: #26313d; color: #dde3ea; border: 1px solid #3a4858; padding: 5px 12px; }
+QWidget#bottomBar QPushButton:hover { background: #2e3b4a; }
+QWidget#bottomBar QPushButton:pressed { background: #364556; }
+QWidget#bottomBar QPushButton:checked { background: #2a3a4f; border-color: #3a8ee6; color: #fff; }
+QPushButton#tileSoundIcon { padding: 3px 6px; }
+QPushButton#tileSoundIcon:checked { background: #2a3a4f; border-color: #3a8ee6; }
 QSlider::groove:horizontal { height: 4px; background: #33373e; }
 QSlider::handle:horizontal { width: 10px; margin: -5px 0; background: #c9ccd1; }
 QSlider::sub-page:horizontal { background: #8a8f97; }
@@ -167,11 +175,20 @@ public:
 		root->setContentsMargins(8, 6, 8, 6);
 		root->setSpacing(6);
 
-		/* load of the computer: at the top, always in sight */
+		/* load of the computer: a thin line at the very bottom (made here, placed after the strip of buttons);
+		 * ONE line always: a smaller font when the window is narrow (FitLoadLine), never cut, never wrapped */
 		load_ = new QLabel(this);
 		load_->setObjectName("load");
-		load_->setWordWrap(true);
-		root->addWidget(load_);
+		load_->setWordWrap(false);
+		load_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+		load_->setMinimumWidth(1);
+		{ /* small monospace; its size is chosen by FitLoadLine (the style sheet sets no font here) */
+			QFont f = load_->font();
+			f.setFamilies({"Consolas", "Courier New", "monospace"});
+			f.setStyleHint(QFont::Monospace);
+			f.setPixelSize(11);
+			load_->setFont(f);
+		}
 		/* a warning when the show is at risk (render, drops, encoder, GPU, CPU, interface): it lies OVER
 		 * the load line (not in the layout: nothing in the window moves when it comes or goes); what to do
 		 * in its tooltip, a click opens «Analytics» */
@@ -204,6 +221,8 @@ public:
 		top->setSpacing(8);
 		top->addWidget(Monitor(previewTitle_, preview_, "#f28c1e"), 1);
 		top->addWidget(Monitor(programTitle_, program_, "#e0312b"), 1);
+		holders_[0]->SetPeer(holders_[1]);
+		holders_[1]->SetPeer(holders_[0]);
 		previewTitle_->setText("PREVIEW");
 		programTitle_->setText("PROGRAM");
 		leftLayout->addWidget(topRow_, 5);
@@ -217,6 +236,17 @@ public:
 		multiview_ = std::make_unique<mvui::Host>(switcher_.get()); /* before the inputs: screens may show it */
 		inputs_ = new InputsPanel(switcher_.get(), left);
 		leftLayout->addWidget(inputs_, 4);
+		{ /* over the right corner of PROGRAM: «● Запись» and «● Эфир ▾» */
+			auto *corner = new QWidget(this);
+			corner->setObjectName("programCorner");
+			auto *row = new QHBoxLayout(corner);
+			row->setContentsMargins(0, 0, 0, 0);
+			row->setSpacing(6);
+			row->addWidget(inputs_->RecordButton());
+			row->addWidget(inputs_->Streams()->LiveGroup());
+			holders_[1]->SetTrailing(corner);
+			programCorner_ = corner;
+		}
 		SetupOutputs(); /* NDI and SRT outputs, network inputs (outputs_ui.hpp) */
 		/* «Управлять страницей прямо на мониторе PREVIEW»: Ctrl + mouse there goes to the page of a browser
 		 * input in Preview (an option of the browser's «Взаимодействие» window) */
@@ -572,7 +602,7 @@ public:
 			mixer_->SetPinned(true);
 		});
 		/* the «Стрим» window: per-platform state (live, reconnecting, off) */
-		QTimer::singleShot(12000, this, [this]() { inputs_->Streams()->ShowWindow(); });
+		QTimer::singleShot(12000, this, [this]() { inputs_->Streams()->PanelButton()->click(); }); /* «▾» of «● Эфир» */
 		QTimer::singleShot(12500, this, [this, dir]() {
 			if (QDialog *w = inputs_->Streams()->Window())
 				w->grab().save(dir + "/7_streams.png");
@@ -2060,6 +2090,11 @@ public:
 			const size_t thumbs = targets.size();
 			targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
 			demo::Shot(this, targets, true, program_, thumbs).save(dir + "/main_" + name + ".png");
+			auto check = [name](bool ok, const QString &what) {
+				blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: main %s: %s", ok ? "OK" : "FAIL", name.toUtf8().constData(),
+				     what.toUtf8().constData());
+			};
+			DemoLayoutCheck(check);
 			const QStringList cut = demoui::CutTexts(this);
 			for (const QString &c : cut)
 				blog(LOG_WARNING, "demo main_%s: %s", name.toUtf8().constData(), c.toUtf8().constData());
@@ -2067,9 +2102,276 @@ public:
 			     cut.isEmpty() ? "OK" : "FAIL", name.toUtf8().constData(), width(), height(),
 			     cut.isEmpty() ? "" : QString(" (%1 found)").arg(cut.size()).toUtf8().constData());
 			blog(LOG_INFO, "demo screenshot main_%s.png done", name.toUtf8().constData());
+			if (name == "1920x1080_100") { /* the controls of the new layout, once: menus, windows, cubes, states */
+				DemoLiveArrow(dir, name, check);
+				DemoOverlayCubes(dir, name, check);
+				DemoCornerStates(dir, name, check);
+				DemoAddMenu(dir, name, check);
+			}
 			QTimer::singleShot(200, this, []() { QApplication::quit(); });
 		});
 		QTimer::singleShot(45000, this, []() { QApplication::quit(); });
+	}
+
+	/* the layout of the main window (docs LAYOUT 2026-12-05): the strip at the bottom in its order and pushed
+	 * right, «+ Источники» on its left, the cubes at the right end of the switching row, «● Запись» «● Эфир ▾»
+	 * over the right corner of PROGRAM, the load line in ONE line with its whole text */
+	void DemoLayoutCheck(const std::function<void(bool, const QString &)> &check)
+	{
+		QApplication::processEvents();
+		auto rectIn = [this](QWidget *w) { return QRect(w->mapTo(this, QPoint(0, 0)), w->size()); };
+		/* the strip: Аналитика, Мультивью, Экраны ▴, Слои, Цвет, Микшер from left to right, the last at the right edge */
+		std::vector<QWidget *> order = {findChild<QPushButton *>("analyticsBtn"), findChild<QPushButton *>("multiviewBtn"),
+						 inputs_->ScreenStrip() ? inputs_->ScreenStrip()->Button() : nullptr, inputs_->LayersButton(),
+						 inputs_->ColorButton(), inputs_->MixerButton()};
+		bool inOrder = true, oneRow = true;
+		QStringList where;
+		for (size_t i = 0; i < order.size(); i++) {
+			if (!order[i] || !order[i]->isVisibleTo(this)) {
+				inOrder = false;
+				where << "missing";
+				continue;
+			}
+			const QRect r = rectIn(order[i]);
+			where << QString("%1@%2").arg(qobject_cast<QPushButton *>(order[i]) ? qobject_cast<QPushButton *>(order[i])->text() : QString("?")).arg(r.x());
+			if (i > 0 && order[i - 1] && rectIn(order[i - 1]).right() >= r.left())
+				inOrder = false;
+			if (i > 0 && order[i - 1] && std::abs(rectIn(order[i - 1]).center().y() - r.center().y()) > 2)
+				oneRow = false;
+		}
+		const QRect bar = rectIn(bottomBar_);
+		const QRect last = order.back() ? rectIn(order.back()) : QRect();
+		const QRect add = rectIn(inputs_->AddSourcesButton());
+		check(inOrder && oneRow, "the strip at the bottom: Analytics, Multiview, Screens ▴, Layers, Colour, Mixer in this order, one row (" + where.join(", ") + ")");
+		check(std::abs(last.right() - (bar.right() - 6)) <= 2, QString("the strip at the bottom: pushed to the right edge (Mixer ends at %1, the strip at %2)")
+										 .arg(last.right()).arg(bar.right()));
+		check(add.left() <= bar.left() + 8 && add.right() < rectIn(order.front()).left(),
+		      QString("the strip at the bottom: «+ Sources ▴» on its left (%1..%2)").arg(add.left()).arg(add.right()));
+		check(bar.width() >= width() - 20, QString("the strip at the bottom: the whole width of the window (%1 of %2)").arg(bar.width()).arg(width()));
+		/* the cubes 1-4 at the right end of their row */
+		QWidget *cubes = inputs_->Overlays();
+		const QRect c = rectIn(cubes), row = rectIn(cubes->parentWidget());
+		check(std::abs(c.right() - row.right()) <= 2, QString("overlay cubes: at the right end of the switching row (%1 of %2)").arg(c.right()).arg(row.right()));
+		/* «● Запись» «● Эфир ▾» over the right corner of PROGRAM */
+		const QRect corner = rectIn(programCorner_), frame = rectIn(program_->parentWidget());
+		check(std::abs(corner.right() - frame.right()) <= 2 && corner.bottom() <= frame.top() + 1,
+		      QString("«● Record» «● Live ▾»: over the right corner of PROGRAM (corner %1,%2 %3x%4, frame %5,%6 %7x%8)")
+			      .arg(corner.x()).arg(corner.y()).arg(corner.width()).arg(corner.height())
+			      .arg(frame.x()).arg(frame.y()).arg(frame.width()).arg(frame.height()));
+		/* the load line: one line, the whole text in it */
+		const QFontMetrics fm(load_->font());
+		const int textW = fm.horizontalAdvance(load_->text());
+		check(loadFits_ && textW <= load_->contentsRect().width() && load_->height() < fm.lineSpacing() * 2 && !load_->text().contains('\n'),
+		      QString("load line: one line, the text whole (%1 px of %2 px, %3 px font, %4 px high)")
+			      .arg(textW).arg(load_->contentsRect().width()).arg(load_->font().pixelSize()).arg(load_->height()));
+		check(rectIn(load_).bottom() >= height() - 12, "load line: at the very bottom of the window");
+	}
+
+	/* «● Эфир ▾»: the arrow opens the platforms window */
+	void DemoLiveArrow(const QString &dir, const QString &name, const std::function<void(bool, const QString &)> &check)
+	{
+		appstreams::StreamControl *st = inputs_->Streams();
+		st->PanelButton()->click();
+		demoui::Wait(400);
+		QDialog *w = st->Window();
+		check(w && w->isVisible(), "«● Live ▾»: the arrow opens the platforms window");
+		if (w) {
+			w->grab().save(dir + "/main_" + name + "_live_platforms.png");
+			w->close();
+		}
+		demoui::Wait(100);
+	}
+
+	/* the cubes 1-4: a click shows its channel, again takes it off; the cube lit, the tile's number in its colour */
+	void DemoOverlayCubes(const QString &dir, const QString &name, const std::function<void(bool, const QString &)> &check)
+	{
+		overlaysui::OverlayBar *bar = inputs_->Overlays();
+		int input = -1;
+		for (int i = 0; i < switcher_->InputCount() && input < 0; i++)
+			if (i != switcher_->Program() && i != switcher_->Preview())
+				input = i;
+		if (input < 0) {
+			check(false, "overlay cubes: an input to put into the channels");
+			return;
+		}
+		for (int ch = 0; ch < myobs::kOverlayChannels; ch++)
+			myobs::Commands().Run("overlay", {ch + 1, "input", input + 1});
+		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
+			QPushButton *b = bar->Button(ch);
+			b->click();
+			demoui::Wait(900);
+			bar->Refresh();
+			const bool on = switcher_->OverlayOnAir(ch) && b->property("onair").toBool();
+			bool others = true;
+			for (int k = 0; k < myobs::kOverlayChannels; k++)
+				if (k != ch && switcher_->OverlayOnAir(k))
+					others = false;
+			if (ch == 2) { /* a picture of a lit cube (3, yellow) with the row and the tiles */
+				bar->grab().save(dir + "/main_" + name + "_cubes.png");
+				auto targets = inputs_->ThumbTargets();
+				const size_t thumbs = targets.size();
+				targets.push_back({preview_, switcher_->InputScene(switcher_->Preview())});
+				demo::Shot(this, targets, true, program_, thumbs).save(dir + "/main_" + name + "_overlay3.png");
+			}
+			b->click();
+			demoui::Wait(900);
+			bar->Refresh();
+			const bool off = !switcher_->OverlayOnAir(ch) && !b->property("onair").toBool();
+			check(on && others && off, QString("overlay cube %1: click shows channel %1 only (lit), again takes it off").arg(ch + 1));
+		}
+	}
+
+	/* «● Запись» and «● Эфир ▾» off (grey) and running (the colours of CUT, the time small) */
+	void DemoCornerStates(const QString &dir, const QString &name, const std::function<void(bool, const QString &)> &check)
+	{
+		QApplication::processEvents();
+		appstreams::StateButton *rec = inputs_->RecordButton();
+		check(rec->State().isEmpty() && inputs_->Streams()->LiveButton()->State().isEmpty(), "«● Record» «● Live»: grey while off");
+		programCorner_->grab().save(dir + "/main_" + name + "_rec_live_off.png");
+		myobs::Commands().Run("record/start");
+		demoui::Wait(1600);
+		inputs_->Refresh();
+		/* the live state as the window draws it while every platform is live (no platform on CI) */
+		inputs_->Streams()->LiveButton()->SetState("on", appstreams::Hms(5));
+		inputs_->Streams()->PanelButton()->setStyleSheet("QPushButton#liveArrow { padding: 5px 6px; border-left: none; background: #5a1714; border-color: #e0312b; color: #d8dade; }");
+		programCorner_->adjustSize();
+		holders_[1]->Relayout();
+		QApplication::processEvents();
+		check(rec->State() == "on" && !rec->Small().isEmpty(), QString("«● Record»: recording - red and its time «%1»").arg(rec->Small()));
+		check(rec->text() == TR("Inputs", "● Record"), "«● Record»: one word while recording");
+		programCorner_->grab().save(dir + "/main_" + name + "_rec_live_on.png");
+		blog(LOG_INFO, "demo screenshot main_%s_rec_live_off.png, main_%s_rec_live_on.png", name.toUtf8().constData(), name.toUtf8().constData());
+		myobs::Commands().Run("record/stop");
+		inputs_->Streams()->LiveButton()->SetState("", QString());
+		inputs_->Streams()->PanelButton()->setStyleSheet("QPushButton#liveArrow { padding: 5px 6px; border-left: none; }");
+		demoui::Wait(300);
+	}
+
+	/* «+ Источники ▴»: one compact column upwards; every item adds an input of its own type (dialogs accepted,
+	 * files given), each taken away again */
+	void DemoAddMenu(const QString &dir, const QString &name, const std::function<void(bool, const QString &)> &check)
+	{
+		QPushButton *button = inputs_->AddSourcesButton();
+		button->click();
+		demoui::Wait(400);
+		auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+		if (!menu) /* a popup of a window that is drawn, not mapped: the open menu itself */
+			for (QWidget *w : QApplication::topLevelWidgets())
+				if (w->isVisible() && w->objectName() == "addSourcesMenu")
+					menu = qobject_cast<QMenu *>(w);
+		check(menu != nullptr, "«+ Sources ▴» opens a menu");
+		if (!menu)
+			return;
+		QStringList types;
+		int x0 = -1;
+		bool oneColumn = true;
+		for (QAction *a : menu->actions()) {
+			if (a->isSeparator())
+				continue;
+			types << a->data().toString();
+			const QRect r = menu->actionGeometry(a);
+			if (x0 < 0)
+				x0 = r.x();
+			oneColumn = oneColumn && r.x() == x0;
+		}
+		const QStringList expected = {"blank", "clip", "image", "color", "camera", "decklink", "ndi", "srt", "url", "call", "browser", "title", "timer", "audio", "mic"};
+		check(types == expected, QString("«+ Sources ▴»: %1 items in order (%2)").arg(expected.size()).arg(types.join(", ")));
+		check(oneColumn, "«+ Sources ▴»: one column");
+		const int buttonTop = button->mapToGlobal(QPoint(0, 0)).y();
+		check(menu->geometry().bottom() <= buttonTop + 1 || menu->geometry().top() >= buttonTop + button->height() - 1,
+		      QString("«+ Sources ▴»: opens up from the button (menu %1..%2, button top %3)").arg(menu->geometry().top()).arg(menu->geometry().bottom()).arg(buttonTop));
+		menu->grab().save(dir + "/main_" + name + "_sources_menu.png");
+		blog(LOG_INFO, "demo screenshot main_%s_sources_menu.png", name.toUtf8().constData());
+		menu->close();
+		demoui::Wait(100);
+		/* every item: its dialogs accepted (a missing module: its message, no input) */
+		const QString picture = dir + "/inputs/demo-add.png";
+		{
+			QImage img(64, 36, QImage::Format_ARGB32);
+			img.fill(QColor("#2f7bea"));
+			QDir().mkpath(dir + "/inputs");
+			img.save(picture);
+		}
+		inputs_->demoFiles = [dir, picture](const QString &type) {
+			return type == "image" ? QStringList{picture} : QStringList{dir + "/inputs/demo-add-missing." + (type == "clip" ? "mp4" : "wav")};
+		};
+		QStringList messages;
+		QTimer closer;
+		closer.setInterval(150);
+		connect(&closer, &QTimer::timeout, this, [&messages]() {
+			QWidget *m = QApplication::activeModalWidget();
+			if (auto *box = qobject_cast<QMessageBox *>(m)) {
+				messages << box->text();
+				box->done(QMessageBox::Ok);
+			} else if (auto *d = qobject_cast<QDialog *>(m)) {
+				d->accept();
+			}
+		});
+		closer.start();
+		for (const QString &type : expected) {
+			std::unique_ptr<QMenu> fresh(inputs_->BuildAddMenu(this));
+			QAction *item = nullptr;
+			for (QAction *a : fresh->actions())
+				if (a->data().toString() == type)
+					item = a;
+			if (!item) {
+				check(false, "«+ Sources ▴»: item " + type);
+				continue;
+			}
+			const int before = switcher_->InputCount();
+			messages.clear();
+			item->trigger();
+			demoui::Wait(200);
+			const int after = switcher_->InputCount();
+			const bool added = after == before + 1 && inputs_->InputType(after - 1) == type;
+			const bool absent = !added && after == before && !messages.isEmpty(); /* the module is not on this computer */
+			check(added || absent, QString("«+ Sources ▴» → «%1» adds an input of type %2 (%3)")
+						       .arg(item->text(), type, added ? QString("added: %1").arg(QString::fromStdString(switcher_->InputName(after - 1)))
+										: absent ? "not on this computer: " + messages.join(" ").left(120)
+											 : QString("inputs %1 -> %2, type %3").arg(before).arg(after).arg(inputs_->InputType(after - 1))));
+			if (added && type == "blank")
+				DemoBlankCheck(after - 1, dir, name, check);
+			if (after > before)
+				inputs_->DemoRemove(after - 1);
+			demoui::Wait(100);
+		}
+		closer.stop();
+		inputs_->demoFiles = nullptr;
+	}
+
+	/* «Пустой» just added from the menu: the project's canvas first, then 1080 × 1080 with a layer in it; the
+	 * «Слои» window of it (its own canvas, the layer cut at its edge) */
+	void DemoBlankCheck(int index, const QString &dir, const QString &name, const std::function<void(bool, const QString &)> &check)
+	{
+		obs_source_t *b = switcher_->InputSource(index);
+		obs_video_info ovi = {};
+		obs_get_video_info(&ovi);
+		check(myobs::IsBlank(b) && obs_source_get_width(b) == ovi.base_width && obs_source_get_height(b) == ovi.base_height,
+		      "Blank: a new one has the project's canvas");
+		OBSDataAutoRelease st = obs_source_get_settings(b);
+		obs_data_set_string(st, "canvas", "1080x1080");
+		obs_source_update(b, st);
+		check(obs_source_get_width(b) == 1080 && obs_source_get_height(b) == 1080, "Blank: canvas 1080 × 1080 from its settings");
+		int other = -1;
+		for (int i = 0; i < switcher_->InputCount() && other < 0; i++)
+			if (i != index && switcher_->CanBeLayer(index, i))
+				other = i;
+		if (other >= 0) {
+			myobs::LayerSpec l;
+			l.input = switcher_->InputSource(other);
+			l.transition = myobs::LayerSpec::Transition::Cut;
+			l.scaleX = l.scaleY = 0.5f;
+			l.x = 540.0f + 300.0f; /* half over its right edge: cut there */
+			l.y = 540.0f;
+			check(switcher_->SetLayer(index, 0, l) && switcher_->LayerCount(index) == 1, "Blank: an input as its layer");
+			inputs_->OpenLayers(index);
+			demoui::Wait(900);
+			if (QWidget *w = inputs_->LayersWin()) {
+				w->grab().save(dir + "/main_" + name + "_blank_layers.png");
+				blog(LOG_INFO, "demo screenshot main_%s_blank_layers.png", name.toUtf8().constData());
+				w->close();
+			}
+		}
 	}
 
 	/* a fader dragged 40 px by Qt's routing of the window (os = false) or by the mouse of Windows (os = true):
@@ -2351,15 +2653,35 @@ public:
 		QApplication::processEvents();
 		const bool mainMonitor = m1 && m1->mainWindow;
 		check(!mainMonitor || !strip->NoteText().isEmpty(), "screens strip: S1 on the monitor of the MyOBS window -> a note");
-		check(strip->height() <= h0 + 1, QString("screens strip: the note keeps the strip one line high (%1 -> %2 px)").arg(h0).arg(strip->height()));
-		strip->Refresh(); /* what the window timer does: names and lights as they are now */
+		check(strip->height() <= h0 + 1, QString("screens strip: the note keeps «Экраны ▴» one line high (%1 -> %2 px)").arg(h0).arg(strip->height()));
+		strip->Refresh(); /* what the window timer does: the multiview tiles, the note */
 		QApplication::processEvents();
-		QStringList cut;
-		for (QPushButton *b : strip->findChildren<QPushButton *>())
-			if (b->isVisible() && b->fontMetrics().horizontalAdvance(b->text()) > b->width() - 4)
-				cut << QString("«%1» %2 px in %3 px").arg(b->text()).arg(b->fontMetrics().horizontalAdvance(b->text())).arg(b->width());
-		check(cut.isEmpty(), QString("screens strip: no button text cut %1").arg(cut.join("; ")));
-		strip->grab().save(dir + "/" + tag + "_screens_strip.png");
+		{ /* the menu of «Экраны ▴»: S1..Sn with what they show, «Настроить экраны…»; one column, nothing cut */
+			QMenu *menu = strip->BuildMenu(this);
+			menu->popup(strip->Button()->mapToGlobal(QPoint(0, 0)) - QPoint(0, menu->sizeHint().height()));
+			demoui::Wait(300);
+			const QList<QAction *> acts = menu->actions();
+			int items = 0, x0 = -1;
+			bool oneColumn = true;
+			QStringList cut;
+			const QFontMetrics fm(menu->font());
+			for (QAction *a : acts) {
+				if (a->isSeparator())
+					continue;
+				items++;
+				const QRect r = menu->actionGeometry(a);
+				if (x0 < 0)
+					x0 = r.x();
+				oneColumn = oneColumn && r.x() == x0;
+				if (fm.horizontalAdvance(a->text()) > r.width())
+					cut << a->text();
+			}
+			check(items == strip->Count() + 1, QString("screens menu: S1…S%1 and «Set up screens…» (%2 items)").arg(strip->Count()).arg(items));
+			check(oneColumn && cut.isEmpty(), QString("screens menu: one column, no item cut %1").arg(cut.join("; ")));
+			menu->grab().save(dir + "/" + tag + "_screens_strip.png");
+			menu->close();
+			delete menu;
+		}
 		blog(LOG_INFO, "demo screenshot %s_screens_strip.png: note «%s»", tag.toUtf8().constData(), strip->NoteText().toUtf8().constData());
 		if (plan.what == ScreenOutputs::SendPlan::What::AskMain) { /* the question of the first click, answered «No» */
 			QTimer::singleShot(500, strip, [strip, dir, tag]() {
@@ -2399,7 +2721,17 @@ public:
 			blog(LOG_INFO, "demo screenshot %s", name.toUtf8().constData());
 		};
 		QTimer::singleShot(2000, this, [this]() { switcher_->SetPreview(1); });
-		QTimer::singleShot(3000, this, [shot]() { shot("v1_work_9x16.png"); });
+		QTimer::singleShot(3000, this, [this, shot]() {
+			shot("v1_work_9x16.png");
+			DemoLayoutCheck([](bool ok, const QString &what) {
+				blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: main 9:16: %s", ok ? "OK" : "FAIL", what.toUtf8().constData());
+			});
+			const QStringList cut = demoui::CutTexts(this);
+			for (const QString &c : cut)
+				blog(LOG_WARNING, "demo main 9:16: %s", c.toUtf8().constData());
+			blog(cut.isEmpty() ? LOG_INFO : LOG_WARNING, "demo check %s: main 9:16: no button or label cut, nothing outside the window",
+			     cut.isEmpty() ? "OK" : "FAIL");
+		});
 		QTimer::singleShot(3200, this, [this]() {
 			ShowMixer(true);
 			for (int i = 0; i < switcher_->InputCount(); i++)
@@ -2527,7 +2859,8 @@ private:
 					      ? (double)ovi.base_width / ovi.base_height
 					      : 16.0 / 9.0;
 		const int monW = std::max(1, (left_->width() - 8) / 2);
-		const int titleH = previewTitle_->sizeHint().height() + 2;
+		/* the title row: the title, or «● Запись» «● Эфир ▾» beside it when they are taller */
+		const int titleH = std::max(previewTitle_->sizeHint().height() + 2, programCorner_ ? programCorner_->sizeHint().height() + 2 : 0);
 		const int ideal = std::max(160, (int)(monW / aspect) + titleH + 2);
 		if (topRow_->maximumHeight() != ideal)
 			topRow_->setMaximumHeight(ideal);
@@ -2538,14 +2871,20 @@ private:
 			topRow_->setMinimumHeight(least);
 	}
 
-	/* bottom right: «Мультивью» (its own window) and «Аналитика» (the table of everything) */
+	/* the strip of buttons at the bottom (blue-grey, apart from the switching buttons above), the whole width:
+	 * «+ Источники ▴» on the left; on the right Аналитика, Мультивью, Экраны ▴, Слои, Цвет, Микшер (last).
+	 * Under it the thin load line. */
 	void SetupBottomRow(QVBoxLayout *root)
 	{
-		auto *row = new QHBoxLayout();
-		row->setContentsMargins(0, 0, 0, 0);
+		bottomBar_ = new QWidget(this);
+		bottomBar_->setObjectName("bottomBar");
+		bottomBar_->setAttribute(Qt::WA_StyledBackground);
+		auto *row = new QHBoxLayout(bottomBar_);
+		row->setContentsMargins(6, 4, 6, 4);
+		row->setSpacing(6);
+		row->addWidget(inputs_->AddSourcesButton());
 		row->addStretch(1);
 		auto *mv = new QPushButton(TR("Main", "Multiview"), this);
-		mv->setObjectName("mixerToggle");
 		mv->setCheckable(true);
 		mv->setToolTip(TR("Main", "Multiview window: Program, Preview and all inputs with labels and tally borders.\nDouble click — full screen. On a separate monitor: «Screens» → «Multiview»."));
 		connect(mv, &QPushButton::clicked, this, [this, mv](bool) { multiview_->ShowWindow(this, !mv->isChecked()); });
@@ -2553,12 +2892,78 @@ private:
 			const QSignalBlocker block(mv);
 			mv->setChecked(on);
 		};
-		row->addWidget(mv);
 		auto *an = new QPushButton(TR("Main", "Analytics"), this);
+		an->setObjectName("analyticsBtn");
 		an->setToolTip(TR("Main", "Table: load, render, recording and every stream platform, frames of every input"));
 		connect(an, &QPushButton::clicked, this, [this]() { ShowAnalytics(); });
+		mv->setObjectName("multiviewBtn");
 		row->addWidget(an);
-		root->addLayout(row);
+		row->addWidget(mv);
+		if (screensui::Strip *strip = inputs_->ScreenStrip())
+			row->addWidget(strip);
+		row->addWidget(inputs_->LayersButton());
+		row->addWidget(inputs_->ColorButton());
+		row->addWidget(inputs_->MixerButton());
+		root->addWidget(bottomBar_);
+		root->addWidget(load_);
+	}
+
+	/* the load line in ONE line: the font from 11 px down to 8 px (logical: 150 % scales it), then the shorter
+	 * words; never an ellipsis, never a second line */
+	void FitLoadLine(const QStringList &full, const QStringList &shortParts)
+	{
+		const int room = std::max(1, load_->contentsRect().width() > 1 ? load_->contentsRect().width() : width() - 16);
+		const QString sep = "   |   ", sepShort = " | ";
+		QFont f = load_->font();
+		QString text;
+		int px = 11;
+		auto fits = [&](const QString &t, int size) {
+			f.setPixelSize(size);
+			return QFontMetrics(f).horizontalAdvance(t) <= room - 2;
+		};
+		const QString a = full.join(sep), b = full.join(sepShort), c = shortParts.join(sepShort);
+		bool done = false;
+		for (const QString &t : {a, b}) {
+			for (px = 11; px >= 8 && !done; px--)
+				if (fits(t, px)) {
+					text = t;
+					done = true;
+				}
+			if (done)
+				break;
+		}
+		if (!done)
+			for (px = 11; px >= 8 && !done; px--)
+				if (fits(c, px)) {
+					text = c;
+					done = true;
+				}
+		if (!done) { /* narrower than everything: the short words at 8 px (the label is as wide as its text) */
+			text = c;
+			px = 8;
+		} else {
+			px++; /* the loop stepped once past the size that fitted */
+		}
+		f.setPixelSize(px);
+		if (load_->font() != f)
+			load_->setFont(f);
+		if (load_->text() != text)
+			load_->setText(text);
+		loadFits_ = done;
+	}
+
+	/* «NVIDIA GPU», «AMD GPU», «Intel GPU» (the whole name in the tooltip) */
+	static QString GpuVendor(const QString &name)
+	{
+		const QString n = name.toLower();
+		if (n.contains("nvidia") || n.contains("geforce") || n.contains("quadro") || n.contains("rtx"))
+			return "NVIDIA GPU";
+		if (n.contains("amd") || n.contains("radeon") || n.contains("ati "))
+			return "AMD GPU";
+		if (n.contains("intel"))
+			return "Intel GPU";
+		const QString first = name.section(' ', 0, 0).trimmed();
+		return first.isEmpty() || first == "default" ? QString("GPU") : first + " GPU";
 	}
 
 	/* «NDI / SRT выходы» and the network inputs: what they see of the program, their commands, autostart */
@@ -2860,8 +3265,14 @@ private:
 			uiwatch::Step step("switch state: clip bars");
 			clipRow_->Refresh(switcher_->InputSource(pv), switcher_->InputSource(pg));
 		}
-		previewTitle_->setText(pvName.isEmpty() ? "PREVIEW" : "PREVIEW  ·  " + pvName);
-		programTitle_->setText(pgName.isEmpty() ? "PROGRAM" : "PROGRAM  ·  " + pgName);
+		const QString pvTitle = pvName.isEmpty() ? "PREVIEW" : "PREVIEW  ·  " + pvName;
+		const QString pgTitle = pgName.isEmpty() ? "PROGRAM" : "PROGRAM  ·  " + pgName;
+		if (previewTitle_->text() != pvTitle || programTitle_->text() != pgTitle) {
+			previewTitle_->setText(pvTitle);
+			programTitle_->setText(pgTitle);
+			for (AspectHolder *h : holders_) /* a longer name: the title row may take two lines over PROGRAM */
+				h->Relayout();
+		}
 	}
 
 	QWidget *Monitor(QLabel *&label, SourceDisplay *display, const char *color)
@@ -2917,8 +3328,9 @@ private:
 			if (!line.isEmpty()) {
 				const QRect r = load_->geometry();
 				const int h = std::max(r.height(), perfWarn_->fontMetrics().lineSpacing() + 10);
-				if (perfWarn_->geometry() != QRect(r.x(), r.y(), r.width(), h))
-					perfWarn_->setGeometry(r.x(), r.y(), r.width(), h);
+				const QRect at(r.x(), r.bottom() + 1 - h, r.width(), h); /* over the load line, up from the window's bottom */
+				if (perfWarn_->geometry() != at)
+					perfWarn_->setGeometry(at);
 				const QString shown = perfWarn_->fontMetrics().elidedText(line, Qt::ElideRight, std::max(60, r.width() - 24));
 				if (perfWarn_->text() != shown)
 					perfWarn_->setText(shown);
@@ -2936,18 +3348,31 @@ private:
 			load_->style()->unpolish(load_);
 			load_->style()->polish(load_);
 		}
-		load_->setText(TR("Main", "CPU %1 (MyOBS %2)   |   GPU %3, encoder %4   |   ").arg(pct(sys_.cpu), pct(sys_.myobsCpu),
-									      pct(sys_.gpu), pct(sys_.encoder)) +
-			       TR("Main", "%1   |   %2x%3 %4 fps   |   render %5 / %6 ms   |   render drops %7 of %8   |   encoder drops %9")
-				       .arg(gpu_)
-				       .arg(ovi.base_width)
-				       .arg(ovi.base_height)
-				       .arg(ovi.fps_den ? ovi.fps_num / ovi.fps_den : 0)
-				       .arg(renderMs, 0, 'f', 1)
-				       .arg(budget, 0, 'f', 1)
-				       .arg(lagged)
-				       .arg(total)
-				       .arg(encSkipped));
+		/* the same numbers as always; the card by its maker (its whole name in the tooltip) */
+		const QString vendor = GpuVendor(gpu_);
+		const int fps = ovi.fps_den ? ovi.fps_num / ovi.fps_den : 0;
+		const QStringList full = {
+			TR("Main", "CPU %1 (MyOBS %2)").arg(pct(sys_.cpu), pct(sys_.myobsCpu)),
+			TR("Main", "GPU %1, encoder %2").arg(pct(sys_.gpu), pct(sys_.encoder)),
+			vendor,
+			TR("Main", "%1x%2 %3 fps").arg(ovi.base_width).arg(ovi.base_height).arg(fps),
+			TR("Main", "render %1 / %2 ms").arg(renderMs, 0, 'f', 1).arg(budget, 0, 'f', 1),
+			TR("Main", "render drops %1 of %2").arg(lagged).arg(total),
+			TR("Main", "encoder drops %1").arg(encSkipped)};
+		const QStringList shortParts = {
+			TR("Main", "CPU %1 (%2)").arg(pct(sys_.cpu), pct(sys_.myobsCpu)),
+			TR("Main", "GPU %1, enc %2").arg(pct(sys_.gpu), pct(sys_.encoder)),
+			vendor,
+			QString("%1x%2 %3").arg(ovi.base_width).arg(ovi.base_height).arg(fps),
+			TR("Main", "rnd %1/%2 ms").arg(renderMs, 0, 'f', 1).arg(budget, 0, 'f', 1),
+			TR("Main", "rnd drops %1/%2").arg(lagged).arg(total),
+			TR("Main", "enc drops %1").arg(encSkipped)};
+		FitLoadLine(full, shortParts);
+		const QString tip = gpu_ + "\n" + full.join("\n");
+		if (load_->toolTip() != tip)
+			load_->setToolTip(tip);
+		for (AspectHolder *h : holders_) /* the time on «● Запись» / «● Эфир» may have widened them */
+			h->Relayout();
 	}
 
 	QString gpu_;
@@ -2970,6 +3395,9 @@ private:
 	QLabel *previewTitle_ = nullptr;
 	QLabel *programTitle_ = nullptr;
 	QLabel *load_ = nullptr;
+	bool loadFits_ = true; /* the load line's whole text in one line (demo check) */
+	QWidget *bottomBar_ = nullptr;
+	QWidget *programCorner_ = nullptr;
 	SysLoad sys_;
 	perfmon::Monitor perf_;
 	QLabel *perfWarn_ = nullptr;

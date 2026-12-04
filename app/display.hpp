@@ -400,6 +400,20 @@ public:
 		Place();
 	}
 
+	/* widgets at the right end of the title row, over the right corner of the frame («● Запись», «● Эфир ▾»);
+	 * a frame too narrow for the title and them: the title above, they on a row of their own under it */
+	void SetTrailing(QWidget *w)
+	{
+		trailing_ = w;
+		if (w) {
+			w->setParent(this);
+			w->show();
+		}
+		Place();
+	}
+	/* the holder beside this one (PREVIEW / PROGRAM): both frames start at the same height */
+	void SetPeer(AspectHolder *peer) { peer_ = peer; }
+
 	void SetAspect(double aspect)
 	{
 		if (aspect > 0.0 && std::abs(aspect - aspect_) > 1e-6) {
@@ -416,9 +430,41 @@ protected:
 	}
 
 private:
+	/* the frame's size in a box of availW x (height - title) */
+	QSize FrameSize(int availW, int availH) const
+	{
+		const int in2 = 2 * inset_;
+		int w = availW;
+		int h = (int)std::lround((w - in2) / aspect_) + in2;
+		if (h > availH) {
+			h = std::max(1, availH);
+			w = (int)std::lround((h - in2) * aspect_) + in2;
+		}
+		return QSize(w, h);
+	}
+	/* the title row's height for a frame of width w: one row, or two when title and trailing do not fit */
+	int TitleHeight(int frameW) const
+	{
+		const int label = title_->sizeHint().height() + 2;
+		if (!trailing_)
+			return label;
+		const QSize t = trailing_->sizeHint();
+		const bool oneRow = title_->sizeHint().width() + 8 + t.width() <= frameW;
+		return oneRow ? std::max(label, t.height() + 2) : label + t.height() + 2;
+	}
+	int NeededTitleHeight() const
+	{
+		/* the frame as wide as the title row allows (one-row guess first, then the real height) */
+		int titleH = TitleHeight(width());
+		const QSize f = FrameSize(width(), std::max(1, height() - titleH));
+		return TitleHeight(f.width());
+	}
+
 	void Place()
 	{
-		const int titleH = title_->sizeHint().height() + 2;
+		int titleH = NeededTitleHeight();
+		if (peer_)
+			titleH = std::max(titleH, peer_->NeededTitleHeight());
 		const int availW = width();
 		const int availH = std::max(1, height() - titleH);
 		const int in2 = 2 * inset_;
@@ -430,13 +476,43 @@ private:
 		}
 		const int x = (availW - w) / 2;
 		const int y = titleH + (availH - h) / 2;
-		title_->setGeometry(x, y - titleH, std::max(w, 1), titleH);
 		frame_->setGeometry(x, y, w, h);
+		titleH_ = titleH;
+		if (peer_ && peer_->TitleHeightOf() != titleH) /* the other monitor follows (same top of the frames) */
+			QMetaObject::invokeMethod(peer_, [p = QPointer<AspectHolder>(peer_)]() {
+				if (p)
+					p->Place();
+			}, Qt::QueuedConnection);
+		if (!trailing_) {
+			title_->setGeometry(x, y - titleH, std::max(w, 1), titleH);
+			return;
+		}
+		const QSize t = trailing_->sizeHint();
+		const int labelH = title_->sizeHint().height() + 2;
+		const bool oneRow = title_->sizeHint().width() + 8 + t.width() <= w;
+		const int tx = std::max(0, x + w - t.width());
+		if (oneRow) {
+			title_->setGeometry(x, y - titleH, std::max(1, tx - x - 8), titleH);
+			trailing_->setGeometry(tx, y - titleH + (titleH - t.height()) / 2, t.width(), t.height());
+		} else {
+			title_->setGeometry(x, y - titleH, std::max(w, 1), labelH);
+			trailing_->setGeometry(tx, y - t.height() - 2, t.width(), t.height());
+		}
 	}
+	int TitleHeightOf() const { return titleH_; }
+
+public:
+	/* the trailing widgets changed their width (a time appeared): the row again */
+	void Relayout() { Place(); }
+
+private:
 
 	QLabel *title_;
 	QWidget *frame_;
+	QWidget *trailing_ = nullptr;
+	AspectHolder *peer_ = nullptr;
 	double aspect_ = 16.0 / 9.0;
 	int inset_ = 0;
+	int titleH_ = 0;
 };
 

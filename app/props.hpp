@@ -13,6 +13,9 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QColorDialog>
+#include <QIcon>
+#include <QPixmap>
 #include <QClipboard>
 #include <QEvent>
 #include <QFontMetrics>
@@ -35,6 +38,8 @@
 #include <QSpinBox>
 #include <QTimer>
 #include <QVBoxLayout>
+
+#include <cmath>
 
 /* «Picture in the frame» of any input with a picture: its setting "myobs_fit" (core/switcher.hpp) */
 inline QComboBox *FitCombo(QWidget *parent, obs_data_t *settings)
@@ -449,8 +454,36 @@ private:
 				AddRow(form, q);
 			return;
 		}
+		case OBS_PROPERTY_COLOR:
+		case OBS_PROPERTY_COLOR_ALPHA: { /* a swatch with its value; a click opens the colour window (opacity too) */
+			const bool alpha = obs_property_get_type(p) == OBS_PROPERTY_COLOR_ALPHA;
+			auto *b = new QPushButton(host_);
+			b->setObjectName("colorSwatch");
+			auto show = [b, alpha](uint32_t abgr) {
+				const QColor c((int)(abgr & 0xFF), (int)((abgr >> 8) & 0xFF), (int)((abgr >> 16) & 0xFF));
+				const int a = alpha ? (int)((abgr >> 24) & 0xFF) : 255;
+				b->setText(alpha ? QString("%1 · %2 %").arg(c.name().toUpper()).arg((int)std::lround(a * 100.0 / 255.0)) : c.name().toUpper());
+				QPixmap px(14, 14);
+				px.fill(c);
+				b->setIcon(QIcon(px));
+			};
+			show((uint32_t)obs_data_get_int(original_, name));
+			connect(b, &QPushButton::clicked, this, [this, p, name, b, alpha, show, label]() {
+				const uint32_t abgr = (uint32_t)obs_data_get_int(original_, name);
+				const QColor was((int)(abgr & 0xFF), (int)((abgr >> 8) & 0xFF), (int)((abgr >> 16) & 0xFF), alpha ? (int)((abgr >> 24) & 0xFF) : 255);
+				const QColor c = QColorDialog::getColor(was, this, label, alpha ? QColorDialog::ShowAlphaChannel : QColorDialog::ColorDialogOptions());
+				if (!c.isValid())
+					return;
+				const uint32_t v = ((uint32_t)(alpha ? c.alpha() : 255) << 24) | ((uint32_t)c.blue() << 16) | ((uint32_t)c.green() << 8) | (uint32_t)c.red();
+				obs_data_set_int(original_, name, (long long)v);
+				show(v);
+				Changed(p);
+			});
+			w = b;
+			break;
+		}
 		default:
-			return; /* colours, fonts, editable lists: added when an input needs them */
+			return; /* fonts, editable lists: added when an input needs them */
 		}
 		w->setEnabled(obs_property_enabled(p));
 		const QString tip = i18n::TrCore(QString::fromUtf8(obs_property_long_description(p)), "Plugins");

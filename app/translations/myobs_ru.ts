@@ -10071,4 +10071,163 @@ The program does not change.</source>
         <translation>%1: порт %2. Пример: %3 %4 — %5. %6</translation>
     </message>
 </context>
+<context>
+    <name>Inputs</name>
+    <message>
+        <source>+ Sources ▴</source>
+        <translation>+ Источники ▴</translation>
+    </message>
+    <message>
+        <source>Add an input: blank, clip, image, colour, camera, DeckLink, NDI, SRT, URL, call, browser, title, timer, audio file, microphone</source>
+        <translation>Добавить вход: пустой, клип, картинка, цвет, камера, DeckLink, NDI, SRT, URL, звонок, браузер, титр, таймер, аудиофайл, микрофон</translation>
+    </message>
+    <message>
+        <source>Blank</source>
+        <translation>Пустой</translation>
+    </message>
+    <message>
+        <source>A transparent input with a canvas of its own (the project's size or any other): put layers into it; on air it is fitted into the frame</source>
+        <translation>Прозрачный вход со своим холстом (размер проекта или любой другой): в него собирают слои; в эфире он вписывается в кадр</translation>
+    </message>
+    <message>
+        <source>Sound on tiles: show or hide the level and fader on the input tiles</source>
+        <translation>Звук на плитках: показать или скрыть уровень и фейдер на плитках входов</translation>
+    </message>
+    <message>
+        <source>Sound on tiles</source>
+        <translation>Звук на плитках</translation>
+    </message>
+    <message>
+        <source>Recording: %1</source>
+        <translation>Запись: %1</translation>
+    </message>
+    <message>
+        <source>Overlay %1: show this input over the program; again — take it off.
+Transition and duration — right click on the cube %1 of the same colour right of the transitions.</source>
+        <translation>Оверлей %1: показать этот вход поверх программы; ещё раз — убрать.
+Переход и длительность — правый клик по кубику %1 того же цвета справа от переходов.</translation>
+    </message>
+</context>
+<context>
+    <name>Stream</name>
+    <message>
+        <source>Live: start / stop all platforms marked «Go live».
+▾ or a right click — the platforms window (state of every platform).</source>
+        <translation>Эфир: запустить / остановить все платформы с отметкой «В эфир».
+▾ или правый клик — окно платформ (состояние каждой).</translation>
+    </message>
+    <message>
+        <source>Live for %1 on %2 platform(s).</source>
+        <translation>В эфире %1 на платформах: %2.</translation>
+    </message>
+    <message>
+        <source>Live on %1 of %2 platforms, the others reconnect.</source>
+        <translation>В эфире %1 из %2 платформ, остальные переподключаются.</translation>
+    </message>
+</context>
+<context>
+    <name>Screens</name>
+    <message>
+        <source>Screens ▴</source>
+        <translation>Экраны ▴</translation>
+    </message>
+    <message>
+        <source>Screens S1…S4: full-screen outputs to monitors and LED. Click on a screen in the menu — Preview to it; right click — its settings.</source>
+        <translation>Экраны S1…S4: полноэкранные выходы на мониторы и LED. Клик по экрану в меню — Preview на него; правый клик — его настройки.</translation>
+    </message>
+    <message>
+        <source>Set up screens…</source>
+        <translation>Настроить экраны…</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>CPU %1 (MyOBS %2)</source>
+        <translation>ЦП %1 (MyOBS %2)</translation>
+    </message>
+    <message>
+        <source>GPU %1, encoder %2</source>
+        <translation>ГП %1, кодер %2</translation>
+    </message>
+    <message>
+        <source>%1x%2 %3 fps</source>
+        <translation>%1x%2 %3 к/с</translation>
+    </message>
+    <message>
+        <source>render %1 / %2 ms</source>
+        <translation>рендер %1 / %2 мс</translation>
+    </message>
+    <message>
+        <source>render drops %1 of %2</source>
+        <translation>пропуск рендер %1 из %2</translation>
+    </message>
+    <message>
+        <source>encoder drops %1</source>
+        <translation>пропуск кодер %1</translation>
+    </message>
+    <message>
+        <source>CPU %1 (%2)</source>
+        <translation>ЦП %1 (%2)</translation>
+    </message>
+    <message>
+        <source>GPU %1, enc %2</source>
+        <translation>ГП %1, код %2</translation>
+    </message>
+    <message>
+        <source>rnd %1/%2 ms</source>
+        <translation>рнд %1/%2 мс</translation>
+    </message>
+    <message>
+        <source>rnd drops %1/%2</source>
+        <translation>пропуск рнд %1/%2</translation>
+    </message>
+    <message>
+        <source>enc drops %1</source>
+        <translation>пропуск код %1</translation>
+    </message>
+</context>
+<context>
+    <name>Plugins</name>
+    <message>
+        <source>Canvas size</source>
+        <translation>Размер холста</translation>
+    </message>
+    <message>
+        <source>As the project</source>
+        <translation>Как у проекта</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Свой</translation>
+    </message>
+    <message>
+        <source>The size of the input's own canvas: its layers lie and end inside it; on air the canvas is fitted into the project's frame</source>
+        <translation>Размер собственного холста входа: его слои лежат и обрезаются внутри него; в эфире холст вписывается в кадр проекта</translation>
+    </message>
+    <message>
+        <source>Width, px</source>
+        <translation>Ширина, пикс</translation>
+    </message>
+    <message>
+        <source>Height, px</source>
+        <translation>Высота, пикс</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>Фон</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation>Прозрачный</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Цвет</translation>
+    </message>
+    <message>
+        <source>Background colour and opacity</source>
+        <translation>Цвет фона и непрозрачность</translation>
+    </message>
+</context>
 </TS>

@@ -25,6 +25,7 @@
 #include "props.hpp"
 #include "calls_ui.hpp"
 #include "zoom_ui.hpp"
+#include "blank.hpp"
 #include "switcher.hpp"
 #include "osc.hpp"
 #include "osc_ui.hpp"
@@ -659,8 +660,9 @@ private:
 		for (int ch = 0; ch < 4; ch++) {
 			ov_[ch] = new QPushButton(QString::number(ch + 1), this);
 			ov_[ch]->setObjectName("tileOv");
+			ov_[ch]->setProperty("ch", ch + 1); /* the colour of overlay channel ch (overlays_ui.hpp) */
 			ov_[ch]->setFixedSize(21, 20);
-			ov_[ch]->setToolTip(TR("Inputs", "Overlay %1: show this input over the program; again — take it off.\nTransition and duration — right click on «%1 · …» in the «Overlays» row.")
+			ov_[ch]->setToolTip(TR("Inputs", "Overlay %1: show this input over the program; again — take it off.\nTransition and duration — right click on the cube %1 of the same colour right of the transitions.")
 						    .arg(ch + 1));
 			connect(ov_[ch], &QPushButton::clicked, this, [this, ch]() {
 				if (onOverlay)
@@ -830,6 +832,12 @@ public:
 		gap->setFixedSize(w, 1);
 		addWidget(gap);
 	}
+	/* the last widget of the layout, pushed to the right edge of its row (a new row when it does not fit) */
+	void addRightWidget(QWidget *w)
+	{
+		addWidget(w);
+		right_ = items_.back();
+	}
 	void addItem(QLayoutItem *item) override { items_.push_back(item); }
 	int count() const override { return (int)items_.size(); }
 	QLayoutItem *itemAt(int i) const override { return i >= 0 && i < count() ? items_[i] : nullptr; }
@@ -839,6 +847,8 @@ public:
 			return nullptr;
 		QLayoutItem *item = items_[i];
 		items_.erase(items_.begin() + i);
+		if (item == right_)
+			right_ = nullptr;
 		return item;
 	}
 	Qt::Orientations expandingDirections() const override { return {}; }
@@ -899,6 +909,8 @@ private:
 				y += rowH + spacing_;
 				rowH = 0;
 			}
+			if (item == right_) /* at the right edge of the row */
+				x = std::max(x, area.right() + 1 - sz.width());
 			row.push_back({item, QPoint(x, y)});
 			x += sz.width() + spacing_;
 			rowH = std::max(rowH, sz.height());
@@ -908,6 +920,7 @@ private:
 	}
 
 	std::vector<QLayoutItem *> items_;
+	QLayoutItem *right_ = nullptr;
 	int spacing_;
 };
 
@@ -921,7 +934,8 @@ public:
 		root->setContentsMargins(0, 0, 0, 0);
 		root->setSpacing(6);
 
-		/* the buttons flow onto a second row in a narrow window: never cut off */
+		/* ONE row under the monitors: the transitions on the left, the overlay cubes pushed to the right. A
+		 * narrow window: whole groups go onto a second row (never into each other, never cut off) */
 		auto *barHost = new QWidget(this);
 		auto *bar = new FlowLayout(barHost, 6);
 		auto *cut = new QPushButton("CUT", this);
@@ -953,96 +967,59 @@ public:
 		transui::LoadMergeSettings(sw_); /* MERGE: easing, the rest, z-order, T-bar */
 		takeBar_ = new takeui::DefaultBar(sw_, this);
 		bar->addWidget(takeBar_);
-		bar->addSpacing(18);
-		overlayBar_ = new overlaysui::OverlayBar(sw_, this);
-		bar->addWidget(overlayBar_);
-		bar->addSpacing(18);
-		screenHost_ = new QWidget(this); /* the strip «Экраны» (screens.hpp), made with the screens below */
-		screenHost_->setLayout(new QHBoxLayout());
-		screenHost_->layout()->setContentsMargins(0, 0, 0, 0);
-		bar->addWidget(screenHost_);
-		bar->addSpacing(18);
-		auto *addClip = new QPushButton(TR("Inputs", "+ Clip"), this);
-		auto *addImage = new QPushButton(TR("Inputs", "+ Image"), this);
-		auto *addColor = new QPushButton(TR("Inputs", "+ Colour"), this);
-		auto *addCamera = new QPushButton(TR("Inputs", "+ Camera"), this);
-		addCamera->setToolTip(TR("Inputs", "Camera or capture card (DirectShow)"));
-		auto *addDeckLink = new QPushButton("+ DeckLink", this);
-		connect(addCamera, &QPushButton::clicked, this, [this]() { AddDevice("camera", TR("Inputs", "Camera")); });
-		connect(addDeckLink, &QPushButton::clicked, this, [this]() { AddDevice("decklink", "DeckLink"); });
-		auto *addNdi = new QPushButton("+ NDI", this);
-		connect(addNdi, &QPushButton::clicked, this, [this]() { AddDevice("ndi", "NDI"); });
-		auto *addSrt = new QPushButton("+ SRT", this);
-		addSrt->setToolTip(TR("Inputs", "SRT stream from an encoder, a phone (Larix), vMix / OBS or a server: listener or caller, latency, passphrase; reconnects by itself"));
-		connect(addSrt, &QPushButton::clicked, this, [this]() { AddDevice("srt", "SRT"); });
-		auto *addUrl = new QPushButton("+ URL", this);
-		addUrl->setToolTip(TR("Inputs", "A network stream by its address: RTMP, RTSP (IP cameras), HLS, UDP, HTTP, SRT; reconnects by itself"));
-		connect(addUrl, &QPushButton::clicked, this, [this]() { AddDevice("url", "URL"); });
-		auto *addCall = new QPushButton(TR("Inputs", "+ Call"), this);
-		addCall->setToolTip(TR("Inputs", "Direct call (VDO.Ninja): the guest joins with a link from a browser or phone"));
-		connect(addCall, &QPushButton::clicked, this, [this]() { AddDevice("call", TR("Inputs", "Call")); });
-		auto *addZoom = new QPushButton(TR("Zoom", "+ Zoom"), this);
-		addZoom->setToolTip(TR("Zoom", "A participant of a Zoom meeting: his clean picture (up to 1080p) and his own sound; "
-					       "the meeting, the return feed and the chat in the Zoom window"));
-		connect(addZoom, &QPushButton::clicked, this, [this]() { AddZoom(); });
-		addZoom->setVisible(zoomui::BridgeAvailable()); /* a build with the Zoom bridge only (docs/ZOOM_SETUP.md) */
-		auto *addBrowser = new QPushButton(TR("Inputs", "+ Browser"), this);
-		addBrowser->setToolTip(TR("Inputs", "A web page as an input (web graphics, overlays, widgets): URL, size, "
-						     "frame rate, own CSS; its sound goes through the mixer"));
-		connect(addBrowser, &QPushButton::clicked, this, [this]() { AddDevice("browser", TR("Inputs", "Browser")); });
-		connect(addClip, &QPushButton::clicked, this, [this]() { AddClipDialog(); });
-		connect(addImage, &QPushButton::clicked, this, [this]() { AddImageDialog(); });
-		connect(addColor, &QPushButton::clicked, this, [this]() { AddColorDialog(); });
-		/* a narrow window: the «+ …» buttons fold into one «+ Input ▾» (fewer rows of buttons, the
-		 * monitors and tiles keep their room); wide: every button in sight */
-		addMenu_ = new QPushButton(TR("Inputs", "+ Input ▾"), this);
-		addMenu_->setToolTip(TR("Inputs", "Add an input: clip, image, colour, camera, DeckLink, NDI, call, browser, title, timer, microphone"));
-		addMenu_->hide();
-		connect(addMenu_, &QPushButton::clicked, this, [this]() {
-			QMenu menu(this);
-			for (QPushButton *b : addButtons_)
-				if (b->property("available").toBool()) {
-					QAction *a = menu.addAction(b->text());
-					a->setToolTip(b->toolTip());
-					connect(a, &QAction::triggered, b, &QPushButton::click);
-				}
-			menu.exec(addMenu_->mapToGlobal(QPoint(0, addMenu_->height())));
-		});
-		bar->addWidget(addMenu_);
-		bar->addWidget(addClip);
-		bar->addWidget(addImage);
-		bar->addWidget(addColor);
-		bar->addWidget(addCamera);
-		bar->addWidget(addDeckLink);
-		bar->addWidget(addNdi);
-		bar->addWidget(addSrt);
-		bar->addWidget(addUrl);
-		bar->addWidget(addCall);
-		bar->addWidget(addZoom);
-		bar->addWidget(addBrowser);
-		auto *addTitle = new QPushButton(TR("Inputs", "+ Title"), this);
-		addTitle->setToolTip(TR("Inputs", "A title with transparency: lower third, name plate, caption, «LIVE» bug, clock — "
-						   "templates, fonts, colours, box, in / out animation"));
-		connect(addTitle, &QPushButton::clicked, this, [this]() { AddTitle("title"); });
-		bar->addWidget(addTitle);
-		auto *addTimer = new QPushButton(TR("Inputs", "+ Timer"), this);
-		addTimer->setToolTip(TR("Inputs", "A countdown (to a duration or to a time of day), stopwatch or clock as a title; "
-						   "«at zero» and «N seconds left» run triggers"));
-		connect(addTimer, &QPushButton::clicked, this, [this]() { AddTitle("timer"); });
-		bar->addWidget(addTimer);
-		auto *addAudio = new QPushButton(TR("Inputs", "+ Audio file"), this);
-		addAudio->setToolTip(TR("Inputs", "An audio file (mp3, wav, flac, aac, m4a): music or a jingle. On air it plays from the start; "
-						   "a trigger or the command media/play plays it off air (its sound live in its buses)"));
-		connect(addAudio, &QPushButton::clicked, this, [this]() { AddAudioDialog(); });
-		bar->addWidget(addAudio);
-		auto *addMic = new QPushButton(TR("Inputs", "+ Microphone"), this);
-		addMic->setToolTip(TR("Inputs", "Microphone or sound card line input (sound only)"));
-		connect(addMic, &QPushButton::clicked, this, [this]() { AddDevice("mic", TR("Inputs", "Microphone")); });
-		bar->addWidget(addMic);
-		addButtons_ = {addClip, addImage, addColor, addCamera, addDeckLink, addNdi, addSrt, addUrl, addCall, addZoom, addBrowser, addTitle, addTimer, addAudio, addMic};
-		for (QPushButton *b : addButtons_)
-			b->setProperty("available", b != addZoom || zoomui::BridgeAvailable());
-		bar->addSpacing(18);
+		status_ = new QLabel(this);
+		status_->setObjectName("switchStatus");
+		/* room for its longest text up front: the row does not jump when a transition starts */
+		status_->setMinimumWidth(status_->fontMetrics().horizontalAdvance(TR("Inputs", "queued: 000")) + 8);
+		bar->addWidget(status_);
+		overlayBar_ = new overlaysui::OverlayBar(sw_, this); /* the cubes 1-4, at the right edge */
+		bar->addRightWidget(overlayBar_);
+		root->addWidget(barHost);
+
+		/* «+ Источники ▴» (the strip of buttons at the bottom of the window): one compact column of every
+		 * input type, opened upwards */
+		addSources_ = new QPushButton(TR("Inputs", "+ Sources ▴"), this);
+		addSources_->setObjectName("addSources");
+		addSources_->setToolTip(TR("Inputs", "Add an input: blank, clip, image, colour, camera, DeckLink, NDI, SRT, URL, call, browser, title, timer, audio file, microphone"));
+		connect(addSources_, &QPushButton::clicked, this, [this]() { OpenAddMenu(); });
+		auto item = [this](const QString &type, const QString &text, const QString &tip, std::function<void()> run) {
+			addItems_.push_back({type, text, tip, std::move(run)});
+		};
+		item("blank", TR("Inputs", "Blank"), TR("Inputs", "A transparent input with a canvas of its own (the project's size or any other): put layers into it; on air it is fitted into the frame"),
+		     [this]() { AddDevice("blank", TR("Inputs", "Blank")); });
+		item("clip", TR("Inputs", "Clip"), QString(), [this]() { AddClipDialog(); });
+		item("image", TR("Inputs", "Image"), QString(), [this]() { AddImageDialog(); });
+		item("color", TR("Inputs", "Colour"), QString(), [this]() { AddColorDialog(); });
+		item("camera", TR("Inputs", "Camera"), TR("Inputs", "Camera or capture card (DirectShow)"),
+		     [this]() { AddDevice("camera", TR("Inputs", "Camera")); });
+		item("decklink", "DeckLink", QString(), [this]() { AddDevice("decklink", "DeckLink"); });
+		item("ndi", "NDI", QString(), [this]() { AddDevice("ndi", "NDI"); });
+		item("srt", "SRT", TR("Inputs", "SRT stream from an encoder, a phone (Larix), vMix / OBS or a server: listener or caller, latency, passphrase; reconnects by itself"),
+		     [this]() { AddDevice("srt", "SRT"); });
+		item("url", "URL", TR("Inputs", "A network stream by its address: RTMP, RTSP (IP cameras), HLS, UDP, HTTP, SRT; reconnects by itself"),
+		     [this]() { AddDevice("url", "URL"); });
+		item("call", TR("Inputs", "Call"), TR("Inputs", "Direct call (VDO.Ninja): the guest joins with a link from a browser or phone"),
+		     [this]() { AddDevice("call", TR("Inputs", "Call")); });
+		if (zoomui::BridgeAvailable()) /* a build with the Zoom bridge only (docs/ZOOM_SETUP.md) */
+			item("zoom", "Zoom", TR("Zoom", "A participant of a Zoom meeting: his clean picture (up to 1080p) and his own sound; "
+							"the meeting, the return feed and the chat in the Zoom window"),
+			     [this]() { AddZoom(); });
+		item("browser", TR("Inputs", "Browser"), TR("Inputs", "A web page as an input (web graphics, overlays, widgets): URL, size, "
+							   "frame rate, own CSS; its sound goes through the mixer"),
+		     [this]() { AddDevice("browser", TR("Inputs", "Browser")); });
+		item("title", TR("Inputs", "Title"), TR("Inputs", "A title with transparency: lower third, name plate, caption, «LIVE» bug, clock — "
+							       "templates, fonts, colours, box, in / out animation"),
+		     [this]() { AddTitle("title"); });
+		item("timer", TR("Inputs", "Timer"), TR("Inputs", "A countdown (to a duration or to a time of day), stopwatch or clock as a title; "
+							       "«at zero» and «N seconds left» run triggers"),
+		     [this]() { AddTitle("timer"); });
+		item("audio", TR("Inputs", "Audio file"), TR("Inputs", "An audio file (mp3, wav, flac, aac, m4a): music or a jingle. On air it plays from the start; "
+								   "a trigger or the command media/play plays it off air (its sound live in its buses)"),
+		     [this]() { AddAudioDialog(); });
+		item("mic", TR("Inputs", "Microphone"), TR("Inputs", "Microphone or sound card line input (sound only)"),
+		     [this]() { AddDevice("mic", TR("Inputs", "Microphone")); });
+
+		/* the buttons of the strip at the bottom of the window (main.cpp places them) */
 		mixerBtn_ = new QPushButton(TR("Inputs", "Mixer"), this);
 		mixerBtn_->setObjectName("mixerToggle");
 		mixerBtn_->setCheckable(true);
@@ -1051,49 +1028,22 @@ public:
 			if (onMixerToggled)
 				onMixerToggled(on);
 		});
-		bar->addWidget(mixerBtn_);
-		tileSoundBtn_ = new QPushButton(TR("Inputs", "🔊 Sound on tiles"), this);
-		tileSoundBtn_->setObjectName("mixerToggle");
-		glyphs::Lead(tileSoundBtn_, glyphs::G::Speaker, QColor("#d8dade"));
-		tileSoundBtn_->setCheckable(true);
-		tileSoundBtn_->setChecked(QSettings().value("mixer/tileSound", true).toBool());
-		tileSoundBtn_->setToolTip(TR("Inputs", "Show or hide the level and fader on the input tiles"));
-		connect(tileSoundBtn_, &QPushButton::toggled, this, [this](bool on) {
-			QSettings().setValue("mixer/tileSound", on);
-			for (InputTile *t : tiles_)
-				t->ShowSound(on);
-		});
-		bar->addWidget(tileSoundBtn_);
-		auto *screensBtn = new QPushButton(TR("Inputs", "Screens"), this);
-		screensBtn->setToolTip(TR("Inputs", "Full-screen output of inputs, Program or Preview to monitors and LED"));
-		connect(screensBtn, &QPushButton::clicked, this, [this]() { screens_->Dialog(this); });
-		bar->addWidget(screensBtn);
-		auto *layersBtn = new QPushButton(TR("Inputs", "Layers"), this);
-		layersBtn->setToolTip(TR("Inputs", "Layers of the input in Preview: other inputs over its picture (graphics, titles, PNG / MOV with alpha, browser)"));
-		connect(layersBtn, &QPushButton::clicked, this, [this]() { OpenLayers(std::max(0, sw_->Preview())); });
-		bar->addWidget(layersBtn);
-		auto *colorBtn = new QPushButton(TR("Inputs", "Colour"), this);
-		colorBtn->setToolTip(TR("Inputs", "Colour correction of the input in Preview: wheels, curves, LUT, scopes"));
-		connect(colorBtn, &QPushButton::clicked, this, [this]() { OpenColor(std::max(0, sw_->Preview())); });
-		bar->addWidget(colorBtn);
-		bar->addSpacing(18);
-		recordBtn_ = new QPushButton(TR("Inputs", "● Record"), this);
+		layersBtn_ = new QPushButton(TR("Inputs", "Layers"), this);
+		layersBtn_->setToolTip(TR("Inputs", "Layers of the input in Preview: other inputs over its picture (graphics, titles, PNG / MOV with alpha, browser)"));
+		connect(layersBtn_, &QPushButton::clicked, this, [this]() { OpenLayers(std::max(0, sw_->Preview())); });
+		colorBtn_ = new QPushButton(TR("Inputs", "Colour"), this);
+		colorBtn_->setToolTip(TR("Inputs", "Colour correction of the input in Preview: wheels, curves, LUT, scopes"));
+		connect(colorBtn_, &QPushButton::clicked, this, [this]() { OpenColor(std::max(0, sw_->Preview())); });
+		/* over the PROGRAM monitor (main.cpp places them): «● Запись» and «● Эфир ▾» */
+		recordBtn_ = new appstreams::StateButton(TR("Inputs", "● Record"), this);
 		recordBtn_->setObjectName("record");
 		recordBtn_->setCheckable(true);
-		recordBtn_->setToolTip(TR("Inputs", "Program recording. Codec, folder, tracks: File → Settings → Recording.\nRight click — sound tracks, folder and recording settings."));
+		recordTip_ = TR("Inputs", "Program recording. Codec, folder, tracks: File → Settings → Recording.\nRight click — sound tracks, folder and recording settings.");
+		recordBtn_->setToolTip(recordTip_);
 		recordBtn_->setContextMenuPolicy(Qt::CustomContextMenu);
 		connect(recordBtn_, &QPushButton::toggled, this, [this](bool on) { ToggleRecord(on); });
 		connect(recordBtn_, &QPushButton::customContextMenuRequested, this, [this]() { RecordMenu(); });
-		bar->addWidget(recordBtn_);
-		streams_ = new appstreams::StreamControl(this); /* «● Эфир» and «Стрим» (streams.hpp) */
-		bar->addWidget(streams_->LiveButton());
-		bar->addWidget(streams_->PanelButton());
-		status_ = new QLabel(this);
-		status_->setObjectName("switchStatus");
-		/* room for its longest text up front: the row does not jump when a transition starts */
-		status_->setMinimumWidth(status_->fontMetrics().horizontalAdvance(TR("Inputs", "queued: 000")) + 8);
-		bar->addWidget(status_);
-		root->addWidget(barHost);
+		streams_ = new appstreams::StreamControl(this); /* «● Эфир» and its «▾» (streams.hpp) */
 
 		tabs_ = new QTabBar(this);
 		tabs_->setObjectName("inputTabs");
@@ -1109,7 +1059,26 @@ public:
 		});
 		connect(tabs_, &QTabBar::customContextMenuRequested, this,
 			[this](const QPoint &p) { TabMenu(tabs_->tabAt(p)); });
-		root->addWidget(tabs_);
+		/* the tabs row: on its right a small icon «Звук на плитках» (a speaker, no caption) */
+		auto *tabsRow = new QHBoxLayout();
+		tabsRow->setContentsMargins(0, 0, 0, 0);
+		tabsRow->setSpacing(6);
+		tabsRow->addWidget(tabs_, 1);
+		tileSoundBtn_ = new QPushButton(this);
+		tileSoundBtn_->setObjectName("tileSoundIcon");
+		tileSoundBtn_->setIcon(glyphs::IconOnOff(glyphs::G::Speaker, QColor("#8a8f97"), QColor("#ffffff")));
+		tileSoundBtn_->setIconSize(QSize(16, 16));
+		tileSoundBtn_->setCheckable(true);
+		tileSoundBtn_->setChecked(QSettings().value("mixer/tileSound", true).toBool());
+		tileSoundBtn_->setToolTip(TR("Inputs", "Sound on tiles: show or hide the level and fader on the input tiles"));
+		tileSoundBtn_->setAccessibleName(TR("Inputs", "Sound on tiles"));
+		connect(tileSoundBtn_, &QPushButton::toggled, this, [this](bool on) {
+			QSettings().setValue("mixer/tileSound", on);
+			for (InputTile *t : tiles_)
+				t->ShowSound(on);
+		});
+		tabsRow->addWidget(tileSoundBtn_, 0, Qt::AlignVCenter);
+		root->addLayout(tabsRow);
 
 		auto *scroll = new QScrollArea(this);
 		scroll->setWidgetResizable(true);
@@ -1201,8 +1170,7 @@ public:
 		});
 		screens_->Restore();
 		screens_->RestoreBuses();
-		screenStrip_ = new screensui::Strip(screens_.get(), sw_, screenHost_);
-		screenHost_->layout()->addWidget(screenStrip_);
+		screenStrip_ = new screensui::Strip(screens_.get(), sw_, this); /* «Экраны ▴» of the strip at the bottom (main.cpp) */
 		overlaysui::LoadSettings(sw_); /* channel transitions and contents (nothing comes on air) */
 		takeui::LoadDefault(sw_);
 		transui::LoadMergeSettings(sw_);
@@ -1346,12 +1314,20 @@ public:
 				tile->Automix()->setChecked(in.automix);
 			}
 		}
+		/* one word; recording: CUT's red and the time small beside it; the file being finished: «saving…» */
 		if (recorder_->Active())
-			recordBtn_->setText(QString::fromUtf8("● ") + Clock((nowMs - recordStart_) / 1000));
+			recordBtn_->SetState("on", Clock((nowMs - recordStart_) / 1000));
 		else if (savingProgram_ > 0)
-			recordBtn_->setText(TR("Inputs", "● Saving…"));
-		else if (recordBtn_->text() != TR("Inputs", "● Record"))
-			recordBtn_->setText(TR("Inputs", "● Record"));
+			recordBtn_->SetState("on", TR("Inputs", "saving…"));
+		else
+			recordBtn_->SetState("", QString());
+		{
+			const QString tip = recorder_->Active() ? TR("Inputs", "Recording: %1").arg(Clock((nowMs - recordStart_) / 1000)) + "\n" + recordTip_
+					    : savingProgram_ > 0    ? TR("Inputs", "● Saving…") + "\n" + recordTip_
+								    : recordTip_;
+			if (recordBtn_->toolTip() != tip)
+				recordBtn_->setToolTip(tip);
+		}
 		const size_t pending = sw_->PendingRequests();
 		status_->setText(sw_->Transitioning() ? TR("Inputs", "transition…") : pending ? TR("Inputs", "queued: %1").arg(pending) : "");
 	}
@@ -1489,6 +1465,47 @@ public:
 	void ScreensOff() { screens_->AllOff(); }
 	ScreenOutputs *Screens() { return screens_.get(); }
 	screensui::Strip *ScreenStrip() { return screenStrip_; }
+	/* the buttons main.cpp places: the strip at the bottom and the corner over PROGRAM */
+	QPushButton *AddSourcesButton() const { return addSources_; }
+	QPushButton *LayersButton() const { return layersBtn_; }
+	QPushButton *ColorButton() const { return colorBtn_; }
+	QPushButton *TileSoundButton() const { return tileSoundBtn_; }
+	appstreams::StateButton *RecordButton() const { return recordBtn_; }
+	overlaysui::OverlayBar *Overlays() const { return overlayBar_; }
+
+	/* «+ Источники ▴»: one column, opened upwards from the button (downwards when there is no room above) */
+	QMenu *BuildAddMenu(QWidget *parent)
+	{
+		auto *menu = new QMenu(parent);
+		menu->setObjectName("addSourcesMenu");
+		menu->setToolTipsVisible(true);
+		for (const AddItem &it : addItems_) {
+			QAction *a = menu->addAction(it.text);
+			a->setData(it.type);
+			if (!it.tip.isEmpty())
+				a->setToolTip(it.tip);
+			connect(a, &QAction::triggered, this, [run = it.run]() { run(); });
+		}
+		return menu;
+	}
+	void OpenAddMenu()
+	{
+		QMenu *menu = BuildAddMenu(this);
+		menu->setAttribute(Qt::WA_DeleteOnClose);
+		const QSize sz = menu->sizeHint();
+		const QPoint top = addSources_->mapToGlobal(QPoint(0, 0));
+		QScreen *screen = addSources_->screen();
+		const bool above = !screen || top.y() - sz.height() >= screen->availableGeometry().top();
+		menu->popup(above ? top - QPoint(0, sz.height()) : addSources_->mapToGlobal(QPoint(0, addSources_->height())));
+	}
+	/* demo: the files the «+ Источники» items take instead of asking (no file dialog of Windows to close) */
+	std::function<QStringList(const QString &type)> demoFiles;
+	/* demo: an input added by the menu check goes again */
+	void DemoRemove(int index)
+	{
+		if (index >= 0 && index < (int)inputs_.size())
+			Remove(index);
+	}
 	/* «Аналитика»: the recorder and the type of an input («Камера», «Клип», ...) */
 	const myobs::Recorder &RecorderState() const { return *recorder_; }
 	QString InputType(int i) const { return i >= 0 && i < (int)inputs_.size() ? inputs_[i].type : QString(); }
@@ -1601,23 +1618,8 @@ protected:
 	void resizeEvent(QResizeEvent *e) override
 	{
 		QWidget::resizeEvent(e);
-		FoldAddButtons();
 		if (Columns() != columns_)
 			RebuildTiles();
-	}
-
-	/* «+ Input ▾» instead of the twelve «+ …» buttons when the panel is narrow */
-	void FoldAddButtons()
-	{
-		if (!addMenu_)
-			return;
-		const bool fold = width() < 1150;
-		if (addMenu_->isVisibleTo(this) == fold && folded_ == (int)fold)
-			return;
-		folded_ = fold;
-		addMenu_->setVisible(fold);
-		for (QPushButton *b : addButtons_)
-			b->setVisible(!fold && b->property("available").toBool());
 	}
 
 private:
@@ -1640,6 +1642,7 @@ private:
 	static QString TypeTitle(const QString &type)
 	{
 		return type == "clip"       ? TR("Inputs", "Clip")
+		       : type == "blank"    ? TR("Inputs", "Blank")
 		       : type == "image"    ? TR("Inputs", "Image")
 		       : type == "color"    ? TR("Inputs", "Colour")
 		       : type == "camera"   ? TR("Inputs", "Camera")
@@ -1660,6 +1663,7 @@ private:
 	static const char *SourceId(const QString &type)
 	{
 		return type == "clip"       ? "myobs_clip"
+		       : type == "blank"    ? myobs::kBlankSourceId
 		       : type == "image"    ? "image_source"
 		       : type == "camera"   ? "dshow_input"
 		       : type == "decklink" ? "decklink-input"
@@ -1739,7 +1743,7 @@ private:
 
 	void AddClipDialog()
 	{
-		const QStringList files = QFileDialog::getOpenFileNames(
+		const QStringList files = demoFiles ? demoFiles("clip") : QFileDialog::getOpenFileNames(
 			this, TR("Inputs", "Clips"), QSettings().value("paths/clips").toString(),
 			TR("Inputs", "Video (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;All files (*.*)"));
 		if (!files.isEmpty())
@@ -1750,7 +1754,7 @@ private:
 	/* «+ Аудиофайл»: sound only (music, jingles); played by triggers / media/play also off air */
 	void AddAudioDialog()
 	{
-		const QStringList files = QFileDialog::getOpenFileNames(
+		const QStringList files = demoFiles ? demoFiles("audio") : QFileDialog::getOpenFileNames(
 			this, TR("Inputs", "Audio files"), QSettings().value("paths/audio").toString(),
 			TR("Inputs", "Audio (%1);;All files (*.*)").arg(QString::fromLatin1(myobs::clip::kAudioFileFilter)));
 		if (!files.isEmpty())
@@ -1763,7 +1767,7 @@ private:
 
 	void AddImageDialog()
 	{
-		const QStringList files = QFileDialog::getOpenFileNames(
+		const QStringList files = demoFiles ? demoFiles("image") : QFileDialog::getOpenFileNames(
 			this, TR("Inputs", "Images"), QSettings().value("paths/images").toString(),
 			TR("Inputs", "Images (*.png *.jpg *.jpeg *.bmp *.tga *.gif *.webp);;All files (*.*)"));
 		if (!files.isEmpty())
@@ -1773,7 +1777,7 @@ private:
 
 	void AddColorDialog()
 	{
-		const QColor c = QColorDialog::getColor(Qt::black, this, TR("Inputs", "Colour"));
+		const QColor c = demoFiles ? QColor(Qt::black) : QColorDialog::getColor(Qt::black, this, TR("Inputs", "Colour"));
 		if (!c.isValid())
 			return;
 		OBSDataAutoRelease s = obs_data_create();
@@ -2876,7 +2880,7 @@ private:
 			std::shared_ptr<myobs::Recorder> old = std::move(recorder_);
 			recorder_ = std::make_shared<myobs::Recorder>();
 			savingProgram_++;
-			recordBtn_->setText(TR("Inputs", "● Saving…"));
+			recordBtn_->SetState("on", TR("Inputs", "saving…"));
 			StopInBackground([old]() { old->Stop(); }, [this]() {
 				savingProgram_--;
 				Refresh();
@@ -3503,13 +3507,17 @@ private:
 	colorui::ColorPanel *colorWin_ = nullptr;
 	takeui::DefaultBar *takeBar_ = nullptr;
 	QScrollArea *scroll_ = nullptr; /* the tiles area */
-	QPushButton *addMenu_ = nullptr;      /* «+ Input ▾» (narrow panel) */
-	std::vector<QPushButton *> addButtons_; /* «+ Clip» … «+ Microphone» */
-	int folded_ = -1;
+	QPushButton *addSources_ = nullptr; /* «+ Источники ▴» */
+	struct AddItem {
+		QString type, text, tip;
+		std::function<void()> run;
+	};
+	std::vector<AddItem> addItems_; /* its menu: Клип … Микрофон */
+	QPushButton *layersBtn_ = nullptr, *colorBtn_ = nullptr;
+	QString recordTip_;
 	overlaysui::OverlayBar *overlayBar_ = nullptr;
-	QWidget *screenHost_ = nullptr;
 	screensui::Strip *screenStrip_ = nullptr;
-	QPushButton *recordBtn_ = nullptr;
+	appstreams::StateButton *recordBtn_ = nullptr;
 	appstreams::StreamControl *streams_ = nullptr;
 	QPushButton *mixerBtn_ = nullptr;
 	QPushButton *tileSoundBtn_ = nullptr;

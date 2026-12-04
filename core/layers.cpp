@@ -1,5 +1,6 @@
 // Layers of inputs: the layer source («myobs_layer») and the Switcher's layer methods (layers.hpp).
 #include "layers.hpp"
+#include "blank.hpp"
 #include "switcher.hpp"
 
 #include <graphics/graphics.h>
@@ -350,9 +351,26 @@ void Switcher::ClearLayerLocked(int index, int slot)
 	s = LayerSlot();
 }
 
+/* where an input's layers lie: its scene (canvas = the project), or a blank's own scene (its canvas) */
+static obs_scene_t *LayerScene(obs_scene_t *inputScene, obs_source_t *input, float &W, float &H)
+{
+	if (obs_scene_t *inner = BlankScene(input)) {
+		uint32_t w = 0, h = 0;
+		BlankCanvas(input, w, h);
+		W = (float)w;
+		H = (float)h;
+		return inner;
+	}
+	obs_video_info ovi = {};
+	obs_get_video_info(&ovi);
+	W = (float)ovi.base_width;
+	H = (float)ovi.base_height;
+	return inputScene;
+}
+
 void Switcher::ReorderLayersLocked(int index)
 {
-	int pos = 1; /* 0 = the input itself */
+	int pos = IsBlank(sources_[index]) ? 0 : 1; /* 0 = the input itself (a blank's own scene has only the layers) */
 	for (LayerSlot &s : layers_[index])
 		if (s.item)
 			obs_sceneitem_set_order_position(s.item, pos++);
@@ -363,8 +381,8 @@ void Switcher::ApplyLayerLocked(int index, int slot, bool animate)
 	LayerSlot &s = layers_[index][slot];
 	if (!s.item || !s.src)
 		return;
-	obs_video_info ovi = {};
-	obs_get_video_info(&ovi);
+	float W = 0.0f, H = 0.0f;
+	LayerScene(scenes_[index], sources_[index], W, H);
 	const LayerSpec &p = s.spec;
 	obs_sceneitem_crop crop = {std::max(0, p.cropL), std::max(0, p.cropT), std::max(0, p.cropR), std::max(0, p.cropB)};
 	obs_sceneitem_set_crop(s.item, &crop);
@@ -372,8 +390,8 @@ void Switcher::ApplyLayerLocked(int index, int slot, bool animate)
 	obs_sceneitem_get_info2(s.item, &t);
 	t.alignment = OBS_ALIGN_CENTER;
 	t.bounds_type = OBS_BOUNDS_NONE;
-	t.pos.x = p.x < 0 ? (float)ovi.base_width / 2.0f : p.x;
-	t.pos.y = p.y < 0 ? (float)ovi.base_height / 2.0f : p.y;
+	t.pos.x = p.x < 0 ? W / 2.0f : p.x;
+	t.pos.y = p.y < 0 ? H / 2.0f : p.y;
 	t.scale.x = p.scaleX;
 	t.scale.y = p.scaleY;
 	t.rot = p.rotation;
@@ -420,7 +438,8 @@ bool Switcher::SetLayer(int index, int slot, const LayerSpec &spec)
 	if (s.spec.input != spec.input || !s.src) {
 		ClearLayerLocked(index, slot);
 		obs_source_t *src = CreateLayerSource(obs_scene_get_source(scenes_[li]));
-		obs_sceneitem_t *item = src ? obs_scene_add(scenes_[index], src) : nullptr;
+		float W = 0.0f, H = 0.0f;
+		obs_sceneitem_t *item = src ? obs_scene_add(LayerScene(scenes_[index], sources_[index], W, H), src) : nullptr;
 		if (!item) {
 			obs_source_release(src);
 			return false;
