@@ -966,6 +966,15 @@ void SetParams(gs_effect_t *e, const KeyParams &p)
 	gs_effect_set_float(P(e, "luma_inv"), p.lumaInvert ? 1.0f : 0.0f);
 }
 
+/* A texture we just drew into must be bound again before it is read: Direct3D 11 takes a texture off the
+ * shader inputs when it becomes a render target, but libobs remembers it as still bound there and skips
+ * binding it again (device_load_texture_internal) - the next pass would read nothing (alpha 0). */
+void UnbindTextures()
+{
+	for (int i = 0; i < GS_MAX_TEXTURES; i++)
+		gs_load_texture(nullptr, i);
+}
+
 /* one full-picture pass of a matte texture into a matte texture */
 void MattePass(gs_effect_t *e, const char *tech, gs_texture_t *src, gs_texrender_t *dst, uint32_t cx, uint32_t cy)
 {
@@ -983,6 +992,7 @@ void MattePass(gs_effect_t *e, const char *tech, gs_texture_t *src, gs_texrender
 		gs_draw_sprite(src, 0, cx, cy);
 	gs_blend_state_pop();
 	gs_texrender_end(dst);
+	UnbindTextures();
 }
 
 /* the input (the filter's own texture) through a technique into a texture of ours */
@@ -1000,6 +1010,7 @@ void InputPass(KeyFilter *f, const char *tech, gs_texrender_t *dst, uint32_t cx,
 	obs_source_process_filter_tech_end(f->self, f->effect, cx, cy, tech);
 	gs_blend_state_pop();
 	gs_texrender_end(dst);
+	UnbindTextures();
 }
 
 void CollectGpu(KeyFilter *f, uint64_t frame)
@@ -1344,6 +1355,7 @@ void DrawKeyView(obs_source_t *input, KeyView view, uint32_t w, uint32_t h)
 		gs_blend_state_pop();
 	}
 	if (view != KeyView::Result && f && f->effect && f->ta && (view == KeyView::Matte || (f->capValid && f->cap))) {
+		UnbindTextures();
 		vec4 clear;
 		vec4_zero(&clear);
 		gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
