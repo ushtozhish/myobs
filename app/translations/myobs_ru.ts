@@ -1405,8 +1405,8 @@ Return feed to the guest: %7</source>
         <translation>Окно мультивью</translation>
     </message>
     <message>
-        <source>Clip: play (off air it is cued and plays on air, unless it keeps playing off air)</source>
-        <translation>Клип: пуск (вне эфира встаёт наготове и играет в эфире, если не играет и вне эфира)</translation>
+        <source>Clip: play (off air too: it plays off air until it goes on air, then its off-air rule applies again)</source>
+        <translation>Клип: пуск (и вне эфира: играет вне эфира до выхода в эфир, затем снова действует правило «вне эфира»)</translation>
     </message>
     <message>
         <source>&lt;input&gt; [set|clear|&lt;time&gt;]</source>
@@ -3184,6 +3184,30 @@ Master stream</source>
     <message>
         <source>Ping-pong</source>
         <translation>Пинг-понг</translation>
+    </message>
+    <message>
+        <source>On air</source>
+        <translation>В эфире</translation>
+    </message>
+    <message>
+        <source>On-air mode: how the clip plays while it is on air (the four icons on the tile)</source>
+        <translation>Режим в эфире: как клип играет, пока он в эфире (четыре иконки на плитке)</translation>
+    </message>
+    <message>
+        <source>On air: play mode</source>
+        <translation>В эфире: режим воспроизведения</translation>
+    </message>
+    <message>
+        <source>Off air: the clip</source>
+        <translation>Вне эфира: клип</translation>
+    </message>
+    <message>
+        <source>On-air mode</source>
+        <translation>Режим в эфире</translation>
+    </message>
+    <message>
+        <source>Off air it does not play this way: the off-air rule decides (the badge on the right).</source>
+        <translation>Вне эфира клип так не играет: решает правило «вне эфира» (значок справа).</translation>
     </message>
 </context>
 <context>
@@ -6706,6 +6730,10 @@ On air the clip continues from where it stands</source>
         <source>Out point</source>
         <translation>Точка выхода</translation>
     </message>
+    <message>
+        <source>The play mode works on air only. Off air the clip plays only with «Keep playing», or when you play it yourself: ▶ under Preview, clip/play, media/play or a trigger — then it plays off air until it goes on air. A clip sent to a screen plays there by the screen's own rule; an overlay on air is on air.</source>
+        <translation>Режим воспроизведения действует только в эфире. Вне эфира клип играет только при «Не останавливать проигрывание» или если вы запустили его сами: ▶ под Preview, clip/play, media/play или триггер — тогда он играет вне эфира до выхода в эфир. Клип, отправленный на экран, играет там по правилу экрана; оверлей в эфире — это эфир.</translation>
+    </message>
 </context>
 <context>
     <name>Commands</name>
@@ -6722,8 +6750,8 @@ On air the clip continues from where it stands</source>
         <translation>[вход]</translation>
     </message>
     <message>
-        <source>Clip: play (off air it is cued and plays on air, unless it keeps playing off air)</source>
-        <translation>Клип: пуск (вне эфира встаёт наготове и играет в эфире, если не играет и вне эфира)</translation>
+        <source>Clip: play (off air too: it plays off air until it goes on air, then its off-air rule applies again)</source>
+        <translation>Клип: пуск (и вне эфира: играет вне эфира до выхода в эфир, затем снова действует правило «вне эфира»)</translation>
     </message>
     <message>
         <source>Clip: play</source>

@@ -11,10 +11,18 @@
  * picture, and a clip that goes on air already shows the right frame on the very first
  * program frame. An empty or foreign frame cannot occur by construction.
  *
- * Off air (vMix behaviour, chosen per clip):
- *   0  pause on the last shown frame, continue from it when back on air (default);
- *   1  restart: while off air the clip waits on frame 0, on air it plays from there;
- *   2  never stop playing.
+ * Two independent rules (the properties window shows them as two blocks):
+ *   On air ("play_mode" + "loop"): HOW it plays - once, backwards, loop, ping-pong, backwards in a loop.
+ *   Off air ("offair"): WHETHER it plays while not on air (vMix behaviour, chosen per clip):
+ *     0  pause on the last shown frame, continue from it when back on air (default);
+ *     1  from the start: while off air the clip stands on its start frame (in point; backwards: out
+ *        point) and does not play; every time it goes on air it plays from there;
+ *     2  never stop playing (in its play mode: with «loop» a constant loop).
+ *   The play mode never makes a clip play off air: only mode 2 does, or an explicit action of the
+ *   operator off air (▶ under Preview, clip/play, media/play, a trigger) - until the clip goes on air;
+ *   from then on the off-air rule applies again. «On air» = libobs active: the program (also as a
+ *   layer or an overlay on air), a screen bus, an NDI output or a call's return showing this input.
+ *   An operator's seek off air (seek bar, step, clip/seek) is kept: in mode 1 it plays from there.
  *
  * Decoding: H.264/HEVC through the NVIDIA video engine (D3D11VA) when the stream allows
  * it, otherwise libavcodec on the CPU. Every clip keeps 8 frames ready ahead; a still clip
@@ -647,7 +655,8 @@ public:
 		/* the seek bar, the clip commands and the tests read and move the play head here */
 		proc_handler_add(ph,
 				 "void get_clip_info(out int frame, out int count, out float fps, out int in, out int out, "
-				 "out int mode, out bool loop, out bool playing, out bool ended, out int gop, out bool scrubbing, out bool back)",
+				 "out int mode, out bool loop, out bool playing, out bool ended, out int gop, out bool scrubbing, out bool back, "
+				 "out bool on_air, out int offair, out bool offair_play)",
 				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->Info(cd); }, this);
 		proc_handler_add(ph, "void seek_frame(in int frame)",
 				 [](void *data, calldata_t *cd) {
@@ -712,7 +721,10 @@ public:
 		const int decodeOn = myobs::hw::Choice(settings);
 		{
 			std::lock_guard<std::mutex> lock(play_);
+			const bool changed = offair != offair_;
 			offair_ = offair;
+			if (changed) /* «from the start» chosen while off air: the clip goes to its start now */
+				ApplyOffAir();
 		}
 		SetRange(in, out, mode, loop);
 		const bool decoderChanged = decodeOn != decodeOn_;
@@ -754,7 +766,7 @@ public:
 				ended_ = false;
 				Cue();
 			}
-			Resolve();
+			ApplyOffAir(); /* «from the start» off air: the start follows the in point and the direction */
 		}
 	}
 
@@ -764,8 +776,11 @@ public:
 	{
 		std::lock_guard<std::mutex> lock(play_);
 		onAir_ = true;
+		forced_ = false; /* an off-air play ends here: on air the play mode rules */
 		if (offair_ == 1) {
-			/* off air the clip waited on its start - or where the operator moved it (seek bar) */
+			/* every time on air from the start - or from where the operator moved it off air (seek bar) */
+			if (!userMoved_ && !AtStart())
+				Cue();
 			userPaused_ = false;
 			ended_ = false;
 		} else if (ended_) {
@@ -773,19 +788,21 @@ public:
 			Cue();
 			ended_ = false;
 		}
+		userMoved_ = false;
 		/* on air a clip plays, unless the operator paused it himself */
 		Resolve();
+		blog(LOG_INFO, "[MyOBS Clip] '%s' on air (off air: %s), frame %lld", obs_source_get_name(source_), OffAirName(),
+		     fps_.load() > 0.0 ? (long long)CourseNow().FrameOf(head_) : 0LL);
 	}
 
 	void Deactivate()
 	{
 		std::lock_guard<std::mutex> lock(play_);
 		onAir_ = false;
-		if (offair_ == 1 && !forced_) {
-			Cue(); /* cue: the next ticks put the first frame on screen */
-			ended_ = false;
-		}
-		Resolve(); /* 0: frozen on the last shown frame; 1: waits on the first frame; 2: plays on */
+		forced_ = false;
+		userMoved_ = false;
+		ApplyOffAir(); /* 0: frozen on the last shown frame; 1: waits on its start; 2: plays on */
+		blog(LOG_INFO, "[MyOBS Clip] '%s' off air (%s)", obs_source_get_name(source_), OffAirName());
 	}
 
 	/* ---- every video frame (graphics thread) ---- */
@@ -1240,8 +1257,10 @@ public:
 
 	/* ---- media controls (UI, commands) ---- */
 
-	/* Off air only the "never stop" mode plays: play, restart and seek on a clip off air cue
-	 * it, and it plays once it is on air (before, it ran off air and could end there). */
+	/* ▶ / ⏸ (seek bar under Preview, clip/play, clip/pause, clip/toggle). Off air a ▶ is the operator's
+	 * explicit wish: the clip plays off air (whatever its off-air rule) until ⏸ or until it goes on air;
+	 * ⏸ off air gives it back to its off-air rule («from the start»: on its start frame again; it plays on
+	 * air as usual). On air ⏸ holds it. */
 	void PlayPause(bool pause)
 	{
 		std::lock_guard<std::mutex> lock(play_);
@@ -1249,7 +1268,16 @@ public:
 			Cue();
 			ended_ = false;
 		}
-		userPaused_ = pause;
+		if (!pause) {
+			userPaused_ = false;
+			if (!onAir_ && offair_ != 2)
+				forced_ = true;
+		} else if (!onAir_ && forced_) {
+			forced_ = false;
+			ApplyOffAir(); /* «from the start»: back on the start frame (Preview shows what goes on air) */
+		} else {
+			userPaused_ = true;
+		}
 		Resolve();
 	}
 
@@ -1273,13 +1301,13 @@ public:
 				ended_ = false;
 			}
 			userPaused_ = false;
-			forced_ = true;
+			forced_ = !onAir_; /* on air it plays anyway: no off-air play left behind for later */
 			break;
 		case 1: /* restart */
 			Cue();
 			ended_ = false;
 			userPaused_ = false;
-			forced_ = true;
+			forced_ = !onAir_;
 			break;
 		case 2: /* stop: back to the start, waits */
 			forced_ = false;
@@ -1327,6 +1355,7 @@ public:
 			head_.pos = t; /* forward: the exact time inside the frame */
 		needStart_ = false;
 		jumped_ = true;
+		userMoved_ = !onAir_;
 		/* rewinding an ended clip cues it again: on air it plays on from there */
 		ended_ = false;
 		Resolve();
@@ -1343,6 +1372,7 @@ public:
 		needStart_ = false;
 		jumped_ = true;
 		ended_ = false;
+		userMoved_ = !onAir_;
 		Resolve();
 	}
 
@@ -1358,6 +1388,7 @@ public:
 		jumped_ = true;
 		ended_ = false;
 		userPaused_ = true;
+		userMoved_ = !onAir_;
 		Resolve();
 	}
 
@@ -1386,6 +1417,9 @@ public:
 		calldata_set_int(cd, "gop", gop_.load());
 		calldata_set_bool(cd, "scrubbing", scrubbing_);
 		calldata_set_bool(cd, "back", head_.dir < 0);
+		calldata_set_bool(cd, "on_air", onAir_);
+		calldata_set_int(cd, "offair", offair_);
+		calldata_set_bool(cd, "offair_play", forced_);
 	}
 
 	int64_t DurationMs() const
@@ -1394,8 +1428,22 @@ public:
 		return fps > 0.0 ? (int64_t)(count_.load() * 1000.0 / fps) : 0;
 	}
 
-	/* Whether the clip time runs. Called under play_. */
+	/* Whether the clip time runs. Called under play_. The play mode is not in it: off air only the
+	 * off-air rule «keep playing» (2) or the operator's explicit off-air play (forced_) run the clock. */
 	void Resolve() { playing_ = !userPaused_ && !ended_ && !scrubbing_ && (onAir_ || offair_ == 2 || forced_); }
+
+	/* Off air (and not played off air by the operator): the clip does what its off-air rule says.
+	 * 1 «from the start»: on its start frame, still; 0 «pause»: where it is, still; 2: plays on.
+	 * Called under play_. */
+	void ApplyOffAir()
+	{
+		if (!onAir_ && !forced_ && offair_ == 1 && !userMoved_) {
+			if (!AtStart())
+				Cue();
+			ended_ = false;
+		}
+		Resolve();
+	}
 
 	obs_media_state State()
 	{
@@ -1425,12 +1473,28 @@ private:
 	/* the head to the start of the play order (in point; reverse: out point). Called under play_. */
 	void Cue()
 	{
+		userMoved_ = false;
 		if (fps_.load() > 0.0) {
 			head_ = CourseNow().Start();
 			jumped_ = true;
 		} else {
 			needStart_ = true;
 		}
+	}
+
+	/* the head stands on the start of the play order (or will, once the file is open). Called under play_. */
+	bool AtStart() const
+	{
+		if (needStart_ || fps_.load() <= 0.0)
+			return needStart_;
+		const Course c = CourseNow();
+		const Head s = c.Start();
+		return c.FrameOf(head_) == c.FrameOf(s) && head_.dir == s.dir;
+	}
+
+	const char *OffAirName() const
+	{
+		return offair_ == 1 ? "from the start" : offair_ == 2 ? "keep playing" : "pause";
 	}
 
 	/* ---- decoder thread ---- */
@@ -1879,7 +1943,8 @@ private:
 	bool onAir_ = false;
 	bool scrubbing_ = false;
 	int offair_ = 0;
-	bool forced_ = false; /* playing off air by «play off air» (until stopped or its end) */
+	bool forced_ = false; /* played off air by the operator (▶, media/play, a trigger): until ⏸ / stop / its end / on air */
+	bool userMoved_ = false; /* the operator moved the head off air (seek, step): mode 1 goes on air from there */
 	int mode_ = kForward;
 	bool loop_ = false;
 	int64_t inF_ = 0;  /* in point (first frame played) */
@@ -1962,8 +2027,8 @@ obs_properties_t *Properties(void *)
 	obs_properties_add_path(props, "file", QT_TRANSLATE_NOOP("Plugins", "File"), OBS_PATH_FILE,
 				QT_TRANSLATE_NOOP("Plugins", "Video (*.mp4 *.mov *.mkv *.avi *.mxf *.m4v *.ts *.mts *.webm);;All files (*.*)"), nullptr);
 	obs_property_t *p = obs_properties_add_list(props, "offair", QT_TRANSLATE_NOOP("Plugins", "Off air"), OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
-	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "Pause, continue from the same frame"), 0);
 	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "From the start when going on air"), 1);
+	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "Pause, continue from the same frame"), 0);
 	obs_property_list_add_int(p, QT_TRANSLATE_NOOP("Plugins", "Keep playing"), 2);
 	obs_properties_add_bool(props, "loop", QT_TRANSLATE_NOOP("Plugins", "Loop"));
 	p = obs_properties_add_list(props, "play_mode", QT_TRANSLATE_NOOP("Plugins", "Play"), OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);

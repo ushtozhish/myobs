@@ -266,7 +266,7 @@ const std::vector<CommandDef> &CommandCatalog()
 		{"mixer", "[1|0]", QT_TRANSLATE_NOOP("Commands", "Show / hide the mixer panel"), "mixer 1", "sound", QT_TRANSLATE_NOOP("Commands", "Mixer panel"), {P(kState, T::OnOff, true)}},
 		{"multiview", "[1|0]", QT_TRANSLATE_NOOP("Commands", "Show / hide the multiview window"), "multiview 1", "multiview", QT_TRANSLATE_NOOP("Commands", "Multiview window"), {P(kState, T::OnOff, true)}},
 		/* clips (the «Клип» input; the input may also be «preview» or «program»: the clip there; none: Preview) */
-		{"clip/play", QT_TRANSLATE_NOOP("Commands", "[input]"), QT_TRANSLATE_NOOP("Commands", "Clip: play (off air it is cued and plays on air, unless it keeps playing off air)"),
+		{"clip/play", QT_TRANSLATE_NOOP("Commands", "[input]"), QT_TRANSLATE_NOOP("Commands", "Clip: play (off air too: it plays off air until it goes on air, then its off-air rule applies again)"),
 		 "clip/play preview", "clips", QT_TRANSLATE_NOOP("Commands", "Clip: play"), {P(kClip, T::Input, true)}},
 		{"clip/pause", QT_TRANSLATE_NOOP("Commands", "[input]"), QT_TRANSLATE_NOOP("Commands", "Clip: pause"), "clip/pause program", "clips",
 		 QT_TRANSLATE_NOOP("Commands", "Clip: pause"), {P(kClip, T::Input, true)}},

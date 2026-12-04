@@ -27,6 +27,11 @@ Switching
 - Input tabs. Project format chosen per project: 16:9 or 9:16 (vertical tiles 9:16 with sound column on the right).
 Inputs: clip (own myobs-clip), image, colour, camera (dshow), DeckLink, NDI (own myobs-ndi), call (VDO.Ninja), browser.
 Clips: loop, three off-air modes (pause & resume / from start / keep playing), precise seek, click-free sound.
+Clip rules (plugins/myobs-clip): the play mode (once/backwards/loop/ping-pong) works ON AIR only; off air the rule
+  «offair» decides (1 from the start: stands on the in point; 0 pause: stands where it left; 2 keeps playing in its mode).
+  Only rule 2 or an explicit off-air play (▶ under Preview, clip/play, media/play, a trigger: forced_) runs it off air;
+  forced_ ends when the clip goes on air (asked on air: ignored), so a loop never keeps a clip running. On air = libobs
+  active (program, overlay/layer on air, screen bus, NDI output, call return). Tests: tests/clipoffair-tests.hpp.
 
 Sound (like vMix 28 Audio Mixer)
 - Mixer panel on the right, opened by «Микшер», 📌 pins it; unpinned = an ordinary window (title bar, any monitor, «On top» =

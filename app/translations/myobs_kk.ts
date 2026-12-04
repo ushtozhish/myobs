@@ -1405,8 +1405,8 @@ Return feed to the guest: %7</source>
         <translation>Мультивью терезесі</translation>
     </message>
     <message>
-        <source>Clip: play (off air it is cued and plays on air, unless it keeps playing off air)</source>
-        <translation>Клип: ойнату (эфирден тыс дайын тұрады, эфирде ойнайды)</translation>
+        <source>Clip: play (off air too: it plays off air until it goes on air, then its off-air rule applies again)</source>
+        <translation>Клип: ойнату (эфирден тыс та: эфирге шыққанша ойнайды, содан кейін қайтадан «эфирден тыс» ережесі әрекет етеді)</translation>
     </message>
     <message>
         <source>&lt;input&gt; [set|clear|&lt;time&gt;]</source>
@@ -3184,6 +3184,30 @@ Master stream</source>
     <message>
         <source>Ping-pong</source>
         <translation>Пинг-понг</translation>
+    </message>
+    <message>
+        <source>On air</source>
+        <translation>Эфирде</translation>
+    </message>
+    <message>
+        <source>On-air mode: how the clip plays while it is on air (the four icons on the tile)</source>
+        <translation>Эфирдегі режим: клип эфирде тұрғанда қалай ойнайды (плиткадағы төрт белгіше)</translation>
+    </message>
+    <message>
+        <source>On air: play mode</source>
+        <translation>Эфирде: ойнату режимі</translation>
+    </message>
+    <message>
+        <source>Off air: the clip</source>
+        <translation>Эфирден тыс: клип</translation>
+    </message>
+    <message>
+        <source>On-air mode</source>
+        <translation>Эфирдегі режим</translation>
+    </message>
+    <message>
+        <source>Off air it does not play this way: the off-air rule decides (the badge on the right).</source>
+        <translation>Эфирден тыс клип бұлай ойнамайды: «эфирден тыс» ережесі шешеді (оң жақтағы белгі).</translation>
     </message>
 </context>
 <context>
@@ -6706,6 +6730,10 @@ On air the clip continues from where it stands</source>
         <source>Out point</source>
         <translation>Шығу нүктесі</translation>
     </message>
+    <message>
+        <source>The play mode works on air only. Off air the clip plays only with «Keep playing», or when you play it yourself: ▶ under Preview, clip/play, media/play or a trigger — then it plays off air until it goes on air. A clip sent to a screen plays there by the screen's own rule; an overlay on air is on air.</source>
+        <translation>Ойнату режимі тек эфирде жұмыс істейді. Эфирден тыс клип тек «Ойнатуды тоқтатпау» кезінде немесе оны өзіңіз қоссаңыз ойнайды: Preview астындағы ▶, clip/play, media/play немесе триггер — сонда ол эфирге шыққанша эфирден тыс ойнайды. Экранға жіберілген клип онда экран ережесімен ойнайды; эфирдегі оверлей — бұл эфир.</translation>
+    </message>
 </context>
 <context>
     <name>Commands</name>
@@ -6722,8 +6750,8 @@ On air the clip continues from where it stands</source>
         <translation>[кіріс]</translation>
     </message>
     <message>
-        <source>Clip: play (off air it is cued and plays on air, unless it keeps playing off air)</source>
-        <translation>Клип: ойнату (эфирден тыс дайын тұрады, эфирде ойнайды)</translation>
+        <source>Clip: play (off air too: it plays off air until it goes on air, then its off-air rule applies again)</source>
+        <translation>Клип: ойнату (эфирден тыс та: эфирге шыққанша ойнайды, содан кейін қайтадан «эфирден тыс» ережесі әрекет етеді)</translation>
     </message>
     <message>
         <source>Clip: play</source>

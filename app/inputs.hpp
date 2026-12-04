@@ -325,9 +325,10 @@ public:
 		if (offair != clipOffAirMode_) {
 			clipOffAirMode_ = offair;
 			clipOffAir_->setText(offair == 1 ? QString::fromUtf8("\u23EE") : offair == 2 ? QString::fromUtf8("\u25B6\u25B6") : QString::fromUtf8("\u23F8"));
-			clipOffAir_->setToolTip(offair == 1   ? TR("Inputs", "Off air: back to the start (waits on the first frame)")
-						: offair == 2 ? TR("Inputs", "Off air: keeps playing")
-							      : TR("Inputs", "Off air: pauses and resumes where it stopped"));
+			clipOffAir_->setToolTip((offair == 1   ? TR("Inputs", "Off air: back to the start (waits on the first frame)")
+						 : offair == 2 ? TR("Inputs", "Off air: keeps playing")
+							       : TR("Inputs", "Off air: pauses and resumes where it stopped")) +
+						"\n\n" + clipsui::OffAirRule());
 		}
 		clipLive_->setVisible(playingOffAir);
 	}
@@ -372,10 +373,13 @@ public:
 	}
 	static QString ClipButtonTip(int k)
 	{
-		return k == 0   ? TR("Inputs", "Forward once: plays to the end and stops on the last frame")
-		       : k == 1 ? TR("Inputs", "Backwards: plays from the end to the start. Together with «Loop» — backwards in a loop")
-		       : k == 2 ? TR("Inputs", "Loop: starts again after the end. Together with «Backwards» — backwards in a loop")
-				: TR("Inputs", "Ping-pong: forward, then back, again and again");
+		/* the mode on air only: off air the clip follows its off-air rule (the badge next to the icons) */
+		return TR("Inputs", "On-air mode") + QString::fromUtf8(" — ") +
+		       (k == 0   ? TR("Inputs", "Forward once: plays to the end and stops on the last frame")
+			: k == 1 ? TR("Inputs", "Backwards: plays from the end to the start. Together with «Loop» — backwards in a loop")
+			: k == 2 ? TR("Inputs", "Loop: starts again after the end. Together with «Backwards» — backwards in a loop")
+				 : TR("Inputs", "Ping-pong: forward, then back, again and again")) +
+		       "\n" + TR("Inputs", "Off air it does not play this way: the off-air rule decides (the badge on the right).");
 	}
 	static QString ClipModeTip(const QString &w)
 	{
@@ -2721,16 +2725,37 @@ private:
 		QComboBox *playMode = nullptr;
 		QLineEdit *inEdit = nullptr, *outEdit = nullptr;
 		if (in.type == "clip") {
-			offair = new QComboBox(&d);
-			offair->addItem(TR("Inputs", "Pause, continue from the same frame"), 0);
-			offair->addItem(TR("Inputs", "From the start when going on air"), 1);
-			offair->addItem(TR("Inputs", "Keep playing"), 2);
-			offair->setCurrentIndex(std::max(0, offair->findData((int)obs_data_get_int(s, "offair"))));
-			f->addRow(TR("Inputs", "Off air"), offair);
+			/* two independent rules: HOW it plays on air, WHETHER it plays off air (plugins/myobs-clip) */
+			auto section = [&](const QString &title) {
+				auto *h = new QLabel(title, &d);
+				h->setStyleSheet("font-weight: bold; margin-top: 6px;");
+				h->setWordWrap(true);
+				f->addRow(h);
+			};
+			auto hint = [&](const QString &text) {
+				auto *l = new QLabel(text, &d);
+				l->setWordWrap(true);
+				l->setStyleSheet("color: #8a8f97;");
+				f->addRow("", l);
+			};
+			section(TR("Inputs", "On air"));
 			playMode = new QComboBox(&d);
 			clipsui::FillModes(playMode);
 			playMode->setCurrentIndex(clipsui::ModeIndex((int)obs_data_get_int(s, "play_mode"), obs_data_get_bool(s, "loop")));
-			f->addRow(TR("Clips", "Play mode"), playMode);
+			playMode->setToolTip(TR("Inputs", "On-air mode: how the clip plays while it is on air (the four icons on the tile)"));
+			f->addRow(RowLabel(TR("Inputs", "On air: play mode"), &d), playMode);
+			section(TR("Inputs", "Off air"));
+			offair = new QComboBox(&d);
+			offair->addItem(TR("Inputs", "From the start when going on air"), 1);
+			offair->addItem(TR("Inputs", "Pause, continue from the same frame"), 0);
+			offair->addItem(TR("Inputs", "Keep playing"), 2);
+			offair->setItemData(0, TR("Inputs", "Off air: back to the start (waits on the first frame)"), Qt::ToolTipRole);
+			offair->setItemData(1, TR("Inputs", "Off air: pauses and resumes where it stopped"), Qt::ToolTipRole);
+			offair->setItemData(2, TR("Inputs", "Off air: keeps playing"), Qt::ToolTipRole);
+			offair->setCurrentIndex(std::max(0, offair->findData((int)obs_data_get_int(s, "offair"))));
+			offair->setToolTip(clipsui::OffAirRule());
+			f->addRow(RowLabel(TR("Inputs", "Off air: the clip"), &d), offair);
+			hint(clipsui::OffAirRule());
 			/* in / out points: times as the seek bar shows them (minutes:seconds:frames), empty = none */
 			const myobs::clip::Info ci = myobs::clip::Get(in.source);
 			const double fps = ci.ok ? ci.fps : 0.0;

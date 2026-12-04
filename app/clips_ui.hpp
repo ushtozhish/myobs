@@ -52,6 +52,14 @@ inline QString Left(double sec, double fps)
 	return QString::fromUtf8("−") + Tc((long long)std::llround(sec * std::max(fps, 1.0)), fps);
 }
 
+/* the rule of the two clip settings, as the operator reads it (properties window, tile tool tips) */
+inline QString OffAirRule()
+{
+	return TR("Clips", "The play mode works on air only. Off air the clip plays only with «Keep playing», or when you play it "
+			   "yourself: ▶ under Preview, clip/play, media/play or a trigger — then it plays off air until it goes on air. "
+			   "A clip sent to a screen plays there by the screen's own rule; an overlay on air is on air.");
+}
+
 /* the play modes as listed (once, loop, ping-pong, reverse, reverse loop) */
 inline void FillModes(QComboBox *c)
 {

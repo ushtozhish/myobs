@@ -4575,6 +4575,7 @@ void TestPlugins()
 #include "browser-tests.hpp" /* the browser input's «Взаимодействие»: mapping, click / key / wheel reach the page */
 #include "io-tests.hpp" /* SRT output / input loopback, NDI output (frame path, loopback when the runtime is there) */
 #include "callformat-tests.hpp" /* calls: the guest's format (crop / fit, turned phone), return picture and sound */
+#include "clipoffair-tests.hpp" /* clips: the on-air play mode and the off-air rule are independent */
 
 /* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
 struct NamedTest {
@@ -4636,6 +4637,7 @@ int main()
 		{"NdiLoopback", TestNdiLoopback},
 		{"ClipLoop", TestClipLoop},
 		{"ClipModes", TestClipModes},
+		{"ClipOffAir", clipoff::Run},
 		{"ScreenBuses", TestScreenBuses},
 		{"FxDsp", TestFxDsp},
 		{"SoundFx", TestSoundFx},

@@ -798,12 +798,14 @@ bool Switcher::PlayingOffAir(int index) const
 }
 
 /* engine thread, mutex held: an input played off air that ended (or was stopped elsewhere) gives its
- * sound back to Automix */
+ * sound back to Automix; so does a clip whose off-air play is over (it went on air, ⏸ off air, or it was
+ * asked while on air) - its off-air rule decides again */
 void Switcher::CheckOffAirLocked()
 {
 	for (auto it = offAirLive_.begin(); it != offAirLive_.end();) {
 		const obs_media_state st = obs_source_media_get_state(*it);
-		if (st == OBS_MEDIA_STATE_ENDED || st == OBS_MEDIA_STATE_STOPPED || st == OBS_MEDIA_STATE_ERROR) {
+		if (st == OBS_MEDIA_STATE_ENDED || st == OBS_MEDIA_STATE_STOPPED || st == OBS_MEDIA_STATE_ERROR ||
+		    (clip::IsClip(*it) && !clip::Get(*it).offAirPlay)) {
 			bus_->SetLive(*it, false, cutRampMs_.load());
 			clip::OffAirPlay(*it, clip::OffAirOp::Release);
 			it = offAirLive_.erase(it);

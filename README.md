@@ -132,7 +132,7 @@ everything from the open project.
 
 | Input | What it is |
 |---|---|
-| Clip | A video file (MP4, MOV, MKV, MXF and others). Properties: «Loop» and the off-air behaviour: pause and continue from the same frame, from the start when going on air, or keep playing |
+| Clip | A video file (MP4, MOV, MKV, MXF and others). Properties in two blocks: **On air** — the play mode (once, backwards, loop, ping-pong, backwards in a loop); **Off air** — from the start when going on air (stands on the in point, still), pause and continue from the same frame, or keep playing (in its play mode) |
 | Image | PNG, JPG and others, transparency kept (titles, logos) |
 | Blank | A transparent input with a canvas of its own: «As the project» (default), 1920×1080, 1080×1920, 1080×1080, 3840×2160 or any size; background transparent or a colour with opacity. Its layers («Layers») lie inside its canvas and are cut at its edge; on air the canvas is fitted into the frame («Picture in the frame»). It works like any input: overlays, MERGE, screens, NDI, triggers, colour, saved in the project |
 | Colour | A solid colour at the project size |
@@ -279,6 +279,11 @@ its tooltip lists them: event → actions). Like vMix Input Settings → Trigger
   **⇄ ping-pong**; the lit ones are the mode («backwards» + «loop» = backwards in a loop; right click: the
   list), **[ ]** when in / out points are set, and the off-air mode (⏸ pause, ⏮ back to the start,
   ▶▶ keeps playing).
+- The play mode works **on air only**. Off air a clip plays only with «Keep playing», or when the operator
+  plays it himself (▶ under Preview, `clip/play`, `media/play`, a trigger) — then until it goes on air; after
+  that its off-air rule applies again. «From the start» + loop: off air it stands on the in point, on air it
+  loops, off air again it stands on the in point. A clip sent to a screen plays there by the screen's rule; an
+  overlay on air counts as on air. Preview never plays a clip by itself.
 - `screen/input <screen> <input>` shows any input (a clip, a picture…) on a screen output; `overlay/off
   [all|1–4]` takes overlays off; `trigger <input> <event>` / `trigger/global <event>` run triggers by hand.
 

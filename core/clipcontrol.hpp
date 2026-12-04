@@ -34,6 +34,9 @@ struct Info {
 	bool scrubbing = false;
 	bool back = false; // the head goes backwards now (reverse, ping-pong on its way back)
 	int gop = 0; // frames between key frames
+	bool onAir = false;      // shown on air now (program, overlay or layer on air, a screen bus, an output)
+	int offair = 0;          // the off-air rule: 0 pause, 1 from the start, 2 keep playing
+	bool offAirPlay = false; // played off air by the operator (▶, media/play, a trigger) until it goes on air
 
 	long long Last() const { return count > 0 ? count - 1 : 0; }
 	long long OutFrame() const { return out < 0 ? Last() : std::min(out, Last()); }
@@ -123,6 +126,9 @@ inline Info Get(obs_source_t *s)
 		i.gop = (int)calldata_int(&cd, "gop");
 		i.scrubbing = calldata_bool(&cd, "scrubbing");
 		i.back = calldata_bool(&cd, "back");
+		i.onAir = calldata_bool(&cd, "on_air");
+		i.offair = (int)calldata_int(&cd, "offair");
+		i.offAirPlay = calldata_bool(&cd, "offair_play");
 		i.ok = i.fps > 0.0;
 	}
 	calldata_free(&cd);
@@ -149,9 +155,10 @@ inline void Step(obs_source_t *s, long long frames)
 	calldata_free(&cd);
 }
 
-// «Играть вне эфира» (Switcher::PlayOffAir): the clip plays while off air, whatever its off-air mode.
-// Play: from where it is (an ended clip from the start); Restart: from the start; Stop: back to the start,
-// paused off air (on air it plays as usual); Release: the clip ended - its off-air mode applies again.
+// «Играть вне эфира» (Switcher::PlayOffAir): the clip plays while off air, whatever its off-air mode, until
+// it goes on air (then its play mode rules, and after it its off-air rule again; asked while on air: nothing
+// is left behind). Play: from where it is (an ended clip from the start); Restart: from the start; Stop: back
+// to the start, paused off air (on air it plays as usual); Release: the clip ended - its off-air mode applies.
 enum class OffAirOp { Play = 0, Restart = 1, Stop = 2, Release = 3 };
 inline void OffAirPlay(obs_source_t *s, OffAirOp op)
 {
