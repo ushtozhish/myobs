@@ -5717,6 +5717,85 @@ Cut point %3 ms, sound %4</source>
     </message>
 </context>
 <context>
+    <name>ColorInput</name>
+    <message>
+        <source>Eyedropper</source>
+        <translation>Пипетка</translation>
+    </message>
+    <message>
+        <source>Take a colour from anywhere on the screen: click the pixel (Esc — cancel)</source>
+        <translation>Взять цвет с любого места экрана: щёлкните по точке (Esc — отмена)</translation>
+    </message>
+    <message>
+        <source>Gradient %1</source>
+        <translation>Градиент %1</translation>
+    </message>
+    <message>
+        <source>The input as it is now (live)</source>
+        <translation>Вход как он есть сейчас (вживую)</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Заливка</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>Сплошной</translation>
+    </message>
+    <message>
+        <source>One colour over the whole frame, with its opacity</source>
+        <translation>Один цвет на весь кадр, с его непрозрачностью</translation>
+    </message>
+    <message>
+        <source>Gradient</source>
+        <translation>Градиент</translation>
+    </message>
+    <message>
+        <source>Colours flowing into each other: linear, radial, diamond, conic; 2–8 colour stops</source>
+        <translation>Цвета, перетекающие друг в друга: линейный, радиальный, ромб, конический; 2–8 точек цвета</translation>
+    </message>
+    <message>
+        <source>Size: as the project, %1 × %2. Use it as a background for layers, in overlays, on screens and in NDI.</source>
+        <translation>Размер: как у проекта, %1 × %2. Годится как фон для слоёв, в оверлеях, на экранах и в NDI.</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Цвет</translation>
+    </message>
+    <message>
+        <source>Recent colours</source>
+        <translation>Последние цвета</translation>
+    </message>
+    <message>
+        <source>The geometry of this gradient with the first and last colour you have</source>
+        <translation>Форма этого градиента с вашими первым и последним цветом</translation>
+    </message>
+    <message>
+        <source>Ready-made</source>
+        <translation>Готовые</translation>
+    </message>
+    <message>
+        <source>None yet: the colours you choose appear here</source>
+        <translation>Пока нет: здесь появятся выбранные вами цвета</translation>
+    </message>
+    <message>
+        <source>%1, opacity %2 % — click to use it</source>
+        <translation>%1, непрозрачность %2 % — щёлкните, чтобы взять</translation>
+    </message>
+    <message>
+        <source>Top to bottom</source>
+        <translation>Сверху вниз</translation>
+    </message>
+    <message>
+        <source>Vignette</source>
+        <translation>Виньетка</translation>
+    </message>
+    <message>
+        <source>Diagonal</source>
+        <translation>Диагональ</translation>
+    </message>
+</context>
+<context>
     <name>Titles</name>
     <message>
         <source>Lower third — dark, accent bar</source>

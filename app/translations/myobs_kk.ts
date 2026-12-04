@@ -5717,6 +5717,85 @@ Cut point %3 ms, sound %4</source>
     </message>
 </context>
 <context>
+    <name>ColorInput</name>
+    <message>
+        <source>Eyedropper</source>
+        <translation>Тамызғыш</translation>
+    </message>
+    <message>
+        <source>Take a colour from anywhere on the screen: click the pixel (Esc — cancel)</source>
+        <translation>Экранның кез келген жерінен түс алу: нүктені басыңыз (Esc — бас тарту)</translation>
+    </message>
+    <message>
+        <source>Gradient %1</source>
+        <translation>Градиент %1</translation>
+    </message>
+    <message>
+        <source>The input as it is now (live)</source>
+        <translation>Кіріс қазіргі күйінде (тікелей)</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Толтыру</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>Тұтас</translation>
+    </message>
+    <message>
+        <source>One colour over the whole frame, with its opacity</source>
+        <translation>Бүкіл кадрға бір түс, мөлдір еместігімен</translation>
+    </message>
+    <message>
+        <source>Gradient</source>
+        <translation>Градиент</translation>
+    </message>
+    <message>
+        <source>Colours flowing into each other: linear, radial, diamond, conic; 2–8 colour stops</source>
+        <translation>Бір-біріне ауысатын түстер: сызықтық, радиалды, ромб, конустық; 2–8 түс нүктесі</translation>
+    </message>
+    <message>
+        <source>Size: as the project, %1 × %2. Use it as a background for layers, in overlays, on screens and in NDI.</source>
+        <translation>Өлшемі: жобадағыдай, %1 × %2. Қабаттарға фон ретінде, оверлейлерде, экрандарда және NDI-да қолданылады.</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Түс</translation>
+    </message>
+    <message>
+        <source>Recent colours</source>
+        <translation>Соңғы түстер</translation>
+    </message>
+    <message>
+        <source>The geometry of this gradient with the first and last colour you have</source>
+        <translation>Осы градиенттің пішіні сіздің бірінші және соңғы түсіңізбен</translation>
+    </message>
+    <message>
+        <source>Ready-made</source>
+        <translation>Дайын</translation>
+    </message>
+    <message>
+        <source>None yet: the colours you choose appear here</source>
+        <translation>Әзірге жоқ: таңдаған түстеріңіз осында шығады</translation>
+    </message>
+    <message>
+        <source>%1, opacity %2 % — click to use it</source>
+        <translation>%1, мөлдір еместігі %2 % — қолдану үшін басыңыз</translation>
+    </message>
+    <message>
+        <source>Top to bottom</source>
+        <translation>Жоғарыдан төменге</translation>
+    </message>
+    <message>
+        <source>Vignette</source>
+        <translation>Виньетка</translation>
+    </message>
+    <message>
+        <source>Diagonal</source>
+        <translation>Диагональ</translation>
+    </message>
+</context>
+<context>
     <name>Titles</name>
     <message>
         <source>Lower third — dark, accent bar</source>

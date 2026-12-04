@@ -175,6 +175,11 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
   Panel: `ColorPanel::OpenLayer(host, slot)` (header + «Источник / Слой»), «Слои» rows: «Цвет», ◆, right click
   copy / paste / reset. Project: layer JSON `grade`. Command `layercolor`. Tests: video-tests.hpp TestLayerGrade.
 - Live pictures in Qt widgets without a native display: app/sourcegrab.hpp (CPU readback, ~15 fps).
+- Input «Цвет» (source `myobs_color`, core/colorsource.*, app/colorinput_ui.hpp): «Сплошной» (colour with opacity,
+  screen eyedropper, recent colours QSettings `colorinput/recent`) or «Градиент»; always the project's size. Settings
+  mode / color / grad_*; older projects' color_source_v3 settings (color, width, height) read as the same solid colour.
+  Gradients: ONE engine core/gradient.* (CPU maths, settings, GPU ramp + `kGradientShader`) for titles and «Цвет»;
+  one editor app/gradient_ui.hpp (ColorField, GradientEditor with knob.hpp knobs). Tests: tests/colorinput-tests.hpp.
 
 ## MIDI control (core/midi.hpp, app/midi_app.hpp, app/midi_ui.hpp, app/midi_win.hpp)
 - A MIDI binding = a control (device, CC / Note / Pitch bend / Program change, channel, number) -> a command line of

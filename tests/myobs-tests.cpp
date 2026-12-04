@@ -57,6 +57,7 @@ extern "C" {
 #include "multiview.hpp"
 #include "switcher.hpp"
 #include "blank.hpp"
+#include "colorsource.hpp"
 #include "calls.hpp"
 #include "callformat.hpp"
 #include "stinger.hpp"
@@ -4576,6 +4577,7 @@ void TestPlugins()
 #include "io-tests.hpp" /* SRT output / input loopback, NDI output (frame path, loopback when the runtime is there) */
 #include "callformat-tests.hpp" /* calls: the guest's format (crop / fit, turned phone), return picture and sound */
 #include "clipoffair-tests.hpp" /* clips: the on-air play mode and the off-air rule are independent */
+#include "colorinput-tests.hpp" /* the «Цвет» input: solid, opacity, gradients by pixels, saved, older projects */
 
 /* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
 struct NamedTest {
@@ -4657,6 +4659,7 @@ int main()
 		{"BaseTransform", TestBaseTransform},
 		{"Titles", TestTitles},
 		{"TitleBackground", TestTitleBackground},
+		{"ColorInput", colorin::Run},
 		{"Timers", TestTimers},
 		{"trig", trig::Run},
 		{"midie", midie::Run},

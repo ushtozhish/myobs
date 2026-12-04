@@ -60,6 +60,7 @@
 #include "take_ui.hpp"
 #include "multiview_ui.hpp"
 #include "titles_ui.hpp"
+#include "colorinput_ui.hpp"
 #include "audiodialog.hpp"
 #include "browser_ui.hpp"
 
@@ -1677,6 +1678,7 @@ private:
 		return type == "clip"       ? "myobs_clip"
 		       : type == "blank"    ? myobs::kBlankSourceId
 		       : type == "image"    ? "image_source"
+		       : type == "color"    ? myobs::kColorSourceId
 		       : type == "camera"   ? "dshow_input"
 		       : type == "decklink" ? "decklink-input"
 		       : type == "ndi"      ? "myobs_ndi"
@@ -1787,14 +1789,37 @@ private:
 		AddFiles("image", files);
 	}
 
+	/* «+ Цвет»: a colour input (the colour used last), then its window (colorinput_ui.hpp); Cancel on
+	 * creation removes it again; OK names it by its colour */
 	void AddColorDialog()
 	{
-		const QColor c = demoFiles ? QColor(Qt::black) : QColorDialog::getColor(Qt::black, this, TR("Inputs", "Colour"));
-		if (!c.isValid())
-			return;
 		OBSDataAutoRelease s = obs_data_create();
-		SetColor(s, c);
-		Add("color", TR("Inputs", "Colour %1").arg(c.name()), s, CurrentTab(), 1.0, 0x1, true);
+		colorinputui::NewSettings(s);
+		if (!Add("color", TR("Inputs", "Colour"), s, CurrentTab(), 1.0, 0x1, true, false))
+			return;
+		const int index = (int)inputs_.size() - 1;
+		Input &in = inputs_[index];
+		const QString name = colorinputui::AutoName(in.source);
+		in.name = name;
+		obs_source_set_name(in.source, name.toUtf8().constData());
+		if (demoFiles) {
+			RebuildTiles();
+			SaveInputs();
+			return;
+		}
+		colorinputui::ColorDialog d(in.source, TR("Inputs", "Properties — %1").arg(name), this);
+		if (d.exec() == QDialog::Accepted) {
+			Input &done = inputs_[index];
+			done.name = colorinputui::AutoName(done.source);
+			obs_source_set_name(done.source, done.name.toUtf8().constData());
+			RebuildTiles();
+			SaveInputs();
+		} else if (sw_->RemoveInput(index)) {
+			ClearTiles();
+			inputs_.erase(inputs_.begin() + index);
+			RebuildTiles();
+			SaveInputs();
+		}
 	}
 
 	/* Live device input: created, then its settings dialog; Cancel on creation removes it again. */
@@ -2073,17 +2098,6 @@ private:
 			in.audio = std::make_unique<InputAudio>(in.source, &sw_->Audio());
 			RebuildTiles();
 		}
-	}
-
-	static void SetColor(obs_data_t *s, const QColor &c)
-	{
-		obs_video_info ovi = {};
-		obs_get_video_info(&ovi);
-		/* OBS colour is ABGR */
-		const long long abgr = (0xFFll << 24) | ((long long)c.blue() << 16) | ((long long)c.green() << 8) | c.red();
-		obs_data_set_int(s, "color", abgr);
-		obs_data_set_int(s, "width", ovi.base_width ? ovi.base_width : 1920);
-		obs_data_set_int(s, "height", ovi.base_height ? ovi.base_height : 1080);
 	}
 
 	void ClearTiles()
@@ -2683,15 +2697,10 @@ private:
 			return;
 		}
 		OBSDataAutoRelease s = obs_source_get_settings(in.source);
-		if (in.type == "color") {
-			const long long abgr = obs_data_get_int(s, "color");
-			const QColor c = QColorDialog::getColor(
-				QColor((int)(abgr & 0xFF), (int)((abgr >> 8) & 0xFF), (int)((abgr >> 16) & 0xFF)), this, TR("Inputs", "Colour"));
-			if (!c.isValid())
-				return;
-			SetColor(s, c);
-			obs_source_update(in.source, s);
-			SaveInputs();
+		if (in.type == "color" && myobs::IsColorSource(in.source)) { /* solid / gradient (colorinput_ui.hpp) */
+			colorinputui::ColorDialog d(in.source, TR("Inputs", "Properties — %1").arg(in.name), this);
+			if (d.exec() == QDialog::Accepted)
+				SaveInputs();
 			return;
 		}
 		if (myobs::IsTitle(in.source)) {
@@ -3112,6 +3121,8 @@ public:
 											   audioui::BusCount(), nullptr, this)});
 				break;
 			}
+		for (auto &d : colorinputui::DemoDialogs(this)) /* «Цвет»: solid and gradient */
+			out.push_back(d);
 		return out;
 	}
 	void DemoDone()

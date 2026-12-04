@@ -1,5 +1,6 @@
 #include "switcher.hpp"
 #include "blank.hpp"
+#include "colorsource.hpp"
 #include "clipcontrol.hpp"
 #include "colorgrade.hpp"
 #include "titles.hpp"
@@ -15,6 +16,7 @@ Switcher::Switcher()
 {
 	RegisterLayerSource();
 	RegisterBlankSource(); /* «Пустой»: a canvas of its own for layers (blank.hpp) */
+	RegisterColorSource(); /* «Цвет»: a solid colour or a gradient (colorsource.hpp) */
 	RegisterGradeFilter();
 	mix_ = std::make_unique<ProgramMix>();
 	bus_ = std::make_unique<AudioBus>();

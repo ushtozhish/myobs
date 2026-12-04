@@ -30,6 +30,10 @@
 - **New input «Blank»** (like vMix Blank): a transparent canvas of its own — the project's size or 1920×1080,
   1080×1920, 1080×1080, 3840×2160, any — with a transparent or coloured background (with opacity). Its layers
   lie inside its canvas and end at its edge; on air the canvas is fitted into the project's frame.
+- **Input «Colour»: solid or gradient.** Its window opens right after adding: a colour with opacity, an eyedropper
+  (any pixel of the screen) and the last colours used — or a gradient with the titles' editor (linear, radial,
+  diamond, conic, 2–8 stops with opacity) and the presets «Top to bottom», «Vignette», «Diagonal». Colour inputs of
+  older projects open as before.
 
 ### What's new in 0.11.1
 
@@ -139,7 +143,7 @@ everything from the open project.
 | Clip | A video file (MP4, MOV, MKV, MXF and others). Properties in two blocks: **On air** — the play mode (once, backwards, loop, ping-pong, backwards in a loop); **Off air** — from the start when going on air (stands on the in point, still), pause and continue from the same frame, or keep playing (in its play mode) |
 | Image | PNG, JPG and others, transparency kept (titles, logos) |
 | Blank | A transparent input with a canvas of its own: «As the project» (default), 1920×1080, 1080×1920, 1080×1080, 3840×2160 or any size; background transparent or a colour with opacity. Its layers («Layers») lie inside its canvas and are cut at its edge; on air the canvas is fitted into the frame («Picture in the frame»). It works like any input: overlays, MERGE, screens, NDI, triggers, colour, saved in the project |
-| Colour | A solid colour at the project size |
+| Colour | A background at the project size: **Solid** — a colour with its opacity, a screen eyedropper, the last colours used; **Gradient** — the titles' gradient editor (linear, radial, diamond, conic; angle knob; 2–8 colour stops with opacity; dithered on the GPU, no bands) plus ready-made «Top to bottom», «Vignette», «Diagonal». The window opens right after adding, with a small live picture. Works as a background for layers, in overlays, on screens and in NDI |
 | Camera | A camera or capture card (DirectShow) |
 | DeckLink | Blackmagic cards. The Blackmagic Desktop Video driver is needed |
 | NDI | An NDI source on the network |
