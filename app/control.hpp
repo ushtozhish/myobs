@@ -265,6 +265,9 @@ public:
 		targets_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
 		targets_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
 		targets_->verticalHeader()->setVisible(false);
+		/* the column names apart (a narrow «Порт» ran into «Программа»), with a line between them */
+		targets_->horizontalHeader()->setStyleSheet("QHeaderView::section { padding: 3px 10px; border: 0; border-right: 1px solid #2c3036; "
+								  "border-bottom: 1px solid #2c3036; background: #22252a; color: #c9ccd1; }");
 		targets_->setMinimumHeight(130);
 		for (const myobs::OscTarget &t : LoadOscTargets())
 			AddTargetRow(QString::fromStdString(t.name), QString::fromStdString(t.host), t.port, QString::fromStdString(t.kind));

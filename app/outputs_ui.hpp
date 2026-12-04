@@ -1314,7 +1314,7 @@ inline QString NetDetail(const QJsonObject &o)
 	return d.join(", ");
 }
 
-/* the tile's state: «SRT 4.8 Mb/s · RTT 12 ms», «ждём :9000», «переподключение» */
+/* the tile's state: «SRT 4.8 Мбит/с · пинг 12 мс», «ждём :9000», «переподключение» */
 inline QString NetStatusText(obs_source_t *src, QString *tip, QColor *color)
 {
 	const QJsonObject o = NetStats(src);
@@ -1323,7 +1323,7 @@ inline QString NetStatusText(obs_source_t *src, QString *tip, QColor *color)
 		*tip = NetDetail(o);
 	if (state == "live") {
 		*color = o["since_data_s"].toDouble() > 1.0 ? QColor("#e0b31e") : QColor("#3ec46d");
-		QString t = QString("%1 %2 Mb/s").arg(o["proto"].toString()).arg(o["kbps"].toDouble() / 1000.0, 0, 'f', 1);
+		QString t = TR("Outputs", "%1 %2 Mbit/s").arg(o["proto"].toString()).arg(o["kbps"].toDouble() / 1000.0, 0, 'f', 1);
 		if (o["proto"].toString() == "SRT")
 			t += TR("Outputs", " · RTT %1 ms").arg(o["rtt_ms"].toDouble(), 0, 'f', 0);
 		const int lost = o["dropped"].toInt();

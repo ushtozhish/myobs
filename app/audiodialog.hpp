@@ -171,7 +171,7 @@ protected:
 		if (!compact_) {
 			p.setPen(QColor("#d8dade"));
 			p.drawText(r.adjusted(4, 0, -4, 0), Qt::AlignVCenter | Qt::AlignLeft,
-				   TR("Sound", "GR %1 dB").arg(shown_ > -0.05f ? QString("0.0") : QString::fromUtf8("−") + QString::number(-shown_, 'f', 1)));
+				   TR("Sound", "Gain reduction %1 dB").arg(shown_ > -0.05f ? QString("0.0") : QString::fromUtf8("−") + QString::number(-shown_, 'f', 1)));
 		}
 	}
 

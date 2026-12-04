@@ -731,7 +731,7 @@ Return feed to the guest: %7</source>
     </message>
     <message>
         <source>RTT %1 ms</source>
-        <translation>RTT %1 мс</translation>
+        <translation>пинг %1 мс</translation>
     </message>
     <message>
         <source>jitter %1 ms</source>
@@ -9049,7 +9049,7 @@ The program does not change.</source>
         <translation>Жиілік</translation>
     </message>
     <message>
-        <source>GR %1 dB</source>
+        <source>Gain reduction %1 dB</source>
         <translation>Басу %1 дБ</translation>
     </message>
     <message>
@@ -9505,7 +9505,7 @@ The program does not change.</source>
     </message>
     <message>
         <source>RTT %1 ms, latency %2 ms, lost %3, recovered %4, dropped %5</source>
-        <translation>RTT %1 мс, кідіріс %2 мс, жоғалған %3, қалпына келген %4, тасталған %5</translation>
+        <translation>пинг (RTT) %1 мс, кідіріс %2 мс, жоғалған %3, қалпына келген %4, тасталған %5</translation>
     </message>
     <message>
         <source>%1 %2×%3, %4 fps, %5 decoding</source>
@@ -9533,7 +9533,11 @@ The program does not change.</source>
     </message>
     <message>
         <source> · RTT %1 ms</source>
-        <translation> · RTT %1 мс</translation>
+        <translation> · пинг %1 мс</translation>
+    </message>
+    <message>
+        <source>%1 %2 Mbit/s</source>
+        <translation>%1 %2 Мбит/с</translation>
     </message>
     <message>
         <source> · lost %1</source>
