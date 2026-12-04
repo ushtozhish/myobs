@@ -35,6 +35,7 @@ const EventWord kWords[] = {
 	{TriggerEvent::OverlayIn, "overlayin"},   {TriggerEvent::OverlayOut, "overlayout"},
 	{TriggerEvent::RecordStarted, "recordstart"}, {TriggerEvent::RecordStopped, "recordstop"},
 	{TriggerEvent::StreamStarted, "streamstart"}, {TriggerEvent::StreamStopped, "streamstop"},
+	{TriggerEvent::TitleIn, "titlein"},       {TriggerEvent::TitleOut, "titleout"},
 };
 
 /* ---- a small JSON reader (the project's values) ---- */

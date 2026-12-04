@@ -1,4 +1,6 @@
 #include "titles.hpp"
+#include "titledoc.hpp"
+#include "titlerender.hpp"
 
 #include <graphics/graphics.h>
 #include <graphics/vec4.h>
@@ -10,6 +12,8 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <map>
+#include <memory>
 #include <mutex>
 
 namespace myobs {
@@ -187,6 +191,12 @@ struct Title {
 	gs_texrender_t *comp = nullptr, *prev = nullptr, *layer = nullptr;
 	GradientGpu grad; /* the box gradient's ramp (gradient.hpp) */
 	uint64_t ticks = 0, renderedTick = (uint64_t)-1;
+	/* a title with a Title Designer document (setting "doc_json"): drawn by the engine of titlerender */
+	std::unique_ptr<title::Engine> eng;
+	bool docTimer = false, docClock = false; /* its texts hold {timer} / {clock} */
+	/* events of a legacy title: in finished / out finished (title::Player::Event) */
+	int events = 0;
+	float lastP = 1.0f;
 };
 
 gs_effect_t *g_effect = nullptr;
@@ -313,6 +323,8 @@ double Remaining(const Title &t, double atEpoch = 0.0)
 
 bool HasToken(const Title &t, const char *token)
 {
+	if (t.eng)
+		return std::strcmp(token, "{timer}") == 0 ? t.docTimer : t.docClock;
 	return t.raw[0].find(token) != std::string::npos || t.raw[1].find(token) != std::string::npos;
 }
 
@@ -571,6 +583,28 @@ void Update(Title &t, obs_data_t *s)
 	t.raw[1] = obs_data_get_string(s, "subtitle");
 	if ((old[0] != t.raw[0] || old[1] != t.raw[1]) && t.st.textFadeMs > 0 && t.wasActive)
 		t.xfPending = true;
+	const std::string json = obs_data_get_string(s, "doc_json");
+	if (!json.empty()) {
+		if (!t.eng)
+			t.eng = std::make_unique<title::Engine>(t.self);
+		t.eng->SetDoc(json);
+		const title::Doc doc = t.eng->GetDoc();
+		t.docTimer = t.docClock = false;
+		for (const title::Layer &l : doc.layers)
+			if (title::IsTextLayer(l.type)) {
+				t.docTimer = t.docTimer || l.text.find("{timer}") != std::string::npos;
+				t.docClock = t.docClock || l.text.find("{clock}") != std::string::npos;
+			}
+		std::map<std::string, std::string> fields;
+		obs_data_t *f = obs_data_get_obj(s, "fields");
+		if (f) {
+			for (obs_data_item_t *it = obs_data_first(f); it; obs_data_item_next(&it))
+				if (obs_data_item_gettype(it) == OBS_DATA_STRING)
+					fields[title::Lower(obs_data_item_get_name(it))] = obs_data_item_get_string(it);
+			obs_data_release(f);
+		}
+		t.eng->SetFields(fields);
+	}
 	t.timer.mode = (TimerMode)t.st.timerMode;
 	if (t.timer.mode != oldMode || t.st.timerDuration != oldDuration) {
 		/* a new duration or mode: the timer starts again from it (stopped) */
@@ -598,9 +632,29 @@ void Tick(Title &t, float seconds)
 		if (t.st.autostart && t.timer.mode != TimerMode::ToTime && !t.timer.running && t.timer.elapsed == 0.0)
 			t.timer.running = true, t.timer.lastNs = 0;
 	}
-	if (!active && t.wasActive)
+	if (!active && t.wasActive) {
 		t.userHidden = false;
+		if (!t.eng && t.lastP > 0.0f)
+			t.events |= title::Player::Gone; /* taken off air while shown */
+	}
 	t.wasActive = active;
+	if (t.eng) {
+		title::Engine::TickInfo ti;
+		ti.seconds = seconds;
+		ti.active = active;
+		ti.cw = t.cw;
+		ti.ch = t.ch;
+		if (t.docTimer) {
+			bool warn = false;
+			ti.timer = TimerText(t, t.timer.shown, warn);
+			ti.warn = warn;
+			ti.warnColor = t.st.warnColor;
+		}
+		if (t.docClock)
+			ti.clock = ClockText(t.st.clockFormat);
+		t.eng->Tick(ti);
+		return;
+	}
 
 	/* texts with {timer} / {clock} */
 	const bool timerShown = HasToken(t, "{timer}");
@@ -643,6 +697,13 @@ void Tick(Title &t, float seconds)
 			t.p = t.goingIn ? std::min(target, t.p + step) : std::max(target, t.p - step);
 		}
 	}
+	if (active) {
+		if (t.lastP < 1.0f && t.p >= 1.0f)
+			t.events |= title::Player::Appeared;
+		if (t.lastP > 0.0f && t.p <= 0.0f)
+			t.events |= title::Player::Gone;
+	}
+	t.lastP = active ? t.p : 0.0f;
 	if (t.hasPrev) {
 		t.xf += seconds * 1000.0f / (float)std::max(1, t.st.textFadeMs);
 		if (t.xf >= 1.0f) {
@@ -765,6 +826,10 @@ float Ease(float p)
 void Render(Title &t)
 {
 	std::lock_guard<std::mutex> lock(t.m);
+	if (t.eng) {
+		t.eng->Render();
+		return;
+	}
 	if (t.p <= 0.0f)
 		return;
 	gs_effect_t *fx = Effect();
@@ -836,6 +901,7 @@ void Render(Title &t)
 
 void Destroy(Title *t)
 {
+	t->eng.reset();
 	for (obs_source_t *&s : t->text)
 		if (s) {
 			obs_source_release(s);
@@ -1208,6 +1274,10 @@ void TitleShow(obs_source_t *s, bool in)
 	if (!t)
 		return;
 	std::lock_guard<std::mutex> lock(t->m);
+	if (t->eng) {
+		t->eng->Show(in);
+		return;
+	}
 	t->userHidden = !in;
 }
 
@@ -1217,6 +1287,8 @@ bool TitleShown(obs_source_t *s)
 	if (!t)
 		return false;
 	std::lock_guard<std::mutex> lock(t->m);
+	if (t->eng)
+		return t->eng->Shown();
 	return !t->userHidden;
 }
 
@@ -1226,6 +1298,8 @@ uint32_t TitleOutMs(obs_source_t *s)
 	if (!t)
 		return 0;
 	std::lock_guard<std::mutex> lock(t->m);
+	if (t->eng)
+		return t->eng->OutMs();
 	return t->st.animOut == AnimNone || t->p <= 0.0f ? 0 : (uint32_t)t->st.animMs;
 }
 
@@ -1233,6 +1307,13 @@ bool TitleSetText(obs_source_t *s, const std::string &title, const std::string *
 {
 	if (!Of(s))
 		return false;
+	if (TitleIsDoc(s)) { /* a designer title: its first two fields */
+		const std::vector<std::string> fields = TitleDocument(s).Fields();
+		bool ok = !fields.empty() && TitleSetField(s, fields[0], title);
+		if (subtitle && fields.size() >= 2)
+			ok = TitleSetField(s, fields[1], *subtitle) && ok;
+		return ok;
+	}
 	obs_data_t *d = obs_source_get_settings(s);
 	obs_data_set_string(d, "title", title.c_str());
 	if (subtitle)
@@ -1370,6 +1451,238 @@ void ApplyTitleTemplate(obs_data_t *s, const std::string &id)
 		set("anim_in", AnimFade);
 		set("anim_out", AnimFade);
 	}
+}
+
+/* ---- Title Designer documents ---- */
+
+bool TitleIsDoc(obs_source_t *s)
+{
+	Title *t = Of(s);
+	if (!t)
+		return false;
+	std::lock_guard<std::mutex> lock(t->m);
+	return t->eng != nullptr;
+}
+
+title::Doc TitleDocument(obs_source_t *s)
+{
+	title::Doc d;
+	if (!Of(s))
+		return d;
+	obs_data_t *st = obs_source_get_settings(s);
+	const std::string json = obs_data_get_string(st, "doc_json");
+	if (json.empty() || !title::FromJson(json, d)) {
+		uint32_t cw = 1920, ch = 1080;
+		Canvas(cw, ch);
+		d = title::FromLegacy(st, cw, ch);
+	}
+	/* the values on air in the field layers */
+	obs_data_t *f = obs_data_get_obj(st, "fields");
+	if (f) {
+		for (title::Layer &l : d.layers)
+			if (!l.field.empty() && obs_data_has_user_value(f, l.field.c_str()))
+				l.text = obs_data_get_string(f, l.field.c_str());
+		obs_data_release(f);
+	}
+	obs_data_release(st);
+	return d;
+}
+
+void TitleWriteDocument(obs_data_t *settings, const title::Doc &d)
+{
+	obs_data_set_string(settings, "doc_json", title::ToJson(d).c_str());
+	obs_data_set_string(settings, "template", d.tpl.c_str());
+	obs_data_t *f = obs_data_create();
+	for (const title::Layer &l : d.layers)
+		if (title::IsTextLayer(l.type) && !l.field.empty() && !obs_data_has_user_value(f, l.field.c_str()))
+			obs_data_set_string(f, l.field.c_str(), l.text.c_str());
+	obs_data_set_obj(settings, "fields", f);
+	obs_data_release(f);
+}
+
+void TitleSetDocument(obs_source_t *s, const title::Doc &d)
+{
+	if (!Of(s))
+		return;
+	obs_data_t *st = obs_source_get_settings(s);
+	TitleWriteDocument(st, d);
+	obs_source_update(s, st);
+	obs_data_release(st);
+}
+
+std::vector<TitleFieldValue> TitleFields(obs_source_t *s)
+{
+	std::vector<TitleFieldValue> out;
+	if (!TitleIsDoc(s))
+		return out;
+	const title::Doc d = TitleDocument(s);
+	for (const std::string &f : d.Fields())
+		for (const title::Layer &l : d.layers)
+			if (l.field == f) {
+				out.push_back({f, l.text});
+				break;
+			}
+	return out;
+}
+
+namespace {
+
+/* the field's name in the document: by name (case not minded) or number from 1; "" = none */
+std::string ResolveField(const title::Doc &d, const std::string &field)
+{
+	const std::vector<std::string> fields = d.Fields();
+	char *end = nullptr;
+	const long n = std::strtol(field.c_str(), &end, 10);
+	if (!field.empty() && end && !*end && n >= 1 && n <= (long)fields.size())
+		return fields[(size_t)n - 1];
+	const std::string want = title::Lower(field);
+	for (const std::string &f : fields)
+		if (title::Lower(f) == want)
+			return f;
+	return std::string();
+}
+
+void SetFieldValues(obs_source_t *s, const std::map<std::string, std::string> &values, int row)
+{
+	obs_data_t *st = obs_source_get_settings(s);
+	obs_data_t *f = obs_data_get_obj(st, "fields");
+	if (!f)
+		f = obs_data_create();
+	for (const auto &kv : values)
+		obs_data_set_string(f, kv.first.c_str(), kv.second.c_str());
+	obs_data_set_obj(st, "fields", f);
+	obs_data_release(f);
+	if (row >= -1)
+		obs_data_set_int(st, "data_row", row);
+	obs_source_update(s, st);
+	obs_data_release(st);
+}
+
+} // namespace
+
+bool TitleSetField(obs_source_t *s, const std::string &field, const std::string &text)
+{
+	if (!TitleIsDoc(s))
+		return false;
+	const std::string name = ResolveField(TitleDocument(s), field);
+	if (name.empty())
+		return false;
+	SetFieldValues(s, {{name, text}}, -2);
+	return true;
+}
+
+int TitleCurrentRow(obs_source_t *s)
+{
+	if (!Of(s))
+		return -1;
+	obs_data_t *st = obs_source_get_settings(s);
+	const int r = obs_data_has_user_value(st, "data_row") ? (int)obs_data_get_int(st, "data_row") : -1;
+	obs_data_release(st);
+	return r;
+}
+
+bool TitleSelectRow(obs_source_t *s, const std::string &opIn)
+{
+	if (!TitleIsDoc(s))
+		return false;
+	const title::Doc d = TitleDocument(s);
+	const int n = (int)d.data.rows.size();
+	if (n == 0)
+		return false;
+	const std::string op = title::Lower(opIn);
+	const int cur = TitleCurrentRow(s);
+	int row = cur;
+	if (op == "next" || op.empty())
+		row = cur < 0 ? 0 : (cur + 1) % n;
+	else if (op == "prev" || op == "previous")
+		row = cur < 0 ? n - 1 : (cur - 1 + n) % n;
+	else if (op == "first")
+		row = 0;
+	else if (op == "last")
+		row = n - 1;
+	else {
+		char *end = nullptr;
+		const long v = std::strtol(op.c_str(), &end, 10);
+		if (!end || *end || v < 1 || v > n)
+			return false;
+		row = (int)v - 1;
+	}
+	const std::map<std::string, std::string> rv = title::RowValues(d.data, row);
+	std::map<std::string, std::string> values;
+	for (const std::string &f : d.Fields()) {
+		auto it = rv.find(title::Lower(f));
+		if (it != rv.end())
+			values[f] = it->second;
+	}
+	SetFieldValues(s, values, row);
+	return true;
+}
+
+int TitleTakeEvents(obs_source_t *s)
+{
+	Title *t = Of(s);
+	if (!t)
+		return 0;
+	std::lock_guard<std::mutex> lock(t->m);
+	if (t->eng)
+		return t->eng->TakeEvents();
+	const int e = t->events;
+	t->events = 0;
+	return e;
+}
+
+bool TitleWaitsOut(obs_source_t *s)
+{
+	Title *t = Of(s);
+	if (!t)
+		return false;
+	std::lock_guard<std::mutex> lock(t->m);
+	return t->eng ? t->eng->WaitOut() : false;
+}
+
+void TitleScrub(obs_source_t *s, double time)
+{
+	Title *t = Of(s);
+	if (!t)
+		return;
+	std::lock_guard<std::mutex> lock(t->m);
+	if (t->eng)
+		t->eng->Scrub(time);
+}
+
+void TitlePreviewPlay(obs_source_t *s, bool on)
+{
+	Title *t = Of(s);
+	if (!t)
+		return;
+	std::lock_guard<std::mutex> lock(t->m);
+	if (t->eng)
+		t->eng->PreviewPlay(on);
+}
+
+bool TitlePlayStateGet(obs_source_t *s, TitlePlayState &out)
+{
+	Title *t = Of(s);
+	if (!t)
+		return false;
+	std::lock_guard<std::mutex> lock(t->m);
+	if (!t->eng)
+		return false;
+	const title::Engine::State st = t->eng->GetState();
+	out.t = st.t;
+	out.phase = st.phase;
+	out.frames = st.frames;
+	out.visible = st.visible;
+	return true;
+}
+
+std::map<std::string, std::pair<double, double>> TitleLayerSizes(obs_source_t *s)
+{
+	Title *t = Of(s);
+	if (!t)
+		return {};
+	std::lock_guard<std::mutex> lock(t->m);
+	return t->eng ? t->eng->Sizes() : std::map<std::string, std::pair<double, double>>();
 }
 
 } // namespace myobs
