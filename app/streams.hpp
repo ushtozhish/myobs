@@ -709,14 +709,14 @@ class StateButton : public QPushButton {
 public:
 	StateButton(const QString &word, QWidget *parent) : QPushButton(word, parent) {}
 
-	void SetState(const char *state, const QString &small)
+	void SetState(const char *state, const QString &tail)
 	{
 		const QString st = QString::fromLatin1(state);
-		if (st == state_ && small == small_)
+		if (st == state_ && tail == small_)
 			return;
-		const bool resize = small.length() != small_.length() || st.isEmpty() != state_.isEmpty();
+		const bool resize = tail.length() != small_.length() || st.isEmpty() != state_.isEmpty();
 		state_ = st;
-		small_ = small;
+		small_ = tail;
 		const QString name = objectName();
 		setStyleSheet(st == "on"	? QString("QPushButton#%1 { background: #5a1714; border-color: #e0312b; color: #d8dade; font-weight: bold; }").arg(name)
 			      : st == "trouble" ? QString("QPushButton#%1 { background: #4a2c0c; border-color: #f28c1e; color: #d8dade; font-weight: bold; }").arg(name)
@@ -1097,8 +1097,8 @@ private:
 		/* one word; the state by colour (CUT's red: live; FADE's amber: a platform reconnects), the time
 		 * (or «live of all») small beside it, everything in the tooltip */
 		const char *state = !on ? "" : trouble == 0 ? "on" : "trouble";
-		const QString small = !on ? QString() : trouble == 0 ? Hms(longest) : QString("%1/%2").arg(live).arg((int)st.size());
-		live_->SetState(state, small);
+		const QString tail = !on ? QString() : trouble == 0 ? Hms(longest) : QString("%1/%2").arg(live).arg((int)st.size());
+		live_->SetState(state, tail);
 		if (arrowState_ != state) { /* the arrow in the colours of its word */
 			arrowState_ = state;
 			const QString colours = !on ? QString() : trouble == 0 ? "background: #5a1714; border-color: #e0312b; color: #d8dade;"
