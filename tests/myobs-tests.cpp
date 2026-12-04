@@ -74,7 +74,11 @@ extern "C" {
 #include "interact.hpp"
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <fstream>
 #include "titles.hpp"
+#include "titledoc.hpp"
+#include "textraster.hpp"
 #include "commands.hpp"
 #include "projectdata.hpp"
 #include "projectformat.hpp"
@@ -4589,6 +4593,7 @@ void TestPlugins()
 #include "keyer-tests.hpp" /* the keyer: chroma / luma key, despill, masks, order with the colour, cost */
 #include "project-tests.hpp" /* Settings → «Проект»: exact rates, «Вертикальный», default fit, the clip clock, outputs «Запуск» */
 #include "encoder-tests.hpp" /* MyOBS Encoder: its files seek at once in the «Клип» input; the source swap waits for the air */
+#include "titledesigner-tests.hpp" /* Title Designer: frames of the In, Out before off air, fields, rows, files, Kazakh */
 
 /* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
 struct NamedTest {
@@ -4675,6 +4680,7 @@ int main()
 		{"BaseTransform", TestBaseTransform},
 		{"Titles", TestTitles},
 		{"TitleBackground", TestTitleBackground},
+		{"TitleDesigner", tdtest::Run},
 		{"ColorInput", colorin::Run},
 		{"Timers", TestTimers},
 		{"trig", trig::Run},

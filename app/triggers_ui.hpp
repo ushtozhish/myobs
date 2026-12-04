@@ -139,6 +139,8 @@ inline QString EventTitle(myobs::TriggerEvent e)
 	case E::RecordStopped: return TR("Triggers", "When the recording stops");
 	case E::StreamStarted: return TR("Triggers", "When the stream starts");
 	case E::StreamStopped: return TR("Triggers", "When the stream stops");
+	case E::TitleIn: return TR("Triggers", "When the title has appeared (its In has played)");
+	case E::TitleOut: return TR("Triggers", "When the title has gone (its Out has played)");
 	}
 	return {};
 }
@@ -260,6 +262,7 @@ struct Options {
 	bool timer = false; /* a title with a timer */
 	bool zoom = false;  /* a Zoom input */
 	bool call = false;  /* a call input: guest joined / left */
+	bool title = false; /* a title: appeared / gone */
 	/* «▶ Тест»: run these actions now (input tab: as the input's event; global: no input) */
 	std::function<void(const myobs::Trigger &)> testFire;
 	std::function<void(const myobs::Trigger &)> testFireGlobal;
@@ -987,7 +990,7 @@ inline std::vector<myobs::TriggerEvent> InputEvents()
 {
 	using E = myobs::TriggerEvent;
 	return {E::OnAir, E::OnAirEnd, E::OffAir, E::OffAirEnd, E::VideoEnded, E::PreviewIn, E::PreviewOut, E::OverlayIn, E::OverlayOut,
-		E::GuestJoined, E::GuestLeft, E::TimerZero, E::TimerLeft, E::ZoomSpeaker, E::ZoomHand, E::ZoomJoined, E::ZoomLeft};
+		E::GuestJoined, E::GuestLeft, E::TimerZero, E::TimerLeft, E::TitleIn, E::TitleOut, E::ZoomSpeaker, E::ZoomHand, E::ZoomJoined, E::ZoomLeft};
 }
 
 inline std::vector<myobs::TriggerEvent> GlobalEvents()
@@ -1016,6 +1019,8 @@ inline bool Edit(QWidget *parent, const QString &inputName, std::vector<myobs::T
 				return opt.media;
 			if (ev == E::TimerZero || ev == E::TimerLeft)
 				return opt.timer;
+			if (ev == E::TitleIn || ev == E::TitleOut)
+				return opt.title;
 			if (ev == E::ZoomSpeaker || ev == E::ZoomHand || ev == E::ZoomJoined || ev == E::ZoomLeft)
 				return opt.zoom;
 			if (ev == E::GuestJoined || ev == E::GuestLeft)

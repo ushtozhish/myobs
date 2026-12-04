@@ -931,8 +931,11 @@ void Engine::Tick(const TickInfo &ti)
 	/* frames since the last tick on the engine's clock (a late tick counts the frames it stands for) */
 	const double interval = (double)obs_get_frame_interval_ns() / 1e9;
 	double dt = ti.seconds;
-	if (interval > 0.0)
-		dt = std::max(1.0, std::round(ti.seconds / interval)) * interval;
+	uint64_t n = 1;
+	if (interval > 0.0) {
+		n = (uint64_t)std::max(1.0, std::round(ti.seconds / interval));
+		dt = (double)n * interval;
+	}
 
 	const bool live = ti.active || d.previewPlay;
 	if (live && !d.wasLive) {
@@ -943,8 +946,8 @@ void Engine::Tick(const TickInfo &ti)
 		d.player.Stop();
 		d.userHidden = false;
 	} else if (live) {
+		d.frames += n; /* the frames this tick stands for */
 		d.player.Advance(d.doc, dt);
-		d.frames++;
 	}
 	d.wasLive = live;
 	if (d.scrub >= 0.0) {

@@ -3113,6 +3113,7 @@ private:
 		if (index >= 0) {
 			o.media = inputs_[index].type == "clip" || inputs_[index].type == "audio";
 			o.timer = myobs::TitleHasTimer(inputs_[index].source);
+			o.title = myobs::IsTitle(inputs_[index].source);
 			o.zoom = myobs::IsZoom(inputs_[index].source);
 			o.call = inputs_[index].type == "call";
 		}
