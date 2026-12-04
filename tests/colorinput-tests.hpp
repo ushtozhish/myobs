@@ -147,8 +147,9 @@ void Run()
 		/* back to solid: the gradient is kept for later */
 		obs_data_t *st = obs_source_get_settings(b);
 		obs_data_set_string(st, "mode", "solid");
-		obs_source_update(b, st);
+		obs_source_update(b, st); /* applied on the next engine tick */
 		obs_data_release(st);
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
 		const auto solid = RenderRGBA(b);
 		const uint8_t *p = Px(solid, kW / 2, kH / 2);
 		Check(std::abs(p[3] - 0xC0) <= 1 && std::abs(p[0] - (0x99 * 0xC0 + 127) / 255) <= 2,
