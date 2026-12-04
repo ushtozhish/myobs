@@ -1367,6 +1367,187 @@ void TestMergeLayers()
 	      "merge (frame-coded 2-up): the 2-up before, A clean after (" + std::to_string(codes.size()) + " clean frames)");
 }
 
+/* ---- zones and «remove a colour cast» (colorgrade.hpp 7b) ---- */
+
+/* CIE Lab (D65) of a linear sRGB colour */
+std::array<float, 3> LabOf(const float lin[3])
+{
+	const float X = 0.4124f * lin[0] + 0.3576f * lin[1] + 0.1805f * lin[2];
+	const float Y = 0.2126f * lin[0] + 0.7152f * lin[1] + 0.0722f * lin[2];
+	const float Z = 0.0193f * lin[0] + 0.1192f * lin[1] + 0.9505f * lin[2];
+	auto f = [](float t) { return t > 0.008856f ? std::cbrt(t) : 7.787f * t + 16.0f / 116.0f; };
+	const float fx = f(X / 0.95047f), fy = f(Y), fz = f(Z / 1.08883f);
+	return {116.0f * fy - 16.0f, 500.0f * (fx - fy), 200.0f * (fy - fz)};
+}
+float DeltaE(std::array<float, 3> a, std::array<float, 3> b)
+{
+	return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+}
+/* a video-gamma colour through a grade (CPU), back in video gamma */
+std::array<float, 3> GradeVideo3(const myobs::Grade &g, std::array<float, 3> in)
+{
+	float v[3];
+	for (int k = 0; k < 3; k++)
+		v[k] = myobs::SrgbDecode(in[(size_t)k]);
+	myobs::ApplyGrade(myobs::MakeParams(g, nullptr), nullptr, myobs::BakeCurves(g), v);
+	return {myobs::SrgbEncode(v[0]), myobs::SrgbEncode(v[1]), myobs::SrgbEncode(v[2])};
+}
+std::array<float, 3> LabOfVideo(std::array<float, 3> v)
+{
+	const float lin[3] = {myobs::SrgbDecode(v[0]), myobs::SrgbDecode(v[1]), myobs::SrgbDecode(v[2])};
+	return LabOf(lin);
+}
+
+void TestColorZones()
+{
+	/* green light: a grey scale with a green shift; after «Green light: remove in greys» neutral, a saturated
+	 * green patch (clothes, trees) almost unchanged */
+	myobs::Grade cast;
+	myobs::ApplyZonePreset(0, cast);
+	float worstGrey = 0.0f;
+	for (int i = 1; i <= 9; i++) {
+		const float v = i / 10.0f;
+		const auto lab = LabOfVideo(GradeVideo3(cast, {v, std::min(1.0f, v + 0.05f), v}));
+		worstGrey = std::max(worstGrey, std::sqrt(lab[1] * lab[1] + lab[2] * lab[2]));
+	}
+	float worstGreen = 0.0f;
+	for (std::array<float, 3> green : {std::array<float, 3>{0.2f, 0.7f, 0.2f}, {0.1f, 0.5f, 0.15f}, {0.35f, 0.8f, 0.3f}})
+		worstGreen = std::max(worstGreen, DeltaE(LabOfVideo(green), LabOfVideo(GradeVideo3(cast, green))));
+	Check(worstGrey < 2.0f && worstGreen < 3.0f, "colour zones: «remove the cast» - green-shifted greys neutral (ΔE " + std::to_string(worstGrey) +
+							     " < 2), saturated greens kept (ΔE " + std::to_string(worstGreen) + " < 3)");
+	myobs::Grade magenta;
+	myobs::ApplyZonePreset(1, magenta);
+	const auto mg = LabOfVideo(GradeVideo3(magenta, {0.55f, 0.5f, 0.55f}));
+	const auto gUntouched = GradeVideo3(magenta, {0.5f, 0.55f, 0.5f});
+	Check(std::sqrt(mg[1] * mg[1] + mg[2] * mg[2]) < 2.0f && std::fabs(gUntouched[1] - 0.55f) < 0.005f,
+	      "colour zones: «magenta light» removes magenta in greys, a green cast stays (other hue)");
+	/* limited to zones: only the shadows ticked - a cast mid grey stays */
+	myobs::Grade onlyShadows = cast;
+	onlyShadows.cast.zone[1] = onlyShadows.cast.zone[2] = false;
+	const auto darkOut = LabOfVideo(GradeVideo3(onlyShadows, {0.1f, 0.15f, 0.1f}));
+	const auto midOut = GradeVideo3(onlyShadows, {0.5f, 0.55f, 0.5f});
+	Check(std::sqrt(darkOut[1] * darkOut[1] + darkOut[2] * darkOut[2]) < 2.0f && midOut[1] - midOut[0] > 0.04f,
+	      "colour zones: the cast removal limited to the shadows leaves the mids alone");
+
+	/* hue in the shadows changes only the dark patches */
+	myobs::Grade sh;
+	sh.zones[0].hue = 90.0f;
+	float darkMove = 0.0f, brightMove = 0.0f;
+	for (int i = 0; i < 10; i++) {
+		const float v = 0.05f + i * 0.1f;
+		const std::array<float, 3> in = {std::min(1.0f, v * 1.3f), v, v * 0.7f};
+		const float d = DeltaE(LabOfVideo(in), LabOfVideo(GradeVideo3(sh, in)));
+		if (v < 0.2f)
+			darkMove = std::max(darkMove, d);
+		else if (v > 0.5f)
+			brightMove = std::max(brightMove, d);
+	}
+	Check(darkMove > 3.0f && brightMove < 0.01f, "colour zones: hue in «Shadows» turns the dark patches (ΔE " + std::to_string(darkMove) +
+							 "), the bright ones not at all (ΔE " + std::to_string(brightMove) + ")");
+	/* smooth: no step between neighbouring levels */
+	myobs::Grade warm;
+	myobs::ApplyZonePreset(3, warm);
+	float worstStep = 0.0f;
+	std::array<float, 3> prev = GradeVideo3(warm, {0, 0, 0});
+	for (int i = 1; i <= 200; i++) {
+		const float v = i / 200.0f;
+		const auto o = GradeVideo3(warm, {v, v, v});
+		for (int k = 0; k < 3; k++)
+			worstStep = std::max(worstStep, std::fabs(o[(size_t)k] - prev[(size_t)k]));
+		prev = o;
+	}
+	Check(worstStep < 0.02f, "colour zones: «Highlights warmer» changes smoothly over the grey scale (largest step " + std::to_string(worstStep) + ")");
+
+	/* the «make neutral» eyedropper: a mid grey with a green-yellow cast, clicked -> neutral */
+	myobs::Grade n;
+	const std::array<float, 3> cast3 = {0.5f, 0.56f, 0.46f};
+	const auto seen = GradeVideo3(n, cast3);
+	const float seenF[3] = {seen[0], seen[1], seen[2]};
+	const bool took = myobs::NeutralizeZone(n, 1, seenF);
+	const auto after = LabOfVideo(GradeVideo3(n, cast3));
+	Check(took && std::sqrt(after[1] * after[1] + after[2] * after[2]) < 1.0f, "colour zones: «make neutral» in the mids makes the clicked grey neutral");
+	const float black[3] = {0.02f, 0.03f, 0.02f};
+	Check(!myobs::NeutralizeZone(n, 2, black), "colour zones: «make neutral» in the highlights refuses a dark colour");
+
+	/* saved and read back */
+	myobs::Grade z;
+	z.zones[0] = {12.0f, 1.3f, -0.2f, 0.4f, 0.1f};
+	z.zones[2].bright = -0.3f;
+	z.zoneLow = 0.25f;
+	z.zoneHigh = 0.8f;
+	z.zoneSoft = 0.1f;
+	z.showZones = true;
+	z.cast.on = true;
+	z.cast.hue = 44.0f;
+	z.cast.width = 90.0f;
+	z.cast.strength = 0.6f;
+	z.cast.protect = 0.7f;
+	z.cast.zone[1] = false;
+	const myobs::Grade back = myobs::GradeFromJson(myobs::GradeToJson(z));
+	Check(back.zones[0].hue == 12.0f && std::fabs(back.zones[0].sat - 1.3f) < 1e-5f && std::fabs(back.zones[0].green + 0.2f) < 1e-5f &&
+		      std::fabs(back.zones[0].yellow - 0.4f) < 1e-5f && std::fabs(back.zones[2].bright + 0.3f) < 1e-5f && back.zoneLow == 0.25f &&
+		      back.zoneHigh == 0.8f && std::fabs(back.zoneSoft - 0.1f) < 1e-5f && back.showZones && back.cast.on && back.cast.hue == 44.0f &&
+		      back.cast.width == 90.0f && std::fabs(back.cast.strength - 0.6f) < 1e-5f && std::fabs(back.cast.protect - 0.7f) < 1e-5f &&
+		      back.cast.zone[0] && !back.cast.zone[1] && back.cast.zone[2],
+	      "colour zones: saved and read back (zones, edges, show, cast)");
+	Check(myobs::GradeFromJson(myobs::GradeToJson(myobs::Grade())).IsIdentity() && !cast.IsIdentity(),
+	      "colour zones: an old grade without zones reads as none; a zone preset is a grade");
+
+	/* GPU = CPU reference over the 144 colours: cast removal, zones with hue / balance / brightness / edges, the
+	 * eyedropper's result, on a source and on a layer */
+	RegisterSwatch();
+	obs_data_t *sd = obs_data_create();
+	obs_data_set_int(sd, "mode", 0);
+	obs_source_t *src = obs_source_create_private("myobs_test_swatch", "zones swatch", sd);
+	obs_data_release(sd);
+	myobs::Grade mix;
+	mix.zones[0] = {-40.0f, 1.4f, 0.2f, -0.5f, 0.05f};
+	mix.zones[1] = {15.0f, 0.7f, -0.3f, 0.2f, 0.0f};
+	mix.zones[2] = {0.0f, 1.2f, 0.1f, 0.6f, -0.1f};
+	mix.zoneSoft = 0.3f;
+	mix.contrast = 1.1f;
+	struct Case {
+		const char *name;
+		myobs::Grade g;
+	};
+	myobs::Grade shown;
+	shown.showZones = true;
+	for (const Case &c : {Case{"cast removal (green light)", cast}, Case{"zones: hue, saturation, balance, brightness", mix},
+			      Case{"«make neutral» result", n}, Case{"show zones", shown}}) {
+		myobs::SetInputGrade(src, c.g);
+		WaitGradeLut(src);
+		int cells = 0;
+		const int worst = GradeWorst(src, c.g, nullptr, &cells);
+		Check(cells == 144 && worst <= 3, std::string("colour zones GPU = CPU reference: ") + c.name + " (worst " + std::to_string(worst) + ")");
+	}
+	obs_source_release(src);
+	/* the speed: zones cost a few ALU per pixel, no extra pass */
+	{
+		obs_source_t *a = MakeRect(0, 0, kW, kH, 0x608060);
+		myobs::Grade only;
+		only.gain.master = 1.01f;
+		myobs::SetInputGrade(a, only);
+		std::this_thread::sleep_for(std::chrono::milliseconds(150));
+		uint32_t st = 0;
+		auto timeIt = [&]() {
+			const uint64_t t0 = os_gettime_ns();
+			for (int i = 0; i < 20; i++)
+				(void)ReadSource(a, kW, kH, st);
+			return (os_gettime_ns() - t0) / 1e6 / 20.0;
+		};
+		const double plain = timeIt();
+		myobs::Grade full = mix;
+		full.cast = cast.cast;
+		myobs::SetInputGrade(a, full);
+		std::this_thread::sleep_for(std::chrono::milliseconds(150));
+		const double zoned = timeIt();
+		std::printf("  colour zones: a frame %.2f ms without zones, %.2f ms with zones + cast removal\n", plain, zoned);
+		Check(zoned < plain * 1.6 + 2.0, "colour zones: no extra pass - a frame with zones costs about the same (" + std::to_string(plain) + " / " +
+							  std::to_string(zoned) + " ms)");
+		obs_source_release(a);
+	}
+}
+
 /* ---- colour of ONE layer (Switcher::SetLayerGrade): the grade on the layer's own source ---- */
 
 /* the CPU reference: an 8-bit colour through the grades in order (each in linear light, as the shader) */

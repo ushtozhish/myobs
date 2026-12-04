@@ -4665,6 +4665,7 @@ int main()
 		{"OverlayPreview", TestOverlayPreview},
 		{"MergeLayers", TestMergeLayers},
 		{"LayerGrade", TestLayerGrade},
+		{"ColorZones", TestColorZones},
 		{"BaseTransform", TestBaseTransform},
 		{"Titles", TestTitles},
 		{"TitleBackground", TestTitleBackground},

@@ -178,6 +178,11 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
   carries the layer grades (innermost first) and ProgramMix runs them on the content (`DrawGraded`, 16-bit float).
   Panel: `ColorPanel::OpenLayer(host, slot)` (header + «Источник / Слой»), «Слои» rows: «Цвет», ◆, right click
   copy / paste / reset. Project: layer JSON `grade`. Command `layercolor`. Tests: video-tests.hpp TestLayerGrade.
+- Zones (colorgrade.hpp step 7b, same pass): GradeZone x3 (hue, sat, balance green/magenta + blue/yellow, bright),
+  edges zoneLow / zoneHigh / zoneSoft (smoothstep), showZones, GradeCast (near-grey cast removal: hue, width,
+  strength, protect, zones). NeutralizeZone / CastHueOf = the eyedroppers (panel tab «Зоны и оттенок», PickView on
+  the graded picture); ApplyZonePreset (4 built-ins, replace only zones / cast; colorui::ApplyPreset). Tests:
+  TestColorZones (ΔE of cast greys / saturated greens, shadows-only hue, neutral picker, JSON, GPU = CPU, speed).
 - Live pictures in Qt widgets without a native display: app/sourcegrab.hpp (CPU readback, ~15 fps).
 
 ## Key (core/keyer.*, app/key_ui.hpp «Кей»)

@@ -19,6 +19,12 @@
 //   5. gamma: v = v^(2^-gamma) for v > 0 (+gamma brightens the mids; black and white stay).
 //   6. contrast around pivot: v = (v - pivot) * contrast + pivot.
 //   7. hue rotation (degrees, around the grey axis), then saturation around Rec.709 luma.
+//  7b. ZONES (shadows / mids / highlights by Rec.709 luma, smooth edges: smoothstep over «softness»):
+//      first «remove a cast»: only near-grey pixels (chroma below a limit set by «protect saturated») of a
+//      chosen hue (± width / 2) lose that chroma, in the ticked zones; then per zone (weights blended, no
+//      steps): hue rotation, saturation, balance (green <-> magenta, blue <-> yellow: luma-neutral offsets),
+//      brightness. After the primaries (the cast is what the light left after the balance) and before curves
+//      and the LUT (a look / output transform should get a neutral picture). «Show zones» paints the zones.
 //   8. curves (optional, 1D): master then per channel, baked into one 1024-entry table per channel.
 //   9. LUT (.cube, 1D or 3D; manual trilinear in float, not the texture unit's 8-bit weights),
 //      input = video gamma values mapped from DOMAIN_MIN..MAX; mixed with the input by intensity.
@@ -42,6 +48,26 @@ struct GradeWheel {
 	float master = 0.0f;      // lift / gamma / offset: 0 = none; gain: 1 = none
 };
 
+// One tonal zone (0 shadows, 1 mids, 2 highlights)
+struct GradeZone {
+	float hue = 0.0f;    // degrees -180..180
+	float sat = 1.0f;    // 0..2
+	float green = 0.0f;  // balance -1 green .. +1 magenta
+	float yellow = 0.0f; // balance -1 blue .. +1 yellow
+	float bright = 0.0f; // -1..1
+	bool IsIdentity() const { return hue == 0.0f && sat == 1.0f && green == 0.0f && yellow == 0.0f && bright == 0.0f; }
+};
+// «Remove a colour cast» in near-grey pixels
+struct GradeCast {
+	bool on = false;
+	float hue = -130.0f;   // degrees on the vectorscope (x = Cb, y = Cr): green -130, magenta +50
+	float width = 60.0f;   // degrees 5..180
+	float strength = 1.0f; // 0..1
+	float protect = 0.5f;  // 0..1: higher = only greyer pixels are touched
+	bool zone[3] = {true, true, true};
+};
+constexpr float kZoneBalance = 0.3f; // a balance of 1 = this much chroma (video gamma)
+
 struct CurvePoint {
 	float x, y; // 0..1
 };
@@ -57,6 +83,11 @@ struct Grade {
 	float exposure = 0.0f;    // stops -5..5
 	// curves: 0 master, 1 R, 2 G, 3 B; points sorted by x; empty or {0,0}-{1,1} = identity
 	std::array<std::vector<CurvePoint>, 4> curves;
+	std::array<GradeZone, 3> zones;
+	float zoneLow = 0.3f, zoneHigh = 0.7f; // luma (video gamma) between shadows / mids and mids / highlights
+	float zoneSoft = 0.2f;                 // width of the soft edge
+	bool showZones = false;                // paint the zones (shadows blue, mids grey, highlights yellow)
+	GradeCast cast;
 	std::string lutPath; // .cube file ("" = none)
 	float lutAmount = 1.0f;
 	bool bypass = false; // before / after: the input as it is
@@ -95,6 +126,17 @@ struct GradeParams {
 	float lutAmount;
 	int lutKind;       // 0 none, 1 = 1D, 2 = 3D
 	bool curves;
+	// zones (7b)
+	bool zones;        // anything of 7b to do
+	bool showZones;
+	float zLow, zHigh, zSoft;
+	float zHue[3];     // radians
+	float zSat[3];
+	float zBal[3][3];  // RGB offset of each zone's balance
+	float zBright[3];
+	bool cast;
+	float castHue, castHalf, castStrength, castT0, castT1; // radians; chroma limits
+	float castZone[3];
 };
 GradeParams MakeParams(const Grade &g, const CubeLut *lut);
 // 1024 entries x RGB (master folded in); empty when the curves are identity
@@ -107,6 +149,21 @@ void ApplyGrade(const GradeParams &p, const CubeLut *lut, const std::vector<floa
 // the LUT lookup alone (video gamma in / out), trilinear (3D) or linear (1D)
 void LutLookup(const CubeLut &lut, const float in[3], float out[3]);
 float SrgbEncode(float v);
+// zone weights (sum 1) of a luma (video gamma)
+void ZoneWeights(const GradeParams &p, float luma, float w[3]);
+// the luma-neutral RGB offset of a zone balance
+void ZoneBalanceRgb(float green, float yellow, float rgb[3]);
+// «make neutral» eyedropper: `video` = a colour of the GRADED picture (video gamma 0..1) that should be grey;
+// zone `zone`'s balance gets the opposite shift (exact when curves / LUT are at rest; another click refines).
+// false when the colour lies outside that zone (weight < 5 %).
+bool NeutralizeZone(Grade &g, int zone, const float video[3]);
+// the hue (degrees, vectorscope angle) of a colour (video gamma) - the cast eyedropper
+float CastHueOf(const float video[3]);
+// built-in zone presets: 0 «green light: remove in greys», 1 «magenta light: remove in greys», 2 «shadows
+// cooler», 3 «highlights warmer». Only the zones / cast part of `g` is replaced (the rest kept).
+constexpr int kZonePresets = 4;
+const char *ZonePresetName(int i); // English (translated by the program, context "Color")
+void ApplyZonePreset(int i, Grade &g);
 float SrgbDecode(float v);
 // the wheel's R G B (chroma only, Y = 0) for a puck position
 void WheelRgb(float x, float y, float rgb[3]);

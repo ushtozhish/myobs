@@ -15,6 +15,7 @@
 #pragma once
 
 #include "color_ui.hpp"
+#include "dialogfit.hpp"
 #include "key_ui.hpp"
 #include "i18n.hpp"
 #include "sourcegrab.hpp"
@@ -40,6 +41,7 @@
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QMenu>
+#include <QPixmap>
 #include <QPointer>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -903,8 +905,27 @@ private:
 				}
 				check(p && p->LayerMode() && p->TargetText().contains("2"),
 				      "layer colour: the panel opened on layer 2 says so (" + (p ? p->TargetText() : QString()) + ")");
-				if (p)
+				if (!p)
+					return;
+				/* the «Zones and colour cast» tab with «Show zones» on: 35_color_zones.png, and drawn at 150 % */
+				p->ShowZonesTab(true);
+				if (auto *show = p->findChild<QPushButton *>("colorShowZones"))
+					show->click();
+				QTimer::singleShot(1200, p, [p, dir, check]() {
+					p->grab().save(dir + "/35_color_zones.png");
+					QPixmap big(p->size() * 1.5);
+					big.setDevicePixelRatio(1.5);
+					big.fill(Qt::black);
+					p->render(&big);
+					big.save(dir + "/35_color_zones_150.png");
+					blog(LOG_INFO, "demo screenshot 35_color_zones.png, 35_color_zones_150.png");
+					const QStringList hidden = dialogfit::Problems(p);
+					check(hidden.isEmpty(), "colour zones: every control of the panel in sight" + (hidden.isEmpty() ? QString() : " (" + hidden.join(", ") + ")"));
+					if (auto *show = p->findChild<QPushButton *>("colorShowZones"))
+						show->click();
+					p->ShowZonesTab(false);
 					p->close();
+				});
 			});
 		});
 	}

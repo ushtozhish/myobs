@@ -11184,4 +11184,183 @@ Shift + правый клик или Ctrl + клик — что показыва
         <translation>− стягивает матт (срезает кайму), + расширяет; пиксели картинки в 1080 строк</translation>
     </message>
 </context>
+<context>
+    <name>Color</name>
+    <message>
+        <source>The picture (on air too) in zone colours: shadows blue, mids grey, highlights yellow — to see what falls where</source>
+        <translation>Картинка (и в эфире) в цветах зон: тени синие, средние серые, света жёлтые — видно, что куда попало</translation>
+    </message>
+    <message>
+        <source>The graded input. With an eyedropper armed: click what should be grey (a wall, a shirt, asphalt) or the colour of the cast</source>
+        <translation>Вход после коррекции. С включённой пипеткой: щёлкните по тому, что должно быть серым (стена, рубашка, асфальт), или по цвету паразитного оттенка</translation>
+    </message>
+    <message>
+        <source>Eyedropper: then click on the picture what should be grey in this zone — the zone gets the opposite shift (click again to refine)</source>
+        <translation>Пипетка: затем щёлкните на картинке по тому, что должно быть серым в этой зоне, — зона получит обратный сдвиг (ещё щелчок — точнее)</translation>
+    </message>
+    <message>
+        <source>Balance in this zone only: − bluer, + more yellow</source>
+        <translation>Баланс только в этой зоне: − синее, + желтее</translation>
+    </message>
+    <message>
+        <source>Balance in this zone only: − greener, + more magenta</source>
+        <translation>Баланс только в этой зоне: − зеленее, + пурпурнее</translation>
+    </message>
+    <message>
+        <source>Blue ↔ yellow</source>
+        <translation>Синий ↔ жёлтый</translation>
+    </message>
+    <message>
+        <source>Brightness where the mids end and the highlights begin (video level)</source>
+        <translation>Яркость, где кончаются средние и начинаются света (уровень видео)</translation>
+    </message>
+    <message>
+        <source>Brightness where the shadows end and the mids begin (video level)</source>
+        <translation>Яркость, где кончаются тени и начинаются средние (уровень видео)</translation>
+    </message>
+    <message>
+        <source>Brightness</source>
+        <translation>Яркость</translation>
+    </message>
+    <message>
+        <source>Cast hue</source>
+        <translation>Оттенок</translation>
+    </message>
+    <message>
+        <source>Click what should be grey (%1)</source>
+        <translation>Щёлкните по тому, что должно быть серым (%1)</translation>
+    </message>
+    <message>
+        <source>Click where the cast shows</source>
+        <translation>Щёлкните там, где виден оттенок</translation>
+    </message>
+    <message>
+        <source>Correction</source>
+        <translation>Коррекция</translation>
+    </message>
+    <message>
+        <source>Eyedropper: the cast</source>
+        <translation>Пипетка: оттенок</translation>
+    </message>
+    <message>
+        <source>Green ↔ magenta</source>
+        <translation>Зелёный ↔ пурпурный</translation>
+    </message>
+    <message>
+        <source>Higher: only greyer pixels are cleaned, saturated colours are never touched</source>
+        <translation>Выше — чистятся только более серые пиксели, насыщенные цвета не трогаются</translation>
+    </message>
+    <message>
+        <source>Highlights</source>
+        <translation>Света</translation>
+    </message>
+    <message>
+        <source>How wide the smooth transition between zones is: no steps</source>
+        <translation>Ширина плавного перехода между зонами: без ступенек</translation>
+    </message>
+    <message>
+        <source>Make neutral</source>
+        <translation>Сделать нейтральным</translation>
+    </message>
+    <message>
+        <source>Mids (greys)</source>
+        <translation>Средние (серые)</translation>
+    </message>
+    <message>
+        <source>Mids / highlights</source>
+        <translation>Средние / света</translation>
+    </message>
+    <message>
+        <source>Mids</source>
+        <translation>Средние</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Вкл</translation>
+    </message>
+    <message>
+        <source>Only in near-grey pixels: the cast of the light goes, saturated colours (clothes, trees, logos) stay</source>
+        <translation>Только в почти серых пикселях: оттенок света уходит, насыщенные цвета (одежда, деревья, логотипы) остаются</translation>
+    </message>
+    <message>
+        <source>Protect saturated</source>
+        <translation>Защита насыщенных</translation>
+    </message>
+    <message>
+        <source>Quick:</source>
+        <translation>Быстро:</translation>
+    </message>
+    <message>
+        <source>Range width</source>
+        <translation>Ширина диапазона</translation>
+    </message>
+    <message>
+        <source>Remove a colour cast</source>
+        <translation>Убрать паразитный оттенок</translation>
+    </message>
+    <message>
+        <source>Replaces the zones and the colour cast removal; wheels, curves and LUT stay</source>
+        <translation>Заменяет зоны и удаление оттенка; круги, кривые и LUT остаются</translation>
+    </message>
+    <message>
+        <source>Reset zone</source>
+        <translation>Сбросить зону</translation>
+    </message>
+    <message>
+        <source>Shadows / mids</source>
+        <translation>Тени / средние</translation>
+    </message>
+    <message>
+        <source>Shadows</source>
+        <translation>Тени</translation>
+    </message>
+    <message>
+        <source>Show zones</source>
+        <translation>Показать зоны</translation>
+    </message>
+    <message>
+        <source>Strength</source>
+        <translation>Сила</translation>
+    </message>
+    <message>
+        <source>The hue to remove (vectorscope angle): green −130°, magenta +50°</source>
+        <translation>Оттенок, который убрать (угол на векторскопе): зелёный −130°, пурпурный +50°</translation>
+    </message>
+    <message>
+        <source>Then click on the picture where the cast shows (a grey wall in green light)</source>
+        <translation>Затем щёлкните на картинке там, где виден оттенок (серая стена в зелёном свете)</translation>
+    </message>
+    <message>
+        <source>This colour is not in that zone: pick something of the zone's brightness, or move the zone edges</source>
+        <translation>Этот цвет не в той зоне: выберите что-то с яркостью зоны или сдвиньте границы зон</translation>
+    </message>
+    <message>
+        <source>Transition softness</source>
+        <translation>Мягкость перехода</translation>
+    </message>
+    <message>
+        <source>Turns the colours of this zone around the colour wheel</source>
+        <translation>Поворачивает цвета этой зоны по цветовому кругу</translation>
+    </message>
+    <message>
+        <source>Zones and colour cast</source>
+        <translation>Зоны и оттенок</translation>
+    </message>
+    <message>
+        <source>Green light: remove in greys</source>
+        <translation>Зелёный свет: убрать в серых</translation>
+    </message>
+    <message>
+        <source>Magenta light: remove in greys</source>
+        <translation>Пурпурный свет: убрать в серых</translation>
+    </message>
+    <message>
+        <source>Shadows cooler</source>
+        <translation>Тени холоднее</translation>
+    </message>
+    <message>
+        <source>Highlights warmer</source>
+        <translation>Света теплее</translation>
+    </message>
+</context>
 </TS>

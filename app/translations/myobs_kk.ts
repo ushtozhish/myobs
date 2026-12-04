@@ -11172,4 +11172,183 @@ Shift + оң жақ шерту немесе Ctrl + шерту — не көрс�
         <translation>− маттты тарылтады (жиекті кеседі), + кеңейтеді; 1080 жолдық суреттің пикселдері</translation>
     </message>
 </context>
+<context>
+    <name>Color</name>
+    <message>
+        <source>The picture (on air too) in zone colours: shadows blue, mids grey, highlights yellow — to see what falls where</source>
+        <translation>Сурет (эфирде де) аймақ түстерінде: көлеңкелер көк, орталар сұр, жарықтар сары — не қайда түскені көрінеді</translation>
+    </message>
+    <message>
+        <source>The graded input. With an eyedropper armed: click what should be grey (a wall, a shirt, asphalt) or the colour of the cast</source>
+        <translation>Түзетуден кейінгі кіріс. Пипетка қосулы кезде: сұр болуы керек нәрсені (қабырға, жейде, асфальт) немесе бөгде реңктің түсін шертіңіз</translation>
+    </message>
+    <message>
+        <source>Eyedropper: then click on the picture what should be grey in this zone — the zone gets the opposite shift (click again to refine)</source>
+        <translation>Пипетка: содан кейін суретте осы аймақта сұр болуы керек нәрсені шертіңіз — аймақ кері ығысу алады (тағы шерту — дәлірек)</translation>
+    </message>
+    <message>
+        <source>Balance in this zone only: − bluer, + more yellow</source>
+        <translation>Тек осы аймақтағы баланс: − көгірек, + сарырақ</translation>
+    </message>
+    <message>
+        <source>Balance in this zone only: − greener, + more magenta</source>
+        <translation>Тек осы аймақтағы баланс: − жасылырақ, + күлгінірек</translation>
+    </message>
+    <message>
+        <source>Blue ↔ yellow</source>
+        <translation>Көк ↔ сары</translation>
+    </message>
+    <message>
+        <source>Brightness where the mids end and the highlights begin (video level)</source>
+        <translation>Орталар аяқталып, жарықтар басталатын жарықтық (бейне деңгейі)</translation>
+    </message>
+    <message>
+        <source>Brightness where the shadows end and the mids begin (video level)</source>
+        <translation>Көлеңкелер аяқталып, орталар басталатын жарықтық (бейне деңгейі)</translation>
+    </message>
+    <message>
+        <source>Brightness</source>
+        <translation>Жарықтық</translation>
+    </message>
+    <message>
+        <source>Cast hue</source>
+        <translation>Реңк</translation>
+    </message>
+    <message>
+        <source>Click what should be grey (%1)</source>
+        <translation>Сұр болуы керек нәрсені шертіңіз (%1)</translation>
+    </message>
+    <message>
+        <source>Click where the cast shows</source>
+        <translation>Реңк көрінетін жерді шертіңіз</translation>
+    </message>
+    <message>
+        <source>Correction</source>
+        <translation>Түзету</translation>
+    </message>
+    <message>
+        <source>Eyedropper: the cast</source>
+        <translation>Пипетка: реңк</translation>
+    </message>
+    <message>
+        <source>Green ↔ magenta</source>
+        <translation>Жасыл ↔ күлгін</translation>
+    </message>
+    <message>
+        <source>Higher: only greyer pixels are cleaned, saturated colours are never touched</source>
+        <translation>Жоғары болса — тек сұрырақ пиксельдер тазартылады, қанық түстерге тиіспейді</translation>
+    </message>
+    <message>
+        <source>Highlights</source>
+        <translation>Жарықтар</translation>
+    </message>
+    <message>
+        <source>How wide the smooth transition between zones is: no steps</source>
+        <translation>Аймақтар арасындағы біркелкі өтудің ені: сатысыз</translation>
+    </message>
+    <message>
+        <source>Make neutral</source>
+        <translation>Бейтарап ету</translation>
+    </message>
+    <message>
+        <source>Mids (greys)</source>
+        <translation>Орталар (сұр)</translation>
+    </message>
+    <message>
+        <source>Mids / highlights</source>
+        <translation>Орталар / жарықтар</translation>
+    </message>
+    <message>
+        <source>Mids</source>
+        <translation>Орталар</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Қосу</translation>
+    </message>
+    <message>
+        <source>Only in near-grey pixels: the cast of the light goes, saturated colours (clothes, trees, logos) stay</source>
+        <translation>Тек сұрға жақын пиксельдерде: жарықтың реңкі кетеді, қанық түстер (киім, ағаштар, логотиптер) қалады</translation>
+    </message>
+    <message>
+        <source>Protect saturated</source>
+        <translation>Қанықтарды қорғау</translation>
+    </message>
+    <message>
+        <source>Quick:</source>
+        <translation>Жылдам:</translation>
+    </message>
+    <message>
+        <source>Range width</source>
+        <translation>Ауқым ені</translation>
+    </message>
+    <message>
+        <source>Remove a colour cast</source>
+        <translation>Бөгде реңкті жою</translation>
+    </message>
+    <message>
+        <source>Replaces the zones and the colour cast removal; wheels, curves and LUT stay</source>
+        <translation>Аймақтар мен реңк жоюды ауыстырады; дөңгелектер, қисықтар және LUT қалады</translation>
+    </message>
+    <message>
+        <source>Reset zone</source>
+        <translation>Аймақты қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>Shadows / mids</source>
+        <translation>Көлеңкелер / орталар</translation>
+    </message>
+    <message>
+        <source>Shadows</source>
+        <translation>Көлеңкелер</translation>
+    </message>
+    <message>
+        <source>Show zones</source>
+        <translation>Аймақтарды көрсету</translation>
+    </message>
+    <message>
+        <source>Strength</source>
+        <translation>Күші</translation>
+    </message>
+    <message>
+        <source>The hue to remove (vectorscope angle): green −130°, magenta +50°</source>
+        <translation>Жойылатын реңк (векторскоп бұрышы): жасыл −130°, күлгін +50°</translation>
+    </message>
+    <message>
+        <source>Then click on the picture where the cast shows (a grey wall in green light)</source>
+        <translation>Содан кейін суретте реңк көрінетін жерді шертіңіз (жасыл жарықтағы сұр қабырға)</translation>
+    </message>
+    <message>
+        <source>This colour is not in that zone: pick something of the zone's brightness, or move the zone edges</source>
+        <translation>Бұл түс сол аймақта емес: аймақ жарықтығындағы нәрсені таңдаңыз немесе аймақ шекараларын жылжытыңыз</translation>
+    </message>
+    <message>
+        <source>Transition softness</source>
+        <translation>Өту жұмсақтығы</translation>
+    </message>
+    <message>
+        <source>Turns the colours of this zone around the colour wheel</source>
+        <translation>Осы аймақтың түстерін түс шеңбері бойынша бұрады</translation>
+    </message>
+    <message>
+        <source>Zones and colour cast</source>
+        <translation>Аймақтар мен реңк</translation>
+    </message>
+    <message>
+        <source>Green light: remove in greys</source>
+        <translation>Жасыл жарық: сұрлардан жою</translation>
+    </message>
+    <message>
+        <source>Magenta light: remove in greys</source>
+        <translation>Күлгін жарық: сұрлардан жою</translation>
+    </message>
+    <message>
+        <source>Shadows cooler</source>
+        <translation>Көлеңкелер суығырақ</translation>
+    </message>
+    <message>
+        <source>Highlights warmer</source>
+        <translation>Жарықтар жылырақ</translation>
+    </message>
+</context>
 </TS>

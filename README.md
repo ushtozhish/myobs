@@ -455,6 +455,15 @@ that shows the input — Program, tiles, layers, recordings.
   in the input «Blank 1»»); **Source / Layer** switches between the two. ◆ on the row = the layer has its own
   grade; right click on «Colour»: copy / paste / reset. Saved with the layer in the project; works in MERGE,
   overlays, screens and NDI. Commands `layercolor <input> <layer> preset <name> | bypass on | off | toggle | reset`.
+- **Zones and colour cast** tab: **Shadows / Mids (greys) / Highlights** — each with a Hue knob (±180°), saturation
+  (0–200 %), balance green ↔ magenta and blue ↔ yellow, brightness; two zone edges and «Transition softness»
+  (smooth, no steps); **Show zones** paints the picture blue / grey / yellow. **Make neutral** (eyedropper per zone):
+  click what should be grey — the zone gets the opposite shift. **Remove a colour cast**: eyedropper or Hue knob,
+  range width, strength, **Protect saturated**, zones ticked — cleans the light's cast (green LED light) only in
+  near-grey pixels, saturated colours (clothes, trees, logos) stay. After Lift / Gamma / Gain, before curves and
+  LUT; for an input and for a layer; on the GPU in the same pass. Built-in presets «Green light: remove in greys»,
+  «Magenta light: remove in greys», «Shadows cooler», «Highlights warmer» (they change only the zones), own presets
+  as before.
 
 ## Key (Chroma Key / Luma Key)
 

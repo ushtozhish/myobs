@@ -12,9 +12,14 @@
  * LAYER (opened by «Цвет» on a row of the «Слои» window: only that layer inside that input, after the
  * source's grade; Switcher::SetLayerGrade). The header says which; «Источник / Слой» switches between the
  * two when the panel came from a layer. Commands for a layer: layercolor <input> <layer> preset | bypass |
- * reset. */
+ * reset.
+ * «Zones» tab: shadows / mids / highlights (hue knob, saturation, balance green <-> magenta and blue <-> yellow,
+ * brightness; two edges and softness; «Show zones»), the «make neutral» eyedropper per zone and «Remove a
+ * colour cast» (eyedropper or hue knob, width, strength, protect saturated, zones) on a picture of the
+ * graded input; built-in presets (green / magenta light in greys, cooler shadows, warmer highlights). */
 #pragma once
 
+#include "dialogfit.hpp"
 #include "i18n.hpp"
 #include "sourcegrab.hpp"
 
@@ -22,6 +27,7 @@
 
 #include "colorgrade.hpp"
 #include "commands.hpp"
+#include "knob.hpp"
 #include "switcher.hpp"
 
 #include <QApplication>
@@ -49,6 +55,9 @@
 #include <QSlider>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QCheckBox>
+#include <QGroupBox>
+#include <QTabWidget>
 
 #include <algorithm>
 #include <array>
@@ -69,6 +78,31 @@ inline QJsonObject Presets()
 inline void SavePresets(const QJsonObject &o)
 {
 	QSettings().setValue("color/presets", QJsonDocument(o).toJson(QJsonDocument::Compact));
+}
+/* built-in zone presets (core ApplyZonePreset): by the English or the translated name; -1 = not one */
+inline int BuiltinPreset(const QString &name)
+{
+	for (int i = 0; i < myobs::kZonePresets; i++)
+		if (name.compare(myobs::ZonePresetName(i), Qt::CaseInsensitive) == 0 ||
+		    name.compare(i18n::TrCore(QString(myobs::ZonePresetName(i)), "Color"), Qt::CaseInsensitive) == 0)
+			return i;
+	return -1;
+}
+/* a preset onto a grade: a saved one replaces it, a built-in zone preset replaces only the zones / cast */
+inline bool ApplyPreset(const QString &name, myobs::Grade &g)
+{
+	myobs::Grade p;
+	const QJsonObject all = Presets();
+	for (auto it = all.begin(); it != all.end(); ++it)
+		if (it.key().compare(name, Qt::CaseInsensitive) == 0) {
+			g = myobs::GradeFromJson(it.value().toString().toStdString());
+			return true;
+		}
+	const int b = BuiltinPreset(name);
+	if (b < 0)
+		return false;
+	myobs::ApplyZonePreset(b, g);
+	return true;
 }
 inline bool PresetGrade(const QString &name, myobs::Grade &g)
 {
@@ -775,6 +809,87 @@ private:
 	int histMax_ = 0;
 };
 
+/* ---- the graded picture for the eyedroppers ---- */
+
+class PickView : public QWidget {
+public:
+	explicit PickView(QWidget *parent) : QWidget(parent)
+	{
+		setMinimumSize(320, 180);
+		setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+		setMouseTracking(true);
+	}
+	void SetImage(const QImage &img)
+	{
+		img_ = img;
+		if (isVisible())
+			update();
+	}
+	void Arm(const QString &what)
+	{
+		armed_ = what;
+		setCursor(what.isEmpty() ? Qt::ArrowCursor : Qt::CrossCursor);
+		update();
+	}
+	bool Armed() const { return !armed_.isEmpty(); }
+	/* a click on the picture: the colour there (5 x 5 px average, video gamma 0..1) */
+	std::function<void(const float[3])> picked;
+
+protected:
+	QRectF Pic() const
+	{
+		if (img_.isNull())
+			return QRectF(rect());
+		const double k = std::min(width() / (double)img_.width(), height() / (double)img_.height());
+		const QSizeF sz(img_.width() * k, img_.height() * k);
+		return QRectF(QPointF((width() - sz.width()) / 2, (height() - sz.height()) / 2), sz);
+	}
+	void paintEvent(QPaintEvent *) override
+	{
+		QPainter g(this);
+		g.fillRect(rect(), QColor("#0b0c0e"));
+		if (!img_.isNull())
+			g.drawImage(Pic(), img_);
+		if (!armed_.isEmpty()) {
+			g.setPen(QColor("#ff9a3c"));
+			g.drawRect(rect().adjusted(0, 0, -1, -1));
+			g.fillRect(QRect(0, 0, width(), fontMetrics().height() + 6), QColor(0, 0, 0, 170));
+			g.drawText(QRect(4, 2, width() - 8, fontMetrics().height() + 2), Qt::AlignLeft | Qt::AlignVCenter, armed_);
+		}
+	}
+	void mousePressEvent(QMouseEvent *e) override
+	{
+		if (armed_.isEmpty() || img_.isNull() || e->button() != Qt::LeftButton)
+			return;
+		const QRectF r = Pic();
+		if (!r.contains(e->position()))
+			return;
+		const int cx = (int)((e->position().x() - r.left()) / r.width() * img_.width());
+		const int cy = (int)((e->position().y() - r.top()) / r.height() * img_.height());
+		const QImage im = img_.convertToFormat(QImage::Format_RGBA8888);
+		double sum[3] = {0, 0, 0};
+		int n = 0;
+		for (int y = std::max(0, cy - 2); y <= std::min(im.height() - 1, cy + 2); y++)
+			for (int x = std::max(0, cx - 2); x <= std::min(im.width() - 1, cx + 2); x++) {
+				const uchar *p = im.constScanLine(y) + x * 4;
+				if (p[3] < 8)
+					continue;
+				for (int c = 0; c < 3; c++)
+					sum[c] += p[c] * 255.0 / p[3] / 255.0; /* un-premultiplied */
+				n++;
+			}
+		Arm(QString());
+		if (!n || !picked)
+			return;
+		const float v[3] = {(float)(sum[0] / n), (float)(sum[1] / n), (float)(sum[2] / n)};
+		picked(v);
+	}
+
+private:
+	QImage img_;
+	QString armed_;
+};
+
 /* ---- the panel ---- */
 
 class ColorPanel : public QDialog {
@@ -988,7 +1103,17 @@ public:
 		connect(scopeLayout_, &QComboBox::currentIndexChanged, this, applyScopes);
 		connect(scopeRgb_, &QComboBox::currentIndexChanged, this, applyScopes);
 		connect(scopeLog_, &QPushButton::toggled, this, applyScopes);
-		root->addLayout(low, 1);
+		tabs_ = new QTabWidget(this);
+		tabs_->setObjectName("colorTabs");
+		auto *lowPage = new QWidget(tabs_);
+		lowPage->setLayout(low);
+		tabs_->addTab(lowPage, TR("Color", "Correction"));
+		tabs_->addTab(BuildZones(), TR("Color", "Zones and colour cast"));
+		connect(tabs_, &QTabWidget::currentChanged, this, [this]() {
+			if (isVisible())
+				dialogfit::Fit(this, true); /* the zones need more room than the curves: grow, never cut */
+		});
+		root->addWidget(tabs_, 1);
 
 		auto *bottom = new QHBoxLayout();
 		error_ = new QLabel(this);
@@ -1007,6 +1132,7 @@ public:
 				return;
 			for (Scope *s : scope_)
 				s->SetImage(img);
+			pick_->SetImage(img);
 		};
 
 		for (int k = 0; k < 2; k++)
@@ -1062,9 +1188,10 @@ public:
 			Apply();
 		});
 		connect(apply, &QPushButton::clicked, this, [this]() {
-			myobs::Grade g;
-			if (presets_->currentIndex() < 0 || !PresetGrade(presets_->currentText(), g))
+			myobs::Grade g = grade_;
+			if (presets_->currentIndex() < 0 || !ApplyPreset(presets_->currentText(), g))
 				return;
+			Begin();
 			grade_ = g;
 			Fill();
 			Apply();
@@ -1084,8 +1211,8 @@ public:
 			FillPresets(name);
 		});
 		connect(del, &QPushButton::clicked, this, [this]() {
-			if (presets_->currentIndex() < 0)
-				return;
+			if (presets_->currentIndex() < 0 || BuiltinPreset(presets_->currentText()) >= 0)
+				return; /* the built-in ones stay */
 			QJsonObject p = Presets();
 			p.remove(presets_->currentText());
 			SavePresets(p);
@@ -1177,6 +1304,7 @@ public:
 		activateWindow();
 	}
 	bool LayerMode() const { return layerMode_ && layerHolder_; }
+	void ShowZonesTab(bool zones) { tabs_->setCurrentIndex(zones ? 1 : 0); }
 	QString TargetText() const
 	{
 		const QString name = input_->currentText().section("  ", 1);
@@ -1286,6 +1414,8 @@ private:
 		const QJsonObject p = Presets();
 		for (auto it = p.begin(); it != p.end(); ++it)
 			presets_->addItem(it.key());
+		for (int i = 0; i < myobs::kZonePresets; i++) /* built-in, after the operator's own */
+			presets_->addItem(i18n::TrCore(QString(myobs::ZonePresetName(i)), "Color"));
 		if (!select.isEmpty())
 			presets_->setCurrentIndex(presets_->findText(select));
 	}
@@ -1311,7 +1441,244 @@ private:
 		lutName_->setText(grade_.lutPath.empty() ? TR("Color", "no LUT") : QFileInfo(QString::fromStdString(grade_.lutPath)).fileName());
 		lutName_->setToolTip(QString::fromStdString(grade_.lutPath));
 		paste_->setEnabled(HasClip());
+		FillZones();
 		filling_ = false;
+	}
+	/* «Zones and colour cast» tab */
+	QWidget *BuildZones()
+	{
+		auto *page = new QWidget(this);
+		page->setObjectName("colorZones");
+		auto *v = new QVBoxLayout(page);
+		auto *top = new QHBoxLayout();
+		top->addWidget(new QLabel(TR("Color", "Quick:"), page));
+		for (int i = 0; i < myobs::kZonePresets; i++) {
+			auto *b = new QPushButton(i18n::TrCore(QString(myobs::ZonePresetName(i)), "Color"), page);
+			b->setToolTip(TR("Color", "Replaces the zones and the colour cast removal; wheels, curves and LUT stay"));
+			connect(b, &QPushButton::clicked, this, [this, i]() {
+				Begin();
+				myobs::ApplyZonePreset(i, grade_);
+				Fill();
+				Apply();
+			});
+			top->addWidget(b);
+		}
+		top->addStretch(1);
+		showZones_ = new QPushButton(TR("Color", "Show zones"), page);
+		showZones_->setObjectName("colorShowZones");
+		showZones_->setCheckable(true);
+		showZones_->setToolTip(TR("Color", "The picture (on air too) in zone colours: shadows blue, mids grey, highlights yellow — "
+						   "to see what falls where"));
+		connect(showZones_, &QPushButton::toggled, this, [this](bool on) {
+			if (filling_)
+				return;
+			grade_.showZones = on;
+			Apply();
+		});
+		top->addWidget(showZones_);
+		v->addLayout(top);
+
+		auto *mid = new QHBoxLayout();
+		/* the picture and the zone edges */
+		auto *left = new QVBoxLayout();
+		pick_ = new PickView(page);
+		pick_->setToolTip(TR("Color", "The graded input. With an eyedropper armed: click what should be grey (a wall, a shirt, asphalt) "
+					      "or the colour of the cast"));
+		pick_->picked = [this](const float c[3]) { Picked(c); };
+		left->addWidget(pick_, 1);
+		auto slider = [&](QWidget *parent, const QString &title, double lo, double hi, double def, int dec, const QString &unit,
+				  std::function<void(double)> set) {
+			knobui::Spec sp;
+			sp.lo = lo;
+			sp.hi = hi;
+			sp.def = def;
+			sp.dec = dec;
+			sp.unit = unit;
+			sp.sign = lo < 0.0;
+			auto *k = new knobui::Knob(title, sp, parent, knobui::Look::Slider);
+			k->onChanged = [this, set](double x) {
+				Begin();
+				set(x);
+				Apply();
+			};
+			return k;
+		};
+		zLow_ = slider(page, TR("Color", "Shadows / mids"), 0, 100, 30, 0, " %", [this](double x) { grade_.zoneLow = (float)(x / 100.0); });
+		zHigh_ = slider(page, TR("Color", "Mids / highlights"), 0, 100, 70, 0, " %", [this](double x) { grade_.zoneHigh = (float)(x / 100.0); });
+		zSoft_ = slider(page, TR("Color", "Transition softness"), 0, 100, 20, 0, " %", [this](double x) { grade_.zoneSoft = (float)(x / 100.0); });
+		zLow_->SetToolTip(TR("Color", "Brightness where the shadows end and the mids begin (video level)"));
+		zHigh_->SetToolTip(TR("Color", "Brightness where the mids end and the highlights begin (video level)"));
+		zSoft_->SetToolTip(TR("Color", "How wide the smooth transition between zones is: no steps"));
+		left->addWidget(zLow_);
+		left->addWidget(zHigh_);
+		left->addWidget(zSoft_);
+		mid->addLayout(left, 3);
+
+		/* three zones */
+		const QString names[3] = {TR("Color", "Shadows"), TR("Color", "Mids (greys)"), TR("Color", "Highlights")};
+		for (int z = 0; z < 3; z++) {
+			auto *box = new QGroupBox(names[z], page);
+			box->setObjectName(QString("colorZone%1").arg(z));
+			auto *col = new QVBoxLayout(box);
+			knobui::Spec hs;
+			hs.lo = -180;
+			hs.hi = 180;
+			hs.def = 0;
+			hs.dec = 0;
+			hs.unit = "°";
+			hs.sign = true;
+			ZoneUi &u = zui_[z];
+			u.hue = new knobui::Knob(TR("Color", "Hue"), hs, box);
+			u.hue->SetToolTip(TR("Color", "Turns the colours of this zone around the colour wheel"));
+			u.hue->onChanged = [this, z](double x) {
+				Begin();
+				grade_.zones[(size_t)z].hue = (float)x;
+				Apply();
+			};
+			col->addWidget(u.hue, 0, Qt::AlignHCenter);
+			u.sat = slider(box, TR("Color", "Saturation"), 0, 200, 100, 0, " %", [this, z](double x) { grade_.zones[(size_t)z].sat = (float)(x / 100.0); });
+			u.green = slider(box, TR("Color", "Green ↔ magenta"), -100, 100, 0, 0, QString(),
+					 [this, z](double x) { grade_.zones[(size_t)z].green = (float)(x / 100.0); });
+			u.yellow = slider(box, TR("Color", "Blue ↔ yellow"), -100, 100, 0, 0, QString(),
+					  [this, z](double x) { grade_.zones[(size_t)z].yellow = (float)(x / 100.0); });
+			u.bright = slider(box, TR("Color", "Brightness"), -100, 100, 0, 0, QString(),
+					  [this, z](double x) { grade_.zones[(size_t)z].bright = (float)(x / 100.0); });
+			u.green->SetToolTip(TR("Color", "Balance in this zone only: − greener, + more magenta"));
+			u.yellow->SetToolTip(TR("Color", "Balance in this zone only: − bluer, + more yellow"));
+			for (knobui::Knob *k : {u.sat, u.green, u.yellow, u.bright})
+				col->addWidget(k);
+			u.neutral = new QPushButton(TR("Color", "Make neutral"), box);
+			u.neutral->setObjectName(QString("colorNeutral%1").arg(z));
+			u.neutral->setToolTip(TR("Color", "Eyedropper: then click on the picture what should be grey in this zone — the zone gets the "
+							  "opposite shift (click again to refine)"));
+			connect(u.neutral, &QPushButton::clicked, this, [this, z, names]() {
+				pickWhat_ = z;
+				pick_->Arm(TR("Color", "Click what should be grey (%1)").arg(names[z]));
+			});
+			col->addWidget(u.neutral);
+			auto *reset = new QPushButton(TR("Color", "Reset zone"), box);
+			connect(reset, &QPushButton::clicked, this, [this, z]() {
+				Begin();
+				grade_.zones[(size_t)z] = myobs::GradeZone();
+				Fill();
+				Apply();
+			});
+			col->addWidget(reset);
+			col->addStretch(1);
+			mid->addWidget(box, 2);
+		}
+
+		/* colour cast */
+		auto *cast = new QGroupBox(TR("Color", "Remove a colour cast"), page);
+		cast->setObjectName("colorCast");
+		cast->setToolTip(TR("Color", "Only in near-grey pixels: the cast of the light goes, saturated colours (clothes, trees, logos) stay"));
+		auto *cc = new QVBoxLayout(cast);
+		castOn_ = new QCheckBox(TR("Color", "On"), cast);
+		connect(castOn_, &QCheckBox::toggled, this, [this](bool on) {
+			if (filling_)
+				return;
+			Begin();
+			grade_.cast.on = on;
+			Apply();
+		});
+		cc->addWidget(castOn_);
+		auto *castPick = new QPushButton(TR("Color", "Eyedropper: the cast"), cast);
+		castPick->setObjectName("colorCastPick");
+		castPick->setToolTip(TR("Color", "Then click on the picture where the cast shows (a grey wall in green light)"));
+		connect(castPick, &QPushButton::clicked, this, [this]() {
+			pickWhat_ = 3;
+			pick_->Arm(TR("Color", "Click where the cast shows"));
+		});
+		cc->addWidget(castPick);
+		knobui::Spec hs;
+		hs.lo = -180;
+		hs.hi = 180;
+		hs.def = -130;
+		hs.dec = 0;
+		hs.unit = "°";
+		hs.sign = true;
+		castHue_ = new knobui::Knob(TR("Color", "Cast hue"), hs, cast);
+		castHue_->SetToolTip(TR("Color", "The hue to remove (vectorscope angle): green −130°, magenta +50°"));
+		castHue_->onChanged = [this](double x) {
+			Begin();
+			grade_.cast.hue = (float)x;
+			grade_.cast.on = true;
+			Fill();
+			Apply();
+		};
+		cc->addWidget(castHue_, 0, Qt::AlignHCenter);
+		castSwatch_ = new QLabel(cast);
+		castSwatch_->setMinimumHeight(10);
+		cc->addWidget(castSwatch_);
+		castWidth_ = slider(cast, TR("Color", "Range width"), 5, 180, 60, 0, "°", [this](double x) { grade_.cast.width = (float)x; });
+		castStrength_ = slider(cast, TR("Color", "Strength"), 0, 100, 100, 0, " %", [this](double x) { grade_.cast.strength = (float)(x / 100.0); });
+		castProtect_ = slider(cast, TR("Color", "Protect saturated"), 0, 100, 50, 0, " %", [this](double x) { grade_.cast.protect = (float)(x / 100.0); });
+		castProtect_->SetToolTip(TR("Color", "Higher: only greyer pixels are cleaned, saturated colours are never touched"));
+		for (knobui::Knob *k : {castWidth_, castStrength_, castProtect_})
+			cc->addWidget(k);
+		auto *zr = new QHBoxLayout();
+		const QString shortNames[3] = {TR("Color", "Shadows"), TR("Color", "Mids"), TR("Color", "Highlights")};
+		for (int z = 0; z < 3; z++) {
+			castZone_[z] = new QCheckBox(shortNames[z], cast);
+			connect(castZone_[z], &QCheckBox::toggled, this, [this, z](bool on) {
+				if (filling_)
+					return;
+				Begin();
+				grade_.cast.zone[z] = on;
+				Apply();
+			});
+			zr->addWidget(castZone_[z]);
+		}
+		cc->addLayout(zr);
+		cc->addStretch(1);
+		mid->addWidget(cast, 2);
+		v->addLayout(mid, 1);
+		return page;
+	}
+	void FillZones()
+	{
+		if (!pick_)
+			return;
+		showZones_->setChecked(grade_.showZones);
+		zLow_->SetValue(grade_.zoneLow * 100.0);
+		zHigh_->SetValue(grade_.zoneHigh * 100.0);
+		zSoft_->SetValue(grade_.zoneSoft * 100.0);
+		for (int z = 0; z < 3; z++) {
+			const myobs::GradeZone &zn = grade_.zones[(size_t)z];
+			zui_[z].hue->SetValue(zn.hue);
+			zui_[z].sat->SetValue(zn.sat * 100.0);
+			zui_[z].green->SetValue(zn.green * 100.0);
+			zui_[z].yellow->SetValue(zn.yellow * 100.0);
+			zui_[z].bright->SetValue(zn.bright * 100.0);
+			castZone_[z]->setChecked(grade_.cast.zone[z]);
+		}
+		castOn_->setChecked(grade_.cast.on);
+		castHue_->SetValue(grade_.cast.hue);
+		castWidth_->SetValue(grade_.cast.width);
+		castStrength_->SetValue(grade_.cast.strength * 100.0);
+		castProtect_->SetValue(grade_.cast.protect * 100.0);
+		/* the cast's colour: the hue on the vectorscope as a swatch */
+		const double a = grade_.cast.hue * kPi / 180.0;
+		float rgb[3];
+		myobs::WheelRgb((float)(0.3 * std::cos(a)), (float)(0.3 * std::sin(a)), rgb);
+		const QColor c = QColor::fromRgbF(std::clamp(0.5f + rgb[0], 0.0f, 1.0f), std::clamp(0.5f + rgb[1], 0.0f, 1.0f), std::clamp(0.5f + rgb[2], 0.0f, 1.0f));
+		castSwatch_->setStyleSheet(QString("background: %1;").arg(c.name()));
+	}
+	/* an eyedropper's click on the picture */
+	void Picked(const float c[3])
+	{
+		Begin();
+		if (pickWhat_ >= 0 && pickWhat_ < 3) {
+			if (!myobs::NeutralizeZone(grade_, pickWhat_, c)) {
+				error_->setText(TR("Color", "This colour is not in that zone: pick something of the zone's brightness, or move the zone edges"));
+				return;
+			}
+		} else if (pickWhat_ == 3) {
+			grade_.cast.hue = myobs::CastHueOf(c);
+			grade_.cast.on = true;
+		}
+		Fill();
+		Apply();
 	}
 	void Begin() { editing_.start(); }
 	void Apply()
@@ -1335,6 +1702,19 @@ private:
 	QBoxLayout *scopesBox_ = nullptr;
 	QPushButton *bypass_ = nullptr, *paste_ = nullptr;
 	QLabel *target_ = nullptr;
+	struct ZoneUi {
+		knobui::Knob *hue = nullptr, *sat = nullptr, *green = nullptr, *yellow = nullptr, *bright = nullptr;
+		QPushButton *neutral = nullptr;
+	};
+	ZoneUi zui_[3];
+	QTabWidget *tabs_ = nullptr;
+	PickView *pick_ = nullptr;
+	QPushButton *showZones_ = nullptr;
+	knobui::Knob *zLow_ = nullptr, *zHigh_ = nullptr, *zSoft_ = nullptr, *castHue_ = nullptr, *castWidth_ = nullptr, *castStrength_ = nullptr,
+		     *castProtect_ = nullptr;
+	QCheckBox *castOn_ = nullptr, *castZone_[3] = {};
+	QLabel *castSwatch_ = nullptr;
+	int pickWhat_ = -1; /* 0..2 neutral in a zone, 3 the cast */
 	QWidget *modeBox_ = nullptr;
 	QPushButton *modeSource_ = nullptr, *modeLayer_ = nullptr;
 	obs_source_t *layerHost_ = nullptr, *layerHolder_ = nullptr; /* compared only, never used: the layer's input host and source */
@@ -1378,10 +1758,8 @@ inline void RegisterCommands(myobs::Switcher *sw, std::function<int(const myobs:
 		const QString what = QString::fromStdString(myobs::ArgText(a, 1)).toLower();
 		myobs::Grade g = myobs::InputGrade(src);
 		if (what == "preset") {
-			myobs::Grade p;
-			if (!PresetGrade(QString::fromStdString(myobs::ArgText(a, 2)), p))
+			if (!ApplyPreset(QString::fromStdString(myobs::ArgText(a, 2)), g))
 				return false;
-			g = p;
 		} else if (what == "bypass") {
 			const QString v = QString::fromStdString(myobs::ArgText(a, 2)).toLower();
 			g.bypass = v == "on" || v == "1" || v == "true" ? true : v == "off" || v == "0" || v == "false" ? false : !g.bypass;
@@ -1404,10 +1782,8 @@ inline void RegisterCommands(myobs::Switcher *sw, std::function<int(const myobs:
 		const QString what = QString::fromStdString(myobs::ArgText(a, 2)).toLower();
 		myobs::Grade g = sw->LayerGrade(i, slot);
 		if (what == "preset") {
-			myobs::Grade p;
-			if (!PresetGrade(QString::fromStdString(myobs::ArgText(a, 3)), p))
+			if (!ApplyPreset(QString::fromStdString(myobs::ArgText(a, 3)), g))
 				return false;
-			g = p;
 		} else if (what == "bypass") {
 			const QString v = QString::fromStdString(myobs::ArgText(a, 3)).toLower();
 			g.bypass = v == "on" || v == "1" || v == "true" ? true : v == "off" || v == "0" || v == "false" ? false : !g.bypass;
