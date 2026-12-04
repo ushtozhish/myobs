@@ -12,6 +12,7 @@
 #include <obs.h>
 
 #include "audiobus.hpp"
+#include "colorgrade.hpp"
 #include "layers.hpp"
 #include "program.hpp"
 #include "stinger.hpp"
@@ -133,6 +134,15 @@ public:
 	bool MoveLayer(int index, int from, int to); // swaps two slots (z-order)
 	float LayerAlpha(int index, int slot) const; // opacity applied now (fades included)
 	bool CanBeLayer(int host, int layerInput) const; // not itself, not an input that contains the host
+	// Colour of ONE layer (colorgrade.hpp): the grade filter on the layer's own source, so only this use of
+	// the layer input inside this host is graded - after the input's own grade (which is in every use).
+	// Kept with the slot (a new input in the slot keeps it, MoveLayer moves it, clearing the slot drops it).
+	// MERGE draws it too (MergeElement::grades). false for an empty slot. Any thread.
+	bool SetLayerGrade(int index, int slot, const Grade &g);
+	Grade LayerGrade(int index, int slot) const;     // identity when none
+	bool HasLayerGrade(int index, int slot) const;   // the slot holds a grade (bypassed or not)
+	bool LayerGraded(int index, int slot) const;     // ... that changes the picture now
+	obs_source_t *LayerGradeHolderRef(int index, int slot) const; // the layer's source (new reference) or nullptr
 	// The base picture of an input (the input itself under its layers), transformed like a layer (layers.hpp:
 	// x / y / scale / rotation / crop / opacity / flipH / flipV; input, visible, sound and transition unused).
 	// The fit («Картинка в кадре») applies first. Any thread.

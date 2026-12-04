@@ -1367,6 +1367,201 @@ void TestMergeLayers()
 	      "merge (frame-coded 2-up): the 2-up before, A clean after (" + std::to_string(codes.size()) + " clean frames)");
 }
 
+/* ---- colour of ONE layer (Switcher::SetLayerGrade): the grade on the layer's own source ---- */
+
+/* the CPU reference: an 8-bit colour through the grades in order (each in linear light, as the shader) */
+std::array<int, 3> GradeChain(uint32_t rgb, std::initializer_list<const myobs::Grade *> grades, const myobs::CubeLut *lut = nullptr)
+{
+	float v[3] = {myobs::SrgbDecode(((rgb >> 16) & 255) / 255.0f), myobs::SrgbDecode(((rgb >> 8) & 255) / 255.0f),
+		      myobs::SrgbDecode((rgb & 255) / 255.0f)};
+	for (const myobs::Grade *g : grades)
+		myobs::ApplyGrade(myobs::MakeParams(*g, g->lutPath.empty() ? nullptr : lut), g->lutPath.empty() ? nullptr : lut, myobs::BakeCurves(*g), v);
+	std::array<int, 3> out;
+	for (int k = 0; k < 3; k++)
+		out[(size_t)k] = (int)std::lround(std::clamp(myobs::SrgbEncode(v[k]), 0.0f, 1.0f) * 255.0f);
+	return out;
+}
+
+void TestLayerGrade()
+{
+	RegisterSwatch();
+	auto at = [](const std::vector<uint8_t> &px, uint32_t stride, int x, int y) {
+		const uint8_t *p = &px[(size_t)y * stride + (size_t)x * 4];
+		return std::array<int, 3>{p[0], p[1], p[2]};
+	};
+	auto diff = [](std::array<int, 3> a, std::array<int, 3> b) {
+		return std::max({std::abs(a[0] - b[0]), std::abs(a[1] - b[1]), std::abs(a[2] - b[2])});
+	};
+	auto text = [](std::array<int, 3> c) { return std::to_string(c[0]) + "," + std::to_string(c[1]) + "," + std::to_string(c[2]); };
+	constexpr uint32_t kGrey = 0x606060;
+	obs_source_t *hostB = MakeRect(0, 0, kW, kH, 0x0000FF); /* Б: blue */
+	obs_source_t *inA = MakeRect(0, 0, kW, kH, kGrey);       /* А: grey, full frame */
+	obs_source_t *hostC = MakeRect(0, 0, kW, kH, 0x000000);  /* another input that shows А too */
+	{
+		myobs::Switcher sw;
+		sw.AddInput(hostB, "B");
+		sw.AddInput(inA, "A");
+		sw.AddInput(hostC, "C");
+		for (int i = 0; i < 100 && sw.Program() != 0; i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		uint32_t stride = 0;
+		auto scene = [&](int input) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(150));
+			return ReadSource(sw.InputScene(input), kW, kH, stride);
+		};
+		/* А as layer 1 of Б (half size, in the middle) and of C */
+		myobs::LayerSpec l;
+		l.input = inA;
+		l.transition = myobs::LayerSpec::Transition::Cut;
+		l.scaleX = l.scaleY = 0.5f;
+		Check(sw.SetLayer(0, 0, l) && sw.SetLayer(2, 0, l), "layer colour: А is a layer of Б and of C");
+		Check(!sw.HasLayerGrade(0, 0) && !sw.SetLayerGrade(0, 5, myobs::Grade()), "layer colour: none at first; an empty slot takes none");
+
+		/* «red» gain on the layer of Б only */
+		myobs::Grade red;
+		red.gain.y = 0.6f; /* toward red on the vectorscope */
+		red.gain.master = 1.1f;
+		Check(sw.SetLayerGrade(0, 0, red) && sw.HasLayerGrade(0, 0) && sw.LayerGraded(0, 0), "layer colour: a red gain set on layer 1 of Б");
+		const std::array<int, 3> wantRed = GradeChain(kGrey, {&red});
+		auto px = scene(0);
+		const auto inB = px.empty() ? std::array<int, 3>{} : at(px, stride, kW / 2, kH / 2);
+		const auto bgB = px.empty() ? std::array<int, 3>{} : at(px, stride, 20, 20);
+		Check(!px.empty() && diff(inB, wantRed) <= 3 && inB[0] > inB[1] + 30 && inB[0] > inB[2] + 30 && diff(bgB, {0, 0, 255}) <= 3,
+		      "layer colour: in Б's picture the layer is red (" + text(inB) + ", reference " + text(wantRed) + "), Б's own picture untouched");
+		px = scene(1);
+		const auto ownA = px.empty() ? std::array<int, 3>{} : at(px, stride, kW / 2, kH / 2);
+		Check(!px.empty() && diff(ownA, {0x60, 0x60, 0x60}) <= 1 && !myobs::HasInputGrade(inA),
+		      "layer colour: А in its own picture is not changed (" + text(ownA) + ")");
+		px = scene(2);
+		const auto inC = px.empty() ? std::array<int, 3>{} : at(px, stride, kW / 2, kH / 2);
+		Check(!px.empty() && diff(inC, {0x60, 0x60, 0x60}) <= 1, "layer colour: А as a layer of another input is not changed (" + text(inC) + ")");
+
+		/* order: the source's grade first, then the layer's (gain 0.5 then offset +0.2 != offset then gain) */
+		myobs::Grade src;
+		src.gain.master = 0.5f;
+		myobs::Grade lay;
+		lay.offset.master = 0.2f;
+		myobs::SetInputGrade(inA, src);
+		sw.SetLayerGrade(0, 0, lay);
+		const auto right = GradeChain(kGrey, {&src, &lay}), wrong = GradeChain(kGrey, {&lay, &src});
+		px = scene(0);
+		const auto both = px.empty() ? std::array<int, 3>{} : at(px, stride, kW / 2, kH / 2);
+		Check(!px.empty() && diff(both, right) <= 3 && diff(right, wrong) > 15,
+		      "layer colour: the source's grade first, the layer's on top (" + text(both) + ", reference " + text(right) + ", the other order " +
+			      text(wrong) + ")");
+		px = scene(1);
+		const auto srcOnly = px.empty() ? std::array<int, 3>{} : at(px, stride, kW / 2, kH / 2);
+		Check(diff(srcOnly, GradeChain(kGrey, {&src})) <= 3, "layer colour: А's own picture has only the source's grade (" + text(srcOnly) + ")");
+		myobs::SetInputGrade(inA, myobs::Grade());
+		myobs::Grade bypassed = lay;
+		bypassed.bypass = true;
+		sw.SetLayerGrade(0, 0, bypassed);
+		px = scene(0);
+		Check(!px.empty() && diff(at(px, stride, kW / 2, kH / 2), {0x60, 0x60, 0x60}) <= 1 && sw.HasLayerGrade(0, 0) && !sw.LayerGraded(0, 0),
+		      "layer colour: bypass shows the layer as it is, the grade kept");
+
+		/* kept with the slot: saved and read back, another input in the slot, moved with the layer, gone when cleared */
+		sw.SetLayerGrade(0, 0, red);
+		const std::string saved = myobs::GradeToJson(sw.LayerGrade(0, 0));
+		sw.ClearLayer(0, 0);
+		Check(!sw.HasLayerGrade(0, 0), "layer colour: a cleared layer has no grade");
+		sw.SetLayer(0, 0, l);
+		Check(!sw.HasLayerGrade(0, 0) && sw.SetLayerGrade(0, 0, myobs::GradeFromJson(saved)), "layer colour: the saved grade put back (project load)");
+		px = scene(0);
+		const auto loaded = px.empty() ? std::array<int, 3>{} : at(px, stride, kW / 2, kH / 2);
+		Check(diff(loaded, wantRed) <= 3 && myobs::GradeToJson(sw.LayerGrade(0, 0)) == saved,
+		      "layer colour: saved and loaded - the same grade, the same picture (" + text(loaded) + ")");
+		myobs::LayerSpec lc = l;
+		lc.input = hostC;
+		sw.SetLayer(0, 0, lc);
+		const bool kept = sw.HasLayerGrade(0, 0) && myobs::GradeToJson(sw.LayerGrade(0, 0)) == saved;
+		sw.SetLayer(0, 0, l);
+		sw.MoveLayer(0, 0, 3);
+		const bool moved = sw.HasLayerGrade(0, 3) && !sw.HasLayerGrade(0, 0);
+		sw.MoveLayer(0, 0, 3);
+		Check(kept && moved && sw.HasLayerGrade(0, 0), "layer colour: stays with the slot (another input in it) and moves with the layer");
+
+		/* MERGE Б -> А: the layer keeps its colour while it grows (the merge draws inputs apart) */
+		sw.SetPreview(1);
+		sw.SetTBarTransition(myobs::MixTransition::Merge);
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		auto program = [&](float pos) {
+			sw.SetTBar(pos);
+			std::this_thread::sleep_for(std::chrono::milliseconds(150));
+			obs_source_t *o = obs_get_output_source(0);
+			auto out = ReadSource(o, kW, kH, stride);
+			obs_source_release(o);
+			return out;
+		};
+		px = program(0.1f);
+		const auto early = px.empty() ? std::array<int, 3>{} : at(px, stride, kW / 2, kH / 2);
+		px = program(0.9f);
+		const auto late = px.empty() ? std::array<int, 3>{} : at(px, stride, kW / 2, kH / 2);
+		Check(early[0] > early[1] + 20 && early[0] > early[2] + 20 && std::abs(late[0] - late[1]) < early[0] - early[1],
+		      "layer colour: MERGE Б -> А - red layer at 10 % (" + text(early) + "), turning into А's own look by 90 % (" + text(late) + ")");
+		sw.SetTBar(0.0f);
+		for (int i = 0; i < 100 && sw.Transitioning(); i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		sw.SetTBarTransition(myobs::MixTransition::Fade);
+
+		/* LUT on a layer: changes while the picture runs never wait for the file */
+		char *exe = os_get_executable_path_ptr("");
+		const std::string dir = exe ? exe : "";
+		bfree(exe);
+		const std::string luts[2] = {dir + "layer-33.cube", dir + "layer-65.cube"};
+		const std::string texts[2] = {MakeCubeText(33, true), MakeCubeText(65, true)};
+		for (int i = 0; i < 2; i++)
+			os_quick_write_utf8_file(luts[i].c_str(), texts[i].c_str(), texts[i].size(), false);
+		std::atomic<bool> run{true};
+		std::atomic<int> frames{0}, empty{0};
+		std::thread drawer([&]() {
+			while (run) {
+				uint32_t st = 0;
+				const std::vector<uint8_t> f = ReadSource(sw.InputScene(0), 96, 54, st);
+				frames++;
+				empty += f.empty();
+			}
+		});
+		myobs::Grade lg;
+		double slowest = 0.0;
+		for (int i = 0; i < 40; i++) {
+			lg.lutPath = luts[i % 2];
+			lg.lutAmount = 0.3f + 0.7f * (float)(i % 5) / 4.0f;
+			const uint64_t t0 = os_gettime_ns();
+			sw.SetLayerGrade(0, 0, lg);
+			obs_source_t *holder = sw.LayerGradeHolderRef(0, 0);
+			(void)myobs::InputGradeLutState(holder);
+			obs_source_release(holder);
+			slowest = std::max(slowest, (os_gettime_ns() - t0) / 1e6);
+			std::this_thread::sleep_for(std::chrono::milliseconds(15));
+		}
+		run = false;
+		drawer.join();
+		Check(slowest < 50.0 && frames > 10 && empty == 0, "layer colour: LUT changes on a layer never block, the picture kept running (" +
+									     std::to_string(frames.load()) + " frames, slowest change " + std::to_string((int)slowest) + " ms)");
+		lg.lutPath = luts[0];
+		lg.lutAmount = 1.0f;
+		sw.SetLayerGrade(0, 0, lg);
+		{
+			obs_source_t *holder = sw.LayerGradeHolderRef(0, 0);
+			WaitGradeLut(holder);
+			Check(myobs::InputGradeLutState(holder) == myobs::LutState::Ready, "layer colour: the layer's LUT read");
+			obs_source_release(holder);
+		}
+		myobs::CubeLut lut;
+		myobs::LoadCube(luts[0], lut);
+		const auto wantLut = GradeChain(kGrey, {&lg}, &lut);
+		px = scene(0);
+		const auto gotLut = px.empty() ? std::array<int, 3>{} : at(px, stride, kW / 2, kH / 2);
+		Check(diff(gotLut, wantLut) <= 3, "layer colour: the layer through its LUT = CPU reference (" + text(gotLut) + " / " + text(wantLut) + ")");
+		for (const std::string &f : luts)
+			os_unlink(f.c_str());
+	}
+	obs_source_release(hostB);
+	obs_source_release(inA);
+	obs_source_release(hostC);
+}
+
 /* ---- the base picture's transform (an input's own picture under its layers) ---- */
 
 void TestBaseTransform()

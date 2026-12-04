@@ -168,6 +168,12 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
 - Colour: filter `myobs_color_grade` on the input source; `SetInputGrade / InputGrade / SetInputGradeBypass`.
   Maths and order documented in colorgrade.hpp; `ApplyGrade` is the CPU reference the tests compare the shader with.
   Project: input JSON `grade`. Presets: QSettings `color/presets` (all projects).
+- Colour of ONE layer: the same filter on the layer's own source (`myobs_layer`), so it acts after the layer input's
+  grade and only in that host: `Switcher::SetLayerGrade / LayerGrade / HasLayerGrade / LayerGraded /
+  LayerGradeHolderRef` (kept with the slot; MoveLayer moves it). MERGE draws inputs apart, so MergeElement::grades
+  carries the layer grades (innermost first) and ProgramMix runs them on the content (`DrawGraded`, 16-bit float).
+  Panel: `ColorPanel::OpenLayer(host, slot)` (header + «Источник / Слой»), «Слои» rows: «Цвет», ◆, right click
+  copy / paste / reset. Project: layer JSON `grade`. Command `layercolor`. Tests: video-tests.hpp TestLayerGrade.
 - Live pictures in Qt widgets without a native display: app/sourcegrab.hpp (CPU readback, ~15 fps).
 
 ## MIDI control (core/midi.hpp, app/midi_app.hpp, app/midi_ui.hpp, app/midi_win.hpp)

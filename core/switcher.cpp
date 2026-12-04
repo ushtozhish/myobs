@@ -1187,6 +1187,7 @@ namespace {
  * the layer item that holds it */
 struct MergeFrame {
 	float tx, ty, sx, sy, rot, c0x, c0y, cl, ct, cr, cb, op;
+	std::vector<obs_source_t *> grades; /* layer grades around this frame, innermost first */
 	void Map(float px, float py, float &ox, float &oy) const
 	{
 		const float dx = (px - c0x) * sx, dy = (py - c0y) * sy;
@@ -1232,6 +1233,7 @@ std::vector<MergeElement> Switcher::MergeElementsLocked(int index) const
 		e.cropR = f.cr;
 		e.cropB = f.cb;
 		e.opacity = f.op; /* the base opacity is in the picture (its filter) */
+		e.grades = f.grades;
 		if (i < (int)base_.size() && !base_[i].spec.IsIdentityTransform()) {
 			/* the base picture's own transform, inside the frame it lies in (its crop replaces the outer one) */
 			const LayerSpec &p = base_[i].spec;
@@ -1266,10 +1268,14 @@ std::vector<MergeElement> Switcher::MergeElementsLocked(int index) const
 			g.c0x = g.cl + (W - g.cl - g.cr) / 2.0f;
 			g.c0y = g.ct + (H - g.ct - g.cb) / 2.0f;
 			g.op = f.op * alpha;
+			g.grades.clear();
+			if (GradeActive(s.src)) /* this layer's own colour, applied before the outer layers' */
+				g.grades.push_back(s.src);
+			g.grades.insert(g.grades.end(), f.grades.begin(), f.grades.end());
 			walk(IndexOf(p.input), g, depth + 1);
 		}
 	};
-	const MergeFrame top = {W / 2.0f, H / 2.0f, 1.0f, 1.0f, 0.0f, W / 2.0f, H / 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+	const MergeFrame top = {W / 2.0f, H / 2.0f, 1.0f, 1.0f, 0.0f, W / 2.0f, H / 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, {}};
 	walk(index, top, 0);
 	return out;
 }

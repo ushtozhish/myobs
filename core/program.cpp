@@ -1,4 +1,5 @@
 #include "program.hpp"
+#include "colorgrade.hpp"
 #include "stinger.hpp"
 
 #include <graphics/graphics.h>
@@ -366,7 +367,7 @@ ProgramMix::~ProgramMix()
 	if (effect_)
 		gs_effect_destroy(effect_);
 	for (Content &c : content_)
-		gs_texrender_destroy(c.tr);
+		DestroyContent(c);
 	content_.clear();
 	obs_leave_graphics();
 	ClearMerge();
@@ -518,55 +519,94 @@ void ProgramMix::SetMergeElements(std::vector<MergeElement> a, std::vector<Merge
 		return;
 	ma_ = std::move(a);
 	mb_ = std::move(b);
-	for (MergeElement &e : ma_)
-		e.source = obs_source_get_ref(e.source);
-	for (MergeElement &e : mb_)
-		e.source = obs_source_get_ref(e.source);
+	for (std::vector<MergeElement> *list : {&ma_, &mb_})
+		for (MergeElement &e : *list) {
+			e.source = obs_source_get_ref(e.source);
+			for (obs_source_t *&g : e.grades)
+				g = obs_source_get_ref(g);
+		}
 	mopt_ = o;
 	plan_ = BuildMergePlan(ma_, mb_, mopt_);
 }
 
 void ProgramMix::ClearMerge()
 {
-	for (MergeElement &e : ma_)
-		obs_source_release(e.source);
-	for (MergeElement &e : mb_)
-		obs_source_release(e.source);
+	for (std::vector<MergeElement> *list : {&ma_, &mb_})
+		for (MergeElement &e : *list) {
+			obs_source_release(e.source);
+			for (obs_source_t *g : e.grades)
+				obs_source_release(g);
+		}
 	ma_.clear();
 	mb_.clear();
 	plan_ = MergePlan();
 }
 
+void ProgramMix::DestroyContent(Content &c)
+{
+	if (c.tr)
+		gs_texrender_destroy(c.tr);
+	for (gs_texrender_t *&g : c.graded)
+		if (g) {
+			gs_texrender_destroy(g);
+			g = nullptr;
+		}
+	c.tr = nullptr;
+	c.out = nullptr;
+}
+
 /* the merge frame at t_: every input of the plan drawn once into a canvas texture as in its own scene
- * (its fit), then every element as a part of that texture on a moved / scaled / turned quad */
+ * (its fit) - once per look: an input inside a graded layer also through that layer's grade (16-bit float
+ * passes, innermost layer first) - then every element as a part of that texture on a moved / scaled /
+ * turned quad. A matched element whose look differs in A and B (a layer grade on one side) dissolves from
+ * A's look to B's while it moves. */
 bool ProgramMix::RenderMerge(uint32_t w, uint32_t h)
 {
 	if (!plan_.anyMatch)
 		return false;
-	/* content textures: one per input in the plan; drop those no longer used */
-	std::vector<obs_source_t *> used;
+	struct Look {
+		obs_source_t *source;
+		std::vector<obs_source_t *> grades;
+		bool operator==(const Look &o) const { return source == o.source && grades == o.grades; }
+	};
+	/* the grades that change the picture now (a bypassed / reset layer grade: the plain input, shared) */
+	auto lookOf = [](const MergeElement &e) {
+		Look l{e.source, {}};
+		for (obs_source_t *g : e.grades)
+			if (GradeActive(g))
+				l.grades.push_back(g);
+		return l;
+	};
+	/* content textures: one per look in the plan; drop those no longer used */
+	std::vector<Look> used;
 	auto use = [&](const MergeElement &e) {
-		if (e.source && std::find(used.begin(), used.end(), e.source) == used.end())
-			used.push_back(e.source);
+		const Look l = lookOf(e);
+		if (l.source && std::find(used.begin(), used.end(), l) == used.end())
+			used.push_back(l);
 	};
 	for (const MergeElement &e : ma_)
 		use(e);
 	for (const MergeElement &e : mb_)
 		use(e);
 	for (size_t k = 0; k < content_.size();)
-		if (std::find(used.begin(), used.end(), content_[k].source) == used.end()) {
-			gs_texrender_destroy(content_[k].tr);
+		if (std::find(used.begin(), used.end(), Look{content_[k].source, content_[k].grades}) == used.end()) {
+			DestroyContent(content_[k]);
 			content_.erase(content_.begin() + (long)k);
 		} else {
 			k++;
 		}
-	std::vector<std::pair<obs_source_t *, gs_texture_t *>> tex;
-	for (obs_source_t *src : used) {
-		auto it = std::find_if(content_.begin(), content_.end(), [src](const Content &c) { return c.source == src; });
+	for (const Look &l : used) {
+		obs_source_t *src = l.source;
+		auto it = std::find_if(content_.begin(), content_.end(), [&l](const Content &c) { return c.source == l.source && c.grades == l.grades; });
 		if (it == content_.end()) {
-			content_.push_back({src, gs_texrender_create(GS_RGBA, GS_ZS_NONE)});
+			Content c;
+			c.source = src;
+			c.tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+			c.grades = l.grades;
+			content_.push_back(c);
 			it = content_.end() - 1;
 		}
+		it->out = nullptr;
 		int fit = 0;
 		for (const MergeElement &e : ma_)
 			if (e.source == src)
@@ -602,9 +642,38 @@ bool ProgramMix::RenderMerge(uint32_t w, uint32_t h)
 			gs_blend_state_pop();
 		}
 		gs_texrender_end(it->tr);
-		if (gs_texture_t *t = gs_texrender_get_texture(it->tr))
-			tex.push_back({src, t});
+		it->out = gs_texrender_get_texture(it->tr);
+		/* the layer grades, one pass each (the texture read as linear light, the result 16-bit float) */
+		int pass = 0;
+		for (obs_source_t *g : it->grades) {
+			if (!it->out)
+				break;
+			gs_texrender_t *&dst = it->graded[pass & 1];
+			if (!dst)
+				dst = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
+			if (!dst)
+				break;
+			gs_texrender_reset(dst);
+			if (!gs_texrender_begin_with_color_space(dst, w, h, GS_CS_SRGB_16F))
+				break;
+			gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+			gs_ortho(0.0f, (float)w, 0.0f, (float)h, -100.0f, 100.0f);
+			gs_blend_state_push();
+			gs_blend_function(GS_BLEND_ONE, GS_BLEND_ZERO);
+			const bool drawn = DrawGraded(g, it->out, w, h);
+			gs_blend_state_pop();
+			gs_texrender_end(dst);
+			if (drawn) {
+				it->out = gs_texrender_get_texture(dst);
+				pass++;
+			}
+		}
 	}
+	auto texOf = [&](const MergeElement &e) -> gs_texture_t * {
+		const Look l = lookOf(e);
+		auto found = std::find_if(content_.begin(), content_.end(), [&l](const Content &c) { return c.source == l.source && c.grades == l.grades; });
+		return found == content_.end() ? nullptr : found->out;
+	};
 	const bool previous = gs_framebuffer_srgb_enabled();
 	gs_enable_framebuffer_srgb(true);
 	gs_blend_state_push();
@@ -616,9 +685,14 @@ bool ProgramMix::RenderMerge(uint32_t w, uint32_t h)
 		const MergeElement e = MergeItemAt(plan_, i, ma_, mb_, mopt_, t_);
 		if (e.opacity <= 0.002f || e.w <= 0.0f || e.h <= 0.0f)
 			continue;
-		auto found = std::find_if(tex.begin(), tex.end(), [&e](const auto &p) { return p.first == e.source; });
-		if (found == tex.end())
-			continue;
+		const MergeItem &item = plan_.items[i];
+		/* the look of A, and of B where a matched element changes its look (dissolved in over A's) */
+		gs_texture_t *texA = texOf(e), *texB = nullptr;
+		if (item.a >= 0 && item.b >= 0) {
+			gs_texture_t *b = texOf(mb_[(size_t)item.b]);
+			if (b != texA)
+				texB = b;
+		}
 		const float cw = e.w - e.cropL - e.cropR, ch = e.h - e.cropT - e.cropB;
 		if (cw <= 0.5f || ch <= 0.5f)
 			continue;
@@ -630,17 +704,24 @@ bool ProgramMix::RenderMerge(uint32_t w, uint32_t h)
 			std::swap(v0, v1);
 		vec4 rect;
 		vec4_set(&rect, u0, v0, u1, v1);
-		gs_effect_set_texture_srgb(pTex, found->second);
-		gs_effect_set_float(pAlpha, e.opacity);
-		gs_effect_set_vec4(pRect, &rect);
-		gs_matrix_push();
-		gs_matrix_translate3f(e.cx, e.cy, 0.0f);
-		gs_matrix_rotaa4f(0.0f, 0.0f, 1.0f, RAD(e.rot));
-		gs_matrix_scale3f(std::fabs(e.sx) * cw, std::fabs(e.sy) * ch, 1.0f);
-		gs_matrix_translate3f(-0.5f, -0.5f, 0.0f);
-		while (gs_effect_loop(effect_, "Element"))
-			gs_draw_sprite(found->second, 0, 1, 1);
-		gs_matrix_pop();
+		const float tb = std::clamp(t_, 0.0f, 1.0f);
+		for (int k = 0; k < 2; k++) {
+			gs_texture_t *tex = k == 0 ? texA : texB;
+			const float alpha = k == 0 ? e.opacity : e.opacity * tb;
+			if (!tex || alpha <= 0.002f)
+				continue;
+			gs_effect_set_texture_srgb(pTex, tex);
+			gs_effect_set_float(pAlpha, alpha);
+			gs_effect_set_vec4(pRect, &rect);
+			gs_matrix_push();
+			gs_matrix_translate3f(e.cx, e.cy, 0.0f);
+			gs_matrix_rotaa4f(0.0f, 0.0f, 1.0f, RAD(e.rot));
+			gs_matrix_scale3f(std::fabs(e.sx) * cw, std::fabs(e.sy) * ch, 1.0f);
+			gs_matrix_translate3f(-0.5f, -0.5f, 0.0f);
+			while (gs_effect_loop(effect_, "Element"))
+				gs_draw_sprite(tex, 0, 1, 1);
+			gs_matrix_pop();
+		}
 	}
 	gs_blend_state_pop();
 	gs_enable_framebuffer_srgb(previous);

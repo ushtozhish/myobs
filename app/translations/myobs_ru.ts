@@ -10303,4 +10303,101 @@ Shift + правый клик или Ctrl + клик — что показыва
         <translation>В PREVIEW: %1</translation>
     </message>
 </context>
+<context>
+    <name>Color</name>
+    <message>
+        <source>Source</source>
+        <translation>Источник</translation>
+    </message>
+    <message>
+        <source>Layer</source>
+        <translation>Слой</translation>
+    </message>
+    <message>
+        <source>Grade the input itself: wherever it is shown (Program, tiles, screens, as a layer of other inputs)</source>
+        <translation>Цвет самого входа: везде, где он показан (Программа, плитки, экраны, как слой других входов)</translation>
+    </message>
+    <message>
+        <source>Grade only this layer inside this input, on top of the input's own grade; the input elsewhere is not changed</source>
+        <translation>Цвет только этого слоя внутри этого входа, поверх цвета самого входа; в других местах вход не меняется</translation>
+    </message>
+    <message>
+        <source>Copy this grade to paste it on another input or layer</source>
+        <translation>Скопировать этот цвет, чтобы вставить на другой вход или слой</translation>
+    </message>
+    <message>
+        <source>Put the copied grade here (an input or a layer)</source>
+        <translation>Вставить скопированный цвет сюда (вход или слой)</translation>
+    </message>
+    <message>
+        <source>Colour — layer %1 «%2» in the input «%3»</source>
+        <translation>Цвет — слой %1 «%2» во входе «%3»</translation>
+    </message>
+    <message>
+        <source>Colour — input: %1</source>
+        <translation>Цвет — вход: %1</translation>
+    </message>
+    <message>
+        <source>Only this layer inside this input is graded, after the input's own grade</source>
+        <translation>Красится только этот слой внутри этого входа, после цвета самого входа</translation>
+    </message>
+    <message>
+        <source>The input is graded wherever it is shown, as a layer of other inputs too</source>
+        <translation>Вход окрашен везде, где он показан, в том числе как слой других входов</translation>
+    </message>
+</context>
+<context>
+    <name>Layers</name>
+    <message>
+        <source>Colour</source>
+        <translation>Цвет</translation>
+    </message>
+    <message>
+        <source>Colour correction of the layer only (inside this input, after the layer input's own grade). ◆ = the layer has its own grade. Right click: copy / paste / reset</source>
+        <translation>Цветокоррекция только слоя (внутри этого входа, после цвета самого входа слоя). ◆ = у слоя своя цветокоррекция. Правый клик: копировать / вставить / сброс</translation>
+    </message>
+    <message>
+        <source>Colour correction of layer %1 only: Lift / Gamma / Gain / Offset, curves, LUT, scopes. The layer's input elsewhere is not changed. Right click: copy / paste / reset</source>
+        <translation>Цветокоррекция только слоя %1: Lift / Gamma / Gain / Offset, кривые, LUT, скопы. Вход слоя в других местах не меняется. Правый клик: копировать / вставить / сброс</translation>
+    </message>
+    <message>
+        <source>This layer has its own colour correction</source>
+        <translation>У этого слоя своя цветокоррекция</translation>
+    </message>
+    <message>
+        <source>Colour correction of the input itself (everywhere it is shown)</source>
+        <translation>Цветокоррекция самого входа (везде, где он показан)</translation>
+    </message>
+    <message>
+        <source>Colour of the layer…</source>
+        <translation>Цвет слоя…</translation>
+    </message>
+    <message>
+        <source>Copy colour</source>
+        <translation>Копировать цвет</translation>
+    </message>
+    <message>
+        <source>Paste colour</source>
+        <translation>Вставить цвет</translation>
+    </message>
+    <message>
+        <source>Reset colour</source>
+        <translation>Сбросить цвет</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>&lt;input&gt; &lt;layer 1–10&gt; preset &lt;name&gt; | bypass [on|off|toggle] | reset</source>
+        <translation>&lt;вход&gt; &lt;слой 1–10&gt; preset &lt;имя&gt; | bypass [on|off|toggle] | reset</translation>
+    </message>
+    <message>
+        <source>Colour correction of ONE layer of the input (only there; the layer's input elsewhere is not changed): apply a saved preset, bypass on / off, or reset</source>
+        <translation>Цветокоррекция ОДНОГО слоя входа (только там; вход слоя в других местах не меняется): применить сохранённый пресет, байпас вкл / выкл или сброс</translation>
+    </message>
+    <message>
+        <source>Layer colour correction</source>
+        <translation>Цветокоррекция слоя</translation>
+    </message>
+</context>
 </TS>

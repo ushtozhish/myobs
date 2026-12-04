@@ -7,7 +7,12 @@
  * grade (the picture itself is on the monitors): Waveform, Parade, Vectorscope, Histogram (names as in
  * the colorist's own tools), density drawn, luma or RGB, linear or log. Opened from the tile menu
  * («Цвет…») and the «Цвет» button (the input in Preview). Commands: color <input> preset <name>,
- * color <input> bypass on|off|toggle, color <input> reset. */
+ * color <input> bypass on|off|toggle, color <input> reset.
+ * Two targets: the SOURCE (the input: graded wherever it is shown, as a layer of other inputs too) or one
+ * LAYER (opened by «Цвет» on a row of the «Слои» window: only that layer inside that input, after the
+ * source's grade; Switcher::SetLayerGrade). The header says which; «Источник / Слой» switches between the
+ * two when the panel came from a layer. Commands for a layer: layercolor <input> <layer> preset | bypass |
+ * reset. */
 #pragma once
 
 #include "i18n.hpp"
@@ -777,7 +782,36 @@ public:
 	ColorPanel(myobs::Switcher *sw, std::function<void()> saved, QWidget *parent) : QDialog(parent), sw_(sw), saved_(std::move(saved))
 	{
 		setObjectName("colorPanel");
+		if (!Instance())
+			Instance() = this;
 		auto *root = new QVBoxLayout(this);
+		/* what is graded: the input (everywhere) or one layer of an input (only there) */
+		auto *head = new QHBoxLayout();
+		target_ = new QLabel(this);
+		target_->setObjectName("colorTarget");
+		target_->setWordWrap(true);
+		target_->setStyleSheet("font-size: 15px; font-weight: bold;");
+		head->addWidget(target_, 1);
+		modeBox_ = new QWidget(this);
+		auto *modeRow = new QHBoxLayout(modeBox_);
+		modeRow->setContentsMargins(0, 0, 0, 0);
+		modeRow->setSpacing(0);
+		modeSource_ = new QPushButton(TR("Color", "Source"), modeBox_);
+		modeLayer_ = new QPushButton(TR("Color", "Layer"), modeBox_);
+		modeSource_->setObjectName("colorModeSource");
+		modeLayer_->setObjectName("colorModeLayer");
+		modeSource_->setToolTip(TR("Color", "Grade the input itself: wherever it is shown (Program, tiles, screens, as a layer of other inputs)"));
+		modeLayer_->setToolTip(TR("Color", "Grade only this layer inside this input, on top of the input's own grade; the input elsewhere is not changed"));
+		for (QPushButton *b : {modeSource_, modeLayer_}) {
+			b->setCheckable(true);
+			b->setAutoExclusive(true);
+			modeRow->addWidget(b);
+		}
+		connect(modeSource_, &QPushButton::clicked, this, [this]() { SetLayerMode(false); });
+		connect(modeLayer_, &QPushButton::clicked, this, [this]() { SetLayerMode(true); });
+		head->addWidget(modeBox_);
+		modeBox_->hide();
+		root->addLayout(head);
 		/* top: input, before / after, reset, copy / paste, presets */
 		auto *top = new QHBoxLayout();
 		top->addWidget(new QLabel(TR("Color", "Input:"), this));
@@ -792,8 +826,8 @@ public:
 		reset->setToolTip(TR("Color", "Everything back to neutral (no grade, no LUT)"));
 		auto *copy = new QPushButton(TR("Color", "Copy"), this);
 		paste_ = new QPushButton(TR("Color", "Paste"), this);
-		copy->setToolTip(TR("Color", "Copy this grade to paste it on another input"));
-		paste_->setToolTip(TR("Color", "Put the copied grade on this input"));
+		copy->setToolTip(TR("Color", "Copy this grade to paste it on another input or layer"));
+		paste_->setToolTip(TR("Color", "Put the copied grade here (an input or a layer)"));
 		top->addWidget(reset);
 		top->addWidget(copy);
 		top->addWidget(paste_);
@@ -981,8 +1015,10 @@ public:
 				QSettings().setValue(QString("color/scope%1").arg(k), scopeKind_[k]->currentData().toInt());
 			});
 		connect(input_, &QComboBox::currentIndexChanged, this, [this]() {
-			if (!filling_)
-				Load();
+			if (filling_)
+				return;
+			ForgetLayer(); /* another input chosen: its own grade */
+			Load();
 		});
 		connect(bypass_, &QPushButton::toggled, this, [this](bool on) {
 			if (filling_)
@@ -1060,6 +1096,11 @@ public:
 		connect(timer, &QTimer::timeout, this, [this]() {
 			if (!isVisible())
 				return;
+			/* the layer moved (z-order), went or got another input: follow it, or back to the source */
+			if (layerHolder_ && !ResolveLayer()) {
+				ForgetLayer();
+				Load();
+			}
 			if (Signature() != inputsSig_) {
 				obs_source_t *keep = Source();
 				FillInputs(keep);
@@ -1068,14 +1109,18 @@ public:
 				Load();
 				return;
 			}
-			const std::string now = myobs::GradeToJson(myobs::InputGrade(Source()));
+			if (TargetText() != shownTarget_)
+				ShowTarget();
+			const myobs::Grade nowGrade = TargetGrade();
+			const std::string now = myobs::GradeToJson(nowGrade);
 			if (now != myobs::GradeToJson(grade_) && !editing_.isActive()) {
-				grade_ = myobs::InputGrade(Source());
+				grade_ = nowGrade;
 				Fill();
 			}
 			/* the LUT is read on a worker thread: «reading…» meanwhile, then the reason a file is refused */
-			const myobs::LutState lut = myobs::InputGradeLutState(Source());
-			const QString err = lut == myobs::LutState::Error ? i18n::TrCore(myobs::InputGradeLutError(Source())) : QString();
+			OBSSourceAutoRelease holder = TargetRef();
+			const myobs::LutState lut = myobs::InputGradeLutState(holder);
+			const QString err = lut == myobs::LutState::Error ? i18n::TrCore(myobs::InputGradeLutError(holder)) : QString();
 			const QString text = lut == myobs::LutState::Loading ? TR("Color", "LUT: reading the file…")
 					     : err.isEmpty()			  ? QString()
 										  : TR("Color", "LUT not applied: %1").arg(err);
@@ -1088,14 +1133,58 @@ public:
 		resize(1320, 860);
 	}
 
+	~ColorPanel() override
+	{
+		if (Instance() == this)
+			Instance() = nullptr;
+	}
+	/* the first panel made (the one the tiles open): the «Слои» window opens a layer's grade in it */
+	static ColorPanel *&Instance()
+	{
+		static ColorPanel *p = nullptr;
+		return p;
+	}
+
+	/* the input's own grade (everywhere) */
 	void Open(int index)
 	{
+		ForgetLayer();
 		FillInputs(sw_->InputSource(index));
 		FillPresets(QString());
 		Load();
 		show();
 		raise();
 		activateWindow();
+	}
+	/* one layer of an input (only there): slot 0..kMaxLayers-1 of input `host` */
+	void OpenLayer(int host, int slot)
+	{
+		const myobs::LayerSpec sp = sw_->Layer(host, slot);
+		OBSSourceAutoRelease holder = sw_->LayerGradeHolderRef(host, slot);
+		if (!sp.input || !holder) {
+			Open(host);
+			return;
+		}
+		layerHost_ = sw_->InputSource(host);
+		layerHolder_ = holder.Get();
+		layerSlot_ = slot;
+		layerMode_ = true;
+		FillInputs(sp.input);
+		FillPresets(QString());
+		Load();
+		show();
+		raise();
+		activateWindow();
+	}
+	bool LayerMode() const { return layerMode_ && layerHolder_; }
+	QString TargetText() const
+	{
+		const QString name = input_->currentText().section("  ", 1);
+		if (LayerMode()) {
+			const int h = IndexOfInput(layerHost_);
+			return TR("Color", "Colour — layer %1 «%2» in the input «%3»").arg(layerSlot_ + 1).arg(name).arg(QString::fromStdString(sw_->InputName(h)));
+		}
+		return TR("Color", "Colour — input: %1").arg(name);
 	}
 
 	/* which: 0 = the first scope, 1 = the second */
@@ -1110,6 +1199,68 @@ public:
 	}
 
 private:
+	int IndexOfInput(obs_source_t *src) const
+	{
+		for (int i = 0; i < sw_->InputCount(); i++)
+			if (sw_->InputSource(i) == src)
+				return i;
+		return -1;
+	}
+	/* the layer's slot now (MoveLayer swaps slots): false when the layer is gone */
+	bool ResolveLayer()
+	{
+		const int h = IndexOfInput(layerHost_);
+		if (h < 0)
+			return false;
+		for (int s = 0; s < myobs::kMaxLayers; s++) {
+			OBSSourceAutoRelease src = sw_->LayerGradeHolderRef(h, s);
+			if (src && src.Get() == layerHolder_) {
+				layerSlot_ = s;
+				const myobs::LayerSpec sp = sw_->Layer(h, s);
+				return sp.input && sp.input == Source(); /* another input in the slot: the panel shows the old one */
+			}
+		}
+		return false;
+	}
+	void ForgetLayer()
+	{
+		layerHost_ = layerHolder_ = nullptr;
+		layerSlot_ = -1;
+		layerMode_ = false;
+	}
+	void SetLayerMode(bool on)
+	{
+		if (!layerHolder_ || on == layerMode_)
+			return;
+		layerMode_ = on;
+		Load();
+	}
+	/* the source that carries the grade being edited (new reference; the layer's source in layer mode) */
+	OBSSourceAutoRelease TargetRef() const
+	{
+		if (LayerMode()) {
+			const int h = IndexOfInput(layerHost_);
+			return OBSSourceAutoRelease(h >= 0 ? sw_->LayerGradeHolderRef(h, layerSlot_) : nullptr);
+		}
+		return OBSSourceAutoRelease(obs_source_get_ref(Source()));
+	}
+	myobs::Grade TargetGrade() const
+	{
+		if (LayerMode())
+			return sw_->LayerGrade(IndexOfInput(layerHost_), layerSlot_);
+		return myobs::InputGrade(Source());
+	}
+	void ShowTarget()
+	{
+		shownTarget_ = TargetText();
+		target_->setText(shownTarget_);
+		setWindowTitle(shownTarget_);
+		modeBox_->setVisible(layerHolder_ != nullptr);
+		modeSource_->setChecked(!LayerMode());
+		modeLayer_->setChecked(LayerMode());
+		target_->setToolTip(LayerMode() ? TR("Color", "Only this layer inside this input is graded, after the input's own grade")
+						: TR("Color", "The input is graded wherever it is shown, as a layer of other inputs too"));
+	}
 	QString Signature() const
 	{
 		QString s;
@@ -1140,9 +1291,10 @@ private:
 	}
 	void Load()
 	{
-		grade_ = myobs::InputGrade(Source());
-		grab_->SetSource(Source());
-		setWindowTitle(TR("Color", "Colour — %1").arg(input_->currentText().section("  ", 1)));
+		grade_ = TargetGrade();
+		OBSSourceAutoRelease target = TargetRef(); /* the scopes show what this grade gives */
+		grab_->SetSource(target);
+		ShowTarget();
 		Fill();
 	}
 	void Fill()
@@ -1167,7 +1319,10 @@ private:
 		if (filling_)
 			return;
 		editing_.start();
-		myobs::SetInputGrade(Source(), grade_);
+		if (LayerMode())
+			sw_->SetLayerGrade(IndexOfInput(layerHost_), layerSlot_, grade_);
+		else
+			myobs::SetInputGrade(Source(), grade_);
 		if (saved_)
 			saved_();
 	}
@@ -1179,6 +1334,13 @@ private:
 	QPushButton *scopeLog_ = nullptr;
 	QBoxLayout *scopesBox_ = nullptr;
 	QPushButton *bypass_ = nullptr, *paste_ = nullptr;
+	QLabel *target_ = nullptr;
+	QWidget *modeBox_ = nullptr;
+	QPushButton *modeSource_ = nullptr, *modeLayer_ = nullptr;
+	obs_source_t *layerHost_ = nullptr, *layerHolder_ = nullptr; /* compared only, never used: the layer's input host and source */
+	int layerSlot_ = -1;
+	bool layerMode_ = false;
+	QString shownTarget_;
 	Wheel *lift_ = nullptr, *gamma_ = nullptr, *gain_ = nullptr, *offset_ = nullptr;
 	std::vector<std::pair<Param *, float myobs::Grade::*>> params_;
 	Curves *curves_ = nullptr;
@@ -1229,6 +1391,33 @@ inline void RegisterCommands(myobs::Switcher *sw, std::function<int(const myobs:
 			return false;
 		}
 		myobs::SetInputGrade(src, g);
+		if (saved)
+			saved();
+		return true;
+	});
+	/* layercolor <input> <layer 1–10> preset <name> | bypass [on|off|toggle] | reset: one layer only */
+	myobs::Commands().Register("layercolor", [sw, findInput, saved](const myobs::CommandArgs &a) {
+		const int i = findInput(a, 0);
+		const int slot = myobs::ArgInt(a, 1, 0) - 1;
+		if (i < 0 || slot < 0 || slot >= myobs::kMaxLayers || !sw->Layer(i, slot).input)
+			return false;
+		const QString what = QString::fromStdString(myobs::ArgText(a, 2)).toLower();
+		myobs::Grade g = sw->LayerGrade(i, slot);
+		if (what == "preset") {
+			myobs::Grade p;
+			if (!PresetGrade(QString::fromStdString(myobs::ArgText(a, 3)), p))
+				return false;
+			g = p;
+		} else if (what == "bypass") {
+			const QString v = QString::fromStdString(myobs::ArgText(a, 3)).toLower();
+			g.bypass = v == "on" || v == "1" || v == "true" ? true : v == "off" || v == "0" || v == "false" ? false : !g.bypass;
+		} else if (what == "reset") {
+			g = myobs::Grade();
+		} else {
+			return false;
+		}
+		if (!sw->SetLayerGrade(i, slot, g))
+			return false;
 		if (saved)
 			saved();
 		return true;

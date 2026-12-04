@@ -1,7 +1,8 @@
 // MyOBS colour correction of an input (colorist-grade, live on air): the «Цвет» panel.
 //
 // A video filter of our own («myobs_color_grade») on the input source itself, so the grade is in
-// everything that shows the input: Program, Preview, tiles, multiview, layers, recordings.
+// everything that shows the input: Program, Preview, tiles, multiview, layers, recordings. The same filter
+// on a layer's own source grades only that layer in that input, after the input's grade (layers.hpp).
 // GPU shader, float maths, the input rendered into a 16-bit float texture first (no 8-bit step in
 // between: no banding added by the grade). CPU reference (ApplyGrade) = the same maths, for tests.
 //
@@ -27,6 +28,7 @@
 #pragma once
 
 #include <obs.h>
+#include <graphics/graphics.h>
 
 #include <array>
 #include <memory>
@@ -123,6 +125,14 @@ void SetInputGrade(obs_source_t *input, const Grade &g);
 Grade InputGrade(obs_source_t *input);
 bool HasInputGrade(obs_source_t *input);
 void SetInputGradeBypass(obs_source_t *input, bool bypass);
+// The same grade on any other source that can carry filters - a layer of an input (Switcher::SetLayerGrade
+// puts it on the layer's own source «myobs_layer», so only that use of the input is graded, after the
+// input's own grade). GradeActive: the holder's grade changes the picture (not identity, not bypassed).
+bool GradeActive(obs_source_t *holder);
+// Graphics thread: draws `tex` (w x h; 8-bit sRGB or 16-bit float linear, premultiplied) through the grade
+// of `holder` at the current matrix into the current target (16-bit float wanted). false = nothing drawn
+// (no grade / identity): the caller draws the texture itself. Used by MERGE, which draws inputs apart.
+bool DrawGraded(obs_source_t *holder, gs_texture_t *tex, uint32_t w, uint32_t h);
 // LUT files are read on a worker thread (never the window or the graphics thread); until the new file
 // is read the previous LUT stays on the picture. The file of the grade could not be used: its error
 // ("" = fine / none / still reading; core/messages.hpp templates, translated by the program).

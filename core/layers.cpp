@@ -436,8 +436,13 @@ bool Switcher::SetLayer(int index, int slot, const LayerSpec &spec)
 		return false; /* not an input, itself, or it contains this input: recursion */
 	const bool visibleChanged = s.src && s.spec.visible != spec.visible;
 	if (s.spec.input != spec.input || !s.src) {
+		/* the slot's own colour stays with the slot when another input comes into it */
+		const bool keepGrade = s.src && HasInputGrade(s.src);
+		const Grade grade = keepGrade ? InputGrade(s.src) : Grade();
 		ClearLayerLocked(index, slot);
 		obs_source_t *src = CreateLayerSource(obs_scene_get_source(scenes_[li]));
+		if (src && keepGrade)
+			SetInputGrade(src, grade);
 		float W = 0.0f, H = 0.0f;
 		obs_sceneitem_t *item = src ? obs_scene_add(LayerScene(scenes_[index], sources_[index], W, H), src) : nullptr;
 		if (!item) {
@@ -455,6 +460,53 @@ bool Switcher::SetLayer(int index, int slot, const LayerSpec &spec)
 	}
 	UpdateSoundFollowersLocked(visibleChanged && spec.transition == LayerSpec::Transition::Fade ? spec.ms : 10);
 	return true;
+}
+
+bool Switcher::SetLayerGrade(int index, int slot, const Grade &g)
+{
+	obs_source_t *src = LayerGradeHolderRef(index, slot);
+	if (!src)
+		return false;
+	SetInputGrade(src, g); /* the filter on the layer's own source: only this use (outside the switcher's lock) */
+	obs_source_release(src);
+	return true;
+}
+
+Grade Switcher::LayerGrade(int index, int slot) const
+{
+	obs_source_t *src = LayerGradeHolderRef(index, slot);
+	const Grade g = src ? InputGrade(src) : Grade();
+	obs_source_release(src);
+	return g;
+}
+
+bool Switcher::HasLayerGrade(int index, int slot) const
+{
+	obs_source_t *src = LayerGradeHolderRef(index, slot);
+	bool has = false;
+	if (src && HasInputGrade(src)) {
+		Grade g = InputGrade(src);
+		g.bypass = false; /* bypassed («before») still counts: the grade is kept */
+		has = !g.IsIdentity();
+	}
+	obs_source_release(src);
+	return has;
+}
+
+bool Switcher::LayerGraded(int index, int slot) const
+{
+	obs_source_t *src = LayerGradeHolderRef(index, slot);
+	const bool on = src && GradeActive(src);
+	obs_source_release(src);
+	return on;
+}
+
+obs_source_t *Switcher::LayerGradeHolderRef(int index, int slot) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (index < 0 || index >= (int)layers_.size() || slot < 0 || slot >= kMaxLayers)
+		return nullptr;
+	return layers_[index][slot].src ? obs_source_get_ref(layers_[index][slot].src) : nullptr;
 }
 
 LayerSpec Switcher::Layer(int index, int slot) const

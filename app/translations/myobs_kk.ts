@@ -10291,4 +10291,101 @@ Shift + оң жақ шерту немесе Ctrl + шерту — не көрс�
         <translation>PREVIEW-де: %1</translation>
     </message>
 </context>
+<context>
+    <name>Color</name>
+    <message>
+        <source>Source</source>
+        <translation>Дереккөз</translation>
+    </message>
+    <message>
+        <source>Layer</source>
+        <translation>Қабат</translation>
+    </message>
+    <message>
+        <source>Grade the input itself: wherever it is shown (Program, tiles, screens, as a layer of other inputs)</source>
+        <translation>Кірістің өз түсі: ол көрсетілген барлық жерде (Бағдарлама, плиткалар, экрандар, басқа кірістердің қабаты ретінде де)</translation>
+    </message>
+    <message>
+        <source>Grade only this layer inside this input, on top of the input's own grade; the input elsewhere is not changed</source>
+        <translation>Тек осы кірістің ішіндегі осы қабаттың түсі, кірістің өз түсінің үстінен; басқа жерлерде кіріс өзгермейді</translation>
+    </message>
+    <message>
+        <source>Copy this grade to paste it on another input or layer</source>
+        <translation>Бұл түсті басқа кіріске немесе қабатқа қою үшін көшіру</translation>
+    </message>
+    <message>
+        <source>Put the copied grade here (an input or a layer)</source>
+        <translation>Көшірілген түсті осында қою (кіріс немесе қабат)</translation>
+    </message>
+    <message>
+        <source>Colour — layer %1 «%2» in the input «%3»</source>
+        <translation>Түс — «%3» кірісіндегі %1-қабат «%2»</translation>
+    </message>
+    <message>
+        <source>Colour — input: %1</source>
+        <translation>Түс — кіріс: %1</translation>
+    </message>
+    <message>
+        <source>Only this layer inside this input is graded, after the input's own grade</source>
+        <translation>Тек осы кірістің ішіндегі осы қабат боялады, кірістің өз түсінен кейін</translation>
+    </message>
+    <message>
+        <source>The input is graded wherever it is shown, as a layer of other inputs too</source>
+        <translation>Кіріс ол көрсетілген барлық жерде боялады, басқа кірістердің қабаты ретінде де</translation>
+    </message>
+</context>
+<context>
+    <name>Layers</name>
+    <message>
+        <source>Colour</source>
+        <translation>Түс</translation>
+    </message>
+    <message>
+        <source>Colour correction of the layer only (inside this input, after the layer input's own grade). ◆ = the layer has its own grade. Right click: copy / paste / reset</source>
+        <translation>Тек қабаттың түс түзетуі (осы кірістің ішінде, қабат кірісінің өз түсінен кейін). ◆ = қабаттың өз түс түзетуі бар. Оң жақ батырма: көшіру / қою / қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>Colour correction of layer %1 only: Lift / Gamma / Gain / Offset, curves, LUT, scopes. The layer's input elsewhere is not changed. Right click: copy / paste / reset</source>
+        <translation>Тек %1-қабаттың түс түзетуі: Lift / Gamma / Gain / Offset, қисықтар, LUT, скоптар. Қабат кірісі басқа жерлерде өзгермейді. Оң жақ батырма: көшіру / қою / қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>This layer has its own colour correction</source>
+        <translation>Бұл қабаттың өз түс түзетуі бар</translation>
+    </message>
+    <message>
+        <source>Colour correction of the input itself (everywhere it is shown)</source>
+        <translation>Кірістің өз түс түзетуі (ол көрсетілген барлық жерде)</translation>
+    </message>
+    <message>
+        <source>Colour of the layer…</source>
+        <translation>Қабат түсі…</translation>
+    </message>
+    <message>
+        <source>Copy colour</source>
+        <translation>Түсті көшіру</translation>
+    </message>
+    <message>
+        <source>Paste colour</source>
+        <translation>Түсті қою</translation>
+    </message>
+    <message>
+        <source>Reset colour</source>
+        <translation>Түсті қалпына келтіру</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>&lt;input&gt; &lt;layer 1–10&gt; preset &lt;name&gt; | bypass [on|off|toggle] | reset</source>
+        <translation>&lt;кіріс&gt; &lt;қабат 1–10&gt; preset &lt;атауы&gt; | bypass [on|off|toggle] | reset</translation>
+    </message>
+    <message>
+        <source>Colour correction of ONE layer of the input (only there; the layer's input elsewhere is not changed): apply a saved preset, bypass on / off, or reset</source>
+        <translation>Кірістің БІР қабатының түс түзетуі (тек сонда; қабат кірісі басқа жерлерде өзгермейді): сақталған пресетті қолдану, байпас қосу / өшіру немесе қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>Layer colour correction</source>
+        <translation>Қабаттың түс түзетуі</translation>
+    </message>
+</context>
 </TS>

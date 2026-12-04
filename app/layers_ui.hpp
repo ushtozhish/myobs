@@ -8,9 +8,13 @@
  * snapping. Right: the same as numbers (centre X / Y, width / height %, rotation, crop, opacity,
  * transition when switched). Undo / redo (Ctrl+Z / Ctrl+Y). Every change goes on air live.
  * The bottom row «Base» is the input's own picture (under all layers): the same tools plus mirror H / V;
- * the fit («Картинка в кадре»: fit / fill / stretch) applies first, this transform on top. */
+ * the fit («Картинка в кадре»: fit / fill / stretch) applies first, this transform on top.
+ * «Цвет» on a row: the colour panel (color_ui.hpp) on THAT layer only (Switcher::SetLayerGrade; after the
+ * layer input's own grade; the input elsewhere unchanged); ◆ = the layer has its own grade; right click on
+ * «Цвет»: copy / paste / reset. «Цвет» on the base row: the input's own grade. */
 #pragma once
 
+#include "color_ui.hpp"
 #include "i18n.hpp"
 #include "sourcegrab.hpp"
 
@@ -32,6 +36,10 @@
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QCoreApplication>
+#include <QJsonDocument>
+#include <QMenu>
+#include <QPointer>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
@@ -55,6 +63,7 @@ using Spec = myobs::LayerSpec;
 constexpr int kBase = myobs::kMaxLayers; /* the «Base» row: the input's own picture */
 using Specs = std::array<Spec, myobs::kMaxLayers + 1>; /* layers, then the base */
 constexpr double kPi = 3.14159265358979323846;
+inline QJsonArray ToJson(myobs::Switcher *sw, int index); /* project file: below */
 
 inline Spec Get(myobs::Switcher *sw, int host, int slot)
 {
@@ -551,6 +560,8 @@ public:
 		header(1, TR("Layers", "On"), TR("Layers", "The layer is shown (switched with its transition)"));
 		header(2, TR("Layers", "Input"), TR("Layers", "The input shown in this layer: graphics with transparency (PNG, MOV with alpha, browser, title) or any other input"));
 		header(3, "🔊", TR("Layers", "The layer's sound goes with this input (on air together with it)"));
+		header(6, TR("Layers", "Colour"), TR("Layers", "Colour correction of the layer only (inside this input, after the layer input's own grade). "
+							    "◆ = the layer has its own grade. Right click: copy / paste / reset"));
 		for (int s = myobs::kMaxLayers - 1; s >= 0; s--) {
 			const int row = myobs::kMaxLayers - s;
 			Row &r = rows_[s];
@@ -567,12 +578,25 @@ public:
 			r.down = new QPushButton("▼", slotsBox);
 			r.up->setToolTip(TR("Layers", "Higher (over the next layer)"));
 			r.down->setToolTip(TR("Layers", "Lower (under the layer below)"));
+			r.color = new QPushButton(TR("Layers", "Colour"), slotsBox);
+			r.color->setObjectName(QString("layerColor%1").arg(s + 1));
+			r.color->setToolTip(TR("Layers", "Colour correction of layer %1 only: Lift / Gamma / Gain / Offset, curves, LUT, scopes. "
+							 "The layer's input elsewhere is not changed. Right click: copy / paste / reset").arg(s + 1));
+			r.color->setContextMenuPolicy(Qt::CustomContextMenu);
+			r.badge = new QLabel(slotsBox);
+			r.badge->setStyleSheet("color: #ff9a3c; font-weight: bold;");
+			r.badge->setToolTip(TR("Layers", "This layer has its own colour correction"));
+			r.badge->setMinimumWidth(r.badge->fontMetrics().horizontalAdvance("◆") + 4);
 			grid->addWidget(r.pick, row, 0);
 			grid->addWidget(r.on, row, 1, Qt::AlignCenter);
 			grid->addWidget(r.input, row, 2);
 			grid->addWidget(r.sound, row, 3, Qt::AlignCenter);
 			grid->addWidget(r.up, row, 4);
 			grid->addWidget(r.down, row, 5);
+			grid->addWidget(r.color, row, 6);
+			grid->addWidget(r.badge, row, 7, Qt::AlignCenter);
+			connect(r.color, &QPushButton::clicked, this, [this, s]() { OpenLayerColor(s); });
+			connect(r.color, &QPushButton::customContextMenuRequested, this, [this, s](const QPoint &at) { ColorMenu(s, rows_[s].color->mapToGlobal(at)); });
 			connect(r.pick, &QPushButton::clicked, this, [this, s]() { Select(s); });
 			connect(r.on, &QCheckBox::toggled, this, [this, s](bool on) {
 				if (filling_)
@@ -608,6 +632,13 @@ public:
 		grid->addWidget(basePick_, myobs::kMaxLayers + 1, 0);
 		grid->addWidget(baseOn, myobs::kMaxLayers + 1, 1, Qt::AlignCenter);
 		grid->addWidget(baseName_, myobs::kMaxLayers + 1, 2, 1, 4);
+		baseColor_ = new QPushButton(TR("Layers", "Colour"), slotsBox);
+		baseColor_->setToolTip(TR("Layers", "Colour correction of the input itself (everywhere it is shown)"));
+		grid->addWidget(baseColor_, myobs::kMaxLayers + 1, 6);
+		connect(baseColor_, &QPushButton::clicked, this, [this]() {
+			if (auto *p = Panel())
+				p->Open(host());
+		});
 		connect(basePick_, &QPushButton::clicked, this, [this]() { Select(kBase); });
 		grid->setRowStretch(myobs::kMaxLayers + 2, 1);
 		mid->addWidget(slotsBox);
@@ -779,10 +810,21 @@ public:
 		show();
 		raise();
 		activateWindow();
+		DemoStep();
 	}
 
 	int host() const { return host_->currentData().toInt(); }
 	void SelectBase() { Select(kBase); }
+
+	/* the colour panel on one layer of the host (only there) */
+	void OpenLayerColor(int slot)
+	{
+		if (slot < 0 || slot >= myobs::kMaxLayers || !sw_->Layer(host(), slot).input)
+			return;
+		Select(slot);
+		if (auto *p = Panel())
+			p->OpenLayer(host(), slot);
+	}
 
 private:
 	struct Row {
@@ -791,7 +833,106 @@ private:
 		QComboBox *input = nullptr;
 		QCheckBox *sound = nullptr;
 		QPushButton *up = nullptr, *down = nullptr;
+		QPushButton *color = nullptr;
+		QLabel *badge = nullptr;
 	};
+
+	/* CI demo (--demo-screenshots <dir>), the first time the window opens on an input with two layers: layer 2
+	 * graded by command «layercolor … preset» (the first saved preset), its «Цвет» panel opened; screenshots
+	 * 33_layers_colour.png (the rows with «Цвет» and ◆) and 34_layer_colour_panel.png (the header names the
+	 * layer), checks in the log. Here and not in main.cpp's demo: that file belongs to another area of work. */
+	void DemoStep()
+	{
+		static bool done = false;
+		const QStringList args = QCoreApplication::arguments();
+		const int at = args.indexOf("--demo-screenshots");
+		if (done || at < 0 || at + 1 >= args.size())
+			return;
+		const int h = host();
+		if (!sw_->Layer(h, 1).input)
+			return;
+		done = true;
+		const QString dir = args[at + 1];
+		auto check = [](bool ok, const QString &what) {
+			blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: %s", ok ? "OK" : "FAIL", what.toUtf8().constData());
+		};
+		QPointer<LayersWindow> self(this);
+		QTimer::singleShot(600, this, [self, h, dir, check]() {
+			if (!self)
+				return;
+			myobs::Switcher *sw = self->sw_;
+			obs_source_t *layerInput = sw->Layer(h, 1).input;
+			const myobs::Grade before = myobs::InputGrade(layerInput);
+			const QJsonObject presets = colorui::Presets();
+			const std::string preset = presets.isEmpty() ? std::string("none") : presets.begin().key().toStdString();
+			const bool ran = myobs::Commands().Run("layercolor", {h + 1, 2, "preset", preset});
+			check(ran && sw->HasLayerGrade(h, 1) && myobs::GradeToJson(myobs::InputGrade(layerInput)) == myobs::GradeToJson(before),
+			      "layer colour: command «layercolor … preset» grades layer 2 only (its input itself unchanged)");
+			myobs::Commands().Run("layercolor", {h + 1, 2, "bypass", "on"});
+			const bool bypassed = sw->LayerGrade(h, 1).bypass;
+			myobs::Commands().Run("layercolor", {h + 1, 2, "bypass", "off"});
+			check(bypassed && !sw->LayerGrade(h, 1).bypass, "layer colour: command «layercolor … bypass» on / off");
+			bool saved = false;
+			for (const auto &v : ToJson(sw, h))
+				saved = saved || (v.toObject()["slot"].toInt() == 1 && v.toObject().contains("grade"));
+			check(saved, "project: colour grade of a layer saved with the layer");
+			self->FillAll();
+			if (auto *p = self->Panel())
+				p->OpenLayer(h, 1);
+			QTimer::singleShot(1100, self, [self, dir, check]() {
+				if (!self)
+					return;
+				auto *p = colorui::ColorPanel::Instance();
+				self->grab().save(dir + "/33_layers_colour.png");
+				blog(LOG_INFO, "demo screenshot 33_layers_colour.png");
+				check(!self->rows_[1].badge->text().isEmpty() && self->rows_[1].color->isEnabled(), "layer colour: ◆ on the row of the graded layer");
+				if (p) {
+					p->grab().save(dir + "/34_layer_colour_panel.png");
+					blog(LOG_INFO, "demo screenshot 34_layer_colour_panel.png");
+				}
+				check(p && p->LayerMode() && p->TargetText().contains("2"),
+				      "layer colour: the panel opened on layer 2 says so (" + (p ? p->TargetText() : QString()) + ")");
+				if (p)
+					p->close();
+			});
+		});
+	}
+
+	/* the program's colour panel (the one the tiles open), made here when none is open yet */
+	colorui::ColorPanel *Panel()
+	{
+		if (!colorui::ColorPanel::Instance())
+			new colorui::ColorPanel(sw_, saved_, parentWidget() ? parentWidget() : this);
+		return colorui::ColorPanel::Instance();
+	}
+	void ColorMenu(int slot, QPoint at)
+	{
+		if (!sw_->Layer(host(), slot).input)
+			return;
+		QMenu menu(this);
+		QAction *open = menu.addAction(TR("Layers", "Colour of the layer…"));
+		QAction *copy = menu.addAction(TR("Layers", "Copy colour"));
+		QAction *paste = menu.addAction(TR("Layers", "Paste colour"));
+		QAction *reset = menu.addAction(TR("Layers", "Reset colour"));
+		paste->setEnabled(colorui::HasClip());
+		reset->setEnabled(sw_->HasLayerGrade(host(), slot));
+		QAction *got = menu.exec(at);
+		if (got == open) {
+			OpenLayerColor(slot);
+		} else if (got == copy) {
+			colorui::Clip() = sw_->LayerGrade(host(), slot);
+			colorui::Clip().bypass = false;
+			colorui::HasClip() = true;
+		} else if (got == paste && colorui::HasClip()) {
+			sw_->SetLayerGrade(host(), slot, colorui::Clip());
+		} else if (got == reset) {
+			sw_->SetLayerGrade(host(), slot, myobs::Grade());
+		} else {
+			return;
+		}
+		FillAll();
+		Changed();
+	}
 
 	Specs Current() const
 	{
@@ -879,6 +1020,8 @@ private:
 				     .arg(sp.scaleY)
 				     .arg(sp.rotation)
 				     .arg(sp.opacity);
+			if (i < myobs::kMaxLayers)
+				s += sw_->HasLayerGrade(host(), i) ? "c;" : "-;";
 		}
 		return s;
 	}
@@ -917,6 +1060,10 @@ private:
 			r.sound->setEnabled(sp.input != nullptr);
 			r.up->setEnabled(s + 1 < myobs::kMaxLayers);
 			r.down->setEnabled(s > 0);
+			r.color->setEnabled(sp.input != nullptr);
+			const bool graded = sp.input && sw_->HasLayerGrade(host(), s);
+			r.badge->setText(graded ? "◆" : QString());
+			r.color->setStyleSheet(graded ? "QPushButton { border-color: #ff9a3c; }" : QString());
 			r.pick->setChecked(s == canvas_->Selected());
 		}
 		basePick_->setChecked(canvas_->Selected() == kBase);
@@ -1052,7 +1199,7 @@ private:
 	QDoubleSpinBox *x_ = nullptr, *y_ = nullptr, *w_ = nullptr, *h_ = nullptr, *rot_ = nullptr;
 	QDoubleSpinBox *cropL_ = nullptr, *cropT_ = nullptr, *cropR_ = nullptr, *cropB_ = nullptr, *opacity_ = nullptr;
 	QCheckBox *lock_ = nullptr;
-	QPushButton *flipH_ = nullptr, *flipV_ = nullptr, *basePick_ = nullptr;
+	QPushButton *flipH_ = nullptr, *flipV_ = nullptr, *basePick_ = nullptr, *baseColor_ = nullptr;
 	QLabel *baseName_ = nullptr;
 	QComboBox *trans_ = nullptr;
 	QSpinBox *ms_ = nullptr;
@@ -1089,6 +1236,8 @@ inline QJsonArray ToJson(myobs::Switcher *sw, int index)
 		o["sound"] = sp.sound;
 		o["transition"] = (int)sp.transition;
 		o["ms"] = (int)sp.ms;
+		if (sw->HasLayerGrade(index, s)) /* the layer's own colour (this layer only) */
+			o["grade"] = QJsonDocument::fromJson(QByteArray::fromStdString(myobs::GradeToJson(sw->LayerGrade(index, s)))).object();
 		arr.append(o);
 	}
 	const Spec b = sw->Base(index); /* the base picture's transform */
@@ -1158,6 +1307,8 @@ inline void FromJson(myobs::Switcher *sw, int index, const QJsonArray &arr, cons
 		sp.ms = (uint32_t)std::max(0, o["ms"].toInt(300));
 		if (!sw->SetLayer(index, slot, sp))
 			blog(LOG_WARNING, "[MyOBS Layers] layer %d of input %d not restored (recursion or no input)", slot + 1, index + 1);
+		else if (o["grade"].isObject())
+			sw->SetLayerGrade(index, slot, myobs::GradeFromJson(QJsonDocument(o["grade"].toObject()).toJson(QJsonDocument::Compact).toStdString()));
 	}
 }
 

@@ -1,5 +1,6 @@
 #include "colorgrade.hpp"
 
+#include "layers.hpp"
 #include "messages.hpp"
 
 #include <graphics/graphics.h>
@@ -1073,10 +1074,10 @@ void SetVec3(gs_effect_t *e, const char *name, const float *v)
 	gs_effect_set_vec3(gs_effect_get_param_by_name(e, name), &x);
 }
 
-/* graphics thread (inside the graphics context) */
-void Render(void *data, gs_effect_t *)
+/* graphics thread (inside the graphics context): the shader, the curve and LUT textures and every
+ * parameter of the grade set on the effect; false = nothing to do (identity, bypass, no shader) */
+bool Prepare(GradeFilter *f)
 {
-	auto *f = static_cast<GradeFilter *>(data);
 	GradeParams p;
 	std::string lutPath;
 	bool identity;
@@ -1100,10 +1101,8 @@ void Render(void *data, gs_effect_t *)
 		}
 		bfree(err);
 	}
-	if (!f->effect || identity) {
-		obs_source_skip_video_filter(f->self);
-		return;
-	}
+	if (!f->effect || identity)
+		return false;
 	/* curves: a new table only when they changed (not on every intensity move) */
 	if (curvesSerial != f->curveTexSerial) {
 		if (f->curveTex)
@@ -1149,13 +1148,6 @@ void Render(void *data, gs_effect_t *)
 	if ((kind == 2 && !f->lut3) || (kind == 1 && !f->lut1))
 		kind = 0;
 
-	const enum gs_color_space spaces[] = {GS_CS_SRGB, GS_CS_SRGB_16F, GS_CS_709_EXTENDED};
-	const enum gs_color_space space = obs_source_get_color_space(obs_filter_get_target(f->self), 3, spaces);
-	/* 16-bit float in between: the input is not rounded to 8 bits before the grade */
-	if (!obs_source_process_filter_begin_with_color_space(f->self, GS_RGBA16F,
-							      space == GS_CS_709_EXTENDED ? GS_CS_709_EXTENDED : GS_CS_SRGB_16F,
-							      OBS_NO_DIRECT_RENDERING))
-		return;
 	gs_effect_t *e = f->effect;
 	SetVec3(e, "wb", p.wb);
 	SetVec3(e, "offs", p.offset);
@@ -1184,9 +1176,32 @@ void Render(void *data, gs_effect_t *)
 	gs_effect_set_float(gs_effect_get_param_by_name(e, "lut_size"), lut ? (float)lut->size : 2.0f);
 	SetVec3(e, "dom_min", dmin);
 	SetVec3(e, "dom_scale", dscale);
+	return true;
+}
+
+void Render(void *data, gs_effect_t *)
+{
+	auto *f = static_cast<GradeFilter *>(data);
+	obs_source_t *target = obs_filter_get_target(f->self);
+	/* a hidden layer (switched off, faded out): nothing to grade, no pass for it */
+	if (target && std::strcmp(obs_source_get_id(target), kLayerSourceId) == 0 && LayerSourceAlpha(target) <= 0.002f) {
+		obs_source_skip_video_filter(f->self);
+		return;
+	}
+	if (!Prepare(f)) {
+		obs_source_skip_video_filter(f->self);
+		return;
+	}
+	const enum gs_color_space spaces[] = {GS_CS_SRGB, GS_CS_SRGB_16F, GS_CS_709_EXTENDED};
+	const enum gs_color_space space = obs_source_get_color_space(target, 3, spaces);
+	/* 16-bit float in between: the input is not rounded to 8 bits before the grade */
+	if (!obs_source_process_filter_begin_with_color_space(f->self, GS_RGBA16F,
+							      space == GS_CS_709_EXTENDED ? GS_CS_709_EXTENDED : GS_CS_SRGB_16F,
+							      OBS_NO_DIRECT_RENDERING))
+		return;
 	gs_blend_state_push();
 	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
-	obs_source_process_filter_end(f->self, e, 0, 0);
+	obs_source_process_filter_end(f->self, f->effect, 0, 0);
 	gs_blend_state_pop();
 }
 
@@ -1275,6 +1290,34 @@ void SetInputGradeBypass(obs_source_t *input, bool bypass)
 	Grade g = InputGrade(input);
 	g.bypass = bypass;
 	SetInputGrade(input, g);
+}
+
+bool GradeActive(obs_source_t *holder)
+{
+	obs_source_t *f = holder ? FindFilter(holder) : nullptr;
+	bool active = false;
+	if (auto *gf = f ? static_cast<GradeFilter *>(obs_obj_get_data(f)) : nullptr) {
+		std::lock_guard<std::mutex> lock(gf->m);
+		active = !gf->grade.IsIdentity();
+	}
+	obs_source_release(f);
+	return active;
+}
+
+bool DrawGraded(obs_source_t *holder, gs_texture_t *tex, uint32_t w, uint32_t h)
+{
+	if (!tex || !w || !h)
+		return false;
+	obs_source_t *f = holder ? FindFilter(holder) : nullptr;
+	auto *gf = f ? static_cast<GradeFilter *>(obs_obj_get_data(f)) : nullptr;
+	const bool ok = gf && Prepare(gf);
+	if (ok) {
+		gs_effect_set_texture_srgb(gs_effect_get_param_by_name(gf->effect, "image"), tex);
+		while (gs_effect_loop(gf->effect, "Draw"))
+			gs_draw_sprite(tex, 0, w, h);
+	}
+	obs_source_release(f);
+	return ok;
 }
 
 namespace {

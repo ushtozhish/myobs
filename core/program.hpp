@@ -58,6 +58,9 @@ struct MergeElement {
 	float rot = 0.0f;
 	float cropL = 0.0f, cropT = 0.0f, cropR = 0.0f, cropB = 0.0f;
 	float opacity = 1.0f;
+	// colour of the layers this element lies in (their «myobs_layer» sources holding a grade filter, innermost
+	// first; not referenced here): drawn after the input's own grade, like the layer does outside MERGE
+	std::vector<obs_source_t *> grades;
 	float Area() const; // visible area in canvas px
 };
 // The merge plan (CPU, testable): which element of A matches which of B (the same input; the n-th
@@ -166,8 +169,12 @@ private:
 	struct Content {
 		obs_source_t *source;
 		gs_texrender_t *tr;
+		std::vector<obs_source_t *> grades; /* the look: the input through these layer grades */
+		gs_texrender_t *graded[2] = {nullptr, nullptr}; /* 16-bit float passes of the grades */
+		gs_texture_t *out = nullptr;
 	};
-	std::vector<Content> content_; // a texture per input drawn by the merge (graphics thread)
+	std::vector<Content> content_; // a texture per input and look drawn by the merge (graphics thread)
+	static void DestroyContent(Content &c);
 };
 
 } // namespace myobs

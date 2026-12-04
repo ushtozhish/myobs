@@ -417,6 +417,12 @@ that shows the input — Program, tiles, layers, recordings.
   every project).
 - Scopes of the input after the grade: **Waveform**, **Parade**, **Vectorscope**.
 - Commands `color <input> preset <name>`, `color <input> bypass on | off | toggle`, `color <input> reset`.
+- **Colour of one layer**: «Layers» window → **«Colour»** on the layer's row. The same panel, but it grades only
+  this layer inside this input (on top of the layer input's own grade); the input itself and its other uses do
+  not change. The panel's header says what is graded («Colour — input: Camera 1» or «Colour — layer 2 «Camera 1»
+  in the input «Blank 1»»); **Source / Layer** switches between the two. ◆ on the row = the layer has its own
+  grade; right click on «Colour»: copy / paste / reset. Saved with the layer in the project; works in MERGE,
+  overlays, screens and NDI. Commands `layercolor <input> <layer> preset <name> | bypass on | off | toggle | reset`.
 
 ## Screens and multiview
 
