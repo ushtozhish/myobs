@@ -1,5 +1,6 @@
 add_executable(myobs-tests myobs-tests.cpp)
 target_link_libraries(myobs-tests PRIVATE myobs-core OBS::libobs FFmpeg::avformat FFmpeg::avcodec FFmpeg::avutil FFmpeg::swscale)
+target_link_libraries(myobs-tests PRIVATE myobs-encoder-core) # encoder-tests.hpp: the Encoder's files in the «Клип» input, the source swap
 target_include_directories(myobs-tests PRIVATE ${CMAKE_SOURCE_DIR}/plugins/common ${CMAKE_SOURCE_DIR}/plugins/myobs-ndi)
 install(TARGETS myobs-tests RUNTIME DESTINATION ${MYOBS_BIN_DIR})
 # SRT tests: a libsrt listener receives our SRT output (libsrt of the OBS deps)

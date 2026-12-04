@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MyOBS Encoder icon, in the style of the MyOBS icon (app/icons/myobs.svg): the dark tile, an orange film
+     strip (the source clip) behind, the red block in front (the working codec) with the two arrows of a
+     conversion. Drawn for 16..256 px; rendered by render-icons.sh. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2e34"/>
+      <stop offset="1" stop-color="#121417"/>
+    </linearGradient>
+    <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0453d"/>
+      <stop offset="1" stop-color="#c4241f"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="51.5" fill="none" stroke="#3a3f47" stroke-width="3"/>
+  <!-- the source: an orange film strip, up and left -->
+  <rect x="34" y="44" width="146" height="108" rx="12" fill="#f28c1e"/>
+  <g fill="#121417">
+    <rect x="46" y="54" width="16" height="14" rx="3"/>
+    <rect x="76" y="54" width="16" height="14" rx="3"/>
+    <rect x="106" y="54" width="16" height="14" rx="3"/>
+    <rect x="136" y="54" width="16" height="14" rx="3"/>
+    <rect x="46" y="128" width="16" height="14" rx="3"/>
+    <rect x="76" y="128" width="16" height="14" rx="3"/>
+    <rect x="106" y="128" width="16" height="14" rx="3"/>
+    <rect x="136" y="128" width="16" height="14" rx="3"/>
+    <rect x="46" y="78" width="122" height="40" rx="4"/>
+  </g>
+  <!-- the working codec: red, down and right, over it, with the conversion arrows -->
+  <rect x="86" y="100" width="142" height="110" rx="16" fill="url(#pg)" stroke="#121417" stroke-width="8"/>
+  <g fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round">
+    <path d="M128 150 A30 30 0 0 1 182 140"/>
+    <path d="M186 164 A30 30 0 0 1 132 174"/>
+  </g>
+  <g fill="#ffffff">
+    <path d="M196 128 L192 156 L168 142 Z"/>
+    <path d="M118 186 L122 158 L146 172 Z"/>
+  </g>
+</svg>

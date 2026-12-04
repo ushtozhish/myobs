@@ -2,6 +2,95 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ru_RU" sourcelanguage="en">
 <context>
+    <name>Encoder</name>
+    <message>
+        <source>Working codec</source>
+        <translation>Рабочий кодек</translation>
+    </message>
+    <message>
+        <source>Encode to the working codec…</source>
+        <translation>Перекодировать в рабочий кодек…</translation>
+    </message>
+    <message>
+        <source>MyOBS Encoder: this clip's file with its in / out into the queue</source>
+        <translation>MyOBS Encoder: файл этого клипа с его in / out — в очередь</translation>
+    </message>
+    <message>
+        <source>Encode several clips…</source>
+        <translation>Перекодировать несколько клипов…</translation>
+    </message>
+    <message>
+        <source>All project clips not in the working codec (%1)</source>
+        <translation>Все клипы проекта, которые не в рабочем кодеке (%1)</translation>
+    </message>
+    <message>
+        <source>The request for MyOBS Encoder could not be written (%1).</source>
+        <translation>Не удалось записать запрос для MyOBS Encoder (%1).</translation>
+    </message>
+    <message>
+        <source>MyOBS Encoder is not found next to MyOBS (%1). Install MyOBS again.</source>
+        <translation>MyOBS Encoder не найден рядом с MyOBS (%1). Установите MyOBS заново.</translation>
+    </message>
+    <message>
+        <source>The file does not read: %1</source>
+        <translation>Файл не читается: %1</translation>
+    </message>
+    <message>
+        <source>Working codec: %1 — instant seeking</source>
+        <translation>Рабочий кодек: %1 — мгновенная перемотка</translation>
+    </message>
+    <message>
+        <source>Not in the working codec: %1.
+%2
+Right click → «Encode to the working codec…»</source>
+        <translation>Не рабочий кодек: %1.
+%2
+Правый щелчок → «Перекодировать в рабочий кодек…»</translation>
+    </message>
+    <message>
+        <source>MyOBS Encoder: the file is ready</source>
+        <translation>MyOBS Encoder: файл готов</translation>
+    </message>
+    <message>
+        <source>Clip «%1»: its file in the working codec is ready:
+%2
+
+Swap the clip's source for it? In / out are recomputed, every setting stays, the old file is not deleted.</source>
+        <translation>Клип «%1»: его файл в рабочем кодеке готов:
+%2
+
+Подменить исходник клипа на него? In / out пересчитаются, все настройки сохранятся, старый файл не удаляется.</translation>
+    </message>
+    <message>
+        <source>Encode clips to the working codec</source>
+        <translation>Перекодировать клипы в рабочий кодек</translation>
+    </message>
+    <message>
+        <source>Tick the clips: their files go into the MyOBS Encoder queue with their in / out.</source>
+        <translation>Отметьте клипы: их файлы попадут в очередь MyOBS Encoder вместе с их in / out.</translation>
+    </message>
+    <message>
+        <source>To the Encoder</source>
+        <translation>В Encoder</translation>
+    </message>
+    <message>
+        <source>new file after the air: %1</source>
+        <translation>новый файл после эфира: %1</translation>
+    </message>
+    <message>
+        <source>These clips are on air or in an overlay: their source is swapped for the encoded file as soon as they leave the air.</source>
+        <translation>Эти клипы в эфире или в оверлее: их исходник подменится на перекодированный файл, как только они уйдут из эфира.</translation>
+    </message>
+    <message>
+        <source>after the air</source>
+        <translation>после эфира</translation>
+    </message>
+    <message>
+        <source>The encoded file replaces this clip's source when it leaves the air</source>
+        <translation>Перекодированный файл заменит исходник клипа, когда он уйдёт из эфира</translation>
+    </message>
+</context>
+<context>
     <name>Browser</name>
     <message>
         <source>Interact — %1</source>

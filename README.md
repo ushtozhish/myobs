@@ -546,6 +546,45 @@ monitors) with what is on it, checked when it shows something (right click on a 
 - **● REC** on a tile — a separate recording of the input (its picture and its sound before Automix) into
   the same folder, with the same encoder settings.
 
+## MyOBS Encoder
+
+A program of its own (shortcut **MyOBS Encoder** in the Start menu, installed by the same MyOBS-Setup) prepares
+clips for the show: it brings them to the working codec in which the «Clip» input seeks instantly. As simple as
+Resolume Alley: drop the files, pick a preset, press **Start**.
+
+- **Working codec** — what MyOBS records itself: H.264 High 4:2:0 8 bit, a key frame every 10 frames, no
+  B-frames, CBR 40 Mbit/s, constant frame rate (phone VFR becomes CFR), progressive (interlaced is deinterlaced
+  with bwdif), Rec.709 limited, sound **PCM 24 bit 48 kHz** (or AAC 320 kbit/s), MKV container. Why PCM: after
+  a seek every sample is exact and there is nothing to decode — the clip jumps without a click; with AAC the
+  first block after a seek is not exact (an automatic test checks it). AAC when the file size matters.
+- **Encoder**: NVIDIA NVENC; without it AMD AMF, Intel Quick Sync, x264 (processor). The graphics card is chosen
+  by its name, as in MyOBS (by default the one MyOBS draws on). «Encodes on» shows which encoder really opens on
+  this computer.
+- **Presets**: «Working codec 1080p50», «As the MyOBS project» (the project's size and rate), «4K 2160p50», «As
+  the source»; size and rate can be chosen by hand too. A picture of another shape is fitted with bands.
+- **Normalisation**: deinterlace (automatic / always / never); loudness by EBU R128 — −23 LUFS (TV) or −16 LUFS
+  (internet): one gain for the whole file, peak never above −1 dBFS.
+- **Queue**: name, length, the source's format (codec, size, rate, interlace, sound), in / out, status and
+  progress; **Start**, **Stop**, **Cancel file**, time left, an error log. Results next to the source or in a
+  folder of your own, the name by a pattern (`{name}_work`, `{preset}`, `{in}`, `{out}`), «overwrite / skip».
+  The source is never overwritten.
+- **Preview and trimming**: click a file — a player with a seek bar and in / out brackets (drag them with the
+  mouse). Keys as in editing programs: **Space** play / pause; **J / K / L** back / pause / forward, J or L
+  again — faster (2×, 4×, 8×); **← →** one frame, **Shift + ← →** 10 frames; **I / O** in / out, **Alt + I /
+  Alt + O** clear; **Home / End** first / last frame. Only the range in–out is encoded, exact to the frame.
+- **With MyOBS**: right click on a clip tile → «Encode to the working codec…» (this clip with its in / out),
+  «Encode several clips…», «All project clips not in the working codec». The Encoder opens or wakes up and the
+  files go into its queue. A clip tile shows its codec: «H.264 ✓» — working, «⟳ ProRes» — not (why: in the tool
+  tip). When the file is ready, MyOBS offers to swap the clip's source: in / out are recomputed, every setting of
+  the clip stays, the old file is not deleted. A clip on air or in an overlay is never touched: the swap waits
+  and happens by itself when the clip leaves the air (a note «⟳ new file after the air» in the switching row).
+- **No background encoding during a show.** MyOBS itself never encodes. When MyOBS is on air (stream, recording,
+  SRT outputs), the Encoder shows a red warning; the queue starts only after a confirmation and runs at low
+  process priority.
+- Built on the FFmpeg libraries MyOBS already has (the ones the «Clip» input decodes with): no separate
+  ffmpeg.exe, every frame and range under the program's control.
+- Language: English / Русский / Қазақша (the list on top; by default the language of MyOBS).
+
 ## Streaming
 
 The arrow **▾** of **● Live** (or a right click on it) opens the platforms window: add a platform, server address and key, «Start all» /
@@ -757,7 +796,7 @@ that start). Send both files.
 
 ## Known limits of the beta
 
-- No keying (chroma key), merged platform chat or the MyOBS Encoder program yet.
+- No keying (chroma key) or merged platform chat yet.
 - A stinger is kept in memory whole (up to 10 s; a 2 s 1080p50 video takes about 0.8 GB of RAM).
 - The «Browser» input adds the browser engine to the installation (about 250 MB). The first page
   opens in 1–3 seconds (the browser process starts).

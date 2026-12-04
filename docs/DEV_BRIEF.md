@@ -288,6 +288,20 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
   crops to the new canvas (relative; video/placedFor). Clip clock: plugins/common/frameclock.hpp (exact tick, no drift).
 - NDI / SRT outputs «Запуск» (StartMode manual / program / live / record, key «start», old «autostart» = program):
   outputsui::FollowShow from InputsPanel::CheckGlobalEvents; failures -> perfmon Note + «Аналитика». Tests: tests/project-tests.hpp.
+## MyOBS Encoder (encoder/, its own program myobs-encoder.exe)
+- MyOBS never encodes clips itself and there is no background encoding during a show. The Encoder is a separate
+  process: engine part encoder/core (libav* of the OBS deps, no Qt, no libobs: media.* probe + IsWorkingCodec,
+  transcode.* one job, queue.* worker thread, frames.* preview frames, synth.* test sources), window encoder/app
+  (window.hpp, player.hpp with J K L / I O keys, texts.hpp = its own EN/RU/KK table, T()), link encoder/link/encoder_link.hpp
+  (shared with MyOBS: %LOCALAPPDATA%/MyOBS/encoder/ myobs-status.json, requests/, done/, QLocalServer wake-up).
+- Working codec = core/recorder + core/encoders: H.264 High 4:2:0, IDR every 10 frames, no B-frames, CBR 40 Mbit/s,
+  CFR, progressive (bwdif), Rec.709 limited, PCM s24le 48 kHz (blocks of 20 ms: whole MKV milliseconds) or AAC 320, MKV.
+  Encoders NVENC -> AMF -> Quick Sync (h264_mf: the deps' FFmpeg has no libvpl) -> libx264; the card by its DXGI name.
+- MyOBS side app/encoder_ui.hpp (Link, created by InputsPanel): tile menu items, codec badge (QLabel «tileCodec»
+  put into the clip row next to «tileBadgeLive»), status file, finished files -> core/clipswap.* (Remap of in/out,
+  Busy = on air / overlay / transition / off-air play, Pending swaps polled every second).
+- Tests: myobs-encoder-test (run-tests.ps1), myobs-tests «Encoder» (tests/encoder-tests.hpp); demo
+  `myobs-encoder.exe --demo-screenshots <dir> --lang ru|en|kk` -> encoder_{queue,player,onair}_<scale>.png + «demo check» lines.
 
 ## Engineering rules
 - Repo /home/claude/myobs, remote GitHub ushtozhish/myobs, branch main. Several agents work in parallel:

@@ -14,7 +14,7 @@ endif()
 # Engine: libobs (OBS core) installed by ci/build-engine.ps1; FFmpeg and Qt from the OBS prebuilt deps.
 find_package(libobs REQUIRED)
 find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
-find_package(FFmpeg REQUIRED COMPONENTS avcodec avformat avutil swscale swresample)
+find_package(FFmpeg REQUIRED COMPONENTS avcodec avformat avutil swscale swresample avfilter)
 
 # libsrt of the OBS prebuilt deps (SRT input with statistics, SRT tests); optional
 find_path(MYOBS_SRT_INCLUDE_DIR srt/srt.h)
@@ -38,5 +38,7 @@ if(MYOBS_LIBDATACHANNEL_DIR AND MYOBS_MBEDTLS_DIR)
 else()
   message(WARNING "MYOBS_LIBDATACHANNEL_DIR / MYOBS_MBEDTLS_DIR not set - calls (obs-vdoninja) are not built")
 endif()
+# MyOBS Encoder (a program of its own: clips to the working codec; the app and the tests use its engine part)
+add_subdirectory(encoder)
 add_subdirectory(app)
 add_subdirectory(tests)

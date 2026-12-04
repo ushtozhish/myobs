@@ -5,3 +5,5 @@ target_link_libraries(myobs-core PUBLIC OBS::libobs PRIVATE FFmpeg::avformat FFm
 if(WIN32)
   target_link_libraries(myobs-core PUBLIC ole32 ws2_32 advapi32)
 endif()
+# MyOBS Encoder: a clip's source swapped for its encoded file (waits while the clip is on air)
+target_sources(myobs-core PRIVATE clipswap.cpp clipswap.hpp)

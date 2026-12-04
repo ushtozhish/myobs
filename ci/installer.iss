@@ -28,6 +28,7 @@
   #define VCBld "0"
 #endif
 #define MyAppExe "bin\64bit\myobs.exe"
+#define EncoderExe "bin\64bit\myobs-encoder.exe"
 
 [Setup]
 AppId={{6F3C2A51-9B0E-4C1D-8E57-2B7A4D9C1F38}
@@ -83,13 +84,16 @@ Type: filesandordirs; Name: "{app}\data"
 Type: filesandordirs; Name: "{app}\obs-plugins"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,*.ilk,myobs-tests.exe,myobs-drift-test.exe,myobs-control-test.exe,myobs-call-test.exe,myobs-zoom-test.exe,myobs-zoom-bridge-mock.exe,zoom\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,*.ilk,myobs-tests.exe,myobs-drift-test.exe,myobs-control-test.exe,myobs-call-test.exe,myobs-zoom-test.exe,myobs-zoom-bridge-mock.exe,myobs-encoder-test.exe,zoom\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Redist}"; DestDir: "{tmp}"; DestName: "vc_redist.x64.exe"; Flags: deleteafterinstall
 
 [Icons]
 Name: "{group}\MyOBS"; Filename: "{app}\{#MyAppExe}"; WorkingDir: "{app}\bin\64bit"
+; MyOBS Encoder: clips to the working codec before the show (encoder/, its own icon)
+Name: "{group}\MyOBS Encoder"; Filename: "{app}\{#EncoderExe}"; WorkingDir: "{app}\bin\64bit"
 Name: "{group}\{cm:UninstallProgram,MyOBS}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\MyOBS"; Filename: "{app}\{#MyAppExe}"; WorkingDir: "{app}\bin\64bit"; Tasks: desktopicon
+Name: "{autodesktop}\MyOBS Encoder"; Filename: "{app}\{#EncoderExe}"; WorkingDir: "{app}\bin\64bit"; Tasks: desktopicon
 
 [Registry]
 Root: HKA; Subkey: "Software\Classes\.myobs"; ValueType: string; ValueName: ""; ValueData: "MyOBS.Project"; Flags: uninsdeletevalue

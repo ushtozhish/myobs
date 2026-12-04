@@ -63,6 +63,10 @@ extern "C" {
 #include "stinger.hpp"
 #include "clipcontrol.hpp"
 #include "clipkeys.hpp"
+#include "clipswap.hpp" /* MyOBS Encoder (encoder-tests.hpp): the source swap, the Encoder's engine */
+#include "media.hpp"
+#include "synth.hpp"
+#include "transcode.hpp"
 #include "colorgrade.hpp"
 #include "keyer.hpp"
 #include "audiofx.hpp"
@@ -4584,6 +4588,7 @@ void TestPlugins()
 #include "colorinput-tests.hpp" /* the «Цвет» input: solid, opacity, gradients by pixels, saved, older projects */
 #include "keyer-tests.hpp" /* the keyer: chroma / luma key, despill, masks, order with the colour, cost */
 #include "project-tests.hpp" /* Settings → «Проект»: exact rates, «Вертикальный», default fit, the clip clock, outputs «Запуск» */
+#include "encoder-tests.hpp" /* MyOBS Encoder: its files seek at once in the «Клип» input; the source swap waits for the air */
 
 /* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
 struct NamedTest {
@@ -4648,6 +4653,7 @@ int main()
 		{"ClipLoop", TestClipLoop},
 		{"ClipModes", TestClipModes},
 		{"ClipOffAir", clipoff::Run},
+		{"Encoder", enctest::Run},
 		{"ScreenBuses", TestScreenBuses},
 		{"FxDsp", TestFxDsp},
 		{"SoundFx", TestSoundFx},

@@ -28,6 +28,11 @@ Write-Host "myobs-drift-test exit code: $drift"
 & (Join-Path $bin 'myobs-control-test.exe')
 $control = $LASTEXITCODE
 Write-Host "myobs-control-test exit code: $control"
+# MyOBS Encoder: the working codec from a VFR interlaced source, in..out exact, PCM / AAC, loudness, queue, cancel
+$enc = Start-Process -FilePath (Join-Path $bin 'myobs-encoder-test.exe') -WorkingDirectory $bin -NoNewWindow -PassThru
+$null = $enc.Handle
+if (-not $enc.WaitForExit(600000)) { $enc.Kill(); Write-Host 'myobs-encoder-test timed out'; $encCode = 1 } else { $encCode = $enc.ExitCode }
+Write-Host "myobs-encoder-test exit code: $encCode"
 # Zoom: the bridge protocol with the mock bridge, the «Zoom» input, the return feed; at most 4 minutes
 $zoom = Start-Process -FilePath (Join-Path $bin 'myobs-zoom-test.exe') -WorkingDirectory $bin -NoNewWindow -PassThru
 $null = $zoom.Handle
@@ -71,6 +76,7 @@ if ($env:MYOBS_PAGEHEAP -eq '1' -or ($code -ne 0 -and $code -ne 1)) {
 }
 if ($drift) { exit $drift }
 if ($control) { exit $control }
+if ($encCode) { exit $encCode }
 if ($zoomCode) { exit $zoomCode }
 if ($callCode) { exit $callCode }
 exit $code

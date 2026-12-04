@@ -108,6 +108,14 @@ jobs:
             $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$out`"", '--demo-size', "$($m[0]):$($m[2])" -WorkingDirectory (Split-Path $exe) -PassThru
             Wait-Demo $p 90000 "size $($m[0])"
           }
+          # MyOBS Encoder: the queue at work, the player with in / out, the on-air warning, its checks (keys, nothing
+          # cut, every text translated) - Russian at 100 % and 150 %, English and Kazakh at 100 %: encoder_*_<scale>.png
+          $encoder = Join-Path $PWD 'runtime/bin/64bit/myobs-encoder.exe'
+          foreach ($e in @(@('ru', '1', $out), @('ru', '1.5', $out), @('en', '1', (Join-Path $out 'en')), @('kk', '1', (Join-Path $out 'kk')))) {
+            $env:QT_SCALE_FACTOR = $e[1]
+            $p = Start-Process -FilePath $encoder -ArgumentList '--demo-screenshots', "`"$($e[2])`"", '--lang', $e[0] -WorkingDirectory (Split-Path $encoder) -PassThru
+            Wait-Demo $p 300000 "encoder $($e[0]) $($e[1])"
+          }
           Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
           # a demo run that crashed: where (the program's own minidumps, analysed by cdb)
           Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/crashes') -Filter *.dmp -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object {

@@ -22,7 +22,11 @@ $exe = Join-Path $dir 'bin\64bit\myobs.exe'
 foreach ($f in @($exe, (Join-Path $dir 'bin\64bit\obs.dll'), (Join-Path $dir 'bin\64bit\platforms\qwindows.dll'), (Join-Path $dir 'data\libobs'), (Join-Path $dir 'obs-plugins\64bit'))) {
     if (-not (Test-Path $f)) { throw "not installed: $f" }
 }
-foreach ($t in 'myobs-tests.exe', 'myobs-drift-test.exe', 'myobs-control-test.exe', 'myobs-call-test.exe') {
+$encoderExe = Join-Path $dir 'bin\64bit\myobs-encoder.exe'
+if (-not (Test-Path $encoderExe)) { throw "not installed: $encoderExe" }
+$encoderLink = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\MyOBS\MyOBS Encoder.lnk'
+if (-not (Test-Path $encoderLink)) { throw "no Start menu shortcut: $encoderLink" }
+foreach ($t in 'myobs-tests.exe', 'myobs-drift-test.exe', 'myobs-control-test.exe', 'myobs-call-test.exe', 'myobs-encoder-test.exe') {
     if (Test-Path (Join-Path $dir "bin\64bit\$t")) { throw "test program installed: $t" }
 }
 $ver = (Get-Item $exe).VersionInfo.ProductVersion
@@ -41,6 +45,15 @@ Write-Host "log: $($log.FullName)"
 Get-Content $log.FullName | Select-Object -Last 25
 if (-not (Select-String -Path $log.FullName -Pattern 'smoke test: ok' -Quiet)) { throw 'the installed MyOBS did not reach its window' }
 if ($code) { throw "the installed MyOBS ended with code $code" }
+
+Write-Host '--- start of the installed MyOBS Encoder'
+$p = Start-Process -FilePath $encoderExe -ArgumentList '--smoke-test' -WorkingDirectory (Split-Path $encoderExe) -PassThru
+$null = $p.Handle
+if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'the installed MyOBS Encoder did not end by itself in 1 minute' }
+$encLog = Join-Path $logDir 'encoder-smoke.txt'
+if (-not (Select-String -Path $encLog -Pattern 'encoder smoke test: ok' -Quiet -ErrorAction SilentlyContinue)) { throw 'the installed MyOBS Encoder did not reach its window' }
+Get-Content $encLog
+if ($p.ExitCode) { throw "the installed MyOBS Encoder ended with code $($p.ExitCode)" }
 
 Write-Host '--- silent uninstall'
 $unins = Get-ChildItem $dir -Filter 'unins*.exe' | Select-Object -First 1

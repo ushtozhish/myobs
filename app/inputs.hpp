@@ -64,6 +64,7 @@
 #include "colorinput_ui.hpp"
 #include "audiodialog.hpp"
 #include "browser_ui.hpp"
+#include "encoder_ui.hpp" /* MyOBS Encoder: «Encode to the working codec…», codec badge, source swap */
 
 #include <QApplication>
 #include <QGuiApplication>
@@ -985,6 +986,31 @@ public:
 		/* room for its longest text up front: the row does not jump when a transition starts */
 		status_->setMinimumWidth(status_->fontMetrics().horizontalAdvance(TR("Inputs", "queued: 000")) + 8);
 		bar->addWidget(status_);
+		encoder_ = new encoderui::Link(
+			this, sw_,
+			[this]() { /* the project's clips, with their tiles */
+				std::vector<encoderui::ClipRef> list;
+				for (int i = 0; i < (int)inputs_.size(); i++)
+					if (inputs_[i].type == "clip" && myobs::clip::IsClip(inputs_[i].source)) {
+						encoderui::ClipRef c{i, inputs_[i].source.Get(), inputs_[i].name, nullptr};
+						for (size_t t = 0; t < tiles_.size() && t < tileInput_.size(); t++)
+							if (tileInput_[t] == i)
+								c.tile = tiles_[t];
+						list.push_back(c);
+					}
+				return list;
+			},
+			[this]() { /* on air for the Encoder: recordings, streams, SRT outputs */
+				myobs::enclink::Status st;
+				st.record = Recording();
+				for (int i = 0; i < (int)inputs_.size() && !st.record; i++)
+					st.record = InputRecording(i);
+				st.stream = Streams() && Streams()->AnyOn();
+				st.outputs = outputsui::Srt() && outputsui::Srt()->AnyOn();
+				return st;
+			});
+		encoder_->onSwapped = [this](int) { ScheduleSave(); };
+		bar->addWidget(encoder_->Note());
 		overlayBar_ = new overlaysui::OverlayBar(sw_, this); /* the cubes 1-4, at the right edge */
 		bar->addRightWidget(overlayBar_);
 		root->addWidget(barHost);
@@ -2533,6 +2559,7 @@ private:
 		menu.addSeparator();
 		takeui::InputMenu take;
 		take.Build(&menu, inputs_[index].source, sw_, index);
+		encoder_->BuildMenu(&menu, index, inputs_[index].type);
 		QAction *protect = menu.addAction(TR("Inputs", "One click on the picture — straight to air"));
 		protect->setCheckable(true);
 		protect->setChecked(InputTile::ClickToAir());
@@ -2580,6 +2607,8 @@ private:
 			ScheduleSave(); /* kept in the input's settings */
 			return;
 		}
+		if (encoder_->Handle(chosen))
+			return;
 		if (netReconnect && chosen == netReconnect) {
 			myobs::Commands().Run("input/reconnect", {index + 1});
 			return;
@@ -3597,6 +3626,7 @@ private:
 	QGridLayout *grid_ = nullptr;
 	QSpinBox *fadeMs_ = nullptr;
 	QLabel *status_ = nullptr;
+	encoderui::Link *encoder_ = nullptr; /* MyOBS Encoder (encoder_ui.hpp) */
 	int columns_ = 0;
 	std::map<QString, std::shared_ptr<myobs::DeviceSink>> sinks_;
 	std::unique_ptr<ScreenOutputs> screens_;

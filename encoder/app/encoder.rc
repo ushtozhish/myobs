@@ -1,0 +1,2 @@
+// MyOBS Encoder executable resources: icon 0 = the program (window, taskbar, Start menu shortcut).
+IDI_MYOBS_ENCODER ICON "../icons/encoder.ico"
