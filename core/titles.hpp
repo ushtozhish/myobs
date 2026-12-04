@@ -16,11 +16,8 @@
 
 #include <obs.h>
 
-<<<<<<< HEAD
 #include "gradient.hpp"
-=======
 #include "titledoc.hpp"
->>>>>>> 9e6adf7 (wip title designer core)
 
 #include <cstdint>
 #include <map>

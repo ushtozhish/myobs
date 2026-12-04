@@ -967,4 +967,22 @@ inline bool TitleCommand(myobs::Switcher *sw, int index, const myobs::CommandArg
 	return true;
 }
 
+/* title/set <input> <field> <text> - a data field of a designer title */
+inline bool FieldCommand(myobs::Switcher *sw, int index, const myobs::CommandArgs &a)
+{
+	obs_source_t *s = sw->InputSource(index);
+	if (index < 0 || !myobs::IsTitle(s) || a.size() < 2)
+		return false;
+	return myobs::TitleSetField(s, myobs::ArgText(a, 1), myobs::ArgText(a, 2));
+}
+
+/* title/next|prev <input>, title/row <input> <n|first|last> - the data rows of a designer title */
+inline bool RowCommand(myobs::Switcher *sw, int index, const std::string &op)
+{
+	obs_source_t *s = sw->InputSource(index);
+	if (index < 0 || !myobs::IsTitle(s))
+		return false;
+	return myobs::TitleSelectRow(s, op);
+}
+
 } // namespace titlesui

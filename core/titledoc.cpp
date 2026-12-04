@@ -1567,25 +1567,14 @@ Doc FromLegacy(obs_data_t *s, uint32_t cwIn, uint32_t chIn)
 		r.radius = fullWidth ? 0.0 : (double)getI("box_radius", 6) * scale;
 		if (getB("box_gradient", false)) {
 			r.grad.on = true;
-			r.grad.type = std::clamp((int)obs_data_get_int(s, "grad_type"), 0, 3);
-			r.grad.angle = obs_data_get_double(s, "grad_angle");
-			r.grad.cx = obs_data_has_user_value(s, "grad_cx") ? obs_data_get_double(s, "grad_cx") : 0.5;
-			r.grad.cy = obs_data_has_user_value(s, "grad_cy") ? obs_data_get_double(s, "grad_cy") : 0.5;
-			r.grad.scale = obs_data_has_user_value(s, "grad_scale") ? obs_data_get_double(s, "grad_scale") : 1.0;
-			obs_data_array_t *stops = obs_data_get_array(s, "grad_stops");
-			const size_t n = stops ? obs_data_array_count(stops) : 0;
-			for (size_t i = 0; i < n; i++) {
-				obs_data_t *x = obs_data_array_item(stops, i);
-				r.grad.stops.push_back({obs_data_get_double(x, "pos"), (uint32_t)obs_data_get_int(x, "color")});
-				obs_data_release(x);
-			}
-			if (stops)
-				obs_data_array_release(stops);
-			if (r.grad.stops.size() < 2) {
-				r.grad.stops = {{0.0, I(s, "box_color")}, {1.0, I(s, "box_color2")}};
-				r.grad.type = 0;
-				r.grad.angle = 0.0;
-			}
+			const TitleGradient tg = ReadTitleGradient(s); /* the shared gradient (gradient.hpp), older titles too */
+			r.grad.type = (int)tg.type;
+			r.grad.angle = tg.angle;
+			r.grad.cx = tg.cx;
+			r.grad.cy = tg.cy;
+			r.grad.scale = tg.scale;
+			for (const GradientStop &gs : tg.stops)
+				r.grad.stops.push_back({gs.pos, gs.color});
 		}
 		r.in = r.out = SimpleAnim();
 		layers.push_back(r);

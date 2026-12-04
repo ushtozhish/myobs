@@ -1,6 +1,7 @@
 #include "titlerender.hpp"
 
 #include "textraster.hpp"
+#include "gradient.hpp"
 #include "titles.hpp"
 
 #include <graphics/graphics.h>
@@ -28,19 +29,12 @@ const char *kDocEffect = R"(
 uniform float4x4 ViewProj;
 uniform texture2d image;
 uniform texture2d image2;
-uniform texture2d ramp;
 uniform float2 size;
 uniform float radius;
 uniform float shape;
 uniform float4 fill_c;
 uniform float4 stroke_c;
 uniform float stroke_w;
-uniform float grad_mode;
-uniform float2 grad_center;
-uniform float2 grad_dir;
-uniform float grad_len;
-uniform float grad_angle;
-uniform float ramp_n;
 uniform float opacity;
 uniform float mix_val;
 uniform float3 uvx;
@@ -85,27 +79,7 @@ float4 PSShape(VertData v_in) : TARGET
 		float2 e = (p - h) / max(h, float2(0.5, 0.5));
 		d = (length(e) - 1.0) * min(h.x, h.y);
 	}
-	float4 c = fill_c;
-	if (grad_mode > -0.5) {
-		float2 cp = grad_center * size;
-		float t = 0.0;
-		if (grad_mode < 0.5) {
-			t = 0.5 + dot(p - cp, grad_dir) / grad_len;
-		} else if (grad_mode < 2.5) {
-			float2 q2 = (v_in.uv - grad_center) * 2.0 / grad_len;
-			t = grad_mode < 1.5 ? length(q2) : abs(q2.x) + abs(q2.y);
-		} else {
-			float ang = atan2(cp.y - p.y, p.x - cp.x) - grad_angle;
-			t = frac(ang / 6.2831853);
-		}
-		t = saturate(t);
-		c = ramp.Sample(def, float2((t * (ramp_n - 1.0) + 0.5) / ramp_n, 0.5));
-		float2 fp = floor(p) + float2(0.5, 0.5);
-		float n = frac(52.9829189 * frac(dot(fp, float2(0.06711056, 0.00583715)))) - 0.5;
-		if (c.a < 0.998)
-			c.a = saturate(c.a + n / 255.0);
-		c.rgb = clamp(c.rgb + float3(n, n, n) / 255.0, float3(0.0, 0.0, 0.0), float3(c.a, c.a, c.a));
-	}
+	float4 c = grad_mode > -0.5 ? GradientColor(p, v_in.uv, size) : fill_c;
 	float all_a = saturate(0.5 - d);
 	float fill_a = stroke_w > 0.0 ? saturate(0.5 - (d + stroke_w)) : all_a;
 	return c * fill_a + stroke_c * (all_a - fill_a);
@@ -183,8 +157,6 @@ technique Blur { pass { vertex_shader = VSDefault(v_in); pixel_shader = PSBlur(v
 technique Shadow { pass { vertex_shader = VSDefault(v_in); pixel_shader = PSShadow(v_in); } }
 )";
 
-constexpr int kRampN = 512;
-
 gs_effect_t *g_fx = nullptr;
 std::mutex g_fxMutex;
 
@@ -193,7 +165,9 @@ gs_effect_t *Fx()
 	std::lock_guard<std::mutex> lock(g_fxMutex);
 	if (!g_fx) {
 		char *err = nullptr;
-		g_fx = gs_effect_create(kDocEffect, "myobs_titledoc.effect", &err);
+		/* the shared gradient (gradient.hpp: GradientColor, its uniforms and ramp) + the designer's passes */
+		const std::string src = std::string(kGradientShader) + kDocEffect;
+		g_fx = gs_effect_create(src.c_str(), "myobs_titledoc.effect", &err);
 		if (!g_fx) {
 			blog(LOG_ERROR, "[MyOBS] title designer effect: %s", err ? err : "?");
 			bfree(err);
@@ -264,6 +238,7 @@ void Defaults(gs_effect_t *fx, gs_texture_t *any)
 	SetF(fx, "grad_len", 1);
 	SetF(fx, "grad_angle", 0);
 	SetF(fx, "ramp_n", 2);
+	/* (the gradient's own parameters: GradientGpu::SetParams for a shape) */
 	SetF(fx, "opacity", 1);
 	SetF(fx, "mix_val", 1);
 	SetV3(fx, "uvx", 1, 0, 0);
@@ -388,8 +363,7 @@ struct Engine::Impl {
 		std::string builtSig;
 		uint64_t uploadedVersion = 0;
 		gs_texture_t *textTex = nullptr;
-		gs_texture_t *ramp = nullptr;
-		std::string rampSig;
+		GradientGpu grad;
 		gs_texrender_t *content = nullptr, *fx[3] = {};
 		gs_texrender_t *final = nullptr;
 		uint32_t tw = 0, th = 0;
@@ -412,9 +386,8 @@ struct Engine::Impl {
 				kill(f);
 			if (rt.textTex)
 				gs_texture_destroy(rt.textTex);
-			if (rt.ramp)
-				gs_texture_destroy(rt.ramp);
-			rt.textTex = rt.ramp = nullptr;
+			rt.textTex = nullptr;
+			rt.grad.Destroy();
 			rt.final = nullptr;
 		}
 		kill(comp);
@@ -626,33 +599,21 @@ struct Engine::Impl {
 		return src;
 	}
 
-	void MakeRamp(LayerRT &rt, const Layer &l)
+	/* the layer's gradient (or its fill as a one-colour ramp: every shader parameter must be set) */
+	static myobs::Gradient ToGradient(const Layer &l)
 	{
-		std::string key;
-		char buf[48];
-		for (const auto &st : l.grad.stops) {
-			std::snprintf(buf, sizeof(buf), "%.5f:%08x;", st.first, st.second);
-			key += buf;
-		}
-		if (rt.ramp && key == rt.rampSig)
-			return;
-		TitleGradient g;
+		myobs::Gradient g;
 		g.type = (GradientType)std::clamp(l.grad.type, 0, 3);
 		g.angle = (float)l.grad.angle;
 		g.cx = (float)l.grad.cx;
 		g.cy = (float)l.grad.cy;
 		g.scale = (float)l.grad.scale;
-		for (const auto &st : l.grad.stops)
-			g.stops.push_back({(float)st.first, st.second});
+		if (l.grad.on)
+			for (const auto &st : l.grad.stops)
+				g.stops.push_back({(float)st.first, st.second});
 		if (g.stops.size() < 2)
 			g.stops = {{0.0f, l.fill}, {1.0f, l.fill}};
-		std::vector<float> data((size_t)kRampN * 4);
-		TitleGradientRamp(g, kRampN, data.data());
-		if (rt.ramp)
-			gs_texture_destroy(rt.ramp);
-		const uint8_t *planes[1] = {reinterpret_cast<const uint8_t *>(data.data())};
-		rt.ramp = gs_texture_create(kRampN, 1, GS_RGBA32F, 1, planes, 0);
-		rt.rampSig = key;
+		return g;
 	}
 
 	/* the layer's look into its texture (box + pad, at rt.res px per unit), effects applied */
@@ -682,30 +643,20 @@ struct Engine::Impl {
 		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
 		const float ox = (float)(rt.pad * res), oy = (float)(rt.pad * res);
 		if (IsShapeLayer(l.type)) {
-			if (l.grad.on)
-				MakeRamp(rt, l);
-			gs_texture_t *any = rt.ramp ? rt.ramp : gs_texrender_get_texture(rt.content);
-			Defaults(fx, any);
+			const myobs::Gradient g = ToGradient(l);
+			rt.grad.Update(g);
+			Defaults(fx, gs_texrender_get_texture(rt.content));
 			SetV2(fx, "size", (float)(W * res), (float)(H * res));
 			SetF(fx, "radius", l.type == LayerType::Rect ? (float)(l.radius * res) : 0.0f);
 			SetF(fx, "shape", l.type == LayerType::Ellipse ? 1.0f : 0.0f);
 			SetColor(fx, "fill_c", l.fill);
 			SetColor(fx, "stroke_c", l.stroke);
 			SetF(fx, "stroke_w", (float)(l.strokeW * res));
-			if (l.grad.on && rt.ramp) {
-				const float rad = (float)(l.grad.angle * 3.14159265358979 / 180.0);
-				const float dx = std::cos(rad), dy = -std::sin(rad);
-				const float sc = std::max(0.01f, (float)l.grad.scale);
-				float len = sc;
-				if (l.grad.type == 0)
-					len = std::max(1.0f, sc * (float)(std::fabs(W * res * dx) + std::fabs(H * res * dy)));
-				SetF(fx, "grad_mode", (float)l.grad.type);
-				SetV2(fx, "grad_center", (float)l.grad.cx, (float)l.grad.cy);
-				SetV2(fx, "grad_dir", dx, dy);
-				SetF(fx, "grad_len", len);
-				SetF(fx, "grad_angle", rad);
-				SetF(fx, "ramp_n", (float)kRampN);
-				gs_effect_set_texture(P(fx, "ramp"), rt.ramp);
+			rt.grad.SetParams(fx, l.grad.on ? &g : nullptr, (float)(W * res), (float)(H * res));
+			if (!rt.grad.Ready()) {
+				gs_blend_state_pop();
+				gs_texrender_end(rt.content);
+				return;
 			}
 			gs_matrix_push();
 			gs_matrix_translate3f(ox, oy, 0.0f);
