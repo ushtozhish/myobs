@@ -262,8 +262,10 @@ public:
 		targets_->setHorizontalHeaderLabels({TR("Control", "Name"), TR("Control", "Computer (IP)"), TR("Control", "Port"), TR("Control", "Program")});
 		targets_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
 		targets_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-		targets_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-		targets_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+		/* port and program hold widgets (a spin box, a list): ResizeToContents sees only the header text and cut
+		 * them («7», «Resolum»); FitColumns gives them the widgets' own width */
+		targets_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
+		targets_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Fixed);
 		targets_->verticalHeader()->setVisible(false);
 		/* the column names apart (a narrow «Порт» ran into «Программа»), with a line between them */
 		targets_->horizontalHeader()->setStyleSheet("QHeaderView::section { padding: 3px 10px; border: 0; border-right: 1px solid #2c3036; "
@@ -381,6 +383,28 @@ public:
 		UpdateStatus();
 	}
 
+	/* the port and program columns as wide as their widgets (and their names) */
+	void FitColumns()
+	{
+		QHeaderView *h = targets_->horizontalHeader();
+		for (int col : {2, 3}) {
+			int w = h->sectionSizeHint(col) + 4;
+			for (int r = 0; r < targets_->rowCount(); r++)
+				if (QWidget *cw = targets_->cellWidget(r, col)) {
+					cw->ensurePolished();
+					w = std::max(w, cw->sizeHint().width() + 4);
+				}
+			if (col == 2) { /* also with no row yet: the width of a port spin box */
+				QSpinBox probe(targets_);
+				probe.setRange(1, 65535);
+				probe.setValue(65535);
+				probe.ensurePolished();
+				w = std::max(w, probe.sizeHint().width() + 4);
+			}
+			h->resizeSection(col, w);
+		}
+	}
+
 	/* closed: the devices as saved (an edit not applied is dropped) */
 	~ControlPage() override { myobs::SetOscTargets(LoadOscTargets()); }
 
@@ -399,6 +423,13 @@ public:
 		    o.feedbackHost != old.feedbackHost || o.feedbackPort != old.feedbackPort || !Osc::Get().Running())
 			Osc::Get().Apply();
 		UpdateStatus();
+	}
+
+protected:
+	void showEvent(QShowEvent *e) override
+	{
+		QWidget::showEvent(e);
+		FitColumns(); /* the dialog's style is known now (fonts, paddings at this scale) */
 	}
 
 private:
@@ -424,6 +455,7 @@ private:
 		connect(k, &QComboBox::currentIndexChanged, this, [this]() { Saved(); });
 		targets_->setCellWidget(r, 3, k);
 		targets_->blockSignals(false);
+		FitColumns();
 	}
 
 	QString UniqueTargetName(const QString &base) const
