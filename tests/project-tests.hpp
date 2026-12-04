@@ -261,7 +261,7 @@ void Run()
 		Reset(kW, kH, 25, 1);
 		myobs::Switcher sw;
 		sw.AddInput(in, "Centre");
-		obs_source_t *in2 = MakeInput(8);
+		obs_source_t *in2 = MakeRect(0, 0, kW, kH, 0x00FF00); /* a synchronous picture: its size is known at once */
 		sw.AddInput(in2, "Centre small");
 		myobs::LayerSpec half; /* the base picture at half size, in the centre (x, y < 0) */
 		half.input = in2;
