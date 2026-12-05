@@ -101,7 +101,34 @@ bool MakeSynthetic(const std::string &path, const SynthOptions &o, std::string *
 	AVDictionary *opt = nullptr;
 	if (std::strcmp(vc->name, "libx264") == 0)
 		av_dict_set(&opt, "preset", "ultrafast", 0);
-	if (avcodec_open2(v, vc, &opt) < 0) {
+	int opened = avcodec_open2(v, vc, &opt);
+	if (opened < 0 && o.interlaced && std::strcmp(vc->name, "mpeg2video") != 0) {
+		/* a libx264 built without interlaced support (the OBS deps): interlaced MPEG-2, as broadcast files are */
+		const AVCodec *mpeg2 = avcodec_find_encoder(AV_CODEC_ID_MPEG2VIDEO);
+		if (mpeg2) {
+			AVCodecContext *m = avcodec_alloc_context3(mpeg2);
+			m->width = v->width;
+			m->height = v->height;
+			m->pix_fmt = v->pix_fmt;
+			m->time_base = v->time_base;
+			m->framerate = v->framerate;
+			m->gop_size = v->gop_size;
+			m->max_b_frames = v->max_b_frames;
+			m->bit_rate = v->bit_rate;
+			m->color_range = v->color_range;
+			m->colorspace = v->colorspace;
+			m->flags = v->flags;
+			m->field_order = v->field_order;
+			avcodec_free_context(&v);
+			v = m;
+			vc = mpeg2;
+			AVDictionary *mo = nullptr;
+			av_dict_set(&mo, "sc_threshold", "1000000000", 0); /* MPEG-2 closed GOP: no scene cuts */
+			opened = avcodec_open2(v, vc, &mo);
+			av_dict_free(&mo);
+		}
+	}
+	if (opened < 0) {
 		av_dict_free(&opt);
 		avcodec_free_context(&v);
 		avformat_free_context(oc);
