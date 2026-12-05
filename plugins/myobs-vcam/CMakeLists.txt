@@ -53,5 +53,5 @@ endif()
 install(TARGETS myobs-vcam LIBRARY DESTINATION ${MYOBS_BIN_DIR} RUNTIME DESTINATION ${MYOBS_BIN_DIR})
 
 add_executable(myobs-vcam-setup setup-tool.cpp)
-target_link_libraries(myobs-vcam-setup PRIVATE strmiids ole32 oleaut32 mfplat mfuuid)
+target_link_libraries(myobs-vcam-setup PRIVATE strmiids ole32 oleaut32 mf mfplat mfuuid)
 install(TARGETS myobs-vcam-setup RUNTIME DESTINATION ${MYOBS_BIN_DIR})
