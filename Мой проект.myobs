@@ -1,0 +1,2968 @@
+{
+	"myobs": 1,
+	"inputs": {
+		"currentTab": "",
+		"list": [
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "layers": [
+		            {
+		                "crop": [
+		                    0,
+		                    0,
+		                    0,
+		                    0
+		                ],
+		                "input": 11,
+		                "ms": 300,
+		                "opacity": 1,
+		                "rotation": 0,
+		                "scaleX": 1,
+		                "scaleY": 1,
+		                "slot": 0,
+		                "sound": true,
+		                "transition": 1,
+		                "visible": true,
+		                "x": -1,
+		                "y": -1
+		            },
+		            {
+		                "crop": [
+		                    0,
+		                    0,
+		                    0,
+		                    0
+		                ],
+		                "grade": {
+		                    "bypass": false,
+		                    "cast_hue": -130,
+		                    "cast_on": false,
+		                    "cast_protect": 0.5,
+		                    "cast_strength": 1,
+		                    "cast_width": 60,
+		                    "cast_zone0": true,
+		                    "cast_zone1": true,
+		                    "cast_zone2": true,
+		                    "contrast": 1.149999976158142,
+		                    "curve0": [
+		                        {
+		                            "x": 0,
+		                            "y": 0
+		                        },
+		                        {
+		                            "x": 0.25,
+		                            "y": 0.20999999344348907
+		                        },
+		                        {
+		                            "x": 0.75,
+		                            "y": 0.800000011920929
+		                        },
+		                        {
+		                            "x": 1,
+		                            "y": 1
+		                        }
+		                    ],
+		                    "curve1": [
+		                    ],
+		                    "curve2": [
+		                    ],
+		                    "curve3": [
+		                    ],
+		                    "exposure": 0,
+		                    "gain_m": 1.0800000429153442,
+		                    "gain_x": -0.05000000074505806,
+		                    "gain_y": 0.11999999731779099,
+		                    "gamma_m": 0.05000000074505806,
+		                    "gamma_x": 0.03999999910593033,
+		                    "gamma_y": 0.10000000149011612,
+		                    "hue": 0,
+		                    "lift_m": 0.009999999776482582,
+		                    "lift_x": 0.10000000149011612,
+		                    "lift_y": -0.18000000715255737,
+		                    "lut": "",
+		                    "lut_amount": 1,
+		                    "offset_m": 0,
+		                    "offset_x": 0,
+		                    "offset_y": 0,
+		                    "pivot": 0.4350000023841858,
+		                    "saturation": 1.2000000476837158,
+		                    "temperature": 22,
+		                    "tint": 0,
+		                    "zone0_bright": 0,
+		                    "zone0_green": 0,
+		                    "zone0_hue": 0,
+		                    "zone0_sat": 1,
+		                    "zone0_yellow": 0,
+		                    "zone1_bright": 0,
+		                    "zone1_green": 0,
+		                    "zone1_hue": 0,
+		                    "zone1_sat": 1,
+		                    "zone1_yellow": 0,
+		                    "zone2_bright": 0,
+		                    "zone2_green": 0,
+		                    "zone2_hue": 0,
+		                    "zone2_sat": 1,
+		                    "zone2_yellow": 0,
+		                    "zone_high": 0.699999988079071,
+		                    "zone_low": 0.30000001192092896,
+		                    "zone_show": false,
+		                    "zone_soft": 0.20000000298023224
+		                },
+		                "input": 12,
+		                "ms": 300,
+		                "opacity": 0.8999999761581421,
+		                "rotation": 0,
+		                "scaleX": 0.8999999761581421,
+		                "scaleY": 0.8999999761581421,
+		                "slot": 1,
+		                "sound": true,
+		                "transition": 1,
+		                "visible": true,
+		                "x": 902.4000244140625,
+		                "y": 594
+		            },
+		            {
+		                "base": true,
+		                "crop": [
+		                    0,
+		                    0,
+		                    0,
+		                    0
+		                ],
+		                "flipH": false,
+		                "flipV": false,
+		                "opacity": 1,
+		                "rotation": -3,
+		                "scaleX": 0.8199999928474426,
+		                "scaleY": 0.8199999928474426,
+		                "x": 883.2000122070312,
+		                "y": 507.6000061035156
+		            }
+		        ],
+		        "muted": false,
+		        "name": "Камера 1",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/inputs/Камера 1.png"
+		        },
+		        "tab": "Камеры",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "grade": {
+		            "bypass": false,
+		            "cast_hue": -130,
+		            "cast_on": false,
+		            "cast_protect": 0.5,
+		            "cast_strength": 1,
+		            "cast_width": 60,
+		            "cast_zone0": true,
+		            "cast_zone1": true,
+		            "cast_zone2": true,
+		            "contrast": 1.149999976158142,
+		            "curve0": [
+		                {
+		                    "x": 0,
+		                    "y": 0
+		                },
+		                {
+		                    "x": 0.25,
+		                    "y": 0.20999999344348907
+		                },
+		                {
+		                    "x": 0.75,
+		                    "y": 0.800000011920929
+		                },
+		                {
+		                    "x": 1,
+		                    "y": 1
+		                }
+		            ],
+		            "curve1": [
+		            ],
+		            "curve2": [
+		            ],
+		            "curve3": [
+		            ],
+		            "exposure": 0,
+		            "gain_m": 1.0800000429153442,
+		            "gain_x": -0.05000000074505806,
+		            "gain_y": 0.11999999731779099,
+		            "gamma_m": 0.05000000074505806,
+		            "gamma_x": 0.03999999910593033,
+		            "gamma_y": 0.10000000149011612,
+		            "hue": 0,
+		            "lift_m": 0.009999999776482582,
+		            "lift_x": 0.10000000149011612,
+		            "lift_y": -0.18000000715255737,
+		            "lut": "",
+		            "lut_amount": 1,
+		            "offset_m": 0,
+		            "offset_x": 0,
+		            "offset_y": 0,
+		            "pivot": 0.4350000023841858,
+		            "saturation": 1.2000000476837158,
+		            "temperature": 22,
+		            "tint": 0,
+		            "zone0_bright": 0,
+		            "zone0_green": 0,
+		            "zone0_hue": 0,
+		            "zone0_sat": 1,
+		            "zone0_yellow": 0,
+		            "zone1_bright": 0,
+		            "zone1_green": 0,
+		            "zone1_hue": 0,
+		            "zone1_sat": 1,
+		            "zone1_yellow": 0,
+		            "zone2_bright": 0,
+		            "zone2_green": 0,
+		            "zone2_hue": 0,
+		            "zone2_sat": 1,
+		            "zone2_yellow": 0,
+		            "zone_high": 0.699999988079071,
+		            "zone_low": 0.30000001192092896,
+		            "zone_show": false,
+		            "zone_soft": 0.20000000298023224
+		        },
+		        "muted": false,
+		        "name": "Камера 2",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/inputs/Камера 2.png"
+		        },
+		        "tab": "Камеры",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Камера 3",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/inputs/Камера 3.png"
+		        },
+		        "tab": "Камеры",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Заставка",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/inputs/Заставка.png"
+		        },
+		        "tab": "Графика",
+		        "triggers": [
+		            {
+		                "actions": [
+		                    {
+		                        "airTransition": 0,
+		                        "bus": 0,
+		                        "db": 0,
+		                        "delay": 0,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 9,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 5,
+		                        "overlayShow": true,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": -1,
+		                        "transitionMs": 0
+		                    },
+		                    {
+		                        "airTransition": 0,
+		                        "bus": 0,
+		                        "command": "media/play",
+		                        "db": 0,
+		                        "delay": 0,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 8,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": -1,
+		                        "transitionMs": 0,
+		                        "valueInputs": [
+		                            29
+		                        ],
+		                        "values": [
+		                            "30"
+		                        ]
+		                    },
+		                    {
+		                        "airTransition": 0,
+		                        "bus": 0,
+		                        "command": "screen/input",
+		                        "db": 0,
+		                        "delay": 0.5,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 8,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": -1,
+		                        "transitionMs": 0,
+		                        "valueInputs": [
+		                            -1,
+		                            -1
+		                        ],
+		                        "values": [
+		                            "1",
+		                            "@self"
+		                        ]
+		                    },
+		                    {
+		                        "airTransition": 0,
+		                        "bus": 0,
+		                        "command": "overlay",
+		                        "db": 0,
+		                        "delay": 2,
+		                        "enabled": false,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 8,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": -1,
+		                        "transitionMs": 0,
+		                        "valueInputs": [
+		                            -1,
+		                            -1
+		                        ],
+		                        "values": [
+		                            "2",
+		                            "show"
+		                        ]
+		                    },
+		                    {
+		                        "airTransition": 0,
+		                        "bus": 0,
+		                        "db": 0,
+		                        "delay": 1,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 3,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": 11,
+		                        "transitionMs": 0
+		                    },
+		                    {
+		                        "airTransition": 3,
+		                        "bus": 0,
+		                        "db": 0,
+		                        "delay": 8,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 1,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": 10,
+		                        "transitionMs": 1500
+		                    },
+		                    {
+		                        "airTransition": 0,
+		                        "bus": 0,
+		                        "db": 0,
+		                        "delay": 0,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": 1,
+		                        "guestInput": -1,
+		                        "guestVideo": 1,
+		                        "kind": 5,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": 8,
+		                        "transitionMs": 0
+		                    }
+		                ],
+		                "chain": false,
+		                "event": 0,
+		                "seconds": 10
+		            },
+		            {
+		                "actions": [
+		                    {
+		                        "airTransition": 4,
+		                        "bus": 0,
+		                        "db": 0,
+		                        "delay": 0,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 1,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": 10,
+		                        "transitionMs": 0
+		                    }
+		                ],
+		                "chain": false,
+		                "event": 1,
+		                "seconds": 10
+		            },
+		            {
+		                "actions": [
+		                    {
+		                        "airTransition": 0,
+		                        "bus": 0,
+		                        "command": "media/stop",
+		                        "db": 0,
+		                        "delay": 0,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 8,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": -1,
+		                        "transitionMs": 0,
+		                        "valueInputs": [
+		                            29
+		                        ],
+		                        "values": [
+		                            "30"
+		                        ]
+		                    }
+		                ],
+		                "chain": false,
+		                "event": 10,
+		                "seconds": 10
+		            }
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Титр",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/inputs/Титр.png"
+		        },
+		        "tab": "Графика",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Чёрный",
+		        "routes": 1,
+		        "settings": {
+		            "color": 4278190080,
+		            "height": 1080,
+		            "width": 1920
+		        },
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "color",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Микрофон ведущего",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 177,
+		            "level": 0.22,
+		            "pan": -0.3,
+		            "seed": 1
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 4,
+		                    "on": true,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -26
+		                },
+		                "eq": {
+		                    "bands": [
+		                        {
+		                            "freq": 80,
+		                            "gain": 0,
+		                            "on": true,
+		                            "q": 0.707,
+		                            "slope": 24,
+		                            "type": "lowcut"
+		                        },
+		                        {
+		                            "freq": 250,
+		                            "gain": -4,
+		                            "on": true,
+		                            "q": 1.2,
+		                            "slope": 12,
+		                            "type": "bell"
+		                        },
+		                        {
+		                            "freq": 3200,
+		                            "gain": 3,
+		                            "on": true,
+		                            "q": 1,
+		                            "slope": 12,
+		                            "type": "bell"
+		                        },
+		                        {
+		                            "freq": 10000,
+		                            "gain": 2,
+		                            "on": true,
+		                            "q": 0.707,
+		                            "slope": 12,
+		                            "type": "highshelf"
+		                        },
+		                        {
+		                            "freq": 6300,
+		                            "gain": 0,
+		                            "on": true,
+		                            "q": 6,
+		                            "slope": 12,
+		                            "type": "notch"
+		                        }
+		                    ],
+		                    "on": true,
+		                    "output": 2
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": true,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -55
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": true,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "mic",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Микрофон гостя",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 214,
+		            "level": 0.16,
+		            "pan": 0.3,
+		            "seed": 2
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "mic",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Звонок · Алматы",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 251,
+		            "level": 0.2,
+		            "pan": 0,
+		            "seed": 3
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "call",
+		        "volume": 0
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Музыка · подложка",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 288,
+		            "level": 0.3,
+		            "pan": 0.1,
+		            "seed": 4
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "clip",
+		        "volume": 0.3499999940395355
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Камера 4 · звук зала",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 325,
+		            "level": 0.15,
+		            "pan": -0.1,
+		            "seed": 5
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "camera",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Плашка · титр",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/inputs/Плашка_титр.png"
+		        },
+		        "tab": "Графика",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Логотип",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/inputs/Логотип.png"
+		        },
+		        "tab": "Графика",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 7",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 150,
+		            "level": 0.06,
+		            "myobs_fit": "fit",
+		            "pan": -0.3,
+		            "seed": 10
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "mic",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 8",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 173,
+		            "level": 0.08,
+		            "myobs_fit": "fit",
+		            "pan": 0,
+		            "seed": 11
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "camera",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 9",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 196,
+		            "level": 0.1,
+		            "myobs_fit": "fit",
+		            "pan": 0.3,
+		            "seed": 12
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "call",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 10",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 219,
+		            "level": 0.12,
+		            "myobs_fit": "fit",
+		            "pan": -0.3,
+		            "seed": 13
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "clip",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 11",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 242,
+		            "level": 0.14,
+		            "myobs_fit": "fit",
+		            "pan": 0,
+		            "seed": 14
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "mic",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 12",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 265,
+		            "level": 0.16,
+		            "myobs_fit": "fit",
+		            "pan": 0.3,
+		            "seed": 15
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "camera",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 13",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 288,
+		            "level": 0.18,
+		            "myobs_fit": "fit",
+		            "pan": -0.3,
+		            "seed": 16
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "call",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 14",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 311,
+		            "level": 0.06,
+		            "myobs_fit": "fit",
+		            "pan": 0,
+		            "seed": 17
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "clip",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 15",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 334,
+		            "level": 0.08,
+		            "myobs_fit": "fit",
+		            "pan": 0.3,
+		            "seed": 18
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "mic",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 16",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 357,
+		            "level": 0.1,
+		            "myobs_fit": "fit",
+		            "pan": -0.3,
+		            "seed": 19
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "camera",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 17",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 380,
+		            "level": 0.12,
+		            "myobs_fit": "fit",
+		            "pan": 0,
+		            "seed": 20
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "call",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 18",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 403,
+		            "level": 0.14,
+		            "myobs_fit": "fit",
+		            "pan": 0.3,
+		            "seed": 21
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "clip",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 19",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 426,
+		            "level": 0.16,
+		            "myobs_fit": "fit",
+		            "pan": -0.3,
+		            "seed": 22
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "mic",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 20",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 449,
+		            "level": 0.18,
+		            "myobs_fit": "fit",
+		            "pan": 0,
+		            "seed": 23
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "camera",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Канал 21",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 472,
+		            "level": 0.06,
+		            "myobs_fit": "fit",
+		            "pan": 0.3,
+		            "seed": 24
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "call",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Web · графика",
+		        "routes": 1,
+		        "settings": {
+		            "css": "body { margin: 0; }",
+		            "fps": 30,
+		            "fps_custom": true,
+		            "height": 1080,
+		            "myobs_fit": "fit",
+		            "reroute_audio": true,
+		            "url": "data:text/html;charset=utf-8,%3Chtml%3E%3Cbody%20style%3D%27margin%3A0%3Bbackground%3Alinear-gradient%28120deg%2C%23123a5c%2C%230b1724%29%3Bfont-family%3ASegoe%20UI%2CArial%3Boverflow%3Ahidden%27%3E%3Cdiv%20style%3D%27position%3Aabsolute%3Bleft%3A6%25%3Bbottom%3A12%25%3Bpadding%3A1.5vw%202.5vw%3Bbackground%3Argba%28224%2C49%2C43%2C.92%29%3Bcolor%3Awhite%3Bborder-radius%3A10px%3Bfont-size%3A3.3vw%3Bfont-weight%3A700%27%3EMyOBS%20%C2%B7%20Browser%3C%2Fdiv%3E%3Cdiv%20style%3D%27position%3Aabsolute%3Bleft%3A6%25%3Btop%3A10%25%3Bcolor%3A%2378c8ff%3Bfont-size%3A2.3vw%27%3EHTML%20%2F%20CSS%20graphics%20as%20an%20input%3C%2Fdiv%3E%3Cdiv%20style%3D%27position%3Aabsolute%3Bleft%3A62%25%3Btop%3A28%25%3Bwidth%3A32%25%3Bcolor%3A%23cfe6ff%3Bfont-size%3A1.6vw%27%3ELogin%3Cbr%3E%3Cinput%20id%3Dname%20style%3D%27margin-top%3A.5vw%3Bfont-size%3A1.8vw%3Bwidth%3A100%25%3Bpadding%3A.4vw%27%3E%3C%2Fdiv%3E%3Cdiv%20id%3Dcookies%20style%3D%27position%3Aabsolute%3Bleft%3A62%25%3Btop%3A58%25%3Bwidth%3A32%25%3Bheight%3A26%25%3Bbackground%3A%23f4f4f4%3Bcolor%3A%23222%3Bborder-radius%3A10px%3Bfont-size%3A1.5vw%27%3E%3Cdiv%20style%3D%27padding%3A1.2vw%27%3EThis%20site%20uses%20cookies.%3C%2Fdiv%3E%3Cbutton%20style%3D%27position%3Aabsolute%3Bleft%3A25%25%3Btop%3A50%25%3Bwidth%3A50%25%3Bheight%3A38%25%3Bfont-size%3A1.7vw%3Bbackground%3A%232a7de1%3Bcolor%3Awhite%3Bborder%3A0%3Bborder-radius%3A8px%27%20onclick%3D%22document.getElementById%28%27cookies%27%29.style.display%3D%27none%27%3Bdocument.getElementById%28%27name%27%29.focus%28%29%22%3EAccept%3C%2Fbutton%3E%3C%2Fdiv%3E%3C%2Fbody%3E%3C%2Fhtml%3E",
+		            "width": 1920
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "browser_source",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "browser",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Джингл",
+		        "routes": 1,
+		        "settings": {
+		            "clear_on_media_end": true,
+		            "close_when_inactive": false,
+		            "hw_decode": false,
+		            "is_local_file": true,
+		            "local_file": "D:/a/myobs/myobs/screenshots/inputs/jingle.wav",
+		            "looping": false,
+		            "myobs_fit": "fit",
+		            "restart_on_activate": true
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "ffmpeg_source",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "audio",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Клип · интро",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/inputs/demo-clip.mkv",
+		            "in_frame": 25,
+		            "loop": true,
+		            "myobs_fit": "fit",
+		            "out_frame": 110,
+		            "play_mode": 1
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_clip",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "clip",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Титр · Анна",
+		        "routes": 1,
+		        "settings": {
+		            "accent": true,
+		            "accent_color": 4281020896,
+		            "align": 0,
+		            "anim_in": 2,
+		            "anim_ms": 500,
+		            "anim_out": 2,
+		            "box": true,
+		            "box_color": 4286200338,
+		            "box_color2": 815803514,
+		            "box_gradient": true,
+		            "box_padding": 22,
+		            "box_radius": 6,
+		            "box_width": 0,
+		            "font_face": "Segoe UI",
+		            "full_width": false,
+		            "grad_angle": 20,
+		            "grad_cx": 0.5,
+		            "grad_cy": 0.5,
+		            "grad_scale": 1,
+		            "grad_stops": [
+		                {
+		                    "color": 4286200338,
+		                    "pos": 0
+		                },
+		                {
+		                    "color": 4289742366,
+		                    "pos": 0.550000011920929
+		                },
+		                {
+		                    "color": 815803514,
+		                    "pos": 1
+		                }
+		            ],
+		            "grad_type": 0,
+		            "myobs_fit": "fit",
+		            "offset_x": 0,
+		            "offset_y": 0,
+		            "outline": false,
+		            "position": 0,
+		            "safe": 5,
+		            "shadow": false,
+		            "sub_bold": false,
+		            "sub_color": 4292401368,
+		            "sub_size": 34,
+		            "subtitle": "Анна Смирнова",
+		            "template": "lower_modern",
+		            "title": "Вопрос в эфир: когда второй сезон?",
+		            "title_bold": true,
+		            "title_color": 4294967295,
+		            "title_size": 54
+		        },
+		        "sourceId": "myobs_title",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "title",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Отсчёт · начало",
+		        "routes": 1,
+		        "settings": {
+		            "accent": false,
+		            "accent_color": 4281020896,
+		            "align": 1,
+		            "anim_in": 1,
+		            "anim_ms": 500,
+		            "anim_out": 1,
+		            "box": true,
+		            "box_color": 4280293910,
+		            "box_color2": 4282392608,
+		            "box_gradient": false,
+		            "box_padding": 30,
+		            "box_radius": 24,
+		            "box_width": 0,
+		            "font_face": "Segoe UI",
+		            "full_width": false,
+		            "grad_angle": 0,
+		            "grad_cx": 0.5,
+		            "grad_cy": 0.5,
+		            "grad_scale": 1,
+		            "grad_type": 0,
+		            "myobs_fit": "fit",
+		            "offset_x": 0,
+		            "offset_y": 0,
+		            "outline": false,
+		            "position": 3,
+		            "safe": 5,
+		            "shadow": false,
+		            "sub_bold": false,
+		            "sub_color": 4292401368,
+		            "sub_size": 40,
+		            "subtitle": "до начала эфира",
+		            "template": "countdown",
+		            "timer_duration": 90,
+		            "title": "{timer}",
+		            "title_bold": true,
+		            "title_color": 4294967295,
+		            "title_size": 150,
+		            "warn_sec": 10
+		        },
+		        "sourceId": "myobs_title",
+		        "tab": "",
+		        "triggers": [
+		            {
+		                "actions": [
+		                    {
+		                        "airTransition": 2,
+		                        "bus": 0,
+		                        "db": 0,
+		                        "delay": 0,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 1,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": 0,
+		                        "transitionMs": 1000
+		                    },
+		                    {
+		                        "airTransition": 0,
+		                        "bus": 0,
+		                        "db": 0,
+		                        "delay": 0,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 3,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 1,
+		                        "overlayMask": 15,
+		                        "overlayShow": false,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": -1,
+		                        "transitionMs": 0
+		                    },
+		                    {
+		                        "airTransition": 0,
+		                        "bus": 0,
+		                        "db": 0,
+		                        "delay": 0,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 0,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 3,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": 9,
+		                        "transitionMs": 0
+		                    },
+		                    {
+		                        "airTransition": 0,
+		                        "bus": 0,
+		                        "db": 0,
+		                        "delay": 0,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 4,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": -1,
+		                        "transitionMs": 0
+		                    }
+		                ],
+		                "chain": false,
+		                "event": 3,
+		                "seconds": 10
+		            },
+		            {
+		                "actions": [
+		                    {
+		                        "airTransition": 0,
+		                        "bus": 0,
+		                        "db": -12,
+		                        "delay": 0,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 0,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 1,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 5,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": 9,
+		                        "transitionMs": 0
+		                    }
+		                ],
+		                "chain": false,
+		                "event": 4,
+		                "seconds": 10
+		            }
+		        ],
+		        "type": "timer",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "SRT · студия B",
+		        "routes": 1,
+		        "settings": {
+		            "latency": 120,
+		            "mode": "listener",
+		            "myobs_fit": "fit",
+		            "passphrase": "demo-srt-passphrase",
+		            "port": 19500,
+		            "proto": "srt",
+		            "streamid": "studio"
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_net",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "srt",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Zoom: Анна Смирнова",
+		        "routes": 1,
+		        "settings": {
+		            "myobs_fit": "fit",
+		            "participant": "Анна Смирнова"
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "zoom",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Zoom: Борис Ким",
+		        "routes": 1,
+		        "settings": {
+		            "myobs_fit": "fit",
+		            "participant": "Борис Ким"
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "zoom",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Zoom 3",
+		        "routes": 1,
+		        "settings": {
+		            "myobs_fit": "fit",
+		            "participant": "Вика Ли"
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "tab": "",
+		        "triggers": [
+		            {
+		                "actions": [
+		                    {
+		                        "airTransition": 1,
+		                        "bus": 0,
+		                        "db": 0,
+		                        "delay": 0,
+		                        "enabled": true,
+		                        "fromSilence": false,
+		                        "guestBus": -1,
+		                        "guestInput": -1,
+		                        "guestVideo": 0,
+		                        "kind": 1,
+		                        "layer": 0,
+		                        "layerOp": 2,
+		                        "level": 0,
+		                        "overlayChannel": 0,
+		                        "overlayMask": 15,
+		                        "overlayShow": true,
+		                        "ramp": 1,
+		                        "recordOp": 0,
+		                        "routeOn": true,
+		                        "screen": "",
+		                        "target": -1,
+		                        "transitionMs": 0
+		                    }
+		                ],
+		                "chain": false,
+		                "event": 5,
+		                "seconds": 10
+		            }
+		        ],
+		        "type": "zoom",
+		        "volume": 1
+		    }
+		],
+		"tabs": [
+		    {
+		        "color": "#3a8ee6",
+		        "name": "Камеры"
+		    },
+		    {
+		        "color": "#b56ce0",
+		        "name": "Графика"
+		    }
+		]
+	},
+	"mixer": {
+		"floatOnTop": "true",
+		"open": "false",
+		"pinned": "true"
+	},
+	"outputs": {
+		"ndi": [
+		    {
+		        "autostart": true,
+		        "bus": 0,
+		        "feed": "program",
+		        "id": "demo-ndi-pgm",
+		        "index": 0,
+		        "name": "MyOBS Program",
+		        "start": "program"
+		    },
+		    {
+		        "autostart": false,
+		        "bus": -1,
+		        "feed": "preview",
+		        "id": "demo-ndi-pvw",
+		        "index": 0,
+		        "name": "MyOBS Preview",
+		        "start": "manual"
+		    },
+		    {
+		        "autostart": false,
+		        "bus": 1,
+		        "feed": "bus",
+		        "id": "demo-ndi-s2",
+		        "index": 1,
+		        "name": "MyOBS Screen 2",
+		        "start": "live"
+		    }
+		],
+		"srt": [
+		    {
+		        "autostart": true,
+		        "bus": 0,
+		        "feed": "program",
+		        "host": "127.0.0.1",
+		        "id": "demo-srt",
+		        "index": 0,
+		        "keylen": 0,
+		        "latency": 120,
+		        "mode": "caller",
+		        "name": "SRT · студия B",
+		        "port": 19500,
+		        "start": "program",
+		        "streamid": "studio"
+		    },
+		    {
+		        "autostart": false,
+		        "bus": 1,
+		        "feed": "preview",
+		        "host": "",
+		        "id": "demo-srt-pvw",
+		        "index": 0,
+		        "keylen": 0,
+		        "latency": 200,
+		        "mode": "listener",
+		        "name": "SRT · Preview режиссёру",
+		        "port": 19600,
+		        "start": "record",
+		        "streamid": ""
+		    }
+		],
+		"srtKeys/demo-srt": "demo-srt-passphrase",
+		"srtKeys/demo-srt-pvw": "",
+		"vcam": {
+		    "autoDelay": true,
+		    "bus": 0,
+		    "delayMs": 0,
+		    "device": "",
+		    "feed": "program",
+		    "index": 0,
+		    "minus": "calls",
+		    "size": 0,
+		    "start": "manual"
+		}
+	},
+	"overlays": {
+		"ch1/input": 31,
+		"ch1/ms": 500,
+		"ch1/transition": 0,
+		"ch2/input": 32,
+		"ch2/ms": 500,
+		"ch2/transition": 0,
+		"ch3/input": -1,
+		"ch3/ms": 500,
+		"ch3/transition": 1,
+		"ch4/input": -1,
+		"ch4/ms": 500,
+		"ch4/transition": 1
+	},
+	"screenbus": {
+		"1/input": 4,
+		"2/input": 3,
+		"2/sound": 2
+	},
+	"stream": {
+		"keyintSec": 2,
+		"platforms": [
+		    {
+		        "bus": 0,
+		        "enabled": true,
+		        "id": "demo-studio",
+		        "name": "Студийный сервер",
+		        "preset": "custom",
+		        "server": "rtmp://127.0.0.1:19360/live"
+		    },
+		    {
+		        "bus": 0,
+		        "enabled": true,
+		        "id": "demo-telegram",
+		        "name": "Telegram",
+		        "preset": "telegram",
+		        "server": "rtmps://127.0.0.1:1/s/"
+		    },
+		    {
+		        "bus": 0,
+		        "enabled": false,
+		        "id": "demo-youtube",
+		        "name": "YouTube",
+		        "preset": "youtube",
+		        "server": "rtmps://a.rtmps.youtube.com:443/live2"
+		    }
+		]
+	},
+	"switcher": {
+		"fadeMs": 2000,
+		"takeKind": "cut",
+		"takeMs": 0
+	},
+	"triggers": {
+		"global": [
+		    {
+		        "actions": [
+		            {
+		                "airTransition": 0,
+		                "bus": 0,
+		                "command": "overlay",
+		                "db": 0,
+		                "delay": 0,
+		                "enabled": true,
+		                "fromSilence": false,
+		                "guestBus": -1,
+		                "guestInput": -1,
+		                "guestVideo": 0,
+		                "kind": 8,
+		                "layer": 0,
+		                "layerOp": 2,
+		                "level": 0,
+		                "overlayChannel": 0,
+		                "overlayMask": 15,
+		                "overlayShow": true,
+		                "ramp": 1,
+		                "recordOp": 0,
+		                "routeOn": true,
+		                "screen": "",
+		                "target": -1,
+		                "transitionMs": 0,
+		                "valueInputs": [
+		                    -1,
+		                    -1
+		                ],
+		                "values": [
+		                    "4",
+		                    "show"
+		                ]
+		            }
+		        ],
+		        "chain": false,
+		        "event": 17,
+		        "seconds": 10
+		    }
+		]
+	},
+	"video": {
+		"defaultFit": "fit",
+		"fps": 30,
+		"placedFor": "1920x1080"
+	},
+	"zoom": {
+		"meeting": "85012345678",
+		"name": "MyOBS Studio",
+		"returnBus": 1,
+		"returnVideo": 0
+	}
+}
