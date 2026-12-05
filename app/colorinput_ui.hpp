@@ -151,6 +151,9 @@ public:
 		auto *group = new QButtonGroup(this);
 		for (QPushButton *b : {solidBtn_, gradBtn_}) {
 			b->setCheckable(true);
+			/* the chosen mode is lit (the theme has no look of its own for a checked button) */
+			b->setStyleSheet("QPushButton { padding: 4px 12px; }"
+					 "QPushButton:checked { background: #f28c1e; color: #111; border: 1px solid #f28c1e; font-weight: bold; }");
 			b->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
 			group->addButton(b);
 			modes->addWidget(b);
