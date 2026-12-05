@@ -748,6 +748,7 @@ struct GpuSlot {
 constexpr int kGpuSlots = 4;
 std::atomic<bool> g_timing{false};
 bool g_rangeOpen = false; /* graphics thread: a range of ours is open (no nesting) */
+std::atomic<int> g_debug{0};
 
 struct KeyFilter {
 	obs_source_t *self = nullptr;
@@ -1178,21 +1179,25 @@ void Render(void *data, gs_effect_t *)
 			gs_effect_set_vec2(P(e, "texel"), &t);
 			MattePass(e, "Blur", gs_texrender_get_texture(f->tb), f->ta, cx, cy);
 		}
-		/* the «Кей» window: the input as it came in */
-		if (capture) {
-			if (!f->cap)
-				f->cap = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
-			InputPass(f, "Copy", f->cap, cx, cy);
-			f->capValid = true;
-		} else {
-			f->capValid = false;
-		}
-		/* 4. the picture: masks, screen subtraction, spill */
+		/* the input as it came in (also what the «Кей» window shows) */
+		if (!f->cap)
+			f->cap = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
+		InputPass(f, "Copy", f->cap, cx, cy);
+		f->capValid = capture;
+		/* 4. the picture: masks, screen subtraction, spill - drawn from our own copy of the input, every
+		 * texture bound by us (the same path as the window's views) */
+		gs_texture_t *in = gs_texrender_get_texture(f->cap);
+		gs_effect_set_texture(P(e, "image"), in);
 		gs_effect_set_texture(P(e, "mtex"), gs_texrender_get_texture(f->ta));
+		const bool srgb = gs_framebuffer_srgb_enabled();
+		gs_enable_framebuffer_srgb(true); /* linear out, the target encodes (an SRGB source) */
 		gs_blend_state_push();
 		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
-		obs_source_process_filter_tech_end(f->self, e, cx, cy, bypass ? "Copy" : "Final");
+		if (in)
+			while (gs_effect_loop(e, bypass || g_debug == 1 ? "Copy" : g_debug == 2 ? "ShowMatte" : "Final"))
+				gs_draw_sprite(in, 0, cx, cy);
 		gs_blend_state_pop();
+		gs_enable_framebuffer_srgb(srgb);
 		drawn = true;
 	}
 	if (slot) {
@@ -1365,11 +1370,17 @@ void DrawKeyView(obs_source_t *input, KeyView view, uint32_t w, uint32_t h)
 		const bool srgb = gs_framebuffer_srgb_enabled();
 		gs_enable_framebuffer_srgb(false);
 		gs_effect_t *e = f->effect;
-		gs_texture_t *tex = view == KeyView::Source ? gs_texrender_get_texture(f->cap) : gs_texrender_get_texture(f->ta);
+		gs_texture_t *tex = view != KeyView::Matte ? gs_texrender_get_texture(f->cap) : gs_texrender_get_texture(f->ta);
 		if (tex) {
 			if (view == KeyView::Source) {
 				gs_effect_set_texture(P(e, "image"), tex);
 				while (gs_effect_loop(e, "ShowSource"))
+					gs_draw_sprite(tex, 0, w, h);
+			} else if (view == KeyView::DebugFinal) {
+				gs_effect_set_texture(P(e, "image"), gs_texrender_get_texture(f->cap));
+				gs_effect_set_texture(P(e, "mtex"), gs_texrender_get_texture(f->ta));
+				gs_effect_set_float(P(e, "use_mask"), 0.0f);
+				while (gs_effect_loop(e, "Final"))
 					gs_draw_sprite(tex, 0, w, h);
 			} else {
 				gs_effect_set_texture(P(e, "mtex"), tex);
@@ -1452,6 +1463,11 @@ std::vector<KeyCost> KeyCosts()
 		out.push_back(c);
 	}
 	return out;
+}
+
+void SetKeyDebug(int mode)
+{
+	g_debug = mode;
 }
 
 void SetKeyTiming(bool on)

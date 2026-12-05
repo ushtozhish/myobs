@@ -468,6 +468,19 @@ void Run()
 			obs_leave_graphics();
 			return std::pair{out, ls};
 		};
+		{
+			const auto [dv, dls] = view(myobs::KeyView::DebugFinal);
+			std::printf("  key debug: Final drawn like the views: centre alpha %d corner %d\n", dv.empty() ? -1 : At(dv, dls, cx, cy).a,
+				    dv.empty() ? -1 : At(dv, dls, 5, 5).a);
+			for (int mode = 1; mode <= 2; mode++) {
+				myobs::SetKeyDebug(mode);
+				uint32_t st = 0;
+				const auto p2 = ReadSource(src, kW, kH, st);
+				std::printf("  key debug: final pass as %s: centre %d,%d,%d,%d corner alpha %d\n", mode == 1 ? "Copy" : "ShowMatte",
+					    At(p2, st, cx, cy).r, At(p2, st, cx, cy).g, At(p2, st, cx, cy).b, At(p2, st, cx, cy).a, At(p2, st, 5, 5).a);
+			}
+			myobs::SetKeyDebug(0);
+		}
 		const auto [sv, sls] = view(myobs::KeyView::Source);
 		const auto [mv, mls] = view(myobs::KeyView::Matte);
 		const bool views = !sv.empty() && !mv.empty();

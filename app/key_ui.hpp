@@ -1237,6 +1237,7 @@ public:
 		pv->addWidget(maskProps_);
 		pv->addStretch(1);
 		auto *scroll = new QScrollArea(this);
+		scroll_ = scroll;
 		scroll->setWidget(panel);
 		scroll->setWidgetResizable(true);
 		scroll->setFrameShape(QFrame::NoFrame);
@@ -1341,7 +1342,11 @@ public:
 			ScheduleApply();
 			FillMasks();
 		};
-		canvas_->selection = [this]() { FillMasks(); };
+		canvas_->selection = [this]() {
+			FillMasks();
+			if (canvas_->SelectedMask() >= 0)
+				scroll_->ensureWidgetVisible(maskProps_, 0, 0);
+		};
 		connect(masks_, &QListWidget::currentRowChanged, this, [this](int row) {
 			if (filling_)
 				return;
@@ -1533,6 +1538,7 @@ public:
 		canvas_->SelectMask(mask);
 		canvas_->SelectPoint(point);
 		FillMasks();
+		scroll_->ensureWidgetVisible(maskProps_, 0, 0); /* the masks part of the settings in sight */
 	}
 
 protected:
@@ -1814,6 +1820,7 @@ private:
 	knobui::Knob *choke_ = nullptr, *blur_ = nullptr, *clipB_ = nullptr, *clipW_ = nullptr, *feather_ = nullptr;
 	QCheckBox *lumaInv_ = nullptr, *invert_ = nullptr, *maskOn_ = nullptr;
 	QListWidget *masks_ = nullptr;
+	QScrollArea *scroll_ = nullptr;
 	KeyCanvas *canvas_ = nullptr;
 	KeyGrab *grab_ = nullptr;
 	QTimer applyTimer_, editing_;
