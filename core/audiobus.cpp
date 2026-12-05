@@ -1465,8 +1465,10 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 			for (float &g : s.gMinus)
 				g = 0.0f;
 		if (id != pflSink_) {
-			if (s.sink)
+			if (s.sink) {
+				s.sink->TickTime(timestamp);
 				s.sink->Push(t.ch[0], t.ch[1], N);
+			}
 			continue;
 		}
 		/* the headphones: while anything is soloed, only the soloed inputs and buses; otherwise

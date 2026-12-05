@@ -70,6 +70,9 @@ kazakh.ProjectFileType=MyOBS жобасы
 english.InstallingVCRedist=Installing Microsoft Visual C++ Runtime…
 russian.InstallingVCRedist=Установка Microsoft Visual C++ Runtime…
 kazakh.InstallingVCRedist=Microsoft Visual C++ Runtime орнатылуда…
+english.RegisteringCamera=Registering the virtual camera «MyOBS Camera»…
+russian.RegisteringCamera=Регистрация виртуальной камеры «MyOBS Camera»…
+kazakh.RegisteringCamera=«MyOBS Camera» виртуалды камерасы тіркелуде…
 english.UiLanguage=en
 russian.UiLanguage=ru
 kazakh.UiLanguage=kk
@@ -84,7 +87,11 @@ Type: filesandordirs; Name: "{app}\data"
 Type: filesandordirs; Name: "{app}\obs-plugins"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,*.ilk,myobs-tests.exe,myobs-drift-test.exe,myobs-control-test.exe,myobs-call-test.exe,myobs-zoom-test.exe,myobs-zoom-bridge-mock.exe,myobs-encoder-test.exe,zoom\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,*.ilk,myobs-vcam64.dll,myobs-vcam32.dll,myobs-vcam-test.exe,myobs-tests.exe,myobs-drift-test.exe,myobs-control-test.exe,myobs-call-test.exe,myobs-zoom-test.exe,myobs-zoom-bridge-mock.exe,myobs-encoder-test.exe,zoom\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+; the virtual camera's module may be in use (an application or Windows' Frame Server has the camera open): replaced
+; after a restart then, never a failed install
+Source: "{#SourceDir}\bin\64bit\myobs-vcam64.dll"; DestDir: "{app}\bin\64bit"; Flags: ignoreversion restartreplace uninsrestartdelete
+Source: "{#SourceDir}\bin\32bit\myobs-vcam32.dll"; DestDir: "{app}\bin\32bit"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "{#Redist}"; DestDir: "{tmp}"; DestName: "vc_redist.x64.exe"; Flags: deleteafterinstall
 
 [Icons]
@@ -108,7 +115,13 @@ Root: HKCU; Subkey: "Software\MyOBS\MyOBS\ui"; ValueType: string; ValueName: "la
 
 [Run]
 Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "{cm:InstallingVCRedist}"; Check: VCRedistNeeded; Flags: waituntilterminated
+; «MyOBS Camera»: Windows 11 - the Media Foundation camera (browsers, Store apps, every program), Windows 10 - the
+; DirectShow filter (64- and 32-bit); administrator rights of the installer (plugins/myobs-vcam/setup-tool.cpp)
+Filename: "{app}\bin\64bit\myobs-vcam-setup.exe"; Parameters: "install"; StatusMsg: "{cm:RegisteringCamera}"; Flags: runhidden waituntilterminated
 Filename: "{app}\{#MyAppExe}"; Description: "{cm:LaunchProgram,MyOBS}"; WorkingDir: "{app}\bin\64bit"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{app}\bin\64bit\myobs-vcam-setup.exe"; Parameters: "uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveMyOBSCamera"
 
 [Code]
 const

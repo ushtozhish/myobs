@@ -26,11 +26,27 @@ public:
 		SetTargetMs(targetMs);
 	}
 
-	void SetTargetMs(double ms)
+	/* jump: the delay changes at once (the read position moves; a short silence or a skip) instead of the
+	 * resampler gliding to it (at most maxRatio: 1 ms per second at 0.1 %) */
+	void SetTargetMs(double ms, bool jump = false)
 	{
 		std::lock_guard<std::mutex> lock(m_);
 		target_ = std::clamp(ms, 5.0, 1000.0) * rate_ / 1000.0;
-		avg_ = target_;
+		if (jump && playing_) {
+			read_ = (double)written_ - target_;
+			if (read_ < 0)
+				read_ = 0;
+			avg_ = target_;
+		} else if (!playing_) {
+			avg_ = target_;
+		}
+	}
+
+	/* the most the playback speed may differ from 1 (default 0.5 %; the virtual camera's sound 0.1 %) */
+	void SetMaxRatio(double r)
+	{
+		std::lock_guard<std::mutex> lock(m_);
+		maxRatio_ = std::clamp(r, 0.0001, 0.05);
 	}
 
 	/* engine audio thread */
@@ -66,7 +82,7 @@ public:
 		/* steer the ratio by the smoothed fill error */
 		avg_ += (Fill() - avg_) * 0.05;
 		const double err = (avg_ - target_) / target_;
-		ratio_ = 1.0 + std::clamp(err * 0.004, -0.005, 0.005);
+		ratio_ = 1.0 + std::clamp(err * 0.004, -maxRatio_, maxRatio_);
 		for (; i < n; i++) {
 			if (Fill() < 2.0) { /* dropout: silence, then pre-fill again */
 				underruns_++;
@@ -111,6 +127,7 @@ private:
 	double target_ = 1920.0;
 	double avg_ = 1920.0;
 	double ratio_ = 1.0;
+	double maxRatio_ = 0.005;
 	bool playing_ = false;
 	uint64_t underruns_ = 0;
 };

@@ -87,6 +87,9 @@ extern "C" {
 #include "osc.hpp"
 #include "midi.hpp"
 #include "ndiout.hpp"
+#include "vcam.hpp"
+#include "devices.hpp"
+#include "../plugins/myobs-vcam/common/vcam-shm.hpp"
 #include "../plugins/myobs-ndi/ndi-frame.hpp"
 #include "../plugins/common/hwadapter.hpp"
 
@@ -4594,6 +4597,7 @@ void TestPlugins()
 #include "project-tests.hpp" /* Settings → «Проект»: exact rates, «Вертикальный», default fit, the clip clock, outputs «Запуск» */
 #include "encoder-tests.hpp" /* MyOBS Encoder: its files seek at once in the «Клип» input; the source swap waits for the air */
 #include "titledesigner-tests.hpp" /* Title Designer: frames of the In, Out before off air, fields, rows, files, Kazakh */
+#include "vcam-tests.hpp" /* the virtual camera: picture by commands, placeholder, sync test, sound minus the call */
 
 /* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
 struct NamedTest {
@@ -4685,6 +4689,7 @@ int main()
 		{"Timers", TestTimers},
 		{"trig", trig::Run},
 		{"midie", midie::Run},
+		{"Vcam", vcamtest::Run},
 		{"ProjectFormat", projtest::Run}, /* last: it resets the engine's format (29.97, 59.94, turned canvas) and back */
 	};
 	const char *only = std::getenv("MYOBS_TESTS");

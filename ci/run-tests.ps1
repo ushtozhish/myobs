@@ -33,6 +33,11 @@ $enc = Start-Process -FilePath (Join-Path $bin 'myobs-encoder-test.exe') -Workin
 $null = $enc.Handle
 if (-not $enc.WaitForExit(600000)) { $enc.Kill(); Write-Host 'myobs-encoder-test timed out'; $encCode = 1 } else { $encCode = $enc.ExitCode }
 Write-Host "myobs-encoder-test exit code: $encCode"
+# the virtual camera: frames, shared memory, registration (administrator), DirectShow and Media Foundation reading it
+$vc = Start-Process -FilePath (Join-Path $bin 'myobs-vcam-test.exe') -WorkingDirectory $bin -NoNewWindow -PassThru
+$null = $vc.Handle
+if (-not $vc.WaitForExit(300000)) { $vc.Kill(); Write-Host 'myobs-vcam-test timed out'; $vcam = 1 } else { $vcam = $vc.ExitCode }
+Write-Host "myobs-vcam-test exit code: $vcam"
 # Zoom: the bridge protocol with the mock bridge, the «Zoom» input, the return feed; at most 4 minutes
 $zoom = Start-Process -FilePath (Join-Path $bin 'myobs-zoom-test.exe') -WorkingDirectory $bin -NoNewWindow -PassThru
 $null = $zoom.Handle
@@ -77,6 +82,7 @@ if ($env:MYOBS_PAGEHEAP -eq '1' -or ($code -ne 0 -and $code -ne 1)) {
 if ($drift) { exit $drift }
 if ($control) { exit $control }
 if ($encCode) { exit $encCode }
+if ($vcam) { exit $vcam }
 if ($zoomCode) { exit $zoomCode }
 if ($callCode) { exit $callCode }
 exit $code

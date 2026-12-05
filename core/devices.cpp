@@ -179,6 +179,8 @@ bool DeviceSink::PlayOnce()
 				break;
 			}
 			const UINT32 avail = frames - padding;
+			/* the device's own queue between two refills: from padding up to the whole buffer */
+			deviceMs_ = (padding + frames) * 0.5 * 1000.0 / 48000.0;
 			if (!avail)
 				continue;
 			BYTE *data = nullptr;

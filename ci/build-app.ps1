@@ -103,6 +103,14 @@ Copy-Item $engine $runtime -Recurse
 foreach ($d in 'include', 'lib', 'cmake') { $p = Join-Path $runtime $d; if (Test-Path $p) { Remove-Item $p -Recurse -Force } }
 cmake --install (Join-Path $root 'build') --prefix $runtime --config RelWithDebInfo
 if ($LASTEXITCODE) { throw 'install failed' }
+# the virtual camera's 32-bit module (bin/32bit/myobs-vcam32.dll): 32-bit applications on Windows 10
+$vc32 = Join-Path $root 'build-vcam32'
+cmake -S (Join-Path $root 'plugins/myobs-vcam') -B $vc32 -G 'Visual Studio 18 2026' -A Win32
+if ($LASTEXITCODE) { throw 'configure of the 32-bit camera module failed' }
+cmake --build $vc32 --config RelWithDebInfo --target myobs-vcam --parallel
+if ($LASTEXITCODE) { throw 'build of the 32-bit camera module failed' }
+cmake --install $vc32 --prefix $runtime --config RelWithDebInfo
+if ($LASTEXITCODE) { throw 'install of the 32-bit camera module failed' }
 
 # Qt for the app.
 $qt = $deps | Where-Object { $_.Name -like 'obs-deps-qt6-*' } | Select-Object -First 1

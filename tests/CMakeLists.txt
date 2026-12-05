@@ -33,3 +33,12 @@ target_include_directories(myobs-zoom-test PRIVATE ${CMAKE_SOURCE_DIR}/bridges/z
 target_link_libraries(myobs-zoom-test PRIVATE myobs-core OBS::libobs)
 add_dependencies(myobs-zoom-test myobs-zoom-bridge-mock)
 install(TARGETS myobs-zoom-test RUNTIME DESTINATION ${MYOBS_BIN_DIR})
+
+# the virtual camera «MyOBS Camera» on Windows: frames, shared memory, registration, DirectShow and Media
+# Foundation applications reading it (no engine needed)
+if(WIN32)
+  add_executable(myobs-vcam-test vcam-test.cpp)
+  target_link_libraries(myobs-vcam-test PRIVATE myobs-vcam-common strmiids ole32 oleaut32 shell32 mfplat mfuuid mfreadwrite)
+  add_dependencies(myobs-vcam-test myobs-vcam myobs-vcam-setup)
+  install(TARGETS myobs-vcam-test RUNTIME DESTINATION ${MYOBS_BIN_DIR})
+endif()

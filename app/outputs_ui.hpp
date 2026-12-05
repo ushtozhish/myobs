@@ -66,6 +66,13 @@ inline Context &Ctx()
 	return c;
 }
 
+/* a card above the NDI outputs: the virtual camera (vcam_ui.hpp), made by the main window */
+inline std::function<QWidget *(QWidget *)> &TopCard()
+{
+	static std::function<QWidget *(QWidget *)> f;
+	return f;
+}
+
 /* ---- NDI outputs: settings ---- */
 
 struct NdiCfg {
@@ -758,6 +765,8 @@ public:
 		auto *v = new QVBoxLayout(this);
 		v->addWidget(Note(TR("Outputs", "Every output sends its own picture — the program, Preview, the program without overlays, the multiview, a screen or one input — with one sound bus. NDI: a source on the network for vMix, OBS, Resolume, NDI Studio Monitor. SRT: MPEG-TS to a receiver, a server or another studio. Every picture other than Program is rendered separately (more load on the graphics card)."),
 				  this));
+		if (TopCard())
+			v->addWidget(TopCard()(this));
 		v->addWidget(new QLabel(TR("Outputs", "<b>NDI outputs</b>"), this));
 		v->addWidget(Note(TR("Outputs", "Receivers see «COMPUTER (name)». Needs the NDI Runtime (NDI Tools) on this computer."), this));
 		ndiHost_ = new QWidget(this);

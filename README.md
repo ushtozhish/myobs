@@ -692,6 +692,38 @@ Recording, many platforms, several NDI outputs and SRT outputs run at the same t
 «Outputs»): `ndi/start [name]`, `ndi/stop [name]`, `srt/start [name]`, `srt/stop [name]`,
 `input/reconnect <input>`.
 
+## Virtual camera «MyOBS Camera» (Zoom, Skype, Telegram, WhatsApp, browser)
+
+MyOBS shows the show as an ordinary Windows webcam — **«MyOBS Camera»** — with sound through the free virtual cable
+**VB-CABLE**. Settings → «Outputs» → the «Virtual camera» card.
+
+- **Picture**: the program, the program without overlays, Preview, the multiview, a screen, any input. **Size**: as the
+  project (at most 1920×1080) or 1280×720 / 1920×1080; the project's frame rate, NV12.
+- **When it starts**: by hand (Start / Stop), when MyOBS starts, with «● Live» or «● Record». Commands for hot keys, MIDI,
+  OSC and triggers: `vcam/start`, `vcam/stop`, `vcam/toggle`, `vcam/source program | clean | preview | multiview | screen 2 | input 3`.
+- While it is stopped (or MyOBS is closed) the camera shows «MyOBS — camera stopped», never a frozen frame.
+- The MyOBS installer registers the camera (as administrator), the uninstaller removes it. Windows 11: a Media Foundation
+  camera (browsers, Store apps and every program see it); Windows 10: a DirectShow camera (64- and 32-bit).
+
+**Sound.** Install VB-CABLE from <https://vb-audio.com/Cable/> (button «Download VB-CABLE…» on the card) and restart.
+MyOBS finds «CABLE Input», sets it to 48 kHz stereo and sends the chosen bus (Master or A–G) **minus the calls** there —
+the other side never hears itself (no echo). In the call program choose the microphone **«CABLE Output»**. Without
+VB-CABLE the camera works without sound. Sound and picture leave on the engine's clock and the sound follows the
+device's clock (resampler ±0.1 %), so they never drift apart. Sound delay: «Auto» (measured) or by hand −500…+500 ms.
+«Sync test»: a flash and a beep every second — check them at the other side.
+
+**Steps:**
+1. In MyOBS: Settings → «Outputs» → «Virtual camera» → Start.
+2. **Zoom** (app): Settings → Video → Camera «MyOBS Camera»; Audio → Microphone «CABLE Output (VB-Audio Virtual Cable)»;
+   turn off «Automatically adjust microphone volume». **Zoom in a browser**: as in step 5.
+3. **Telegram Desktop**: Settings → Speakers and Camera (Calls) → Camera «MyOBS Camera», Microphone «CABLE Output».
+4. **WhatsApp** (Windows app): during a call «…» → Camera «MyOBS Camera», Microphone «CABLE Output» (or Settings → Calls).
+5. **Google Meet / any site in Chrome or Edge**: the camera icon in the address bar (or ⚙ in Meet) → Camera «MyOBS Camera»,
+   Microphone «CABLE Output»; allow the site to use the camera.
+6. **Skype / Teams / vMix**: choose the same «MyOBS Camera» and «CABLE Output» in their video and audio settings.
+
+Working with each program can only be checked on a real PC (the build server has neither these programs nor VB-CABLE).
+
 ## Hotkeys
 
 Changed in **File → Hotkeys…**: a table of bindings «key — function — parameters», as in vMix.

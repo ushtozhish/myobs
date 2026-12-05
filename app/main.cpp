@@ -24,6 +24,7 @@
 #include "project_ui.hpp"
 #include "multiview_ui.hpp"
 #include "analytics.hpp"
+#include "vcam_ui.hpp"
 #include "theme.hpp"
 #include "clip_demo.hpp"
 #include "i18n.hpp"
@@ -319,6 +320,9 @@ public:
 			mixer_->setParent(nullptr);
 		delete mixer_; /* uses the inputs */
 		mixer_ = nullptr;
+		outputsui::TopCard() = nullptr;
+		vcamui::Ptr() = nullptr; /* the virtual camera ends before the inputs and screens it shows */
+		vcam_.reset();
 		outputsui::NdiPtr() = nullptr; /* NDI outputs end before the inputs and screens they show */
 		ndi_.reset();
 		outputsui::SrtPtr() = nullptr; /* the SRT outputs too (their own pictures show inputs and screens) */
@@ -1389,6 +1393,33 @@ public:
 			}
 		}
 		sd.hide();
+		{ /* «Виртуальная камера» on «Выходы»: its card with the camera running, at this scale; the placeholder */
+			if (vcamui::Ptr() && !vcamui::Ptr()->Running())
+				vcamui::Ptr()->Start();
+			QDialog vd(this);
+			vd.setObjectName("settingsDialog");
+			vd.setStyleSheet(appsettings::kDialogStyle);
+			vd.setWindowTitle(TR("Vcam", "Virtual camera"));
+			auto *lay = new QVBoxLayout(&vd);
+			auto *card = new vcamui::Card(&vd);
+			lay->addWidget(card);
+			vd.resize(620, 10);
+			demoui::Wait(1100); /* a second of frames: rate and size on the card */
+			card->Refresh();
+			look(&vd, "vcam_card");
+			auto *start = card->findChild<QPushButton *>("vcamStart");
+			check(vcamui::Ptr() && vcamui::Ptr()->Running() && start && start->text() == TR("Outputs", "Stop"),
+			      QString("virtual camera at %1: runs from its card (Stop shown)").arg(tag));
+			check(myobs::Commands().RunLine("vcam/source preview") && myobs::Commands().RunLine("vcam/stop") && vcamui::Ptr() && !vcamui::Ptr()->Running(),
+			      QString("virtual camera at %1: picture and stop by commands").arg(tag));
+			myobs::Commands().RunLine("vcam/source program");
+			if (tag == "dpi100") {
+				const std::vector<uint8_t> px = myobs_vcam::PlaceholderBgra(1280, 720);
+				QImage(px.data(), 1280, 720, 1280 * 4, QImage::Format_ARGB32).copy().save(dir + "/vcam_placeholder.png");
+				blog(LOG_INFO, "demo screenshot vcam_placeholder.png");
+			}
+			vd.hide();
+		}
 		/* the «Кей» window: a green-screen picture keyed, its matte, a garbage mask with Bezier handles */
 		keyui::demo::Run(this, switcher_.get(), [&](QDialog *d, const QString &name) { look(d, name); }, check);
 	}
@@ -3066,8 +3097,19 @@ private:
 		outputsui::NdiPtr() = ndi_.get();
 		srt_ = std::make_unique<outputsui::SrtControl>(); /* moves the SRT platforms of «Стрим» here once */
 		outputsui::SrtPtr() = srt_.get();
+		/* «Виртуальная камера» (vcam_ui.hpp): its card on «Выходы», «Запуск», sound minus the calls */
+		vcamui::Hk().inputType = [this](int i) { return inputs_ ? inputs_->InputType(i) : QString(); };
+		vcamui::Hk().live = [this]() { return inputs_ && inputs_->Streams() && inputs_->Streams()->AnyOn(); };
+		vcamui::Hk().recording = [this]() { return inputs_ && inputs_->Recording(); };
+		vcam_ = std::make_unique<vcamui::Control>();
+		vcamui::Ptr() = vcam_.get();
+		outputsui::TopCard() = [](QWidget *parent) -> QWidget * { return new vcamui::Card(parent); };
 		/* after the project's inputs are there (NDI of an input finds it by name) */
-		QTimer::singleShot(1500, this, []() { outputsui::Autostart(); });
+		QTimer::singleShot(1500, this, []() {
+			outputsui::Autostart();
+			if (vcamui::Ptr())
+				vcamui::Ptr()->Autostart();
+		});
 	}
 
 	void ShowAnalytics()
@@ -3084,6 +3126,12 @@ private:
 				return all;
 			};
 			f.ndi = []() { return outputsui::Ndi() ? outputsui::Ndi()->Status() : std::vector<myobs::NdiOutputStatus>(); };
+			f.more = []() {
+				std::vector<analytics::ExtraRow> rows;
+				for (const vcamui::AnalyticsRow &r : vcamui::AnalyticsRows())
+					rows.push_back({r.name, r.state, r.frames, r.missed, r.detail, r.color});
+				return rows;
+			};
 			f.sys = [this]() { return &sys_; };
 			f.perf = [this]() { return &perf_; };
 			f.inputType = [this](int i) { return InputsPanel::TypeName(inputs_->InputType(i)); };
@@ -3122,6 +3170,7 @@ private:
 			const int index = control::FindInput(switcher_.get(), a, i);
 			return index >= 0 ? switcher_->InputSource(index) : nullptr;
 		});
+		vcamui::RegisterCommands(); /* vcam/start|stop|toggle|source */
 		midiui::Install(this, appsettings::kDialogStyle);
 		midiapp::Controller::Get().Start(switcher_.get(), [this]() { return inputs_->Recording(); },
 						 [this]() { return inputs_->Streams() && inputs_->Streams()->AnyOn(); });
@@ -3478,6 +3527,7 @@ private:
 	InputsPanel *inputs_ = nullptr;
 	std::unique_ptr<outputsui::NdiControl> ndi_; /* NDI outputs (outputs_ui.hpp) */
 	std::unique_ptr<outputsui::SrtControl> srt_; /* SRT outputs (outputs_ui.hpp) */
+	std::unique_ptr<vcamui::Control> vcam_;      /* the virtual camera (vcam_ui.hpp) */
 	QSplitter *splitter_ = nullptr;
 	mixerui::MixerPanel *mixer_ = nullptr;
 	int shownPreview_ = -2;

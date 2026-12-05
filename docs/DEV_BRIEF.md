@@ -325,6 +325,24 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
 - Tests: myobs-encoder-test (run-tests.ps1), myobs-tests «Encoder» (tests/encoder-tests.hpp); demo
   `myobs-encoder.exe --demo-screenshots <dir> --lang ru|en|kk` -> encoder_{queue,player,onair}_<scale>.png + «demo check» lines.
 
+## Virtual camera «MyOBS Camera» (core/vcam.*, plugins/myobs-vcam, app/vcam_ui.hpp)
+- Picture: `VirtualCam` (program = raw callback of the main mix; other feeds = `FeedView`), NV12 BT.709 limited, size
+  `CameraSize` (project, at most 1920×1080, or 720 / 1080), into shared memory (plugins/myobs-vcam/common/vcam-protocol.h:
+  Local\ for DirectShow in the user's session, Global\ made by the Frame Server for the Windows 11 camera). No frame for
+  1 s / stopped -> the readers draw the placeholder (GDI+, vcam-placeholder.cpp). Live source switch, picture delay.
+- Module myobs-vcam64.dll / myobs-vcam32.dll (static CRT): DirectShow filter (libdshowcapture output filter, LGPL,
+  third_party/libdshowcapture-output) + Media Foundation source (MFCreateVirtualCamera, plain COM after VCamSample, MIT).
+  myobs-vcam-setup.exe install|uninstall|status (installer [Run] / [UninstallRun]): Win11 = MF camera only (DirectShow apps
+  reach it through the Frame Server: no double entry), fallback / Win10 = DirectShow 64+32. HKLM\Software\MyOBS\VirtualCamera Kind.
+- Sound: `VcamSound` = AudioBus sink «vcam» (bus + mix-minus, default minus the calls) -> DeviceSink into VB-CABLE «CABLE
+  Input» with the drift resampler held to ±0.1 % (`DriftBuffer::SetMaxRatio`); `AudioSink::TickTime` gives the router's
+  tick timestamp (sync beeps, lag). «Авто» delay = picture lag - sound lag (both measured), else by hand ±500 ms
+  (< 0: the picture waits). VB-CABLE format 48 kHz stereo via IPolicyConfig (core/vcamdevice.cpp). VB-CABLE is never bundled
+  (its licence): the card links vb-audio.com.
+- Commands vcam/start|stop|toggle|source (`RegisterVcamCommands`). Tests: myobs-vcam-test (frames, shm, registration,
+  DirectShow graph, MF Source Reader), myobs-tests «Vcam», drift-test (30 min ±200 ppm). Demo: dpi*_dlg_vcam_card.png,
+  vcam_placeholder.png.
+
 ## Engineering rules
 - Repo /home/claude/myobs, remote GitHub ushtozhish/myobs, branch main. Several agents work in parallel:
   `git pull --rebase origin main` before every commit and push; keep to your area; resolve conflicts keeping both sides.

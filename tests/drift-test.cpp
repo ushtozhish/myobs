@@ -74,11 +74,71 @@ static void Run(double ppm)
 	Check(maxJump < 0.035, what);
 }
 
+/* the virtual camera's sound (core/vcam.hpp): 30 minutes of a device whose crystal is off by ppm, the resampler
+ * held to ±0.1 %. What matters for lip sync is the delay from a sample's engine time to the moment the device
+ * plays it (the picture leaves on the engine's clock): it must stay within 5 ms of where it settled and not grow. */
+static void RunVcam(double ppm)
+{
+	myobs::DriftBuffer buf(40.0, 48000);
+	buf.SetMaxRatio(0.001);
+	std::vector<float> tick(1024, 0.1f), out(2 * 480);
+	double engineTime = 0.0, deviceTime = 0.0;
+	const double tickDur = 1024.0 / 48000.0;
+	const double periodDur = 480.0 / (48000.0 * (1.0 + ppm * 1e-6));
+	uint64_t written = 0;
+	double refSum = 0, lastSum = 0, minD = 1e9, maxD = -1e9;
+	int refN = 0, lastN = 0;
+	const double total = 1800.0; /* thirty minutes */
+	uint64_t underrunsAfterStart = 0;
+	bool started = false;
+	while (deviceTime < total) {
+		if (engineTime <= deviceTime) {
+			buf.Push(tick.data(), tick.data(), tick.size());
+			written += tick.size();
+			engineTime += tickDur;
+			continue;
+		}
+		buf.Pull(out.data(), 480);
+		deviceTime += periodDur;
+		if (!started && out[0] != 0.0f) {
+			started = true;
+			underrunsAfterStart = buf.Underruns();
+		}
+		/* engine time of the sample now playing = (written - queued) / rate; its delay = device time - that */
+		const double delayMs = (deviceTime - ((double)written / 48000.0 - buf.FillMs() / 1000.0)) * 1000.0;
+		if (deviceTime > 60.0 && deviceTime < 180.0) {
+			refSum += delayMs;
+			refN++;
+		}
+		if (deviceTime > total - 120.0) {
+			lastSum += delayMs;
+			lastN++;
+		}
+		if (deviceTime > 60.0) {
+			minD = std::min(minD, delayMs);
+			maxD = std::max(maxD, delayMs);
+		}
+	}
+	const double ref = refSum / std::max(1, refN), last = lastSum / std::max(1, lastN);
+	const double ratioPpm = (buf.Ratio() - 1.0) * 1e6;
+	std::printf("  vcam sound, device %+.0f ppm, 30 min: delay %.2f ms at minutes 1-3, %.2f ms at the end (range %.2f..%.2f), ratio %+.0f ppm\n",
+		    ppm, ref, last, minD, maxD, ratioPpm);
+	char what[200];
+	std::snprintf(what, sizeof what, "vcam sound %+.0f ppm: the delay stays within 5 ms of where it settled for 30 minutes", ppm);
+	Check(maxD - ref < 5.0 && ref - minD < 5.0, what);
+	std::snprintf(what, sizeof what, "vcam sound %+.0f ppm: the delay does not grow (end - start < 1 ms)", ppm);
+	Check(std::fabs(last - ref) < 1.0, what);
+	std::snprintf(what, sizeof what, "vcam sound %+.0f ppm: the resampler follows the crystal within ±0.1 %%, no dropouts", ppm);
+	Check(std::fabs(ratioPpm + ppm) < 60.0 && std::fabs(ratioPpm) <= 1000.0 && buf.Underruns() == underrunsAfterStart, what);
+}
+
 int main()
 {
 	std::printf("MyOBS drift buffer test\n");
 	for (double ppm : {0.0, 120.0, -120.0, 400.0, -400.0})
 		Run(ppm);
+	for (double ppm : {200.0, -200.0, 0.0})
+		RunVcam(ppm);
 	std::printf("%s: %d failure(s)\n", g_fail ? "FAILED" : "PASSED", g_fail);
 	return g_fail ? 1 : 0;
 }

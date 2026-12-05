@@ -53,6 +53,8 @@ class AudioSink {
 public:
 	virtual ~AudioSink() = default;
 	virtual void Push(const float *l, const float *r, size_t frames) = 0; /* engine audio thread */
+	/* the engine time (libobs timestamp) of the tick about to be pushed; before Push, 0 = unknown */
+	virtual void TickTime(uint64_t tsNs) { (void)tsNs; }
 };
 
 /* A source has sound for the router. (A clip renders its sound itself, tick by tick, through a

@@ -12536,4 +12536,253 @@ Shift + правый клик или Ctrl + клик — что показыва
         <translation>Света теплее</translation>
     </message>
 </context>
+<context>
+    <name>Vcam</name>
+    <message>
+        <source> (measured).</source>
+        <translation> (измерено).</translation>
+    </message>
+    <message>
+        <source> (set by hand).</source>
+        <translation> (задано вручную).</translation>
+    </message>
+    <message>
+        <source> Device clock follows at %1 ppm.</source>
+        <translation> Подстройка под часы устройства: %1 ppm.</translation>
+    </message>
+    <message>
+        <source> Device: %1.</source>
+        <translation> Устройство: %1.</translation>
+    </message>
+    <message>
+        <source> The picture waits %1 ms for the sound</source>
+        <translation> Картинка ждёт звук %1 мс</translation>
+    </message>
+    <message>
+        <source> The sound waits %1 ms for the picture</source>
+        <translation> Звук ждёт картинку %1 мс</translation>
+    </message>
+    <message>
+        <source> VB-CABLE format could not be set (%1): it still works, Windows converts.</source>
+        <translation> Формат VB-CABLE выставить не удалось (%1): звук всё равно идёт, Windows преобразует.</translation>
+    </message>
+    <message>
+        <source> VB-CABLE set to 48 kHz stereo by MyOBS.</source>
+        <translation> MyOBS выставил VB-CABLE: 48 кГц, стерео.</translation>
+    </message>
+    <message>
+        <source> VB-CABLE: 48 kHz stereo.</source>
+        <translation> VB-CABLE: 48 кГц, стерео.</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>, sound way %1 ms, sound device underruns %2</source>
+        <translation>, путь звука %1 мс, провалов устройства звука %2</translation>
+    </message>
+    <message>
+        <source>; %1 frames lost</source>
+        <translation>; потеряно кадров: %1</translation>
+    </message>
+    <message>
+        <source>; SYNC TEST: flash and beep every second</source>
+        <translation>; ПРОВЕРКА СИНХРОНА: вспышка и бип каждую секунду</translation>
+    </message>
+    <message>
+        <source>; Windows 11 camera reached</source>
+        <translation>; камера Windows 11 подключена</translation>
+    </message>
+    <message>
+        <source>; an application takes the picture (%1×%2)</source>
+        <translation>; приложение берёт картинку (%1×%2)</translation>
+    </message>
+    <message>
+        <source>; no application has the camera open now</source>
+        <translation>; сейчас камеру не открыло ни одно приложение</translation>
+    </message>
+    <message>
+        <source>; picture way %1 ms</source>
+        <translation>; путь картинки %1 мс</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Virtual camera&lt;/b&gt; «MyOBS Camera»</source>
+        <translation>&lt;b&gt;Виртуальная камера&lt;/b&gt; «MyOBS Camera»</translation>
+    </message>
+    <message>
+        <source>As the project (%1×%2)</source>
+        <translation>Как у проекта (%1×%2)</translation>
+    </message>
+    <message>
+        <source>Auto (measured)</source>
+        <translation>Авто (измерено)</translation>
+    </message>
+    <message>
+        <source>Bus %1</source>
+        <translation>Шина %1</translation>
+    </message>
+    <message>
+        <source>Did not start: %1</source>
+        <translation>Не запустилась: %1</translation>
+    </message>
+    <message>
+        <source>Download VB-CABLE…</source>
+        <translation>Скачать VB-CABLE…</translation>
+    </message>
+    <message>
+        <source>For sound install VB-CABLE (free). Without it the camera works without sound.</source>
+        <translation>Для звука установите VB-CABLE (бесплатно). Без него камера работает без звука.</translation>
+    </message>
+    <message>
+        <source>Master</source>
+        <translation>Мастер</translation>
+    </message>
+    <message>
+        <source>More than 0: the sound waits for the picture; less than 0: the picture waits for the sound</source>
+        <translation>Больше 0 — звук ждёт картинку; меньше 0 — картинка ждёт звук</translation>
+    </message>
+    <message>
+        <source>NV12, the project's frame rate; the camera fits it into the size an application asks for</source>
+        <translation>NV12, частота кадров проекта; камера вписывает картинку в размер, который просит приложение</translation>
+    </message>
+    <message>
+        <source>No sound</source>
+        <translation>Без звука</translation>
+    </message>
+    <message>
+        <source>Registered as a DirectShow camera (Windows 10): Zoom, Skype, vMix, Telegram, Chrome and Edge see it; Store apps do not.</source>
+        <translation>Зарегистрирована как камера DirectShow (Windows 10): её видят Zoom, Skype, vMix, Telegram, Chrome и Edge; приложения из Store — нет.</translation>
+    </message>
+    <message>
+        <source>Registered as a Windows 11 camera (Media Foundation): browsers, Store apps and every program see it.</source>
+        <translation>Зарегистрирована как камера Windows 11 (Media Foundation): её видят браузеры, приложения из Store и все программы.</translation>
+    </message>
+    <message>
+        <source>Running: %1×%2, %3 fps</source>
+        <translation>Работает: %1×%2, %3 к/с</translation>
+    </message>
+    <message>
+        <source>Send the sound to</source>
+        <translation>Отправлять звук в</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Размер</translation>
+    </message>
+    <message>
+        <source>Sound delay</source>
+        <translation>Задержка звука</translation>
+    </message>
+    <message>
+        <source>Sound into the chosen device.</source>
+        <translation>Звук идёт в выбранное устройство.</translation>
+    </message>
+    <message>
+        <source>Sound into «%1»; in the call program choose the microphone «%2».</source>
+        <translation>Звук идёт в «%1»; в программе звонка выберите микрофон «%2».</translation>
+    </message>
+    <message>
+        <source>Sound: bus</source>
+        <translation>Звук: шина</translation>
+    </message>
+    <message>
+        <source>Sound: off (picture only).</source>
+        <translation>Звук: выключен (только картинка).</translation>
+    </message>
+    <message>
+        <source>Stopped: applications see «MyOBS — camera stopped».</source>
+        <translation>Остановлена: приложения видят «MyOBS — камера остановлена».</translation>
+    </message>
+    <message>
+        <source>Sync test: a white flash and a beep every second (check them at the other side of the call)</source>
+        <translation>Проверка синхрона: белая вспышка и бип каждую секунду (проверьте их у собеседника)</translation>
+    </message>
+    <message>
+        <source>The camera is not registered in Windows: run the MyOBS installer again (it registers the camera as administrator).</source>
+        <translation>Камера не зарегистрирована в Windows: запустите установщик MyOBS ещё раз (он регистрирует камеру с правами администратора).</translation>
+    </message>
+    <message>
+        <source>VB-CABLE «CABLE Input» (found by itself)</source>
+        <translation>VB-CABLE «CABLE Input» (находится сам)</translation>
+    </message>
+    <message>
+        <source>Virtual camera</source>
+        <translation>Виртуальная камера</translation>
+    </message>
+    <message>
+        <source>Virtual camera «MyOBS Camera»</source>
+        <translation>Виртуальная камера «MyOBS Camera»</translation>
+    </message>
+    <message>
+        <source>What the other side of the call says must not come back to them: their input is taken out of the camera's sound (the stream keeps it)</source>
+        <translation>То, что говорит собеседник, не должно вернуться к нему: его вход вычитается из звука камеры (в эфире он остаётся)</translation>
+    </message>
+    <message>
+        <source>Windows sees it as a webcam: choose «MyOBS Camera» in Zoom, Skype, Teams, vMix, WhatsApp, Telegram, Google Meet in Chrome / Edge. Its sound goes through VB-CABLE: choose the microphone «CABLE Output» there.</source>
+        <translation>Windows видит её как веб-камеру: выберите «MyOBS Camera» в Zoom, Skype, Teams, vMix, WhatsApp, Telegram, Google Meet в Chrome / Edge. Звук идёт через VB-CABLE: там выберите микрофон «CABLE Output».</translation>
+    </message>
+    <message>
+        <source>minus the calls (no echo)</source>
+        <translation>минус звонки (без эха)</translation>
+    </message>
+    <message>
+        <source>minus «%1»</source>
+        <translation>минус «%1»</translation>
+    </message>
+    <message>
+        <source>the whole bus</source>
+        <translation>вся шина</translation>
+    </message>
+</context>
+<context>
+    <name>Settings</name>
+    <message>
+        <source>Outputs</source>
+        <translation>Выходы</translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>Virtual camera «MyOBS Camera»: start</source>
+        <translation>Виртуальная камера «MyOBS Camera»: запустить</translation>
+    </message>
+    <message>
+        <source>Virtual camera: start</source>
+        <translation>Виртуальная камера: старт</translation>
+    </message>
+    <message>
+        <source>Virtual camera: stop (the camera shows «camera stopped»)</source>
+        <translation>Виртуальная камера: стоп (камера показывает «камера остановлена»)</translation>
+    </message>
+    <message>
+        <source>Virtual camera: stop</source>
+        <translation>Виртуальная камера: стоп</translation>
+    </message>
+    <message>
+        <source>Virtual camera: start / stop</source>
+        <translation>Виртуальная камера: старт / стоп</translation>
+    </message>
+    <message>
+        <source>&lt;picture&gt; [screen | input]</source>
+        <translation>&lt;картинка&gt; [экран | вход]</translation>
+    </message>
+    <message>
+        <source>Virtual camera: what it shows - program, clean (without overlays), preview, multiview, screen N, input N</source>
+        <translation>Виртуальная камера: что показывает — program, clean (программа без оверлеев), preview, multiview, screen N (экран), input N (вход)</translation>
+    </message>
+    <message>
+        <source>Virtual camera: picture</source>
+        <translation>Виртуальная камера: картинка</translation>
+    </message>
+    <message>
+        <source>picture</source>
+        <translation>картинка</translation>
+    </message>
+    <message>
+        <source>screen or input</source>
+        <translation>экран или вход</translation>
+    </message>
+</context>
 </TS>

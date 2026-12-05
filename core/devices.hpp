@@ -30,7 +30,11 @@ public:
 	~DeviceSink() override;
 
 	void Push(const float *l, const float *r, size_t frames) override { buf_.Push(l, r, frames); }
-	void SetDelayMs(double ms) { buf_.SetTargetMs(ms); }
+	void SetDelayMs(double ms, bool jump = false) { buf_.SetTargetMs(ms, jump); }
+	void SetMaxDrift(double ratio) { buf_.SetMaxRatio(ratio); } // resampler's range (default ±0.5 %)
+	double Ratio() const { return buf_.Ratio(); }               // device clock / engine clock, as followed
+	// what is queued before the sound is heard: the drift buffer and, on average, the device's own buffer
+	double LatencyMs() const { return buf_.FillMs() + deviceMs_.load(); }
 
 	bool Running() const { return running_.load(); }
 	std::string Error() const;
@@ -46,6 +50,7 @@ private:
 	std::thread thread_;
 	std::atomic<bool> stop_{false};
 	std::atomic<bool> running_{false};
+	std::atomic<double> deviceMs_{0.0};
 	mutable std::mutex errMutex_;
 	std::string error_;
 };

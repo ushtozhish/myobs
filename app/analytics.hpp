@@ -153,11 +153,18 @@ private:
 
 /* ---- the window ---- */
 
+/* a row of another output (the virtual camera, vcam_ui.hpp) */
+struct ExtraRow {
+	QString name, state, frames, missed, detail;
+	QColor color;
+};
+
 struct Feeds {
 	myobs::Switcher *sw = nullptr;
 	std::function<const myobs::Recorder *()> recorder;
 	std::function<std::vector<myobs::StreamStatus>()> streams;
 	std::function<std::vector<myobs::NdiOutputStatus>()> ndi; // NDI outputs (outputs_ui.hpp)
+	std::function<std::vector<ExtraRow>()> more;              // the virtual camera (vcam_ui.hpp)
 	std::function<const SysLoad *()> sys; // sampled by the main window twice a second
 	std::function<const perfmon::Monitor *()> perf; // warnings and the cost of every input (same rate)
 	std::function<QString(int)> inputType; // «Камера», «Клип», ...
@@ -489,6 +496,9 @@ private:
 			Add(TR("Analytics", "NDI: ") + QString::fromStdString(n.name), n.running ? TR("Analytics", "running") : TR("Analytics", "stopped"),
 			    QString::number(n.fps, 'f', 1) + " fps", "—", state + "; " + detail, color);
 		}
+		if (f_.more)
+			for (const ExtraRow &r : f_.more())
+				Add(r.name, r.state, r.frames, r.missed, r.detail, r.color);
 	}
 
 	void Inputs()

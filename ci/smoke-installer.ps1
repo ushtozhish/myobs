@@ -30,6 +30,17 @@ foreach ($t in 'myobs-tests.exe', 'myobs-drift-test.exe', 'myobs-control-test.ex
     if (Test-Path (Join-Path $dir "bin\64bit\$t")) { throw "test program installed: $t" }
 }
 $ver = (Get-Item $exe).VersionInfo.ProductVersion
+# the virtual camera was registered by the installer (administrator): listed by Windows, its record in HKLM
+$vcamKey = 'HKLM:\SOFTWARE\MyOBS\VirtualCamera'
+foreach ($f in @((Join-Path $dir 'bin\64bit\myobs-vcam64.dll'), (Join-Path $dir 'bin\32bit\myobs-vcam32.dll'), (Join-Path $dir 'bin\64bit\myobs-vcam-setup.exe'))) {
+    if (-not (Test-Path $f)) { throw "not installed: $f" }
+}
+& (Join-Path $dir 'bin\64bit\myobs-vcam-setup.exe') status | ForEach-Object { Write-Host "  $_" }
+$vcamStatus = $LASTEXITCODE
+$kind = (Get-ItemProperty -Path $vcamKey -ErrorAction SilentlyContinue).Kind
+Write-Host "virtual camera: registered as '$kind', status exit code $vcamStatus"
+if (-not $kind) { throw 'the installer did not register the virtual camera' }
+if ($vcamStatus -ne 0) { throw 'Windows does not list «MyOBS Camera» after the install' }
 Write-Host "installed: $exe $ver"
 
 Write-Host '--- start of the installed program'
@@ -67,4 +78,6 @@ if (Test-Path $exe) { throw 'the uninstaller did not remove myobs.exe' }
 $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{6F3C2A51-9B0E-4C1D-8E57-2B7A4D9C1F38}_is1'
 for ($i = 0; $i -lt 20 -and (Test-Path $key); $i++) { Start-Sleep -Seconds 1 }
 if (Test-Path $key) { throw 'the uninstall entry is still there' }
-Write-Host 'installer check passed: install, start, uninstall'
+if (Test-Path $vcamKey) { throw 'the uninstaller did not remove the virtual camera' }
+if (Test-Path 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{3eb7e485-a00c-4660-a4fa-0037039bd8e9}\InprocServer32') { throw 'the camera filter is still registered after the uninstall' }
+Write-Host 'installer check passed: install (virtual camera registered), start, uninstall (camera removed)'

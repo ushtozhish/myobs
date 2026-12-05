@@ -25,6 +25,8 @@ message(STATUS "libsrt: ${MYOBS_SRT_LIBRARY} (${MYOBS_SRT_INCLUDE_DIR})")
 set(MYOBS_BIN_DIR bin/64bit)
 set(MYOBS_PLUGIN_DIR obs-plugins/64bit)
 
+# the virtual camera «MyOBS Camera» (its frame code is used by the core)
+add_subdirectory(plugins/myobs-vcam)
 add_subdirectory(core)
 # Zoom: the bridge program (MIT, bridges/zoom/LICENSE); the Zoom SDK only with MYOBS_ZOOM_SDK_DIR
 add_subdirectory(bridges/zoom)

@@ -338,7 +338,7 @@ public:
 		tabs_->addTab(Page(HotkeysPage(), this), TR("Settings", "Hotkeys"));
 		tabs_->addTab(Page(MidiPage(), this), "MIDI");
 		outputsPage_ = new outputsui::OutputsPage(this);
-		outputsTab_ = tabs_->addTab(Page(outputsPage_, this), TR("Settings", "NDI / SRT outputs"));
+		outputsTab_ = tabs_->addTab(Page(outputsPage_, this), TR("Settings", "Outputs")); /* virtual camera, NDI, SRT */
 		control_ = new control::ControlPage(this);
 		controlTab_ = tabs_->addTab(Page(control_, this), "OSC");
 		interfaceTab_ = tabs_->addTab(Page(InterfacePage(), this), TR("Settings", "Interface"));
@@ -394,7 +394,7 @@ public:
 	hotkeys::HotkeysPage *Hotkeys() const { return hotkeysPage_; }
 	void ShowControl() { tabs_->setCurrentIndex(controlTab_); } /* «OSC»: commands, OSC */
 	void ShowInterface() { tabs_->setCurrentIndex(interfaceTab_); } /* language */
-	void ShowOutputs() { tabs_->setCurrentIndex(outputsTab_); } /* «NDI / SRT выходы» */
+	void ShowOutputs() { tabs_->setCurrentIndex(outputsTab_); } /* «Выходы»: virtual camera, NDI, SRT */
 	outputsui::OutputsPage *Outputs() const { return outputsPage_; }
 	enum Tab { TabVideo = 0, TabRecord = 1, TabStream = 2, TabAudio = 3, TabHotkeys = 4, TabMidi = 5 };
 	midiui::MidiPage *Midi() const { return midiPage_; }
