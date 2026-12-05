@@ -17,8 +17,10 @@
 #include <obs.h>
 
 #include "gradient.hpp"
+#include "titledoc.hpp"
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -105,5 +107,39 @@ struct TitleDragResult {
 // edges, the safe areas 90 % and 80 % and the centre lines (0 = no snapping). lock: Shift - only the
 // axis moved more. The offsets are of a 1080-line picture (as the settings keep them).
 TitleDragResult TitleDragMove(const TitleDragStart &start, float dx, float dy, float snap, bool lock);
+
+// ---- Title Designer (titledoc.hpp, titlerender.hpp) ----
+// A title with a document (setting "doc_json") is drawn from it: layers, key frames, phases In / Hold /
+// Out on the frame clock. A title without one (made before) is drawn as it always was.
+bool TitleIsDoc(obs_source_t *s);
+// the title's document (a title made before: converted, it looks the same); field layers hold the values on air
+title::Doc TitleDocument(obs_source_t *s);
+// the document into settings / the title: "doc_json", "template" and the field values ("fields")
+void TitleWriteDocument(obs_data_t *settings, const title::Doc &d);
+void TitleSetDocument(obs_source_t *s, const title::Doc &d);
+struct TitleFieldValue {
+	std::string name, value;
+};
+std::vector<TitleFieldValue> TitleFields(obs_source_t *s);
+// a field by name (case not minded) or number from 1; false: no such field (or no document)
+bool TitleSetField(obs_source_t *s, const std::string &field, const std::string &text);
+// data rows: "next" / "prev" / "first" / "last" / a number from 1 - all fields take that row's values
+bool TitleSelectRow(obs_source_t *s, const std::string &op);
+int TitleCurrentRow(obs_source_t *s); // from 0; -1 none chosen yet
+// title::Player::Appeared (In finished) / Gone (Out finished, or taken off air) since the last call
+int TitleTakeEvents(obs_source_t *s);
+// a CUT / FADE of the program away from this title waits until its Out has played
+bool TitleWaitsOut(obs_source_t *s);
+// the designer's preview: show time t of the time line (< 0: play), play as if on air
+void TitleScrub(obs_source_t *s, double t);
+void TitlePreviewPlay(obs_source_t *s, bool on);
+struct TitlePlayState {
+	double t = 0.0;
+	int phase = 0;       // title::Player::Phase
+	uint64_t frames = 0; // engine frames since it appeared
+	bool visible = false;
+};
+bool TitlePlayStateGet(obs_source_t *s, TitlePlayState &out);
+std::map<std::string, std::pair<double, double>> TitleLayerSizes(obs_source_t *s); // id -> W, H as drawn
 
 } // namespace myobs

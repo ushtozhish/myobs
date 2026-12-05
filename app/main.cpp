@@ -167,7 +167,7 @@ public:
 	{
 		setObjectName("MyOBS");
 		setAttribute(Qt::WA_StyledBackground);
-		setStyleSheet(QString(kStyle) + overlaysui::kStyle + overlaysui::ChannelStyle() + transui::kStyle + screensui::kStyle);
+		setStyleSheet(QString(kStyle) + overlaysui::kStyle + transui::kStyle + screensui::kStyle);
 		setWindowTitle("MyOBS");
 		resize(1440, 900);
 
@@ -2313,13 +2313,8 @@ public:
 		/* the live state as the window draws it while every platform is live (no platform on CI) */
 		inputs_->Streams()->LiveButton()->SetState("on", appstreams::Hms(5));
 		inputs_->Streams()->PanelButton()->setStyleSheet("QPushButton#liveArrow { padding: 5px 6px; border-left: none; background: #5a1714; border-color: #e0312b; color: #d8dade; }");
-		if (QLayout *l = inputs_->Streams()->LiveGroup()->layout())
-			l->activate();
-		if (QLayout *l = programCorner_->layout())
-			l->activate();
 		programCorner_->adjustSize();
 		holders_[1]->Relayout();
-		QApplication::processEvents();
 		QApplication::processEvents();
 		check(rec->State() == "on" && !rec->Small().isEmpty(), QString("«● Record»: recording - red and its time «%1»").arg(rec->Small()));
 		check(rec->text() == TR("Inputs", "● Record"), "«● Record»: one word while recording");

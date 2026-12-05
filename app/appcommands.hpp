@@ -914,6 +914,10 @@ inline void RegisterCommands(const Context &c)
 	/* titles and timers (titles_ui.hpp) */
 	bus.Register("timer", [sw](const CommandArgs &a) { return titlesui::TimerCommand(sw, FindInput(sw, a, 0), a); });
 	bus.Register("title", [sw](const CommandArgs &a) { return titlesui::TitleCommand(sw, FindInput(sw, a, 0), a); });
+	bus.Register("title/set", [sw](const CommandArgs &a) { return titlesui::FieldCommand(sw, FindInput(sw, a, 0), a); });
+	bus.Register("title/next", [sw](const CommandArgs &a) { return titlesui::RowCommand(sw, FindInput(sw, a, 0), "next"); });
+	bus.Register("title/prev", [sw](const CommandArgs &a) { return titlesui::RowCommand(sw, FindInput(sw, a, 0), "prev"); });
+	bus.Register("title/row", [sw](const CommandArgs &a) { return titlesui::RowCommand(sw, FindInput(sw, a, 0), myobs::ArgText(a, 1, "next")); });
 	bus.Register("tab", [inputs](const CommandArgs &a) {
 		const QString name = QString::fromStdString(myobs::ArgText(a, 0, "0"));
 		return inputs->SelectTab(name == "Все" || name.compare("all", Qt::CaseInsensitive) == 0 || name == TR("Inputs", "All") ? QString("0")

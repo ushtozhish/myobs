@@ -1178,25 +1178,21 @@ void Render(void *data, gs_effect_t *)
 			gs_effect_set_vec2(P(e, "texel"), &t);
 			MattePass(e, "Blur", gs_texrender_get_texture(f->tb), f->ta, cx, cy);
 		}
-		/* the input as it came in (also what the «Кей» window shows) */
-		if (!f->cap)
-			f->cap = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
-		InputPass(f, "Copy", f->cap, cx, cy);
-		f->capValid = capture;
-		/* 4. the picture: masks, screen subtraction, spill - drawn from our own copy of the input, every
-		 * texture bound by us (the same path as the window's views) */
-		gs_texture_t *in = gs_texrender_get_texture(f->cap);
-		gs_effect_set_texture(P(e, "image"), in);
+		/* the «Кей» window: the input as it came in */
+		if (capture) {
+			if (!f->cap)
+				f->cap = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
+			InputPass(f, "Copy", f->cap, cx, cy);
+			f->capValid = true;
+		} else {
+			f->capValid = false;
+		}
+		/* 4. the picture: masks, screen subtraction, spill */
 		gs_effect_set_texture(P(e, "mtex"), gs_texrender_get_texture(f->ta));
-		const bool srgb = gs_framebuffer_srgb_enabled();
-		gs_enable_framebuffer_srgb(true); /* linear out, the target encodes (an SRGB source) */
 		gs_blend_state_push();
 		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
-		if (in)
-			while (gs_effect_loop(e, bypass ? "Copy" : "Final"))
-				gs_draw_sprite(in, 0, cx, cy);
+		obs_source_process_filter_tech_end(f->self, e, cx, cy, bypass ? "Copy" : "Final");
 		gs_blend_state_pop();
-		gs_enable_framebuffer_srgb(srgb);
 		drawn = true;
 	}
 	if (slot) {

@@ -371,9 +371,10 @@ private:
 
 /* ---- the editor ---- */
 
-class TitleEditor : public QDialog {
+/* the editor of a title made before the Title Designer (kept: the designer converts such titles) */
+class LegacyTitleEditor : public QDialog {
 public:
-	TitleEditor(obs_source_t *source, const QString &title, QWidget *parent) : QDialog(parent), source_(source)
+	LegacyTitleEditor(obs_source_t *source, const QString &title, QWidget *parent) : QDialog(parent), source_(source)
 	{
 		setWindowTitle(title);
 		settings_ = obs_source_get_settings(source_);
@@ -801,8 +802,97 @@ private:
 };
 
 /* «Изменить текст»: title and subtitle only; «Применить» puts it on air (smoothly) and keeps the window */
+/* «Текст» of a designer title: every data field, and the rows (previous / next / the list) */
+inline bool FieldsEdit(QWidget *parent, obs_source_t *source, const QString &name)
+{
+	const std::vector<myobs::TitleFieldValue> fields = myobs::TitleFields(source);
+	QDialog d(parent);
+	d.setWindowTitle(TR("Titles", "Text — %1").arg(name));
+	d.setMinimumWidth(520);
+	auto *f = new QFormLayout(&d);
+	f->setRowWrapPolicy(QFormLayout::WrapLongRows);
+	std::vector<QPlainTextEdit *> edits;
+	for (const myobs::TitleFieldValue &fv : fields) {
+		auto *e = new QPlainTextEdit(QString::fromStdString(fv.value), &d);
+		e->setFixedHeight(e->fontMetrics().lineSpacing() * 2 + 14);
+		f->addRow(QString::fromStdString(fv.name), e);
+		edits.push_back(e);
+	}
+	if (fields.empty()) {
+		auto *none = new QLabel(TR("Titles", "This title has no data fields: give a text layer a field name in the designer («Properties»)."), &d);
+		none->setWordWrap(true);
+		f->addRow(none);
+	}
+	const myobs::title::Doc doc = myobs::TitleDocument(source);
+	QComboBox *rows = nullptr;
+	if (!doc.data.rows.empty()) {
+		auto *rowLine = new QHBoxLayout();
+		auto *prev = new QPushButton(TR("Titles", "◀ Previous"), &d);
+		rows = new QComboBox(&d);
+		for (size_t r = 0; r < doc.data.rows.size(); r++) {
+			QStringList cells;
+			for (const std::string &c : doc.data.rows[r])
+				if (!c.empty())
+					cells << QString::fromStdString(c);
+			rows->addItem(QString("%1. %2").arg(r + 1).arg(cells.join(" · ")));
+		}
+		rows->setCurrentIndex(std::max(0, myobs::TitleCurrentRow(source)));
+		auto *next = new QPushButton(TR("Titles", "Next ▶"), &d);
+		rowLine->addWidget(prev);
+		rowLine->addWidget(rows, 1);
+		rowLine->addWidget(next);
+		f->addRow(TR("Titles", "Row"), rowLine);
+		auto reload = [&d, source, &edits]() {
+			const std::vector<myobs::TitleFieldValue> now = myobs::TitleFields(source);
+			for (size_t i = 0; i < now.size() && i < edits.size(); i++) {
+				QSignalBlocker b(edits[i]);
+				edits[i]->setPlainText(QString::fromStdString(now[i].value));
+			}
+			(void)d;
+		};
+		/* the row goes on air at once (as the commands title/next, title/prev) */
+		QObject::connect(prev, &QPushButton::clicked, &d, [source, rows, reload]() {
+			myobs::TitleSelectRow(source, "prev");
+			QSignalBlocker b(rows);
+			rows->setCurrentIndex(std::max(0, myobs::TitleCurrentRow(source)));
+			reload();
+		});
+		QObject::connect(next, &QPushButton::clicked, &d, [source, rows, reload]() {
+			myobs::TitleSelectRow(source, "next");
+			QSignalBlocker b(rows);
+			rows->setCurrentIndex(std::max(0, myobs::TitleCurrentRow(source)));
+			reload();
+		});
+		QObject::connect(rows, &QComboBox::currentIndexChanged, &d, [source, reload](int i) {
+			myobs::TitleSelectRow(source, std::to_string(i + 1));
+			reload();
+		});
+	}
+	auto *hint = new QLabel(TR("Titles", "The new text replaces the old one smoothly, also on air. Ctrl+Enter — apply."), &d);
+	hint->setWordWrap(true);
+	f->addRow(hint);
+	auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Apply | QDialogButtonBox::Cancel, &d);
+	bb->button(QDialogButtonBox::Apply)->setText(TR("Titles", "Apply"));
+	f->addRow(bb);
+	auto apply = [&]() {
+		for (size_t i = 0; i < fields.size() && i < edits.size(); i++)
+			myobs::TitleSetField(source, fields[i].name, edits[i]->toPlainText().toStdString());
+	};
+	QObject::connect(bb, &QDialogButtonBox::accepted, &d, [&]() {
+		apply();
+		d.accept();
+	});
+	QObject::connect(bb, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+	QObject::connect(bb->button(QDialogButtonBox::Apply), &QPushButton::clicked, &d, apply);
+	auto *sc = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return), &d);
+	QObject::connect(sc, &QShortcut::activated, &d, apply);
+	return d.exec() == QDialog::Accepted;
+}
+
 inline bool QuickEdit(QWidget *parent, obs_source_t *source, const QString &name)
 {
+	if (myobs::TitleIsDoc(source))
+		return FieldsEdit(parent, source, name);
 	OBSDataAutoRelease s = obs_source_get_settings(source);
 	QDialog d(parent);
 	d.setWindowTitle(TR("Titles", "Text — %1").arg(name));
@@ -967,4 +1057,25 @@ inline bool TitleCommand(myobs::Switcher *sw, int index, const myobs::CommandArg
 	return true;
 }
 
+/* title/set <input> <field> <text> - a data field of a designer title */
+inline bool FieldCommand(myobs::Switcher *sw, int index, const myobs::CommandArgs &a)
+{
+	obs_source_t *s = sw->InputSource(index);
+	if (index < 0 || !myobs::IsTitle(s) || a.size() < 2)
+		return false;
+	return myobs::TitleSetField(s, myobs::ArgText(a, 1), myobs::ArgText(a, 2));
+}
+
+/* title/next|prev <input>, title/row <input> <n|first|last> - the data rows of a designer title */
+inline bool RowCommand(myobs::Switcher *sw, int index, const std::string &op)
+{
+	obs_source_t *s = sw->InputSource(index);
+	if (index < 0 || !myobs::IsTitle(s))
+		return false;
+	return myobs::TitleSelectRow(s, op);
+}
+
 } // namespace titlesui
+
+/* the Title Designer: titlesui::TitleEditor, the window of every «Титр» / «Таймер» input */
+#include "titledesigner.hpp"

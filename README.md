@@ -12,6 +12,15 @@
 
 ### What's new in 0.11.2
 
+- **Title Designer** (the window of every «Title» / «Timer» input): layers — text, rectangle, ellipse, line,
+  picture, logo, timer / clock, group; each with position, size, rotation, anchor, opacity, crop, shadow,
+  outline, blur; DirectWrite text (smooth, kerning, Kazakh ә ғ қ ң ө ұ ү һ і), spacing, shrink to the box.
+  Animation on two levels: ready In / Out / Loop motions (fade, slides, wipes, scale, rotate, typewriter,
+  blur; duration, delay, curve) and a key frame time line for any property with the phases In / Hold / Out.
+  On air a title plays its In, holds (or loops) and plays its Out before it goes; CUT / FADE wait for the Out
+  or cut it off. Data fields (`title/set <input> <field> <text>`), rows from a list or a CSV file
+  (`title/next`, `title/prev`), triggers «title appeared / gone», «.myobstitle» templates. Older titles
+  open as before.
 - **Input «Colour»: solid or gradient.** Its window opens right after adding: a colour with opacity, an eyedropper
   (any pixel of the screen) and the last colours used — or a gradient with the titles' editor (linear, radial,
   diamond, conic, 2–8 stops with opacity) and the presets «Top to bottom», «Vignette», «Diagonal». Colour inputs of
@@ -364,6 +373,39 @@ too (as vMix: «an overlay that is being previewed will be sent to the output au
 or cut occurs»). Channel settings (input, transition, duration): Shift + right click or Ctrl + click on the cube.
 
 ## Titles and timers
+
+### Title Designer
+
+The window of a «Title» / «Timer» input (double click on the tile or «Properties») is a title editor with
+animation, like vMix GT Title Designer:
+
+- **Left — layers** (top = in front): shown, lock, up / down, duplicate, delete, group / ungroup;
+  **+ Layer ▾**: text, rectangle (fill, gradient, stroke, rounding), ellipse, line, picture, logo (kept
+  inside the title), timer / clock (`{timer}`, `{clock}`), group.
+- **Middle — the picture** in the project's format (or its own size) with the 90 / 80 % safe areas: drag a
+  layer (snaps to edges, centre, safe areas and other layers; Shift — one axis), size handles (Shift — keep
+  the proportions), rotation handle (Shift — 15° steps), arrows move 1 / 10 px, band select, align and
+  distribute, zoom (Ctrl + wheel), background checkerboard or the program.
+- **Right — properties** (sliders and knobs, numbers can be typed): position, size, rotation, anchor, scale,
+  opacity, crop, blur, «letters shown»; text: font, size, bold / italic / CAPITALS, colour, letter and line
+  spacing, alignment, shrink to fit, word wrap; shadow (colour, distance, direction, softness) and outline on
+  any layer; «width follows the text» — a plate grows with the name. ◆ next to a property sets a key frame at
+  the play head.
+- **Animation** of a layer: In, Out, Loop — fade, slides from 4 sides, wipes, scale, rotate, typewriter by
+  letters / words, blur; pulse, blink, float, spin, sway; duration, delay, curve (linear, ease, back,
+  elastic). They are ready key frames on the time line: move a diamond and it becomes your own.
+- **Time line** below: phases In / Hold / Out (drag the green and red lines), property tracks, key diamonds
+  (drag, Ctrl+C / Ctrl+V, Del, curve on right click, double click — a new key), ▶ In / Out ▶ / stop, frame by
+  frame with the arrows. Undo / redo — Ctrl+Z / Ctrl+Y.
+- **On air** a title plays its In, holds (or loops), and plays its Out before an overlay channel goes or the
+  program switches away. CUT / FADE from the title wait for the Out or cut it off («Title and timer» tab).
+  All on the engine's frames. Triggers «When the title has appeared» / «When the title has gone».
+- **Data**: a text layer can be a field («Name», «Position»). Fields change without the designer: the tile's
+  «Text», hot keys, OSC and commands `title/set <input> <field> <text>`, triggers. A list of rows (typed or a
+  CSV file) like vMix Data Source: `title/next`, `title/prev`, `title/row <n>`, «◀ / ▶» in the «Text» window.
+- **Templates ▾**: the 8 ready ones (in the new format), your own «Save as a template…» and «.myobstitle»
+  files (JSON with the pictures inside). Titles of older projects open and look as before; the designer turns
+  them into layers and «OK» saves them in the new format.
 
 **+ Title** — a title with transparency, drawn on the video card: lower third, name plate, full-screen
 caption, «LIVE» bug, clock. **+ Timer** — the same title showing a timer.

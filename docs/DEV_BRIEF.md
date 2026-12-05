@@ -205,6 +205,28 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
   Gradients: ONE engine core/gradient.* (CPU maths, settings, GPU ramp + `kGradientShader`) for titles and «Цвет»;
   one editor app/gradient_ui.hpp (ColorField, GradientEditor with knob.hpp knobs). Tests: tests/colorinput-tests.hpp.
 
+## Title Designer (core/titledoc.*, core/titlerender.*, core/textraster.*, app/titledesigner.hpp)
+- A title with setting `doc_json` (a `title::Doc`, the «.myobstitle» JSON, pictures base64 inside) is drawn by
+  `title::Engine`; a title without it (older projects) by the legacy code of titles.cpp, unchanged. The designer
+  (titlesui::TitleEditor) converts an old title on opening (`title::FromLegacy`, the 8 templates =
+  `BuiltinTemplate`) and writes `doc_json` + `fields` on Apply / OK; Cancel = `obs_source_reset_settings(backup)`.
+- Layers: text, rect, ellipse, line, image, logo, timer, group (`parent` = group id; a group draws into a canvas
+  texture, then crop / opacity / effects). Box -> parent: T(X,Y) R S T(-anchor*size) (`LocalMatrix`). Every layer
+  is drawn once into its texture (`Build`, again only when its look signature changes), effects outline -> shadow
+  -> blur there, then placed with `Comp` (crop and typewriter = a clip rect in layer units).
+- Animation: tracks of `Keyframe {t, v, ease, gen}`; the simple In / Out / Loop presets make `gen` keys
+  (`Regenerate`, again on every change of the layer); a property with own keys is left to them. Phases: In
+  0..inEnd, Hold inEnd..outStart (loops when `loopHold`), Out outStart..end. `title::Player` advances by whole
+  frame intervals (engine tick: n = round(seconds / interval)), events Appeared / Gone -> TriggerEvent TitleIn /
+  TitleOut (Switcher::CheckTimers). Out before going: overlays (titleOut_, as before) and the program
+  (`titleWait_`: a CUT / FADE away from a title with `waitOut` waits for TitleOutMs).
+- Text: DirectWrite + Direct2D on a DIB (textraster.cpp; kerning, fallback, letter / line spacing, shrink,
+  caps, per-character boxes for the typewriter). Fields: settings object `fields` {name: text}, rows in
+  `doc.data`, current row `data_row`; `TitleSetField`, `TitleSelectRow`, commands title/set|next|prev|row.
+- Designer preview: a private title (TitleScrub / TitlePreviewPlay); undo = JSON snapshots. Demo:
+  `DesignerDemoDialogs` (dlg_titledesigner*.png). Tests: tests/titledoc-unit.hpp (control-test),
+  tests/titledesigner-tests.hpp (myobs-tests «TitleDesigner»).
+
 ## MIDI control (core/midi.hpp, app/midi_app.hpp, app/midi_ui.hpp, app/midi_win.hpp)
 - A MIDI binding = a control (device, CC / Note / Pitch bend / Program change, channel, number) -> a command line of
   the catalogue; a fader puts its value into parameter `valueParam` of it. New commands with a numeric parameter can

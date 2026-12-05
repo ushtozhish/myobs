@@ -62,9 +62,11 @@ namespace myobs {
 enum class TriggerEvent {
 	OnAir, OffAir, VideoEnded, TimerZero, TimerLeft, ZoomSpeaker, ZoomHand, ZoomJoined, ZoomLeft,
 	OnAirEnd, OffAirEnd, PreviewIn, PreviewOut, GuestJoined, GuestLeft, OverlayIn, OverlayOut,
-	RecordStarted, RecordStopped, StreamStarted, StreamStopped
+	RecordStarted, RecordStopped, StreamStarted, StreamStopped,
+	TitleIn,  // a title's In has played (it stands on air)
+	TitleOut  // a title's Out has played (it is gone), or it was taken off air
 };
-constexpr int kTriggerEvents = 21;
+constexpr int kTriggerEvents = 23;
 // recording / stream: events of the program, not of an input («Глобальные триггеры»)
 inline bool IsGlobalEvent(TriggerEvent e)
 {

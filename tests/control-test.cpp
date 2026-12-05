@@ -10,6 +10,8 @@
 #include "projectdata.hpp"
 #include "screenmap.hpp"
 #include "switcher.hpp"
+#include "titledoc.hpp"
+#include "titles.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -446,6 +448,7 @@ void TestOscServer()
 
 #include "midi-unit.hpp" /* MIDI control: parser, mapping, soft takeover, feedback, hot plug */
 #include "screenmap-unit.hpp" /* which monitor shows which screen bus (numbers as in Windows) */
+#include "titledoc-unit.hpp" /* Title Designer: document, curves, presets, player frames, data rows, templates */
 
 } // namespace
 
@@ -459,6 +462,7 @@ int main()
 	TestOscForm();
 	midit::Run();
 	TestScreenMap();
+	tdunit::Run();
 	std::printf(g_failed ? "control tests: %d FAILED\n" : "control tests: all passed\n", g_failed);
 	return g_failed ? 1 : 0;
 }

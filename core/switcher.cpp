@@ -621,6 +621,13 @@ void Switcher::CheckTimers()
 	const uint64_t frameNs = obs_get_video_frame_time();
 	const uint64_t now = tickNs_;
 	for (size_t i = 0; i < sources_.size(); i++) {
+		/* titles: «title appeared» (its In played) / «title gone» (its Out played) */
+		if (const int ev = TitleTakeEvents(sources_[i])) {
+			if (ev & title::Player::Appeared)
+				FireLocked((int)i, TriggerEvent::TitleIn);
+			if (ev & title::Player::Gone)
+				FireLocked((int)i, TriggerEvent::TitleOut);
+		}
 		double before = 0.0, after = 0.0;
 		if (!TitleTimerAdvance(sources_[i], frameNs, before, after) || before == after)
 			continue;
@@ -1131,7 +1138,7 @@ void Switcher::RunOverlay(const OverlayRequest &r)
 
 void Switcher::PushOnAirLocked(Request r)
 {
-	if (transitioning_ || stActive_ || manual_)
+	if (transitioning_ || stActive_ || manual_ || titleWait_)
 		queue_.erase(std::remove_if(queue_.begin(), queue_.end(),
 					    [](const Request &q) { return q.kind != Request::Kind::Preview; }),
 			     queue_.end());
@@ -1763,6 +1770,12 @@ void Switcher::TickLocked()
 		return; /* the fade end takes this frame; the next request runs on the next one */
 	}
 
+	/* the program is a title playing its Out before the CUT / FADE that waits (Title Designer «wait for Out») */
+	if (titleWait_) {
+		if (--titleWait_ > 0)
+			return;
+		titleWaitDone_ = true;
+	}
 	while (!queue_.empty()) {
 		Request r = queue_.front();
 		queue_.pop_front();
@@ -1776,6 +1789,17 @@ void Switcher::TickLocked()
 		const int target = preview_;
 		if (target < 0 || target >= (int)scenes_.size())
 			continue;
+		if (titleWaitDone_) {
+			titleWaitDone_ = false;
+		} else if (program_ >= 0 && program_ < (int)sources_.size() && target != program_ && r.kind != Request::Kind::Stinger &&
+			   TitleWaitsOut(sources_[program_])) {
+			if (const uint32_t outMs = TitleOutMs(sources_[program_])) {
+				TitleShow(sources_[program_], false);
+				titleWait_ = Frames(outMs) + 1;
+				queue_.push_front(r);
+				return;
+			}
+		}
 		obs_source_t *scene = obs_scene_get_source(scenes_[target]);
 		if (r.kind == Request::Kind::Stinger && r.index >= 0 && r.index < kStingerSlots && stingers_[r.index].clip) {
 			const StingerSlot &sl = stingers_[r.index];
