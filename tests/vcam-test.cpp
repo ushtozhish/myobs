@@ -84,12 +84,12 @@ static void Frames()
 	for (uint32_t r = 0; r < 360; r++)
 		for (uint32_t c = 0; c < 640; c++)
 			src[(size_t)r * 640 + c] = (uint8_t)(16 + c * 219 / 639);
-	std::vector<uint8_t> small(Nv12Bytes(320, 180));
-	ScaleNv12(Nv12In(src.data(), 640, 360), Nv12Out(small.data(), 320, 180));
+	std::vector<uint8_t> half(Nv12Bytes(320, 180));
+	ScaleNv12(Nv12In(src.data(), 640, 360), Nv12Out(half.data(), 320, 180));
 	bool mono = true;
 	for (uint32_t c = 1; c < 320; c++)
-		mono = mono && small[(size_t)90 * 320 + c] >= small[(size_t)90 * 320 + c - 1];
-	Check(mono && small[(size_t)90 * 320] < 20 && small[(size_t)90 * 320 + 319] > 230, "scaling: a gradient stays smooth (bilinear)");
+		mono = mono && half[(size_t)90 * 320 + c] >= half[(size_t)90 * 320 + c - 1];
+	Check(mono && half[(size_t)90 * 320] < 20 && half[(size_t)90 * 320 + 319] > 230, "scaling: a gradient stays smooth (bilinear)");
 
 	/* the placeholder: dark like the program, the logo's red, bright text */
 	const std::vector<uint8_t> ph = Placeholder(1280, 720);
@@ -108,7 +108,7 @@ static void Frames()
 	Check(std::abs(ph[(size_t)360 * 1280 + 5] - by) <= 2, "placeholder: the program's dark background");
 	Check(bright > 2000, "placeholder: the text «MyOBS — камера остановлена» is drawn");
 	Check(red > 1000, "placeholder: the logo (Program's red screen)");
-	/* every size is drawn for itself (no scaled blur): a small one too */
+	/* every size is drawn for itself (no scaled blur): a half one too */
 	const std::vector<uint8_t> ph2 = Placeholder(640, 360);
 	Check(ph2.size() == Nv12Bytes(640, 360), "placeholder: drawn at the size asked");
 }
