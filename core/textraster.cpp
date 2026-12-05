@@ -153,6 +153,19 @@ bool Available()
 	return Factories();
 }
 
+double EmPerCell(const std::string &fontName, bool bold)
+{
+	if (!Factories())
+		return 1.0;
+	Com<IDWriteFont> font;
+	if (!FindFont(Wide(fontName.empty() ? std::string("Segoe UI") : fontName), bold, false, font))
+		return 1.0;
+	DWRITE_FONT_METRICS m = {};
+	font->GetMetrics(&m);
+	const double cell = (double)m.ascent + m.descent;
+	return cell > 0 && m.designUnitsPerEm ? std::clamp((double)m.designUnitsPerEm / cell, 0.4, 1.0) : 1.0;
+}
+
 int MissingGlyphs(const std::string &fontName, const std::string &utf8, bool bold)
 {
 	if (!Factories())
@@ -326,6 +339,10 @@ bool Rasterize(const std::string &utf8, const Style &st, double boxWIn, double b
 bool Available()
 {
 	return false;
+}
+double EmPerCell(const std::string &, bool)
+{
+	return 1.0;
 }
 int MissingGlyphs(const std::string &, const std::string &, bool)
 {

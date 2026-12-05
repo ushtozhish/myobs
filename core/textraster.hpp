@@ -41,6 +41,9 @@ struct Result {
 };
 
 bool Available();
+// the font's em / (ascent + descent): a GDI size given as the cell height (obs-text, titles made before)
+// is this times the em size DirectWrite draws; 1 when unknown
+double EmPerCell(const std::string &font, bool bold);
 // text (UTF-8) in a box boxW x boxH px
 bool Rasterize(const std::string &utf8, const Style &style, double boxW, double boxH, Result &out);
 // characters of the text the font has no glyph for (-1: the font is not installed or no DirectWrite)

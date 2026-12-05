@@ -1450,7 +1450,11 @@ Doc FromLegacy(obs_data_t *s, uint32_t cwIn, uint32_t chIn)
 	const std::string tpl = obs_data_get_string(s, "template");
 	d.tpl = tpl;
 	const std::string font = obs_data_has_user_value(s, "font_face") || obs_data_has_default_value(s, "font_face") ? obs_data_get_string(s, "font_face") : "Segoe UI";
-	const double titleSize = (double)getI("title_size", 54) * scale, subSize = (double)getI("sub_size", 34) * scale;
+	/* obs-text (GDI+) took the size as the cell height: the same letters in DirectWrite are this much smaller */
+	const bool gdi = obs_initialized() && std::string(TitleTextModule()) == "text_gdiplus_v3";
+	const double emT = gdi ? textraster::EmPerCell(font, getB("title_bold", true)) : 1.0;
+	const double emS = gdi ? textraster::EmPerCell(font, getB("sub_bold", false)) : 1.0;
+	const double titleSize = (double)getI("title_size", 54) * scale * emT, subSize = (double)getI("sub_size", 34) * scale * emS;
 	const int align = std::clamp((int)getI("align", 0), 0, 2);
 	const int position = std::clamp((int)getI("position", 0), 0, 6);
 	const bool box = getB("box", true), fullWidth = getB("full_width", false), accent = box && getB("accent", true);
