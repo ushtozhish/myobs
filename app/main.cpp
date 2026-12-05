@@ -1748,6 +1748,20 @@ public:
 					check(myobs::Commands().Run("input/reconnect", {index + 1}), "command «input/reconnect» reaches the SRT input");
 					myobs::Commands().Run("srt/stop", {"demo-srt"});
 					myobs::Commands().Run("ndi/stop");
+					/* «Запуск: вместе с «● Запись»»: the Preview SRT output starts and stops with the recording */
+					if (srt_) {
+						const bool before = srt_->IsOn("demo-srt-pvw");
+						myobs::Commands().Run("record/start");
+						for (int i = 0; i < 40 && !srt_->IsOn("demo-srt-pvw"); i++)
+							demoui::Wait(100);
+						const bool on = srt_->IsOn("demo-srt-pvw");
+						check(!before && on, "SRT output «with «● Record»» started with the recording" +
+									     (on ? QString() : ": " + srt_->LastError("demo-srt-pvw")));
+						myobs::Commands().Run("record/stop");
+						for (int i = 0; i < 40 && srt_->IsOn("demo-srt-pvw"); i++)
+							demoui::Wait(100);
+						check(!srt_->IsOn("demo-srt-pvw"), "SRT output «with «● Record»» stopped with the recording");
+					}
 					done();
 				});
 			});
@@ -2303,10 +2317,6 @@ public:
 		holders_[1]->Relayout();
 		QApplication::processEvents();
 		check(rec->State() == "on" && !rec->Small().isEmpty(), QString("«● Record»: recording - red and its time «%1»").arg(rec->Small()));
-		if (srt_) {
-			const bool on = srt_->IsOn("demo-srt-pvw");
-			check(on, "SRT output «with «● Record»» started with the recording" + (on ? QString() : ": " + srt_->LastError("demo-srt-pvw")));
-		}
 		check(rec->text() == TR("Inputs", "● Record"), "«● Record»: one word while recording");
 		programCorner_->grab().save(dir + "/main_" + name + "_rec_live_on.png");
 		blog(LOG_INFO, "demo screenshot main_%s_rec_live_off.png, main_%s_rec_live_on.png", name.toUtf8().constData(), name.toUtf8().constData());
@@ -2314,11 +2324,6 @@ public:
 		inputs_->Streams()->LiveButton()->SetState("", QString());
 		inputs_->Streams()->PanelButton()->setStyleSheet("QPushButton#liveArrow { padding: 5px 6px; border-left: none; }");
 		demoui::Wait(300);
-		if (srt_) {
-			for (int i = 0; i < 30 && srt_->IsOn("demo-srt-pvw"); i++)
-				demoui::Wait(100);
-			check(!srt_->IsOn("demo-srt-pvw"), "SRT output «with «● Record»» stopped with the recording");
-		}
 	}
 
 	/* «+ Источники ▴»: one compact column upwards; every item adds an input of its own type (dialogs accepted,
