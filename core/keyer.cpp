@@ -641,25 +641,45 @@ float4 PSBlur(VertData v_in) : TARGET
 	return float4(m, m, m, 1.0);
 }
 
+float3 key_colour(float3 g, float a)
+{
+	if (mode > 0.5)
+		return g;
+	/* screen subtraction: the pixel is a * foreground + (1 - a) * screen */
+	float3 cc = max(g - (1.0 - a) * scr, float3(0.0, 0.0, 0.0));
+	float3 v = ycc(cc);
+	float along = dot(v.yz, dir_u);
+	float2 pv = v.yz - along * dir_u;
+	float s = spill * max(0.0, along - 0.5 * bal * length(pv));
+	v.yz = v.yz + s * (tone - dir_u);
+	cc = max(rgb_of(v), float3(0.0, 0.0, 0.0));
+	float top = max(1.0, max(g.r, max(g.g, g.b)));
+	/* un-premultiplied, so never beyond the brightest channel of the pixel: 1 / a of a nearly
+	 * transparent pixel would otherwise overflow the 16-bit float picture (infinity, then NaN) */
+	return clamp(cc / max(a, 0.001), float3(0.0, 0.0, 0.0), float3(top, top, top));
+}
+
 float4 PSFinal(VertData v_in) : TARGET
 {
 	float4 c = image.Sample(linSampler, v_in.uv);
 	float a = key_alpha(v_in.uv);
-	float3 g = enc3(unpremul(c));
-	float3 f = g;
-	if (mode < 0.5) {
-		float3 cc = max(g - (1.0 - a) * scr, float3(0.0, 0.0, 0.0));
-		float3 v = ycc(cc);
-		float along = dot(v.yz, dir_u);
-		float2 pv = v.yz - along * dir_u;
-		float s = spill * max(0.0, along - 0.5 * bal * length(pv));
-		v.yz = v.yz + s * (tone - dir_u);
-		cc = max(rgb_of(v), float3(0.0, 0.0, 0.0));
-		float top = max(1.0, max(g.r, max(g.g, g.b)));
-		f = min(cc / max(a, 0.001), float3(top, top, top));
-	}
-	float oa = a * c.a;
-	return float4(dec3(f) * oa, oa);
+	float oa = saturate(a) * c.a;
+	float3 outc = dec3(key_colour(enc3(unpremul(c)), a)) * oa;
+	return float4(clamp(outc, float3(0.0, 0.0, 0.0), float3(64.0, 64.0, 64.0)), oa);
+}
+
+float4 PSDbgF1(VertData v_in) : TARGET
+{
+	float4 c = image.Sample(linSampler, v_in.uv);
+	return float4(1.0, 0.0, 0.0, key_alpha(v_in.uv) * c.a);
+}
+
+float4 PSDbgF2(VertData v_in) : TARGET
+{
+	float4 c = image.Sample(linSampler, v_in.uv);
+	float a = key_alpha(v_in.uv);
+	float3 f = key_colour(enc3(unpremul(c)), a);
+	return float4(0.0, f.g, 0.0, a * c.a);
 }
 
 float4 PSDbgThree(VertData v_in) : TARGET
@@ -740,6 +760,24 @@ technique Final
 	{
 		vertex_shader = VSDefault(v_in);
 		pixel_shader  = PSFinal(v_in);
+	}
+}
+
+technique DbgF1
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDbgF1(v_in);
+	}
+}
+
+technique DbgF2
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDbgF2(v_in);
 	}
 }
 
@@ -1306,6 +1344,8 @@ void Render(void *data, gs_effect_t *)
 					    : g_debug == 4 ? "DbgTwo"
 					    : g_debug == 5 ? "DbgTwoSwap"
 					    : g_debug == 6 ? "DbgThree"
+					    : g_debug == 7 ? "DbgF1"
+					    : g_debug == 8 ? "DbgF2"
 							   : "Final";
 		DrawTech(e, tech, in, cx, cy);
 		gs_blend_state_pop();
@@ -1586,7 +1626,7 @@ std::string KeyDebugInfo(obs_source_t *input)
 			gs_effect_get_param_info(p, &info);
 			out += std::string(" ") + (info.name ? info.name : "?") + "/" + std::to_string((int)info.type);
 		}
-		for (const char *t : {"Matte", "Morph", "Blur", "Mask", "Final", "Copy", "ShowSource", "ShowMatte", "DbgAlpha", "DbgTwo", "DbgTwoSwap", "DbgThree"})
+		for (const char *t : {"Matte", "Morph", "Blur", "Mask", "Final", "Copy", "ShowSource", "ShowMatte", "DbgAlpha", "DbgTwo", "DbgTwoSwap", "DbgThree", "DbgF1", "DbgF2"})
 			out += std::string(" ") + t + (gs_effect_get_technique(f->effect, t) ? "+" : "-");
 	} else {
 		out = f ? "no effect" : "no key";
