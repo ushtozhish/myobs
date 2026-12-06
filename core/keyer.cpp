@@ -883,10 +883,9 @@ struct KeyFilter {
 	gs_effect_t *effect = nullptr;
 	bool effectFailed = false;
 	gs_texrender_t *ta = nullptr, *tb = nullptr, *cap = nullptr;
-	gs_texture_t *maskTex = nullptr, *maskNone = nullptr; /* 1x1 zeros: «no masks» */
+	gs_texture_t *maskTex = nullptr;
 	uint64_t maskTexSerial = 0;
 	bool capValid = false;
-	bool lastUseMask = false;
 	GpuSlot gpu[kGpuSlots];
 	uint64_t gpuFrame = 0;
 	/* statistics (graphics thread writes, KeyCosts reads under statsM) */
@@ -1042,8 +1041,6 @@ void Destroy(void *data)
 		gs_texrender_destroy(f->cap);
 	if (f->maskTex)
 		gs_texture_destroy(f->maskTex);
-	if (f->maskNone)
-		gs_texture_destroy(f->maskNone);
 	for (GpuSlot &s : f->gpu) {
 		if (s.timer)
 			gs_timer_destroy(s.timer);
@@ -1061,6 +1058,10 @@ gs_eparam_t *P(gs_effect_t *e, const char *name)
 	return gs_effect_get_param_by_name(e, name);
 }
 
+/* The settings a pass needs are set right before ITS draw: gs_technique_end clears every value of
+ * the effect (effect.c: «da_resize(param->cur_val, 0)»), so what was set before an earlier pass is
+ * gone, and a pass whose constants were never set draws nothing at all (Direct3D 11: «Not all
+ * shader parameters were set»). Textures are cleared the same way. */
 void SetParams(gs_effect_t *e, const KeyParams &p)
 {
 	gs_effect_set_float(P(e, "mode"), (float)p.mode);
@@ -1244,11 +1245,6 @@ void Render(void *data, gs_effect_t *)
 			gs_texture_set_image(f->maskTex, mask.data(), (uint32_t)mw * 4, false);
 		f->maskTexSerial = maskSerial;
 	}
-	if (!f->maskNone) {
-		const uint8_t none[4] = {0, 0, 0, 255};
-		const uint8_t *data = none;
-		f->maskNone = gs_texture_create(1, 1, GS_RGBA, 1, &data, 0);
-	}
 	const bool useMask = hasMasks && f->maskTex;
 
 	/* GPU timing on request: the first render of a frame, in a range of its own */
@@ -1287,40 +1283,42 @@ void Render(void *data, gs_effect_t *)
 			f->ta = gs_texrender_create(GS_R16F, GS_ZS_NONE);
 		if (!f->tb)
 			f->tb = gs_texrender_create(GS_R16F, GS_ZS_NONE);
-		SetParams(e, p);
-		gs_effect_set_texture(P(e, "mask_tex"), useMask ? f->maskTex : f->maskNone);
-		f->lastUseMask = useMask;
 		/* 1. the matte */
+		SetParams(e, p);
 		InputPass(f, "Matte", f->ta, cx, cy);
 		/* 2. shrink / grow: min / max, horizontal then vertical */
 		const float scale = cy / 1080.0f;
 		const int r = (int)std::lround(std::fabs(choke) * scale);
 		if (r >= 1) {
-			gs_effect_set_int(P(e, "radius"), std::min(r, 200));
-			gs_effect_set_float(P(e, "grow"), choke > 0.0f ? 1.0f : -1.0f);
-			vec2 t;
-			vec2_set(&t, 1.0f / cx, 0.0f);
-			gs_effect_set_vec2(P(e, "texel"), &t);
-			MattePass(e, "Morph", gs_texrender_get_texture(f->ta), f->tb, cx, cy);
-			vec2_set(&t, 0.0f, 1.0f / cy);
-			gs_effect_set_vec2(P(e, "texel"), &t);
-			MattePass(e, "Morph", gs_texrender_get_texture(f->tb), f->ta, cx, cy);
+			/* every pass gets its own settings: the pass before it cleared them */
+			auto morph = [&](bool horizontal, gs_texture_t *src, gs_texrender_t *dst) {
+				gs_effect_set_int(P(e, "radius"), std::min(r, 200));
+				gs_effect_set_float(P(e, "grow"), choke > 0.0f ? 1.0f : -1.0f);
+				vec2 t;
+				vec2_set(&t, horizontal ? 1.0f / cx : 0.0f, horizontal ? 0.0f : 1.0f / cy);
+				gs_effect_set_vec2(P(e, "texel"), &t);
+				MattePass(e, "Morph", src, dst, cx, cy);
+			};
+			morph(true, gs_texrender_get_texture(f->ta), f->tb);
+			morph(false, gs_texrender_get_texture(f->tb), f->ta);
 		}
 		/* 3. edge blur: Gaussian, sigma = half the asked width */
 		const float sigma = blur * scale * 0.5f;
 		if (sigma >= 0.3f) {
-			gs_effect_set_int(P(e, "radius"), std::min((int)std::ceil(sigma * 3.0f), 150));
-			gs_effect_set_float(P(e, "sigma"), sigma);
-			vec2 t;
-			vec2_set(&t, 1.0f / cx, 0.0f);
-			gs_effect_set_vec2(P(e, "texel"), &t);
-			MattePass(e, "Blur", gs_texrender_get_texture(f->ta), f->tb, cx, cy);
-			vec2_set(&t, 0.0f, 1.0f / cy);
-			gs_effect_set_vec2(P(e, "texel"), &t);
-			MattePass(e, "Blur", gs_texrender_get_texture(f->tb), f->ta, cx, cy);
+			auto gauss = [&](bool horizontal, gs_texture_t *src, gs_texrender_t *dst) {
+				gs_effect_set_int(P(e, "radius"), std::min((int)std::ceil(sigma * 3.0f), 150));
+				gs_effect_set_float(P(e, "sigma"), sigma);
+				vec2 t;
+				vec2_set(&t, horizontal ? 1.0f / cx : 0.0f, horizontal ? 0.0f : 1.0f / cy);
+				gs_effect_set_vec2(P(e, "texel"), &t);
+				MattePass(e, "Blur", src, dst, cx, cy);
+			};
+			gauss(true, gs_texrender_get_texture(f->ta), f->tb);
+			gauss(false, gs_texrender_get_texture(f->tb), f->ta);
 		}
 		/* 4. the masks into the matte (a pass of its own: the picture pass stays at two textures) */
 		if (useMask) {
+			gs_effect_set_texture(P(e, "mask_tex"), f->maskTex);
 			MattePass(e, "Mask", gs_texrender_get_texture(f->ta), f->tb, cx, cy);
 			std::swap(f->ta, f->tb);
 		}
@@ -1331,6 +1329,7 @@ void Render(void *data, gs_effect_t *)
 		f->capValid = capture;
 		/* 5. the picture: screen subtraction and spill, the matte as its alpha */
 		gs_texture_t *in = gs_texrender_get_texture(f->cap);
+		SetParams(e, p);
 		gs_effect_set_texture(P(e, "image"), in);
 		gs_effect_set_texture(P(e, "mtex"), gs_texrender_get_texture(f->ta));
 		const bool srgb = gs_framebuffer_srgb_enabled();
@@ -1528,6 +1527,12 @@ void DrawKeyView(obs_source_t *input, KeyView view, uint32_t w, uint32_t h)
 				gs_effect_set_texture(P(e, "image"), tex);
 				DrawTech(e, "ShowSource", tex, w, h);
 			} else if (view == KeyView::DebugFinal) {
+				KeyParams p;
+				{
+					std::lock_guard<std::mutex> lock(f->m);
+					p = f->params;
+				}
+				SetParams(e, p);
 				gs_effect_set_texture(P(e, "image"), gs_texrender_get_texture(f->cap));
 				gs_effect_set_texture(P(e, "mtex"), gs_texrender_get_texture(f->ta));
 				DrawTech(e, "Final", tex, w, h);
