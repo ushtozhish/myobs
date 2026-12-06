@@ -1565,8 +1565,9 @@ public:
 		activateWindow();
 		setFocus(Qt::OtherFocusReason);
 		QApplication::processEvents();
-		check(hotkeys_->WouldFire("clip/nudge -1") && hotkeys_->WouldFire("clip/goto in") && hotkeys_->WouldFire("cut"),
-		      "hot keys and the focus: with the window focused ←, Home and Space all fire");
+		check(hotkeys_->WouldFire("clip/nudge -1") && hotkeys_->WouldFire("clip/goto in") && hotkeys_->WouldFire("cut") &&
+			      hotkeys_->WouldFire("clip/jog toggle"),
+		      "hot keys and the focus: with the window focused ←, Home, Space (clip) and Ctrl+Space (CUT) all fire");
 		/* a fader or a knob: they are the widgets that marked themselves «myobsNavKeys» (plain QWidget
 		 * subclasses without Q_OBJECT, so not findChildren<T>) */
 		QWidget *fader = nullptr;
@@ -1580,7 +1581,7 @@ public:
 			QApplication::processEvents();
 			check(!hotkeys_->WouldFire("clip/nudge -1") && !hotkeys_->WouldFire("clip/goto in"),
 			      "hot keys and the focus: a fader with the focus keeps ← → and Home / End");
-			check(hotkeys_->WouldFire("cut"), "hot keys and the focus: with a fader focused Space is still CUT");
+			check(hotkeys_->WouldFire("cut"), "hot keys and the focus: with a fader focused Ctrl+Space is still CUT");
 		} else {
 			check(false, "hot keys and the focus: a fader or a knob on the window to give the focus to");
 		}
@@ -2167,6 +2168,8 @@ public:
 								     .arg(bad.isEmpty() ? QString() : ": not " + bad.join(", ")));
 			check(hotkeys::KeyFor("fade") == QKeySequence(Qt::Key_Return) && hotkeys::KeyFor("program 3") == QKeySequence(Qt::CTRL | Qt::Key_3),
 			      "hot keys: the default keys of before (Enter = FADE, Ctrl+3 = input 3 to air)");
+			check(hotkeys::KeyFor("clip/jog toggle") == QKeySequence(Qt::Key_Space) && hotkeys::KeyFor("cut") == QKeySequence(Qt::CTRL | Qt::Key_Space),
+			      "hot keys 0.12: Space = play / pause of the Preview clip, Ctrl+Space = CUT");
 		}
 		{ /* «Переход по умолчанию»: the command sets it, the project keeps it */
 			const myobs::Switcher::TakeSpec before = switcher_->DefaultTake();
@@ -3109,7 +3112,7 @@ protected:
 	{
 		if (obj == left_ && e->type() == QEvent::Resize)
 			FitMonitorRow();
-		/* buttons of the main window never keep the keyboard focus: Space is always CUT, Enter FADE,
+		/* buttons of the main window never keep the keyboard focus: Space is always the clip's play / pause, Enter FADE,
 		 * never «press the button clicked last» (e.g. the recording button) */
 		if (e->type() == QEvent::FocusIn) {
 			auto *w = qobject_cast<QWidget *>(obj);

@@ -1127,6 +1127,7 @@ public:
 
 		/* 640 x 360 of the graded input, every 2nd engine frame, read back a frame later (no stall) */
 		grab_ = new SourceGrab(this, 640, 360, 2);
+		grab_->zonesView = true; /* «Show zones» is seen here only, never on air */
 		grab_->onFrame = [this](const QImage &img) {
 			if (!isVisible())
 				return;
@@ -1467,8 +1468,8 @@ private:
 		showZones_ = new QPushButton(TR("Color", "Show zones"), page);
 		showZones_->setObjectName("colorShowZones");
 		showZones_->setCheckable(true);
-		showZones_->setToolTip(TR("Color", "The picture (on air too) in zone colours: shadows blue, mids grey, highlights yellow — "
-						   "to see what falls where"));
+		showZones_->setToolTip(TR("Color", "The picture in this window in zone colours (never on air): shadows blue, mids grey, "
+						   "highlights yellow — to see what falls where"));
 		connect(showZones_, &QPushButton::toggled, this, [this](bool on) {
 			if (filling_)
 				return;

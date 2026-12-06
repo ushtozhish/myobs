@@ -154,6 +154,7 @@ public:
 		setMinimumSize(480, 270);
 		setMouseTracking(true);
 		setFocusPolicy(Qt::StrongFocus);
+		setProperty("myobsNavKeys", true); /* arrows move the selected layer, not the Preview clip */
 		grab_ = new SourceGrab(this, 960, 540);
 		grab_->onFrame = [this](const QImage &) { update(); };
 		setToolTip(TR("Layers", "Drag the layer to move it, corners to resize (Shift: free proportions), sides to stretch, "

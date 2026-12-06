@@ -180,7 +180,7 @@ private:
 	 * (core/editkeys.hpp: Left / Right / Home / End) are application shortcuts, and a shortcut is taken
 	 * before the focused widget sees the key - so a grabbed fader or knob would stop moving with the
 	 * arrows. Those shortcuts are switched off for as long as such a control holds the focus; every other
-	 * hot key (Space = CUT, Enter = FADE) keeps working. */
+	 * hot key (Ctrl+Space = CUT, Space = clip play / pause, Enter = FADE) keeps working. */
 	static bool NavigationKey(const QKeySequence &k)
 	{
 		if (k.count() != 1)

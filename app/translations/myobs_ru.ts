@@ -12360,8 +12360,8 @@ Shift + правый клик или Ctrl + клик — что показыва
 <context>
     <name>Color</name>
     <message>
-        <source>The picture (on air too) in zone colours: shadows blue, mids grey, highlights yellow — to see what falls where</source>
-        <translation>Картинка (и в эфире) в цветах зон: тени синие, средние серые, света жёлтые — видно, что куда попало</translation>
+        <source>The picture in this window in zone colours (never on air): shadows blue, mids grey, highlights yellow — to see what falls where</source>
+        <translation>Картинка в этом окне в цветах зон (в эфире не видно): тени синие, средние серые, света жёлтые — видно, что куда попало</translation>
     </message>
     <message>
         <source>The graded input. With an eyedropper armed: click what should be grey (a wall, a shirt, asphalt) or the colour of the cast</source>
