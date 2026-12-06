@@ -421,13 +421,13 @@ public:
 		setObjectName("mvControls");
 		setStyleSheet("#mvControls { background: #121418; border-left: 1px solid #23262c; }"
 			      "#mvControls QLabel { color: #9aa0a8; }"
-			      "#mvControls QPushButton { background: #1c1f24; color: #e8eaed; border: 1px solid #2f343b; border-radius: 6px;"
+			      "#mvControls QPushButton { background: #1c1f24; color: #e8eaed; border: 1px solid #2f343b;" /* strict style: no rounded corners */
 			      " font-weight: 600; padding: 8px 6px; }"
 			      "#mvControls QPushButton:pressed { background: #2a2e35; }"
 			      "#mvCut { border-color: #6b2a27; } #mvCut:hover { background: #3a1716; }"
 			      "#mvTake { border-color: #7a4a14; } #mvTake:hover { background: #3a2610; }"
 			      "#mvControls QComboBox, #mvControls QSpinBox { background: #1c1f24; color: #e8eaed; border: 1px solid #2f343b;"
-			      " border-radius: 4px; padding: 3px 6px; }");
+			      " padding: 3px 6px; }");
 		setFixedWidth(176);
 		auto *l = new QVBoxLayout(this);
 		l->setContentsMargins(10, 10, 10, 10);

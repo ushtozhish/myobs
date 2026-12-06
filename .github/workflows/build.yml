@@ -76,7 +76,14 @@ jobs:
             }
             Write-Host "$name demo timed out"
             Add-Content -Path (Join-Path $env:RUNNER_TEMP 'demo-timeouts.txt') -Value $name
-            if ($cdb) { & $cdb -p $p.Id -y "$(Split-Path $exe);srv*" -lines -c '~*kn 30; qd' 2>&1 | Select-Object -Last 600 | ForEach-Object { Write-Host $_ } }
+            # the MAIN thread first (a hang at shutdown waits there; «Select-Object -Last» used to cut it off),
+            # then as many of the other threads as fit
+            if ($cdb) {
+              $st = & $cdb -p $p.Id -y "$(Split-Path $exe);srv*" -lines -c '~0kn 40; ~*kn 20; qd' 2>&1
+              $st | Select-Object -First 140 | ForEach-Object { Write-Host $_ }
+              Write-Host '==== (the other threads, the end of the dump)'
+              $st | Select-Object -Last 460 | ForEach-Object { Write-Host $_ }
+            }
             $p.Kill()
           }
           $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$out`"" -WorkingDirectory (Split-Path $exe) -PassThru
