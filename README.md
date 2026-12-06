@@ -309,8 +309,8 @@ its tooltip lists them: event → actions). Like vMix Input Settings → Trigger
   **J / K / L** backwards / stop / forward (J or L again: 2×, 4×, 8×; no sound while shuttling), **← / →** one frame,
   **Shift+← / →** 10 frames, **I / O** in / out point on the current frame, **Alt+I / Alt+O** remove it, **Home / End**
   to the in / out point. They work only on the clip in **Preview**, never on air: a clip that is also on air is left
-  alone (a short note in the seek bar). Space stays CUT; play / pause of the Preview clip is `clip/jog toggle`
-  (no key by default). Commands `clip/jog`, `clip/nudge`, `clip/mark`, `clip/unmark`, `clip/goto`.
+  alone (a short note in the seek bar). **Space** — play / pause of the Preview clip (`clip/jog toggle`); since
+  0.12 CUT is **Ctrl+Space**. Commands `clip/jog`, `clip/nudge`, `clip/mark`, `clip/unmark`, `clip/goto`.
 - `screen/input <screen> <input>` shows any input (a clip, a picture…) on a screen output; `overlay/off
   [all|1–4]` takes overlays off; `trigger <input> <event>` / `trigger/global <event>` run triggers by hand.
 
@@ -734,16 +734,17 @@ Stream, Calls, Triggers, Multiview, General) and the function on the right (sear
 parameters (input, transition and duration, bus, channel, screen, device, on / off / toggle). Every
 command of the program can have a key; one function per key. For example «1» → «Input to air», input 1,
 FADE 800 ms. **Export… / Import…** — the table as a file. They work while the main window is active
-and the cursor is not in a text field. The main window's buttons do not take the keyboard: Space is always CUT.
+and the cursor is not in a text field. The main window's buttons do not take the keyboard: Space always plays / pauses the Preview clip (CUT is Ctrl+Space).
 While a fader, a knob, a slider or a list holds the focus, the hot keys of **the arrows, Home and End** stand
-back - those keys move the fader itself; every other hot key (Space = CUT) works as usual. In a text field no
+back - those keys move the fader itself; every other hot key (Ctrl+Space = CUT, Space = clip play / pause) works as usual. In a text field no
 hot key fires at all.
 
 Default keys:
 
 | Key | Action |
 |---|---|
-| Space | CUT — Preview to air |
+| Ctrl+Space | CUT — Preview to air |
+| Space | Play / pause of the clip in Preview |
 | Enter | FADE — Preview to air with a transition |
 | M | MERGE — Preview to air with the Merge transition |
 | — (set it) | Stinger 1, Stinger 2 |

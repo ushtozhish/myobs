@@ -5,8 +5,8 @@
 // Plain C++ (no Qt, no libobs). In MyOBS these are DEFAULT hot keys (Settings → Hotkeys can change them);
 // the commands only ever touch the clip in Preview, never the program (core/clipkeys.hpp).
 //
-// Space is NOT in the table: in MyOBS Space is CUT (the switcher's main key). Play / pause of the Preview clip
-// is the command «clip/jog toggle», free to bind; a tool without a CUT key may bind Space to it.
+// Space is play / pause of the Preview clip («clip/jog toggle»), as in editing programs; since 0.12 CUT in MyOBS
+// is Ctrl+Space (Ctrl = straight to air, as Ctrl+digit).
 #pragma once
 
 #include <vector>
@@ -22,6 +22,7 @@ struct Key {
 inline const std::vector<Key> &Defaults()
 {
 	static const std::vector<Key> keys = {
+		{"Space", "clip/jog toggle", "Play / pause"},
 		{"J", "clip/jog back", "Play backwards; again: faster (2×, 4×, 8×)"},
 		{"K", "clip/jog stop", "Stop (pause)"},
 		{"L", "clip/jog forward", "Play forward; again: faster (2×, 4×, 8×)"},

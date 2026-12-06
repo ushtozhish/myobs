@@ -114,6 +114,26 @@ inline bool AddEditKeys(std::vector<Binding> &l)
 	return added;
 }
 
+/* 0.12: Space is play / pause of the Preview clip, CUT moves to Ctrl+Space (if that key is free; otherwise CUT
+ * keeps no key and Settings → Hotkeys shows it). Only the stored «Space → cut» of before is moved - a Space the
+ * user bound to something else stays theirs. true if anything changed. */
+inline bool MoveSpaceFromCut(std::vector<Binding> &l)
+{
+	const QKeySequence space(Qt::Key_Space), ctrlSpace(Qt::CTRL | Qt::Key_Space);
+	bool changed = false;
+	for (size_t i = 0; i < l.size(); i++)
+		if (l[i].key == space && l[i].line == "cut") {
+			const bool taken = std::any_of(l.begin(), l.end(), [&](const Binding &b) { return b.key == ctrlSpace; });
+			if (taken)
+				l.erase(l.begin() + (long)i);
+			else
+				l[i].key = ctrlSpace;
+			changed = true;
+			break;
+		}
+	return changed;
+}
+
 inline std::vector<Binding> Defaults()
 {
 	std::vector<Binding> l;
@@ -176,6 +196,12 @@ inline std::vector<Binding> Load()
 			if (AddEditKeys(l))
 				Save(l);
 		}
+		if (!s.value("hotkeys/spaceIsClip", false).toBool()) { /* 0.12: Space = clip play / pause, CUT = Ctrl+Space, once */
+			s.setValue("hotkeys/spaceIsClip", true);
+			const bool moved = MoveSpaceFromCut(l);
+			if (AddEditKeys(l) || moved)
+				Save(l);
+		}
 		return l;
 	}
 	/* first start of this version: the keys set before (or their defaults) become bindings */
@@ -186,8 +212,10 @@ inline std::vector<Binding> Load()
 		if (!k.isEmpty() && !line.isEmpty())
 			l.push_back({k, line});
 	}
+	MoveSpaceFromCut(l); /* a «hotkeys/cut» of before 0.10 may still say Space */
 	AddEditKeys(l);
 	s.setValue("hotkeys/clipKeysAdded", true);
+	s.setValue("hotkeys/spaceIsClip", true);
 	Save(l);
 	return l;
 }

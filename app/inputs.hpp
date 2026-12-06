@@ -963,7 +963,7 @@ public:
 		fadeMs_->setSuffix(TR("Inputs", " ms"));
 		fadeMs_->setValue(proj::Store().value("switcher/fadeMs", 500).toInt());
 		connect(fadeMs_, &QSpinBox::valueChanged, this, [](int v) { proj::Store().setValue("switcher/fadeMs", v); });
-		/* Enter in the field gives the keys back to the switcher (Space = CUT, Enter = FADE) */
+		/* Enter in the field gives the keys back to the switcher (Ctrl+Space = CUT, Enter = FADE, Space = clip play / pause) */
 		connect(fadeMs_, &QSpinBox::editingFinished, this, [this]() {
 			if (fadeMs_->hasFocus() && window())
 				window()->setFocus(Qt::OtherFocusReason);

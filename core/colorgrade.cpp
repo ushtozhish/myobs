@@ -24,6 +24,7 @@
 namespace myobs {
 
 namespace {
+thread_local bool g_zonesView = false; /* graphics thread: a render for the «Цвет» panel's picture */
 constexpr float kLumaR = 0.2126f, kLumaG = 0.7152f, kLumaB = 0.0722f;
 constexpr float kPi = 3.14159265358979323846f;
 
@@ -1458,7 +1459,8 @@ bool Prepare(GradeFilter *f)
 	SetVec3(e, "dom_min", dmin);
 	SetVec3(e, "dom_scale", dscale);
 	vec2 flags;
-	vec2_set(&flags, p.zones ? 1.0f : 0.0f, p.showZones ? 1.0f : 0.0f);
+	/* the zone colours only for the panel's picture (SetZonesViewRender); on air the grade as it is */
+	vec2_set(&flags, p.zones ? 1.0f : 0.0f, p.showZones && g_zonesView ? 1.0f : 0.0f);
 	gs_effect_set_vec2(gs_effect_get_param_by_name(e, "z_flags"), &flags);
 	const float edges[3] = {p.zLow, p.zHigh, p.zSoft * 0.5f};
 	SetVec3(e, "z_edges", edges);
@@ -1526,6 +1528,11 @@ obs_source_t *FindFilter(obs_source_t *input)
 }
 
 } // namespace
+
+void SetZonesViewRender(bool on)
+{
+	g_zonesView = on;
+}
 
 void RegisterGradeFilter()
 {

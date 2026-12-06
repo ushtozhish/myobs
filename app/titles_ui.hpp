@@ -133,6 +133,7 @@ public:
 	TitlePreview(obs_source_t *source, obs_data_t *settings, QWidget *parent) : QWidget(parent), source_(source), settings_(settings)
 	{
 		setFocusPolicy(Qt::StrongFocus);
+		setProperty("myobsNavKeys", true); /* arrows move the selected layer, not the Preview clip */
 		setMouseTracking(true);
 		setToolTip(TR("Titles", "Drag the title to place it (it snaps to the edges, safe areas and centre lines; Shift — one axis). "
 					"Corners — size, side handles — box width. Arrows — 1 px, Shift + arrows — 10 px."));

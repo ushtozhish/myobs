@@ -12348,8 +12348,8 @@ Shift + оң жақ шерту немесе Ctrl + шерту — не көрс�
 <context>
     <name>Color</name>
     <message>
-        <source>The picture (on air too) in zone colours: shadows blue, mids grey, highlights yellow — to see what falls where</source>
-        <translation>Сурет (эфирде де) аймақ түстерінде: көлеңкелер көк, орталар сұр, жарықтар сары — не қайда түскені көрінеді</translation>
+        <source>The picture in this window in zone colours (never on air): shadows blue, mids grey, highlights yellow — to see what falls where</source>
+        <translation>Осы терезедегі сурет аймақ түстерінде (эфирде көрінбейді): көлеңкелер көк, орталар сұр, жарықтар сары — не қайда түскені көрінеді</translation>
     </message>
     <message>
         <source>The graded input. With an eyedropper armed: click what should be grey (a wall, a shirt, asphalt) or the colour of the cast</source>

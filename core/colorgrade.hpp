@@ -178,6 +178,9 @@ Grade GradeFromJson(const std::string &json);
 // change on the next engine frame (libobs applies settings of video sources in their tick).
 constexpr const char *kGradeFilterId = "myobs_color_grade";
 void RegisterGradeFilter(); // once, after obs_startup (Switcher does it)
+// «Show zones» paints the zones only in the «Цвет» panel's own picture, never on air: the panel's grab sets
+// this around its render (graphics thread); every other render of the input draws the grade without the zones.
+void SetZonesViewRender(bool on);
 void SetInputGrade(obs_source_t *input, const Grade &g);
 Grade InputGrade(obs_source_t *input);
 bool HasInputGrade(obs_source_t *input);

@@ -182,7 +182,7 @@ inline const std::vector<HotkeyDef> &Hotkeys()
 {
 	static const std::vector<HotkeyDef> list = [] {
 		std::vector<HotkeyDef> l;
-		l.push_back({"cut", TR("Hotkeys", "CUT — Preview to air"), QKeySequence(Qt::Key_Space)});
+		l.push_back({"cut", TR("Hotkeys", "CUT — Preview to air"), QKeySequence(Qt::CTRL | Qt::Key_Space)});
 		l.push_back({"fade", TR("Hotkeys", "FADE — Preview to air with a transition"), QKeySequence(Qt::Key_Return)});
 		l.push_back({"merge", TR("Hotkeys", "MERGE — Preview to air with the Merge transition"), QKeySequence(Qt::Key_M)});
 		l.push_back({"stinger1", TR("Hotkeys", "Stinger 1 — Preview to air under stinger 1"), QKeySequence()});

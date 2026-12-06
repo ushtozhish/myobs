@@ -178,8 +178,8 @@ void TestCommands()
 				ok = false;
 				std::printf("   bad edit key: %s -> %s\n", k.key, k.command);
 			}
-			/* never a key of the switcher's defaults (Space CUT, Return FADE, M MERGE, Escape, digits) */
-			for (const char *taken : {"Space", "Return", "M", "Esc", "Ctrl+R"})
+			/* never a key of the switcher's defaults (Ctrl+Space CUT, Return FADE, M MERGE, Escape, digits) */
+			for (const char *taken : {"Ctrl+Space", "Return", "M", "Esc", "Ctrl+R"})
 				if (std::strcmp(k.key, taken) == 0)
 					ok = false;
 		}

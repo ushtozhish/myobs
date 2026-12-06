@@ -7,6 +7,7 @@
 #pragma once
 
 #include <obs.hpp>
+#include "colorgrade.hpp" /* SetZonesViewRender */
 #include <graphics/graphics.h>
 #include <graphics/vec4.h>
 
@@ -38,6 +39,9 @@ public:
 	}
 
 	/* UI thread; nullptr = nothing */
+	/* the «Цвет» panel's picture: «Show zones» paints here (and only here, never on air) */
+	bool zonesView = false;
+
 	void SetSource(obs_source_t *source)
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
@@ -113,7 +117,9 @@ private:
 			gs_ortho(0.0f, (float)(sw ? sw : ovi.base_width), 0.0f, (float)(sh ? sh : ovi.base_height), -100.0f, 100.0f);
 			gs_blend_state_push();
 			gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+			myobs::SetZonesViewRender(zonesView);
 			obs_source_video_render(source);
+			myobs::SetZonesViewRender(false);
 			gs_blend_state_pop();
 			gs_texrender_end(tr_);
 			gs_stage_texture(stage_, gs_texrender_get_texture(tr_));
