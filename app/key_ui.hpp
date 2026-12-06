@@ -128,7 +128,7 @@ private:
 	void Render()
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
-		if (++frame_ % 2)
+		if (++frame_ % 3) /* ~10 pictures a second: the key is drawn twice for every one of them */
 			return;
 		if (staged_) {
 			QImage imgs[2];
@@ -158,7 +158,7 @@ private:
 		const uint32_t sw = obs_source_get_width(source), sh = obs_source_get_height(source);
 		if (!sw || !sh)
 			return;
-		const double scale = std::min(1.0, 960.0 / std::max(sw, sh));
+		const double scale = std::min(1.0, 720.0 / std::max(sw, sh));
 		const uint32_t w = std::max(16u, (uint32_t)std::lround(sw * scale)), h = std::max(16u, (uint32_t)std::lround(sh * scale));
 		const myobs::KeyView views[2] = {myobs::KeyView::Source, view_};
 		for (int i = 0; i < 2; i++) {
@@ -217,8 +217,10 @@ public:
 	{
 		src_ = src;
 		view_ = view;
+		frames_++;
 		update();
 	}
+	uint64_t Frames() const { return frames_; } /* pictures that came from the engine (the demo waits for them) */
 	const QImage &SourceImage() const { return src_; }
 	const QImage &ViewImage() const { return view_; }
 	void SetMode(Mode m, bool composite)
@@ -956,6 +958,7 @@ private:
 	int selMask_ = -1, selPoint_ = -1;
 	bool drawing_ = false, picking_ = false, pickDrag_ = false, space_ = false, moved_ = false;
 	double zoom_ = 1.0;
+	uint64_t frames_ = 0;
 	QPointF pan_;
 	Drag drag_ = Drag::None;
 	QPointF pressW_, lastW_;
@@ -2004,6 +2007,18 @@ inline void Wait(int ms)
 		QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
 }
 
+/* waits for new pictures of the key from the engine (at most `ms`): the demo takes no longer than the
+ * engine needs, and the screenshots always show a drawn picture */
+inline void WaitPictures(KeyWindow *w, int pictures, int ms)
+{
+	const uint64_t want = w->Canvas()->Frames() + (uint64_t)pictures;
+	QElapsedTimer t;
+	t.start();
+	while (t.elapsed() < ms && w->Canvas()->Frames() < want)
+		QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+	Wait(60); /* the picture is painted */
+}
+
 /* look(window, name): the demo's own check of a window (every setting in sight, no text cut) and its
  * screenshot <tag>_dlg_<name>.png */
 inline void Run(QWidget *parent, myobs::Switcher *sw, const std::function<void(QDialog *, const QString &)> &look,
@@ -2017,7 +2032,7 @@ inline void Run(QWidget *parent, myobs::Switcher *sw, const std::function<void(Q
 	}
 	auto *w = new KeyWindow(sw, nullptr, parent);
 	w->OpenSource(src, TR("Demo", "Presenter on a green screen"));
-	Wait(1200);
+	WaitPictures(w, 2, 2000);
 	/* the eyedropper over a rectangle of the screen, like the operator */
 	const bool pickedOk = w->Canvas()->PickRect(QRectF(0.05, 0.10, 0.10, 0.20));
 	myobs::Key k = w->CurrentKey();
@@ -2028,10 +2043,10 @@ inline void Run(QWidget *parent, myobs::Switcher *sw, const std::function<void(Q
 	check(pickedOk && k.screen[1] > k.screen[0] + 0.2f && k.screen[1] > k.screen[2] + 0.2f,
 	      QString("key window: the eyedropper took the green of the screen (%1)").arg(QColor::fromRgbF(k.screen[0], k.screen[1], k.screen[2]).name()));
 	w->SetView(2);
-	Wait(1500);
+	WaitPictures(w, 2, 1500);
 	look(w, "key_overlay");
 	w->SetView(1);
-	Wait(1500);
+	WaitPictures(w, 2, 1500);
 	look(w, "key_matte");
 	{ /* the matte: the screen black, the presenter white */
 		const QImage m = w->Canvas()->ViewImage();
@@ -2065,14 +2080,14 @@ inline void Run(QWidget *parent, myobs::Switcher *sw, const std::function<void(Q
 	withMask.masks.push_back(hold);
 	w->SetKey(withMask);
 	w->SelectMaskPoint(0, 2);
-	Wait(1500);
+	WaitPictures(w, 2, 1500);
 	{
 		const QImage mm = w->Canvas()->ViewImage();
 		const int stand = mm.isNull() ? -1 : qRed(mm.pixel((int)(0.866 * (mm.width() - 1)), (int)(0.6 * (mm.height() - 1))));
 		check(stand >= 0 && stand <= 12, QString("key window: the garbage mask removes the light stand (%1)").arg(stand));
 	}
 	w->SetView(0); /* the masks with their points and handles on the picture */
-	Wait(1200);
+	WaitPictures(w, 2, 1200);
 	look(w, "key_mask");
 	/* every knob's number fits its field */
 	QStringList narrow;
