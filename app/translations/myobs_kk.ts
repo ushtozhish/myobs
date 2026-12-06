@@ -11807,8 +11807,8 @@ Transition and duration — right click on the cube %1 of the same colour right 
         <translation>&lt;арна 1–4&gt; [кіріс] [on|off|toggle]</translation>
     </message>
     <message>
-        <source>Overlay in PREVIEW (as in vMix, right click on the overlay cube): the channel over the Preview picture as it would be on air, not on air; the next transition takes it on air</source>
-        <translation>PREVIEW-дегі оверлей (vMix-тегідей, оверлей текшесін оң жақ шерту): арна Preview суретінің үстінде эфирдегідей көрінеді, бірақ эфирге шықпайды; келесі ауысу оны эфирге шығарады</translation>
+        <source>Overlay in PREVIEW (right click on the overlay cube): the channel over the Preview picture as it would be on air, not on air. A transition of the program never takes it on air - only a left click on the cube (or «overlay N show») does</source>
+        <translation>PREVIEW-дегі оверлей (оверлей текшесін оң жақ шерту): арна Preview суретінің үстінде эфирдегідей көрінеді, бірақ эфирге шықпайды. Бағдарламаның ауысуы оны эфирге шығармайды — тек текшеге сол жақ шерту (немесе «overlay N show»)</translation>
     </message>
     <message>
         <source>Overlay in Preview</source>
@@ -11831,12 +11831,12 @@ Transition and duration — Shift + right click on the cube %1 of the same colou
     <message>
         <source>Overlay %1: %2
 Transition: %3 %4 ms
-Click — show / take off. Right click — in PREVIEW only (yellow), again — out of PREVIEW; the next transition takes it on air.
+Click — show / take off (a channel in PREVIEW goes on air). Right click — in PREVIEW only (yellow), again — out of PREVIEW; a CUT or a FADE of the program leaves it in PREVIEW.
 Shift + right click or Ctrl + click — what to show, transition.
 An input goes into a channel with the buttons 1–4 under the tile picture.</source>
         <translation>Оверлей %1: %2
 Өтпе: %3 %4 мс
-Шерту — көрсету / алып тастау. Оң жақ шерту — тек PREVIEW-де (сары), қайта — PREVIEW-ден алу; келесі ауысу оны эфирге шығарады.
+Шерту — көрсету / алып тастау (PREVIEW-дегі арна эфирге шығады). Оң жақ шерту — тек PREVIEW-де (сары), қайта — PREVIEW-ден алу; бағдарламаның CUT не FADE ауысуы оны PREVIEW-де қалдырады.
 Shift + оң жақ шерту немесе Ctrl + шерту — не көрсету, өтпе.
 Кіріс арнаға тақтайша суретінің астындағы 1–4 түймелерімен қойылады.</translation>
     </message>

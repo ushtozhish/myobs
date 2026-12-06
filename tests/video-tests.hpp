@@ -1022,7 +1022,7 @@ void TestBlank()
 }
 
 /* ---- overlay preview (vMix: right click on an overlay button): the channel over PREVIEW only; a left click
- * (show) takes it on air and out of the preview; the next transition takes it on air (vMix) ---- */
+ * (show) takes it on air and out of the preview; a transition of the program leaves it in PREVIEW ---- */
 
 void TestOverlayPreview()
 {
@@ -1080,16 +1080,28 @@ void TestOverlayPreview()
 		sw.OverlayPreview(0, 2, 2);
 		sw.OverlayPreview(0, 2, 2);
 		Check(sw.OverlayPreviewInput(0) == -1 && !sw.AnyOverlayPreview(), "overlay preview: a second right click takes it out of PREVIEW");
-		/* vMix: «an overlay that is being previewed will be sent to the output automatically when the next
-		 * transition or cut occurs» */
+		/* a CUT or a FADE of the program NEVER takes a previewed overlay on air (the operator asked for it,
+		 * 05.12): it stays in PREVIEW until the cube is clicked */
 		sw.OverlayPreview(0, 2, 1);
 		settle(100);
 		sw.Cut();
 		settle(400);
 		pg = program();
-		Check(sw.Program() == 1 && sw.OverlayOnAir(0) && sw.OverlayPreviewInput(0) == -1 && is(px(pg, stride, 50, 50), 255, 0, 0) &&
-			      is(px(pg, stride, 300, 200), 0, 255, 0),
-		      "overlay preview: the next CUT takes the previewed overlay on air with the input (as vMix)");
+		/* the program is input 2 «Preview» (green) and NOTHING of the overlay is in it: its red square
+		 * would be at 50,50 */
+		Check(sw.Program() == 1 && !sw.OverlayOnAir(0) && sw.OverlayPreviewInput(0) == 2 && is(px(pg, stride, 50, 50), 0, 255, 0),
+		      "overlay preview: a CUT leaves the previewed overlay in PREVIEW, never on air");
+		sw.Fade(200);
+		settle(900);
+		pg = program();
+		Check(sw.Program() == 0 && !sw.OverlayOnAir(0) && sw.OverlayPreviewInput(0) == 2 && is(px(pg, stride, 50, 50), 0, 0, 255),
+		      "overlay preview: a FADE leaves it in PREVIEW too");
+		/* a click on the cube is the only way on air */
+		sw.OverlayShow(0, 2);
+		settle(400);
+		pg = program();
+		Check(sw.OverlayOnAir(0) && sw.OverlayPreviewInput(0) == -1 && is(px(pg, stride, 50, 50), 255, 0, 0),
+		      "overlay preview: a click on the cube takes it on air and out of PREVIEW");
 		sw.OverlayHide(0);
 		settle(300);
 	}

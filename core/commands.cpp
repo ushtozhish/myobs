@@ -194,7 +194,7 @@ const std::vector<CommandDef> &CommandCatalog()
 		 {P(QT_TRANSLATE_NOOP("Commands", "device or IP:port"), T::Text), P(QT_TRANSLATE_NOOP("Commands", "command (OSC address)"), T::Text),
 		  P(QT_TRANSLATE_NOOP("Commands", "value"), T::Text, true)}},
 		{"overlay/preview", QT_TRANSLATE_NOOP("Commands", "<channel 1–4> [input] [on|off|toggle]"),
-		 QT_TRANSLATE_NOOP("Commands", "Overlay in PREVIEW (as in vMix, right click on the overlay cube): the channel over the Preview picture as it would be on air, not on air; the next transition takes it on air"),
+		 QT_TRANSLATE_NOOP("Commands", "Overlay in PREVIEW (right click on the overlay cube): the channel over the Preview picture as it would be on air, not on air. A transition of the program never takes it on air - only a left click on the cube (or «overlay N show») does"),
 		 "overlay/preview 1 toggle", "overlays", QT_TRANSLATE_NOOP("Commands", "Overlay in Preview"),
 		 {N(QT_TRANSLATE_NOOP("Commands", "channel"), T::Channel, false, 1, 4, 1), P(kInput, T::Input, true), P(kState, T::OnOff, true)}},
 		{"overlay/off", QT_TRANSLATE_NOOP("Commands", "[all|1–4]"),

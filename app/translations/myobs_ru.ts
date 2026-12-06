@@ -11819,8 +11819,8 @@ Transition and duration — right click on the cube %1 of the same colour right 
         <translation>&lt;канал 1–4&gt; [вход] [on|off|toggle]</translation>
     </message>
     <message>
-        <source>Overlay in PREVIEW (as in vMix, right click on the overlay cube): the channel over the Preview picture as it would be on air, not on air; the next transition takes it on air</source>
-        <translation>Оверлей в PREVIEW (как в vMix, правый клик по кубику оверлея): канал поверх картинки Preview так, как он будет в эфире, но не в эфире; следующий переход выводит его в эфир</translation>
+        <source>Overlay in PREVIEW (right click on the overlay cube): the channel over the Preview picture as it would be on air, not on air. A transition of the program never takes it on air - only a left click on the cube (or «overlay N show») does</source>
+        <translation>Оверлей в PREVIEW (правый клик по кубику оверлея): канал поверх картинки Preview так, как он будет в эфире, но не в эфире. Переход программы его в эфир не переносит — только левый клик по кубику (или «overlay N show»)</translation>
     </message>
     <message>
         <source>Overlay in Preview</source>
@@ -11843,12 +11843,12 @@ Transition and duration — Shift + right click on the cube %1 of the same colou
     <message>
         <source>Overlay %1: %2
 Transition: %3 %4 ms
-Click — show / take off. Right click — in PREVIEW only (yellow), again — out of PREVIEW; the next transition takes it on air.
+Click — show / take off (a channel in PREVIEW goes on air). Right click — in PREVIEW only (yellow), again — out of PREVIEW; a CUT or a FADE of the program leaves it in PREVIEW.
 Shift + right click or Ctrl + click — what to show, transition.
 An input goes into a channel with the buttons 1–4 under the tile picture.</source>
         <translation>Оверлей %1: %2
 Переход: %3 %4 мс
-Клик — показать / убрать. Правый клик — только в PREVIEW (жёлтый), ещё раз — убрать из PREVIEW; следующий переход выводит его в эфир.
+Клик — показать / убрать (канал из PREVIEW уходит в эфир). Правый клик — только в PREVIEW (жёлтый), ещё раз — убрать из PREVIEW; CUT или FADE программы оставляют его в PREVIEW.
 Shift + правый клик или Ctrl + клик — что показывать, переход.
 Вход ставится в канал кнопками 1–4 под картинкой плитки.</translation>
     </message>

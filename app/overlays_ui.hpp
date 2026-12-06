@@ -2,7 +2,9 @@
  *
  * Each channel is a coloured cube «1»..«4» without a caption (blue, green, yellow, violet - the same
  * colour as the channel's number under a tile picture): click = show / hide its content (its own
- * transition), filled with its colour and a white frame while on air; what it holds is in the tooltip. Right button: which input is in it, transition CUT / FADE / SLIDE and its
+ * transition), filled with its colour and a white frame while on air; what it holds is in the tooltip. The
+ * right button shows the channel in PREVIEW only (the cube yellow); a CUT or a FADE of the program leaves it
+ * there - only a left click takes it on air. Shift + right button: which input is in it, transition CUT / FADE / SLIDE and its
  * length. An input goes into a channel by the buttons 1–4 under its tile picture (inputs.hpp).
  * Everything runs through the command «overlay» (core/commands.hpp), like hot keys, OSC and triggers.
  * Channel settings and contents are kept in the project («overlays/...»); nothing comes on air by
@@ -180,7 +182,7 @@ public:
 			const QString full = input >= 0 ? QString::fromStdString(sw_->InputName(input)) : TR("Overlays", "empty");
 			/* the cube shows its number only: what it holds is in the tooltip */
 			const int pvIn = sw_->OverlayPreviewInput(ch);
-			QString tip = TR("Overlays", "Overlay %1: %2\nTransition: %3 %4 ms\nClick — show / take off. Right click — in PREVIEW only (yellow), again — out of PREVIEW; the next transition takes it on air.\nShift + right click or Ctrl + click — what to show, transition.\nAn input goes into a channel with the buttons 1–4 under the tile picture.")
+			QString tip = TR("Overlays", "Overlay %1: %2\nTransition: %3 %4 ms\nClick — show / take off (a channel in PREVIEW goes on air). Right click — in PREVIEW only (yellow), again — out of PREVIEW; a CUT or a FADE of the program leaves it in PREVIEW.\nShift + right click or Ctrl + click — what to show, transition.\nAn input goes into a channel with the buttons 1–4 under the tile picture.")
 						    .arg(ch + 1)
 						    .arg(full)
 						    .arg(TransitionName(sw_->OverlayTransitionOf(ch)))

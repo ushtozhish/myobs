@@ -368,9 +368,9 @@ On-Behalf token. Step by step (Russian): [docs/ZOOM_SETUP.md](docs/ZOOM_SETUP.md
 transition CUT / FADE / SLIDE and its duration. An input goes into a channel with the buttons **1–4**
 under the tile picture (again — take it off), coloured like their cubes. A channel on air is bright with a white frame.
 A **right click** on a cube (or on 1–4 of a tile) shows the channel in **PREVIEW** only — as it would look on air, the
-cube yellow; again — out of PREVIEW. A left click takes it on air; the next transition of the program takes it on air
-too (as vMix: «an overlay that is being previewed will be sent to the output automatically when the next transition
-or cut occurs»). Channel settings (input, transition, duration): Shift + right click or Ctrl + click on the cube.
+cube yellow; again — out of PREVIEW. Only a left click on the cube (or the command `overlay N show`) takes it on air:
+**a transition of the program — CUT, FADE, MERGE, a stinger — never carries a previewed overlay on air**, it stays in
+PREVIEW. Channel settings (input, transition, duration): Shift + right click or Ctrl + click on the cube.
 
 ## Titles and timers
 
@@ -607,7 +607,8 @@ Resolume Alley: drop the files, pick a preset, press **Start**.
 - **Normalisation**: deinterlace (automatic / always / never); loudness by EBU R128 — −23 LUFS (TV) or −16 LUFS
   (internet): one gain for the whole file, peak never above −1 dBFS.
 - **Queue**: name, length, the source's format (codec, size, rate, interlace, sound), in / out, status and
-  progress; **Start**, **Stop**, **Cancel file**, time left, an error log. Results next to the source or in a
+  progress; **Start**, **Stop**, **Cancel file**, time left, an error log. The order is set by dragging a row
+  (or «Higher / Lower in the queue» in the row menu): the first file still waiting is the one that runs next. Results next to the source or in a
   folder of your own, the name by a pattern (`{name}_work`, `{preset}`, `{in}`, `{out}`), «overwrite / skip».
   The source is never overwritten.
 - **Preview and trimming**: click a file — a player with a seek bar and in / out brackets (drag them with the
@@ -734,6 +735,9 @@ parameters (input, transition and duration, bus, channel, screen, device, on / o
 command of the program can have a key; one function per key. For example «1» → «Input to air», input 1,
 FADE 800 ms. **Export… / Import…** — the table as a file. They work while the main window is active
 and the cursor is not in a text field. The main window's buttons do not take the keyboard: Space is always CUT.
+While a fader, a knob, a slider or a list holds the focus, the hot keys of **the arrows, Home and End** stand
+back - those keys move the fader itself; every other hot key (Space = CUT) works as usual. In a text field no
+hot key fires at all.
 
 Default keys:
 

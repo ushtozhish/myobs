@@ -1340,8 +1340,7 @@ void Switcher::TBarMove(float pos)
 			return;
 		const MixTransition kind = TBarTransition();
 		mix_->StartManual(obs_scene_get_source(scenes_[target]), kind);
-		TakePreviewOverlaysLocked();
-		if (kind == MixTransition::Merge)
+				if (kind == MixTransition::Merge)
 			StartMergeLocked(program_, target, mergeDefaults_);
 		manual_ = true;
 		transitioning_ = true;
@@ -1581,18 +1580,6 @@ void Switcher::UpdatePreviewViewLocked()
 	PreviewViewSet(previewView_, base, ov);
 }
 
-/* mutex held: a program transition starts - every previewed channel goes on air with its own transition */
-void Switcher::TakePreviewOverlaysLocked()
-{
-	for (int ch = 0; ch < kOverlayChannels; ch++) {
-		obs_source_t *in = overlayPreview_[ch];
-		if (!in || IndexOf(in) < 0)
-			continue;
-		RunOverlay({OverlayRequest::Kind::Show, ch, in}); /* takes it out of the preview too */
-		overlayPreview_[ch] = nullptr;
-	}
-}
-
 bool Switcher::OverlayPreview(int ch, int index, int op)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -1822,8 +1809,7 @@ void Switcher::TickLocked()
 			if (stCut_ > 0)
 				bus_->SetPicture(nullptr, nullptr, std::max(cutRampMs_.load(), (uint32_t)(stCut_ * 1000.0 / stProgFps_)));
 			Emit(Event::Kind::StingerStart);
-			TakePreviewOverlaysLocked();
-			if (stCut_ == 0)
+						if (stCut_ == 0)
 				StingerCut();
 			break;
 		}
@@ -1843,8 +1829,7 @@ void Switcher::TickLocked()
 			FireTriggers(old, target);
 			FireEndLocked(old, target); /* a CUT is finished on its frame */
 			Emit(Event::Kind::Cut);
-			TakePreviewOverlaysLocked();
-		} else {
+					} else {
 			mix_->StartFade(scene, frames, r.kind == Request::Kind::Merge ? MixTransition::Merge : MixTransition::Fade);
 			if (r.kind == Request::Kind::Merge)
 				StartMergeLocked(program_, target, r.ownMerge ? r.merge : mergeDefaults_);
@@ -1854,8 +1839,7 @@ void Switcher::TickLocked()
 			bus_->SetPicture(sources_[target], nullptr, std::max(cutRampMs_.load(), r.ms));
 			FireTriggers(program_, target);
 			Emit(Event::Kind::FadeStart);
-			TakePreviewOverlaysLocked();
-		}
+					}
 		break; /* one on-air change per frame */
 	}
 }

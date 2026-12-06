@@ -1567,10 +1567,12 @@ public:
 		QApplication::processEvents();
 		check(hotkeys_->WouldFire("clip/nudge -1") && hotkeys_->WouldFire("clip/goto in") && hotkeys_->WouldFire("cut"),
 		      "hot keys and the focus: with the window focused ←, Home and Space all fire");
-		audioui::FaderWidget *fader = nullptr;
-		for (audioui::FaderWidget *f : findChildren<audioui::FaderWidget *>())
-			if (f->isVisibleTo(this)) {
-				fader = f;
+		/* a fader or a knob: they are the widgets that marked themselves «myobsNavKeys» (plain QWidget
+		 * subclasses without Q_OBJECT, so not findChildren<T>) */
+		QWidget *fader = nullptr;
+		for (QWidget *w : findChildren<QWidget *>())
+			if (w->property("myobsNavKeys").toBool() && w->isVisibleTo(this)) {
+				fader = w;
 				break;
 			}
 		if (fader) {
@@ -1580,7 +1582,7 @@ public:
 			      "hot keys and the focus: a fader with the focus keeps ← → and Home / End");
 			check(hotkeys_->WouldFire("cut"), "hot keys and the focus: with a fader focused Space is still CUT");
 		} else {
-			check(false, "hot keys and the focus: a fader on the window to give the focus to");
+			check(false, "hot keys and the focus: a fader or a knob on the window to give the focus to");
 		}
 		QSpinBox *field = nullptr;
 		for (QSpinBox *b : findChildren<QSpinBox *>())
@@ -2480,6 +2482,18 @@ public:
 			targets.push_back({preview_, PreviewPicture()});
 			demo::Shot(this, targets, true, program_, thumbs).save(dir + "/main_" + name + "_overlay_preview.png");
 			blog(LOG_INFO, "demo screenshot main_%s_overlay_preview.png, main_%s_cube_preview.png", name.toUtf8().constData(), name.toUtf8().constData());
+			/* a CUT and a FADE of the program leave the previewed overlay where it is (the operator asked for
+			 * it, 05.12): only a click on the cube takes it on air */
+			myobs::Commands().Run("cut");
+			demoui::Wait(700);
+			bar->Refresh();
+			check(switcher_->OverlayPreviewInput(1) == input && !switcher_->OverlayOnAir(1),
+			      "overlay cube 2: a CUT leaves the previewed overlay in PREVIEW, never on air");
+			myobs::Commands().Run("fade", {200});
+			demoui::Wait(900);
+			bar->Refresh();
+			check(switcher_->OverlayPreviewInput(1) == input && !switcher_->OverlayOnAir(1),
+			      "overlay cube 2: a FADE leaves it in PREVIEW too");
 			b->click(); /* left click: on air, out of PREVIEW */
 			demoui::Wait(900);
 			bar->Refresh();

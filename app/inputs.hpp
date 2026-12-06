@@ -8,7 +8,8 @@
  * again = hide), ● REC (record this input on its own, core/inputrecorder.hpp), ⚡ (lit when the
  * input has triggers; opens the trigger editor). Overlay bar (overlays_ui.hpp) next to CUT / FADE.
  * Tabs: «Все» plus own colour-coded tabs; an input belongs to one tab or none.
- * CUT / FADE with the fade length; + Клип / + Картинка / + Цвет.
+ * CUT / FADE with the fade length. New inputs come from the one «+ Источники ▴» menu of the bottom strip
+ * (15 items, «Пустой» first); the old row «+ Клип / + Картинка / …» is gone (docs LAYOUT 2026-12-05).
  * Sound per input: fader, routing «кубики» M / A / B (buses Мастер-стрим, A, B), «Автомикс» (the
  * sound follows the picture on air) and «Звук» (on / off: the source's mute inverted). «Микшер»: the whole routing matrix - inputs and buses to buses and to every
  * audio device (devices appear by themselves), with a delay per device.

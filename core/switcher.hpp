@@ -394,7 +394,6 @@ private:
 	std::atomic<bool> overlayDrawn_[kOverlayChannels] = {};
 	obs_source_t *overlayPreview_[kOverlayChannels] = {}; // previewed input per channel; not referenced
 	std::atomic<int> previewCount_{0};
-	void TakePreviewOverlaysLocked(); // a transition starts: previewed channels go on air (vMix)
 	void UpdatePreviewViewLocked();   // tick: what PreviewView draws
 	obs_source_t *previewView_ = nullptr;
 	static obs_source_t *CreatePreviewView();
