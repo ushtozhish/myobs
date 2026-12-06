@@ -2007,9 +2007,10 @@ inline void Wait(int ms)
 		QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
 }
 
-/* waits for new pictures of the key from the engine (at most `ms`): the demo takes no longer than the
- * engine needs, and the screenshots always show a drawn picture */
-inline void WaitPictures(KeyWindow *w, int pictures, int ms)
+/* Waits for new pictures of the key from the engine (at most `ms`): the demo takes no longer than the
+ * engine needs, and every screenshot and check sees a drawn picture. Three of them: a picture is read
+ * back one grab after it was drawn, so the first one after a change still holds what was there before. */
+inline bool WaitPictures(KeyWindow *w, int pictures, int ms = 6000)
 {
 	const uint64_t want = w->Canvas()->Frames() + (uint64_t)pictures;
 	QElapsedTimer t;
@@ -2017,6 +2018,7 @@ inline void WaitPictures(KeyWindow *w, int pictures, int ms)
 	while (t.elapsed() < ms && w->Canvas()->Frames() < want)
 		QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
 	Wait(60); /* the picture is painted */
+	return w->Canvas()->Frames() >= want;
 }
 
 /* look(window, name): the demo's own check of a window (every setting in sight, no text cut) and its
@@ -2032,7 +2034,8 @@ inline void Run(QWidget *parent, myobs::Switcher *sw, const std::function<void(Q
 	}
 	auto *w = new KeyWindow(sw, nullptr, parent);
 	w->OpenSource(src, TR("Demo", "Presenter on a green screen"));
-	WaitPictures(w, 2, 2000);
+	const bool pictures = WaitPictures(w, 3);
+	check(pictures && !w->Canvas()->SourceImage().isNull(), "key window: the engine's picture in the window");
 	/* the eyedropper over a rectangle of the screen, like the operator */
 	const bool pickedOk = w->Canvas()->PickRect(QRectF(0.05, 0.10, 0.10, 0.20));
 	myobs::Key k = w->CurrentKey();
@@ -2043,10 +2046,10 @@ inline void Run(QWidget *parent, myobs::Switcher *sw, const std::function<void(Q
 	check(pickedOk && k.screen[1] > k.screen[0] + 0.2f && k.screen[1] > k.screen[2] + 0.2f,
 	      QString("key window: the eyedropper took the green of the screen (%1)").arg(QColor::fromRgbF(k.screen[0], k.screen[1], k.screen[2]).name()));
 	w->SetView(2);
-	WaitPictures(w, 2, 1500);
+	WaitPictures(w, 3);
 	look(w, "key_overlay");
 	w->SetView(1);
-	WaitPictures(w, 2, 1500);
+	WaitPictures(w, 3);
 	look(w, "key_matte");
 	{ /* the matte: the screen black, the presenter white */
 		const QImage m = w->Canvas()->ViewImage();
@@ -2080,14 +2083,14 @@ inline void Run(QWidget *parent, myobs::Switcher *sw, const std::function<void(Q
 	withMask.masks.push_back(hold);
 	w->SetKey(withMask);
 	w->SelectMaskPoint(0, 2);
-	WaitPictures(w, 2, 1500);
+	WaitPictures(w, 3);
 	{
 		const QImage mm = w->Canvas()->ViewImage();
 		const int stand = mm.isNull() ? -1 : qRed(mm.pixel((int)(0.866 * (mm.width() - 1)), (int)(0.6 * (mm.height() - 1))));
 		check(stand >= 0 && stand <= 12, QString("key window: the garbage mask removes the light stand (%1)").arg(stand));
 	}
 	w->SetView(0); /* the masks with their points and handles on the picture */
-	WaitPictures(w, 2, 1200);
+	WaitPictures(w, 3);
 	look(w, "key_mask");
 	/* every knob's number fits its field */
 	QStringList narrow;
