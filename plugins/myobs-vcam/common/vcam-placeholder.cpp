@@ -143,10 +143,10 @@ std::vector<uint8_t> PlaceholderBgra(uint32_t w, uint32_t h)
 		/* «Включите выход «Виртуальная камера» в MyOBS» */
 		g.DrawString(L"\x0412\x043a\x043b\x044e\x0447\x0438\x0442\x0435 \x0432\x044b\x0445\x043e\x0434 \x00ab\x0412\x0438\x0440\x0442\x0443\x0430\x043b\x044c\x043d\x0430\x044f "
 			     L"\x043a\x0430\x043c\x0435\x0440\x0430\x00bb \x0432 MyOBS",
-			     -1, &note, RectF(0, ty + H * 0.105f, W, H * 0.08f), &center, &dim);
-		/* an orange line under the title, like the program's accent */
+			     -1, &note, RectF(0, ty + H * 0.125f, W, H * 0.08f), &center, &dim);
+		/* an orange line between the title and the line under it, like the program's accent */
 		SolidBrush accent(Color(255, 0xa8, 0x56, 0x1a));
-		g.FillRectangle(&accent, W / 2.0f - H * 0.06f, ty + H * 0.088f, H * 0.12f, std::max(2.0f, H * 0.005f));
+		g.FillRectangle(&accent, W / 2.0f - H * 0.06f, ty + H * 0.104f, H * 0.12f, std::max(2.0f, H * 0.005f));
 		g.Flush(FlushIntentionSync);
 	}
 	Gdiplus::GdiplusShutdown(token);

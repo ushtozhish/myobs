@@ -143,6 +143,12 @@ static void Shm()
 	uint32_t aw, ah;
 	wr.ReaderSize(aw, ah);
 	Check(aw == 1280 && ah == 720, "writer: knows the size the application asked for");
+	/* the frames of the checks above have three different values (Y 100, U 90, V 170); from here on every
+	 * frame is one value everywhere, so a frame that is not is a torn one. Take the last of the old ones first. */
+	Solid(f, 640, 360, 10, 10, 10);
+	wr.Write(f.data(), 640, f.data() + 640 * 360, 640, 640, 360, 2);
+	for (int i = 0; i < 20 && rd.Fill(Nv12Out(out.data(), 640, 360)) != Reader::Got::NewFrame; i++)
+		Sleep(50);
 	/* frames in a row: every new one arrives, none torn (writer much faster than the reader) */
 	int torn = 0, got = 0;
 	std::atomic<bool> stop{false};

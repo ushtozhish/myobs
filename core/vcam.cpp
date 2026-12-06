@@ -315,8 +315,9 @@ void VirtualCam::Frame(const video_data *f)
 			held_.pop_front();
 	}
 	const int64_t now = NowMs();
-	if (now - sampleMs_ >= 500) {
-		fps_ = sampleFrames_ * 1000.0 / (double)(now - sampleMs_);
+	if (now - sampleMs_ >= 1000) { /* over a whole second, smoothed: a steady number on the card */
+		const double rate = sampleFrames_ * 1000.0 / (double)(now - sampleMs_);
+		fps_ = fps_ > 0 ? fps_ + (rate - fps_) * 0.5 : rate;
 		sampleFrames_ = 0;
 		sampleMs_ = now;
 	}
@@ -337,7 +338,7 @@ VcamStatus VirtualCam::Status()
 	std::lock_guard<std::mutex> f(frameMutex_);
 	s.frames = written_;
 	s.fps = running_ ? fps_ : 0;
-	if (running_ && startNs_) {
+	if (running_ && startNs_ && os_gettime_ns() > startNs_ + 1500000000ULL) { /* the first moments are not counted */
 		const double sec = (double)(os_gettime_ns() - startNs_) / 1e9;
 		const double rate = (double)fpsNum_ / fpsDen_;
 		const double expected = sec * rate - 2.0 - delayMs_.load() / 1000.0 * rate;
