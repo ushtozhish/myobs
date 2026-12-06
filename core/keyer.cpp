@@ -589,14 +589,21 @@ float matte_of(float3 g)
 	return saturate((a - clip_b) / (clip_w - clip_b));
 }
 
-/* the matte with the masks: R garbage (cuts), G holdout (protects). With no masks a 1x1 texture of
- * zeros is bound - an unbound texture is never sampled (a draw that samples one silently does
- * nothing on some drivers, and the key showed an empty matte). */
+/* The masks are put into the matte by a pass of their own (technique Mask), so the passes that draw
+ * the picture sample two textures at most: a pass of three (picture, matte, masks) drew nothing at
+ * all on the Direct3D software renderer, and an unbound texture is never sampled either (1x1 zeros
+ * stand for «no masks»). */
 float key_alpha(float2 uv)
 {
-	float a = mtex.Sample(linSampler, uv).r;
-	float4 mk = mask_tex.Sample(linSampler, uv);
-	return max(a * (1.0 - mk.r), mk.g);
+	return mtex.Sample(linSampler, uv).r;
+}
+
+float4 PSMask(VertData v_in) : TARGET
+{
+	float a = mtex.Sample(linSampler, v_in.uv).r;
+	float4 mk = mask_tex.Sample(linSampler, v_in.uv);
+	float m = max(a * (1.0 - mk.r), mk.g);
+	return float4(m, m, m, 1.0);
 }
 
 float4 PSMatte(VertData v_in) : TARGET
@@ -653,6 +660,14 @@ float4 PSFinal(VertData v_in) : TARGET
 	}
 	float oa = a * c.a;
 	return float4(dec3(f) * oa, oa);
+}
+
+float4 PSDbgThree(VertData v_in) : TARGET
+{
+	float4 c = image.Sample(linSampler, v_in.uv);
+	float a = mtex.Sample(linSampler, v_in.uv).r;
+	float m = mask_tex.Sample(linSampler, v_in.uv).r;
+	return float4(a, c.g, m, 1.0);
 }
 
 float4 PSDbgAlpha(VertData v_in) : TARGET
@@ -725,6 +740,24 @@ technique Final
 	{
 		vertex_shader = VSDefault(v_in);
 		pixel_shader  = PSFinal(v_in);
+	}
+}
+
+technique Mask
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSMask(v_in);
+	}
+}
+
+technique DbgThree
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDbgThree(v_in);
 	}
 }
 
@@ -1248,13 +1281,17 @@ void Render(void *data, gs_effect_t *)
 			gs_effect_set_vec2(P(e, "texel"), &t);
 			MattePass(e, "Blur", gs_texrender_get_texture(f->tb), f->ta, cx, cy);
 		}
+		/* 4. the masks into the matte (a pass of its own: the picture pass stays at two textures) */
+		if (useMask) {
+			MattePass(e, "Mask", gs_texrender_get_texture(f->ta), f->tb, cx, cy);
+			std::swap(f->ta, f->tb);
+		}
 		/* the input as it came in (also what the «Кей» window shows) */
 		if (!f->cap)
 			f->cap = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
 		InputPass(f, "Copy", f->cap, cx, cy);
 		f->capValid = capture;
-		/* 4. the picture: masks, screen subtraction, spill - drawn from our own copy of the input, every
-		 * texture bound by us (the same path as the window's views) */
+		/* 5. the picture: screen subtraction and spill, the matte as its alpha */
 		gs_texture_t *in = gs_texrender_get_texture(f->cap);
 		gs_effect_set_texture(P(e, "image"), in);
 		gs_effect_set_texture(P(e, "mtex"), gs_texrender_get_texture(f->ta));
@@ -1268,6 +1305,7 @@ void Render(void *data, gs_effect_t *)
 					    : g_debug == 3 ? "DbgAlpha"
 					    : g_debug == 4 ? "DbgTwo"
 					    : g_debug == 5 ? "DbgTwoSwap"
+					    : g_debug == 6 ? "DbgThree"
 							   : "Final";
 		DrawTech(e, tech, in, cx, cy);
 		gs_blend_state_pop();
@@ -1452,11 +1490,9 @@ void DrawKeyView(obs_source_t *input, KeyView view, uint32_t w, uint32_t h)
 			} else if (view == KeyView::DebugFinal) {
 				gs_effect_set_texture(P(e, "image"), gs_texrender_get_texture(f->cap));
 				gs_effect_set_texture(P(e, "mtex"), gs_texrender_get_texture(f->ta));
-				gs_effect_set_texture(P(e, "mask_tex"), f->lastUseMask ? f->maskTex : f->maskNone);
 				DrawTech(e, "Final", tex, w, h);
 			} else {
-				gs_effect_set_texture(P(e, "mtex"), tex);
-				gs_effect_set_texture(P(e, "mask_tex"), f->lastUseMask ? f->maskTex : f->maskNone);
+				gs_effect_set_texture(P(e, "mtex"), tex); /* the masks are already in it */
 				DrawTech(e, "ShowMatte", tex, w, h);
 			}
 		}
@@ -1550,7 +1586,7 @@ std::string KeyDebugInfo(obs_source_t *input)
 			gs_effect_get_param_info(p, &info);
 			out += std::string(" ") + (info.name ? info.name : "?") + "/" + std::to_string((int)info.type);
 		}
-		for (const char *t : {"Matte", "Morph", "Blur", "Final", "Copy", "ShowSource", "ShowMatte", "DbgAlpha", "DbgTwo", "DbgTwoSwap"})
+		for (const char *t : {"Matte", "Morph", "Blur", "Mask", "Final", "Copy", "ShowSource", "ShowMatte", "DbgAlpha", "DbgTwo", "DbgTwoSwap", "DbgThree"})
 			out += std::string(" ") + t + (gs_effect_get_technique(f->effect, t) ? "+" : "-");
 	} else {
 		out = f ? "no effect" : "no key";

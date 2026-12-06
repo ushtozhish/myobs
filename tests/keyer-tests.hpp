@@ -473,8 +473,8 @@ void Run()
 			const auto [dv, dls] = view(myobs::KeyView::DebugFinal);
 			std::printf("  key debug: Final drawn like the views: centre alpha %d corner %d\n", dv.empty() ? -1 : At(dv, dls, cx, cy).a,
 				    dv.empty() ? -1 : At(dv, dls, 5, 5).a);
-			const char *names[] = {"Copy", "ShowMatte", "DbgAlpha", "DbgTwo", "DbgTwoSwap"};
-			for (int mode = 1; mode <= 5; mode++) {
+			const char *names[] = {"Copy", "ShowMatte", "DbgAlpha", "DbgTwo", "DbgTwoSwap", "DbgThree"};
+			for (int mode = 1; mode <= 6; mode++) {
 				myobs::SetKeyDebug(mode);
 				uint32_t st = 0;
 				const auto p2 = ReadSource(src, kW, kH, st);
