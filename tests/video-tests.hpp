@@ -1529,8 +1529,19 @@ void TestColorZones()
 		myobs::SetInputGrade(src, c.g);
 		WaitGradeLut(src);
 		int cells = 0;
+		myobs::SetZonesViewRender(c.g.showZones); /* the zone colours are drawn only for the «Цвет» panel's picture */
 		const int worst = GradeWorst(src, c.g, nullptr, &cells);
+		myobs::SetZonesViewRender(false);
 		Check(cells == 144 && worst <= 3, std::string("colour zones GPU = CPU reference: ") + c.name + " (worst " + std::to_string(worst) + ")");
+	}
+	{ /* «Show zones» never on air: every other render draws the grade without the zone colours */
+		myobs::SetInputGrade(src, shown);
+		WaitGradeLut(src);
+		myobs::Grade onAir = shown;
+		onAir.showZones = false;
+		int cells = 0;
+		const int worst = GradeWorst(src, onAir, nullptr, &cells);
+		Check(cells == 144 && worst <= 3, "colour zones: «Show zones» is not seen on air, only in the panel (worst " + std::to_string(worst) + ")");
 	}
 	obs_source_release(src);
 	/* the speed: zones cost a few ALU per pixel, no extra pass */
