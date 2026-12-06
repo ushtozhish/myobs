@@ -6,11 +6,37 @@
 
 **A live production program for Windows: vMix-style switching, broadcast-hardware reliability.**
 
-> Version **0.11.1 (beta)**. Everything described below works end to end and is checked by automatic
+> Version **0.12.0 (beta)**. Everything described below works end to end and is checked by automatic
 > tests on every build. The program is being tested on real broadcast hardware now.
 > Download: [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
 
-### What's new in 0.11.2
+### What's new in 0.12
+
+- **New main window layout.** The resource line is one thin line at the very bottom (never wraps; GPU named
+  «NVIDIA GPU / AMD GPU / Intel GPU», the full name in its tool tip). «● Record» and «● Live ▾» sit above the right
+  corner of PROGRAM: grey when off, red like CUT with their time when on (the arrow of «Live» opens the stream
+  settings). The transition row: CUT / FADE / MERGE / stingers on the left, four coloured overlay squares on the
+  right (left click — to air, right click — show it in PREVIEW, the square turns yellow; a CUT / FADE never takes a
+  previewed overlay to air). Bottom strip: «+ Sources ▴» (one column, «Blank» first) on the left; Analytics,
+  Multiview, Screens ▴, Layers, Colour, Mixer on the right.
+- **Virtual camera «MyOBS Camera»** (see its section below): Media Foundation on Windows 11 (Chrome, Edge, Zoom,
+  Telegram, Skype, vMix), DirectShow on Windows 10; program, clean program, preview, multiview, a screen or any
+  input; sound through VB-CABLE kept in sync with the device's clock.
+- **Clip:** the «on air» mode (once / backwards / loop / ping-pong) and the «off air» rule (from the start / pause /
+  keep playing) no longer fight. Editing keys for the clip in PREVIEW: **Space** play / pause, J / K / L, arrows,
+  Shift+arrows, I / O, Alt+I / O, Home / End. **CUT is now Ctrl+Space** (a saved «Space → CUT» moves by itself).
+  Arrows, Home and End are left to a fader, knob or list that has the focus.
+- **Colour:** a grade for a single layer (button «Colour» in the Layers window, mark ◆); tonal zones Shadows /
+  Mids / Highlights with hue, saturation, balance and brightness; eyedropper «Make neutral»; «Remove colour cast»
+  (greys cleaned, saturated colours untouched); 4 presets. «Show zones» paints only the Colour panel's picture,
+  never the air.
+- **Key:** spill «Luma compensation» and matte «Noise reduction»; the key's cost in Analytics.
+- **Project tab:** all 9 frame rates (fractional ones exact), «Vertical» button, default fit of new inputs.
+- **NDI / SRT outputs:** a «Start» list instead of a tick — by hand / with MyOBS / with «Live» / with «Record».
+- **Encoder:** files dragged within the queue, «Up / Down in the queue».
+- **Fixed:** libobs gave an inexact frame duration — a clip showed a frame twice once a second and fell behind.
+
+### Also new in 0.12 (titles, colour input, key)
 
 - **Title Designer** (the window of every «Title» / «Timer» input): layers — text, rectangle, ellipse, line,
   picture, logo, timer / clock, group; each with position, size, rotation, anchor, opacity, crop, shadow,

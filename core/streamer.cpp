@@ -21,6 +21,24 @@ static bool IsMpegTs(const std::string &server)
 	return server.rfind("srt://", 0) == 0 || server.rfind("rist://", 0) == 0;
 }
 
+static bool IsSrtListener(const std::string &server)
+{
+	return server.rfind("srt://", 0) == 0 && server.find("mode=listener") != std::string::npos;
+}
+
+/* An SRT listener without a receiver waits in OBS's libsrt_listen with no end and nothing interrupts it: the
+ * output's stop and destroy join that thread, so switching it off - and closing MyOBS - hung for good (the demo
+ * runs timed out at their exit: ~Streamer joined a supervisor stuck in obs_output_release). With FFmpeg's own
+ * «listen_timeout» (microseconds) the wait ends every few seconds; the supervisor listens again at once. */
+static constexpr int64_t kListenTimeoutUs = 3000000;
+
+static std::string ServerForOutput(const std::string &server)
+{
+	if (!IsSrtListener(server) || server.find("listen_timeout=") != std::string::npos)
+		return server;
+	return server + (server.find('?') == std::string::npos ? "?" : "&") + "listen_timeout=" + std::to_string(kListenTimeoutUs);
+}
+
 const char *StreamStateText(StreamState s)
 {
 	switch (s) {
@@ -178,7 +196,7 @@ bool Streamer::Start(const StreamTarget &t)
 	}
 
 	obs_data_t *ss = obs_data_create();
-	obs_data_set_string(ss, "server", t.server.c_str());
+	obs_data_set_string(ss, "server", ServerForOutput(t.server).c_str());
 	obs_data_set_string(ss, "key", t.key.c_str());
 	/* SRT: the stream id is the key, the passphrase goes as the service password (rtmp_custom gives it to
 	 * the MPEG-TS output as the SRT passphrase) */
@@ -319,6 +337,19 @@ void Streamer::Supervise()
 					blog(LOG_INFO, "[MyOBS] stream «%s»: connected", p.target.name.c_str());
 				p.reconnects = 0;
 				p.error.clear();
+			}
+			/* (only after the whole wait: a listener that fails at once - its port taken - goes the usual way, with its error) */
+			if (IsSrtListener(p.target.server) && p.state == (int)StreamState::Connecting && p.stopped.load() &&
+			    now - p.sampleMs >= kListenTimeoutUs / 1000 - 500 && p.stopped.exchange(false)) {
+				/* a listener's wait ran out (listen_timeout) with no receiver: listen again, no error, no attempt counted */
+				RenewOutput(p);
+				if (p.output)
+					Connect(p);
+				else {
+					p.state = (int)StreamState::Waiting;
+					p.retryAtMs = now + retryFirstMs_;
+				}
+				continue;
 			}
 			if (p.stopped.exchange(false)) {
 				p.error = StopText(p.stopCode, p.output ? obs_output_get_last_error(p.output) : nullptr);

@@ -2083,10 +2083,21 @@ inline void Run(QWidget *parent, myobs::Switcher *sw, const std::function<void(Q
 	withMask.masks.push_back(hold);
 	w->SetKey(withMask);
 	w->SelectMaskPoint(0, 2);
-	WaitPictures(w, 3);
 	{
-		const QImage mm = w->Canvas()->ViewImage();
-		const int stand = mm.isNull() ? -1 : qRed(mm.pixel((int)(0.866 * (mm.width() - 1)), (int)(0.6 * (mm.height() - 1))));
+		/* the stand's pixel until the mask is in it (at most 10 s): how many pictures that takes depends on the
+		 * runner - a slow one (150 %, software renderer) is still showing the matte of before after three */
+		auto standNow = [w]() {
+			const QImage mm = w->Canvas()->ViewImage();
+			return mm.isNull() ? -1 : qRed(mm.pixel((int)(0.866 * (mm.width() - 1)), (int)(0.6 * (mm.height() - 1))));
+		};
+		WaitPictures(w, 3);
+		int stand = standNow();
+		QElapsedTimer t;
+		t.start();
+		while ((stand < 0 || stand > 12) && t.elapsed() < 10000) {
+			WaitPictures(w, 1, 1000);
+			stand = standNow();
+		}
 		check(stand >= 0 && stand <= 12, QString("key window: the garbage mask removes the light stand (%1)").arg(stand));
 	}
 	w->SetView(0); /* the masks with their points and handles on the picture */

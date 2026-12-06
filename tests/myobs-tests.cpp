@@ -484,6 +484,25 @@ double SettledLevel()
 	return n ? sum / n : -1.0;
 }
 
+/* like SettledLevel, but the median of the blocks: a few quiet blocks (a looping clip's restart, a block
+ * the limiter is still catching) do not pull the level down */
+double SettledLevelMedian()
+{
+	std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+	const uint64_t from = os_gettime_ns() - 400000000ULL;
+	std::vector<double> v;
+	{
+		std::lock_guard<std::mutex> lock(g_audioMutex);
+		for (auto &[t, x] : g_audioBlocks)
+			if (t >= from)
+				v.push_back(x);
+	}
+	if (v.empty())
+		return -1.0;
+	std::nth_element(v.begin(), v.begin() + (long)(v.size() / 2), v.end());
+	return v[v.size() / 2];
+}
+
 obs_source_t *MakeSoundInput(int id, double level)
 {
 	obs_data_t *s = obs_data_create();
@@ -2680,7 +2699,7 @@ void TestClipEffects()
 			p.limOn = true;
 			p.limCeiling = -1.0;
 			chain->Set(p);
-			const double lim = SettledLevel();
+			const double lim = SettledLevelMedian();
 			std::printf("  clip effects: gain +20 dB and limiter -1 dBFS: level %.4f (%.2f dBFS)\n", lim, 20.0 * std::log10(std::max(1e-9, lim)));
 			Check(std::fabs(20.0 * std::log10(std::max(1e-9, lim)) + 1.0) < 0.1, "clip effects: gain +20 dB, limiter -1 dBFS: the clip comes out at -1 dBFS (±0.1)");
 			sw.Audio().SetTrim(clip, 1.0f);
