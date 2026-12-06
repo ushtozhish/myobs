@@ -12070,7 +12070,7 @@ Shift + правый клик или Ctrl + клик — что показыва
     </message>
     <message>
         <source>Edge blur</source>
-        <translation>Размытие края</translation>
+        <translation>Сглаживание края</translation>
     </message>
     <message>
         <source>Eyedropper</source>
@@ -12210,7 +12210,7 @@ Shift + правый клик или Ctrl + клик — что показыва
     </message>
     <message>
         <source>Range</source>
-        <translation>Диапазон</translation>
+        <translation>Порог цветности</translation>
     </message>
     <message>
         <source>Ready keys and your own (all projects); the masks of the input stay</source>
@@ -12254,7 +12254,7 @@ Shift + правый клик или Ctrl + клик — что показыва
     </message>
     <message>
         <source>Shrink / grow</source>
-        <translation>Стянуть / расширить</translation>
+        <translation>Сужение / расширение края</translation>
     </message>
     <message>
         <source>Softens the matte&apos;s edge; pixels of a 1080-line picture</source>
@@ -12262,7 +12262,7 @@ Shift + правый клик или Ctrl + клик — что показыва
     </message>
     <message>
         <source>Softness</source>
-        <translation>Мягкость</translation>
+        <translation>Мягкость края</translation>
     </message>
     <message>
         <source>Spill (reflections of the background)</source>
@@ -12282,7 +12282,7 @@ Shift + правый клик или Ctrl + клик — что показыва
     </message>
     <message>
         <source>Suppression</source>
-        <translation>Подавление</translation>
+        <translation>Подавление рефлекса</translation>
     </message>
     <message>
         <source>Take the key and its masks off the input</source>
@@ -12355,6 +12355,22 @@ Shift + правый клик или Ctrl + клик — что показыва
     <message>
         <source>− shrinks the matte (cuts a fringe), + grows it; pixels of a 1080-line picture</source>
         <translation>− стягивает матт (срезает кайму), + расширяет; пиксели картинки в 1080 строк</translation>
+    </message>
+    <message>
+        <source>Brightness</source>
+        <translation>Компенсация яркости</translation>
+    </message>
+    <message>
+        <source>Brightness where the reflection was removed: 100 % — kept as it was (the face does not go dark), less — the plain subtraction of the background&apos;s colour, more — brighter</source>
+        <translation>Яркость там, где убрано отражение: 100 % — остаётся как было (лицо не проваливается), меньше — простое вычитание цвета фона, больше — светлее</translation>
+    </message>
+    <message>
+        <source>Noise</source>
+        <translation>Подавление шума</translation>
+    </message>
+    <message>
+        <source>The matte is taken from the pixel together with its neighbours: the compression noise of a camera or a stream does not reach the edge (0 — the pixel alone, the sharpest matte)</source>
+        <translation>Матт берётся с пикселя вместе с соседними: шум сжатия камеры или потока не доходит до края (0 — только сам пиксель, самый резкий матт)</translation>
     </message>
 </context>
 <context>

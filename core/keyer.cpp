@@ -80,6 +80,13 @@ KeyParams MakeKeyParams(const Key &k)
 	if (p.clipWhite < p.clipBlack + 0.001f)
 		p.clipWhite = std::min(p.clipBlack + 0.001f, 1.001f);
 	p.spill = Sat(Finite(k.spill, 1.0f));
+	p.spillLuma = std::clamp(Finite(k.spillLuma, 1.0f), 0.0f, 1.5f);
+	p.noise = Sat(Finite(k.noise, 0.5f));
+	/* the screen's strongest channel: what the plain subtraction takes away (green or blue screen) */
+	const int dom = p.scr[1] >= p.scr[0] && p.scr[1] >= p.scr[2] ? 1 : (p.scr[2] >= p.scr[0] ? 2 : 0);
+	for (int c = 0; c < 3; c++)
+		p.dom[c] = c == dom ? 1.0f : 0.0f;
+	p.domW = dom == 0 ? kKr : dom == 1 ? kKg : kKb;
 	float tone[3];
 	for (int c = 0; c < 3; c++)
 		tone[c] = Sat(Finite(k.spillTone[c], 0.5f));
@@ -127,6 +134,20 @@ void KeyPixel(const KeyParams &p, float a, const float rgb[3], float out[3])
 	const float s = p.spill * std::max(0.0f, along - 0.5f * p.balance * std::sqrt(px * px + py * py));
 	cb += s * (p.tone[0] - p.u[0]);
 	cr += s * (p.tone[1] - p.u[1]);
+	/* brightness: the chroma alone changed, so Y stays - what «luma compensation» 1 means. Less than 1
+	 * goes toward the plain subtraction of the screen's own channel (darker, as a channel despill does). */
+	if (p.spillLuma < 0.999f) {
+		float dm = 0.0f, other = 0.0f;
+		for (int c = 0; c < 3; c++) {
+			const float v = std::max(C[c], 0.0f);
+			if (p.dom[c] > 0.5f)
+				dm = v;
+			else
+				other = std::max(other, v);
+		}
+		const float excess = p.spill * std::max(0.0f, dm - other);
+		y -= (1.0f - p.spillLuma) * excess * p.domW;
+	}
 	RgbOf(y, cb, cr, C);
 	const float top = std::max(1.0f, std::max(rgb[0], std::max(rgb[1], rgb[2])));
 	for (int c = 0; c < 3; c++)
@@ -358,6 +379,8 @@ obs_data_t *KeyToData(const Key &k)
 	obs_data_set_double(d, "gain", k.gain);
 	obs_data_set_double(d, "balance", k.balance);
 	obs_data_set_double(d, "spill", k.spill);
+	obs_data_set_double(d, "spill_luma", k.spillLuma);
+	obs_data_set_double(d, "noise", k.noise);
 	obs_data_set_double(d, "luma_threshold", k.lumaThreshold);
 	obs_data_set_double(d, "luma_softness", k.lumaSoftness);
 	obs_data_set_bool(d, "luma_invert", k.lumaInvert);
@@ -418,6 +441,8 @@ Key KeyFromData(obs_data_t *d)
 	k.gain = std::clamp(num(d, "gain", k.gain), 0.0f, 4.0f);
 	k.balance = std::clamp(num(d, "balance", k.balance), 0.0f, 2.0f);
 	k.spill = Sat(num(d, "spill", k.spill));
+	k.spillLuma = std::clamp(num(d, "spill_luma", k.spillLuma), 0.0f, 1.5f);
+	k.noise = Sat(num(d, "noise", k.noise));
 	k.lumaThreshold = Sat(num(d, "luma_threshold", k.lumaThreshold));
 	k.lumaSoftness = Sat(num(d, "luma_softness", k.lumaSoftness));
 	k.lumaInvert = obs_data_get_bool(d, "luma_invert");
@@ -499,6 +524,10 @@ uniform float khi;
 uniform float clip_b;
 uniform float clip_w;
 uniform float spill;
+uniform float spill_luma;
+uniform float noise;
+uniform float3 dom;
+uniform float dom_w;
 uniform float2 tone;
 uniform float luma_lo;
 uniform float luma_soft;
@@ -606,10 +635,23 @@ float4 PSMask(VertData v_in) : TARGET
 	return float4(m, m, m, 1.0);
 }
 
+/* the colour the matte is taken from: the pixel, or the pixel with its two neighbours half a texel
+ * away (2:1:1) - the compression noise of a camera or a stream does not reach the edge then */
+float3 key_source(float2 uv)
+{
+	float4 c0 = image.Sample(ptSampler, uv);
+	float3 g = enc3(unpremul(c0));
+	if (noise <= 0.0)
+		return g;
+	float4 c1 = image.Sample(linSampler, uv + float2(texel.x * 0.5, 0.0));
+	float4 c2 = image.Sample(linSampler, uv + float2(0.0, texel.y * 0.5));
+	float3 avg = (g * 2.0 + enc3(unpremul(c1)) + enc3(unpremul(c2))) * 0.25;
+	return lerp(g, avg, noise);
+}
+
 float4 PSMatte(VertData v_in) : TARGET
 {
-	float4 c = image.Sample(ptSampler, v_in.uv);
-	float m = matte_of(enc3(unpremul(c)));
+	float m = matte_of(key_source(v_in.uv));
 	return float4(m, m, m, 1.0);
 }
 
@@ -652,6 +694,14 @@ float3 key_colour(float3 g, float a)
 	float2 pv = v.yz - along * dir_u;
 	float s = spill * max(0.0, along - 0.5 * bal * length(pv));
 	v.yz = v.yz + s * (tone - dir_u);
+	/* the chroma alone changed, so the brightness stays («luma compensation» 1); less than 1 goes
+	 * toward the plain subtraction of the screen's own channel, which darkens the pixel */
+	if (spill_luma < 0.999) {
+		float dm = dot(max(cc, float3(0.0, 0.0, 0.0)), dom);
+		float3 rest = max(cc, float3(0.0, 0.0, 0.0)) * (float3(1.0, 1.0, 1.0) - dom);
+		float other = max(rest.r, max(rest.g, rest.b));
+		v.x = v.x - (1.0 - spill_luma) * spill * max(0.0, dm - other) * dom_w;
+	}
 	cc = max(rgb_of(v), float3(0.0, 0.0, 0.0));
 	float top = max(1.0, max(g.r, max(g.g, g.b)));
 	/* un-premultiplied, so never beyond the brightest channel of the pixel: 1 / a of a nearly
@@ -908,6 +958,8 @@ void Sanitize(Key &k)
 	k.gain = p.gain;
 	k.balance = p.balance;
 	k.spill = p.spill;
+	k.spillLuma = p.spillLuma;
+	k.noise = p.noise;
 	for (float &t : k.spillTone)
 		t = Sat(Finite(t, 0.5f));
 	k.lumaThreshold = Sat(Finite(k.lumaThreshold, 0.5f));
@@ -1079,6 +1131,12 @@ void SetParams(gs_effect_t *e, const KeyParams &p)
 	gs_effect_set_float(P(e, "clip_b"), p.clipBlack);
 	gs_effect_set_float(P(e, "clip_w"), p.clipWhite);
 	gs_effect_set_float(P(e, "spill"), p.spill);
+	gs_effect_set_float(P(e, "spill_luma"), p.spillLuma);
+	gs_effect_set_float(P(e, "noise"), p.noise);
+	vec3 d;
+	vec3_set(&d, p.dom[0], p.dom[1], p.dom[2]);
+	gs_effect_set_vec3(P(e, "dom"), &d);
+	gs_effect_set_float(P(e, "dom_w"), p.domW);
 	vec2 t;
 	vec2_set(&t, p.tone[0], p.tone[1]);
 	gs_effect_set_vec2(P(e, "tone"), &t);
@@ -1285,6 +1343,9 @@ void Render(void *data, gs_effect_t *)
 			f->tb = gs_texrender_create(GS_R16F, GS_ZS_NONE);
 		/* 1. the matte */
 		SetParams(e, p);
+		vec2 tx;
+		vec2_set(&tx, 1.0f / cx, 1.0f / cy);
+		gs_effect_set_vec2(P(e, "texel"), &tx);
 		InputPass(f, "Matte", f->ta, cx, cy);
 		/* 2. shrink / grow: min / max, horizontal then vertical */
 		const float scale = cy / 1080.0f;

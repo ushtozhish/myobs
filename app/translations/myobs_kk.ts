@@ -12344,6 +12344,22 @@ Shift + оң жақ шерту немесе Ctrl + шерту — не көрс�
         <source>− shrinks the matte (cuts a fringe), + grows it; pixels of a 1080-line picture</source>
         <translation>− маттты тарылтады (жиекті кеседі), + кеңейтеді; 1080 жолдық суреттің пикселдері</translation>
     </message>
+    <message>
+        <source>Brightness</source>
+        <translation>Жарықтықты өтеу</translation>
+    </message>
+    <message>
+        <source>Brightness where the reflection was removed: 100 % — kept as it was (the face does not go dark), less — the plain subtraction of the background&apos;s colour, more — brighter</source>
+        <translation>Шағылыс алынған жердегі жарықтық: 100 % — бұрынғыдай қалады (бет қарайып кетпейді), азырақ — фон түсін жай шегеру, көбірек — ашығырақ</translation>
+    </message>
+    <message>
+        <source>Noise</source>
+        <translation>Шуды басу</translation>
+    </message>
+    <message>
+        <source>The matte is taken from the pixel together with its neighbours: the compression noise of a camera or a stream does not reach the edge (0 — the pixel alone, the sharpest matte)</source>
+        <translation>Матт пикселмен бірге көршілерінен алынады: камера мен ағынның сығу шуы шетке жетпейді (0 — тек пикселдің өзі, ең өткір матт)</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>

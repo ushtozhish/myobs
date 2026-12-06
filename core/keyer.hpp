@@ -68,6 +68,8 @@ struct Key {
 	float balance = 0.7f;                       // protection of colours of other hues (Screen Balance)
 	float spill = 1.0f;                         // spill suppression 0..1
 	float spillTone[3] = {0.5f, 0.5f, 0.5f};    // what replaces the spill (grey = neutral), sRGB
+	float spillLuma = 1.0f;                     // brightness kept where spill was removed: 1 = fully, 0 = the plain subtraction
+	float noise = 0.5f;                         // the matte from the pixel and its two neighbours (compression noise on the screen)
 	float lumaThreshold = 0.5f, lumaSoftness = 0.1f;
 	bool lumaInvert = false;                    // luma: keep the dark part (remove a white background)
 	float clipBlack = 0.0f, clipWhite = 1.0f;   // matte levels
@@ -83,8 +85,10 @@ struct KeyParams {
 	float u[2];         // unit chroma direction of the screen (Cb, Cr)
 	float scrLen;       // its chroma length
 	float gain, balance, lo, hi, clipBlack, clipWhite;
-	float spill;
+	float spill, spillLuma, noise;
 	float tone[2];      // chroma of the spill tone / scrLen
+	float dom[3];       // 1 on the screen's strongest channel (green / blue screen), 0 on the others
+	float domW;         // its Rec.709 weight
 	float lumaLo, lumaSoft;
 	bool lumaInvert;
 };
@@ -93,7 +97,8 @@ KeyParams MakeKeyParams(const Key &k);
 // Rec.709 Y'CbCr of video-gamma RGB
 void KeyYCbCr(const float rgb[3], float &y, float &cb, float &cr);
 // the matte of one pixel (video gamma, un-premultiplied): 1 = keep, 0 = removed; range / softness and
-// clip black / white applied (shrink / grow, blur and masks are neighbourhood / shape operations)
+// clip black / white applied (shrink / grow, blur, noise averaging and masks are neighbourhood / shape
+// operations)
 float KeyMatte(const KeyParams &p, const float rgb[3]);
 // the colour of a pixel that stays with key alpha `a` (screen subtraction and spill in chroma mode):
 // rgb in video gamma, un-premultiplied; out = the foreground colour, un-premultiplied, video gamma

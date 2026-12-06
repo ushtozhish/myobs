@@ -189,9 +189,15 @@ Older names still run (not listed): `mute` (use `audio`, inverted), `afv` (use `
 - Filter `myobs_key` on the input source, always UNDER the colour grade (first the key, then the colour:
   PlaceUnderGrade on every SetInputKey). `SetInputKey / InputKey / HasInputKey / RemoveInputKey / SetInputKeyBypass`.
   A new key from the window starts bypassed (on air only after «Кей включён»). Project: input JSON `key`.
+- Every pass sets its own values right before its draw: gs_technique_end clears every parameter of the
+  effect (effect.c), and a pass whose constants were never set draws NOTHING (Direct3D: «Not all shader
+  parameters were set»); gs_effect_loop refuses to start inside a scene's render, so the passes go through
+  gs_technique_* (DrawTech), and an unbound texture is never sampled.
 - Chroma: screen-relative colour difference in Rec.709 Y'CbCr (video gamma): k = gain·(along − balance·perp)/|S|,
   alpha from range / softness, clip black / white; GPU passes in R16F: matte → shrink/grow (min/max) → Gaussian
-  blur → final (garbage / holdout mask texture, screen subtraction, spill in the chroma plane with a replacement tone).
+  blur → masks (own pass) → final (screen subtraction, spill in the chroma plane with a replacement tone,
+  «luma compensation» = how much of Y' stays where the spill was removed). The matte may be taken from the
+  pixel with its two half-texel neighbours (2:1:1, «noise»), as the operator's own vMix-like script does.
   Luma: Y' threshold / softness / invert. CPU reference: KeyMatte / KeyPixel / RasterKeyMasks (tests compare).
 - Masks: closed outlines of KeyPoint (frame 0..1, handles as offsets, per-point Bezier / straight), rasterised on
   the caller's thread (8 sub-scanlines, exact span coverage, 3× box ≈ Gaussian feather), RGBA8 texture (R garbage,

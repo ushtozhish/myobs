@@ -499,7 +499,10 @@ with alpha, recordings — its background is transparent. Order: first the key, 
   **Range** — how far from that colour still counts as background, **Softness** — the soft transition (hair,
   motion blur), **Strength** — takes out shadows on the screen too, **Balance** — protects colours of other hues
   (yellow, cyan, skin). **Spill**: suppression of the background's colour reflected on edges and skin, replaced by
-  a neutral grey (brightness kept) or a tone of your choice.
+  a neutral grey or a tone of your choice, with **Brightness** — how much of the brightness stays where the
+  reflection was removed (100 % = the face does not go dark, 0 % = the plain subtraction of the colour).
+  **Noise**: the matte is taken from the pixel together with its neighbours, so the compression noise of a
+  camera or a stream does not reach the edge (0 % = the pixel alone, the sharpest matte).
 - **Luma Key**: threshold, softness, invert (black background — off, white background — on).
 - **Matte**: shrink / grow, edge blur, clip black / white. Views **Picture** (as it comes in, for the eyedropper),
   **Matte** (white stays), **Overlay** (the result over a checkerboard).

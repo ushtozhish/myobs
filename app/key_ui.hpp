@@ -1123,6 +1123,9 @@ public:
 			     TR("Key", "Screen gain: more — shadows and dark parts of the background go too"));
 		balance_ = knob(cg, 3, TR("Key", "Balance"), Spec{0, 200, def.balance * 100, 0, " %"}, [](myobs::Key &k, double v) { k.balance = (float)(v / 100); },
 				TR("Key", "Protects colours of other hues (yellow, cyan, skin): more — safer, less — more of the background's neighbours removed"));
+		noise_ = knob(cg, 4, TR("Key", "Noise"), Spec{0, 100, def.noise * 100, 0, " %"}, [](myobs::Key &k, double v) { k.noise = (float)(v / 100); },
+			      TR("Key", "The matte is taken from the pixel together with its neighbours: the compression noise of a camera or a stream does not "
+					"reach the edge (0 — the pixel alone, the sharpest matte)"));
 		cb->addLayout(cg);
 		auto *st = new QLabel(QString("<b>%1</b>").arg(TR("Key", "Spill (reflections of the background)").toHtmlEscaped()), chromaBox_);
 		st->setWordWrap(true);
@@ -1130,6 +1133,10 @@ public:
 		auto *sg = new QGridLayout();
 		spill_ = knob(sg, 0, TR("Key", "Suppression"), Spec{0, 100, def.spill * 100, 0, " %"}, [](myobs::Key &k, double v) { k.spill = (float)(v / 100); },
 			      TR("Key", "Removes the background's colour reflected on the edges, hair and skin"));
+		spillLuma_ = knob(sg, 2, TR("Key", "Brightness"), Spec{0, 150, def.spillLuma * 100, 0, " %"},
+				  [](myobs::Key &k, double v) { k.spillLuma = (float)(v / 100); },
+				  TR("Key", "Brightness where the reflection was removed: 100 % — kept as it was (the face does not go dark), less — the plain "
+					    "subtraction of the background's colour, more — brighter"));
 		auto *toneBox = new QVBoxLayout();
 		auto *toneTitle = new QLabel(TR("Key", "Replacement tone"), chromaBox_);
 		toneTitle->setWordWrap(true);
@@ -1144,7 +1151,7 @@ public:
 		toneBox->addLayout(toneRow);
 		toneBox->addStretch(1);
 		sg->addLayout(toneBox, 0, 1);
-		sg->setColumnStretch(2, 1);
+		sg->setColumnStretch(3, 1);
 		cb->addLayout(sg);
 		pv->addWidget(chromaBox_);
 		/* luma */
@@ -1654,6 +1661,8 @@ private:
 		gain_->SetValue(key_.gain * 100);
 		balance_->SetValue(key_.balance * 100);
 		spill_->SetValue(key_.spill * 100);
+		spillLuma_->SetValue(key_.spillLuma * 100);
+		noise_->SetValue(key_.noise * 100);
 		lumaThr_->SetValue(key_.lumaThreshold * 100);
 		lumaSoft_->SetValue(key_.lumaSoftness * 100);
 		lumaInv_->setChecked(key_.lumaInvert);
@@ -1816,7 +1825,8 @@ private:
 	QPushButton *delMask_ = nullptr, *curve_ = nullptr, *straight_ = nullptr, *delPoint_ = nullptr, *finish_ = nullptr;
 	QLabel *status_ = nullptr, *zoomLabel_ = nullptr, *screenHex_ = nullptr;
 	QWidget *chromaBox_ = nullptr, *lumaBox_ = nullptr, *maskProps_ = nullptr;
-	knobui::Knob *range_ = nullptr, *soft_ = nullptr, *gain_ = nullptr, *balance_ = nullptr, *spill_ = nullptr, *lumaThr_ = nullptr, *lumaSoft_ = nullptr;
+	knobui::Knob *range_ = nullptr, *soft_ = nullptr, *gain_ = nullptr, *balance_ = nullptr, *spill_ = nullptr, *spillLuma_ = nullptr, *noise_ = nullptr;
+	knobui::Knob *lumaThr_ = nullptr, *lumaSoft_ = nullptr;
 	knobui::Knob *choke_ = nullptr, *blur_ = nullptr, *clipB_ = nullptr, *clipW_ = nullptr, *feather_ = nullptr;
 	QCheckBox *lumaInv_ = nullptr, *invert_ = nullptr, *maskOn_ = nullptr;
 	QListWidget *masks_ = nullptr;

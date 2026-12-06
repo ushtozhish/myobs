@@ -113,6 +113,7 @@ myobs::Key GreenKey()
 	myobs::Key k = myobs::KeyPreset(0);
 	for (int c = 0; c < 3; c++)
 		k.screen[c] = kBg[c] / 255.0f; /* what the eyedropper takes from the screen */
+	k.noise = 0.0f; /* the pixel alone: the matte is compared with the CPU reference pixel by pixel */
 	return k;
 }
 
@@ -196,6 +197,17 @@ void Math()
 		float warm[3];
 		myobs::KeyPixel(myobs::MakeKeyParams(toned), 1.0f, spilled, warm);
 		Check(warm[0] - warm[2] > out[0] - out[2] + 0.01f, "key maths: the spill replaced by the chosen tone (warmer)");
+		{ /* brightness where the spill was removed: 1 keeps Y', 0 = the plain channel subtraction (darker) */
+			myobs::Key dark = key;
+			dark.spillLuma = 0.0f;
+			float plain[3];
+			myobs::KeyPixel(myobs::MakeKeyParams(dark), 1.0f, spilled, plain);
+			float y2, cb2, cr2;
+			myobs::KeyYCbCr(plain, y2, cb2, cr2);
+			Check(y2 < y0 - 0.01f && std::fabs(y1 - y0) < 1e-3f && GreenExcess(plain) < GreenExcess(spilled) - 0.02f,
+			      "key maths: luma compensation - 0 % darkens the despilled pixel (" + std::to_string(y2) + " of " + std::to_string(y0) +
+				      "), 100 % keeps its brightness");
+		}
 		const float yellow[3] = {0.95f, 0.85f, 0.10f};
 		myobs::KeyPixel(p, 1.0f, yellow, out);
 		Check(std::fabs(out[1] - yellow[1]) < 0.02f, "key maths: despill leaves yellow alone");
@@ -592,6 +604,24 @@ void Run()
 		softB += a > 12 && a < 243;
 	}
 	Check(softB > soft + 10, "key GPU: edge blur widens the soft edge (" + std::to_string(soft) + " -> " + std::to_string(softB) + " px)");
+
+	{ /* the matte from the pixel and its neighbours: the key still works, the edge a little softer */
+		myobs::Key n = GreenKey();
+		n.noise = 1.0f;
+		myobs::SetInputKey(src, n);
+		px = Read(src, stride);
+		int bg = 0, obj = 255, soft2 = 0;
+		for (auto [x, y] : {std::pair{5, 5}, {kW - 5, kH - 5}, {kW / 2, 10}})
+			bg = std::max(bg, At(px, stride, x, y).a);
+		for (auto [x, y] : {std::pair{cx, cy}, {(int)(kW * 0.12f), cy}})
+			obj = std::min(obj, At(px, stride, x, y).a);
+		for (int x = cx + r - 14; x <= cx + r + 14; x++) {
+			const int a = At(px, stride, x, cy).a;
+			soft2 += a > 12 && a < 243;
+		}
+		Check(bg <= 5 && obj >= 250 && soft2 >= 3, "key GPU: noise averaging (background " + std::to_string(bg) + ", object " + std::to_string(obj) +
+								   ", soft edge " + std::to_string(soft2) + " px)");
+	}
 
 	/* bypass: the input as it is */
 	myobs::SetInputKeyBypass(src, true);
