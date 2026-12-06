@@ -80,6 +80,8 @@ jobs:
             # then as many of the other threads as fit
             if ($cdb) {
               $st = & $cdb -p $p.Id -y "$(Split-Path $exe);srv*" -lines -c '~0kn 40; ~*kn 20; qd' 2>&1
+              # without the debugger's own chatter (one ModLoad line per DLL filled the 140 lines before the main thread)
+              $st = @($st | Where-Object { $_ -notmatch '^(ModLoad:|\s+(ExtensionRepository|UseExperimental|AllowNuget|NonInteractive|AllowParallel|EnableRedirect|-- |---->)|\*{5}|>{5}|Microsoft \(R\)|Copyright|Symbol search|Executable search|Response|OK |Deferred|\|)' })
               $st | Select-Object -First 140 | ForEach-Object { Write-Host $_ }
               Write-Host '==== (the other threads, the end of the dump)'
               $st | Select-Object -Last 460 | ForEach-Object { Write-Host $_ }
