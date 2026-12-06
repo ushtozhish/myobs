@@ -718,48 +718,6 @@ float4 PSFinal(VertData v_in) : TARGET
 	return float4(clamp(outc, float3(0.0, 0.0, 0.0), float3(64.0, 64.0, 64.0)), oa);
 }
 
-float4 PSDbgF1(VertData v_in) : TARGET
-{
-	float4 c = image.Sample(linSampler, v_in.uv);
-	return float4(1.0, 0.0, 0.0, key_alpha(v_in.uv) * c.a);
-}
-
-float4 PSDbgF2(VertData v_in) : TARGET
-{
-	float4 c = image.Sample(linSampler, v_in.uv);
-	float a = key_alpha(v_in.uv);
-	float3 f = key_colour(enc3(unpremul(c)), a);
-	return float4(0.0, f.g, 0.0, a * c.a);
-}
-
-float4 PSDbgThree(VertData v_in) : TARGET
-{
-	float4 c = image.Sample(linSampler, v_in.uv);
-	float a = mtex.Sample(linSampler, v_in.uv).r;
-	float m = mask_tex.Sample(linSampler, v_in.uv).r;
-	return float4(a, c.g, m, 1.0);
-}
-
-float4 PSDbgAlpha(VertData v_in) : TARGET
-{
-	float a = mtex.Sample(linSampler, v_in.uv).r;
-	return float4(1.0, 0.0, 0.0, a);
-}
-
-float4 PSDbgTwo(VertData v_in) : TARGET
-{
-	float4 c = image.Sample(linSampler, v_in.uv);
-	float a = mtex.Sample(linSampler, v_in.uv).r;
-	return float4(a, c.g, 0.0, 1.0);
-}
-
-float4 PSDbgTwoSwap(VertData v_in) : TARGET
-{
-	float a = mtex.Sample(linSampler, v_in.uv).r;
-	float4 c = image.Sample(linSampler, v_in.uv);
-	return float4(a, c.g, 0.0, 1.0);
-}
-
 float4 PSCopy(VertData v_in) : TARGET
 {
 	return image.Sample(linSampler, v_in.uv);
@@ -813,66 +771,12 @@ technique Final
 	}
 }
 
-technique DbgF1
-{
-	pass
-	{
-		vertex_shader = VSDefault(v_in);
-		pixel_shader  = PSDbgF1(v_in);
-	}
-}
-
-technique DbgF2
-{
-	pass
-	{
-		vertex_shader = VSDefault(v_in);
-		pixel_shader  = PSDbgF2(v_in);
-	}
-}
-
 technique Mask
 {
 	pass
 	{
 		vertex_shader = VSDefault(v_in);
 		pixel_shader  = PSMask(v_in);
-	}
-}
-
-technique DbgThree
-{
-	pass
-	{
-		vertex_shader = VSDefault(v_in);
-		pixel_shader  = PSDbgThree(v_in);
-	}
-}
-
-technique DbgAlpha
-{
-	pass
-	{
-		vertex_shader = VSDefault(v_in);
-		pixel_shader  = PSDbgAlpha(v_in);
-	}
-}
-
-technique DbgTwo
-{
-	pass
-	{
-		vertex_shader = VSDefault(v_in);
-		pixel_shader  = PSDbgTwo(v_in);
-	}
-}
-
-technique DbgTwoSwap
-{
-	pass
-	{
-		vertex_shader = VSDefault(v_in);
-		pixel_shader  = PSDbgTwoSwap(v_in);
 	}
 }
 
@@ -915,7 +819,6 @@ struct GpuSlot {
 constexpr int kGpuSlots = 4;
 std::atomic<bool> g_timing{false};
 bool g_rangeOpen = false; /* graphics thread: a range of ours is open (no nesting) */
-std::atomic<int> g_debug{0};
 
 struct KeyFilter {
 	obs_source_t *self = nullptr;
@@ -1397,17 +1300,7 @@ void Render(void *data, gs_effect_t *)
 		gs_enable_framebuffer_srgb(true); /* linear out, the target encodes (an SRGB source) */
 		gs_blend_state_push();
 		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
-		const char *tech = bypass ? "Copy"
-					  : g_debug == 1   ? "Copy"
-					    : g_debug == 2 ? "ShowMatte"
-					    : g_debug == 3 ? "DbgAlpha"
-					    : g_debug == 4 ? "DbgTwo"
-					    : g_debug == 5 ? "DbgTwoSwap"
-					    : g_debug == 6 ? "DbgThree"
-					    : g_debug == 7 ? "DbgF1"
-					    : g_debug == 8 ? "DbgF2"
-							   : "Final";
-		DrawTech(e, tech, in, cx, cy);
+		DrawTech(e, bypass ? "Copy" : "Final", in, cx, cy);
 		gs_blend_state_pop();
 		gs_enable_framebuffer_srgb(srgb);
 		drawn = true;
@@ -1587,16 +1480,6 @@ void DrawKeyView(obs_source_t *input, KeyView view, uint32_t w, uint32_t h)
 			if (view == KeyView::Source) {
 				gs_effect_set_texture(P(e, "image"), tex);
 				DrawTech(e, "ShowSource", tex, w, h);
-			} else if (view == KeyView::DebugFinal) {
-				KeyParams p;
-				{
-					std::lock_guard<std::mutex> lock(f->m);
-					p = f->params;
-				}
-				SetParams(e, p);
-				gs_effect_set_texture(P(e, "image"), gs_texrender_get_texture(f->cap));
-				gs_effect_set_texture(P(e, "mtex"), gs_texrender_get_texture(f->ta));
-				DrawTech(e, "Final", tex, w, h);
 			} else {
 				gs_effect_set_texture(P(e, "mtex"), tex); /* the masks are already in it */
 				DrawTech(e, "ShowMatte", tex, w, h);
@@ -1675,36 +1558,6 @@ std::vector<KeyCost> KeyCosts()
 		out.push_back(c);
 	}
 	return out;
-}
-
-std::string KeyDebugInfo(obs_source_t *input)
-{
-	obs_source_t *filter = input ? FindFilter(input, kKeyFilterId) : nullptr;
-	auto *f = filter ? static_cast<KeyFilter *>(obs_obj_get_data(filter)) : nullptr;
-	std::string out;
-	obs_enter_graphics();
-	if (f && f->effect) {
-		const size_t n = gs_effect_get_num_params(f->effect);
-		out = "params " + std::to_string(n) + ":";
-		for (size_t i = 0; i < n; i++) {
-			gs_eparam_t *p = gs_effect_get_param_by_idx(f->effect, i);
-			gs_effect_param_info info = {};
-			gs_effect_get_param_info(p, &info);
-			out += std::string(" ") + (info.name ? info.name : "?") + "/" + std::to_string((int)info.type);
-		}
-		for (const char *t : {"Matte", "Morph", "Blur", "Mask", "Final", "Copy", "ShowSource", "ShowMatte", "DbgAlpha", "DbgTwo", "DbgTwoSwap", "DbgThree", "DbgF1", "DbgF2"})
-			out += std::string(" ") + t + (gs_effect_get_technique(f->effect, t) ? "+" : "-");
-	} else {
-		out = f ? "no effect" : "no key";
-	}
-	obs_leave_graphics();
-	obs_source_release(filter);
-	return out;
-}
-
-void SetKeyDebug(int mode)
-{
-	g_debug = mode;
 }
 
 void SetKeyTiming(bool on)

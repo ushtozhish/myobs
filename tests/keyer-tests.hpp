@@ -480,22 +480,6 @@ void Run()
 			obs_leave_graphics();
 			return std::pair{out, ls};
 		};
-		{
-			std::printf("  key effect: %s\n", myobs::KeyDebugInfo(src).c_str());
-			const auto [dv, dls] = view(myobs::KeyView::DebugFinal);
-			std::printf("  key debug: Final drawn like the views: centre alpha %d corner %d\n", dv.empty() ? -1 : At(dv, dls, cx, cy).a,
-				    dv.empty() ? -1 : At(dv, dls, 5, 5).a);
-			const char *names[] = {"Copy", "ShowMatte", "DbgAlpha", "DbgTwo", "DbgTwoSwap", "DbgThree", "DbgF1", "DbgF2"};
-			for (int mode = 1; mode <= 8; mode++) {
-				myobs::SetKeyDebug(mode);
-				uint32_t st = 0;
-				const auto p2 = ReadSource(src, kW, kH, st);
-				const Px c = At(p2, st, cx, cy), e = At(p2, st, 5, 5);
-				std::printf("  key debug: final pass as %-10s centre %3d,%3d,%3d,%3d  corner %3d,%3d,%3d,%3d\n", names[mode - 1], c.r, c.g, c.b,
-					    c.a, e.r, e.g, e.b, e.a);
-			}
-			myobs::SetKeyDebug(0);
-		}
 		const auto [sv, sls] = view(myobs::KeyView::Source);
 		const auto [mv, mls] = view(myobs::KeyView::Matte);
 		const bool views = !sv.empty() && !mv.empty();

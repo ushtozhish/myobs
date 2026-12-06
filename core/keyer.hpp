@@ -137,11 +137,7 @@ void SetInputKeyBypass(obs_source_t *input, bool bypass);
 
 // The «Кей» window's picture (graphics thread, inside a texture render of w x h): the input as it comes
 // into the key, the matte (masks included, white = stays), or the result (the input as everywhere).
-enum class KeyView { Source = 0, Matte = 1, Result = 2, DebugFinal = 3 };
-// tests: 0 normal; the final pass drawn with another technique (1 Copy, 2 ShowMatte, 3 DbgAlpha,
-// 4 DbgTwo, 5 DbgTwoSwap): diagnostics of the GPU path
-void SetKeyDebug(int mode);
-std::string KeyDebugInfo(obs_source_t *input); // what the key's effect holds (params, techniques)
+enum class KeyView { Source = 0, Matte = 1, Result = 2 };
 void DrawKeyView(obs_source_t *input, KeyView view, uint32_t w, uint32_t h);
 // tests: the matte texture of the last render (before the masks), read back (graphics context entered inside)
 bool ReadKeyMatte(obs_source_t *input, std::vector<float> &out, uint32_t &w, uint32_t &h);
