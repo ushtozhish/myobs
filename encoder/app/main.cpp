@@ -122,6 +122,24 @@ public:
 		const myobs::enc::Item third = w_->QueueRef().Snapshot().at(2);
 		Check(third.inFrame == 39 && third.outFrame == 159, QString("the queue keeps the player's in / out (%1..%2)").arg(third.inFrame).arg(third.outFrame));
 
+		/* the rows reorder the queue: the table drags internally and the drop puts the file at its new place
+		 * (the drop handler and the row menu both call MoveRow) */
+		{
+			auto *table = w_->Table();
+			Check(table->dragDropMode() == QAbstractItemView::InternalMove && table->dragEnabled(),
+			      "the queue: rows can be dragged to reorder");
+			const auto before = w_->QueueRef().Snapshot();
+			const bool moved = w_->MoveRow(2, 0); /* the last file to the front */
+			Pump(200);
+			const auto after = w_->QueueRef().Snapshot();
+			Check(moved && after.size() == before.size() && after[0].id == before[2].id && after[1].id == before[0].id &&
+				      after[2].id == before[1].id,
+			      "the queue: a row dragged to the top runs first, the others keep their order");
+			Check(w_->MoveRow(0, 2) && w_->QueueRef().Snapshot().at(2).id == before[2].id,
+			      "the queue: dragged back, the order is as it was");
+			Pump(200);
+		}
+
 		/* the queue at work */
 		w_->StartQueue(false);
 		QElapsedTimer t;

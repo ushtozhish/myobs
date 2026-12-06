@@ -58,6 +58,9 @@ public:
 	bool Remove(int id);                       // not while it runs
 	bool SetRange(int id, int64_t inFrame, int64_t outFrame); // waiting / finished items only
 	void Move(int id, int delta);
+	/* the file put at position `index` of the queue (rows dragged in the window; what runs next changes,
+	 * the file being encoded goes on to its end). false: no such file, or it is there already */
+	bool MoveTo(int id, int index);
 	void SetSettings(const Settings &s);
 	Settings CurrentSettings() const;
 	void SetRule(const OutputRule &r);

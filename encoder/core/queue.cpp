@@ -119,6 +119,22 @@ void Queue::Move(int id, int delta)
 		}
 }
 
+bool Queue::MoveTo(int id, int index)
+{
+	std::lock_guard<std::mutex> lock(m_);
+	const auto it = std::find_if(items_.begin(), items_.end(), [id](const Item &i) { return i.id == id; });
+	if (it == items_.end())
+		return false;
+	const long from = (long)std::distance(items_.begin(), it);
+	const long to = std::clamp<long>(index, 0, (long)items_.size() - 1);
+	if (to == from)
+		return false;
+	const Item moved = *it;
+	items_.erase(it);
+	items_.insert(items_.begin() + to, moved);
+	return true;
+}
+
 void Queue::SetSettings(const Settings &s)
 {
 	std::lock_guard<std::mutex> lock(m_);

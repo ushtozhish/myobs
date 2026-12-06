@@ -33,6 +33,8 @@
 #include "gpu.hpp"
 #endif
 
+#include <QAbstractItemView>
+#include <QAbstractSlider>
 #include <QAbstractSpinBox>
 #include <QActionGroup>
 #include <QApplication>
@@ -147,6 +149,7 @@ public:
 			s->setContext(Qt::ApplicationShortcut);
 			s->setAutoRepeat(b.line.startsWith("clip/nudge")); /* a held arrow steps on through the clip */
 			const QString line = b.line;
+			s->setProperty("myobsLine", line); /* WouldFire(): the demo checks which keys stand back */
 			connect(s, &QShortcut::activated, this, [this, line]() {
 				if (Allowed())
 					Run(line);
@@ -154,6 +157,15 @@ public:
 			shortcuts_.push_back(s);
 		}
 		UpdateEnabled();
+	}
+
+	/* the demo check: would the hot key of this command line fire right now (with the focus as it is)? */
+	bool WouldFire(const QString &line) const
+	{
+		for (QShortcut *s : shortcuts_)
+			if (s->property("myobsLine").toString() == line)
+				return s->isEnabled();
+		return false;
 	}
 
 	/* while the settings window records keys */
@@ -164,6 +176,46 @@ public:
 	}
 
 private:
+	/* keys a focused control moves with itself: arrows, Home / End, Page up / down. The Preview clip keys
+	 * (core/editkeys.hpp: Left / Right / Home / End) are application shortcuts, and a shortcut is taken
+	 * before the focused widget sees the key - so a grabbed fader or knob would stop moving with the
+	 * arrows. Those shortcuts are switched off for as long as such a control holds the focus; every other
+	 * hot key (Space = CUT, Enter = FADE) keeps working. */
+	static bool NavigationKey(const QKeySequence &k)
+	{
+		if (k.count() != 1)
+			return false;
+		switch (k[0].key()) {
+		case Qt::Key_Left:
+		case Qt::Key_Right:
+		case Qt::Key_Up:
+		case Qt::Key_Down:
+		case Qt::Key_Home:
+		case Qt::Key_End:
+		case Qt::Key_PageUp:
+		case Qt::Key_PageDown:
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	/* a fader (audiowidgets.hpp), a knob (knob.hpp), a slider or a list with the focus: they mark
+	 * themselves with the property «myobsNavKeys» (sliders and lists are Qt's own) */
+	static bool NavigationFocus()
+	{
+		QWidget *f = QApplication::focusWidget();
+		if (!f)
+			return false;
+		for (QWidget *w = f; w; w = w->parentWidget()) {
+			if (w->property("myobsNavKeys").toBool())
+				return true;
+			if (w->isWindow())
+				break;
+		}
+		return qobject_cast<QAbstractSlider *>(f) || qobject_cast<QAbstractItemView *>(f);
+	}
+
 	static bool TextFocus()
 	{
 		QWidget *f = QApplication::focusWidget();
@@ -187,8 +239,9 @@ private:
 	void UpdateEnabled()
 	{
 		const bool on = Allowed();
+		const bool nav = on && NavigationFocus(); /* a fader / knob / slider / list holds the focus */
 		for (QShortcut *s : shortcuts_)
-			s->setEnabled(on);
+			s->setEnabled(on && !(nav && NavigationKey(s->key())));
 	}
 
 	void Run(const QString &line)

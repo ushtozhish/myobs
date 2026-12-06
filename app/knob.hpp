@@ -55,6 +55,9 @@ public:
 	Face(Knob *k, Look look, QWidget *parent) : QWidget(parent), k_(k), look_(look)
 	{
 		setFocusPolicy(Qt::StrongFocus);
+		/* the knob moves with the arrows and Page up / down: the hot keys of those keys stand back while it
+		 * has the focus (settings.hpp HotkeyManager::NavigationFocus) */
+		setProperty("myobsNavKeys", true);
 		setCursor(look == Look::Dial ? Qt::SizeVerCursor : Qt::SizeHorCursor);
 		if (look == Look::Dial) {
 			setFixedSize(kDial, kDial);

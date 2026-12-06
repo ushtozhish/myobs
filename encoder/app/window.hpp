@@ -141,6 +141,60 @@ inline QStringList CutTexts(QWidget *top)
 	return out;
 }
 
+/* the queue: rows are dragged to reorder the files (what runs next). The table is always redrawn from the
+ * queue itself (Refresh), so a drop only tells the queue the new place and never moves rows in the model.
+ * A drag that carries files is left to the window, which adds them to the queue. */
+class QueueTable : public QTableWidget {
+public:
+	QueueTable(int rows, int cols, QWidget *parent) : QTableWidget(rows, cols, parent)
+	{
+		setDragEnabled(true);
+		setAcceptDrops(true);
+		viewport()->setAcceptDrops(true);
+		setDropIndicatorShown(true);
+		setDragDropMode(QAbstractItemView::InternalMove);
+		setDefaultDropAction(Qt::MoveAction);
+	}
+
+	std::function<void(int, int)> onMoveRow; /* the row dragged, the row it must end up as */
+
+protected:
+	static bool Files(const QDropEvent *e) { return e->mimeData() && e->mimeData()->hasUrls(); }
+
+	void dragEnterEvent(QDragEnterEvent *e) override
+	{
+		if (Files(e)) { /* the window takes it (files dropped anywhere on it are added) */
+			e->ignore();
+			return;
+		}
+		QTableWidget::dragEnterEvent(e);
+	}
+	void dragMoveEvent(QDragMoveEvent *e) override
+	{
+		if (Files(e)) {
+			e->ignore();
+			return;
+		}
+		QTableWidget::dragMoveEvent(e);
+	}
+	void dropEvent(QDropEvent *e) override
+	{
+		if (Files(e)) {
+			e->ignore();
+			return;
+		}
+		const int from = currentRow();
+		const int at = rowAt(e->position().toPoint().y());
+		/* where the row is put INTO the list as it is now, then the place it ends up at once its own row is gone */
+		const int insert = at < 0 ? rowCount() : at + (dropIndicatorPosition() == QAbstractItemView::BelowItem ? 1 : 0);
+		const int to = std::clamp(insert > from ? insert - 1 : insert, 0, std::max(0, rowCount() - 1));
+		e->setDropAction(Qt::IgnoreAction); /* the queue is reordered, the model is left alone */
+		e->accept();
+		if (onMoveRow && from >= 0 && from != to)
+			onMoveRow(from, to);
+	}
+};
+
 class Window : public QWidget {
 public:
 	enum Column { ColFile, ColLength, ColSource, ColRange, ColStatus, ColProgress, ColCount };
@@ -259,7 +313,7 @@ public:
 		queueTitle_ = new QLabel(left);
 		queueTitle_->setObjectName("section");
 		lv->addWidget(queueTitle_);
-		table_ = new QTableWidget(0, ColCount, left);
+		table_ = new QueueTable(0, ColCount, left);
 		table_->setSelectionBehavior(QAbstractItemView::SelectRows);
 		table_->setSelectionMode(QAbstractItemView::ExtendedSelection);
 		table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -276,6 +330,7 @@ public:
 		table_->setColumnWidth(ColProgress, 110);
 		table_->setContextMenuPolicy(Qt::CustomContextMenu);
 		table_->setFocusPolicy(Qt::ClickFocus);
+		table_->onMoveRow = [this](int from, int to) { MoveRow(from, to); };
 		lv->addWidget(table_, 1);
 		dropHint_ = new WrapLabel(left, 120);
 		dropHint_->setObjectName("hint");
@@ -415,7 +470,23 @@ public:
 
 	Queue &QueueRef() { return queue_; }
 	Player *PlayerRef() { return player_; }
-	QTableWidget *Table() { return table_; }
+	QueueTable *Table() { return table_; }
+
+	/* the file of row `from` put at row `to` (a drop, the row menu, the demo); the table is redrawn at once */
+	bool MoveRow(int from, int to)
+	{
+		if (from < 0 || from >= (int)rowIds_.size() || to < 0 || to >= (int)rowIds_.size() || from == to)
+			return false;
+		const int id = rowIds_[(size_t)from];
+		if (!queue_.MoveTo(id, to))
+			return false;
+		Refresh();
+		for (int r = 0; r < (int)rowIds_.size(); r++)
+			if (rowIds_[(size_t)r] == id)
+				table_->selectRow(r);
+		Log(T("The queue order changed: the first file still waiting is the one that runs next."));
+		return true;
+	}
 
 	/* files from the window, a drop, the command line or MyOBS */
 	void AddFiles(const QStringList &files)
@@ -631,7 +702,7 @@ private:
 		queueTitle_->setText(T("Queue"));
 		playerTitle_->setText(T("Preview and in / out"));
 		logTitle_->setText(T("Log and errors"));
-		dropHint_->setText(T("Drag video files or folders here, or «+ Add files…». Click a file - its picture and in / out on the right."));
+		dropHint_->setText(T("Drag video files or folders here, or «+ Add files…». Click a file - its picture and in / out on the right. Drag a row to put it earlier or later in the queue."));
 		add_->setText(T("+ Add files…"));
 		remove_->setText(T("Remove"));
 		start_->setText(T("Start"));
@@ -1111,10 +1182,21 @@ private:
 		if (ids.empty())
 			return;
 		QMenu menu(this);
+		const int row = table_->currentRow();
+		/* the same reordering as dragging a row, for one file at a time */
+		QAction *up = menu.addAction(T("Higher in the queue"));
+		up->setEnabled(ids.size() == 1 && row > 0);
+		QAction *down = menu.addAction(T("Lower in the queue"));
+		down->setEnabled(ids.size() == 1 && row >= 0 && row < table_->rowCount() - 1);
+		menu.addSeparator();
 		QAction *again = menu.addAction(T("Encode again"));
 		QAction *folder = menu.addAction(T("Show the result in its folder"));
 		QAction *remove = menu.addAction(T("Remove"));
 		QAction *chosen = menu.exec(table_->viewport()->mapToGlobal(at));
+		if (chosen == up || chosen == down) {
+			MoveRow(row, row + (chosen == up ? -1 : 1));
+			return;
+		}
 		for (int id : ids) {
 			const Item it = queue_.Get(id);
 			if (chosen == again)
@@ -1188,7 +1270,7 @@ private:
 	QComboBox *lang_, *preset_, *size_, *rate_, *deint_, *loud_, *sound_, *family_, *gpu_, *folder_, *existing_;
 	QLineEdit *ownFolder_, *pattern_;
 	QPushButton *browse_, *add_, *remove_, *start_, *stop_, *cancel_;
-	QTableWidget *table_;
+	QueueTable *table_;
 	Player *player_;
 	QPlainTextEdit *log_;
 	QTimer refresh_, status_;

@@ -225,6 +225,9 @@ public:
 	FaderWidget(Qt::Orientation o, Size size, QWidget *parent) : QWidget(parent), o_(o), size_(size)
 	{
 		setFocusPolicy(Qt::WheelFocus);
+		/* the arrows move the fader itself: the hot keys of the same keys stand back while it has the focus
+		 * (settings.hpp HotkeyManager::NavigationFocus) */
+		setProperty("myobsNavKeys", true);
 		setCursor(o == Qt::Vertical ? Qt::SizeVerCursor : Qt::SizeHorCursor);
 		setToolTip(TR("Mixer", "Drag anywhere on the strip (no jump) · wheel — ±1 dB · double click — 0 dB · Ctrl — fine") + "\n" +
 			   TR("Mixer", "Fader up to +10 dB, like on a mixing console · more headroom — the input's gain (up to +40 dB, ⚙ sound settings)"));

@@ -981,11 +981,12 @@ public:
 		transui::LoadMergeSettings(sw_); /* MERGE: easing, the rest, z-order, T-bar */
 		takeBar_ = new takeui::DefaultBar(sw_, this);
 		bar->addWidget(takeBar_);
-		status_ = new QLabel(this);
+		/* «transition… / queued: N» right of «To air by default»: over the row, not in it (the cubes keep their
+		 * place on the same row, nothing moves when it shows) - placed by PlaceStatus() */
+		status_ = new QLabel(barHost);
 		status_->setObjectName("switchStatus");
-		/* room for its longest text up front: the row does not jump when a transition starts */
-		status_->setMinimumWidth(status_->fontMetrics().horizontalAdvance(TR("Inputs", "queued: 000")) + 8);
-		bar->addWidget(status_);
+		status_->setAttribute(Qt::WA_TransparentForMouseEvents);
+		status_->hide();
 		encoder_ = new encoderui::Link(
 			this, sw_,
 			[this]() { /* the project's clips, with their tiles */
@@ -1370,6 +1371,25 @@ public:
 		}
 		const size_t pending = sw_->PendingRequests();
 		status_->setText(sw_->Transitioning() ? TR("Inputs", "transition…") : pending ? TR("Inputs", "queued: %1").arg(pending) : "");
+		PlaceStatus();
+	}
+
+	/* the switching status right after «To air by default» (on its row, between it and the cubes) */
+	void PlaceStatus()
+	{
+		if (!status_ || !takeBar_)
+			return;
+		const bool show = !status_->text().isEmpty();
+		if (show) {
+			const QRect t = takeBar_->geometry();
+			status_->adjustSize();
+			const QPoint at(t.right() + 12, t.center().y() - status_->height() / 2);
+			if (status_->pos() != at)
+				status_->move(at);
+			status_->raise();
+		}
+		if (status_->isVisible() != show)
+			status_->setVisible(show);
 	}
 
 	static QString Clock(qint64 sec)

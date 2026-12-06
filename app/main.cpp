@@ -36,6 +36,7 @@
 #include <QDateTime>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QSpinBox>
 #include <QTabBar>
 #include <QFrame>
 #include <QStyle>
@@ -168,7 +169,7 @@ public:
 	{
 		setObjectName("MyOBS");
 		setAttribute(Qt::WA_StyledBackground);
-		setStyleSheet(QString(kStyle) + overlaysui::kStyle + transui::kStyle + screensui::kStyle);
+		setStyleSheet(QString(kStyle) + overlaysui::kStyle + overlaysui::ChannelStyle() + transui::kStyle + screensui::kStyle);
 		setWindowTitle("MyOBS");
 		resize(1440, 900);
 
@@ -1501,8 +1502,11 @@ public:
 			if (QWidget *w = inputs_->LayersWin()) {
 				w->grab().save(dir + "/30_layers.png");
 				blog(LOG_INFO, "demo screenshot 30_layers.png");
-				w->close();
 			}
+			/* the colour of ONE layer, with the window still open (it used to be driven from layers_ui.hpp) */
+			DemoLayerColour(dir, cam1, check, [this, dir, done, cam1, cam2, check]() {
+			if (QWidget *w = inputs_->LayersWin())
+				w->close();
 			inputs_->OpenColor(cam2);
 			QTimer::singleShot(2500, this, [this, dir, done, cam1, cam2, check]() {
 				auto *panel = static_cast<colorui::ColorPanel *>(inputs_->ColorWin());
@@ -1538,6 +1542,133 @@ public:
 					check(grade, "project: colour grade of an input");
 					done();
 				});
+			});
+			});
+		});
+	}
+
+	/* the colour of ONE layer (core/layers.hpp, app/color_ui.hpp): the «Слои» window open on the host, layer 2
+	 * graded by the command «layercolor … preset» (the input itself untouched), its «Цвет» panel opened on that
+	 * layer, then the «Зоны и паразитный цвет» tab with «Показать зоны» on - also drawn at 150 %.
+	 * Screenshots 33_layers_colour.png, 34_layer_colour_panel.png, 35_color_zones(_150).png. This step used to
+	 * live in layers_ui.hpp; the demo of the program belongs here (INTEGRATION_TODO 05.12). */
+	/* The arrows, Home and End became hot keys of the Preview clip (core/editkeys.hpp). A shortcut is taken
+	 * before the focused widget sees the key, so a text field and a grabbed fader would lose them. Checked
+	 * here (INTEGRATION_TODO 05.12): nothing focused - the keys fire; a fader focused - those keys stand
+	 * back but Space is still CUT; a text field focused - no hot key fires at all. */
+	void DemoHotkeyFocus(const std::function<void(bool, const QString &)> &check)
+	{
+		if (!hotkeys_) {
+			check(false, "hot keys and the focus: the hot key manager is there");
+			return;
+		}
+		activateWindow();
+		setFocus(Qt::OtherFocusReason);
+		QApplication::processEvents();
+		check(hotkeys_->WouldFire("clip/nudge -1") && hotkeys_->WouldFire("clip/goto in") && hotkeys_->WouldFire("cut"),
+		      "hot keys and the focus: with the window focused ←, Home and Space all fire");
+		audioui::FaderWidget *fader = nullptr;
+		for (audioui::FaderWidget *f : findChildren<audioui::FaderWidget *>())
+			if (f->isVisibleTo(this)) {
+				fader = f;
+				break;
+			}
+		if (fader) {
+			fader->setFocus(Qt::MouseFocusReason);
+			QApplication::processEvents();
+			check(!hotkeys_->WouldFire("clip/nudge -1") && !hotkeys_->WouldFire("clip/goto in"),
+			      "hot keys and the focus: a fader with the focus keeps ← → and Home / End");
+			check(hotkeys_->WouldFire("cut"), "hot keys and the focus: with a fader focused Space is still CUT");
+		} else {
+			check(false, "hot keys and the focus: a fader on the window to give the focus to");
+		}
+		QSpinBox *field = nullptr;
+		for (QSpinBox *b : findChildren<QSpinBox *>())
+			if (b->isVisibleTo(this)) {
+				field = b;
+				break;
+			}
+		if (field) {
+			field->setFocus(Qt::MouseFocusReason);
+			QApplication::processEvents();
+			check(!hotkeys_->WouldFire("clip/nudge -1") && !hotkeys_->WouldFire("cut"),
+			      "hot keys and the focus: a number field with the focus gets every key (no hot key fires)");
+		} else {
+			check(false, "hot keys and the focus: a number field on the window to give the focus to");
+		}
+		setFocus(Qt::OtherFocusReason);
+		QApplication::processEvents();
+		check(hotkeys_->WouldFire("clip/nudge -1"), "hot keys and the focus: the keys come back when the field is left");
+	}
+
+	void DemoLayerColour(const QString &dir, int host, const std::function<void(bool, const QString &)> &check, std::function<void()> done)
+	{
+		auto *lw = static_cast<layersui::LayersWindow *>(inputs_->LayersWin());
+		if (!lw || !switcher_->Layer(host, 1).input) {
+			check(false, "layer colour: the «Layers» window open on a host with two layers");
+			done();
+			return;
+		}
+		obs_source_t *layerInput = switcher_->Layer(host, 1).input;
+		const myobs::Grade before = myobs::InputGrade(layerInput);
+		const QJsonObject presets = colorui::Presets();
+		const std::string preset = presets.isEmpty() ? std::string("none") : presets.begin().key().toStdString();
+		const bool ran = myobs::Commands().Run("layercolor", {host + 1, 2, "preset", preset});
+		check(ran && switcher_->HasLayerGrade(host, 1) && myobs::GradeToJson(myobs::InputGrade(layerInput)) == myobs::GradeToJson(before),
+		      "layer colour: command «layercolor … preset» grades layer 2 only (its input itself unchanged)");
+		myobs::Commands().Run("layercolor", {host + 1, 2, "bypass", "on"});
+		const bool bypassed = switcher_->LayerGrade(host, 1).bypass;
+		myobs::Commands().Run("layercolor", {host + 1, 2, "bypass", "off"});
+		check(bypassed && !switcher_->LayerGrade(host, 1).bypass, "layer colour: command «layercolor … bypass» on / off");
+		bool saved = false;
+		for (const auto &v : layersui::ToJson(switcher_.get(), host))
+			saved = saved || (v.toObject()["slot"].toInt() == 1 && v.toObject().contains("grade"));
+		check(saved, "project: colour grade of a layer saved with the layer");
+		lw->RefreshRows();
+		lw->OpenLayerColor(1);
+		QTimer::singleShot(1100, this, [this, dir, check, done]() {
+			auto *lw = static_cast<layersui::LayersWindow *>(inputs_->LayersWin());
+			auto *p = colorui::ColorPanel::Instance();
+			if (lw) {
+				lw->grab().save(dir + "/33_layers_colour.png");
+				blog(LOG_INFO, "demo screenshot 33_layers_colour.png");
+				check(lw->RowGraded(1), "layer colour: ◆ on the row of the graded layer");
+			}
+			if (p) {
+				p->grab().save(dir + "/34_layer_colour_panel.png");
+				blog(LOG_INFO, "demo screenshot 34_layer_colour_panel.png");
+			}
+			check(p && p->LayerMode() && p->TargetText().contains("2"),
+			      "layer colour: the panel opened on layer 2 says so (" + (p ? p->TargetText() : QString()) + ")");
+			if (!p) {
+				done();
+				return;
+			}
+			/* «Зоны и паразитный цвет» with «Показать зоны» on: the colouring is seen in the panel only, never
+			 * in the program (checked in the colour demo) */
+			p->ShowZonesTab(true);
+			if (auto *show = p->findChild<QPushButton *>("colorShowZones"))
+				show->click();
+			QTimer::singleShot(1200, this, [dir, check, done]() {
+				auto *p = colorui::ColorPanel::Instance();
+				if (!p) {
+					done();
+					return;
+				}
+				p->grab().save(dir + "/35_color_zones.png");
+				QPixmap big(p->size() * 1.5);
+				big.setDevicePixelRatio(1.5);
+				big.fill(Qt::black);
+				p->render(&big);
+				big.save(dir + "/35_color_zones_150.png");
+				blog(LOG_INFO, "demo screenshot 35_color_zones.png, 35_color_zones_150.png");
+				const QStringList hidden = dialogfit::Problems(p);
+				check(hidden.isEmpty(), "colour zones: every control of the panel in sight" + (hidden.isEmpty() ? QString() : " (" + hidden.join(", ") + ")"));
+				if (auto *show = p->findChild<QPushButton *>("colorShowZones"))
+					show->click();
+				p->ShowZonesTab(false);
+				p->close();
+				done();
 			});
 		});
 	}
@@ -2063,6 +2194,7 @@ public:
 								.arg(bad.isEmpty() ? QString() : ": not " + bad.join(", ")));
 		}
 		check(!inputs_->RecordingSaving(), "no recording file left unfinished");
+		DemoHotkeyFocus(check);
 	}
 
 	/* the sound processing windows: every setting in sight, no text cut, every knob with its number */
@@ -2277,6 +2409,33 @@ public:
 		for (int ch = 0; ch < myobs::kOverlayChannels; ch++)
 			myobs::Commands().Run("overlay", {ch + 1, "input", input + 1});
 		demoui::Wait(300); /* the engine takes the contents on its next ticks */
+		bar->Refresh();
+		QApplication::processEvents();
+		/* each cube in ITS OWN colour (overlaysui::ChannelStyle in the window's style sheet; it was lost once
+		 * in a rebase and all four came out plain grey) and none in the plain button grey */
+		{
+			QStringList shown;
+			std::vector<QRgb> colours;
+			for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
+				QPushButton *b = bar->Button(ch);
+				const QImage img = b->grab().toImage();
+				const QRgb c = img.isNull() ? 0u : img.pixel(img.width() / 2, img.height() / 2);
+				colours.push_back(c);
+				shown << QString("%1 #%2").arg(ch + 1).arg(c & 0xffffffu, 6, 16, QChar('0'));
+			}
+			bool allDifferent = true, allColoured = true;
+			const QRgb plain = QColor("#22252a").rgb(); /* the style sheet's ordinary QPushButton */
+			for (size_t i = 0; i < colours.size(); i++) {
+				if (qRed(colours[i]) == qGreen(colours[i]) && qGreen(colours[i]) == qBlue(colours[i]))
+					allColoured = false; /* a grey cube: no channel colour at all */
+				if (colours[i] == plain)
+					allColoured = false;
+				for (size_t k = i + 1; k < colours.size(); k++)
+					if (colours[i] == colours[k])
+						allDifferent = false;
+			}
+			check(allDifferent && allColoured, "overlay cubes: all four in their own colour (" + shown.join(", ") + ")");
+		}
 		for (int ch = 0; ch < myobs::kOverlayChannels; ch++) {
 			QPushButton *b = bar->Button(ch);
 			if (switcher_->OverlayInput(ch) != input) { /* an empty channel's click opens a menu: never here */
@@ -2344,6 +2503,11 @@ public:
 		/* the live state as the window draws it while every platform is live (no platform on CI) */
 		inputs_->Streams()->LiveButton()->SetState("on", appstreams::Hms(5));
 		inputs_->Streams()->PanelButton()->setStyleSheet("QPushButton#liveArrow { padding: 5px 6px; border-left: none; background: #5a1714; border-color: #e0312b; color: #d8dade; }");
+		/* the grab must show the running corner as it is laid out, not as it was before the time appeared */
+		if (QLayout *l = inputs_->Streams()->LiveGroup()->layout())
+			l->activate();
+		if (QLayout *l = programCorner_->layout())
+			l->activate();
 		programCorner_->adjustSize();
 		holders_[1]->Relayout();
 		QApplication::processEvents();

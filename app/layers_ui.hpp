@@ -822,7 +822,6 @@ public:
 		show();
 		raise();
 		activateWindow();
-		DemoStep();
 	}
 
 	int host() const { return host_->currentData().toInt(); }
@@ -838,6 +837,14 @@ public:
 			p->OpenLayer(host(), slot);
 	}
 
+	/* the rows read from outside (the demo of the layer colour lives in main.cpp) */
+	void RefreshRows() { FillAll(); }
+	bool RowGraded(int slot) const
+	{
+		return slot >= 0 && slot < myobs::kMaxLayers && rows_[slot].badge && !rows_[slot].badge->text().isEmpty() &&
+		       rows_[slot].color && rows_[slot].color->isEnabled();
+	}
+
 private:
 	struct Row {
 		QPushButton *pick = nullptr;
@@ -849,86 +856,6 @@ private:
 		QLabel *badge = nullptr;
 		QPushButton *key = nullptr; /* «Кей…» of the layer's input */
 	};
-
-	/* CI demo (--demo-screenshots <dir>), the first time the window opens on an input with two layers: layer 2
-	 * graded by command «layercolor … preset» (the first saved preset), its «Цвет» panel opened; screenshots
-	 * 33_layers_colour.png (the rows with «Цвет» and ◆) and 34_layer_colour_panel.png (the header names the
-	 * layer), checks in the log. Here and not in main.cpp's demo: that file belongs to another area of work. */
-	void DemoStep()
-	{
-		static bool done = false;
-		const QStringList args = QCoreApplication::arguments();
-		const int at = args.indexOf("--demo-screenshots");
-		if (done || at < 0 || at + 1 >= args.size())
-			return;
-		const int h = host();
-		if (!sw_->Layer(h, 1).input)
-			return;
-		done = true;
-		const QString dir = args[at + 1];
-		auto check = [](bool ok, const QString &what) {
-			blog(ok ? LOG_INFO : LOG_WARNING, "demo check %s: %s", ok ? "OK" : "FAIL", what.toUtf8().constData());
-		};
-		QPointer<LayersWindow> self(this);
-		QTimer::singleShot(600, this, [self, h, dir, check]() {
-			if (!self)
-				return;
-			myobs::Switcher *sw = self->sw_;
-			obs_source_t *layerInput = sw->Layer(h, 1).input;
-			const myobs::Grade before = myobs::InputGrade(layerInput);
-			const QJsonObject presets = colorui::Presets();
-			const std::string preset = presets.isEmpty() ? std::string("none") : presets.begin().key().toStdString();
-			const bool ran = myobs::Commands().Run("layercolor", {h + 1, 2, "preset", preset});
-			check(ran && sw->HasLayerGrade(h, 1) && myobs::GradeToJson(myobs::InputGrade(layerInput)) == myobs::GradeToJson(before),
-			      "layer colour: command «layercolor … preset» grades layer 2 only (its input itself unchanged)");
-			myobs::Commands().Run("layercolor", {h + 1, 2, "bypass", "on"});
-			const bool bypassed = sw->LayerGrade(h, 1).bypass;
-			myobs::Commands().Run("layercolor", {h + 1, 2, "bypass", "off"});
-			check(bypassed && !sw->LayerGrade(h, 1).bypass, "layer colour: command «layercolor … bypass» on / off");
-			bool saved = false;
-			for (const auto &v : ToJson(sw, h))
-				saved = saved || (v.toObject()["slot"].toInt() == 1 && v.toObject().contains("grade"));
-			check(saved, "project: colour grade of a layer saved with the layer");
-			self->FillAll();
-			if (auto *p = self->Panel())
-				p->OpenLayer(h, 1);
-			QTimer::singleShot(1100, self, [self, dir, check]() {
-				if (!self)
-					return;
-				auto *p = colorui::ColorPanel::Instance();
-				self->grab().save(dir + "/33_layers_colour.png");
-				blog(LOG_INFO, "demo screenshot 33_layers_colour.png");
-				check(!self->rows_[1].badge->text().isEmpty() && self->rows_[1].color->isEnabled(), "layer colour: ◆ on the row of the graded layer");
-				if (p) {
-					p->grab().save(dir + "/34_layer_colour_panel.png");
-					blog(LOG_INFO, "demo screenshot 34_layer_colour_panel.png");
-				}
-				check(p && p->LayerMode() && p->TargetText().contains("2"),
-				      "layer colour: the panel opened on layer 2 says so (" + (p ? p->TargetText() : QString()) + ")");
-				if (!p)
-					return;
-				/* the «Zones and colour cast» tab with «Show zones» on: 35_color_zones.png, and drawn at 150 % */
-				p->ShowZonesTab(true);
-				if (auto *show = p->findChild<QPushButton *>("colorShowZones"))
-					show->click();
-				QTimer::singleShot(1200, p, [p, dir, check]() {
-					p->grab().save(dir + "/35_color_zones.png");
-					QPixmap big(p->size() * 1.5);
-					big.setDevicePixelRatio(1.5);
-					big.fill(Qt::black);
-					p->render(&big);
-					big.save(dir + "/35_color_zones_150.png");
-					blog(LOG_INFO, "demo screenshot 35_color_zones.png, 35_color_zones_150.png");
-					const QStringList hidden = dialogfit::Problems(p);
-					check(hidden.isEmpty(), "colour zones: every control of the panel in sight" + (hidden.isEmpty() ? QString() : " (" + hidden.join(", ") + ")"));
-					if (auto *show = p->findChild<QPushButton *>("colorShowZones"))
-						show->click();
-					p->ShowZonesTab(false);
-					p->close();
-				});
-			});
-		});
-	}
 
 	/* the program's colour panel (the one the tiles open), made here when none is open yet */
 	colorui::ColorPanel *Panel()
