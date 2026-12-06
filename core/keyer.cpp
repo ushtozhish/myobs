@@ -656,6 +656,26 @@ float4 PSFinal(VertData v_in) : TARGET
 	return float4(dec3(f) * oa, oa);
 }
 
+float4 PSDbgAlpha(VertData v_in) : TARGET
+{
+	float a = mtex.Sample(linSampler, v_in.uv).r;
+	return float4(1.0, 0.0, 0.0, a);
+}
+
+float4 PSDbgTwo(VertData v_in) : TARGET
+{
+	float4 c = image.Sample(linSampler, v_in.uv);
+	float a = mtex.Sample(linSampler, v_in.uv).r;
+	return float4(a, c.g, 0.0, 1.0);
+}
+
+float4 PSDbgTwoSwap(VertData v_in) : TARGET
+{
+	float a = mtex.Sample(linSampler, v_in.uv).r;
+	float4 c = image.Sample(linSampler, v_in.uv);
+	return float4(a, c.g, 0.0, 1.0);
+}
+
 float4 PSCopy(VertData v_in) : TARGET
 {
 	return image.Sample(linSampler, v_in.uv);
@@ -706,6 +726,33 @@ technique Final
 	{
 		vertex_shader = VSDefault(v_in);
 		pixel_shader  = PSFinal(v_in);
+	}
+}
+
+technique DbgAlpha
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDbgAlpha(v_in);
+	}
+}
+
+technique DbgTwo
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDbgTwo(v_in);
+	}
+}
+
+technique DbgTwoSwap
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDbgTwoSwap(v_in);
 	}
 }
 
@@ -976,6 +1023,24 @@ void UnbindTextures()
 		gs_load_texture(nullptr, i);
 }
 
+/* Draws one technique over the whole picture. Not gs_effect_loop: that one refuses to start while
+ * another effect is active («An effect is already active»), which is exactly the case when a scene
+ * draws its items - the key then drew nothing. gs_technique_* is what libobs' own filter end uses. */
+void DrawTech(gs_effect_t *e, const char *tech, gs_texture_t *tex, uint32_t cx, uint32_t cy)
+{
+	gs_technique_t *t = gs_effect_get_technique(e, tech);
+	if (!t || !tex)
+		return;
+	const size_t passes = gs_technique_begin(t);
+	for (size_t i = 0; i < passes; i++) {
+		if (gs_technique_begin_pass(t, i)) {
+			gs_draw_sprite(tex, 0, cx, cy);
+			gs_technique_end_pass(t);
+		}
+	}
+	gs_technique_end(t);
+}
+
 /* one full-picture pass of a matte texture into a matte texture */
 void MattePass(gs_effect_t *e, const char *tech, gs_texture_t *src, gs_texrender_t *dst, uint32_t cx, uint32_t cy)
 {
@@ -989,8 +1054,7 @@ void MattePass(gs_effect_t *e, const char *tech, gs_texture_t *src, gs_texrender
 	gs_blend_state_push();
 	gs_enable_blending(false);
 	gs_effect_set_texture(P(e, "mtex"), src);
-	while (gs_effect_loop(e, tech))
-		gs_draw_sprite(src, 0, cx, cy);
+	DrawTech(e, tech, src, cx, cy);
 	gs_blend_state_pop();
 	gs_texrender_end(dst);
 	UnbindTextures();
@@ -1193,9 +1257,14 @@ void Render(void *data, gs_effect_t *)
 		gs_enable_framebuffer_srgb(true); /* linear out, the target encodes (an SRGB source) */
 		gs_blend_state_push();
 		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
-		if (in)
-			while (gs_effect_loop(e, bypass || g_debug == 1 ? "Copy" : g_debug == 2 ? "ShowMatte" : "Final"))
-				gs_draw_sprite(in, 0, cx, cy);
+		const char *tech = bypass ? "Copy"
+					  : g_debug == 1   ? "Copy"
+					    : g_debug == 2 ? "ShowMatte"
+					    : g_debug == 3 ? "DbgAlpha"
+					    : g_debug == 4 ? "DbgTwo"
+					    : g_debug == 5 ? "DbgTwoSwap"
+							   : "Final";
+		DrawTech(e, tech, in, cx, cy);
 		gs_blend_state_pop();
 		gs_enable_framebuffer_srgb(srgb);
 		drawn = true;
@@ -1374,20 +1443,17 @@ void DrawKeyView(obs_source_t *input, KeyView view, uint32_t w, uint32_t h)
 		if (tex) {
 			if (view == KeyView::Source) {
 				gs_effect_set_texture(P(e, "image"), tex);
-				while (gs_effect_loop(e, "ShowSource"))
-					gs_draw_sprite(tex, 0, w, h);
+				DrawTech(e, "ShowSource", tex, w, h);
 			} else if (view == KeyView::DebugFinal) {
 				gs_effect_set_texture(P(e, "image"), gs_texrender_get_texture(f->cap));
 				gs_effect_set_texture(P(e, "mtex"), gs_texrender_get_texture(f->ta));
 				gs_effect_set_float(P(e, "use_mask"), 0.0f);
-				while (gs_effect_loop(e, "Final"))
-					gs_draw_sprite(tex, 0, w, h);
+				DrawTech(e, "Final", tex, w, h);
 			} else {
 				gs_effect_set_texture(P(e, "mtex"), tex);
 				gs_effect_set_float(P(e, "use_mask"), f->lastUseMask ? 1.0f : 0.0f);
 				gs_effect_set_texture(P(e, "mask_tex"), f->lastUseMask ? f->maskTex : nullptr);
-				while (gs_effect_loop(e, "ShowMatte"))
-					gs_draw_sprite(tex, 0, w, h);
+				DrawTech(e, "ShowMatte", tex, w, h);
 			}
 		}
 		gs_enable_framebuffer_srgb(srgb);
@@ -1462,6 +1528,31 @@ std::vector<KeyCost> KeyCosts()
 		c.gpuMs = f->gpuStamp && now - f->gpuStamp < 3000000000ULL ? f->gpuMs : -1.0;
 		out.push_back(c);
 	}
+	return out;
+}
+
+std::string KeyDebugInfo(obs_source_t *input)
+{
+	obs_source_t *filter = input ? FindFilter(input, kKeyFilterId) : nullptr;
+	auto *f = filter ? static_cast<KeyFilter *>(obs_obj_get_data(filter)) : nullptr;
+	std::string out;
+	obs_enter_graphics();
+	if (f && f->effect) {
+		const size_t n = gs_effect_get_num_params(f->effect);
+		out = "params " + std::to_string(n) + ":";
+		for (size_t i = 0; i < n; i++) {
+			gs_eparam_t *p = gs_effect_get_param_by_idx(f->effect, i);
+			gs_effect_param_info info = {};
+			gs_effect_get_param_info(p, &info);
+			out += std::string(" ") + (info.name ? info.name : "?") + "/" + std::to_string((int)info.type);
+		}
+		for (const char *t : {"Matte", "Morph", "Blur", "Final", "Copy", "ShowSource", "ShowMatte", "DbgAlpha", "DbgTwo", "DbgTwoSwap"})
+			out += std::string(" ") + t + (gs_effect_get_technique(f->effect, t) ? "+" : "-");
+	} else {
+		out = f ? "no effect" : "no key";
+	}
+	obs_leave_graphics();
+	obs_source_release(filter);
 	return out;
 }
 

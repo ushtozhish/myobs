@@ -469,15 +469,18 @@ void Run()
 			return std::pair{out, ls};
 		};
 		{
+			std::printf("  key effect: %s\n", myobs::KeyDebugInfo(src).c_str());
 			const auto [dv, dls] = view(myobs::KeyView::DebugFinal);
 			std::printf("  key debug: Final drawn like the views: centre alpha %d corner %d\n", dv.empty() ? -1 : At(dv, dls, cx, cy).a,
 				    dv.empty() ? -1 : At(dv, dls, 5, 5).a);
-			for (int mode = 1; mode <= 2; mode++) {
+			const char *names[] = {"Copy", "ShowMatte", "DbgAlpha", "DbgTwo", "DbgTwoSwap"};
+			for (int mode = 1; mode <= 5; mode++) {
 				myobs::SetKeyDebug(mode);
 				uint32_t st = 0;
 				const auto p2 = ReadSource(src, kW, kH, st);
-				std::printf("  key debug: final pass as %s: centre %d,%d,%d,%d corner alpha %d\n", mode == 1 ? "Copy" : "ShowMatte",
-					    At(p2, st, cx, cy).r, At(p2, st, cx, cy).g, At(p2, st, cx, cy).b, At(p2, st, cx, cy).a, At(p2, st, 5, 5).a);
+				const Px c = At(p2, st, cx, cy), e = At(p2, st, 5, 5);
+				std::printf("  key debug: final pass as %-10s centre %3d,%3d,%3d,%3d  corner %3d,%3d,%3d,%3d\n", names[mode - 1], c.r, c.g, c.b,
+					    c.a, e.r, e.g, e.b, e.a);
 			}
 			myobs::SetKeyDebug(0);
 		}
