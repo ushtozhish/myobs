@@ -88,9 +88,15 @@ public:
 	VcamStatus Status();
 	std::string Error() const;
 
-private:
-	static void OnFrame(void *param, struct video_data *frame);
+	/* the output of the camera hands every frame here (engine video thread) */
 	void Frame(const video_data *f);
+
+private:
+	struct OutputLink {
+		obs_output_t *output = nullptr;
+		std::atomic<VirtualCam *> cam{nullptr};
+	};
+	static void RegisterOutput();
 	bool Connect(std::string &error);
 	void Disconnect();
 	void Emit(const uint8_t *y, uint32_t py, const uint8_t *uv, uint32_t puv, uint64_t ts);
@@ -99,9 +105,10 @@ private:
 	std::mutex frameMutex_;      // the frame thread's state
 	std::shared_ptr<Resolver> resolver_;
 	VcamConfig cfg_;
-	bool running_ = false, rawCallback_ = false;
+	bool running_ = false;
 	std::unique_ptr<FeedView> view_;
-	video_t *video_ = nullptr;
+	obs_output_t *output_ = nullptr;
+	std::unique_ptr<OutputLink> link_; /* outlives the output: a frame in flight finds it */
 	std::unique_ptr<myobs_vcam::Writer> writer_;
 	uint32_t w_ = 0, h_ = 0, fpsNum_ = 30, fpsDen_ = 1;
 	std::string error_;
@@ -115,7 +122,7 @@ private:
 	std::deque<Held> held_;
 	std::vector<Held> pool_;
 	std::vector<uint8_t> scratch_;
-	uint64_t startNs_ = 0, written_ = 0;
+	uint64_t startNs_ = 0, written_ = 0, writtenAt_ = 0;
 	double lagNs_ = 0;
 	int64_t sampleMs_ = 0;
 	uint64_t sampleFrames_ = 0;

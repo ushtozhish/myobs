@@ -107,6 +107,7 @@ STDMETHODIMP VCamFilter::Pause()
 
 STDMETHODIMP VCamFilter::Run(REFERENCE_TIME tStart)
 {
+	InterlockedExchange64(&streamStart_, (LONGLONG)tStart);
 	InterlockedExchange(&active_, 1);
 	SetEvent(start_);
 	return OutputFilter::Run(tStart);
@@ -135,7 +136,11 @@ void VCamFilter::Thread()
 		return;
 	timeBeginPeriod(1);
 	uint64_t cur = Now100ns();
-	uint64_t filterTime = GetTime();
+	/* Sample times are STREAM time (reference clock minus the graph's start), what every renderer schedules
+	 * on: with raw clock time the samples look days ahead and a player (or our own test graph) shows one frame
+	 * and waits. The first frame leaves at the stream time of now, the next ones one interval apart. */
+	const uint64_t clockBase = GetTime();
+	uint64_t filterTime = (uint64_t)InterlockedCompareExchange64(&streamStart_, 0, 0);
 	while (WaitForSingleObject(stop_, 0) == WAIT_TIMEOUT) {
 		uint64_t interval = (uint64_t)GetInterval();
 		if (interval < 50000 || interval > 10000000)
@@ -146,8 +151,10 @@ void VCamFilter::Thread()
 			reader_.Close(); /* stopped: the shared memory is let go */
 		cur += interval;
 		const uint64_t now = Now100ns();
-		if (now > cur + 4 * interval) /* far behind (the computer slept): no burst of frames */
+		if (now > cur + 4 * interval) { /* far behind (the computer slept): no burst of frames */
 			cur = now;
+			filterTime = (uint64_t)InterlockedCompareExchange64(&streamStart_, 0, 0) + (GetTime() - clockBase);
+		}
 		Sleep100nsUntil(cur);
 		filterTime += interval;
 	}

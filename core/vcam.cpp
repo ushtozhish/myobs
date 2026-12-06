@@ -71,29 +71,90 @@ void VirtualCam::SetSyncTest(bool on)
 	cfg_.syncTest = on;
 }
 
+/* The frames reach us through an output of our own: libobs hands raw frames of a video mix only to an
+ * output (or a raw callback of the MAIN mix). A plain video_output_connect() on a view's video leaves the
+ * view's mix inactive - it then renders nothing at all (obs.c start_raw_video counts the mix's users), which
+ * is why Preview / an input / a screen showed nothing. The output also does the NV12 scaling for us. */
+void VirtualCam::RegisterOutput()
+{
+	static bool done = false;
+	if (done)
+		return;
+	done = true;
+	obs_output_info info = {};
+	info.id = "myobs_vcam_output";
+	info.flags = OBS_OUTPUT_VIDEO;
+	info.get_name = [](void *) { return "MyOBS virtual camera"; };
+	info.create = [](obs_data_t *settings, obs_output_t *output) -> void * {
+		auto *link = reinterpret_cast<OutputLink *>((uintptr_t)obs_data_get_int(settings, "link"));
+		if (link)
+			link->output = output;
+		return link;
+	};
+	info.destroy = [](void *) {}; /* the link belongs to the camera (it outlives the output) */
+	info.start = [](void *data) -> bool {
+		auto *link = static_cast<OutputLink *>(data);
+		if (!link || !obs_output_can_begin_data_capture(link->output, 0))
+			return false;
+		return obs_output_begin_data_capture(link->output, 0);
+	};
+	info.stop = [](void *data, uint64_t) {
+		auto *link = static_cast<OutputLink *>(data);
+		if (link)
+			obs_output_end_data_capture(link->output);
+	};
+	info.raw_video = [](void *data, video_data *frame) {
+		auto *link = static_cast<OutputLink *>(data);
+		VirtualCam *cam = link ? link->cam.load() : nullptr;
+		if (cam)
+			cam->Frame(frame);
+	};
+	obs_register_output(&info);
+}
+
 bool VirtualCam::Connect(std::string &error)
 {
+	RegisterOutput();
 	video_scale_info vsi = {};
 	vsi.format = VIDEO_FORMAT_NV12;
 	vsi.width = w_;
 	vsi.height = h_;
 	vsi.range = VIDEO_RANGE_PARTIAL;
 	vsi.colorspace = VIDEO_CS_709;
-	if (cfg_.feed == NdiFeed::Program) {
-		/* the engine's main mix: no extra render, only the copy (and the scaling) of each frame */
-		obs_add_raw_video_callback(&vsi, OnFrame, this);
-		rawCallback_ = true;
-		return true;
+	video_t *video = obs_get_video(); /* Program: the engine's main mix, no extra render */
+	if (cfg_.feed != NdiFeed::Program) {
+		view_ = std::make_unique<FeedView>();
+		if (!view_->Make(*resolver_, cfg_.feed, cfg_.index, "MyOBS Camera", error)) {
+			view_.reset();
+			return false;
+		}
+		video = view_->Video();
 	}
-	view_ = std::make_unique<FeedView>();
-	if (!view_->Make(*resolver_, cfg_.feed, cfg_.index, "MyOBS Camera", error)) {
+	if (!video) {
+		error = "the picture of the camera did not start";
 		view_.reset();
 		return false;
 	}
-	video_ = view_->Video();
-	if (!video_ || !video_output_connect(video_, &vsi, OnFrame, this)) {
-		error = "the picture of the camera (view) did not start";
-		video_ = nullptr;
+	link_ = std::make_unique<OutputLink>();
+	link_->cam = this;
+	obs_data_t *s = obs_data_create();
+	obs_data_set_int(s, "link", (long long)(uintptr_t)link_.get());
+	output_ = obs_output_create("myobs_vcam_output", "MyOBS Camera", s, nullptr);
+	obs_data_release(s);
+	if (!output_) {
+		error = "the output of the camera could not be made";
+		link_.reset();
+		view_.reset();
+		return false;
+	}
+	obs_output_set_media(output_, video, obs_get_audio());
+	obs_output_set_video_conversion(output_, &vsi);
+	if (!obs_output_start(output_)) {
+		const char *e = obs_output_get_last_error(output_);
+		error = e && *e ? e : "the picture of the camera did not start";
+		obs_output_release(output_);
+		output_ = nullptr;
+		link_.reset();
 		view_.reset();
 		return false;
 	}
@@ -102,14 +163,15 @@ bool VirtualCam::Connect(std::string &error)
 
 void VirtualCam::Disconnect()
 {
-	if (rawCallback_) {
-		obs_remove_raw_video_callback(OnFrame, this);
-		rawCallback_ = false;
+	if (link_)
+		link_->cam = nullptr; /* a frame still on its way to us is dropped, never a use of a gone camera */
+	if (output_) {
+		if (obs_output_active(output_))
+			obs_output_stop(output_);
+		obs_output_release(output_);
+		output_ = nullptr;
 	}
-	if (video_) {
-		video_output_disconnect(video_, OnFrame, this);
-		video_ = nullptr;
-	}
+	link_.reset();
 	view_.reset();
 }
 
@@ -140,13 +202,15 @@ bool VirtualCam::Start(const VcamConfig &c)
 		std::lock_guard<std::mutex> f(frameMutex_);
 		held_.clear();
 		if (!was) {
-			startNs_ = os_gettime_ns();
 			written_ = 0;
-			sampleMs_ = NowMs();
-			sampleFrames_ = 0;
 			fps_ = 0;
 			lagNs_ = 0;
 		}
+		/* frames are counted from this start / source change on (a change pauses the picture for a moment) */
+		startNs_ = os_gettime_ns();
+		writtenAt_ = written_;
+		sampleMs_ = NowMs();
+		sampleFrames_ = 0;
 	}
 	if (!Connect(error_)) {
 		writer_->SetStopped();
@@ -186,11 +250,6 @@ void VirtualCam::Stop()
 	}
 	writer_->SetStopped();
 	blog(LOG_INFO, "[MyOBS] virtual camera: stopped (%llu frames)", (unsigned long long)written_);
-}
-
-void VirtualCam::OnFrame(void *param, struct video_data *frame)
-{
-	static_cast<VirtualCam *>(param)->Frame(frame);
 }
 
 void VirtualCam::Emit(const uint8_t *y, uint32_t py, const uint8_t *uv, uint32_t puv, uint64_t ts)
@@ -280,8 +339,10 @@ VcamStatus VirtualCam::Status()
 	s.fps = running_ ? fps_ : 0;
 	if (running_ && startNs_) {
 		const double sec = (double)(os_gettime_ns() - startNs_) / 1e9;
-		const double expected = sec * fpsNum_ / fpsDen_ - 1.0 - delayMs_.load() / 1000.0 * fpsNum_ / fpsDen_;
-		s.lost = expected > (double)written_ + 1.0 ? (uint64_t)(expected - (double)written_) : 0;
+		const double rate = (double)fpsNum_ / fpsDen_;
+		const double expected = sec * rate - 2.0 - delayMs_.load() / 1000.0 * rate;
+		const double got = (double)(written_ - writtenAt_);
+		s.lost = expected > got + 1.0 ? (uint64_t)(expected - got) : 0;
 	}
 	s.videoLagMs = lagNs_ / 1e6 + 500.0 * fpsDen_ / fpsNum_;
 	return s;

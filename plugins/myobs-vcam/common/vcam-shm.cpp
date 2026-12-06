@@ -338,16 +338,17 @@ bool Reader::WriterFormat(uint32_t &w, uint32_t &h, uint32_t &fpsNum, uint32_t &
 Reader::Got Reader::Fill(const OutPlane &dst)
 {
 	const size_t bytes = Nv12Bytes(dst.width, dst.height);
-	auto copyFrom = [&](const std::vector<uint8_t> &buf) {
-		ScaleNv12(Nv12In(buf.data(), dst.width, dst.height), dst);
-	};
+	auto copyFrom = [&](const std::vector<uint8_t> &buf) { ScaleNv12(Nv12In(buf.data(), dst.width, dst.height), dst); };
 	if (Ensure() && Alive()) {
 		Header *hd = map_->Hdr();
 		hd->readerBeatMs = NowMs();
 		hd->readerWidth = dst.width;
 		hd->readerHeight = dst.height;
 		InterlockedIncrement64((volatile LONG64 *)&hd->readerFrames);
-		for (int attempt = 0; attempt < 2; attempt++) {
+		/* a frame is taken out of its slot as a whole: its number is read before and after the copy (the
+		 * writer marks the slot -1 while it writes it), and the picture only becomes the one we show when
+		 * both agree. A slot that changed under us is read again - never half of one frame and half of another. */
+		for (int attempt = 0; attempt < 8; attempt++) {
 			const int64_t seq = hd->lastSeq;
 			if (seq < 0)
 				break;
@@ -359,14 +360,16 @@ Reader::Got Reader::Fill(const OutPlane &dst)
 			if (s.seq != seq)
 				continue;
 			const uint32_t w = s.width, h = s.height;
-			if (w < 2 || h < 2 || (uint64_t)w * h > kMaxPixels)
+			if (w < 2 || h < 2 || (uint64_t)w * h > kMaxPixels || w > kMaxSide || h > kMaxSide)
 				break;
-			last_.resize(bytes);
-			const uint8_t *src = map_->base + kHeaderBytes + (size_t)(seq % kSlots) * kSlotBytes;
-			ScaleNv12(Nv12In(src, w, h), Nv12Out(last_.data(), dst.width, dst.height));
+			const size_t raw = Nv12Bytes(w, h);
+			scratch_.resize(raw);
+			std::memcpy(scratch_.data(), map_->base + kHeaderBytes + (size_t)(seq % kSlots) * kSlotBytes, raw);
 			MemoryBarrier();
-			if (s.seq != seq) /* overwritten during the copy (the reader was very slow): the next one */
-				continue;
+			if (s.seq != seq || hd->slot[seq % kSlots].seq != seq)
+				continue; /* the writer overwrote this slot while we copied: take the newest frame instead */
+			last_.resize(bytes);
+			ScaleNv12(Nv12In(scratch_.data(), w, h), Nv12Out(last_.data(), dst.width, dst.height));
 			lastSeq_ = seq;
 			lastW_ = dst.width;
 			lastH_ = dst.height;
@@ -374,7 +377,7 @@ Reader::Got Reader::Fill(const OutPlane &dst)
 			return Got::NewFrame;
 		}
 		if (last_.size() == bytes && lastW_ == dst.width && lastH_ == dst.height) {
-			copyFrom(last_);
+			copyFrom(last_); /* the newest frame could not be taken whole: the last one again, never a torn one */
 			return Got::SameFrame;
 		}
 	}

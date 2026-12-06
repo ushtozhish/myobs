@@ -159,7 +159,11 @@ static void Shm()
 		if (rd.Fill(Nv12Out(out.data(), 640, 360)) == Reader::Got::NewFrame) {
 			got++;
 			const uint8_t a = out[0], b = out[out.size() / 2], c = out[out.size() - 1];
-			torn += !(a == b && b == c);
+			if (a != b || b != c) {
+				if (torn < 3)
+					std::printf("  torn frame: first %d, middle %d, last %d\n", a, b, c);
+				torn++;
+			}
 		}
 		Sleep(1);
 	}

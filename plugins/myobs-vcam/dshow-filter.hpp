@@ -34,6 +34,7 @@ private:
 	std::thread th_;
 	HANDLE start_ = nullptr, stop_ = nullptr;
 	volatile LONG active_ = 0;
+	volatile LONGLONG streamStart_ = 0; /* the graph's start time: sample times are counted from it */
 	myobs_vcam::Reader reader_;
 	std::vector<uint8_t> nv12_;
 };

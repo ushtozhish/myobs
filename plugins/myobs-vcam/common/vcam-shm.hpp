@@ -65,7 +65,7 @@ private:
 	Map *map_ = nullptr;
 	uint64_t nextTry_ = 0;
 	int64_t lastSeq_ = -1;
-	std::vector<uint8_t> last_, placeholder_;
+	std::vector<uint8_t> last_, scratch_, placeholder_;
 	uint32_t lastW_ = 0, lastH_ = 0, phW_ = 0, phH_ = 0;
 };
 

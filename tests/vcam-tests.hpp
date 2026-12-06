@@ -41,14 +41,22 @@ struct App {
 		Take(width, height);
 		return PatternId(buf, w, h);
 	}
-	/* waits up to 2 s for the camera to show input `id` */
+	/* waits up to 3 s for the camera to show input `id`; says what it saw instead */
 	bool Shows(int id, uint32_t width = kW, uint32_t height = kH)
 	{
-		for (int i = 0; i < 40; i++) {
-			if (Take(width, height) != myobs_vcam::Reader::Got::Placeholder && PatternId(buf, w, h) == id)
-				return true;
+		int placeholders = 0, lastId = -1;
+		for (int i = 0; i < 60; i++) {
+			const myobs_vcam::Reader::Got got = Take(width, height);
+			if (got == myobs_vcam::Reader::Got::Placeholder) {
+				placeholders++;
+			} else {
+				lastId = PatternId(buf, w, h);
+				if (lastId == id)
+					return true;
+			}
 			std::this_thread::sleep_for(std::chrono::milliseconds(50));
 		}
+		std::printf("  vcam: waited for input %d, saw input %d (%d placeholder reads of 60)\n", id, lastId, placeholders);
 		return false;
 	}
 };
