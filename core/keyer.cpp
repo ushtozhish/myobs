@@ -484,7 +484,6 @@ uniform float4x4 ViewProj;
 uniform texture2d image;
 uniform texture2d mtex;
 uniform texture2d mask_tex;
-uniform float use_mask;
 uniform float2 texel;
 uniform int radius;
 uniform float grow;
@@ -590,14 +589,14 @@ float matte_of(float3 g)
 	return saturate((a - clip_b) / (clip_w - clip_b));
 }
 
+/* the matte with the masks: R garbage (cuts), G holdout (protects). With no masks a 1x1 texture of
+ * zeros is bound - an unbound texture is never sampled (a draw that samples one silently does
+ * nothing on some drivers, and the key showed an empty matte). */
 float key_alpha(float2 uv)
 {
 	float a = mtex.Sample(linSampler, uv).r;
-	if (use_mask > 0.5) {
-		float4 mk = mask_tex.Sample(linSampler, uv);
-		a = max(a * (1.0 - mk.r), mk.g);
-	}
-	return a;
+	float4 mk = mask_tex.Sample(linSampler, uv);
+	return max(a * (1.0 - mk.r), mk.g);
 }
 
 float4 PSMatte(VertData v_in) : TARGET
@@ -813,7 +812,7 @@ struct KeyFilter {
 	gs_effect_t *effect = nullptr;
 	bool effectFailed = false;
 	gs_texrender_t *ta = nullptr, *tb = nullptr, *cap = nullptr;
-	gs_texture_t *maskTex = nullptr;
+	gs_texture_t *maskTex = nullptr, *maskNone = nullptr; /* 1x1 zeros: «no masks» */
 	uint64_t maskTexSerial = 0;
 	bool capValid = false;
 	bool lastUseMask = false;
@@ -972,6 +971,8 @@ void Destroy(void *data)
 		gs_texrender_destroy(f->cap);
 	if (f->maskTex)
 		gs_texture_destroy(f->maskTex);
+	if (f->maskNone)
+		gs_texture_destroy(f->maskNone);
 	for (GpuSlot &s : f->gpu) {
 		if (s.timer)
 			gs_timer_destroy(s.timer);
@@ -1172,6 +1173,11 @@ void Render(void *data, gs_effect_t *)
 			gs_texture_set_image(f->maskTex, mask.data(), (uint32_t)mw * 4, false);
 		f->maskTexSerial = maskSerial;
 	}
+	if (!f->maskNone) {
+		const uint8_t none[4] = {0, 0, 0, 255};
+		const uint8_t *data = none;
+		f->maskNone = gs_texture_create(1, 1, GS_RGBA, 1, &data, 0);
+	}
 	const bool useMask = hasMasks && f->maskTex;
 
 	/* GPU timing on request: the first render of a frame, in a range of its own */
@@ -1211,8 +1217,7 @@ void Render(void *data, gs_effect_t *)
 		if (!f->tb)
 			f->tb = gs_texrender_create(GS_R16F, GS_ZS_NONE);
 		SetParams(e, p);
-		gs_effect_set_float(P(e, "use_mask"), useMask ? 1.0f : 0.0f);
-		gs_effect_set_texture(P(e, "mask_tex"), useMask ? f->maskTex : nullptr);
+		gs_effect_set_texture(P(e, "mask_tex"), useMask ? f->maskTex : f->maskNone);
 		f->lastUseMask = useMask;
 		/* 1. the matte */
 		InputPass(f, "Matte", f->ta, cx, cy);
@@ -1447,12 +1452,11 @@ void DrawKeyView(obs_source_t *input, KeyView view, uint32_t w, uint32_t h)
 			} else if (view == KeyView::DebugFinal) {
 				gs_effect_set_texture(P(e, "image"), gs_texrender_get_texture(f->cap));
 				gs_effect_set_texture(P(e, "mtex"), gs_texrender_get_texture(f->ta));
-				gs_effect_set_float(P(e, "use_mask"), 0.0f);
+				gs_effect_set_texture(P(e, "mask_tex"), f->lastUseMask ? f->maskTex : f->maskNone);
 				DrawTech(e, "Final", tex, w, h);
 			} else {
 				gs_effect_set_texture(P(e, "mtex"), tex);
-				gs_effect_set_float(P(e, "use_mask"), f->lastUseMask ? 1.0f : 0.0f);
-				gs_effect_set_texture(P(e, "mask_tex"), f->lastUseMask ? f->maskTex : nullptr);
+				gs_effect_set_texture(P(e, "mask_tex"), f->lastUseMask ? f->maskTex : f->maskNone);
 				DrawTech(e, "ShowMatte", tex, w, h);
 			}
 		}
