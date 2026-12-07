@@ -995,6 +995,16 @@ private:
 			if (aenc_->sample_fmt == AV_SAMPLE_FMT_FLTP) {
 				std::memcpy(a->data[0], &qL_[at], sizeof(float) * (size_t)n);
 				std::memcpy(a->data[1], &qR_[at], sizeof(float) * (size_t)n);
+			} else if (aenc_->sample_fmt == AV_SAMPLE_FMT_S16) { /* S16 interleaved */
+				int16_t *d = (int16_t *)a->data[0];
+				for (int i = 0; i < n; i++) {
+					auto q = [](float v) {
+						v = std::clamp(v, -1.0f, 1.0f);
+						return (int16_t)std::lrint(v * 32767.0f);
+					};
+					d[2 * i] = q(qL_[at + (size_t)i]);
+					d[2 * i + 1] = q(qR_[at + (size_t)i]);
+				}
 			} else { /* S32 interleaved: 24 bit in the high bytes */
 				int32_t *d = (int32_t *)a->data[0];
 				for (int i = 0; i < n; i++) {
