@@ -167,6 +167,20 @@ jobs:
           $cr = Join-Path $env:RUNNER_TEMP 'demo-crashes.txt'
           if (Test-Path $cr) { throw "demo runs crashed: $((Get-Content $cr) -join ', ')" }
 
+      - name: Crash test (short, 3 minutes - markers checked on the program and both screens)
+        if: ${{ !cancelled() && hashFiles('runtime/bin/64bit/myobs.exe') != '' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'runtime/bin/64bit/myobs.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList '--stress', 'short', '--minutes', '3' -WorkingDirectory (Split-Path $exe) -PassThru
+          if (-not $p.WaitForExit(330000)) { Write-Host 'crash test timed out'; $p.Kill(); $code = -1 } else { $code = $p.ExitCode }
+          $report = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/stress') -Filter 'report-*.txt' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+          if ($report) { Get-Content $report.FullName | ForEach-Object { Write-Host $_ } } else { Write-Host 'no report' }
+          $logs = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -Filter *.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+          if ($logs) { Select-String -Path $logs.FullName -Pattern '\[stress\]' | Select-Object -First 60 | ForEach-Object { Write-Host $_.Line } }
+          if ($code -ne 0) { throw "crash test: exit code $code" }
+
       - name: Private Zoom build (only with the Zoom SDK secrets; into the private SDK repository, never public)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && hashFiles('runtime/bin/64bit/zoom/myobs-zoom-bridge.exe') != '' }}
         continue-on-error: true

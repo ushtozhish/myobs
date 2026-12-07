@@ -72,6 +72,7 @@
 #include "uiwatch.hpp"
 #include "hangwatch.hpp"
 #include "metrics.hpp"
+#include "stress.hpp"
 #ifdef _WIN32
 #include "gpu.hpp"
 #include "sysload.hpp"
@@ -3189,6 +3190,21 @@ protected:
 
 public:
 	void SetDemo(bool on) { demo_ = on; }
+	/* --stress: the crash test (stress.hpp) on this window; quits with its result */
+	void RunStress(const stress::Options &o)
+	{
+		demo_ = true; /* its end asks nothing (recording was stopped by it) */
+		stress::Hooks h;
+		h.sw = switcher_.get();
+		h.screens = [this]() { return inputs_ && inputs_->Screens() ? inputs_->Screens()->Buses() : nullptr; };
+		h.add = [this](const QString &type, const QString &name, obs_data_t *settings, const QString &sourceId) {
+			return inputs_ && inputs_->AddStressInput(type, name, settings, sourceId);
+		};
+		h.freezeDumps = [this]() { return (uint64_t)hangs_.Dumps(); };
+		h.quit = [](int code) { QCoreApplication::exit(code); };
+		stress_ = std::make_unique<stress::Runner>(o, std::move(h), this);
+		stress_->Start();
+	}
 
 	/* a second start of MyOBS (or a .myobs opened in Explorer) handed its file to this one */
 	void OpenFromOtherStart(const QString &file)
@@ -3887,6 +3903,7 @@ private:
 	uint32_t lastLagged_ = 0;
 	uint32_t lastSkipped_ = 0;
 	bool demo_ = false;
+	std::unique_ptr<stress::Runner> stress_; /* --stress (stress.hpp) */
 	appsettings::Hooks hooks_;
 	appsettings::HotkeyManager *hotkeys_ = nullptr;
 	bool floatGuard_ = false; /* the mixer window is being made: its moves are not saved */
@@ -3974,10 +3991,33 @@ int main(int argc, char *argv[])
 	for (const QString &arg : QCoreApplication::arguments().mid(1)) /* Unicode paths (not argv) */
 		if (arg.endsWith(".myobs", Qt::CaseInsensitive))
 			projectFile = QFileInfo(arg).absoluteFilePath();
+	/* --stress: the crash test runs on a copy of the project; the user's «last project» is given back at the end */
+	const stress::Options stressOpts = demoDir.isEmpty() ? stress::Parse(QCoreApplication::arguments()) : stress::Options();
+	const QString lastProjectBeforeStress = QSettings().value("project/last").toString();
+	QString stressProject;
+	if (!stressOpts.profile.isEmpty() && !stressOpts.valid()) {
+		std::fprintf(stderr, "--stress: short | 2h | 12h\n");
+		return 2;
+	}
+	if (stressOpts.valid()) {
+		QLocalSocket probe;
+		probe.connectToServer(InstanceName());
+		if (probe.waitForConnected(500)) {
+			blog(LOG_ERROR, "[stress] MyOBS already runs: close it first, the crash test needs the devices");
+			std::fprintf(stderr, "MyOBS already runs: close it first\n");
+			return 2;
+		}
+		stressProject = stress::PrepareProject(projectFile.isEmpty() ? lastProjectBeforeStress : projectFile);
+		if (!QFile::exists(stressProject)) { /* no project yet (a first start): an empty one */
+			QString err;
+			proj::Model::Write(stressProject, myobs::ProjectData(), &err);
+		}
+		projectFile = stressProject;
+	}
 	/* a second start (or a double click on a .myobs while MyOBS runs): the running MyOBS takes it */
 	std::unique_ptr<QLocalServer> instance;
 	if (demoDir.isEmpty()) {
-		if (HandToRunning(projectFile)) {
+		if (!stressOpts.valid() && HandToRunning(projectFile)) {
 			blog(LOG_INFO, "MyOBS already runs: %s handed to it, this start ends",
 			     projectFile.isEmpty() ? "(no project)" : projectFile.toUtf8().constData());
 			if (g_log)
@@ -4119,11 +4159,21 @@ int main(int argc, char *argv[])
 			window->RunDemo(QDir(demoDir).absolutePath(), demoVertical);
 		}
 		window->show();
-		if (!projectWarning.isEmpty() && demoDir.isEmpty())
+		if (!projectWarning.isEmpty() && demoDir.isEmpty() && !stressOpts.valid())
 			QTimer::singleShot(0, window.get(), [w = window.get(), projectWarning]() {
 				QMessageBox::warning(w, TR("Main", "Project"), projectWarning);
 			});
+		if (stressOpts.valid())
+			QTimer::singleShot(5000, window.get(), [w = window.get(), stressOpts]() { w->RunStress(stressOpts); });
 		result = app.exec();
+		if (stressOpts.valid()) {
+			proj::Store().Save();
+			QSettings s;
+			s.setValue("project/last", lastProjectBeforeStress);
+			QStringList recent = s.value("project/recent").toStringList();
+			recent.removeAll(QDir::fromNativeSeparators(stressProject));
+			s.setValue("project/recent", recent);
+		}
 		if (instance)
 			instance->close(); /* a restarted MyOBS becomes the one that runs */
 	} /* displays go before the engine */

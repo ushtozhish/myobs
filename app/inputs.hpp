@@ -1739,6 +1739,12 @@ public:
 	std::function<void()> onInputsChanged; /* inputs added / removed / renamed */
 
 	/* demo: an input with its own source type */
+	/* the crash test (stress.hpp): an input added like the operator adds one; true when it is there */
+	bool AddStressInput(const QString &type, const QString &name, obs_data_t *settings, const QString &sourceId)
+	{
+		return Add(type, name, settings, QString(), 1.0, 0x1, false, true, {}, sourceId);
+	}
+
 	void AddDemoInput(const QString &type, const QString &name, const QString &sourceId, obs_data_t *settings, bool automix)
 	{
 		Add(type, name, settings, QString(), 1.0, 0x1, automix, true, {}, sourceId);
