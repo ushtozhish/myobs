@@ -31,8 +31,6 @@
 #include "crashdump.hpp"
 
 #include <QPainter>
-#include <QPageSize>
-#include <QPdfWriter>
 #include <QMimeData>
 #include <QDropEvent>
 #include <QDragEnterEvent>
@@ -2644,31 +2642,40 @@ public:
 		inputs_->demoFiles = nullptr;
 	}
 
-	/* a three-page «presentation» for the PDF input (QPdfWriter: real text, a coloured band per page) */
+	/* a three-page «presentation» for the PDF input, written by hand (the engine's Qt has no PDF writer): a white
+	 * 16:9 page, a coloured band, «MyOBS · PDF  N / 3» in Helvetica (a standard PDF font, nothing embedded) */
 	static QString DemoPdf(const QString &path)
 	{
 		QDir().mkpath(QFileInfo(path).absolutePath());
-		QPdfWriter w(path);
-		w.setPageSize(QPageSize(QSizeF(320, 180), QPageSize::Millimeter));
-		w.setPageMargins(QMarginsF(0, 0, 0, 0));
-		w.setResolution(150);
-		QPainter g(&w);
-		const QColor bands[3] = {QColor("#2f7bea"), QColor("#30b158"), QColor("#e0a020")};
+		const char *bands[3] = {"0.18 0.48 0.92", "0.19 0.69 0.35", "0.88 0.63 0.13"};
+		std::vector<std::string> objs;
+		std::string kids;
+		for (int i = 0; i < 3; i++)
+			kids += std::to_string(4 + i * 2) + " 0 R ";
+		objs.push_back("<< /Type /Catalog /Pages 2 0 R >>");
+		objs.push_back("<< /Type /Pages /Kids [" + kids + "] /Count 3 >>");
+		objs.push_back("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
 		for (int i = 0; i < 3; i++) {
-			if (i)
-				w.newPage();
-			const QRect r(0, 0, w.width(), w.height());
-			g.fillRect(r, Qt::white);
-			g.fillRect(QRect(0, 0, r.width(), r.height() / 5), bands[i]);
-			QFont f("Segoe UI");
-			f.setPixelSize(r.height() / 9);
-			f.setBold(true);
-			g.setFont(f);
-			g.setPen(QColor("#1a1a1a"));
-			g.drawText(r.adjusted(r.width() / 12, r.height() / 4, 0, 0), Qt::AlignLeft | Qt::AlignTop,
-				   QString("MyOBS · PDF\n%1 / 3").arg(i + 1));
+			const std::string c = std::string("1 1 1 rg 0 0 960 540 re f ") + bands[i] + " rg 0 432 960 108 re f " +
+					      "0.1 0.1 0.1 rg BT /F1 72 Tf 80 300 Td (MyOBS  PDF) Tj 0 -100 Td (" + std::to_string(i + 1) + " / 3) Tj ET";
+			objs.push_back("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 3 0 R >> >> /Contents " +
+				       std::to_string(5 + i * 2) + " 0 R >>");
+			objs.push_back("<< /Length " + std::to_string(c.size()) + " >>\nstream\n" + c + "\nendstream");
 		}
-		g.end();
+		std::string pdf = "%PDF-1.4\n";
+		std::vector<size_t> at;
+		for (size_t i = 0; i < objs.size(); i++) {
+			at.push_back(pdf.size());
+			pdf += std::to_string(i + 1) + " 0 obj\n" + objs[i] + "\nendobj\n";
+		}
+		const size_t xref = pdf.size();
+		pdf += "xref\n0 " + std::to_string(objs.size() + 1) + "\n0000000000 65535 f \n";
+		for (size_t o : at)
+			pdf += QString("%1 00000 n \n").arg(o, 10, 10, QChar('0')).toStdString();
+		pdf += "trailer\n<< /Size " + std::to_string(objs.size() + 1) + " /Root 1 0 R >>\nstartxref\n" + std::to_string(xref) + "\n%%EOF\n";
+		QFile f(path);
+		if (f.open(QIODevice::WriteOnly))
+			f.write(pdf.data(), (qint64)pdf.size());
 		return path;
 	}
 
