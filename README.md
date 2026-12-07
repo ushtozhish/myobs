@@ -12,6 +12,10 @@
 
 ### What's new in 0.14
 
+- **Show diagnostics:** a freeze of the interface or of the engine (5 s) writes a dump of every thread to
+  %LOCALAPPDATA%\MyOBS\crashes, crashes the program cannot catch are dumped there by Windows; every second of the show
+  goes to %LOCALAPPDATA%\MyOBS\metrics (render time, dropped frames per output, CPU / GPU, memory, interface pauses) —
+  send these files after a show that went wrong.
 - **Presentations:** .pptx, .ppt, .pptm, .ppsx, .odp — through «+ Sources → PDF» or dragged onto the window. MyOBS
   turns them into a PDF with PowerPoint (if installed: the most exact) or the free LibreOffice and shows them as
   the PDF input (◀ ▶, `pdf/next` …); saved again — made again by itself, on the same page; with neither installed

@@ -9,7 +9,7 @@ if(MSVC)
   target_compile_options(myobs PRIVATE /bigobj)
 endif()
 if(WIN32)
-  target_link_libraries(myobs PRIVATE winmm dbghelp) # MIDI ports (midi_win.hpp); crash minidumps (crashdump.hpp)
+  target_link_libraries(myobs PRIVATE winmm dbghelp psapi) # MIDI ports (midi_win.hpp); crash minidumps (crashdump.hpp); metrics.hpp
   target_link_libraries(myobs PRIVATE crypt32) # DPAPI: the Zoom app's secret and sign-in on this computer
 endif()
 install(TARGETS myobs RUNTIME DESTINATION ${MYOBS_BIN_DIR})

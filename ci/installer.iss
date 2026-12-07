@@ -112,6 +112,11 @@ Root: HKA; Subkey: "Software\Classes\Applications\myobs.exe\SupportedTypes"; Val
 ; interface language of a first install = the installer's language (QSettings "ui/language"); a computer
 ; that already has MyOBS settings keeps its own (Russian for the Russian-only versions)
 Root: HKCU; Subkey: "Software\MyOBS\MyOBS\ui"; ValueType: string; ValueName: "language"; ValueData: "{cm:UiLanguage}"; Check: FreshSettings
+; a crash the program cannot catch itself (a fast fail 0xC0000409, a corrupted stack) is dumped by Windows Error
+; Reporting into the same folder as MyOBS's own reports: %LOCALAPPDATA%\MyOBS\crashes (the crashing user's)
+Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\myobs.exe"; ValueType: expandsz; ValueName: "DumpFolder"; ValueData: "%LOCALAPPDATA%\MyOBS\crashes"; Flags: uninsdeletekey; Check: IsAdminInstallMode
+Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\myobs.exe"; ValueType: dword; ValueName: "DumpType"; ValueData: "1"; Check: IsAdminInstallMode
+Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\myobs.exe"; ValueType: dword; ValueName: "DumpCount"; ValueData: "10"; Check: IsAdminInstallMode
 
 [Run]
 Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "{cm:InstallingVCRedist}"; Check: VCRedistNeeded; Flags: waituntilterminated

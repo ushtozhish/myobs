@@ -136,7 +136,9 @@ jobs:
           # a demo run that crashed: where (the program's own minidumps, analysed by cdb)
           Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/crashes') -Filter *.dmp -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object {
             Write-Host "==== demo crash dump $($_.Name)"
-            if ($cdb) { & $cdb -z $_.FullName -y "$(Split-Path $exe);srv*" -lines -c '.ecxr; kn 40; q' 2>&1 | Select-Object -Last 70 | ForEach-Object { Write-Host $_ } }
+            # a freeze (hangwatch.hpp: myobs-hang-*) has no exception: the stacks of every thread show what stood still
+            $cmd = if ($_.Name -like 'myobs-hang-*') { '~*kn 18; q' } else { '.ecxr; kn 40; q' }
+            if ($cdb) { & $cdb -z $_.FullName -y "$(Split-Path $exe);srv*" -lines -c $cmd 2>&1 | Where-Object { $_ -notmatch '^ModLoad:' } | Select-Object -Last 260 | ForEach-Object { Write-Host $_ } }
           }
           # fail-fast exits (heap corruption 0xC0000374) skip the program's handler: Windows' own dumps (LocalDumps, set by
           # ci/run-tests.ps1 for every program) of myobs.exe

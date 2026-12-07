@@ -70,6 +70,8 @@
 #include "display.hpp"
 #include "demo_ui.hpp"
 #include "uiwatch.hpp"
+#include "hangwatch.hpp"
+#include "metrics.hpp"
 #ifdef _WIN32
 #include "gpu.hpp"
 #include "sysload.hpp"
@@ -303,10 +305,12 @@ public:
 		});
 		fast->start(40);
 		uiwatch::Watchdog::Get().Start(); /* stalls of the UI thread go to the log and «Аналитика» */
+		hangs_.Start(); /* a freeze of the interface or the engine: a dump of every thread (hangwatch.hpp) */
 	}
 
 	~MainWindow() override
 	{
+		hangs_.Stop(); /* the engine stops drawing from here on: not a freeze */
 		qApp->removeEventFilter(this);
 		analytics_.reset(); /* takes its frame counters off the inputs */
 		/* the project takes the final state, then nothing calls into the window any more */
@@ -3791,6 +3795,7 @@ private:
 		{
 			uiwatch::Step step("status: performance warnings");
 			perf_.Sample(sys_, switcher_.get());
+			metrics_.Sample(sys_, hangs_.Dumps()); /* one line a second for the whole show (metrics.hpp) */
 			/* NDI / SRT outputs of «Вместе с «Эфиром» / «Записью»» that did not start: in the line and in «Аналитика» */
 			const bool live = inputs_->Streams() && inputs_->Streams()->AnyOn();
 			for (const QString &p : outputsui::FollowProblems(live, inputs_->Recording()))
@@ -3875,6 +3880,8 @@ private:
 	QWidget *programCorner_ = nullptr;
 	SysLoad sys_;
 	perfmon::Monitor perf_;
+	hangwatch::Watch hangs_;
+	metrics::Recorder metrics_;
 	QLabel *perfWarn_ = nullptr;
 	std::vector<AspectHolder *> holders_;
 	uint32_t lastLagged_ = 0;

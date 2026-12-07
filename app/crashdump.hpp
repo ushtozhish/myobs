@@ -23,15 +23,18 @@ inline wchar_t g_dir[MAX_PATH] = L"";     /* ...\MyOBS\crashes */
 inline wchar_t g_logPath[MAX_PATH] = L""; /* this start's log */
 inline volatile LONG g_inHandler = 0;
 
-inline void WriteReport(EXCEPTION_POINTERS *ep, const char *what)
+/* kind: L"crash" (once: a crash inside the report gives up quietly) or L"hang" (hangwatch.hpp: the program
+ * froze - the stacks of every thread show where, the program itself goes on) */
+inline void WriteReport(EXCEPTION_POINTERS *ep, const char *what, const wchar_t *kind = L"crash")
 {
-	if (InterlockedExchange(&g_inHandler, 1)) /* a crash inside the report: give up quietly */
+	const bool crash = std::wcscmp(kind, L"crash") == 0;
+	if (crash && InterlockedExchange(&g_inHandler, 1))
 		return;
 	CreateDirectoryW(g_dir, nullptr);
 	SYSTEMTIME t;
 	GetLocalTime(&t);
 	wchar_t base[MAX_PATH], dmp[MAX_PATH], txt[MAX_PATH];
-	swprintf(base, MAX_PATH, L"%ls\\myobs-crash-%04d-%02d-%02d_%02d-%02d-%02d", g_dir, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
+	swprintf(base, MAX_PATH, L"%ls\\myobs-%ls-%04d-%02d-%02d_%02d-%02d-%02d", g_dir, kind, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
 		 t.wSecond);
 	swprintf(dmp, MAX_PATH, L"%ls.dmp", base);
 	swprintf(txt, MAX_PATH, L"%ls.txt", base);
@@ -48,7 +51,7 @@ inline void WriteReport(EXCEPTION_POINTERS *ep, const char *what)
 	}
 	FILE *o = _wfopen(txt, L"w");
 	if (o) {
-		std::fprintf(o, "MyOBS crash: %s\n", what);
+		std::fprintf(o, "MyOBS %ls: %s\n", kind, what);
 		if (ep && ep->ExceptionRecord) {
 			const EXCEPTION_RECORD *r = ep->ExceptionRecord;
 			std::fprintf(o, "exception 0x%08lX at %p", (unsigned long)r->ExceptionCode, r->ExceptionAddress);
@@ -73,6 +76,12 @@ inline void WriteReport(EXCEPTION_POINTERS *ep, const char *what)
 		}
 		std::fclose(o);
 	}
+}
+
+/* the program froze: a dump of every thread now, from the watching thread (no exception) */
+inline void WriteHang(const char *what)
+{
+	WriteReport(nullptr, what, L"hang");
 }
 
 inline LONG WINAPI OnException(EXCEPTION_POINTERS *ep)
