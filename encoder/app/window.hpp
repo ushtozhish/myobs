@@ -664,8 +664,9 @@ private:
 			deint_->addItem(QString(), i);
 		for (int v : {0, -23, -16})
 			loud_->addItem(QString(), v);
-		for (int i = 0; i < 2; i++)
-			sound_->addItem(QString(), i);
+		/* AAC first (the default, a .mp4 file), then PCM 16 and PCM 24 (.mov) - the data is AudioCodec */
+		for (AudioCodec a : {AudioCodec::Aac320, AudioCodec::Pcm16, AudioCodec::Pcm24})
+			sound_->addItem(QString(), (int)a);
 		for (int i = 0; i < 5; i++)
 			family_->addItem(QString(), i);
 		for (int i = 0; i < 2; i++)
@@ -728,8 +729,9 @@ private:
 		loud_->setItemText(0, T("As it is"));
 		loud_->setItemText(1, T("-23 LUFS (EBU R128, TV)"));
 		loud_->setItemText(2, T("-16 LUFS (internet)"));
-		sound_->setItemText(0, T("PCM 24 bit 48 kHz (best for seeking)"));
-		sound_->setItemText(1, T("AAC 320 kbit/s (smaller file)"));
+		sound_->setItemText(0, T("AAC 320 kbit/s — .mp4 file"));
+		sound_->setItemText(1, T("PCM 16 bit 48 kHz — .mov file"));
+		sound_->setItemText(2, T("PCM 24 bit 48 kHz — .mov file"));
 		family_->setItemText(0, T("Automatic"));
 		family_->setItemText(1, "NVIDIA NVENC");
 		family_->setItemText(2, "AMD AMF");
@@ -741,7 +743,7 @@ private:
 		existing_->setItemText(1, T("Skip"));
 		deint_->setToolTip(T("Interlaced video (25i, 29.97i) is made progressive (bwdif). Automatic: only files that are interlaced."));
 		loud_->setToolTip(T("One gain for the whole file, measured by EBU R128 (integrated loudness); never louder than -1 dBFS peak."));
-		sound_->setToolTip(T("PCM: every sample exact after a seek and nothing to decode - the clip jumps without a click. AAC: a 7 times smaller sound track."));
+		sound_->setToolTip(T("The sound also chooses the file: AAC goes into MP4, PCM into MOV (MP4 does not carry PCM for Resolve or Premiere). PCM: every sample exact after a seek - the clip jumps without a click; AAC: a smaller file."));
 		family_->setToolTip(T("NVENC, AMF, Quick Sync encode on the graphics card; x264 on the processor (slower). Automatic: the card's own, else the next one."));
 		gpu_->setToolTip(T("The graphics card by its name (as in MyOBS). NVENC: the card's number among the NVIDIA cards."));
 		existing_->setToolTip(T("Skip: a file whose result is already there is not encoded again"));
@@ -848,6 +850,7 @@ private:
 		r.existing = (Existing)existing_->currentData().toInt();
 		const int p = preset_->currentData().toInt();
 		r.presetTag = p >= 0 && p < (int)Presets().size() ? Presets()[(size_t)p].tag : "own";
+		r.ext = OutputExtension((AudioCodec)sound_->currentData().toInt());
 		return r;
 	}
 
@@ -898,7 +901,13 @@ private:
 		}
 		pick(deint_, st.value("deinterlace", 0));
 		pick(loud_, st.value("loudness", 0));
-		pick(sound_, st.value("sound", 0));
+		/* 0.13: AAC (a .mp4) is the default; the PCM 24 stored before was the old default - moved once */
+		if (!st.value("soundAacDefault", false).toBool()) {
+			st.setValue("soundAacDefault", true);
+			if (st.value("sound", (int)AudioCodec::Pcm24).toInt() == (int)AudioCodec::Pcm24)
+				st.setValue("sound", (int)AudioCodec::Aac320);
+		}
+		pick(sound_, st.value("sound", (int)AudioCodec::Aac320));
 		pick(family_, st.value("encoder", 0));
 		pick(gpu_, st.value("gpu", myobsGpu));
 		pick(folder_, st.value("folder", 0));
@@ -912,7 +921,7 @@ private:
 	{
 		OutputRule r = CurrentRule();
 		const std::string ex = OutputPath("C:/Clips/interview.mov", r, 120, 900);
-		patternHelp_->setText(T("{name} - the source's name, {preset}, {in}, {out} - the range. Always .mov (H.264 + PCM, opens in every editor). Example:") + " " +
+		patternHelp_->setText(T("{name} - the source's name, {preset}, {in}, {out} - the range. The extension follows the sound: .mp4 with AAC, .mov with PCM. Example:") + " " +
 				      QDir::toNativeSeparators(QString::fromStdString(ex)));
 	}
 

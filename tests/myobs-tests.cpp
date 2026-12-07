@@ -27,6 +27,7 @@ extern "C" {
 #include <util/base.h>
 #include <util/platform.h>
 
+#include "slides.hpp"
 #include "plugins.hpp"
 #include "crashreport.hpp"
 
@@ -4619,6 +4620,7 @@ void TestPlugins()
 #include "encoder-tests.hpp" /* MyOBS Encoder: its files seek at once in the «Клип» input; the source swap waits for the air */
 #include "titledesigner-tests.hpp" /* Title Designer: frames of the In, Out before off air, fields, rows, files, Kazakh */
 #include "pdf-tests.hpp" /* the «PDF» input: pages drawn, turned by the procedures, clamped, kept, a broken file */
+#include "slides-tests.hpp" /* presentations: by extension, the PDF per version, LibreOffice → PDF → the PDF input */
 #include "vcam-tests.hpp" /* the virtual camera: picture by commands, placeholder, sync test, sound minus the call */
 
 /* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
@@ -4678,6 +4680,7 @@ int main()
 		{"Recording", [] { TestRecording(); }},
 		{"Recording hybrid MP4", [] { TestRecording("record-test.mp4"); }},
 		{"Pdf", pdftest::Run},
+		{"Slides", slidestest::Run},
 		{"InputRecording", TestInputRecording},
 		{"Streaming", TestStreaming},
 		{"SrtOutput", TestSrtOutput},

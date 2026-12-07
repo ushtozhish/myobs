@@ -16,6 +16,12 @@
  * Inputs, their sound settings and the tabs are saved and restored between starts. */
 #pragma once
 
+#include <util/platform.h>
+#include "slides.hpp"
+#include <QSet>
+#include <QHash>
+#include <optional>
+#include <thread>
 #include "pdf_ui.hpp"
 #include "i18n.hpp"
 
@@ -487,11 +493,15 @@ public:
 			}
 		}
 		const QString text = count > 0 ? QString("%1 / %2").arg(page).arg(count)
+				     : error == "converting" ? TR("Inputs", "converting…")
+				     : error.startsWith("slides:") ? TR("Inputs", "not converted")
 				     : error == "password" ? TR("Inputs", "password")
 				     : error.isEmpty() ? QString::fromUtf8("\u2026") : TR("Inputs", "not readable");
 		if (pdfPage_->text() != text)
 			pdfPage_->setText(text);
 		pdfPage_->setToolTip(count > 0 ? TR("Inputs", "Page %1 of %2").arg(page).arg(count)
+				     : error == "converting" ? TR("Inputs", "The presentation is being turned into pages (PowerPoint or LibreOffice)")
+				     : error.startsWith("slides:") ? TR("Inputs", "The presentation could not be turned into pages: %1").arg(error.mid(7))
 				     : error == "password" ? TR("Inputs", "The PDF is protected by a password: save it without one")
 				     : error.isEmpty() ? QString() : TR("Inputs", "The file is not a readable PDF"));
 		pdfPrev_->setEnabled(count > 0 && page > 1);
@@ -1372,8 +1382,9 @@ public:
 			if (in.type == "audio")
 				tile->SetClipInfo(QString(), false, 1, sw_->PlayingOffAir(i));
 			if (in.type == "pdf") {
+				SlidesTick(in);
 				const pdfui::Info pi = pdfui::Get(in.source);
-				tile->SetPdf(pi.page, pi.count, QString::fromStdString(pi.error));
+				tile->SetPdf(pi.page, pi.count, SlidesState(in, pi));
 			}
 			tile->SetScreens(screens_ && screens_->Buses() ? screens_->Buses()->ScreensOf(i) : 0);
 			if (in.type == "clip") {
@@ -1938,6 +1949,8 @@ public:
 			return "image";
 		if (ext == "pdf")
 			return "pdf";
+		if (myobs::slides::IsPresentation(file.toStdString()))
+			return "slides";
 		if (QString::fromLatin1(myobs::clip::kAudioFileFilter).split(' ').contains("*." + ext))
 			return "audio";
 		return {};
@@ -1955,6 +1968,11 @@ public:
 					*skipped << QFileInfo(f).fileName();
 				continue;
 			}
+			if (type == "slides") {
+				if (AddSlides(f))
+					last = (int)inputs_.size() - 1;
+				continue;
+			}
 			OBSDataAutoRelease st = type == "audio" ? myobs::clip::AudioFileSettings(f.toUtf8().constData()) : obs_data_create();
 			if (type != "audio")
 				obs_data_set_string(st, "file", f.toUtf8().constData());
@@ -1964,14 +1982,150 @@ public:
 		return last;
 	}
 
+	/* ---- presentations (.pptx, .ppt, .odp …): a PDF input whose pages come from the presentation turned into a
+	 * PDF by PowerPoint or LibreOffice (core/slides). Settings: "slides_source" the presentation,
+	 * "slides_stamp" its change time the PDF was made from, "file" that PDF (kept in the program's data
+	 * folder). The presentation saved again - the PDF is made again, the page stays. ---- */
+	bool AddSlides(const QString &path)
+	{
+		if (!demoFiles && SlidesConverters().powerPoint == false && SlidesConverters().libreOffice.empty()) {
+			QMessageBox box(QMessageBox::Information, "MyOBS",
+					TR("Inputs", "To show a presentation MyOBS turns it into a PDF with PowerPoint or with the free LibreOffice, "
+						     "and neither is on this computer.\n\nInstall LibreOffice, then add the presentation again. "
+						     "Or save it as PDF yourself (in PowerPoint: File → Save As → PDF) and add the PDF."),
+					QMessageBox::Close, this);
+			QPushButton *get = box.addButton(TR("Inputs", "Download LibreOffice"), QMessageBox::AcceptRole);
+			box.exec();
+			if (box.clickedButton() == get)
+				QDesktopServices::openUrl(QUrl("https://www.libreoffice.org/download/download-libreoffice/"));
+			slidesConverters_.reset(); /* looked for again next time (installed meanwhile) */
+			return false;
+		}
+		OBSDataAutoRelease st = obs_data_create();
+		obs_data_set_string(st, "file", "");
+		obs_data_set_string(st, "slides_source", path.toUtf8().constData());
+		obs_data_set_int(st, "slides_stamp", 0);
+		if (!Add("pdf", QFileInfo(path).completeBaseName(), st, CurrentTab(), 1.0, 0x1, true))
+			return false;
+		StartSlides(inputs_.back().source, path);
+		return true;
+	}
+
+private:
+	const myobs::slides::Converters &SlidesConverters()
+	{
+		if (!slidesConverters_)
+			slidesConverters_ = myobs::slides::Find();
+		return *slidesConverters_;
+	}
+
+	static QString SlidesCacheDir()
+	{
+		const QString d = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/slides";
+		QDir().mkpath(d);
+		return d;
+	}
+
+	/* the presentation into a PDF on a worker thread; the input gets it when it is made */
+	void StartSlides(obs_source_t *src, const QString &presentation)
+	{
+		const QString key = QString::fromUtf8(obs_source_get_uuid(src));
+		if (slidesBusy_.contains(key))
+			return;
+		slidesBusy_.insert(key);
+		slidesError_.remove(key);
+		const std::string in = presentation.toStdString();
+		const std::string pdf = myobs::slides::CachedPdf(SlidesCacheDir().toStdString(), in);
+		QPointer<InputsPanel> self(this);
+		obs_weak_source_t *w = obs_source_get_weak_source(src); /* a reference for the thread, released on the way back */
+		std::thread([self, w, in, pdf, key]() {
+			myobs::slides::Result r;
+			const int64_t stamp = myobs::slides::Stamp(in);
+			if (os_file_exists(pdf.c_str()))
+				r.ok = true; /* made before from this very version (the name holds its time) */
+			else
+				r = myobs::slides::Convert(in, pdf);
+			blog(r.ok ? LOG_INFO : LOG_WARNING, "[MyOBS slides] %s → %s: %s (%s)", in.c_str(), pdf.c_str(), r.ok ? "ok" : "failed",
+			     r.used == myobs::slides::Converter::PowerPoint ? "PowerPoint" : r.used == myobs::slides::Converter::LibreOffice ? "LibreOffice" : r.error.c_str());
+			QMetaObject::invokeMethod(qApp, [self, w, r, pdf, stamp, key]() {
+				OBSSourceAutoRelease s = obs_weak_source_get_source(w);
+				obs_weak_source_release(w);
+				if (!self)
+					return;
+				self->slidesBusy_.remove(key);
+				if (!s)
+					return;
+				if (!r.ok) {
+					self->slidesError_[key] = QString::fromStdString(r.error);
+					return;
+				}
+				OBSDataAutoRelease st = obs_data_create();
+				obs_data_set_string(st, "file", pdf.c_str());
+				obs_data_set_int(st, "slides_stamp", stamp);
+				obs_source_update(s, st);
+			});
+		}).detach();
+	}
+
+	/* every refresh of a presentation's tile (at most every 2 s): saved again, or its PDF gone (another
+	 * computer, the data folder cleared) - made again */
+	void SlidesTick(const Input &in)
+	{
+		OBSDataAutoRelease s = obs_source_get_settings(in.source);
+		const QString src = QString::fromUtf8(obs_data_get_string(s, "slides_source"));
+		if (src.isEmpty())
+			return;
+		const QString key = QString::fromUtf8(obs_source_get_uuid(in.source));
+		qint64 &last = slidesChecked_[key];
+		const qint64 now = QDateTime::currentMSecsSinceEpoch();
+		if (now - last < 2000 || slidesBusy_.contains(key))
+			return;
+		last = now;
+		const std::string pdf = obs_data_get_string(s, "file");
+		const int64_t stamp = myobs::slides::Stamp(src.toStdString());
+		if (stamp == 0)
+			return; /* the presentation is not there: the PDF made before stays */
+		if (pdf.empty() || !os_file_exists(pdf.c_str()) || stamp != obs_data_get_int(s, "slides_stamp")) {
+			if (slidesError_.contains(key) && stamp == slidesErrorStamp_.value(key))
+				return; /* failed on this version: not again until it changes */
+			slidesErrorStamp_[key] = stamp;
+			StartSlides(in.source, src);
+		}
+	}
+
+	/* the tile's note for a presentation: converting, or why not */
+	QString SlidesState(const Input &in, const pdfui::Info &pi) const
+	{
+		const QString key = QString::fromUtf8(obs_source_get_uuid(in.source));
+		if (slidesBusy_.contains(key) && pi.count == 0)
+			return "converting";
+		if (slidesError_.contains(key) && pi.count == 0)
+			return "slides:" + slidesError_.value(key);
+		return QString::fromStdString(pi.error);
+	}
+
+	std::optional<myobs::slides::Converters> slidesConverters_;
+	QSet<QString> slidesBusy_;
+	QHash<QString, QString> slidesError_;
+	QHash<QString, int64_t> slidesErrorStamp_;
+	QHash<QString, qint64> slidesChecked_;
+
 private:
 	void AddPdfDialog()
 	{
 		const QStringList files = demoFiles ? demoFiles("pdf") : QFileDialog::getOpenFileNames(
-			this, "PDF", QSettings().value("paths/pdf").toString(), TR("Inputs", "PDF documents (*.pdf);;All files (*.*)"));
+			this, "PDF", QSettings().value("paths/pdf").toString(),
+			TR("Inputs", "PDF and presentations (*.pdf *.pptx *.ppt *.pptm *.ppsx *.pps *.potx *.odp);;All files (*.*)"));
 		if (!files.isEmpty())
 			QSettings().setValue("paths/pdf", QFileInfo(files.first()).absolutePath());
-		AddFiles("pdf", files);
+		QStringList pdfs;
+		for (const QString &f : files) {
+			if (myobs::slides::IsPresentation(f.toStdString()))
+				AddSlides(f);
+			else
+				pdfs << f;
+		}
+		AddFiles("pdf", pdfs);
 	}
 
 	/* «+ Цвет»: a colour input (the colour used last), then its window (colorinput_ui.hpp); Cancel on
@@ -2584,7 +2738,9 @@ private:
 		if (!s)
 			return {};
 		QString f;
-		if (in.type == "clip" || in.type == "image" || in.type == "pdf")
+		if (in.type == "pdf" && *obs_data_get_string(s, "slides_source"))
+			f = QString::fromUtf8(obs_data_get_string(s, "slides_source")); /* a presentation: the .pptx, not its PDF */
+		else if (in.type == "clip" || in.type == "image" || in.type == "pdf")
 			f = QString::fromUtf8(obs_data_get_string(s, "file"));
 		else if (in.type == "audio" || (in.type == "browser" && obs_data_get_bool(s, "is_local_file")))
 			f = QString::fromUtf8(obs_data_get_string(s, "local_file"));

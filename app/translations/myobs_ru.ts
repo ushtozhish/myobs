@@ -3618,6 +3618,38 @@ Or drag files onto the window: clips, pictures, sound, PDF</source>
         <translation>Добавить вход: пустой, клип, картинка, PDF, цвет, камера, DeckLink, NDI, SRT, URL, звонок, браузер, титр, таймер, аудиофайл, микрофон.
 Или перетащите файлы в окно: клипы, картинки, звук, PDF</translation>
     </message>
+    <message>
+        <source>PDF and presentations (*.pdf *.pptx *.ppt *.pptm *.ppsx *.pps *.potx *.odp);;All files (*.*)</source>
+        <translation>PDF и презентации (*.pdf *.pptx *.ppt *.pptm *.ppsx *.pps *.potx *.odp);;Все файлы (*.*)</translation>
+    </message>
+    <message>
+        <source>To show a presentation MyOBS turns it into a PDF with PowerPoint or with the free LibreOffice, and neither is on this computer.
+
+Install LibreOffice, then add the presentation again. Or save it as PDF yourself (in PowerPoint: File → Save As → PDF) and add the PDF.</source>
+        <translation>Чтобы показать презентацию, MyOBS переводит её в PDF через PowerPoint или бесплатный LibreOffice, а на этом компьютере нет ни того, ни другого.
+
+Установите LibreOffice и добавьте презентацию снова. Или сохраните её в PDF сами (в PowerPoint: Файл → Сохранить как → PDF) и добавьте PDF.</translation>
+    </message>
+    <message>
+        <source>Download LibreOffice</source>
+        <translation>Скачать LibreOffice</translation>
+    </message>
+    <message>
+        <source>converting…</source>
+        <translation>перевожу…</translation>
+    </message>
+    <message>
+        <source>not converted</source>
+        <translation>не переведено</translation>
+    </message>
+    <message>
+        <source>The presentation is being turned into pages (PowerPoint or LibreOffice)</source>
+        <translation>Презентация переводится в страницы (PowerPoint или LibreOffice)</translation>
+    </message>
+    <message>
+        <source>The presentation could not be turned into pages: %1</source>
+        <translation>Презентацию не удалось перевести в страницы: %1</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -3705,6 +3737,12 @@ Double click — full screen. On a separate monitor: «Screens» → «Multiview
         <source>Not taken (not a clip, picture, sound or PDF):
 %1</source>
         <translation>Не добавлено (не клип, не картинка, не звук и не PDF):
+%1</translation>
+    </message>
+    <message>
+        <source>Not taken (not a clip, picture, sound, PDF or presentation):
+%1</source>
+        <translation>Не добавлено (не клип, не картинка, не звук, не PDF и не презентация):
 %1</translation>
     </message>
 </context>

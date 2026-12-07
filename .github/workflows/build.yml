@@ -40,6 +40,13 @@ jobs:
           ZOOM_SDK_TOKEN: ${{ secrets.ZOOM_SDK_TOKEN }}
         run: ./ci/build-app.ps1
 
+      - name: LibreOffice for the presentation test (pptx → PDF)
+        # the «Slides» test converts with it; without it the test says so and checks the rest
+        continue-on-error: true
+        timeout-minutes: 12
+        shell: pwsh
+        run: choco install libreoffice-still -y --no-progress --limit-output
+
       - name: Automatic tests
         shell: pwsh
         run: ./ci/run-tests.ps1

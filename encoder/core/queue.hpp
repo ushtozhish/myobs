@@ -29,9 +29,10 @@ struct OutputRule {
 	std::string pattern = "{name}_work"; // {name} = the source's name without extension, {preset}, {in}, {out}
 	Existing existing = Existing::Overwrite;
 	std::string presetTag = "1080p50";
+	std::string ext = "mp4"; // OutputExtension(sound): AAC - mp4, PCM - mov
 };
 
-/* the output file of a source under a rule (.mov: H.264 and PCM, opened by every editor); never the source itself */
+/* the output file of a source under a rule (.mp4 with AAC, .mov with PCM - rule.ext); never the source itself */
 std::string OutputPath(const std::string &input, const OutputRule &rule, int64_t inFrame, int64_t outFrame);
 
 struct Item {

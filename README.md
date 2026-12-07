@@ -6,9 +6,18 @@
 
 **A live production program for Windows: vMix-style switching, broadcast-hardware reliability.**
 
-> Version **0.13.0 (beta)**. Everything described below works end to end and is checked by automatic
+> Version **0.14.0 (beta)**. Everything described below works end to end and is checked by automatic
 > tests on every build. The program is being tested on real broadcast hardware now.
 > Download: [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
+
+### What's new in 0.14
+
+- **Presentations:** .pptx, .ppt, .pptm, .ppsx, .odp — through «+ Sources → PDF» or dragged onto the window. MyOBS
+  turns them into a PDF with PowerPoint (if installed: the most exact) or the free LibreOffice and shows them as
+  the PDF input (◀ ▶, `pdf/next` …); saved again — made again by itself, on the same page; with neither installed
+  it offers to download LibreOffice. Animations and transitions inside slides are not kept (a page per slide).
+- **MyOBS Encoder — the sound chooses the file:** AAC 320 kbit/s → **.mp4** (the default now), PCM 16 bit or PCM
+  24 bit → .mov (MP4 does not carry PCM for editors). New: PCM 16 bit.
 
 ### What's new in 0.13
 
@@ -642,7 +651,7 @@ Resolume Alley: drop the files, pick a preset, press **Start**.
 
 - **Working codec** — what MyOBS records itself: H.264 High 4:2:0 8 bit, a key frame every 10 frames, no
   B-frames, CBR 40 Mbit/s, constant frame rate (phone VFR becomes CFR), progressive (interlaced is deinterlaced
-  with bwdif), Rec.709 limited, sound **PCM 24 bit 48 kHz** (or AAC 320 kbit/s), MOV container (MP4 does not carry PCM). Why PCM: after
+  with bwdif), Rec.709 limited, sound **AAC 320 kbit/s in MP4** by default, or PCM 16 / 24 bit 48 kHz in MOV (MP4 does not carry PCM). Why PCM: after
   a seek every sample is exact and there is nothing to decode — the clip jumps without a click; with AAC the
   first block after a seek is not exact (an automatic test checks it). AAC when the file size matters.
 - **Encoder**: NVIDIA NVENC; without it AMD AMF, Intel Quick Sync, x264 (processor). The graphics card is chosen

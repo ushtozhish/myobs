@@ -2714,8 +2714,9 @@ public:
 				t.write("not an input");
 			t.close();
 			check(InputsPanel::DropType("a.MP4") == "clip" && InputsPanel::DropType("b.jpeg") == "image" &&
-				      InputsPanel::DropType("c.pdf") == "pdf" && InputsPanel::DropType("d.wav") == "audio" && InputsPanel::DropType("e.txt").isEmpty(),
-			      "drag and drop: a file's kind by its extension (clip, picture, PDF, sound; text not taken)");
+				      InputsPanel::DropType("c.pdf") == "pdf" && InputsPanel::DropType("d.wav") == "audio" &&
+				      InputsPanel::DropType("f.PPTX") == "slides" && InputsPanel::DropType("g.odp") == "slides" && InputsPanel::DropType("e.txt").isEmpty(),
+			      "drag and drop: a file's kind by its extension (clip, picture, PDF, presentation, sound; text not taken)");
 			const int before = switcher_->InputCount();
 			QStringList skipped;
 			const int last = inputs_->AddDropped({pic, DemoPdf(dir + "/inputs/dropped deck.pdf"), txt}, &skipped);
@@ -3252,7 +3253,7 @@ protected:
 			switcher_->SetPreview(last);
 		if (!skipped.isEmpty())
 			QMessageBox::information(this, "MyOBS",
-						 TR("Main", "Not taken (not a clip, picture, sound or PDF):\n%1").arg(skipped.join("\n")));
+						 TR("Main", "Not taken (not a clip, picture, sound, PDF or presentation):\n%1").arg(skipped.join("\n")));
 	}
 
 	bool eventFilter(QObject *obj, QEvent *e) override

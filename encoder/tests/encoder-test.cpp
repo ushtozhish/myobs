@@ -224,7 +224,8 @@ void TestWorkingCodec()
 	job.output = In("vfr-interlaced_work.mov");
 	job.inFrame = in;
 	job.outFrame = out;
-	Settings s; /* as the source: size 720x480, rate 29.97; PCM; Auto encoder */
+	Settings s; /* as the source: size 720x480, rate 29.97; PCM 24 in MOV; Auto encoder */
+	s.audio = AudioCodec::Pcm24;
 	double lastFraction = 0.0;
 	int reports = 0;
 	const Result r = Transcode(job, s, nullptr, [&](const Progress &p) {
@@ -336,7 +337,8 @@ double SoundErrorAfterSeek(const std::string &path)
 					const int64_t pos = av_rescale_q(f->pts, st->time_base, AVRational{1, 48000});
 					for (int i = 0; i < f->nb_samples && pos + i < (int64_t)ref.left.size(); i++) {
 						float v = f->format == AV_SAMPLE_FMT_FLTP ? ((const float *)f->data[0])[i]
-							  : ((const int32_t *)f->data[0])[i * 2] / 2147483648.0f;
+							  : f->format == AV_SAMPLE_FMT_S16 ? ((const int16_t *)f->data[0])[i * 2] / 32768.0f
+											     : ((const int32_t *)f->data[0])[i * 2] / 2147483648.0f;
 						if (pos + i >= 0)
 							worst = std::max(worst, (double)std::fabs(v - ref.left[(size_t)(pos + i)]));
 					}
@@ -370,14 +372,25 @@ void TestPcmOrAac()
 	job.output = In("sound_pcm.mov");
 	s.audio = AudioCodec::Pcm24;
 	Check(Transcode(job, s).ok, "PCM version written");
-	job.output = In("sound_aac.mkv");
+	job.output = In("sound_aac.mp4"); /* the default since 0.13: AAC in MP4 */
 	s.audio = AudioCodec::Aac320;
-	Check(Transcode(job, s).ok, "AAC version written");
+	Check(Transcode(job, s).ok, "AAC version written (MP4)");
+	job.output = In("sound_pcm16.mov");
+	s.audio = AudioCodec::Pcm16;
+	Check(Transcode(job, s).ok, "PCM 16 version written (MOV)");
+	{
+		const Decoded d16 = Decode(In("sound_pcm16.mov"));
+		const Decoded dAac = Decode(In("sound_aac.mp4"));
+		Check(d16.acodec == "pcm_s16le" && d16.sampleRate == 48000 && d16.channels == 2, "PCM 16: sound PCM 16 bit 48 kHz stereo in MOV (" + d16.acodec + ")");
+		Check(dAac.acodec == "aac" && dAac.frames > 0, "AAC: sound AAC in MP4, the picture there (" + dAac.acodec + ")");
+	}
+	const double pcm16 = SoundErrorAfterSeek(In("sound_pcm16.mov"));
+	Check(pcm16 < 1e-4, "PCM 16: exact after a seek to 16 bits (" + std::to_string(pcm16) + ")");
 	const double pcm = SoundErrorAfterSeek(In("sound_pcm.mov"));
-	const double aac = SoundErrorAfterSeek(In("sound_aac.mkv"));
+	const double aac = SoundErrorAfterSeek(In("sound_aac.mp4"));
 	std::printf("  largest error of the first decoded block after a seek: PCM %.6f, AAC %.6f\n", pcm, aac);
 	Check(pcm < 1e-5, "PCM: exact from the first sample after a seek (" + std::to_string(pcm) + ")");
-	Check(aac > pcm, "AAC: the first block after a seek is not exact (" + std::to_string(aac) + ") - PCM is the default");
+	Check(aac > pcm, "AAC: the first block after a seek is not exact (" + std::to_string(aac) + ") - PCM for the most exact scrubbing");
 }
 
 /* 3. loudness */
@@ -506,9 +519,12 @@ void TestQueue()
 void TestNames()
 {
 	std::printf("\n== output names ==\n");
-	OutputRule r;
+	OutputRule r; /* AAC by default: .mp4 */
 	const std::string a = OutputPath("C:/clips/intro.mov", r, 0, -1);
-	Check(a == "C:/clips/intro_work.mov" || a == "C:/clips\\intro_work.mov", "next to the source: " + a);
+	Check(a == "C:/clips/intro_work.mp4" || a == "C:/clips\\intro_work.mp4", "next to the source, AAC - .mp4: " + a);
+	r.ext = OutputExtension(AudioCodec::Pcm16);
+	const std::string a2 = OutputPath("C:/clips/intro.mov", r, 0, -1);
+	Check(a2 == "C:/clips/intro_work.mov" || a2 == "C:/clips\\intro_work.mov", "PCM - .mov: " + a2);
 	r.pattern = "{name}_{preset}_{in}-{out}";
 	r.presetTag = "1080p50";
 	r.folder = Folder::Own;

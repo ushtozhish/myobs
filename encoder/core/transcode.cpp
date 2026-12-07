@@ -634,7 +634,8 @@ private:
 
 		if (ai_ >= 0) {
 			const bool aac = s_.audio == AudioCodec::Aac320;
-			const AVCodec *codec = aac ? avcodec_find_encoder(AV_CODEC_ID_AAC) : avcodec_find_encoder(AV_CODEC_ID_PCM_S24LE);
+			const bool pcm16 = s_.audio == AudioCodec::Pcm16;
+			const AVCodec *codec = avcodec_find_encoder(aac ? AV_CODEC_ID_AAC : pcm16 ? AV_CODEC_ID_PCM_S16LE : AV_CODEC_ID_PCM_S24LE);
 			if (!codec) {
 				error_ = "no sound encoder";
 				return false;
@@ -643,8 +644,8 @@ private:
 			aenc_->sample_rate = kRate;
 			AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
 			av_channel_layout_copy(&aenc_->ch_layout, &stereo);
-			aenc_->sample_fmt = aac ? AV_SAMPLE_FMT_FLTP : AV_SAMPLE_FMT_S32;
-			aenc_->bits_per_raw_sample = aac ? 0 : 24;
+			aenc_->sample_fmt = aac ? AV_SAMPLE_FMT_FLTP : pcm16 ? AV_SAMPLE_FMT_S16 : AV_SAMPLE_FMT_S32;
+			aenc_->bits_per_raw_sample = aac ? 0 : pcm16 ? 16 : 24;
 			aenc_->time_base = AVRational{1, kRate};
 			if (aac)
 				aenc_->bit_rate = 320000;

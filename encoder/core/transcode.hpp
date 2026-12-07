@@ -24,7 +24,14 @@
 namespace myobs::enc {
 
 enum class Deinterlace { Auto = 0, Always = 1, Off = 2 };
-enum class AudioCodec { Pcm24 = 0, Aac320 = 1 };
+/* the sound decides the container (OutputExtension): AAC goes into .mp4, PCM into .mov - MP4 does not carry
+ * PCM for editors (Resolve, Premiere). The numbers are stored in the settings: never renumber. */
+enum class AudioCodec { Pcm24 = 0, Aac320 = 1, Pcm16 = 2 };
+
+inline const char *OutputExtension(AudioCodec a)
+{
+	return a == AudioCodec::Aac320 ? "mp4" : "mov";
+}
 enum class Family { Auto = 0, Nvenc = 1, Amf = 2, Qsv = 3, X264 = 4 };
 
 struct Settings {
@@ -32,7 +39,7 @@ struct Settings {
 	int fpsNum = 0, fpsDen = 1;  // 0 = as the source (a standard rate close to it)
 	Deinterlace deinterlace = Deinterlace::Auto;
 	int loudness = 0;            // 0 = as it is; -23 or -16 LUFS (EBU R128 integrated, one linear gain)
-	AudioCodec audio = AudioCodec::Pcm24;
+	AudioCodec audio = AudioCodec::Aac320; /* the file is then .mp4 */
 	Family family = Family::Auto;
 	std::string gpu;             // graphics card name (DXGI description); empty = the first one that encodes
 	int kbps = 40000;            // CBR
