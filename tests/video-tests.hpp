@@ -1797,10 +1797,14 @@ void TestBaseTransform()
 		b.x = 160.0f;
 		b.y = 90.0f;
 		Check(sw.SetBase(0, b), "base: transform set");
-		auto px = read(0);
-		Check(!px.empty() && red(at(px, stride, 160, 90)) && red(at(px, stride, 10, 10)) && empty(at(px, stride, 330, 190)) &&
-			      empty(at(px, stride, 500, 300)),
-		      "base: scale 50 % moved to the top left quarter");
+		std::vector<uint8_t> px;
+		bool quarter = false;
+		for (int t = 0; t < 14 && !quarter; t++) { /* the new transform from the next frames on (a loaded runner: later) */
+			px = read(0);
+			quarter = !px.empty() && red(at(px, stride, 160, 90)) && red(at(px, stride, 10, 10)) && empty(at(px, stride, 330, 190)) &&
+				  empty(at(px, stride, 500, 300));
+		}
+		Check(quarter, "base: scale 50 % moved to the top left quarter");
 		b = myobs::LayerSpec();
 		b.cropL = 320; /* the left half cut away; the rest stays centred: 160..480 */
 		sw.SetBase(0, b);
