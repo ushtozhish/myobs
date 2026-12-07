@@ -44,9 +44,9 @@ std::string OutputPath(const std::string &input, const OutputRule &rule, int64_t
 	for (char &c : name) /* no folders or forbidden characters from the pattern */
 		if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
 			c = '_';
-	fs::path out = dir / U8(name + ".mkv");
+	fs::path out = dir / U8(name + ".mov");
 	if (FromU8(out) == FromU8(src)) /* never over the source */
-		out = dir / U8(name + "_work.mkv");
+		out = dir / U8(name + "_work.mov");
 	return FromU8(out);
 }
 

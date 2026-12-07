@@ -42,7 +42,7 @@ struct Settings {
 
 struct Job {
 	std::string input;
-	std::string output;      // the finished file (.mkv); written as output + ".part" and renamed at the end
+	std::string output;      // the finished file (.mov, also .mp4 / .mkv); written as output + ".part" and renamed at the end
 	int64_t inFrame = 0;     // first source frame (source rate)
 	int64_t outFrame = -1;   // last source frame, -1 = the end
 };

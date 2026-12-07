@@ -598,8 +598,14 @@ private:
 		part_ = job_.output + ".part";
 		std::error_code ec;
 		fs::create_directories(U8Path(job_.output).parent_path(), ec);
-		if (avformat_alloc_output_context2(&out_, nullptr, "matroska", part_.c_str()) < 0 || !out_) {
-			error_ = "the MKV writer is not available";
+		/* the container by the finished file's extension (the part file's own ends in .part): MOV - the working
+		 * file (H.264 + PCM 24 bit, opened by Resolve, Premiere and any editor), MP4, MKV */
+		std::string ext = job_.output.substr(job_.output.find_last_of('.') == std::string::npos ? job_.output.size() : job_.output.find_last_of('.') + 1);
+		for (char &c : ext)
+			c = (char)((c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c);
+		const char *format = ext == "mp4" ? "mp4" : ext == "mkv" ? "matroska" : "mov";
+		if (avformat_alloc_output_context2(&out_, nullptr, format, part_.c_str()) < 0 || !out_) {
+			error_ = std::string("the ") + format + " writer is not available";
 			return false;
 		}
 		const bool globalHeader = out_->oformat->flags & AVFMT_GLOBALHEADER;

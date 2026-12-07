@@ -4,6 +4,7 @@
  * until then the «OSC» list shows them as not connected. */
 #pragma once
 
+#include "pdf_ui.hpp"
 #include "i18n.hpp"
 
 #include <obs.hpp>
@@ -909,6 +910,8 @@ inline void RegisterCommands(const Context &c)
 	});
 	/* media/play|pause|stop|restart|toggle <input> (off air), overlay/off [all|1–4] */
 	myobs::RegisterMediaCommands(sw);
+	/* pdf/next|prev|first|last|page (the «PDF» input, pdf_ui.hpp) */
+	pdfui::RegisterCommands(sw);
 	/* osc/send <target> <address> [args…] (show control, core/osc.hpp) */
 	myobs::RegisterOscCommands();
 	/* titles and timers (titles_ui.hpp) */

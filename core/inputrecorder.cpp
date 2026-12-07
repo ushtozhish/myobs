@@ -2,6 +2,7 @@
 
 #include "drift.hpp"
 #include "encoders.hpp"
+#include "recorder.hpp" /* FileOutputId */
 
 #include <media-io/audio-io.h>
 
@@ -118,7 +119,10 @@ bool InputRecorder::Start(obs_source_t *scene, obs_source_t *input, const Record
 
 	obs_data_t *os = obs_data_create();
 	obs_data_set_string(os, "path", s.path.c_str());
-	output_ = obs_output_create("ffmpeg_muxer", name.c_str(), os, nullptr);
+	const char *outputId = FileOutputId(s.path, obs_encoder_get_codec(venc_));
+	output_ = obs_output_create(outputId, name.c_str(), os, nullptr);
+	if (!output_ && std::string(outputId) != "ffmpeg_muxer")
+		output_ = obs_output_create("ffmpeg_muxer", name.c_str(), os, nullptr);
 	obs_data_release(os);
 	if (!output_) {
 		error_ = "file output (obs-ffmpeg) not available";

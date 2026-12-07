@@ -103,7 +103,10 @@ bool Recorder::Start(const RecordSettings &s)
 	/* file output */
 	obs_data_t *os = obs_data_create();
 	obs_data_set_string(os, "path", s.path.c_str());
-	output_ = obs_output_create("ffmpeg_muxer", "MyOBS record", os, nullptr);
+	const char *outputId = FileOutputId(s.path, obs_encoder_get_codec(video_));
+	output_ = obs_output_create(outputId, "MyOBS record", os, nullptr);
+	if (!output_ && std::string(outputId) != "ffmpeg_muxer") /* an engine without OBS's own muxer */
+		output_ = obs_output_create("ffmpeg_muxer", "MyOBS record", os, nullptr);
 	obs_data_release(os);
 	if (!output_) {
 		error_ = "file output (obs-ffmpeg) not available";

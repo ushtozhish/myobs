@@ -221,7 +221,7 @@ void TestWorkingCodec()
 	const int64_t in = 30, out = 89; /* 60 frames */
 	Job job;
 	job.input = src;
-	job.output = In("vfr-interlaced_work.mkv");
+	job.output = In("vfr-interlaced_work.mov");
 	job.inFrame = in;
 	job.outFrame = out;
 	Settings s; /* as the source: size 720x480, rate 29.97; PCM; Auto encoder */
@@ -367,13 +367,13 @@ void TestPcmOrAac()
 	Job job;
 	job.input = src;
 	Settings s;
-	job.output = In("sound_pcm.mkv");
+	job.output = In("sound_pcm.mov");
 	s.audio = AudioCodec::Pcm24;
 	Check(Transcode(job, s).ok, "PCM version written");
 	job.output = In("sound_aac.mkv");
 	s.audio = AudioCodec::Aac320;
 	Check(Transcode(job, s).ok, "AAC version written");
-	const double pcm = SoundErrorAfterSeek(In("sound_pcm.mkv"));
+	const double pcm = SoundErrorAfterSeek(In("sound_pcm.mov"));
 	const double aac = SoundErrorAfterSeek(In("sound_aac.mkv"));
 	std::printf("  largest error of the first decoded block after a seek: PCM %.6f, AAC %.6f\n", pcm, aac);
 	Check(pcm < 1e-5, "PCM: exact from the first sample after a seek (" + std::to_string(pcm) + ")");
@@ -508,17 +508,17 @@ void TestNames()
 	std::printf("\n== output names ==\n");
 	OutputRule r;
 	const std::string a = OutputPath("C:/clips/intro.mov", r, 0, -1);
-	Check(a == "C:/clips/intro_work.mkv" || a == "C:/clips\\intro_work.mkv", "next to the source: " + a);
+	Check(a == "C:/clips/intro_work.mov" || a == "C:/clips\\intro_work.mov", "next to the source: " + a);
 	r.pattern = "{name}_{preset}_{in}-{out}";
 	r.presetTag = "1080p50";
 	r.folder = Folder::Own;
 	r.ownFolder = "D:/out";
 	const std::string b = OutputPath("C:/clips/intro.mov", r, 10, 99);
-	Check(b.find("intro_1080p50_10-99.mkv") != std::string::npos && b.find("D:/out") == 0, "own folder and pattern: " + b);
+	Check(b.find("intro_1080p50_10-99.mov") != std::string::npos && b.find("D:/out") == 0, "own folder and pattern: " + b);
 	r.pattern = "{name}";
 	r.folder = Folder::NextToSource;
-	const std::string c = OutputPath("C:/clips/intro.mkv", r, 0, -1);
-	Check(c != "C:/clips/intro.mkv", "never over the source: " + c);
+	const std::string c = OutputPath("C:/clips/intro.mov", r, 0, -1);
+	Check(c != "C:/clips/intro.mov" && c != "C:/clips\\intro.mov", "never over the source: " + c);
 }
 
 } // namespace

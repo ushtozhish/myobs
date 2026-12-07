@@ -74,6 +74,7 @@ const char *const kSec = QT_TRANSLATE_NOOP("Commands", "over, s");
 const char *const kDb = QT_TRANSLATE_NOOP("Commands", "level, dB");
 const char *const kState = QT_TRANSLATE_NOOP("Commands", "on / off / toggle");
 const char *const kClip = QT_TRANSLATE_NOOP("Commands", "clip input (or preview / program)");
+const char *const kPdf = QT_TRANSLATE_NOOP("Commands", "PDF input (none: the PDF in Preview, else on air)");
 const char *const kEasing = QT_TRANSLATE_NOOP("Commands", "easing");
 const char *const kUnmatched = QT_TRANSLATE_NOOP("Commands", "the rest (not in both)");
 const char *const kOrder = QT_TRANSLATE_NOOP("Commands", "z-order");
@@ -90,6 +91,7 @@ const std::vector<CommandCategory> &CommandCategories()
 		{"overlays", QT_TRANSLATE_NOOP("Commands", "Overlays")},
 		{"screens", QT_TRANSLATE_NOOP("Commands", "Screens")},
 		{"clips", QT_TRANSLATE_NOOP("Commands", "Clips")},
+		{"pdf", "PDF"},
 		{"titles", QT_TRANSLATE_NOOP("Commands", "Titles and timers")},
 		{"output", QT_TRANSLATE_NOOP("Commands", "Recording / Stream")},
 		{"outputs", QT_TRANSLATE_NOOP("Commands", "Outputs")},
@@ -330,6 +332,18 @@ const std::vector<CommandDef> &CommandCatalog()
 		 "media/stop 6", "clips", QT_TRANSLATE_NOOP("Commands", "Stop off air"), {P(kInput, T::Input)}},
 		{"media/restart", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Play off air from the start"),
 		 "media/restart 6", "clips", QT_TRANSLATE_NOOP("Commands", "Restart off air"), {P(kInput, T::Input)}},
+		/* the «PDF» input's pages (app/pdf_ui.hpp; a presentation clicker sends Page Down / Page Up) */
+		{"pdf/next", QT_TRANSLATE_NOOP("Commands", "[input]"), QT_TRANSLATE_NOOP("Commands", "PDF: the next page"), "pdf/next",
+		 "pdf", QT_TRANSLATE_NOOP("Commands", "PDF: next page"), {P(kPdf, T::Input, true)}},
+		{"pdf/prev", QT_TRANSLATE_NOOP("Commands", "[input]"), QT_TRANSLATE_NOOP("Commands", "PDF: the previous page"), "pdf/prev",
+		 "pdf", QT_TRANSLATE_NOOP("Commands", "PDF: previous page"), {P(kPdf, T::Input, true)}},
+		{"pdf/first", QT_TRANSLATE_NOOP("Commands", "[input]"), QT_TRANSLATE_NOOP("Commands", "PDF: the first page"), "pdf/first 5",
+		 "pdf", QT_TRANSLATE_NOOP("Commands", "PDF: first page"), {P(kPdf, T::Input, true)}},
+		{"pdf/last", QT_TRANSLATE_NOOP("Commands", "[input]"), QT_TRANSLATE_NOOP("Commands", "PDF: the last page"), "pdf/last 5",
+		 "pdf", QT_TRANSLATE_NOOP("Commands", "PDF: last page"), {P(kPdf, T::Input, true)}},
+		{"pdf/page", QT_TRANSLATE_NOOP("Commands", "<page> [input]"), QT_TRANSLATE_NOOP("Commands", "PDF: to a page by its number"), "pdf/page 3",
+		 "pdf", QT_TRANSLATE_NOOP("Commands", "PDF: go to page"),
+		 {N(QT_TRANSLATE_NOOP("Commands", "page"), T::Number, false, 1, 100000, 1), P(kPdf, T::Input, true)}},
 		{"media/toggle", QT_TRANSLATE_NOOP("Commands", "<input>"), QT_TRANSLATE_NOOP("Commands", "Play off air / pause"),
 		 "media/toggle 6", "clips", QT_TRANSLATE_NOOP("Commands", "Play / pause off air"), {P(kInput, T::Input)}},
 		{"call/quality", QT_TRANSLATE_NOOP("Commands", "<input> low|medium|high|max"),

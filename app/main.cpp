@@ -30,6 +30,12 @@
 #include "i18n.hpp"
 #include "crashdump.hpp"
 
+#include <QPainter>
+#include <QPageSize>
+#include <QPdfWriter>
+#include <QMimeData>
+#include <QDropEvent>
+#include <QDragEnterEvent>
 #include <QAbstractButton>
 #include <QApplication>
 #include <QCloseEvent>
@@ -171,6 +177,7 @@ public:
 		setAttribute(Qt::WA_StyledBackground);
 		setStyleSheet(QString(kStyle) + overlaysui::kStyle + overlaysui::ChannelStyle() + transui::kStyle + screensui::kStyle);
 		setWindowTitle("MyOBS");
+		setAcceptDrops(true); /* files dragged onto the window become inputs (dropEvent) */
 		resize(1440, 900);
 
 		auto *root = new QVBoxLayout(this);
@@ -2565,7 +2572,7 @@ public:
 				x0 = r.x();
 			oneColumn = oneColumn && r.x() == x0;
 		}
-		QStringList expected = {"blank", "clip", "image", "color", "camera", "decklink", "ndi", "srt", "url", "call", "browser", "title", "timer", "audio", "mic"};
+		QStringList expected = {"blank", "clip", "image", "pdf", "color", "camera", "decklink", "ndi", "srt", "url", "call", "browser", "title", "timer", "audio", "mic"};
 		if (zoomui::BridgeAvailable()) /* a build with the Zoom bridge: «Zoom» after «Call» */
 			expected.insert(expected.indexOf("call") + 1, "zoom");
 		check(types == expected, QString("«+ Sources ▴»: %1 items in order (%2)").arg(expected.size()).arg(types.join(", ")));
@@ -2585,8 +2592,11 @@ public:
 			QDir().mkpath(dir + "/inputs");
 			img.save(picture);
 		}
-		inputs_->demoFiles = [dir, picture](const QString &type) {
-			return type == "image" ? QStringList{picture} : QStringList{dir + "/inputs/demo-add-missing." + (type == "clip" ? "mp4" : "wav")};
+		const QString deck = DemoPdf(dir + "/inputs/demo-deck.pdf");
+		inputs_->demoFiles = [dir, picture, deck](const QString &type) {
+			return type == "image" ? QStringList{picture}
+			       : type == "pdf" ? QStringList{deck}
+					       : QStringList{dir + "/inputs/demo-add-missing." + (type == "clip" ? "mp4" : "wav")};
 		};
 		QStringList messages;
 		QTimer closer;
@@ -2624,12 +2634,92 @@ public:
 											 : QString("inputs %1 -> %2, type %3").arg(before).arg(after).arg(inputs_->InputType(after - 1))));
 			if (added && type == "blank")
 				DemoBlankCheck(after - 1, dir, name, check);
+			if (added && type == "pdf")
+				DemoPdfCheck(after - 1, dir, name, check);
 			if (after > before)
 				inputs_->DemoRemove(after - 1);
 			demoui::Wait(100);
 		}
 		closer.stop();
 		inputs_->demoFiles = nullptr;
+	}
+
+	/* a three-page «presentation» for the PDF input (QPdfWriter: real text, a coloured band per page) */
+	static QString DemoPdf(const QString &path)
+	{
+		QDir().mkpath(QFileInfo(path).absolutePath());
+		QPdfWriter w(path);
+		w.setPageSize(QPageSize(QSizeF(320, 180), QPageSize::Millimeter));
+		w.setPageMargins(QMarginsF(0, 0, 0, 0));
+		w.setResolution(150);
+		QPainter g(&w);
+		const QColor bands[3] = {QColor("#2f7bea"), QColor("#30b158"), QColor("#e0a020")};
+		for (int i = 0; i < 3; i++) {
+			if (i)
+				w.newPage();
+			const QRect r(0, 0, w.width(), w.height());
+			g.fillRect(r, Qt::white);
+			g.fillRect(QRect(0, 0, r.width(), r.height() / 5), bands[i]);
+			QFont f("Segoe UI");
+			f.setPixelSize(r.height() / 9);
+			f.setBold(true);
+			g.setFont(f);
+			g.setPen(QColor("#1a1a1a"));
+			g.drawText(r.adjusted(r.width() / 12, r.height() / 4, 0, 0), Qt::AlignLeft | Qt::AlignTop,
+				   QString("MyOBS · PDF\n%1 / 3").arg(i + 1));
+		}
+		g.end();
+		return path;
+	}
+
+	/* a PDF input just added: 3 pages, turned by the commands, its tile ◀ 2 / 3 ▶; files dropped onto the
+	 * window: a clip, a picture, a PDF and a text file - three inputs, the text file not taken */
+	void DemoPdfCheck(int index, const QString &dir, const QString &name, const std::function<void(bool, const QString &)> &check)
+	{
+		obs_source_t *src = switcher_->InputSource(index);
+		pdfui::Info pi;
+		for (int i = 0; i < 40 && pi.count == 0; i++) {
+			demoui::Wait(100);
+			pi = pdfui::Get(src);
+		}
+		check(pi.count == 3 && pi.page == 1, QString("PDF input: 3 pages, on page 1 (%1 / %2 %3)").arg(pi.page).arg(pi.count).arg(QString::fromStdString(pi.error)));
+		myobs::Commands().Run("pdf/next", {index + 1});
+		demoui::Wait(300);
+		check(pdfui::Get(src).page == 2, "PDF input: pdf/next turns to page 2");
+		myobs::Commands().Run("pdf/last", {index + 1});
+		demoui::Wait(300);
+		check(pdfui::Get(src).page == 3, "PDF input: pdf/last - page 3");
+		myobs::Commands().Run("pdf/page", {2, index + 1});
+		demoui::Wait(500);
+		check(pdfui::Get(src).page == 2, "PDF input: pdf/page 2");
+		switcher_->SetPreview(index);
+		demoui::Wait(600);
+		grab().save(dir + "/main_" + name + "_pdf.png");
+		blog(LOG_INFO, "demo screenshot main_%s_pdf.png", name.toUtf8().constData());
+		{ /* dropped files */
+			QImage img(32, 18, QImage::Format_ARGB32);
+			img.fill(QColor("#c04040"));
+			const QString pic = dir + "/inputs/dropped picture.png";
+			img.save(pic);
+			const QString txt = dir + "/inputs/notes.txt";
+			QFile t(txt);
+			if (t.open(QIODevice::WriteOnly))
+				t.write("not an input");
+			t.close();
+			check(InputsPanel::DropType("a.MP4") == "clip" && InputsPanel::DropType("b.jpeg") == "image" &&
+				      InputsPanel::DropType("c.pdf") == "pdf" && InputsPanel::DropType("d.wav") == "audio" && InputsPanel::DropType("e.txt").isEmpty(),
+			      "drag and drop: a file's kind by its extension (clip, picture, PDF, sound; text not taken)");
+			const int before = switcher_->InputCount();
+			QStringList skipped;
+			const int last = inputs_->AddDropped({pic, DemoPdf(dir + "/inputs/dropped deck.pdf"), txt}, &skipped);
+			const int after = switcher_->InputCount();
+			check(after == before + 2 && last == after - 1 && inputs_->InputType(before) == "image" && inputs_->InputType(before + 1) == "pdf" &&
+				      skipped == QStringList{"notes.txt"},
+			      QString("drag and drop: a picture and a PDF dropped - two inputs, the text file not taken (%1 -> %2, skipped %3)")
+				      .arg(before).arg(after).arg(skipped.join(", ")));
+			for (int i = after - 1; i >= before; i--)
+				inputs_->DemoRemove(i);
+		}
 	}
 
 	/* «Пустой» just added from the menu: the project's canvas first, then 1080 × 1080 with a layer in it; the
@@ -3108,6 +3198,56 @@ public:
 	}
 
 protected:
+	/* ---- files dragged onto the window: clips, pictures, sound, PDF - each its own input; onto PREVIEW -
+	 * the (last) new input straight into Preview ---- */
+	static QStringList DroppedFiles(const QMimeData *m)
+	{
+		QStringList files;
+		if (m && m->hasUrls())
+			for (const QUrl &u : m->urls())
+				if (u.isLocalFile())
+					files << u.toLocalFile();
+		return files;
+	}
+
+	bool TakesAny(const QStringList &files) const
+	{
+		for (const QString &f : files)
+			if (!InputsPanel::DropType(f).isEmpty())
+				return true;
+		return false;
+	}
+
+	void dragEnterEvent(QDragEnterEvent *e) override
+	{
+		if (inputs_ && TakesAny(DroppedFiles(e->mimeData())))
+			e->acceptProposedAction();
+	}
+
+	void dragMoveEvent(QDragMoveEvent *e) override
+	{
+		if (inputs_ && TakesAny(DroppedFiles(e->mimeData())))
+			e->acceptProposedAction();
+	}
+
+	void dropEvent(QDropEvent *e) override
+	{
+		const QStringList files = DroppedFiles(e->mimeData());
+		if (!inputs_ || files.isEmpty())
+			return;
+		e->acceptProposedAction();
+		const QPoint at = e->position().toPoint();
+		const bool toPreview = preview_ && preview_->isVisible() &&
+				       QRect(preview_->mapTo(this, QPoint(0, 0)), preview_->size()).contains(at);
+		QStringList skipped;
+		const int last = inputs_->AddDropped(files, &skipped);
+		if (toPreview && last >= 0)
+			switcher_->SetPreview(last);
+		if (!skipped.isEmpty())
+			QMessageBox::information(this, "MyOBS",
+						 TR("Main", "Not taken (not a clip, picture, sound or PDF):\n%1").arg(skipped.join("\n")));
+	}
+
 	bool eventFilter(QObject *obj, QEvent *e) override
 	{
 		if (obj == left_ && e->type() == QEvent::Resize)

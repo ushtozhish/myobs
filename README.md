@@ -6,9 +6,25 @@
 
 **A live production program for Windows: vMix-style switching, broadcast-hardware reliability.**
 
-> Version **0.12.1 (beta)**. Everything described below works end to end and is checked by automatic
+> Version **0.13.0 (beta)**. Everything described below works end to end and is checked by automatic
 > tests on every build. The program is being tested on real broadcast hardware now.
 > Download: [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
+
+### What's new in 0.13
+
+- **Drag files onto the window:** clips, pictures, sound and PDF become inputs of their kind (several at once);
+  dropped onto PREVIEW — the new input goes straight to Preview.
+- **New input «PDF»:** a document page by page (a presentation, a script), drawn by PDFium (the PDF engine of
+  Chrome) to the project's frame on a white sheet; ◀ 3 / 12 ▶ on its tile; the commands `pdf/next`, `pdf/prev`,
+  `pdf/first`, `pdf/last`, `pdf/page N` for hot keys, MIDI, OSC and a presentation clicker; the next pages are
+  drawn ahead, so a page turns at once; a saved show opens on the page it was on.
+- **Tile menu → «Show in folder»** (clip, picture, sound, PDF: Explorer with the file selected) and **«Open in
+  the browser»** (the browser and URL inputs).
+- **Recording in MP4 by default — hybrid:** OBS's own muxer writes the file in fragments, so it is readable even
+  after a crash, and a finished one is a plain MP4 for any editor; MOV is hybrid too; MKV stays in the list. A
+  project that said MKV (the old default) moves to MP4 once.
+- **MyOBS Encoder writes the working files as .mov** (H.264 + PCM 24 bit — MP4 does not carry PCM; MOV opens
+  in Resolve, Premiere and any editor), and the «Clip» input jumps in them at once as before.
 
 ### What's new in 0.12
 
@@ -613,7 +629,7 @@ monitors) with what is on it, checked when it shows something (right click on a 
   being finished. The program output does not freeze meanwhile.
 - Right click on «● Record»: sound tracks (Master, bus A, bus B), recordings folder, open the folder.
 - **File → Settings → Recording**: folder (default `Videos\MyOBS`), file name, container
-  (MKV recommended: the file is readable even after a crash; MP4, MOV), encoder NVENC / AMF / QSV / x264,
+  (MP4 recommended — hybrid: readable even after a crash; MOV hybrid; MKV), encoder NVENC / AMF / QSV / x264,
   CBR / VBR / CQP, bitrate, keyframe, preset, AAC audio.
 - **● REC** on a tile — a separate recording of the input (its picture and its sound before Automix) into
   the same folder, with the same encoder settings.
@@ -626,7 +642,7 @@ Resolume Alley: drop the files, pick a preset, press **Start**.
 
 - **Working codec** — what MyOBS records itself: H.264 High 4:2:0 8 bit, a key frame every 10 frames, no
   B-frames, CBR 40 Mbit/s, constant frame rate (phone VFR becomes CFR), progressive (interlaced is deinterlaced
-  with bwdif), Rec.709 limited, sound **PCM 24 bit 48 kHz** (or AAC 320 kbit/s), MKV container. Why PCM: after
+  with bwdif), Rec.709 limited, sound **PCM 24 bit 48 kHz** (or AAC 320 kbit/s), MOV container (MP4 does not carry PCM). Why PCM: after
   a seek every sample is exact and there is nothing to decode — the clip jumps without a click; with AAC the
   first block after a seek is not exact (an automatic test checks it). AAC when the file size matters.
 - **Encoder**: NVIDIA NVENC; without it AMD AMF, Intel Quick Sync, x264 (processor). The graphics card is chosen

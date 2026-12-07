@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(myobs VERSION 0.12.1 LANGUAGES C CXX)
+project(myobs VERSION 0.13.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,6 +33,12 @@ add_subdirectory(bridges/zoom)
 add_subdirectory(plugins/myobs-clip)
 add_subdirectory(plugins/myobs-ndi)
 add_subdirectory(plugins/myobs-net)
+# Input «PDF» (PDFium): built when ci/build-app.ps1 has prepared PDFium (MYOBS_PDFIUM_DIR)
+if(MYOBS_PDFIUM_DIR)
+  add_subdirectory(plugins/myobs-pdf)
+else()
+  message(WARNING "MYOBS_PDFIUM_DIR not set - the PDF input is not built")
+endif()
 
 # Calls (VDO.Ninja, GPL-3.0): built when the patched libdatachannel and Mbed TLS are prepared.
 if(MYOBS_LIBDATACHANNEL_DIR AND MYOBS_MBEDTLS_DIR)

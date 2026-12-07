@@ -31,7 +31,7 @@ struct OutputRule {
 	std::string presetTag = "1080p50";
 };
 
-/* the output file of a source under a rule (.mkv); never the source itself */
+/* the output file of a source under a rule (.mov: H.264 and PCM, opened by every editor); never the source itself */
 std::string OutputPath(const std::string &input, const OutputRule &rule, int64_t inFrame, int64_t outFrame);
 
 struct Item {

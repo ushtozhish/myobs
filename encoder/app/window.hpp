@@ -912,7 +912,7 @@ private:
 	{
 		OutputRule r = CurrentRule();
 		const std::string ex = OutputPath("C:/Clips/interview.mov", r, 120, 900);
-		patternHelp_->setText(T("{name} - the source's name, {preset}, {in}, {out} - the range. Always .mkv. Example:") + " " +
+		patternHelp_->setText(T("{name} - the source's name, {preset}, {in}, {out} - the range. Always .mov (H.264 + PCM, opens in every editor). Example:") + " " +
 				      QDir::toNativeSeparators(QString::fromStdString(ex)));
 	}
 

@@ -702,9 +702,9 @@ private:
 
 		container_ = new QComboBox(w);
 		Narrow(container_);
-		container_->addItem(TR("Settings", "MKV — recommended (the file is readable even after a crash)"), "mkv");
-		container_->addItem("MP4", "mp4");
-		container_->addItem("MOV", "mov");
+		container_->addItem(TR("Settings", "MP4 — recommended (hybrid: readable even after a crash)"), "mp4");
+		container_->addItem(TR("Settings", "MOV (hybrid: readable even after a crash)"), "mov");
+		container_->addItem(TR("Settings", "MKV (readable after a crash; not every editor takes it)"), "mkv");
 		container_->setCurrentIndex(std::max(0, container_->findData(appcfg::Container())));
 		connect(container_, &QComboBox::currentIndexChanged, this, [this]() { UpdatePatternPreview(); });
 		f->addRow(TR("Settings", "Container"), container_);

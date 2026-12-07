@@ -52,7 +52,7 @@ void Run()
 		return;
 	/* 1. a source as cameras write it: long GOP with B-frames, its frame numbers in the picture */
 	const std::string src = Path("encoder-camera.mp4");
-	const std::string out = Path("encoder-camera_work.mkv");
+	const std::string out = Path("encoder-camera_work.mov"); /* the working file: MOV since 0.13 */
 	myobs::enc::SynthOptions o;
 	o.width = (int)kW;
 	o.height = (int)kH;

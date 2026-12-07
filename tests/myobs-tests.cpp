@@ -1394,10 +1394,12 @@ FileReport InspectRecording(const std::string &path, int id = 1)
 	return r;
 }
 
-void TestRecording()
+/* .mkv: FFmpeg's muxer; .mp4: OBS's hybrid MP4 (the default since 0.13) - the same checks of the file */
+void TestRecording(const char *fileName = "record-test.mkv")
 {
+	const std::string kind = std::string(" [") + (std::strstr(fileName, ".mp4") ? "hybrid MP4" : "MKV") + "]";
 	char *dir = os_get_executable_path_ptr("");
-	const std::string path = std::string(dir ? dir : "") + "record-test.mkv";
+	const std::string path = std::string(dir ? dir : "") + fileName;
 	bfree(dir);
 	os_unlink(path.c_str());
 	obs_source_t *in[2] = {MakeSoundInput(1, 0.1), MakeSoundInput(2, 0.2)};
@@ -1416,7 +1418,7 @@ void TestRecording()
 		const bool started = rec.Start(rs);
 		std::printf("  recorder: %s, encoder %s %s\n", started ? "started" : "FAILED", rec.VideoEncoderId().c_str(),
 			    rec.Error().c_str());
-		Check(started, "recording: starts in the working codec");
+		Check(started, "recording: starts in the working codec" + kind);
 		if (!started) {
 			for (obs_source_t *s : in)
 				obs_source_release(s);
@@ -1430,13 +1432,13 @@ void TestRecording()
 		    "audio %.2f s, codes %d (repeats %d, gaps %d, backwards %d) %s\n",
 		    r.videoFrames, r.keyframes, r.badKeyGap, r.bFrames, r.audioStreams, r.videoSec, r.audioSec,
 		    r.codesRead, r.repeats, r.gaps, r.backwards, r.error.c_str());
-	Check(r.error.empty() && r.videoFrames >= 120, "recording: the file has the program video (about 5 s)");
-	Check(r.keyframes >= 10 && r.badKeyGap == 0, "recording: a key frame exactly every 10 frames");
-	Check(r.bFrames == 0, "recording: no B-frames");
-	Check(r.audioStreams == 2, "recording: two sound tracks (Мастер-стрим, A)");
-	Check(std::fabs(r.audioSec - r.videoSec) < 0.15, "recording: sound and picture of equal length (in sync)");
-	Check(r.codesRead >= r.videoFrames - 2 && r.backwards == 0, "recording: every frame is the program frame, in order");
-	Check(r.repeats + r.gaps <= r.videoFrames / 20, "recording: no dropped or doubled frames (within 5% on CI)");
+	Check(r.error.empty() && r.videoFrames >= 120, "recording: the file has the program video (about 5 s)" + kind);
+	Check(r.keyframes >= 10 && r.badKeyGap == 0, "recording: a key frame exactly every 10 frames" + kind);
+	Check(r.bFrames == 0, "recording: no B-frames" + kind);
+	Check(r.audioStreams == 2, "recording: two sound tracks (Мастер-стрим, A)" + kind);
+	Check(std::fabs(r.audioSec - r.videoSec) < 0.15, "recording: sound and picture of equal length (in sync)" + kind);
+	Check(r.codesRead >= r.videoFrames - 2 && r.backwards == 0, "recording: every frame is the program frame, in order" + kind);
+	Check(r.repeats + r.gaps <= r.videoFrames / 20, "recording: no dropped or doubled frames (within 5% on CI)" + kind);
 	for (obs_source_t *s : in)
 		obs_source_release(s);
 }
@@ -4616,6 +4618,7 @@ void TestPlugins()
 #include "project-tests.hpp" /* Settings → «Проект»: exact rates, «Вертикальный», default fit, the clip clock, outputs «Запуск» */
 #include "encoder-tests.hpp" /* MyOBS Encoder: its files seek at once in the «Клип» input; the source swap waits for the air */
 #include "titledesigner-tests.hpp" /* Title Designer: frames of the In, Out before off air, fields, rows, files, Kazakh */
+#include "pdf-tests.hpp" /* the «PDF» input: pages drawn, turned by the procedures, clamped, kept, a broken file */
 #include "vcam-tests.hpp" /* the virtual camera: picture by commands, placeholder, sync test, sound minus the call */
 
 /* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
@@ -4672,7 +4675,9 @@ int main()
 		{"OverlaySound", TestOverlaySound},
 		{"Multiview", TestMultiview},
 		{"mvtest", mvtest::Run},
-		{"Recording", TestRecording},
+		{"Recording", [] { TestRecording(); }},
+		{"Recording hybrid MP4", [] { TestRecording("record-test.mp4"); }},
+		{"Pdf", pdftest::Run},
 		{"InputRecording", TestInputRecording},
 		{"Streaming", TestStreaming},
 		{"SrtOutput", TestSrtOutput},

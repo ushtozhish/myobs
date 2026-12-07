@@ -137,10 +137,18 @@ inline QString ExpandPattern(QString pattern, const QDateTime &t)
 	return pattern;
 }
 
+/* hybrid MP4 by default since 0.13 (readable after a crash like MKV, a plain MP4 for editing); a project of
+ * before that still says «mkv» - the old default, written by every Settings → OK - moves to MP4 once */
 inline QString Container()
 {
-	const QString c = proj::Store().value("record/container", "mkv").toString();
-	return c == "mp4" || c == "mov" ? c : "mkv";
+	auto &st = proj::Store();
+	if (!st.value("record/hybridMp4", false).toBool()) {
+		st.setValue("record/hybridMp4", true);
+		if (st.value("record/container").toString() == "mkv")
+			st.setValue("record/container", "mp4");
+	}
+	const QString c = st.value("record/container", "mp4").toString();
+	return c == "mkv" || c == "mov" ? c : "mp4";
 }
 
 /* everything «● Запись» needs, path included (a new file name each time) */

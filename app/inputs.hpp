@@ -16,6 +16,7 @@
  * Inputs, their sound settings and the tabs are saved and restored between starts. */
 #pragma once
 
+#include "pdf_ui.hpp"
 #include "i18n.hpp"
 
 #include <obs.hpp>
@@ -93,6 +94,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QProcess>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
@@ -454,6 +456,48 @@ public:
 		}
 	}
 
+	/* a PDF: ◀ page / pages ▶ at the end of the number line (the buttons turn the page in place, on air
+	 * too); an unreadable file - its reason instead */
+	void SetPdf(int page, int count, const QString &error)
+	{
+		if (!pdfPage_) {
+			number_->setSizePolicy(QSizePolicy::Ignored, number_->sizePolicy().verticalPolicy());
+			auto mk = [this](const QString &text, int delta, const QString &tip) {
+				auto *b = new QPushButton(text, this);
+				b->setObjectName("tilePdf");
+				b->setFixedSize(20, 18);
+				b->setFocusPolicy(Qt::NoFocus);
+				b->setToolTip(tip);
+				connect(b, &QPushButton::clicked, this, [this, delta]() {
+					if (onPdfStep)
+						onPdfStep(index_, delta);
+				});
+				return b;
+			};
+			pdfPrev_ = mk(QString::fromUtf8("\u25C0"), -1, TR("Inputs", "Previous page (command pdf/prev)"));
+			pdfNext_ = mk(QString::fromUtf8("\u25B6"), 1, TR("Inputs", "Next page (command pdf/next)"));
+			pdfPage_ = new QLabel(this);
+			pdfPage_->setObjectName("tilePdfPage");
+			pdfPage_->setAlignment(Qt::AlignCenter);
+			const int at = numberRow_ ? numberRow_->indexOf(screens_) : -1;
+			if (numberRow_ && at >= 0) {
+				numberRow_->insertWidget(at, pdfNext_);
+				numberRow_->insertWidget(at, pdfPage_);
+				numberRow_->insertWidget(at, pdfPrev_);
+			}
+		}
+		const QString text = count > 0 ? QString("%1 / %2").arg(page).arg(count)
+				     : error == "password" ? TR("Inputs", "password")
+				     : error.isEmpty() ? QString::fromUtf8("\u2026") : TR("Inputs", "not readable");
+		if (pdfPage_->text() != text)
+			pdfPage_->setText(text);
+		pdfPage_->setToolTip(count > 0 ? TR("Inputs", "Page %1 of %2").arg(page).arg(count)
+				     : error == "password" ? TR("Inputs", "The PDF is protected by a password: save it without one")
+				     : error.isEmpty() ? QString() : TR("Inputs", "The file is not a readable PDF"));
+		pdfPrev_->setEnabled(count > 0 && page > 1);
+		pdfNext_->setEnabled(count > 0 && page < count);
+	}
+
 	/* a short state after the type (calls: «ждём гостя», «гость на связи»), coloured; details in the tooltip */
 	void SetStatus(const QString &status, const QColor &color, const QString &tip)
 	{
@@ -534,6 +578,7 @@ public:
 	std::function<void(int)> onInteract;
 	std::function<void(int, int)> onOverlay;
 	std::function<void(int, int)> onOverlayPreview; /* right click on 1–4: the channel in PREVIEW (vMix) */
+	std::function<void(int, int)> onPdfStep;        /* ◀ ▶ of a PDF input: (input, pages) */
 	/* dragging the tile (input index, cursor in global coordinates); onDragEnd: drop = released over the tiles */
 	std::function<void(int, QPoint)> onDragMove;
 	std::function<void(int, QPoint, bool)> onDragEnd;
@@ -654,6 +699,7 @@ private:
 	QLayout *NumberRow()
 	{
 		auto *row = new QHBoxLayout();
+		numberRow_ = row;
 		row->setSpacing(4);
 		row->addWidget(number_, 1);
 		screens_ = new QLabel(this);
@@ -797,6 +843,9 @@ private:
 	SourceDisplay *thumb_ = nullptr;
 	QLabel *number_ = nullptr;
 	QLabel *screens_ = nullptr; // screen tally badge
+	QHBoxLayout *numberRow_ = nullptr;                    // the number line (the PDF buttons go into it)
+	QPushButton *pdfPrev_ = nullptr, *pdfNext_ = nullptr; // a PDF input: ◀ ▶
+	QLabel *pdfPage_ = nullptr;                           // a PDF input: «3 / 12»
 	uint32_t screensMask_ = 0;
 	clipsui::ProgressLine *progress_ = nullptr; /* clips: under the picture */
 	bool clipRed_ = false;
@@ -1021,7 +1070,7 @@ public:
 		 * input type, opened upwards */
 		addSources_ = new QPushButton(TR("Inputs", "+ Sources ▴"), this);
 		addSources_->setObjectName("addSources");
-		addSources_->setToolTip(TR("Inputs", "Add an input: blank, clip, image, colour, camera, DeckLink, NDI, SRT, URL, call, browser, title, timer, audio file, microphone"));
+		addSources_->setToolTip(TR("Inputs", "Add an input: blank, clip, image, PDF, colour, camera, DeckLink, NDI, SRT, URL, call, browser, title, timer, audio file, microphone.\nOr drag files onto the window: clips, pictures, sound, PDF"));
 		connect(addSources_, &QPushButton::clicked, this, [this]() { OpenAddMenu(); });
 		auto item = [this](const QString &type, const QString &text, const QString &tip, std::function<void()> run) {
 			addItems_.push_back({type, text, tip, std::move(run)});
@@ -1030,6 +1079,9 @@ public:
 		     [this]() { AddDevice("blank", TR("Inputs", "Blank")); });
 		item("clip", TR("Inputs", "Clip"), QString(), [this]() { AddClipDialog(); });
 		item("image", TR("Inputs", "Image"), QString(), [this]() { AddImageDialog(); });
+		item("pdf", "PDF", TR("Inputs", "A PDF document page by page (a presentation, a script): ◀ ▶ on its tile, the commands pdf/next, pdf/prev, "
+						"pdf/page for hot keys, MIDI and a presentation clicker"),
+		     [this]() { AddPdfDialog(); });
 		item("color", TR("Inputs", "Colour"), QString(), [this]() { AddColorDialog(); });
 		item("camera", TR("Inputs", "Camera"), TR("Inputs", "Camera or capture card (DirectShow)"),
 		     [this]() { AddDevice("camera", TR("Inputs", "Camera")); });
@@ -1319,6 +1371,10 @@ public:
 			}
 			if (in.type == "audio")
 				tile->SetClipInfo(QString(), false, 1, sw_->PlayingOffAir(i));
+			if (in.type == "pdf") {
+				const pdfui::Info pi = pdfui::Get(in.source);
+				tile->SetPdf(pi.page, pi.count, QString::fromStdString(pi.error));
+			}
 			tile->SetScreens(screens_ && screens_->Buses() ? screens_->Buses()->ScreensOf(i) : 0);
 			if (in.type == "clip") {
 				const myobs::clip::Info ci = myobs::clip::Get(in.source);
@@ -1732,6 +1788,7 @@ private:
 		return type == "clip"       ? TR("Inputs", "Clip")
 		       : type == "blank"    ? TR("Inputs", "Blank")
 		       : type == "image"    ? TR("Inputs", "Image")
+		       : type == "pdf"      ? QString("PDF")
 		       : type == "color"    ? TR("Inputs", "Colour")
 		       : type == "camera"   ? TR("Inputs", "Camera")
 		       : type == "decklink" ? "DeckLink"
@@ -1753,6 +1810,7 @@ private:
 		return type == "clip"       ? "myobs_clip"
 		       : type == "blank"    ? myobs::kBlankSourceId
 		       : type == "image"    ? "image_source"
+		       : type == "pdf"      ? pdfui::kSourceId
 		       : type == "color"    ? myobs::kColorSourceId
 		       : type == "camera"   ? "dshow_input"
 		       : type == "decklink" ? "decklink-input"
@@ -1865,6 +1923,55 @@ private:
 		if (!files.isEmpty())
 			QSettings().setValue("paths/images", QFileInfo(files.first()).absolutePath());
 		AddFiles("image", files);
+	}
+
+public:
+	/* what a dropped file becomes: "clip", "image", "audio", "pdf"; empty - not taken */
+	static QString DropType(const QString &file)
+	{
+		const QString ext = QFileInfo(file).suffix().toLower();
+		static const QStringList video = {"mp4", "mov", "mkv", "avi", "mxf", "m4v", "ts", "mts", "m2ts", "webm", "wmv", "flv", "mpg", "mpeg"};
+		static const QStringList image = {"png", "jpg", "jpeg", "bmp", "tga", "gif", "webp", "psd", "jxr"};
+		if (video.contains(ext))
+			return "clip";
+		if (image.contains(ext))
+			return "image";
+		if (ext == "pdf")
+			return "pdf";
+		if (QString::fromLatin1(myobs::clip::kAudioFileFilter).split(' ').contains("*." + ext))
+			return "audio";
+		return {};
+	}
+
+	/* files dropped onto the window: each its own input of its kind, in the current tab; returns the index of
+	 * the last one added (-1: none), the names of the files not taken in `skipped` */
+	int AddDropped(const QStringList &files, QStringList *skipped = nullptr)
+	{
+		int last = -1;
+		for (const QString &f : files) {
+			const QString type = DropType(f);
+			if (type.isEmpty() || !QFileInfo(f).isFile()) {
+				if (skipped)
+					*skipped << QFileInfo(f).fileName();
+				continue;
+			}
+			OBSDataAutoRelease st = type == "audio" ? myobs::clip::AudioFileSettings(f.toUtf8().constData()) : obs_data_create();
+			if (type != "audio")
+				obs_data_set_string(st, "file", f.toUtf8().constData());
+			if (Add(type, QFileInfo(f).completeBaseName(), st, CurrentTab(), 1.0, 0x1, true))
+				last = (int)inputs_.size() - 1;
+		}
+		return last;
+	}
+
+private:
+	void AddPdfDialog()
+	{
+		const QStringList files = demoFiles ? demoFiles("pdf") : QFileDialog::getOpenFileNames(
+			this, "PDF", QSettings().value("paths/pdf").toString(), TR("Inputs", "PDF documents (*.pdf);;All files (*.*)"));
+		if (!files.isEmpty())
+			QSettings().setValue("paths/pdf", QFileInfo(files.first()).absolutePath());
+		AddFiles("pdf", files);
 	}
 
 	/* «+ Цвет»: a colour input (the colour used last), then its window (colorinput_ui.hpp); Cancel on
@@ -2205,6 +2312,7 @@ private:
 			t->onPicture = [](int idx) { myobs::Commands().Run("program", {idx + 1}); };
 			t->onOverlay = [](int idx, int ch) { myobs::Commands().Run("overlay", {ch + 1, "toggle", idx + 1}); };
 			t->onOverlayPreview = [](int idx, int ch) { myobs::Commands().Run("overlay/preview", {ch + 1, idx + 1, "toggle"}); };
+			t->onPdfStep = [this](int idx, int delta) { myobs::Commands().Run(delta > 0 ? "pdf/next" : "pdf/prev", {idx + 1}); };
 			t->onRecord = [this](int idx) {
 				QMetaObject::invokeMethod(this, [this, idx]() { SetInputRecording(idx, !InputRecording(idx)); },
 							  Qt::QueuedConnection);
@@ -2468,6 +2576,58 @@ public:
 	}
 
 private:
+	/* the file an input plays or shows (clip, picture, audio file, PDF, a browser input's local page); empty for
+	 * live sources */
+	static QString SourceFile(const Input &in)
+	{
+		OBSDataAutoRelease s = obs_source_get_settings(in.source);
+		if (!s)
+			return {};
+		QString f;
+		if (in.type == "clip" || in.type == "image" || in.type == "pdf")
+			f = QString::fromUtf8(obs_data_get_string(s, "file"));
+		else if (in.type == "audio" || (in.type == "browser" && obs_data_get_bool(s, "is_local_file")))
+			f = QString::fromUtf8(obs_data_get_string(s, "local_file"));
+		return f.trimmed();
+	}
+
+	/* a web address to open in the browser: a browser input's page, a URL input's http(s) address */
+	static QString SourceUrl(const Input &in)
+	{
+		OBSDataAutoRelease s = obs_source_get_settings(in.source);
+		if (!s)
+			return {};
+		QString u;
+		if (in.type == "browser" && !obs_data_get_bool(s, "is_local_file"))
+			u = QString::fromUtf8(obs_data_get_string(s, "url"));
+		else if (in.type == "url")
+			u = QString::fromUtf8(obs_data_get_string(s, "url"));
+		u = u.trimmed();
+		return u.startsWith("http://", Qt::CaseInsensitive) || u.startsWith("https://", Qt::CaseInsensitive) ? u : QString();
+	}
+
+	/* Explorer with the file selected; a file that is gone - its folder, if that is still there */
+	void ShowInFolder(const QString &file)
+	{
+		const QFileInfo fi(file);
+		if (!fi.exists()) {
+			if (fi.absoluteDir().exists()) {
+				QDesktopServices::openUrl(QUrl::fromLocalFile(fi.absolutePath()));
+				return;
+			}
+			QMessageBox::warning(this, "MyOBS", TR("Inputs", "The file is not there any more:\n%1").arg(QDir::toNativeSeparators(file)));
+			return;
+		}
+#ifdef _WIN32
+		QProcess p;
+		p.setProgram("explorer.exe");
+		p.setNativeArguments("/select,\"" + QDir::toNativeSeparators(fi.absoluteFilePath()) + "\"");
+		p.startDetached();
+#else
+		QDesktopServices::openUrl(QUrl::fromLocalFile(fi.absolutePath()));
+#endif
+	}
+
 	void Menu(int index)
 	{
 		if (index < 0 || index >= (int)inputs_.size())
@@ -2573,6 +2733,19 @@ private:
 			netReconnect = menu.addAction(TR("Inputs", "Reconnect"));
 			netReconnect->setToolTip(outputsui::NetDetail(outputsui::NetStats(inputs_[index].source)));
 		}
+		/* where the input comes from: its file in Explorer, its web address in the browser */
+		QAction *showFile = nullptr, *openUrl = nullptr;
+		const QString file = SourceFile(inputs_[index]), url = SourceUrl(inputs_[index]);
+		if (!file.isEmpty() || !url.isEmpty())
+			menu.addSection(TR("Inputs", "Source"));
+		if (!file.isEmpty()) {
+			showFile = menu.addAction(TR("Inputs", "Show in folder"));
+			showFile->setToolTip(QDir::toNativeSeparators(file));
+		}
+		if (!url.isEmpty()) {
+			openUrl = menu.addAction(TR("Inputs", "Open in the browser"));
+			openUrl->setToolTip(url);
+		}
 		QAction *ndiOut = menu.addAction(TR("Inputs", "NDI out (this input as an NDI source)"));
 		ndiOut->setCheckable(true);
 		ndiOut->setChecked(outputsui::Ndi() && outputsui::Ndi()->InputOn(inputs_[index].name));
@@ -2632,6 +2805,14 @@ private:
 			return;
 		if (netReconnect && chosen == netReconnect) {
 			myobs::Commands().Run("input/reconnect", {index + 1});
+			return;
+		}
+		if (showFile && chosen == showFile) {
+			ShowInFolder(file);
+			return;
+		}
+		if (openUrl && chosen == openUrl) {
+			QDesktopServices::openUrl(QUrl(url));
 			return;
 		}
 		if (chosen == ndiOut) {

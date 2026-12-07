@@ -31,6 +31,18 @@ if (-not (Test-Path (Join-Path $ldc '.myobs-patched'))) {
     if ($LASTEXITCODE) { throw 'libjuice patch failed' }
     New-Item -ItemType File (Join-Path $ldc '.myobs-patched') | Out-Null
 }
+# PDF input: PDFium chromium/8193 (bblanchon/pdfium-binaries, PDFium 160.0.8193), pinned by hash.
+$pdfium = Join-Path $root 'engine-build/pdfium-8193'
+if (-not (Test-Path (Join-Path $pdfium 'include/fpdfview.h'))) {
+    New-Item -ItemType Directory -Force -Path $pdfium | Out-Null
+    $tgz = Join-Path $root 'engine-build/pdfium-win-x64-8193.tgz'
+    Invoke-WebRequest -Uri 'https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F8193/pdfium-win-x64.tgz' -OutFile $tgz
+    $hash = (Get-FileHash $tgz -Algorithm SHA256).Hash.ToLower()
+    if ($hash -ne '7af887b8d1644395b5b2f536c67e58c8901e6cd5d3ae78b6d1aa94e6cb92017f') { throw "pdfium archive hash mismatch: $hash" }
+    tar -xzf $tgz -C $pdfium
+    if ($LASTEXITCODE) { throw 'pdfium extract failed' }
+}
+$pdfiumArg = $pdfium.Replace('\', '/')
 $mbed = Join-Path $root 'engine-build/mbedtls-3.6.7'
 if (-not (Test-Path (Join-Path $mbed 'CMakeLists.txt'))) {
     $tarball = Join-Path $root 'engine-build/mbedtls-3.6.7.tar.bz2'
@@ -91,7 +103,7 @@ $ldcArg = $ldc.Replace('\', '/')
 $mbedArg = $mbed.Replace('\', '/')
 
 
-cmake -S $root -B (Join-Path $root 'build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_PREFIX_PATH=$prefixArg" "-DMYOBS_NDI_SDK_DIR=$ndiInclude" "-DMYOBS_LIBDATACHANNEL_DIR=$ldcArg" "-DMYOBS_MBEDTLS_DIR=$mbedArg" @zoomArg
+cmake -S $root -B (Join-Path $root 'build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_PREFIX_PATH=$prefixArg" "-DMYOBS_NDI_SDK_DIR=$ndiInclude" "-DMYOBS_LIBDATACHANNEL_DIR=$ldcArg" "-DMYOBS_MBEDTLS_DIR=$mbedArg" "-DMYOBS_PDFIUM_DIR=$pdfiumArg" @zoomArg
 if ($LASTEXITCODE) { throw 'configure failed' }
 cmake --build (Join-Path $root 'build') --config RelWithDebInfo --parallel
 if ($LASTEXITCODE) { throw 'build failed' }

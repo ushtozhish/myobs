@@ -1989,6 +1989,62 @@ Return feed to the guest: %7</source>
         <source>row</source>
         <translation>строка</translation>
     </message>
+    <message>
+        <source>PDF input (none: the PDF in Preview, else on air)</source>
+        <translation>вход PDF (не указан: PDF в превью, иначе в эфире)</translation>
+    </message>
+    <message>
+        <source>&lt;page&gt; [input]</source>
+        <translation>&lt;страница&gt; [вход]</translation>
+    </message>
+    <message>
+        <source>PDF: the next page</source>
+        <translation>PDF: следующая страница</translation>
+    </message>
+    <message>
+        <source>PDF: next page</source>
+        <translation>PDF: следующая страница</translation>
+    </message>
+    <message>
+        <source>PDF: the previous page</source>
+        <translation>PDF: предыдущая страница</translation>
+    </message>
+    <message>
+        <source>PDF: previous page</source>
+        <translation>PDF: предыдущая страница</translation>
+    </message>
+    <message>
+        <source>PDF: the first page</source>
+        <translation>PDF: первая страница</translation>
+    </message>
+    <message>
+        <source>PDF: first page</source>
+        <translation>PDF: первая страница</translation>
+    </message>
+    <message>
+        <source>PDF: the last page</source>
+        <translation>PDF: последняя страница</translation>
+    </message>
+    <message>
+        <source>PDF: last page</source>
+        <translation>PDF: последняя страница</translation>
+    </message>
+    <message>
+        <source>PDF: to a page by its number</source>
+        <translation>PDF: на страницу по номеру</translation>
+    </message>
+    <message>
+        <source>PDF: go to page</source>
+        <translation>PDF: перейти на страницу</translation>
+    </message>
+    <message>
+        <source>page</source>
+        <translation>страница</translation>
+    </message>
+    <message>
+        <source>PDF</source>
+        <translation>PDF</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -3502,6 +3558,66 @@ Master stream</source>
         <source>Key…</source>
         <translation>Кей…</translation>
     </message>
+    <message>
+        <source>Source</source>
+        <translation>Источник</translation>
+    </message>
+    <message>
+        <source>Show in folder</source>
+        <translation>Показать в папке</translation>
+    </message>
+    <message>
+        <source>Open in the browser</source>
+        <translation>Открыть в браузере</translation>
+    </message>
+    <message>
+        <source>The file is not there any more:
+%1</source>
+        <translation>Файла больше нет:
+%1</translation>
+    </message>
+    <message>
+        <source>Previous page (command pdf/prev)</source>
+        <translation>Предыдущая страница (команда pdf/prev)</translation>
+    </message>
+    <message>
+        <source>Next page (command pdf/next)</source>
+        <translation>Следующая страница (команда pdf/next)</translation>
+    </message>
+    <message>
+        <source>password</source>
+        <translation>пароль</translation>
+    </message>
+    <message>
+        <source>not readable</source>
+        <translation>не читается</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>Страница %1 из %2</translation>
+    </message>
+    <message>
+        <source>The PDF is protected by a password: save it without one</source>
+        <translation>PDF защищён паролем: сохраните его без пароля</translation>
+    </message>
+    <message>
+        <source>The file is not a readable PDF</source>
+        <translation>Файл не читается как PDF</translation>
+    </message>
+    <message>
+        <source>A PDF document page by page (a presentation, a script): ◀ ▶ on its tile, the commands pdf/next, pdf/prev, pdf/page for hot keys, MIDI and a presentation clicker</source>
+        <translation>PDF-документ постранично (презентация, сценарий): ◀ ▶ на плитке, команды pdf/next, pdf/prev, pdf/page для горячих клавиш, MIDI и кликера презентаций</translation>
+    </message>
+    <message>
+        <source>PDF documents (*.pdf);;All files (*.*)</source>
+        <translation>Документы PDF (*.pdf);;Все файлы (*.*)</translation>
+    </message>
+    <message>
+        <source>Add an input: blank, clip, image, PDF, colour, camera, DeckLink, NDI, SRT, URL, call, browser, title, timer, audio file, microphone.
+Or drag files onto the window: clips, pictures, sound, PDF</source>
+        <translation>Добавить вход: пустой, клип, картинка, PDF, цвет, камера, DeckLink, NDI, SRT, URL, звонок, браузер, титр, таймер, аудиофайл, микрофон.
+Или перетащите файлы в окно: клипы, картинки, звук, PDF</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -3584,6 +3700,12 @@ Double click — full screen. On a separate monitor: «Screens» → «Multiview
     <message>
         <source>Project</source>
         <translation>Проект</translation>
+    </message>
+    <message>
+        <source>Not taken (not a clip, picture, sound or PDF):
+%1</source>
+        <translation>Не добавлено (не клип, не картинка, не звук и не PDF):
+%1</translation>
     </message>
 </context>
 <context>
@@ -5102,6 +5224,18 @@ Pictures on air change at once.</source>
     <message>
         <source>At the next start</source>
         <translation>При следующем запуске</translation>
+    </message>
+    <message>
+        <source>MP4 — recommended (hybrid: readable even after a crash)</source>
+        <translation>MP4 — рекомендуется (гибридный: читается даже после сбоя)</translation>
+    </message>
+    <message>
+        <source>MOV (hybrid: readable even after a crash)</source>
+        <translation>MOV (гибридный: читается даже после сбоя)</translation>
+    </message>
+    <message>
+        <source>MKV (readable after a crash; not every editor takes it)</source>
+        <translation>MKV (читается после сбоя; не каждый монтажный редактор его принимает)</translation>
     </message>
 </context>
 <context>

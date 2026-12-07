@@ -3,8 +3,9 @@
 // Video: H.264, 4:2:0, a key frame every 10 frames, no B-frames, constant 40 Mbit/s - instant
 // seeking in editing, hardware decoding everywhere. NVIDIA NVENC when present, x264 otherwise.
 // Sound: track 1 = bus «Мастер-стрим», tracks 2.. = buses A, B (as chosen), AAC 320 kbit/s.
-// Container: MKV by default (a recording cut by a crash stays readable); the file extension
-// chooses it (.mkv, .mp4, .mov). Encoder, rate control, preset, audio bitrate: RecordSettings.
+// Container: hybrid MP4 by default (OBS's own muxer: written in fragments, so a recording cut by a
+// crash stays readable, a finished one is a plain MP4); the file extension chooses it (.mp4, .mov -
+// hybrid, .mkv). Encoder, rate control, preset, audio bitrate: RecordSettings.
 #pragma once
 
 #include <obs.h>
@@ -15,6 +16,23 @@
 #include <vector>
 
 namespace myobs {
+
+/* the file output for a path: .mp4 / .mov - OBS's hybrid MP4 / MOV muxer (fragments while it records,
+ * readable after a crash, a plain file once stopped; H.264, HEVC, AV1 only), anything else - FFmpeg's */
+inline const char *FileOutputId(const std::string &path, const char *videoCodec)
+{
+	const auto dot = path.find_last_of('.');
+	std::string ext = dot == std::string::npos ? std::string() : path.substr(dot + 1);
+	for (char &c : ext)
+		c = (char)((c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c);
+	const std::string codec = videoCodec ? videoCodec : "";
+	const bool hybridCodec = codec == "h264" || codec == "hevc" || codec == "av1";
+	if (hybridCodec && ext == "mp4")
+		return "mp4_output";
+	if (hybridCodec && ext == "mov")
+		return "mov_output";
+	return "ffmpeg_muxer";
+}
 
 struct RecordSettings {
 	std::string path;          // file to write (.mkv, .mov, .mp4)

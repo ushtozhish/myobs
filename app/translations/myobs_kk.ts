@@ -1989,6 +1989,62 @@ Return feed to the guest: %7</source>
         <source>row</source>
         <translation>жол</translation>
     </message>
+    <message>
+        <source>PDF input (none: the PDF in Preview, else on air)</source>
+        <translation>PDF кірісі (көрсетілмесе: превьюдегі PDF, әйтпесе эфирдегі)</translation>
+    </message>
+    <message>
+        <source>&lt;page&gt; [input]</source>
+        <translation>&lt;бет&gt; [кіріс]</translation>
+    </message>
+    <message>
+        <source>PDF: the next page</source>
+        <translation>PDF: келесі бет</translation>
+    </message>
+    <message>
+        <source>PDF: next page</source>
+        <translation>PDF: келесі бет</translation>
+    </message>
+    <message>
+        <source>PDF: the previous page</source>
+        <translation>PDF: алдыңғы бет</translation>
+    </message>
+    <message>
+        <source>PDF: previous page</source>
+        <translation>PDF: алдыңғы бет</translation>
+    </message>
+    <message>
+        <source>PDF: the first page</source>
+        <translation>PDF: бірінші бет</translation>
+    </message>
+    <message>
+        <source>PDF: first page</source>
+        <translation>PDF: бірінші бет</translation>
+    </message>
+    <message>
+        <source>PDF: the last page</source>
+        <translation>PDF: соңғы бет</translation>
+    </message>
+    <message>
+        <source>PDF: last page</source>
+        <translation>PDF: соңғы бет</translation>
+    </message>
+    <message>
+        <source>PDF: to a page by its number</source>
+        <translation>PDF: нөмірі бойынша бетке</translation>
+    </message>
+    <message>
+        <source>PDF: go to page</source>
+        <translation>PDF: бетке өту</translation>
+    </message>
+    <message>
+        <source>page</source>
+        <translation>бет</translation>
+    </message>
+    <message>
+        <source>PDF</source>
+        <translation>PDF</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -3502,6 +3558,66 @@ Master stream</source>
         <source>Key…</source>
         <translation>Кей…</translation>
     </message>
+    <message>
+        <source>Source</source>
+        <translation>Көз</translation>
+    </message>
+    <message>
+        <source>Show in folder</source>
+        <translation>Қалтада көрсету</translation>
+    </message>
+    <message>
+        <source>Open in the browser</source>
+        <translation>Браузерде ашу</translation>
+    </message>
+    <message>
+        <source>The file is not there any more:
+%1</source>
+        <translation>Файл енді жоқ:
+%1</translation>
+    </message>
+    <message>
+        <source>Previous page (command pdf/prev)</source>
+        <translation>Алдыңғы бет (pdf/prev командасы)</translation>
+    </message>
+    <message>
+        <source>Next page (command pdf/next)</source>
+        <translation>Келесі бет (pdf/next командасы)</translation>
+    </message>
+    <message>
+        <source>password</source>
+        <translation>құпиясөз</translation>
+    </message>
+    <message>
+        <source>not readable</source>
+        <translation>оқылмайды</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>%2 беттің %1-і</translation>
+    </message>
+    <message>
+        <source>The PDF is protected by a password: save it without one</source>
+        <translation>PDF құпиясөзбен қорғалған: оны құпиясөзсіз сақтаңыз</translation>
+    </message>
+    <message>
+        <source>The file is not a readable PDF</source>
+        <translation>Файл PDF ретінде оқылмайды</translation>
+    </message>
+    <message>
+        <source>A PDF document page by page (a presentation, a script): ◀ ▶ on its tile, the commands pdf/next, pdf/prev, pdf/page for hot keys, MIDI and a presentation clicker</source>
+        <translation>PDF құжаты бет-бетімен (презентация, сценарий): тақтайшада ◀ ▶, жылдам пернелер, MIDI және презентация кликері үшін pdf/next, pdf/prev, pdf/page командалары</translation>
+    </message>
+    <message>
+        <source>PDF documents (*.pdf);;All files (*.*)</source>
+        <translation>PDF құжаттары (*.pdf);;Барлық файлдар (*.*)</translation>
+    </message>
+    <message>
+        <source>Add an input: blank, clip, image, PDF, colour, camera, DeckLink, NDI, SRT, URL, call, browser, title, timer, audio file, microphone.
+Or drag files onto the window: clips, pictures, sound, PDF</source>
+        <translation>Кіріс қосу: бос, клип, сурет, PDF, түс, камера, DeckLink, NDI, SRT, URL, қоңырау, браузер, титр, таймер, аудиофайл, микрофон.
+Немесе файлдарды терезеге сүйреңіз: клиптер, суреттер, дыбыс, PDF</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -3584,6 +3700,12 @@ Double click — full screen. On a separate monitor: «Screens» → «Multiview
     <message>
         <source>Project</source>
         <translation>Жоба</translation>
+    </message>
+    <message>
+        <source>Not taken (not a clip, picture, sound or PDF):
+%1</source>
+        <translation>Қосылмады (клип, сурет, дыбыс немесе PDF емес):
+%1</translation>
     </message>
 </context>
 <context>
@@ -5102,6 +5224,18 @@ Pictures on air change at once.</source>
     <message>
         <source>At the next start</source>
         <translation>Келесі іске қосқанда</translation>
+    </message>
+    <message>
+        <source>MP4 — recommended (hybrid: readable even after a crash)</source>
+        <translation>MP4 — ұсынылады (гибридті: ақаудан кейін де оқылады)</translation>
+    </message>
+    <message>
+        <source>MOV (hybrid: readable even after a crash)</source>
+        <translation>MOV (гибридті: ақаудан кейін де оқылады)</translation>
+    </message>
+    <message>
+        <source>MKV (readable after a crash; not every editor takes it)</source>
+        <translation>MKV (ақаудан кейін оқылады; әр монтаж бағдарламасы қабылдай бермейді)</translation>
     </message>
 </context>
 <context>
