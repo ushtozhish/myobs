@@ -1,6 +1,7 @@
 #include "switcher.hpp"
 #include "blank.hpp"
 #include "colorsource.hpp"
+#include "marker.hpp"
 #include "clipcontrol.hpp"
 #include "colorgrade.hpp"
 #include "keyer.hpp"
@@ -18,6 +19,7 @@ Switcher::Switcher()
 	RegisterLayerSource();
 	RegisterBlankSource(); /* «Пустой»: a canvas of its own for layers (blank.hpp) */
 	RegisterColorSource(); /* «Цвет»: a solid colour or a gradient (colorsource.hpp) */
+	marker::RegisterSource(); /* the crash test's marker input: id + frame number in picture and sound (marker.hpp) */
 	RegisterGradeFilter();
 	RegisterKeyFilter();
 	mix_ = std::make_unique<ProgramMix>();

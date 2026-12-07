@@ -28,6 +28,7 @@ extern "C" {
 #include <util/platform.h>
 
 #include "slides.hpp"
+#include "marker.hpp"
 #include "plugins.hpp"
 #include "crashreport.hpp"
 
@@ -4628,6 +4629,7 @@ void TestPlugins()
 #include "pdf-tests.hpp" /* the «PDF» input: pages drawn, turned by the procedures, clamped, kept, a broken file */
 #include "slides-tests.hpp" /* presentations: by extension, the PDF per version, LibreOffice → PDF → the PDF input */
 #include "vcam-tests.hpp" /* the virtual camera: picture by commands, placeholder, sync test, sound minus the call */
+#include "marker-tests.hpp" /* the crash test's marker: id + frame in picture and sound, read back, FADEs */
 
 /* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
 struct NamedTest {
@@ -4658,6 +4660,7 @@ int main()
 	TestNdiFramePath(); /* CPU only */
 	TestNdiAvSync(); /* CPU only: 10 minutes of engine time simulated */
 	projtest::Cpu(); /* CPU only: rates, format save / load, the clip clock over 10 minutes, outputs «Запуск» */
+	markertest::Cpu(); /* CPU only: the marker code and tone */
 	static const NamedTest tests[] = {
 		{"Pipeline", TestPipeline},
 		{"Plugins", TestPlugins},
@@ -4687,6 +4690,7 @@ int main()
 		{"Recording hybrid MP4", [] { TestRecording("record-test.mp4"); }},
 		{"Pdf", pdftest::Run},
 		{"Slides", slidestest::Run},
+		{"Marker", markertest::Run},
 		{"InputRecording", TestInputRecording},
 		{"Streaming", TestStreaming},
 		{"SrtOutput", TestSrtOutput},
