@@ -853,7 +853,9 @@ void TestHeadphones()
 		a.SetBusLevel(1, 1.0f);
 		a.SetBusToMaster(1, true);
 		settle();
-		settle(); /* the engine's audio buffering grows under the CI load: wait it out */
+		/* the engine's audio buffering grows under the CI load (a 0.533 read once): wait up to 8 s for the level */
+		for (int i = 0; i < 40 && (std::fabs(g_mix[0].Recent() - 0.6) >= 0.02 || std::fabs(hp->meter.Recent() - 0.6) >= 0.02); i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(200));
 		expect(g_mix[0].Recent(), 0.6, "bus A «M»: bus A also in Master (stream)");
 		expect(hp->meter.Recent(), 0.6, "... and in the headphones");
 		a.SetBusToMaster(1, false);
