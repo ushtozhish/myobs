@@ -180,6 +180,21 @@ void Math()
 		float out0[3];
 		myobs::KeyPixel(myobs::MakeKeyParams(noSpill), a, m, out0);
 		Check(GreenExcess(out) <= GreenExcess(out0) + 1e-5f, "key maths: spill suppression removes green on top of screen subtraction");
+		myobs::Key half = key;
+		half.spill = 0.5f;
+		float outH[3];
+		myobs::KeyPixel(myobs::MakeKeyParams(half), a, m, outH);
+		Check(GreenExcess(outH) < GreenExcess(out0) - 0.02f && GreenExcess(outH) > GreenExcess(out) + 0.02f,
+		      "key maths: «spill suppression» 50 % lies between 0 % and 100 % on a semi-transparent edge (" + std::to_string(GreenExcess(out0)) +
+			      " / " + std::to_string(GreenExcess(outH)) + " / " + std::to_string(GreenExcess(out)) + ")");
+	}
+	{ /* an opaque pixel whose alpha the shrink made small keeps its colour: no purple rim (green taken below zero) */
+		float out[3];
+		myobs::KeyPixel(p, 0.2f, objs[0].c, out);
+		float worst = 0.0f;
+		for (int c = 0; c < 3; c++)
+			worst = std::max(worst, std::fabs(out[c] - objs[0].c[c]));
+		Check(worst < 0.03f, "key maths: a shrunk edge of an opaque object keeps its colour, no purple rim (worst " + std::to_string(worst) + ")");
 	}
 	{ /* opaque skin with green spill: suppressed, luma kept; a neutral tone keeps the hue */
 		const float spilled[3] = {0.70f, 0.72f, 0.45f};

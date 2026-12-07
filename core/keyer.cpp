@@ -124,9 +124,16 @@ void KeyPixel(const KeyParams &p, float a, const float rgb[3], float out[3])
 			out[c] = rgb[c];
 		return;
 	}
+	/* The screen is taken out by the pixel's own coverage - the matte before shrink / grow, blur and masks
+	 * (never below the key alpha: a holdout or a grown edge keeps its colour). By the shrunk alpha, an
+	 * opaque edge lost a screen it never had: green below zero, a purple rim. «Spill suppression» sets how
+	 * much: 0 leaves the pixel as it is, 1 takes the whole screen out:
+	 *   rgb = ar·F + (1 − ar)·screen  →  (rgb − k(1 − ar)·screen) / (1 − k(1 − ar)) = F at k = 1 */
+	const float ar = std::max(KeyMatte(p, rgb), std::clamp(a, 0.0f, 1.0f));
+	const float sub = p.spill * (1.0f - ar);
 	float C[3];
 	for (int c = 0; c < 3; c++)
-		C[c] = std::max(rgb[c] - (1.0f - a) * p.scr[c], 0.0f);
+		C[c] = std::max(rgb[c] - sub * p.scr[c], 0.0f);
 	float y, cb, cr;
 	KeyYCbCr(C, y, cb, cr);
 	const float along = cb * p.u[0] + cr * p.u[1];
@@ -151,7 +158,7 @@ void KeyPixel(const KeyParams &p, float a, const float rgb[3], float out[3])
 	RgbOf(y, cb, cr, C);
 	const float top = std::max(1.0f, std::max(rgb[0], std::max(rgb[1], rgb[2])));
 	for (int c = 0; c < 3; c++)
-		out[c] = std::min(std::max(C[c], 0.0f) / std::max(a, 0.001f), top);
+		out[c] = std::min(std::max(C[c], 0.0f) / std::max(1.0f - sub, 0.001f), top);
 }
 
 /* ---- masks ---- */
@@ -687,8 +694,11 @@ float3 key_colour(float3 g, float a)
 {
 	if (mode > 0.5)
 		return g;
-	/* screen subtraction: the pixel is a * foreground + (1 - a) * screen */
-	float3 cc = max(g - (1.0 - a) * scr, float3(0.0, 0.0, 0.0));
+	/* screen subtraction by the pixel's own coverage (the matte before shrink / grow, blur and masks, never
+	 * below the key alpha), as much as «spill suppression» says - KeyPixel explains it */
+	float ar = max(matte_of(g), saturate(a));
+	float sub = spill * (1.0 - ar);
+	float3 cc = max(g - sub * scr, float3(0.0, 0.0, 0.0));
 	float3 v = ycc(cc);
 	float along = dot(v.yz, dir_u);
 	float2 pv = v.yz - along * dir_u;
@@ -706,7 +716,7 @@ float3 key_colour(float3 g, float a)
 	float top = max(1.0, max(g.r, max(g.g, g.b)));
 	/* un-premultiplied, so never beyond the brightest channel of the pixel: 1 / a of a nearly
 	 * transparent pixel would otherwise overflow the 16-bit float picture (infinity, then NaN) */
-	return clamp(cc / max(a, 0.001), float3(0.0, 0.0, 0.0), float3(top, top, top));
+	return clamp(cc / max(1.0 - sub, 0.001), float3(0.0, 0.0, 0.0), float3(top, top, top));
 }
 
 float4 PSFinal(VertData v_in) : TARGET

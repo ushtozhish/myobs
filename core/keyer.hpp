@@ -100,7 +100,8 @@ void KeyYCbCr(const float rgb[3], float &y, float &cb, float &cr);
 // clip black / white applied (shrink / grow, blur, noise averaging and masks are neighbourhood / shape
 // operations)
 float KeyMatte(const KeyParams &p, const float rgb[3]);
-// the colour of a pixel that stays with key alpha `a` (screen subtraction and spill in chroma mode):
+// the colour of a pixel that stays with key alpha `a` (screen subtraction by the pixel's own coverage - its
+// matte before shrink / blur, never below `a` - scaled by «spill suppression», then the spill in chroma mode):
 // rgb in video gamma, un-premultiplied; out = the foreground colour, un-premultiplied, video gamma
 void KeyPixel(const KeyParams &p, float a, const float rgb[3], float out[3]);
 

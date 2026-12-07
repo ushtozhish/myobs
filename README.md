@@ -6,12 +6,13 @@
 
 **A live production program for Windows: vMix-style switching, broadcast-hardware reliability.**
 
-> Version **0.12.0 (beta)**. Everything described below works end to end and is checked by automatic
+> Version **0.12.1 (beta)**. Everything described below works end to end and is checked by automatic
 > tests on every build. The program is being tested on real broadcast hardware now.
 > Download: [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
 
 ### What's new in 0.12
 
+- **0.12.1 — key:** «Spill suppression» now sets how much of the screen is taken out of the edges too (0 % — none, 100 % — all), and shrinking the matte no longer leaves a purple rim: the screen is taken out by the pixel's own coverage, before shrink and blur.
 - **New main window layout.** The resource line is one thin line at the very bottom (never wraps; GPU named
   «NVIDIA GPU / AMD GPU / Intel GPU», the full name in its tool tip). «● Record» and «● Live ▾» sit above the right
   corner of PROGRAM: grey when off, red like CUT with their time when on (the arrow of «Live» opens the stream
