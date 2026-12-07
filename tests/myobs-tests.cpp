@@ -978,7 +978,13 @@ void Transition(const char *what, const std::function<void()> &go, double from, 
 			between++;
 	}
 	const double ms = between / 48.0;
-	const float last = g_capture.empty() ? -1.0f : g_capture.back();
+	/* the end level: the median of the last 10 ms (one sample can be the edge of a block the runner was late with) */
+	float last = -1.0f;
+	if (!g_capture.empty()) {
+		std::vector<float> tail(g_capture.end() - (long)std::min<size_t>(480, g_capture.size()), g_capture.end());
+		std::nth_element(tail.begin(), tail.begin() + (long)(tail.size() / 2), tail.end());
+		last = tail[tail.size() / 2];
+	}
 	std::printf("  %-40s max step %.4f, ramp %.0f ms (expected %.0f..%.0f), end level %.3f\n", what, maxStep, ms, minMs, maxMs, last);
 	Check(maxStep < 0.05f, std::string("automix: ") + what + ": no step > 0.05 (no click, no cut)");
 	Check(ms >= minMs && ms <= maxMs, std::string("automix: ") + what + ": the sound moves over the transition time");
