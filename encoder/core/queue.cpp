@@ -45,7 +45,16 @@ std::string OutputPath(const std::string &input, const OutputRule &rule, int64_t
 		if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
 			c = '_';
 	fs::path out = dir / U8(name + ".mov");
-	if (FromU8(out) == FromU8(src)) /* never over the source */
+	/* never over the source: compared as one path (C:/clips/a.mov is C:\\clips\\a.mov, and Windows ignores the
+	 * letter case) - camera files are .mov, so the pattern {name} next to them would write over them */
+	auto same = [](const fs::path &a, const fs::path &b) {
+		std::string x = FromU8(a.lexically_normal()), y = FromU8(b.lexically_normal());
+		for (std::string *t : {&x, &y})
+			for (char &c : *t)
+				c = c == '\\' ? '/' : (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+		return x == y;
+	};
+	if (same(out, src))
 		out = dir / U8(name + "_work.mov");
 	return FromU8(out);
 }

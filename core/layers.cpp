@@ -58,6 +58,45 @@ technique Draw
 }
 )";
 
+/* The layers never enter the graphics context when they are made or dropped: Switcher::SetLayer and
+ * ClearLayerLocked run with the switcher's mutex held, and the graphics thread takes that mutex while it
+ * draws - entering the graphics there deadlocked the program (main thread in obs_enter_graphics under the
+ * mutex, graphics thread waiting for the mutex; seen as a demo that never ended). So the effect is made at
+ * the first draw (on the graphics thread) and the GPU objects of a dropped layer are freed by a task of
+ * the graphics thread. */
+struct GpuLeftovers {
+	gs_texrender_t *tr = nullptr;
+	gs_effect_t *effect = nullptr;
+};
+
+void FreeOnGraphicsThread(gs_texrender_t *tr, gs_effect_t *effect)
+{
+	if (!tr && !effect)
+		return;
+	auto *g = new GpuLeftovers{tr, effect};
+	obs_queue_task(
+		OBS_TASK_GRAPHICS,
+		[](void *p) {
+			auto *g = static_cast<GpuLeftovers *>(p);
+			if (g->tr)
+				gs_texrender_destroy(g->tr);
+			if (g->effect)
+				gs_effect_destroy(g->effect);
+			delete g;
+		},
+		g, false);
+}
+
+gs_effect_t *MakeLayerEffect(const char *name) /* graphics thread */
+{
+	char *err = nullptr;
+	gs_effect_t *e = gs_effect_create(kLayerEffect, name, &err);
+	if (!e)
+		blog(LOG_ERROR, "[MyOBS Layers] shader: %s", err ? err : "?");
+	bfree(err);
+	return e;
+}
+
 struct LayerData {
 	obs_source_t *self = nullptr;
 	obs_source_t *content = nullptr; // referenced
@@ -67,7 +106,8 @@ struct LayerData {
 	float target = 1.0f; // 0 or 1
 	float speed = 0.0f;  // per second; 0 = jump
 	gs_texrender_t *tr = nullptr;
-	gs_effect_t *effect = nullptr;
+	gs_effect_t *effect = nullptr; /* made at the first draw */
+	bool effectTried = false;
 };
 
 void *LayerCreate(obs_data_t *settings, obs_source_t *source)
@@ -77,25 +117,13 @@ void *LayerCreate(obs_data_t *settings, obs_source_t *source)
 	/* the content comes as a pointer in the settings (private sources only, created by CreateLayerSource) */
 	auto *content = reinterpret_cast<obs_source_t *>((uintptr_t)obs_data_get_int(settings, "content"));
 	d->content = content ? obs_source_get_ref(content) : nullptr;
-	obs_enter_graphics();
-	char *err = nullptr;
-	d->effect = gs_effect_create(kLayerEffect, "myobs_layer.effect", &err);
-	if (!d->effect)
-		blog(LOG_ERROR, "[MyOBS Layers] shader: %s", err ? err : "?");
-	bfree(err);
-	obs_leave_graphics();
 	return d;
 }
 
 void LayerDestroy(void *data)
 {
 	auto *d = static_cast<LayerData *>(data);
-	obs_enter_graphics();
-	if (d->tr)
-		gs_texrender_destroy(d->tr);
-	if (d->effect)
-		gs_effect_destroy(d->effect);
-	obs_leave_graphics();
+	FreeOnGraphicsThread(d->tr, d->effect);
 	obs_source_release(d->content);
 	delete d;
 }
@@ -136,6 +164,10 @@ void LayerRender(void *data, gs_effect_t *)
 	}
 	if (!d->content || alpha <= 0.002f)
 		return;
+	if (!d->effectTried) {
+		d->effectTried = true;
+		d->effect = MakeLayerEffect("myobs_layer.effect");
+	}
 	if (alpha >= 0.998f || !d->effect) {
 		obs_source_video_render(d->content);
 		return;
@@ -196,7 +228,8 @@ namespace {
 struct BaseOpacity {
 	obs_source_t *self = nullptr;
 	std::atomic<float> opacity{1.0f};
-	gs_effect_t *effect = nullptr;
+	gs_effect_t *effect = nullptr; /* made at the first draw */
+	bool effectTried = false;
 };
 } // namespace
 
@@ -214,24 +247,20 @@ void RegisterBaseOpacityFilter()
 	info.create = [](obs_data_t *, obs_source_t *source) -> void * {
 		auto *d = new BaseOpacity();
 		d->self = source;
-		obs_enter_graphics();
-		char *err = nullptr;
-		d->effect = gs_effect_create(kLayerEffect, "myobs_base_opacity.effect", &err);
-		bfree(err);
-		obs_leave_graphics();
-		return d;
+		return d; /* the effect at the first draw (see GpuLeftovers) */
 	};
 	info.destroy = [](void *data) {
 		auto *d = static_cast<BaseOpacity *>(data);
-		obs_enter_graphics();
-		if (d->effect)
-			gs_effect_destroy(d->effect);
-		obs_leave_graphics();
+		FreeOnGraphicsThread(nullptr, d->effect);
 		delete d;
 	};
 	info.video_render = [](void *data, gs_effect_t *) {
 		auto *d = static_cast<BaseOpacity *>(data);
 		const float a = d->opacity.load();
+		if (a < 0.999f && !d->effectTried) {
+			d->effectTried = true;
+			d->effect = MakeLayerEffect("myobs_base_opacity.effect");
+		}
 		if (a >= 0.999f || !d->effect) {
 			obs_source_skip_video_filter(d->self);
 			return;
