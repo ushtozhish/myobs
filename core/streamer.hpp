@@ -35,6 +35,28 @@ struct StreamTarget {
 	std::string passphrase; // SRT: encryption passphrase (10-79 characters; not in the address, never logged)
 	video_t *video = nullptr;   // the picture to send: nullptr = the program; else an own view (SRT outputs)
 	std::shared_ptr<void> hold; // kept until the output and its encoders are released (the view of `video`)
+	/* srtla://host:port?…: SRT over several internet connections at once (bonding, srtla.hpp) to an SRTLA
+	 * server (MyOBS's bonding server, srtla_rec / OpenIRL, a BELABOX cloud). The IPv4 addresses of the
+	 * connections to use; empty = every connection of this computer that reaches the internet */
+	std::vector<std::string> bondIps;
+};
+
+/* a network connection of this computer (for choosing what a bonded output sends over) */
+struct NetInterface {
+	std::string name, ipv4;
+	bool internet = false; // has a default gateway
+};
+std::vector<NetInterface> NetInterfaces();
+
+/* one internet connection of a bonded (SRTLA) output */
+struct BondLinkStatus {
+	std::string name, ip; // «Wi-Fi», «Ethernet 2», a USB modem; its address
+	bool up = false;      // registered at the server and answering
+	double kbps = 0;      // sent over it, last second
+	int share = 0;        // its window: how much it may carry (1 … 60)
+	uint64_t lost = 0;    // its packets the receiver reported lost
+	int rttMs = -1;
+	std::string error;
 };
 
 struct StreamSettings {
@@ -64,6 +86,7 @@ struct StreamStatus {
 	std::string protocol;      // RTMP, SRT, RIST
 	bool listener = false;     // SRT listener: «Connecting» = waiting for a receiver to call in
 	std::string error;         // last error of this platform
+	std::vector<BondLinkStatus> links; // SRTLA: every connection it sends over
 };
 
 class Streamer {

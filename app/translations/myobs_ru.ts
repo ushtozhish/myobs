@@ -2535,6 +2535,10 @@ Return feed to the guest: %7</source>
         <source>Luma: black background</source>
         <translation>Luma: чёрный фон</translation>
     </message>
+    <message>
+        <source>the bonding server address is not valid</source>
+        <translation>адрес сервера бондинга неверный</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -4323,6 +4327,18 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
         <source>Play</source>
         <translation>Воспроизведение</translation>
     </message>
+    <message>
+        <source>Bonding server (SRTLA): phones and encoders over several connections at once</source>
+        <translation>Сервер бондинга (SRTLA): телефоны и кодеры через несколько подключений сразу</translation>
+    </message>
+    <message>
+        <source>Bonding port (UDP)</source>
+        <translation>Порт бондинга (UDP)</translation>
+    </message>
+    <message>
+        <source>In Moblin, IRL Pro or BELABOX choose SRTLA and give the address srtla://&lt;this computer&apos;s IP&gt;:&lt;bonding port&gt; — the sender sends over all its connections (mobile data, Wi-Fi, cable) at once. From the internet the router must pass this UDP port to this computer. A plain SRT sender still works on the SRT port.</source>
+        <translation>В Moblin, IRL Pro или BELABOX выберите SRTLA и укажите адрес srtla://&lt;IP этого компьютера&gt;:&lt;порт бондинга&gt; — передатчик шлёт через все свои подключения (мобильный интернет, Wi-Fi, кабель) сразу. Из интернета роутер должен пробросить этот UDP-порт на этот компьютер. Обычный SRT-передатчик по-прежнему работает на SRT-порту.</translation>
+    </message>
 </context>
 <context>
     <name>Project</name>
@@ -5752,6 +5768,62 @@ Right click — the «Stream» window (state of every platform).</source>
     <message>
         <source>off</source>
         <translation>выключено</translation>
+    </message>
+    <message>
+        <source>Refresh the list</source>
+        <translation>Обновить список</translation>
+    </message>
+    <message>
+        <source>Each connection needs its own way to the internet: a USB modem, a phone over USB, Wi-Fi, cable. None ticked — all connections with internet, also those that appear during the show.</source>
+        <translation>У каждого подключения должен быть свой выход в интернет: USB-модем, телефон по USB, Wi-Fi, кабель. Ничего не отмечено — все подключения с интернетом, в том числе появившиеся во время эфира.</translation>
+    </message>
+    <message>
+        <source>%1 — %2 (no internet)</source>
+        <translation>%1 — %2 (нет интернета)</translation>
+    </message>
+    <message>
+        <source>%1 (not connected now)</source>
+        <translation>%1 (сейчас не подключено)</translation>
+    </message>
+    <message>
+        <source>no network connections found</source>
+        <translation>сетевые подключения не найдены</translation>
+    </message>
+    <message>
+        <source>not connected</source>
+        <translation>не подключено</translation>
+    </message>
+    <message>
+        <source>no answer from the server</source>
+        <translation>сервер не отвечает</translation>
+    </message>
+    <message>
+        <source> · %1 ms</source>
+        <translation> · %1 мс</translation>
+    </message>
+    <message>
+        <source>Bonding — over several internet connections at once (SRTLA server)</source>
+        <translation>Бондинг — через несколько интернет-подключений сразу (сервер SRTLA)</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>Подключения</translation>
+    </message>
+    <message>
+        <source>Bonding server</source>
+        <translation>Сервер бондинга</translation>
+    </message>
+    <message>
+        <source>SRTLA server: MyOBS with a bonding server, srtla_rec, a cloud</source>
+        <translation>сервер SRTLA: MyOBS с сервером бондинга, srtla_rec, облако</translation>
+    </message>
+    <message>
+        <source>%1 Mbit/s</source>
+        <translation>%1 Мбит/с</translation>
+    </message>
+    <message>
+        <source> · lost %1</source>
+        <translation> · потеряно %1</translation>
     </message>
 </context>
 <context>
@@ -11324,6 +11396,66 @@ The program does not change.</source>
     <message>
         <source>SRT «%1»</source>
         <translation>SRT «%1»</translation>
+    </message>
+    <message>
+        <source>Bonding server (SRTLA) on UDP port %1</source>
+        <translation>Сервер бондинга (SRTLA) на UDP-порту %1</translation>
+    </message>
+    <message>
+        <source>does not work — %1</source>
+        <translation>не работает — %1</translation>
+    </message>
+    <message>
+        <source>no sender connected</source>
+        <translation>передатчик не подключён</translation>
+    </message>
+    <message>
+        <source>%1 — %2 kbps%3</source>
+        <translation>%1 — %2 кбит/с%3</translation>
+    </message>
+    <message>
+        <source>, silent %1 s</source>
+        <translation>, молчит %1 с</translation>
+    </message>
+    <message>
+        <source> · connections: %1</source>
+        <translation> · подключений: %1</translation>
+    </message>
+    <message>
+        <source> · bonding :%1</source>
+        <translation> · бондинг :%1</translation>
+    </message>
+    <message>
+        <source> · bonding does not work</source>
+        <translation> · бондинг не работает</translation>
+    </message>
+    <message>
+        <source>no bonding server address</source>
+        <translation>нет адреса сервера бондинга</translation>
+    </message>
+    <message>
+        <source>Bonding — over several internet connections at once (SRTLA)</source>
+        <translation>Бондинг — через несколько интернет-подключений сразу (SRTLA)</translation>
+    </message>
+    <message>
+        <source>studio.example.com or the studio&apos;s IP</source>
+        <translation>studio.example.com или IP студии</translation>
+    </message>
+    <message>
+        <source>the studio&apos;s MyOBS with «Bonding server» on its «+ SRT» input (port 5000), srtla_rec or a BELABOX cloud</source>
+        <translation>MyOBS студии с включённым «Сервером бондинга» на входе «+ SRT» (порт 5000), srtla_rec или облако BELABOX</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;The server puts the connections together&lt;/b&gt; and hands the stream to its SRT listener; the passphrase and latency are the same there.</source>
+        <translation>&lt;b&gt;Сервер собирает подключения вместе&lt;/b&gt; и отдаёт поток своему SRT-приёмнику; пароль и задержка там такие же.</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>Подключения</translation>
+    </message>
+    <message>
+        <source>Bonding server</source>
+        <translation>Сервер бондинга</translation>
     </message>
 </context>
 <context>

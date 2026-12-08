@@ -360,6 +360,7 @@ struct SrtCfg {
 	int keyLen = 0;    // 0 auto, 16 / 24 / 32
 	QString streamId;
 	QString passphrase;
+	QStringList bondIps; // bond: the connections to send over (empty = all with internet)
 	myobs::projfmt::StartMode start = myobs::projfmt::StartMode::Manual; // «Запуск»
 };
 
@@ -372,6 +373,7 @@ inline QString SrtOutputUrl(const SrtCfg &c)
 	p.srtPort = c.port;
 	p.srtLatency = c.latency;
 	p.srtKeyLen = c.keyLen;
+	p.srtBondIps = c.bondIps;
 	return appstreams::SrtUrl(p);
 }
 
@@ -402,7 +404,11 @@ inline SrtCfg SrtFromJson(const QJsonObject &o)
 	c.index = o["index"].toInt(0);
 	c.input = o["input"].toString();
 	c.bus = std::clamp(o["bus"].toInt(0), 0, 2);
-	c.mode = o["mode"].toString("caller") == "listener" ? "listener" : "caller";
+	c.mode = o["mode"].toString("caller");
+	if (c.mode != "listener" && c.mode != "bond")
+		c.mode = "caller";
+	for (const QJsonValue &ip : o["bond_ips"].toArray())
+		c.bondIps << ip.toString();
 	c.host = o["host"].toString();
 	c.port = std::clamp(o["port"].toInt(9000), 1, 65535);
 	c.latency = std::clamp(o["latency"].toInt(200), 20, 8000);
@@ -428,6 +434,8 @@ inline QJsonObject SrtToJson(const SrtCfg &c)
 	o["latency"] = c.latency;
 	o["keylen"] = c.keyLen;
 	o["streamid"] = c.streamId;
+	if (!c.bondIps.isEmpty())
+		o["bond_ips"] = QJsonArray::fromStringList(c.bondIps);
 	o["start"] = myobs::projfmt::StartModeKey(c.start);
 	o["autostart"] = c.start == myobs::projfmt::StartMode::WithProgram; /* older versions */
 	return o;
@@ -466,6 +474,7 @@ inline bool SrtFromPlatform(const appstreams::PlatformCfg &p, SrtCfg &c)
 		c.keyLen = p.srtKeyLen;
 		c.streamId = p.srtStreamId;
 		c.passphrase = p.key;
+		c.bondIps = p.srtBondIps;
 		return true;
 	}
 	if (!p.server.trimmed().startsWith("srt://"))
@@ -524,6 +533,8 @@ inline QString SrtProblem(const SrtCfg &c)
 		return TR("Outputs", "the passphrase must be 10–79 characters");
 	if (c.mode == "caller" && c.host.trimmed().isEmpty())
 		return TR("Outputs", "no receiver address (Caller calls it)");
+	if (c.mode == "bond" && c.host.trimmed().isEmpty())
+		return TR("Outputs", "no bonding server address");
 	return {};
 }
 
@@ -600,6 +611,9 @@ public:
 		t.key = c.streamId.trimmed().toStdString();
 		t.passphrase = c.passphrase.trimmed().toStdString();
 		t.audioBus = (uint32_t)std::clamp(c.bus, 0, 2);
+		if (c.mode == "bond")
+			for (const QString &ip : c.bondIps)
+				t.bondIps.push_back(ip.toStdString());
 		const myobs::NdiFeed feed = myobs::NdiFeedFromKey(c.feed.toStdString());
 		if (feed != myobs::NdiFeed::Program) {
 			int index = c.index;
@@ -865,6 +879,8 @@ private:
 		QSpinBox *port = nullptr, *latency = nullptr;
 		QLabel *hostLabel = nullptr, *hostExample = nullptr, *address = nullptr, *state = nullptr;
 		QPushButton *button = nullptr;
+		appstreams::BondPicker *bond = nullptr;
+		QLabel *bondLabel = nullptr;
 	};
 
 	static QLabel *Note(const QString &text, QWidget *parent)
@@ -937,6 +953,7 @@ private:
 		n.keyLen = c.keyLen->currentData().toInt();
 		n.streamId = c.streamId->text().trimmed();
 		n.passphrase = c.passphrase->text().trimmed();
+		n.bondIps = c.bond ? c.bond->Ips() : QStringList();
 		n.start = (myobs::projfmt::StartMode)c.start->currentData().toInt();
 		return n;
 	}
@@ -1100,6 +1117,7 @@ private:
 		c.mode->setObjectName("srtMode");
 		c.mode->addItem(TR("Outputs", "Caller — MyOBS calls the receiver"), "caller");
 		c.mode->addItem(TR("Outputs", "Listener — MyOBS waits, the receiver calls in"), "listener");
+		c.mode->addItem(TR("Outputs", "Bonding — over several internet connections at once (SRTLA)"), "bond");
 		c.mode->setCurrentIndex(std::max(0, c.mode->findData(cfg.mode)));
 		c.mode->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
 		c.mode->setMinimumContentsLength(14);
@@ -1113,6 +1131,13 @@ private:
 		r++;
 		c.hostExample = Example(QString(), frame);
 		example(c.hostExample);
+
+		c.bondLabel = RowText(TR("Outputs", "Connections"), frame);
+		c.bondLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+		g->addWidget(c.bondLabel, r, 0);
+		c.bond = new appstreams::BondPicker(cfg.bondIps, frame);
+		g->addWidget(c.bond, r, 1, 1, 2);
+		r++;
 
 		c.port = new QSpinBox(frame);
 		c.port->setRange(1, 65535);
@@ -1215,6 +1240,17 @@ private:
 	void UpdateSrtCard(SrtCard &c)
 	{
 		const bool listener = c.mode->currentData().toString() == "listener";
+		const bool bond = c.mode->currentData().toString() == "bond";
+		c.bond->setVisible(bond);
+		c.bondLabel->setVisible(bond);
+		if (bond) {
+			c.hostLabel->setText(TR("Outputs", "Bonding server"));
+			c.host->setPlaceholderText(TR("Outputs", "studio.example.com or the studio's IP"));
+			c.hostExample->setText(TR("Properties", "Example: ") +
+					       TR("Outputs", "the studio's MyOBS with «Bonding server» on its «+ SRT» input (port 5000), srtla_rec or a BELABOX cloud"));
+			c.address->setText(TR("Outputs", "<b>The server puts the connections together</b> and hands the stream to its SRT listener; the passphrase and latency are the same there."));
+			return;
+		}
 		c.hostLabel->setText(listener ? TR("Outputs", "Local address") : TR("Outputs", "Receiver address"));
 		c.host->setPlaceholderText(listener ? TR("Properties", "empty — all network cards") : QString("192.168.1.50"));
 		c.hostExample->setText(TR("Properties", "Example: ") +
@@ -1267,7 +1303,8 @@ private:
 					color = QColor("#e0312b");
 				}
 			}
-			c.state->setText(QString("<span style='color:%1'>%2</span>").arg(color.name(), text.toHtmlEscaped()));
+			c.state->setText(QString("<span style='color:%1'>%2</span>").arg(color.name(), text.toHtmlEscaped()) +
+					 (s ? appstreams::BondLinksHtml(*s) : QString()));
 			c.button->setText(s ? TR("Outputs", "Stop") : TR("Outputs", "Start"));
 		}
 	}
@@ -1338,7 +1375,25 @@ inline QString NetDetail(const QJsonObject &o)
 		d << TR("Outputs", "reconnects %1").arg(o["reconnects"].toInt());
 	if (!o["error"].toString().isEmpty() && o["state"].toString() != "live")
 		d << TR("Outputs", "last error: %1").arg(i18n::TrCore(o["error"].toString(), "Plugins"));
-	return d.join(", ");
+	QString text = d.join(", ");
+	/* the bonding server: every connection of the sender, its rate */
+	const QJsonObject b = o["bond"].toObject();
+	if (!b.isEmpty()) {
+		text += "\n" + TR("Outputs", "Bonding server (SRTLA) on UDP port %1").arg(b["port"].toInt());
+		if (!b["error"].toString().isEmpty())
+			text += ": " + TR("Outputs", "does not work — %1").arg(b["error"].toString());
+		const QJsonArray links = b["links"].toArray();
+		if (links.isEmpty() && b["error"].toString().isEmpty())
+			text += ": " + TR("Outputs", "no sender connected");
+		for (const QJsonValue &v : links) {
+			const QJsonObject l = v.toObject();
+			text += "\n  " + TR("Outputs", "%1 — %2 kbps%3")
+						 .arg(l["addr"].toString())
+						 .arg(l["kbps"].toDouble(), 0, 'f', 0)
+						 .arg(l["idle_ms"].toInt() > 1500 ? TR("Outputs", ", silent %1 s").arg(l["idle_ms"].toInt() / 1000) : QString());
+		}
+	}
+	return text;
 }
 
 /* the tile's state: «SRT 4.8 Мбит/с · пинг 12 мс», «ждём :9000», «переподключение» */
@@ -1356,13 +1411,21 @@ inline QString NetStatusText(obs_source_t *src, QString *tip, QColor *color)
 		const int lost = o["dropped"].toInt();
 		if (lost)
 			t += TR("Outputs", " · lost %1").arg(lost);
+		const QJsonObject b = o["bond"].toObject();
+		if (!b.isEmpty() && !b["links"].toArray().isEmpty())
+			t += TR("Outputs", " · connections: %1").arg(b["links"].toArray().size());
 		return t;
 	}
 	*color = QColor("#e0b31e");
 	if (state == "listening") {
 		const QString target = o["target"].toString();
 		const int colon = target.lastIndexOf(':');
-		return TR("Outputs", "waiting for the sender :%1").arg(colon >= 0 ? target.mid(colon + 1).section(' ', 0, 0) : QString());
+		QString t = TR("Outputs", "waiting for the sender :%1").arg(colon >= 0 ? target.mid(colon + 1).section(' ', 0, 0) : QString());
+		const QJsonObject b = o["bond"].toObject();
+		if (!b.isEmpty())
+			t += b["error"].toString().isEmpty() ? TR("Outputs", " · bonding :%1").arg(b["port"].toInt())
+							     : TR("Outputs", " · bonding does not work");
+		return t;
 	}
 	if (state == "reconnecting") {
 		*color = QColor("#e07b1e");

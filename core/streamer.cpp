@@ -1,4 +1,5 @@
 #include "streamer.hpp"
+#include "srtla.hpp"
 #include "messages.hpp"
 
 #include <util/platform.h>
@@ -93,6 +94,7 @@ static std::string StopText(int code, const char *last)
 struct Streamer::Platform {
 	Streamer *owner = nullptr;
 	StreamTarget target;
+	std::unique_ptr<srtla::Sender> bond; /* srtla://: the output calls it on 127.0.0.1, it sends over every connection */
 	obs_output_t *output = nullptr;
 	obs_service_t *service = nullptr;
 	obs_encoder_t *video = nullptr, *audio = nullptr;
@@ -158,6 +160,15 @@ std::string Streamer::Error() const
 	return error_;
 }
 
+std::vector<NetInterface> NetInterfaces()
+{
+	std::vector<NetInterface> out;
+	srtla::NetInit();
+	for (const srtla::Interface &i : srtla::Interfaces())
+		out.push_back({i.name, i.ipv4, i.gateway});
+	return out;
+}
+
 bool Streamer::Start(const StreamTarget &t)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -172,7 +183,38 @@ bool Streamer::Start(const StreamTarget &t)
 	auto p = std::make_unique<Platform>();
 	p->owner = this;
 	p->target = t;
-	const bool ts = IsMpegTs(t.server);
+	if (t.server.rfind("srtla://", 0) == 0) { /* bonding: the SRT output calls the local sender */
+		const std::string rest = t.server.substr(8);
+		const size_t q = rest.find('?');
+		const std::string hostPort = rest.substr(0, q), query = q == std::string::npos ? "" : rest.substr(q + 1);
+		const size_t colon = hostPort.rfind(':');
+		std::string host = colon == std::string::npos ? hostPort : hostPort.substr(0, colon);
+		if (host.size() > 2 && host.front() == '[' && host.back() == ']')
+			host = host.substr(1, host.size() - 2);
+		const int port = colon == std::string::npos ? 5000 : std::atoi(hostPort.c_str() + colon + 1);
+		p->bond = std::make_unique<srtla::Sender>();
+		std::string err;
+		if (host.empty() || port <= 0 || port > 65535 || !p->bond->Start(host, (uint16_t)port, t.bondIps, &err)) {
+			error_ = err.empty() ? QT_TRANSLATE_NOOP("Core", "the bonding server address is not valid") : err;
+			return false;
+		}
+		/* everything of the address but its mode goes to the SRT output (latency, timeout, key length, …) */
+		std::string params;
+		size_t a = 0;
+		while (a < query.size()) {
+			size_t b = query.find('&', a);
+			if (b == std::string::npos)
+				b = query.size();
+			const std::string kv = query.substr(a, b - a);
+			if (!kv.empty() && kv.rfind("mode=", 0) != 0)
+				params += "&" + kv;
+			a = b + 1;
+		}
+		p->target.server = "srt://127.0.0.1:" + std::to_string(p->bond->LocalPort()) + "?mode=caller" + params;
+		blog(LOG_INFO, "[MyOBS] stream «%s»: bonding (SRTLA) to %s:%d over %zu connection(s)", t.name.c_str(), host.c_str(), port,
+		     t.bondIps.empty() ? (size_t)0 : t.bondIps.size());
+	}
+	const bool ts = IsMpegTs(p->target.server);
 
 	VideoEncoderParams vp = settings_.video;
 	/* MPEG-TS (SRT / RIST) shares the encoder of RTMP and the recording: FFmpeg's TS muxer puts the
@@ -373,6 +415,10 @@ void Streamer::Supervise()
 
 void Streamer::Release(Platform &p)
 {
+	struct BondLast { /* the bonding sender goes after the output (that sends through it) */
+		Platform &p;
+		~BondLast() { p.bond.reset(); }
+	} bondLast{p};
 	if (p.output) {
 		signal_handler_t *sh = obs_output_get_signal_handler(p.output);
 		signal_handler_disconnect(sh, "start", OnStart, &p);
@@ -462,6 +508,21 @@ std::vector<StreamStatus> Streamer::Status()
 		s.error = p.error;
 		s.encoder = p.encoderId;
 		s.protocol = IsMpegTs(p.target.server) ? (p.target.server.rfind("srt://", 0) == 0 ? "SRT" : "RIST") : "RTMP";
+		if (p.bond) {
+			s.protocol = "SRTLA";
+			for (const srtla::Sender::LinkStats &l : p.bond->Stats()) {
+				BondLinkStatus b;
+				b.name = l.name;
+				b.ip = l.localIp;
+				b.up = l.up;
+				b.kbps = l.kbps;
+				b.share = l.window / 1000;
+				b.lost = l.naks;
+				b.rttMs = l.rttMs;
+				b.error = l.error;
+				s.links.push_back(b);
+			}
+		}
 		s.listener = p.target.server.find("mode=listener") != std::string::npos;
 		s.sharedVideo = p.sharedVideo;
 		if (s.state == StreamState::Waiting)

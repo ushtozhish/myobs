@@ -19,6 +19,7 @@
 #endif
 
 #include <obs-module.h>
+#include "srtla.hpp"
 #include <util/platform.h>
 #include <util/threading.h>
 
@@ -101,6 +102,8 @@ struct Config {
 	std::string streamid;
 	std::string url;           // proto url
 	int decodeOn = -1; /* hwadapter.hpp: -1 auto, -2 processor, N = graphics card */
+	bool bond = false;  /* SRT listener: also the bonding server (SRTLA) on bondPort, handing to this listener */
+	int bondPort = 5000;
 
 	bool IsSrt() const { return proto == "srt"; }
 	std::string Describe() const
@@ -212,6 +215,8 @@ public:
 		c.streamid = obs_data_get_string(s, "streamid");
 		c.url = obs_data_get_string(s, "url");
 		c.decodeOn = myobs::hw::Choice(s);
+		c.bond = obs_data_get_bool(s, "bond");
+		c.bondPort = (int)obs_data_get_int(s, "bond_port");
 		if (c.proto != "url")
 			c.proto = "srt";
 		if (c.mode != "caller")
@@ -228,6 +233,53 @@ public:
 			restart_ = true;
 		}
 		wake_.notify_all();
+		UpdateBond(c);
+	}
+
+	/* the bonding server (srtla.hpp): phones and encoders send over several connections to bondPort, it hands
+	 * the stream to this input's SRT listener on 127.0.0.1 */
+	void UpdateBond(const Config &c)
+	{
+		const bool want = c.IsSrt() && c.mode == "listener" && c.bond && c.bondPort > 0 && c.bondPort != c.port;
+		std::lock_guard<std::mutex> lock(bondMutex_);
+		if (!want) {
+			bond_.reset();
+			bondError_.clear();
+			return;
+		}
+		if (bond_ && bond_->Running() && bond_->Port() == (uint16_t)c.bondPort && bondTarget_ == c.port)
+			return;
+		bond_ = std::make_unique<myobs::srtla::Receiver>();
+		bondTarget_ = c.port;
+		std::string err;
+		if (!bond_->Start((uint16_t)c.bondPort, "127.0.0.1", (uint16_t)c.port, &err)) {
+			bondError_ = err;
+			bond_.reset();
+			blog(LOG_WARNING, "[myobs-net] bonding server on port %d: %s", c.bondPort, err.c_str());
+		} else {
+			bondError_.clear();
+			blog(LOG_INFO, "[myobs-net] bonding server (SRTLA) on port %d -> SRT 127.0.0.1:%d", c.bondPort, c.port);
+		}
+	}
+
+	std::string BondJson()
+	{
+		std::lock_guard<std::mutex> lock(bondMutex_);
+		if (!bond_ && bondError_.empty())
+			return "";
+		std::string j = ",\"bond\":{\"port\":" + std::to_string(bond_ ? bond_->Port() : 0) + ",\"error\":\"" + JsonEscape(bondError_) +
+				"\",\"links\":[";
+		bool first = true;
+		if (bond_)
+			for (const auto &g : bond_->Stats())
+				for (const auto &cn : g.conns) {
+					char b[256];
+					std::snprintf(b, sizeof(b), "%s{\"addr\":\"%s\",\"kbps\":%.0f,\"idle_ms\":%lld}", first ? "" : ",",
+						      JsonEscape(cn.address).c_str(), cn.kbps, (long long)cn.idleMs);
+					j += b;
+					first = false;
+				}
+		return j + "]}";
 	}
 
 	void Reconnect()
@@ -255,7 +307,11 @@ public:
 			      stats_.height, stats_.fps, (long long)stats_.frames, JsonEscape(stats_.audio).c_str(),
 			      (long long)stats_.audioFrames, sinceData, JsonEscape(error_).c_str(), JsonEscape(stats_.peer).c_str(),
 			      JsonEscape(stats_.gpu).c_str());
-		return buf;
+		std::string j = buf;
+		const std::string bond = BondJson();
+		if (!bond.empty() && !j.empty() && j.back() == '}')
+			j.insert(j.size() - 1, bond);
+		return j;
 	}
 
 private:
@@ -1097,6 +1153,10 @@ private:
 	bool hwActive_ = false;
 	int64_t sessionBaseNs_ = 0, firstPtsNs_ = INT64_MIN;
 	SwsContext *sws_ = nullptr;
+	std::mutex bondMutex_;
+	std::unique_ptr<myobs::srtla::Receiver> bond_;
+	std::string bondError_;
+	int bondTarget_ = 0;
 	uint8_t *conv_[4] = {};
 	int convLines_[4] = {};
 	int convW_ = 0, convH_ = 0;
@@ -1108,6 +1168,10 @@ bool ProtoChanged(obs_properties_t *props, obs_property_t *, obs_data_t *s)
 	const bool listener = std::string(obs_data_get_string(s, "mode")) != "caller";
 	for (const char *k : {"mode", "host", "port", "latency", "passphrase", "pbkeylen", "srt_info"})
 		obs_property_set_visible(obs_properties_get(props, k), srt);
+	const bool bond = srt && listener;
+	obs_property_set_visible(obs_properties_get(props, "bond"), bond);
+	obs_property_set_visible(obs_properties_get(props, "bond_port"), bond && obs_data_get_bool(s, "bond"));
+	obs_property_set_visible(obs_properties_get(props, "bond_info"), bond && obs_data_get_bool(s, "bond"));
 	obs_property_set_visible(obs_properties_get(props, "streamid"), srt);
 	obs_property_set_visible(obs_properties_get(props, "url"), !srt);
 	obs_property_set_visible(obs_properties_get(props, "url_info"), !srt);
@@ -1147,6 +1211,13 @@ obs_properties_t *Properties(void *)
 	obs_properties_add_text(props, "srt_info",
 				QT_TRANSLATE_NOOP("Plugins", "Listener: give the sender (Larix, vMix, OBS, an encoder) the address srt://<this computer's IP>:<port>. Caller: MyOBS connects to srt://<server>:<port>. The input reconnects by itself."),
 				OBS_TEXT_INFO);
+	obs_property_t *bond = obs_properties_add_bool(
+		props, "bond", QT_TRANSLATE_NOOP("Plugins", "Bonding server (SRTLA): phones and encoders over several connections at once"));
+	obs_property_set_modified_callback(bond, ProtoChanged);
+	obs_properties_add_int(props, "bond_port", QT_TRANSLATE_NOOP("Plugins", "Bonding port (UDP)"), 1, 65535, 1);
+	obs_properties_add_text(props, "bond_info",
+				QT_TRANSLATE_NOOP("Plugins", "In Moblin, IRL Pro or BELABOX choose SRTLA and give the address srtla://<this computer's IP>:<bonding port> — the sender sends over all its connections (mobile data, Wi-Fi, cable) at once. From the internet the router must pass this UDP port to this computer. A plain SRT sender still works on the SRT port."),
+				OBS_TEXT_INFO);
 	obs_properties_add_text(props, "url", QT_TRANSLATE_NOOP("Plugins", "Address"), OBS_TEXT_DEFAULT);
 	obs_properties_add_text(props, "url_info",
 				QT_TRANSLATE_NOOP("Plugins", "Examples: rtmp://server/app/key, rtsp://camera:554/stream, https://…/index.m3u8, udp://@:5000, srt://host:port?mode=caller&latency=200. The input reconnects by itself."),
@@ -1176,6 +1247,8 @@ bool obs_module_load(void)
 		obs_data_set_default_string(s, "mode", "listener");
 		obs_data_set_default_int(s, "port", 9000);
 		obs_data_set_default_int(s, "latency", 200);
+		obs_data_set_default_bool(s, "bond", false);
+		obs_data_set_default_int(s, "bond_port", 5000);
 		obs_data_set_default_int(s, "pbkeylen", 0);
 		obs_data_set_default_bool(s, "hw_decode", true);
 		obs_data_set_default_int(s, myobs::hw::kSetting, myobs::hw::kAuto);

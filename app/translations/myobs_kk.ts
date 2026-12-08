@@ -2535,6 +2535,10 @@ Return feed to the guest: %7</source>
         <source>Luma: black background</source>
         <translation>Luma: қара фон</translation>
     </message>
+    <message>
+        <source>the bonding server address is not valid</source>
+        <translation>бондинг серверінің мекенжайы дұрыс емес</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -4323,6 +4327,18 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
         <source>Play</source>
         <translation>Ойнату</translation>
     </message>
+    <message>
+        <source>Bonding server (SRTLA): phones and encoders over several connections at once</source>
+        <translation>Бондинг сервері (SRTLA): телефондар мен кодерлер бірнеше қосылым арқылы бірден</translation>
+    </message>
+    <message>
+        <source>Bonding port (UDP)</source>
+        <translation>Бондинг порты (UDP)</translation>
+    </message>
+    <message>
+        <source>In Moblin, IRL Pro or BELABOX choose SRTLA and give the address srtla://&lt;this computer&apos;s IP&gt;:&lt;bonding port&gt; — the sender sends over all its connections (mobile data, Wi-Fi, cable) at once. From the internet the router must pass this UDP port to this computer. A plain SRT sender still works on the SRT port.</source>
+        <translation>Moblin, IRL Pro немесе BELABOX-та SRTLA таңдап, srtla://&lt;осы компьютердің IP-і&gt;:&lt;бондинг порты&gt; мекенжайын беріңіз — таратқыш барлық қосылымдары (мобильді интернет, Wi-Fi, кабель) арқылы бірден жібереді. Интернеттен роутер бұл UDP-портты осы компьютерге өткізуі керек. Кәдімгі SRT таратқышы SRT портында бұрынғыдай жұмыс істейді.</translation>
+    </message>
 </context>
 <context>
     <name>Project</name>
@@ -5752,6 +5768,62 @@ Right click — the «Stream» window (state of every platform).</source>
     <message>
         <source>off</source>
         <translation>өшірулі</translation>
+    </message>
+    <message>
+        <source>Refresh the list</source>
+        <translation>Тізімді жаңарту</translation>
+    </message>
+    <message>
+        <source>Each connection needs its own way to the internet: a USB modem, a phone over USB, Wi-Fi, cable. None ticked — all connections with internet, also those that appear during the show.</source>
+        <translation>Әр қосылымның интернетке өз жолы болуы керек: USB-модем, USB арқылы телефон, Wi-Fi, кабель. Ештеңе белгіленбесе — интернеті бар барлық қосылымдар, эфир кезінде пайда болғандары да.</translation>
+    </message>
+    <message>
+        <source>%1 — %2 (no internet)</source>
+        <translation>%1 — %2 (интернет жоқ)</translation>
+    </message>
+    <message>
+        <source>%1 (not connected now)</source>
+        <translation>%1 (қазір қосылмаған)</translation>
+    </message>
+    <message>
+        <source>no network connections found</source>
+        <translation>желілік қосылымдар табылмады</translation>
+    </message>
+    <message>
+        <source>not connected</source>
+        <translation>қосылмаған</translation>
+    </message>
+    <message>
+        <source>no answer from the server</source>
+        <translation>сервер жауап бермейді</translation>
+    </message>
+    <message>
+        <source> · %1 ms</source>
+        <translation> · %1 мс</translation>
+    </message>
+    <message>
+        <source>Bonding — over several internet connections at once (SRTLA server)</source>
+        <translation>Бондинг — бірнеше интернет-қосылым арқылы бірден (SRTLA сервері)</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>Қосылымдар</translation>
+    </message>
+    <message>
+        <source>Bonding server</source>
+        <translation>Бондинг сервері</translation>
+    </message>
+    <message>
+        <source>SRTLA server: MyOBS with a bonding server, srtla_rec, a cloud</source>
+        <translation>SRTLA сервері: бондинг сервері бар MyOBS, srtla_rec, бұлт</translation>
+    </message>
+    <message>
+        <source>%1 Mbit/s</source>
+        <translation>%1 Мбит/с</translation>
+    </message>
+    <message>
+        <source> · lost %1</source>
+        <translation> · жоғалды %1</translation>
     </message>
 </context>
 <context>
@@ -11312,6 +11384,66 @@ The program does not change.</source>
     <message>
         <source>SRT «%1»</source>
         <translation>SRT «%1»</translation>
+    </message>
+    <message>
+        <source>Bonding server (SRTLA) on UDP port %1</source>
+        <translation>Бондинг сервері (SRTLA) UDP-порт %1</translation>
+    </message>
+    <message>
+        <source>does not work — %1</source>
+        <translation>жұмыс істемейді — %1</translation>
+    </message>
+    <message>
+        <source>no sender connected</source>
+        <translation>таратқыш қосылмаған</translation>
+    </message>
+    <message>
+        <source>%1 — %2 kbps%3</source>
+        <translation>%1 — %2 кбит/с%3</translation>
+    </message>
+    <message>
+        <source>, silent %1 s</source>
+        <translation>, %1 с үнсіз</translation>
+    </message>
+    <message>
+        <source> · connections: %1</source>
+        <translation> · қосылымдар: %1</translation>
+    </message>
+    <message>
+        <source> · bonding :%1</source>
+        <translation> · бондинг :%1</translation>
+    </message>
+    <message>
+        <source> · bonding does not work</source>
+        <translation> · бондинг жұмыс істемейді</translation>
+    </message>
+    <message>
+        <source>no bonding server address</source>
+        <translation>бондинг серверінің мекенжайы жоқ</translation>
+    </message>
+    <message>
+        <source>Bonding — over several internet connections at once (SRTLA)</source>
+        <translation>Бондинг — бірнеше интернет-қосылым арқылы бірден (SRTLA)</translation>
+    </message>
+    <message>
+        <source>studio.example.com or the studio&apos;s IP</source>
+        <translation>studio.example.com немесе студияның IP-і</translation>
+    </message>
+    <message>
+        <source>the studio&apos;s MyOBS with «Bonding server» on its «+ SRT» input (port 5000), srtla_rec or a BELABOX cloud</source>
+        <translation>студиядағы «+ SRT» кірісінде «Бондинг сервері» қосулы MyOBS (порт 5000), srtla_rec немесе BELABOX бұлты</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;The server puts the connections together&lt;/b&gt; and hands the stream to its SRT listener; the passphrase and latency are the same there.</source>
+        <translation>&lt;b&gt;Сервер қосылымдарды біріктіреді&lt;/b&gt; және ағынды өз SRT қабылдағышына береді; құпия сөз бен кідіріс сонда да бірдей.</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>Қосылымдар</translation>
+    </message>
+    <message>
+        <source>Bonding server</source>
+        <translation>Бондинг сервері</translation>
     </message>
 </context>
 <context>

@@ -60,6 +60,105 @@ struct Preset {
 	const char *hint;        // where to take the address and the key
 };
 
+/* Bonding (SRTLA): the internet connections of this computer to send over, a box each. None ticked = every
+ * connection that reaches the internet (and those that appear later, a phone plugged in mid-show). */
+class BondPicker : public QWidget {
+public:
+	BondPicker(const QStringList &checked, QWidget *parent) : QWidget(parent), checked_(checked)
+	{
+		auto *v = new QVBoxLayout(this);
+		v->setContentsMargins(0, 0, 0, 0);
+		list_ = new QVBoxLayout;
+		v->addLayout(list_);
+		auto *row = new QHBoxLayout;
+		auto *refresh = new QPushButton(TR("Stream", "Refresh the list"), this);
+		refresh->setAutoDefault(false);
+		row->addWidget(refresh);
+		row->addStretch(1);
+		v->addLayout(row);
+		auto *note = new QLabel(TR("Stream", "Each connection needs its own way to the internet: a USB modem, a phone over USB, Wi-Fi, cable. None ticked — all connections with internet, also those that appear during the show."), this);
+		note->setWordWrap(true);
+		note->setStyleSheet("color:#8a8f97");
+		v->addWidget(note);
+		connect(refresh, &QPushButton::clicked, this, [this]() {
+			checked_ = Ips();
+			Fill();
+		});
+		Fill();
+	}
+
+	QStringList Ips() const
+	{
+		QStringList out;
+		for (QCheckBox *b : boxes_)
+			if (b->isChecked())
+				out << b->property("ip").toString();
+		return out;
+	}
+
+private:
+	void Fill()
+	{
+		for (QCheckBox *b : boxes_)
+			b->deleteLater();
+		boxes_.clear();
+		QStringList seen;
+		for (const myobs::NetInterface &i : myobs::NetInterfaces()) {
+			const QString ip = QString::fromStdString(i.ipv4);
+			const QString name = QString::fromStdString(i.name);
+			auto *b = new QCheckBox(i.internet ? QString("%1 — %2").arg(name, ip) : TR("Stream", "%1 — %2 (no internet)").arg(name, ip), this);
+			b->setProperty("ip", ip);
+			b->setChecked(checked_.contains(ip));
+			list_->addWidget(b);
+			boxes_.push_back(b);
+			seen << ip;
+		}
+		for (const QString &ip : checked_) /* ticked before, not here now (a modem unplugged): kept */
+			if (!seen.contains(ip)) {
+				auto *b = new QCheckBox(TR("Stream", "%1 (not connected now)").arg(ip), this);
+				b->setProperty("ip", ip);
+				b->setChecked(true);
+				list_->addWidget(b);
+				boxes_.push_back(b);
+			}
+		if (boxes_.empty()) {
+			auto *b = new QCheckBox(TR("Stream", "no network connections found"), this);
+			b->setEnabled(false);
+			list_->addWidget(b);
+			boxes_.push_back(b);
+		}
+	}
+
+	QStringList checked_;
+	QVBoxLayout *list_ = nullptr;
+	std::vector<QCheckBox *> boxes_;
+};
+
+/* the connections of a bonded output, a line each: «● Wi-Fi 3.2 Mbit/s · 45 ms · lost 3» */
+inline QString BondLinksHtml(const myobs::StreamStatus &s)
+{
+	if (s.links.empty())
+		return QString();
+	QString h;
+	for (const myobs::BondLinkStatus &l : s.links) {
+		const QString name = QString::fromStdString(l.name.empty() ? l.ip : l.name).toHtmlEscaped();
+		QString line;
+		if (!l.error.empty())
+			line = QString("<span style='color:#e0312b'>● %1 — %2</span>").arg(name, TR("Stream", "not connected"));
+		else if (!l.up)
+			line = QString("<span style='color:#e0b31e'>● %1 — %2</span>").arg(name, TR("Stream", "no answer from the server"));
+		else {
+			line = QString("<span style='color:#3ec46d'>●</span> %1 — %2").arg(name, TR("Stream", "%1 Mbit/s").arg(l.kbps / 1000.0, 0, 'f', 1));
+			if (l.rttMs >= 0)
+				line += TR("Stream", " · %1 ms").arg(l.rttMs);
+			if (l.lost)
+				line += TR("Stream", " · lost %1").arg(l.lost);
+		}
+		h += "<br>" + line;
+	}
+	return h;
+}
+
 inline const std::vector<Preset> &Presets()
 {
 	static const std::vector<Preset> list = {
@@ -110,6 +209,7 @@ struct PlatformCfg {
 	int srtLatency = 200;       // ms
 	int srtKeyLen = 0;          // 0 = automatic, 16 / 24 / 32
 	QString srtStreamId;
+	QStringList srtBondIps;     // bond: the connections (IPv4) to send over; empty = every one with internet
 	bool autostart = false;     // starts with the program («NDI / SRT выходы»)
 
 	bool IsSrt() const { return preset == "srt"; }
@@ -118,6 +218,15 @@ struct PlatformCfg {
 /* the address of an «SRT (own server)» platform: mode, latency (µs, as the SRT output reads it), key length */
 inline QString SrtUrl(const PlatformCfg &p)
 {
+	if (p.srtMode == "bond") { /* SRT over several internet connections to an SRTLA server (streamer.hpp) */
+		QString host = p.srtHost.trimmed();
+		if (host.contains(':') && !host.startsWith('['))
+			host = "[" + host + "]";
+		QString url = QString("srtla://%1:%2?latency=%3&timeout=5000000").arg(host).arg(p.srtPort).arg(qint64(p.srtLatency) * 1000);
+		if (p.srtKeyLen == 16 || p.srtKeyLen == 24 || p.srtKeyLen == 32)
+			url += QString("&pbkeylen=%1").arg(p.srtKeyLen);
+		return url;
+	}
 	const bool listener = p.srtMode == "listener";
 	QString host = p.srtHost.trimmed();
 	if (listener && host.isEmpty())
@@ -139,6 +248,8 @@ inline QString SrtUrl(const PlatformCfg &p)
 /* what the «Стрим» window shows under the name */
 inline QString AddressText(const PlatformCfg &p)
 {
+	if (p.IsSrt() && p.srtMode == "bond")
+		return QString("SRTLA %1:%2").arg(p.srtHost).arg(p.srtPort);
 	if (p.IsSrt())
 		return p.srtMode == "listener" ? QString("SRT listener :%1").arg(p.srtPort) : QString("SRT %1:%2").arg(p.srtHost).arg(p.srtPort);
 	return QUrl(p.server).host();
@@ -162,7 +273,11 @@ inline std::vector<PlatformCfg> LoadPlatforms()
 		p.bus = std::clamp(o["bus"].toInt(0), 0, 2);
 		p.key = s.value("streamKeys/" + p.id).toString();
 		const QJsonObject srt = o["srt"].toObject();
-		p.srtMode = srt["mode"].toString("caller") == "listener" ? "listener" : "caller";
+		p.srtMode = srt["mode"].toString("caller");
+		if (p.srtMode != "listener" && p.srtMode != "bond")
+			p.srtMode = "caller";
+		for (const QJsonValue &ip : srt["bond_ips"].toArray())
+			p.srtBondIps << ip.toString();
 		p.srtHost = srt["host"].toString();
 		p.srtPort = std::clamp(srt["port"].toInt(9000), 1, 65535);
 		p.srtLatency = std::clamp(srt["latency"].toInt(200), 20, 8000);
@@ -195,6 +310,8 @@ inline void SavePlatforms(const std::vector<PlatformCfg> &list)
 			srt["latency"] = p.srtLatency;
 			srt["keylen"] = p.srtKeyLen;
 			srt["streamid"] = p.srtStreamId;
+			if (!p.srtBondIps.isEmpty())
+				srt["bond_ips"] = QJsonArray::fromStringList(p.srtBondIps);
 			o["srt"] = srt;
 		}
 		if (p.autostart)
@@ -229,6 +346,9 @@ inline myobs::StreamTarget Target(const PlatformCfg &p)
 		t.server = SrtUrl(p).toStdString();
 		t.key = p.srtStreamId.trimmed().toStdString();
 		t.passphrase = p.key.trimmed().toStdString();
+		if (p.srtMode == "bond")
+			for (const QString &ip : p.srtBondIps)
+				t.bondIps.push_back(ip.toStdString());
 	}
 	return t;
 }
@@ -423,6 +543,7 @@ public:
 			p.srtLatency = c.srtLatency->value();
 			p.srtKeyLen = c.srtKeyLen->currentData().toInt();
 			p.srtStreamId = c.srtStreamId->text().trimmed();
+			p.srtBondIps = c.srtBond ? c.srtBond->Ips() : QStringList();
 			p.autostart = c.autostart; /* «with the program» is set on «NDI / SRT выходы» */
 			for (const PlatformCfg &was : saved)
 				if (was.id == p.id)
@@ -442,7 +563,7 @@ public:
 			const int n = c.key->text().trimmed().size();
 			if (n && (n < 10 || n > 79))
 				out << TR("Stream", "%1: the SRT passphrase must be 10–79 characters").arg(c.name->text());
-			if (c.srtMode->currentData().toString() == "caller" && c.srtHost->text().trimmed().isEmpty())
+			if (c.srtMode->currentData().toString() != "listener" && c.srtHost->text().trimmed().isEmpty())
 				out << TR("Stream", "%1: no receiver address").arg(c.name->text());
 		}
 		return out.join("\n");
@@ -461,6 +582,7 @@ private:
 		QComboBox *srtMode = nullptr, *srtKeyLen = nullptr;
 		QLineEdit *srtHost = nullptr, *srtStreamId = nullptr;
 		QSpinBox *srtPort = nullptr, *srtLatency = nullptr;
+		BondPicker *srtBond = nullptr;
 		bool autostart = false;
 	};
 
@@ -573,6 +695,7 @@ private:
 		c.srtMode = new QComboBox(c.srtBox);
 		c.srtMode->addItem(TR("Stream", "Caller — MyOBS calls the receiver / server"), "caller");
 		c.srtMode->addItem(TR("Stream", "Listener — MyOBS waits, the receiver calls in"), "listener");
+		c.srtMode->addItem(TR("Stream", "Bonding — over several internet connections at once (SRTLA server)"), "bond");
 		c.srtMode->setCurrentIndex(std::max(0, c.srtMode->findData(p.srtMode)));
 		Narrow(c.srtMode);
 		sg->addWidget(new QLabel(TR("Stream", "Mode"), c.srtBox), 0, 0);
@@ -605,12 +728,23 @@ private:
 		c.srtStreamId = new QLineEdit(p.srtStreamId, c.srtBox);
 		c.srtStreamId->setPlaceholderText(TR("Stream", "streamid (if the receiver asks for one)"));
 		sg->addWidget(c.srtStreamId, 3, 1, 1, 3);
+		auto *bondLabel = new QLabel(TR("Stream", "Connections"), c.srtBox);
+		bondLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+		sg->addWidget(bondLabel, 4, 0);
+		c.srtBond = new BondPicker(p.srtBondIps, c.srtBox);
+		sg->addWidget(c.srtBond, 4, 1, 1, 3);
 		QComboBox *modeBox = c.srtMode;
 		QLineEdit *hostEdit = c.srtHost;
-		auto modeText = [modeBox, hostEdit, hostLabel]() {
-			const bool listener = modeBox->currentData().toString() == "listener";
-			hostLabel->setText(listener ? TR("Stream", "Local address") : TR("Stream", "Address"));
-			hostEdit->setPlaceholderText(listener ? TR("Stream", "empty — all network cards") : TR("Stream", "receiver or server: IP or name"));
+		BondPicker *bondPick = c.srtBond;
+		auto modeText = [modeBox, hostEdit, hostLabel, bondLabel, bondPick]() {
+			const QString m = modeBox->currentData().toString();
+			const bool listener = m == "listener", bond = m == "bond";
+			hostLabel->setText(listener ? TR("Stream", "Local address") : bond ? TR("Stream", "Bonding server") : TR("Stream", "Address"));
+			hostEdit->setPlaceholderText(listener ? TR("Stream", "empty — all network cards")
+							      : bond ? TR("Stream", "SRTLA server: MyOBS with a bonding server, srtla_rec, a cloud")
+								     : TR("Stream", "receiver or server: IP or name"));
+			bondLabel->setVisible(bond);
+			bondPick->setVisible(bond);
 		};
 		modeText();
 		connect(c.srtMode, &QComboBox::currentIndexChanged, frame, modeText);
@@ -1162,6 +1296,7 @@ private:
 			}
 			if (!s->error.empty() && s->state != myobs::StreamState::Live)
 				text += "<br><span style='color:#8a8f97'>" + i18n::TrCore(s->error).toHtmlEscaped() + "</span>";
+			text += BondLinksHtml(*s); /* bonding: every connection, its rate */
 			row.state->setText(text);
 			const bool isLive = s->state == myobs::StreamState::Live;
 			row.rate->setText(isLive ? TR("Stream", "%1 kbps").arg((int)(s->kbps + 0.5)) : "—");

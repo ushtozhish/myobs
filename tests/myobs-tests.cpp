@@ -12,6 +12,7 @@
  * Exit code 0 = all passed. The log goes to stdout (visible in the CI log).
  */
 
+#include "srtla.hpp" /* first: winsock2 before any windows.h (bonding tests, srtla-tests.hpp) */
 #include <obs.h>
 #include <graphics/graphics.h>
 #include <graphics/vec4.h>
@@ -4635,6 +4636,7 @@ void TestPlugins()
 #include "slides-tests.hpp" /* presentations: by extension, the PDF per version, LibreOffice → PDF → the PDF input */
 #include "vcam-tests.hpp" /* the virtual camera: picture by commands, placeholder, sync test, sound minus the call */
 #include "marker-tests.hpp" /* the crash test's marker: id + frame in picture and sound, read back, FADEs */
+#include "srtla-tests.hpp" /* bonding: SRT over several connections (protocol, engine output -> input's bonding server) */
 
 /* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
 struct NamedTest {
@@ -4700,6 +4702,8 @@ int main()
 		{"Streaming", TestStreaming},
 		{"SrtOutput", TestSrtOutput},
 		{"SrtLoopback", TestSrtLoopback},
+		{"SrtlaProtocol", srtlatest::Protocol},
+		{"SrtlaEngine", srtlatest::Engine},
 		{"NdiLoopback", TestNdiLoopback},
 		{"ClipLoop", TestClipLoop},
 		{"ClipModes", TestClipModes},
