@@ -563,6 +563,8 @@ private:
 					      .arg(r.audio ? QString("%1 s").arg(r.audioSeconds, 0, 'f', 1) : QString("none"))
 					      .arg(r.error.empty() ? QString() : QString(", error: %1").arg(QString::fromStdString(r.error)))
 					      .arg(r.unreadable);
+			for (const std::string &u : r.unreadSamples)
+				fileLines_ << QString("    not read, frame %1").arg(QString::fromStdString(u));
 			if (!r.error.empty())
 				fileFails_ << QString("recording %1: %2").arg(name, QString::fromStdString(r.error));
 			else if (r.read == 0)

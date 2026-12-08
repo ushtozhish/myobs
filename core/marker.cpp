@@ -96,6 +96,23 @@ void Draw(uint8_t *bgra, int w, int h, int stride, uint32_t id, uint32_t frame)
 	}
 }
 
+std::string BarLevels(const uint8_t *px, int w, int h, int stride, bool rgba)
+{
+	std::string s;
+	if (!px || w < kCells || h < 16)
+		return s;
+	const int ri = rgba ? 0 : 2, bi = rgba ? 2 : 0;
+	auto lum = [&](int x, int y) {
+		const uint8_t *p = px + (size_t)y * (size_t)stride + (size_t)x * 4;
+		return (2 * p[ri] + 5 * p[1] + p[bi]) / 8;
+	};
+	const int y = (int)(h * (kBarTop + kBarBottom) * 0.5);
+	for (int i = 0; i < kCells; i++)
+		s += std::to_string(lum((int)((i + 0.5) * w / kCells), y) * 99 / 255) + (i + 1 < kCells ? " " : "");
+	s += " | top " + std::to_string(lum(w / 2, h / 10) * 99 / 255) + " mid " + std::to_string(lum(w / 2, h / 2) * 99 / 255);
+	return s;
+}
+
 bool Decode(const uint8_t *px, int w, int h, int stride, bool rgba, Code &out)
 {
 	if (!px || w < kCells * 2 || h < 16)

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace myobs {
 namespace marker {
@@ -17,6 +18,7 @@ struct FileReport {
 	std::set<uint32_t> ids;
 	bool audio = false;
 	double audioSeconds = 0.0;
+	std::vector<std::string> unreadSamples; // BarLevels of a few unread pictures
 };
 
 // reads at most maxSeconds of video (0 = all)

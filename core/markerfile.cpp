@@ -71,6 +71,8 @@ FileReport InspectFile(const std::string &path, double maxSeconds, const std::st
 		if (!Decode(rgba.data(), W, H, W * 4, true, c)) {
 			have = false; /* mid-transition or another input: the run ends here */
 			r.unreadable++;
+			if (r.unreadSamples.size() < 6 && r.unreadable % 300 == 1)
+				r.unreadSamples.push_back(std::to_string(r.frames) + ": " + BarLevels(rgba.data(), W, H, W * 4, true));
 			if (!dumpDir.empty() && dumped < 4 && r.unreadable % 400 == 1) {
 				const std::string name = dumpDir + "/unread-" + std::to_string(dumped++) + ".ppm";
 				if (FILE *o = std::fopen(name.c_str(), "wb")) {

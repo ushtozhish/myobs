@@ -769,6 +769,9 @@ void TestMixMinus()
 			Check(std::fabs(got - want) < 0.02, std::string("mix-minus: ") + what);
 		};
 		settle();
+		/* the first level after the start: audio buffering under the CI load can still be growing - wait up to 8 s */
+		for (int i = 0; i < 40 && (std::fabs(g_mix[0].Recent() - 0.35) >= 0.02 || std::fabs(ret->meter.Recent() - 0.15) >= 0.02); i++)
+			std::this_thread::sleep_for(std::chrono::milliseconds(200));
 		expect(g_mix[0].Recent(), 0.35, "the stream (Мастер): host + guest + music");
 		expect(ret->meter.Recent(), 0.15, "the guest's return: Мастер minus the guest");
 		/* the guest only through bus A with «M» (A at half level) */
