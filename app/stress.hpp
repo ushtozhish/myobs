@@ -231,6 +231,8 @@ private:
 			setupError_ = "markers not added";
 		}
 		oscInput_ = markers_.empty() ? 0 : markers_.back();
+		for (int m : markers_) /* their sound follows the picture: on air = heard, so the recording's sound is the marker in the picture */
+			Run("automix " + std::to_string(m + 1) + " on");
 		/* marker 6 carries marker 5 as layer 1: with the layer on, either id may show */
 		if (markers_.size() == 6)
 			Run("layer " + std::to_string(markers_[5] + 1) + " 1 set " + std::to_string(markers_[4] + 1));
@@ -300,11 +302,16 @@ private:
 		if (t >= nextSound_) {
 			const int in = AnyInput();
 			if (in >= 0) {
-				switch (Rand(0, 5)) {
-				case 0: Run("automix " + std::to_string(in + 1) + (Rand(0, 1) ? " on" : " off")); break;
-				case 1: Run("audio " + std::to_string(in + 1) + (Rand(0, 3) ? " on" : " off")); break;
-				default: Run("volume " + std::to_string(in + 1) + " " + std::to_string(-Rand(0, 30)) + " " + std::to_string(Rand(0, 2)));
-				}
+				/* the markers' sound follows the picture (set up so: the sound / picture sync is measured on the
+				 * recording) - only their volume moves; the show's own inputs get everything */
+				if (IsMarker(in))
+					Run("volume " + std::to_string(in + 1) + " " + std::to_string(-Rand(0, 12)) + " " + std::to_string(Rand(0, 2)));
+				else
+					switch (Rand(0, 5)) {
+					case 0: Run("automix " + std::to_string(in + 1) + (Rand(0, 1) ? " on" : " off")); break;
+					case 1: Run("audio " + std::to_string(in + 1) + (Rand(0, 3) ? " on" : " off")); break;
+					default: Run("volume " + std::to_string(in + 1) + " " + std::to_string(-Rand(0, 30)) + " " + std::to_string(Rand(0, 2)));
+					}
 			}
 			nextSound_ = t + Rand(800, 2500);
 		}
@@ -567,6 +574,12 @@ private:
 					      .arg(r.unreadable)
 					      .arg(r.blends)
 					      .arg(r.transitions);
+			fileLines_ << QString("    sound / picture: %1 sync gaps heard, %2 measured, sound %3 ms (+ = late), 95 % within %4 ms")
+					      .arg(r.gaps).arg(r.syncCount).arg(r.syncMedianMs, 0, 'f', 1).arg(r.syncSpreadMs, 0, 'f', 1);
+			if (!software && r.syncCount >= 10 && std::fabs(r.syncMedianMs) > 45.0)
+				fileFails_ << QString("recording %1: sound %2 ms off the picture (over 45)").arg(name).arg(r.syncMedianMs, 0, 'f', 1);
+			if (!software && r.syncCount >= 10 && r.syncSpreadMs > 60.0)
+				fileFails_ << QString("recording %1: sound / picture timing wanders by %2 ms").arg(name).arg(r.syncSpreadMs, 0, 'f', 1);
 			for (const std::string &u : r.unreadSamples)
 				fileLines_ << QString("    not read, frame %1").arg(QString::fromStdString(u));
 			if (!r.error.empty())

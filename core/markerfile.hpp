@@ -18,6 +18,10 @@ struct FileReport {
 	std::set<uint32_t> ids;
 	bool audio = false;
 	double audioSeconds = 0.0;
+	uint64_t gaps = 0;           // the markers' sync gaps heard in the first sound track
+	uint64_t syncCount = 0;      // of them measured against the picture
+	double syncMedianMs = 0.0;   // sound against picture (+ = sound late)
+	double syncSpreadMs = 0.0;   // 95 % of the measurements within this of the median
 	std::vector<std::string> unreadSamples; // BarLevels of a few unread pictures
 };
 
