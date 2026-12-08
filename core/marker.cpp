@@ -113,14 +113,12 @@ std::string BarLevels(const uint8_t *px, int w, int h, int stride, bool rgba)
 	return s;
 }
 
-bool Decode(const uint8_t *px, int w, int h, int stride, bool rgba, Code &out)
+namespace {
+void Cells(const uint8_t *px, int w, int h, int stride, bool rgba, float *v)
 {
-	if (!px || w < kCells * 2 || h < 16)
-		return false;
 	const double bh = h * (kBarBottom - kBarTop);
 	const int y0 = (int)(h * kBarTop + bh * 0.25), y1 = std::max(y0 + 1, (int)(h * kBarBottom - bh * 0.25));
 	const int ri = rgba ? 0 : 2, bi = rgba ? 2 : 0;
-	float v[kCells];
 	for (int i = 0; i < kCells; i++) {
 		const double cw = (double)w / kCells, cx = (i + 0.5) * cw;
 		const int x0 = (int)(cx - cw * 0.25), x1 = std::max(x0 + 1, (int)(cx + cw * 0.25));
@@ -135,6 +133,53 @@ bool Decode(const uint8_t *px, int w, int h, int stride, bool rgba, Code &out)
 			}
 		v[i] = (float)(sum / std::max(1, n) / 255.0);
 	}
+}
+} // namespace
+
+bool BlendOf(const uint8_t *px, int w, int h, int stride, bool rgba, uint32_t id, uint32_t fa, uint32_t fb, float *weight)
+{
+	if (!px || w < kCells * 2 || h < 16)
+		return false;
+	float v[kCells];
+	Cells(px, w, h, stride, rgba, v);
+	const float white = (v[0] + v[39]) * 0.5f, black = (v[1] + v[38]) * 0.5f, c = white - black;
+	if (c < 0.12f)
+		return false;
+	uint8_t a[kCells], b[kCells];
+	Bits(id, fa & 0xFFFFFF, a);
+	Bits(id, fb & 0xFFFFFF, b);
+	double sum = 0, sum2 = 0;
+	int n = 0;
+	for (int i = 0; i < kCells; i++) {
+		const float la = a[i] ? white : black, lb = b[i] ? white : black;
+		if (a[i] == b[i]) {
+			if (std::fabs(v[i] - la) > c * 0.25f)
+				return false;
+			continue;
+		}
+		const double al = (v[i] - lb) / (la - lb);
+		if (al < -0.15 || al > 1.15)
+			return false;
+		sum += al;
+		sum2 += al * al;
+		n++;
+	}
+	if (!n)
+		return false;
+	const double mean = sum / n, var = sum2 / n - mean * mean;
+	if (var > 0.15 * 0.15)
+		return false;
+	if (weight)
+		*weight = (float)mean;
+	return true;
+}
+
+bool Decode(const uint8_t *px, int w, int h, int stride, bool rgba, Code &out)
+{
+	if (!px || w < kCells * 2 || h < 16)
+		return false;
+	float v[kCells];
+	Cells(px, w, h, stride, rgba, v);
 	const float white = (v[0] + v[39]) * 0.5f, black = (v[1] + v[38]) * 0.5f;
 	const float contrast = white - black;
 	if (contrast < 0.12f)

@@ -69,8 +69,16 @@ FileReport InspectFile(const std::string &path, double maxSeconds, const std::st
 		sws_scale(sws, fr->data, fr->linesize, 0, fr->height, dst, dstStride);
 		Code c;
 		if (!Decode(rgba.data(), W, H, W * 4, true, c)) {
-			have = false; /* mid-transition or another input: the run ends here */
 			r.unreadable++;
+			if (have) { /* a mix of two pictures of the same marker in time? */
+				float wgt = 0;
+				for (uint32_t d = 0; d < 3; d++)
+					if (BlendOf(rgba.data(), W, H, W * 4, true, lastId, lastFrame + d, lastFrame + d + 1, &wgt)) {
+						r.blends++;
+						break;
+					}
+			}
+			have = false; /* mid-transition or another input: the run ends here */
 			if (r.unreadSamples.size() < 6 && r.unreadable % 300 == 1)
 				r.unreadSamples.push_back(std::to_string(r.frames) + ": " + BarLevels(rgba.data(), W, H, W * 4, true));
 			if (!dumpDir.empty() && dumped < 4 && r.unreadable % 400 == 1) {

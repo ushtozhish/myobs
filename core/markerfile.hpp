@@ -13,7 +13,7 @@ namespace marker {
 
 struct FileReport {
 	std::string error;
-	uint64_t frames = 0, read = 0, unreadable = 0, repeats = 0, jumps = 0, switches = 0;
+	uint64_t frames = 0, read = 0, unreadable = 0, blends = 0, repeats = 0, jumps = 0, switches = 0;
 	double seconds = 0.0, fps = 0.0;
 	std::set<uint32_t> ids;
 	bool audio = false;

@@ -88,6 +88,16 @@ void Cpu()
 		}
 	Check(wrong == 0, "marker: a fade between two markers never reads as a wrong id or frame (" + std::to_string(read) +
 				  " of 60 mixes read, " + std::to_string(wrong) + " wrong)");
+	{ /* a picture mixed of two frames in time (40 % of 100, 60 % of 101) is told as such */
+		const auto pa = Picture(640, 360, 4, 100), pb = Picture(640, 360, 4, 101);
+		std::vector<uint8_t> m(pa.size());
+		for (size_t i = 0; i < m.size(); i++)
+			m[i] = (uint8_t)((pa[i] * 40 + pb[i] * 60) / 100);
+		float w = 0;
+		const bool blend = mk::BlendOf(m.data(), 640, 360, 640 * 4, false, 4, 100, 101, &w);
+		const bool notOther = !mk::BlendOf(m.data(), 640, 360, 640 * 4, false, 4, 200, 201, nullptr);
+		Check(blend && std::fabs(w - 0.4f) < 0.08f && notOther, "marker: a mix of frames 100 and 101 found (weight " + std::to_string(w) + ")");
+	}
 	std::vector<uint8_t> flat((size_t)640 * 360 * 4, 128);
 	Check(!mk::Decode(flat.data(), 640, 360, 640 * 4, false, c), "marker: a plain picture is no marker");
 

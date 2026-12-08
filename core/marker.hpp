@@ -38,6 +38,8 @@ double ToneHz(uint32_t id);
 void Draw(uint8_t *bgra, int w, int h, int stride, uint32_t id, uint32_t frame);
 // reads the bar of a picture; rgba: R G B A order (else B G R A). False: no marker or a broken one
 bool Decode(const uint8_t *px, int w, int h, int stride, bool rgba, Code &out);
+// the picture is a mix of marker `id` frames fa and fb (a blend of two pictures in time): weight of fa
+bool BlendOf(const uint8_t *px, int w, int h, int stride, bool rgba, uint32_t id, uint32_t fa, uint32_t fb, float *weight);
 // the bar's 40 cell levels (0..99) as text, and the picture's mean level at the top / middle (diagnosis)
 std::string BarLevels(const uint8_t *px, int w, int h, int stride, bool rgba);
 // the marker id whose tone is in the samples (mono float), -1 for none; level = its RMS
