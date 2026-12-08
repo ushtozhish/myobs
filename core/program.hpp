@@ -12,6 +12,9 @@
 // (screens, multiview, a clean recording).
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+
 #include <obs.h>
 
 #include <cstdint>
@@ -20,6 +23,17 @@
 #include <vector>
 
 namespace myobs {
+
+// Frames of engine time in one tick (the tick callback's seconds; more than 1 when the engine was late): a
+// transition advanced by this keeps its length in time on a loaded PC. 1..30.
+inline uint32_t TickSteps(float seconds)
+{
+	obs_video_info ovi = {};
+	if (!obs_get_video_info(&ovi) || !ovi.fps_den)
+		return 1;
+	const long n = std::lround((double)seconds * ovi.fps_num / ovi.fps_den);
+	return (uint32_t)std::clamp(n, 1L, 30L);
+}
 
 struct StingerClip;
 
@@ -115,7 +129,7 @@ public:
 	void OverlayIn(int ch, obs_source_t *scene, OverlayTransition tr, uint32_t frames);
 	void OverlayOut(int ch, OverlayTransition tr, uint32_t frames);
 	// Once per frame, before new requests; returns a bit per channel that has just gone out completely.
-	uint32_t AdvanceOverlays();
+	uint32_t AdvanceOverlays(uint32_t steps = 1);
 	bool OverlayDrawn(int ch) const; // in, coming in or going out
 	float OverlayLevel(int ch) const; // 0..1 (tests)
 	obs_source_t *OverlayScene(int ch) const; // not referenced

@@ -1693,7 +1693,7 @@ void Switcher::TickLocked()
 				EmitOverlay(Event::Kind::OverlayGone, ch);
 		}
 	/* overlays: independent of the program transition; every request of this tick, in order */
-	if (const uint32_t gone = mix_->AdvanceOverlays())
+	if (const uint32_t gone = mix_->AdvanceOverlays(TickSteps(tickSeconds_.load())))
 		for (int ch = 0; ch < kOverlayChannels; ch++)
 			if (gone & (1u << ch))
 				EmitOverlay(Event::Kind::OverlayGone, ch);
@@ -1745,13 +1745,7 @@ void Switcher::TickLocked()
 	}
 	if (transitioning_) {
 		/* a FADE keeps its length in time: frames the engine was late by advance it too (a loaded PC) */
-		uint32_t steps = 1;
-		{
-			obs_video_info ovi = {};
-			if (obs_get_video_info(&ovi) && ovi.fps_den)
-				steps = (uint32_t)std::clamp(std::lround(tickSeconds_.load() * ovi.fps_num / ovi.fps_den), 1L, 30L);
-		}
-		const bool done = mix_->Advance(steps);
+		const bool done = mix_->Advance(TickSteps(tickSeconds_.load()));
 		fadeLevel_ = mix_->FadeLevel();
 		if (!done)
 			return; /* fade running: requests wait */

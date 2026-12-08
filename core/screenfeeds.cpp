@@ -361,8 +361,9 @@ int ScreenBuses::SoundBus(int screen) const
 	return screen >= 0 && screen < kMax ? buses_[screen].sound.load() : -1;
 }
 
-void ScreenBuses::TickCallback(void *data, float)
+void ScreenBuses::TickCallback(void *data, float seconds)
 {
+	static_cast<ScreenBuses *>(data)->tickSeconds_.store(seconds);
 	static_cast<ScreenBuses *>(data)->Tick();
 }
 
@@ -438,7 +439,7 @@ void ScreenBuses::Tick()
 		Bus &b = buses_[i];
 		const bool running = b.b || b.toBlack;
 		if (running) {
-			b.t += b.step;
+			b.t += b.step * (float)TickSteps(tickSeconds_.load());
 			if (b.t >= 1.0f - 1e-4f) {
 				Finish(b);
 				changed = true;

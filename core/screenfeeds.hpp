@@ -176,6 +176,7 @@ private:
 		std::atomic<uint64_t> sends{0};
 	};
 	static void TickCallback(void *data, float seconds);
+	std::atomic<float> tickSeconds_{0.0f}; // engine time of this tick (transitions keep their length when late)
 	void Tick();
 	void Execute(int screen, Request &r);
 	void Finish(Bus &b);

@@ -836,14 +836,14 @@ void ProgramMix::OverlayOut(int ch, OverlayTransition tr, uint32_t frames)
 	}
 }
 
-uint32_t ProgramMix::AdvanceOverlays()
+uint32_t ProgramMix::AdvanceOverlays(uint32_t steps)
 {
 	uint32_t gone = 0;
 	for (int ch = 0; ch < kOverlayChannels; ch++) {
 		Overlay &o = ov_[ch];
 		if (!o.scene || o.dir == 0)
 			continue;
-		o.t += o.step * (float)o.dir;
+		o.t += o.step * (float)o.dir * (float)std::max<uint32_t>(1, steps);
 		if (o.dir > 0 && o.t >= 1.0f - 1e-4f) {
 			o.t = 1.0f;
 			o.dir = 0;
