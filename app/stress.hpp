@@ -550,18 +550,19 @@ private:
 		const bool software = software_;
 		pending_++;
 		workers_.emplace_back([this, path, software]() {
-			const myobs::marker::FileReport r = myobs::marker::InspectFile(path);
+			const myobs::marker::FileReport r = myobs::marker::InspectFile(path, 0.0, Folder().toStdString());
 			struct Done {
 				std::atomic<int> &n;
 				~Done() { n--; }
 			} done{pending_};
 			const QString name = QFileInfo(QString::fromStdString(path)).fileName();
 			std::lock_guard<std::mutex> l(filesMutex_);
-			fileLines_ << QString("  %1: %2 frames (%3 s, %4 fps), markers read %5, repeated %6, skipped %7, cuts %8, sound %9%10")
+			fileLines_ << QString("  %1: %2 frames (%3 s, %4 fps), markers read %5 (not %11), repeated %6, skipped %7, cuts %8, sound %9%10")
 					      .arg(name).arg(r.frames).arg(r.seconds, 0, 'f', 1).arg(r.fps, 0, 'f', 2)
 					      .arg(r.read).arg(r.repeats).arg(r.jumps).arg(r.switches)
 					      .arg(r.audio ? QString("%1 s").arg(r.audioSeconds, 0, 'f', 1) : QString("none"))
-					      .arg(r.error.empty() ? QString() : QString(", error: %1").arg(QString::fromStdString(r.error)));
+					      .arg(r.error.empty() ? QString() : QString(", error: %1").arg(QString::fromStdString(r.error)))
+					      .arg(r.unreadable);
 			if (!r.error.empty())
 				fileFails_ << QString("recording %1: %2").arg(name, QString::fromStdString(r.error));
 			else if (r.read == 0)

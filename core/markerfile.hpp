@@ -12,7 +12,7 @@ namespace marker {
 
 struct FileReport {
 	std::string error;
-	uint64_t frames = 0, read = 0, repeats = 0, jumps = 0, switches = 0;
+	uint64_t frames = 0, read = 0, unreadable = 0, repeats = 0, jumps = 0, switches = 0;
 	double seconds = 0.0, fps = 0.0;
 	std::set<uint32_t> ids;
 	bool audio = false;
@@ -20,7 +20,8 @@ struct FileReport {
 };
 
 // reads at most maxSeconds of video (0 = all)
-FileReport InspectFile(const std::string &path, double maxSeconds = 0.0);
+// dumpDir: up to 4 pictures that did not read are saved there as unread-<n>.ppm (384x216) to look at
+FileReport InspectFile(const std::string &path, double maxSeconds = 0.0, const std::string &dumpDir = "");
 
 } // namespace marker
 } // namespace myobs

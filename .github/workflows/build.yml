@@ -180,6 +180,14 @@ jobs:
           if ($logs) { Select-String -Path $logs.FullName -Pattern '\[stress\]' | Select-Object -First 60 | ForEach-Object { Write-Host $_.Line } }
           if ($code -ne 0) { throw "crash test: exit code $code" }
 
+      - name: Upload the crash test report and its unread pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-test
+          path: ~/AppData/Local/MyOBS/stress/
+          if-no-files-found: ignore
+
       - name: Private Zoom build (only with the Zoom SDK secrets; into the private SDK repository, never public)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && hashFiles('runtime/bin/64bit/zoom/myobs-zoom-bridge.exe') != '' }}
         continue-on-error: true

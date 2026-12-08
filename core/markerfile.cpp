@@ -8,12 +8,13 @@ extern "C" {
 #include <libswscale/swscale.h>
 }
 
+#include <cstdio>
 #include <vector>
 
 namespace myobs {
 namespace marker {
 
-FileReport InspectFile(const std::string &path, double maxSeconds)
+FileReport InspectFile(const std::string &path, double maxSeconds, const std::string &dumpDir)
 {
 	FileReport r;
 	AVFormatContext *fmt = nullptr;
@@ -53,6 +54,7 @@ FileReport InspectFile(const std::string &path, double maxSeconds)
 	AVPacket *pkt = av_packet_alloc();
 	AVFrame *f = av_frame_alloc();
 	bool have = false;
+	int dumped = 0;
 	uint32_t lastId = 0, lastFrame = 0;
 	auto take = [&](AVFrame *fr) {
 		r.frames++;
@@ -68,6 +70,16 @@ FileReport InspectFile(const std::string &path, double maxSeconds)
 		Code c;
 		if (!Decode(rgba.data(), W, H, W * 4, true, c)) {
 			have = false; /* mid-transition or another input: the run ends here */
+			r.unreadable++;
+			if (!dumpDir.empty() && dumped < 4 && r.unreadable % 400 == 1) {
+				const std::string name = dumpDir + "/unread-" + std::to_string(dumped++) + ".ppm";
+				if (FILE *o = std::fopen(name.c_str(), "wb")) {
+					std::fprintf(o, "P6\n%d %d\n255\n", W, H);
+					for (size_t i = 0; i < (size_t)W * H; i++)
+						std::fwrite(&rgba[i * 4], 1, 3, o);
+					std::fclose(o);
+				}
+			}
 			return;
 		}
 		r.read++;
