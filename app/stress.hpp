@@ -557,19 +557,24 @@ private:
 			} done{pending_};
 			const QString name = QFileInfo(QString::fromStdString(path)).fileName();
 			std::lock_guard<std::mutex> l(filesMutex_);
-			fileLines_ << QString("  %1: %2 frames (%3 s, %4 fps), markers read %5 (not %11, of them mixes of two frames %12), repeated %6, skipped %7, cuts %8, sound %9%10")
+			fileLines_ << QString("  %1: %2 frames (%3 s, %4 fps), markers read %5 (not %11: in transitions %13, mixes of two frames in time %12), repeated %6, skipped %7, cuts %8, sound %9%10")
 					      .arg(name).arg(r.frames).arg(r.seconds, 0, 'f', 1).arg(r.fps, 0, 'f', 2)
 					      .arg(r.read).arg(r.repeats).arg(r.jumps).arg(r.switches)
 					      .arg(r.audio ? QString("%1 s").arg(r.audioSeconds, 0, 'f', 1) : QString("none"))
 					      .arg(r.error.empty() ? QString() : QString(", error: %1").arg(QString::fromStdString(r.error)))
 					      .arg(r.unreadable)
-					      .arg(r.blends);
+					      .arg(r.blends)
+					      .arg(r.transitions);
 			for (const std::string &u : r.unreadSamples)
 				fileLines_ << QString("    not read, frame %1").arg(QString::fromStdString(u));
 			if (!r.error.empty())
 				fileFails_ << QString("recording %1: %2").arg(name, QString::fromStdString(r.error));
 			else if (r.read == 0)
 				fileFails_ << QString("recording %1: no marker read").arg(name);
+			else if (!software && r.blends * 100 > r.frames)
+				fileFails_ << QString("recording %1: %2 frames are two frames mixed in time").arg(name).arg(r.blends);
+			else if (!software && (r.unreadable - r.transitions) * 20 > r.frames)
+				fileFails_ << QString("recording %1: %2 frames without a readable marker outside transitions (over 5 %)").arg(name).arg(r.unreadable - r.transitions);
 			else if (!software && (r.repeats + r.jumps) * 100 > r.read)
 				fileFails_ << QString("recording %1: %2 repeated + %3 skipped frames (over 1 %)").arg(name).arg(r.repeats).arg(r.jumps);
 			if (!r.audio)

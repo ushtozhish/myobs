@@ -136,6 +136,16 @@ void Cells(const uint8_t *px, int w, int h, int stride, bool rgba, float *v)
 }
 } // namespace
 
+bool BarPresent(const uint8_t *px, int w, int h, int stride, bool rgba)
+{
+	if (!px || w < kCells * 2 || h < 16)
+		return false;
+	float v[kCells];
+	Cells(px, w, h, stride, rgba, v);
+	const float c = (v[0] + v[39] - v[1] - v[38]) * 0.5f;
+	return c >= 0.12f && std::fabs(v[0] - v[39]) < c * 0.15f && std::fabs(v[1] - v[38]) < c * 0.15f;
+}
+
 bool BlendOf(const uint8_t *px, int w, int h, int stride, bool rgba, uint32_t id, uint32_t fa, uint32_t fb, float *weight)
 {
 	if (!px || w < kCells * 2 || h < 16)

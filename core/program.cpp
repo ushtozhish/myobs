@@ -436,11 +436,11 @@ void ProgramMix::StartFade(obs_source_t *scene, uint32_t frames, MixTransition k
 	step_ = 1.0f / (float)frames;
 }
 
-bool ProgramMix::Advance()
+bool ProgramMix::Advance(uint32_t steps)
 {
 	if (!b_)
 		return false;
-	t_ += step_;
+	t_ += step_ * (float)std::max<uint32_t>(1, steps);
 	if (t_ < 1.0f - 1e-4f)
 		return false;
 	/* fade done: B becomes A (B is already active; drop the old A) */

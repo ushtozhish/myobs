@@ -78,6 +78,8 @@ FileReport InspectFile(const std::string &path, double maxSeconds, const std::st
 						break;
 					}
 			}
+			if (BarPresent(rgba.data(), W, H, W * 4, true))
+				r.transitions++; /* two markers mixed: a FADE / MERGE in the recording */
 			have = false; /* mid-transition or another input: the run ends here */
 			if (r.unreadSamples.size() < 6 && r.unreadable % 300 == 1)
 				r.unreadSamples.push_back(std::to_string(r.frames) + ": " + BarLevels(rgba.data(), W, H, W * 4, true));

@@ -88,7 +88,7 @@ public:
 	// Engine video thread (switcher tick).
 	void Cut(obs_source_t *scene);
 	void StartFade(obs_source_t *scene, uint32_t frames, MixTransition kind = MixTransition::Fade);
-	bool Advance(); // once per frame; true when a running fade has just finished (B is now A)
+	bool Advance(uint32_t steps = 1); // once per frame (steps: frames passed, more when the engine was late); true when a running fade has just finished (B is now A)
 	bool Fading() const { return b_ != nullptr; }
 	// MERGE: the elements of both pictures, right after StartFade / StartManual with Merge (sources are
 	// referenced while the merge runs). Without a match the merge draws as a FADE.

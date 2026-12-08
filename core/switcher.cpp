@@ -1613,8 +1613,9 @@ bool Switcher::AnyOverlayPreview() const
 	return previewCount_.load() > 0;
 }
 
-void Switcher::TickCallback(void *data, float)
+void Switcher::TickCallback(void *data, float seconds)
 {
+	static_cast<Switcher *>(data)->tickSeconds_.store(seconds);
 	static_cast<Switcher *>(data)->Tick();
 }
 
@@ -1743,7 +1744,14 @@ void Switcher::TickLocked()
 		return;
 	}
 	if (transitioning_) {
-		const bool done = mix_->Advance();
+		/* a FADE keeps its length in time: frames the engine was late by advance it too (a loaded PC) */
+		uint32_t steps = 1;
+		{
+			obs_video_info ovi = {};
+			if (obs_get_video_info(&ovi) && ovi.fps_den)
+				steps = (uint32_t)std::clamp(std::lround(tickSeconds_.load() * ovi.fps_num / ovi.fps_den), 1L, 30L);
+		}
+		const bool done = mix_->Advance(steps);
 		fadeLevel_ = mix_->FadeLevel();
 		if (!done)
 			return; /* fade running: requests wait */

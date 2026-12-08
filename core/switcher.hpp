@@ -311,6 +311,7 @@ private:
 	std::vector<std::string> commandsDue_;     // command lines of this tick (run after the lock)
 	std::atomic<uint64_t> frameNow_{0};
 	uint64_t tickNs_ = 0;                      // when this tick started (delays count from it)
+	std::atomic<float> tickSeconds_{0.0f};     // engine time since the last tick (more than a frame when frames were late)
 	int endOld_ = -1, endNew_ = -1;            // a transition running: OffAirEnd / OnAirEnd at its end
 	obs_source_t *lastPreview_ = nullptr;      // PreviewIn / PreviewOut
 	std::vector<obs_source_t *> offAirLive_;   // inputs playing off air (PlayOffAir)
