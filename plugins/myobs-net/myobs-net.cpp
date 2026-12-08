@@ -279,7 +279,8 @@ public:
 					j += b;
 					first = false;
 				}
-		return j + "]}";
+		j += "],\"count\":\"" + JsonEscape(bond_ ? bond_->CountText() : std::string()) + "\"";
+		return j + "}";
 	}
 
 	void Reconnect()

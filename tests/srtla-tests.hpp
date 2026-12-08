@@ -207,6 +207,8 @@ void Engine()
 			for (const myobs::BondLinkStatus &l : status[0].links)
 				carrying += l.up && l.kbps > 100;
 		}
+		if (!status.empty())
+			std::printf("  sender: %s\n  input: %s\n", status[0].bondCount.c_str(), j.c_str());
 		Check(proto == "SRTLA" && carrying == 2, "SRTLA: the output reports both connections carrying the stream (" + proto + ", " +
 							     std::to_string(carrying) + ")");
 		st.StopAll();

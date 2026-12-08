@@ -510,6 +510,7 @@ std::vector<StreamStatus> Streamer::Status()
 		s.protocol = IsMpegTs(p.target.server) ? (p.target.server.rfind("srt://", 0) == 0 ? "SRT" : "RIST") : "RTMP";
 		if (p.bond) {
 			s.protocol = "SRTLA";
+			s.bondCount = p.bond->CountText();
 			for (const srtla::Sender::LinkStats &l : p.bond->Stats()) {
 				BondLinkStatus b;
 				b.name = l.name;

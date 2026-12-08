@@ -340,6 +340,19 @@ public:
 	bool Running() const { return sock_ != kNoSocket; }
 	uint16_t Port() const { return port_; }
 
+	/* packet counts by way (diagnosis): from senders, unknown senders, to the SRT listener, from it, back */
+	struct Counters {
+		std::atomic<uint64_t> fromSenders{0}, unknown{0}, toSrt{0}, fromSrt{0}, acksBack{0}, otherBack{0}, srtErrors{0};
+	};
+	const Counters &Count() const { return count_; }
+	std::string CountText() const
+	{
+		return "from senders " + std::to_string(count_.fromSenders.load()) + ", unknown " + std::to_string(count_.unknown.load()) +
+		       ", to SRT " + std::to_string(count_.toSrt.load()) + ", from SRT " + std::to_string(count_.fromSrt.load()) +
+		       ", acks back " + std::to_string(count_.acksBack.load()) + ", other back " + std::to_string(count_.otherBack.load()) +
+		       ", SRT socket errors " + std::to_string(count_.srtErrors.load());
+	}
+
 	/* the senders now connected, a copy (updated twice a second) */
 	std::vector<GroupStats> Stats() const
 	{
@@ -440,8 +453,11 @@ private:
 	{
 		Conn *c = nullptr;
 		Group *g = GroupOf(from, &c);
-		if (!g || n < kSrtMinLen)
+		if (!g || n < kSrtMinLen) {
+			count_.unknown++;
 			return;
+		}
+		count_.fromSenders++;
 		c->lastRcvd = NowMs();
 		c->bytes += (uint64_t)n;
 		c->packets++;
@@ -470,7 +486,10 @@ private:
 			}
 			NonBlocking(g->srt);
 		}
-		send(g->srt, (const char *)p, n, 0);
+		if (send(g->srt, (const char *)p, n, 0) == n)
+			count_.toSrt++;
+		else
+			count_.srtErrors++;
 	}
 
 	void FromSrt(Group &g)
@@ -478,15 +497,23 @@ private:
 		uint8_t b[kMtu + 64];
 		for (;;) {
 			const int n = (int)recv(g.srt, (char *)b, sizeof(b), 0);
-			if (n <= 0)
+			if (n <= 0) {
+#ifdef _WIN32
+				if (n < 0 && WSAGetLastError() != WSAEWOULDBLOCK)
+					count_.srtErrors++;
+#endif
 				return;
+			}
+			count_.fromSrt++;
 			if (n < kSrtMinLen)
 				continue;
 			if (IsSrtCtrl(b, n, kSrtAck)) { /* acknowledgements over every connection: they arrive in time */
 				for (const Conn &c : g.conns)
 					Send(b, n, c.addr);
+				count_.acksBack++;
 			} else if (g.lastAddr.len) {
 				Send(b, n, g.lastAddr);
+				count_.otherBack++;
 			}
 		}
 	}
@@ -591,6 +618,7 @@ private:
 	mutable std::mutex statsMutex_;
 	std::vector<GroupStats> stats_;
 	int64_t lastMeasure_ = 0;
+	Counters count_;
 };
 
 /* ======================================================================= the sender (bonded output) ==== */
@@ -687,6 +715,14 @@ public:
 
 	uint16_t LocalPort() const { return localPort_; }
 	bool Running() const { return local_ != kNoSocket; }
+
+	/* packet counts by way (diagnosis) */
+	std::string CountText() const
+	{
+		return "from the SRT client " + std::to_string(fromClient_.load()) + " (no connection up: " + std::to_string(noLink_.load()) +
+		       "), from the server " + std::to_string(fromServer_.load()) + ", to the client " + std::to_string(toClient_.load()) +
+		       " (failed " + std::to_string(toClientFailed_.load()) + ")";
+	}
 
 	std::vector<LinkStats> Stats() const
 	{
@@ -800,9 +836,12 @@ private:
 			if (n <= 0)
 				return;
 			client_ = from;
+			fromClient_++;
 			const int i = Pick();
-			if (i < 0)
+			if (i < 0) {
+				noLink_++;
 				continue; /* no connection up: SRT sends it again */
+			}
 			SendLink((size_t)i, b, n);
 			const int32_t sn = SrtSeq(b, n);
 			if (sn >= 0) {
@@ -936,8 +975,13 @@ private:
 				SrtAck(b, n);
 			else if (IsSrtCtrl(b, n, kSrtNak))
 				SrtNak(b, n);
-			if (client_.len)
-				sendto(local_, (const char *)b, n, 0, (const sockaddr *)&client_.ss, client_.len);
+			fromServer_++;
+			if (client_.len) {
+				if (sendto(local_, (const char *)b, n, 0, (const sockaddr *)&client_.ss, client_.len) == n)
+					toClient_++;
+				else
+					toClientFailed_++;
+			}
 		}
 	}
 
@@ -1065,6 +1109,7 @@ private:
 	std::vector<LinkStats> stats_;
 	std::vector<bool> blocked_;
 	int64_t lastMeasure_ = 0;
+	std::atomic<uint64_t> fromClient_{0}, noLink_{0}, fromServer_{0}, toClient_{0}, toClientFailed_{0};
 };
 
 } // namespace srtla

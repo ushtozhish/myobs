@@ -87,6 +87,7 @@ struct StreamStatus {
 	bool listener = false;     // SRT listener: «Connecting» = waiting for a receiver to call in
 	std::string error;         // last error of this platform
 	std::vector<BondLinkStatus> links; // SRTLA: every connection it sends over
+	std::string bondCount;             // SRTLA: packets by way (diagnosis)
 };
 
 class Streamer {
