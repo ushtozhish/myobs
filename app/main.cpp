@@ -3202,6 +3202,17 @@ public:
 		};
 		h.freezeDumps = [this]() { return (uint64_t)hangs_.Dumps(); };
 		h.quit = [](int code) { QCoreApplication::exit(code); };
+#ifdef _WIN32
+		{
+			obs_video_info ovi = {};
+			obs_get_video_info(&ovi);
+			for (const MyOBSGpu::Adapter &ad : MyOBSGpu::Enumerate())
+				if (ad.index == ovi.adapter) {
+					h.renderer = QString::fromStdString(ad.nameUtf8);
+					h.software = ad.software;
+				}
+		}
+#endif
 		stress_ = std::make_unique<stress::Runner>(o, std::move(h), this);
 		stress_->Start();
 	}

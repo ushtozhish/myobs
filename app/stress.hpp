@@ -126,6 +126,8 @@ struct Hooks {
 	std::function<bool(const QString &type, const QString &name, obs_data_t *settings, const QString &sourceId)> add;
 	std::function<uint64_t()> freezeDumps;
 	std::function<void(int code)> quit;
+	QString renderer; // the adapter the engine draws on
+	bool software = false;
 };
 
 /* one checked picture (program or a screen) */
@@ -155,12 +157,9 @@ public:
 		blog(LOG_INFO, "[stress] start: profile %s, %d min, report %s", o_.profile.toUtf8().constData(), o_.Minutes(),
 		     report_.toUtf8().constData());
 		Setup();
-		obs_enter_graphics();
-		const char *dev = gs_get_device_name();
-		renderer_ = dev ? dev : "";
-		obs_leave_graphics();
+		renderer_ = h_.renderer;
 		/* the CI machine draws with Windows' software renderer: late frames there say nothing about a show PC */
-		software_ = renderer_.contains("Basic Render", Qt::CaseInsensitive) || renderer_.contains("WARP", Qt::CaseInsensitive);
+		software_ = h_.software || renderer_.contains("Basic Render", Qt::CaseInsensitive) || renderer_.contains("WARP", Qt::CaseInsensitive);
 		blog(LOG_INFO, "[stress] renderer: %s%s", renderer_.toUtf8().constData(), software_ ? " (software: late frames not judged)" : "");
 		proc0_ = Sample();
 		lagged0_ = obs_get_lagged_frames();
