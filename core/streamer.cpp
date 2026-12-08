@@ -238,7 +238,7 @@ bool Streamer::Start(const StreamTarget &t)
 	}
 
 	obs_data_t *ss = obs_data_create();
-	obs_data_set_string(ss, "server", ServerForOutput(t.server).c_str());
+	obs_data_set_string(ss, "server", ServerForOutput(p->target.server).c_str()); /* bonding: the local sender */
 	obs_data_set_string(ss, "key", t.key.c_str());
 	/* SRT: the stream id is the key, the passphrase goes as the service password (rtmp_custom gives it to
 	 * the MPEG-TS output as the SRT passphrase) */
