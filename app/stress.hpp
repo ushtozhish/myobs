@@ -20,6 +20,7 @@
 
 #include "demo.hpp"
 #include "marker.hpp"
+#include "markerfile.hpp"
 #include "colorgrade.hpp"
 #include "commands.hpp"
 #include "control.hpp"
@@ -46,6 +47,10 @@
 #include <chrono>
 #include <cstdio>
 #include <functional>
+#include <mutex>
+#include <thread>
+#include <QDirIterator>
+#include <QFileInfo>
 #include <map>
 #include <random>
 #include <set>
@@ -127,6 +132,8 @@ struct Hooks {
 	std::function<uint64_t()> freezeDumps;
 	std::function<void(int code)> quit;
 	QString renderer; // the adapter the engine draws on
+	std::function<bool()> recordSaving;    // a stopped recording still being finished
+	std::function<QString()> recordFolder; // where recordings go
 	bool software = false;
 };
 
@@ -177,6 +184,9 @@ public:
 
 	~Runner() override
 	{
+		for (std::thread &w : workers_)
+			if (w.joinable())
+				w.join();
 		if (oscObserver_)
 			myobs::Commands().RemoveObserver(oscObserver_);
 	}
@@ -234,6 +244,8 @@ private:
 			Run("overlay 1 input " + std::to_string(title_ + 1));
 		for (const char *c : {"record/start", "ndi/start", "srt/start", "vcam/start"})
 			outputs_ += QString("%1: %2\n").arg(c, Run(c) ? "started" : "not started (not set up here)");
+		recordFrom_ = Now();
+		recordStarted_ = outputs_.contains("record/start: started");
 		if (!markers_.empty())
 			Run("program " + std::to_string(markers_[0] + 1) + " cut");
 	}
@@ -304,6 +316,17 @@ private:
 			nextLook_ = t + Rand(3000, 9000);
 		}
 		Osc(t, spike);
+		/* long runs: the recording is a new file every 30 min (a show's split files); each finished file is checked */
+		if (o_.profile != "short" && t - recordFrom_ >= 30 * 60000 && !rotating_) {
+			rotating_ = true;
+			Run("record/stop");
+			AfterSaving([this]() {
+				CheckFile(recordFrom_ - 5000);
+				Run("record/start");
+				recordFrom_ = Now();
+				rotating_ = false;
+			});
+		}
 		if (t >= nextMinute_) {
 			if (nextMinute_)
 				Minute(t);
@@ -461,6 +484,13 @@ private:
 				fails << QString("OSC: only %1 of %2 messages done").arg(oscGot_.load()).arg(oscSent_);
 			if (!setupError_.isEmpty())
 				fails << setupError_;
+			{
+				std::lock_guard<std::mutex> l(filesMutex_);
+				fails << fileFails_;
+				out << "  recordings:\n";
+				for (const QString &line : fileLines_)
+					out << line << "\n";
+			}
 			passed_ = fails.isEmpty();
 			out << "\nOutputs at the start:\n" << outputs_;
 			out << (passed_ ? "\nRESULT: PASSED\n" : "\nRESULT: FAILED\n");
@@ -485,6 +515,64 @@ private:
 			f.write(("MyOBS stress test (running), profile " + o_.profile + "\n\n" + s).toUtf8());
 	}
 
+	/* runs `then` once the stopped recording is written (up to 2 min) */
+	void AfterSaving(std::function<void()> then, int tries = 0)
+	{
+		if (tries < 240 && h_.recordSaving && h_.recordSaving()) {
+			QTimer::singleShot(500, this, [this, then, tries]() { AfterSaving(then, tries + 1); });
+			return;
+		}
+		then();
+	}
+
+	/* the newest recording written since `sinceMs`, checked on a worker thread */
+	void CheckFile(qint64 sinceMs)
+	{
+		const QString folder = h_.recordFolder ? h_.recordFolder() : QString();
+		QString newest;
+		QDateTime newestTime;
+		QDirIterator it(folder, {"*.mkv", "*.mp4", "*.mov"}, QDir::Files);
+		while (it.hasNext()) {
+			const QFileInfo fi(it.next());
+			if (fi.lastModified().toMSecsSinceEpoch() >= sinceMs && (newest.isEmpty() || fi.lastModified() > newestTime)) {
+				newest = fi.absoluteFilePath();
+				newestTime = fi.lastModified();
+			}
+		}
+		if (newest.isEmpty()) {
+			std::lock_guard<std::mutex> l(filesMutex_);
+			fileLines_ << QString("  no recording found in %1").arg(folder);
+			if (recordStarted_)
+				fileFails_ << "recording: no file written";
+			return;
+		}
+		const std::string path = QDir::toNativeSeparators(newest).toStdString();
+		const bool software = software_;
+		pending_++;
+		workers_.emplace_back([this, path, software]() {
+			const myobs::marker::FileReport r = myobs::marker::InspectFile(path);
+			struct Done {
+				std::atomic<int> &n;
+				~Done() { n--; }
+			} done{pending_};
+			const QString name = QFileInfo(QString::fromStdString(path)).fileName();
+			std::lock_guard<std::mutex> l(filesMutex_);
+			fileLines_ << QString("  %1: %2 frames (%3 s, %4 fps), markers read %5, repeated %6, skipped %7, cuts %8, sound %9%10")
+					      .arg(name).arg(r.frames).arg(r.seconds, 0, 'f', 1).arg(r.fps, 0, 'f', 2)
+					      .arg(r.read).arg(r.repeats).arg(r.jumps).arg(r.switches)
+					      .arg(r.audio ? QString("%1 s").arg(r.audioSeconds, 0, 'f', 1) : QString("none"))
+					      .arg(r.error.empty() ? QString() : QString(", error: %1").arg(QString::fromStdString(r.error)));
+			if (!r.error.empty())
+				fileFails_ << QString("recording %1: %2").arg(name, QString::fromStdString(r.error));
+			else if (r.read == 0)
+				fileFails_ << QString("recording %1: no marker read").arg(name);
+			else if (!software && (r.repeats + r.jumps) * 100 > r.read)
+				fileFails_ << QString("recording %1: %2 repeated + %3 skipped frames (over 1 %)").arg(name).arg(r.repeats).arg(r.jumps);
+			if (!r.audio)
+				fileFails_ << QString("recording %1: no sound track").arg(name);
+		});
+	}
+
 	void Finish()
 	{
 		if (done_)
@@ -494,7 +582,30 @@ private:
 		check_.stop();
 		for (const char *c : {"record/stop", "ndi/stop", "srt/stop", "vcam/stop"})
 			myobs::Commands().RunLine(c);
+		AfterSaving([this]() {
+			CheckFile(recordFrom_ - 5000);
+			WaitFiles();
+		});
+	}
+
+	/* the files' check runs on workers (seconds to minutes): the window keeps running meanwhile */
+	void WaitFiles()
+	{
+		if (pending_.load() > 0) {
+			QTimer::singleShot(500, this, [this]() { WaitFiles(); });
+			return;
+		}
+		for (std::thread &w : workers_)
+			if (w.joinable())
+				w.join();
+		workers_.clear();
+		Report();
+	}
+
+	void Report()
+	{
 		const QString s = Summary(true);
+
 		blog(LOG_INFO, "[stress] end\n%s", s.toUtf8().constData());
 		QFile f(report_);
 		if (f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
@@ -524,7 +635,12 @@ private:
 	Process proc0_;
 	uint64_t lagged0_ = 0, total0_ = 0, dumps0_ = 0;
 	QString report_, outputs_, setupError_;
-	bool done_ = false, passed_ = false, warm_ = false, software_ = false;
+	bool done_ = false, passed_ = false, warm_ = false, software_ = false, rotating_ = false, recordStarted_ = false;
+	qint64 recordFrom_ = 0;
+	std::vector<std::thread> workers_;
+	std::atomic<int> pending_{0};
+	std::mutex filesMutex_;
+	QStringList fileLines_, fileFails_;
 	int minutes_ = 0;
 	Process memBase_; // at minute 10
 	QString renderer_;

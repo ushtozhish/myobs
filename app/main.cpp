@@ -3202,6 +3202,8 @@ public:
 		};
 		h.freezeDumps = [this]() { return (uint64_t)hangs_.Dumps(); };
 		h.quit = [](int code) { QCoreApplication::exit(code); };
+		h.recordSaving = [this]() { return inputs_ && inputs_->RecordingSaving(); };
+		h.recordFolder = []() { return appcfg::RecordFolder(); };
 #ifdef _WIN32
 		{
 			obs_video_info ovi = {};

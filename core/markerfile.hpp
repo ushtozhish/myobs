@@ -1,0 +1,26 @@
+// The crash test's check of a recorded file: every video frame decoded, its marker read (marker.hpp).
+// Within a run of one marker the frame number must go up by one per recorded frame; a repeat (0) or a
+// jump (2 or more) is a picture the recording got wrong (a frame doubled or lost on the way to the file).
+#pragma once
+
+#include <cstdint>
+#include <set>
+#include <string>
+
+namespace myobs {
+namespace marker {
+
+struct FileReport {
+	std::string error;
+	uint64_t frames = 0, read = 0, repeats = 0, jumps = 0, switches = 0;
+	double seconds = 0.0, fps = 0.0;
+	std::set<uint32_t> ids;
+	bool audio = false;
+	double audioSeconds = 0.0;
+};
+
+// reads at most maxSeconds of video (0 = all)
+FileReport InspectFile(const std::string &path, double maxSeconds = 0.0);
+
+} // namespace marker
+} // namespace myobs
