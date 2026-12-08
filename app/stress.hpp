@@ -236,7 +236,9 @@ private:
 			Run("layer " + std::to_string(markers_[5] + 1) + " 1 set " + std::to_string(markers_[4] + 1));
 		{
 			OBSDataAutoRelease s = obs_data_create();
-			obs_data_set_string(s, "text", "MyOBS stress test");
+			obs_data_set_string(s, "title", "MyOBS stress test");
+			/* at the top: a lower third with its box would lie over the markers' code bar in the recording */
+			obs_data_set_int(s, "position", 4);
 			if (h_.add && h_.add("title", "Stress title", s, QString()))
 				title_ = h_.sw->InputCount() - 1;
 		}
