@@ -371,10 +371,12 @@ private:
 		if (c.id == w.lastId && c.frame == w.lastFrame) {
 			if (!w.sameSince)
 				w.sameSince = t;
-			if (!w.frozen && t - w.sameSince >= 1000) {
+			/* 1 s on a real GPU; the software renderer (CI) draws a few frames a second at most: 3 s there */
+			const qint64 limit = software_ ? 3000 : 1000;
+			if (!w.frozen && t - w.sameSince >= limit) {
 				w.frozen = true;
 				w.freezes++;
-				blog(LOG_WARNING, "[stress] FREEZE on %s: marker %u frame %u still for 1 s", w.name.toUtf8().constData(), c.id, c.frame);
+				blog(LOG_WARNING, "[stress] FREEZE on %s: marker %u frame %u still for %lld ms", w.name.toUtf8().constData(), c.id, c.frame, (long long)limit);
 			}
 		} else {
 			if (c.id == w.lastId && c.frame < w.lastFrame && w.lastFrame - c.frame < 1000)
@@ -426,6 +428,8 @@ private:
 		out << QString("  memory: private %1 -> %2 MB, working set %3 MB, handles %4 -> %5, GDI %6 -> %7\n")
 			       .arg(proc0_.privateMb, 0, 'f', 0).arg(p.privateMb, 0, 'f', 0).arg(p.workingMb, 0, 'f', 0)
 			       .arg(proc0_.handles).arg(p.handles).arg(proc0_.gdi).arg(p.gdi);
+		if (memBase_.privateMb > 0)
+			out << QString("  memory since minute 10: %1 MB\n").arg(p.privateMb - memBase_.privateMb, 0, 'f', 0);
 		out << QString("  freeze dumps: %1\n").arg(dumps);
 		if (final) {
 			QStringList fails;
@@ -441,9 +445,12 @@ private:
 				fails << "program: no marker ever read";
 			if (total && lagged * 1000 > total && !software_)
 				fails << "engine: more than 0.1 % of frames late";
-			const double hours = std::max(1.0, (t - startMs_) / 3600000.0);
-			if (p.privateMb - proc0_.privateMb > 150.0 * hours)
-				fails << QString("memory grows: +%1 MB").arg(p.privateMb - proc0_.privateMb, 0, 'f', 0);
+			/* memory: from minute 10 to the end, only on runs of 20 min and more on a real GPU (with the software
+			 * renderer the pictures themselves are in this memory and swing by hundreds of MB) */
+			const double grownH = (t - startMs_) / 3600000.0 - 10.0 / 60.0;
+			if (memBase_.privateMb > 0 && !software_ && (t - startMs_) >= 20 * 60000 &&
+			    p.privateMb - memBase_.privateMb > 50.0 + 100.0 * grownH)
+				fails << QString("memory grows: +%1 MB since minute 10").arg(p.privateMb - memBase_.privateMb, 0, 'f', 0);
 			if ((int)p.handles - (int)proc0_.handles > 2000)
 				fails << QString("handles grow: +%1").arg((int)p.handles - (int)proc0_.handles);
 			if ((int)p.gdi - (int)proc0_.gdi > 300)
@@ -465,10 +472,12 @@ private:
 
 	void Minute(qint64)
 	{
-		if (!warm_) { /* memory and handles are judged from the end of the first minute (buffers, caches filled) */
+		if (!warm_) { /* handles and GDI are judged from the end of the first minute (buffers, caches filled) */
 			warm_ = true;
 			proc0_ = Sample();
 		}
+		if (++minutes_ == 10)
+			memBase_ = Sample();
 		const QString s = Summary(false);
 		blog(LOG_INFO, "[stress] %s", s.toUtf8().constData());
 		QFile f(report_);
@@ -516,6 +525,8 @@ private:
 	uint64_t lagged0_ = 0, total0_ = 0, dumps0_ = 0;
 	QString report_, outputs_, setupError_;
 	bool done_ = false, passed_ = false, warm_ = false, software_ = false;
+	int minutes_ = 0;
+	Process memBase_; // at minute 10
 	QString renderer_;
 };
 
