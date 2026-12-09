@@ -293,6 +293,10 @@ bool OscServer::Start(uint16_t port, Callback callback)
 		error_ = QT_TRANSLATE_NOOP("Core", "could not create the UDP socket");
 		return false;
 	}
+	/* a burst of messages (a controller sending a whole page, 200 at once) while this computer is busy must not
+	 * overflow the socket's queue: the default (64 KB on Windows) lost a few in the crash test */
+	const int rcvbuf = 1024 * 1024;
+	setsockopt((decltype(socket(0, 0, 0)))s, SOL_SOCKET, SO_RCVBUF, (const char *)&rcvbuf, sizeof(rcvbuf));
 	sockaddr_in addr = {};
 	addr.sin_family = AF_INET;
 	addr.sin_port = htons(port);
