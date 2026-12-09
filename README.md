@@ -6,9 +6,24 @@
 
 **A live production program for Windows: vMix-style switching, broadcast-hardware reliability.**
 
-> Version **0.14.0 (beta)**. Everything described below works end to end and is checked by automatic
+> Version **0.15.0 (beta)**. Everything described below works end to end and is checked by automatic
 > tests on every build. The program is being tested on real broadcast hardware now.
 > Download: [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
+
+### What's new in 0.15
+
+- **Bonding (SRTLA): SRT over several internet connections at once.** Receiving: the «+ SRT» input (Listener)
+  has a **bonding server** on its own UDP port (5000) — Moblin, IRL Pro or BELABOX send `srtla://<studio IP>:5000`
+  over all their connections (two SIM cards, Wi-Fi, cable) and MyOBS puts the stream back together; the tile shows
+  every connection with its rate. Sending: SRT outputs and «SRT (own server)» platforms have the mode **Bonding** —
+  to MyOBS's bonding server, `srtla_rec` / OpenIRL or a BELABOX cloud over the connections of this computer you
+  tick (USB modems, a phone over USB, Wi-Fi, cable; none ticked — all with internet). Every packet goes where there
+  is room; a connection with losses gets less, a dead one drops out and comes back by itself.
+- **Transitions keep their length on a loaded computer:** FADE / MERGE on air, the screens' transitions and the
+  titles' ins and outs advance by the clock, not by drawn frames (a 1 s fade could last several seconds before).
+- **Crash test:** `myobs.exe --stress short|2h|12h` on a copy of the project — markers in picture and sound on
+  air, on both screens and in the recording (frames repeated / lost, sound against picture), OSC, outputs,
+  memory, freezes; a report in `%LOCALAPPDATA%\MyOBS\stress`.
 
 ### What's new in 0.14
 
