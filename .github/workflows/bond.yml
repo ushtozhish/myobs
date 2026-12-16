@@ -43,3 +43,82 @@ jobs:
       - name: End-to-end test (field -> 3 connections -> server -> platform and studio)
         run: bash tools/bond-server/e2e-test.sh "$PWD/out/linux-amd64/myobs-bond" "$PWD/bond-sendtest" "$PWD/mtx/mediamtx" "$PWD/tools/bond-server/mediamtx.yml.in" "$RUNNER_TEMP/e2e"
 
+
+  bondctl:
+    # bondctl (installs the bonding server over SSH, bondctl.hpp) against a real Ubuntu 24.04 with systemd and sshd
+    # (a Docker container on the runner): install, update, state, settings, key sign-in, host key check, a sudo
+    # user, removal. libssh 0.12.2 with Mbed TLS 3.6.7 as on Windows (ci/build-libssh.sh).
+    needs: bond-server
+    if: ${{ !cancelled() }} # the server files are uploaded before the e2e test of bond-server runs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Server files (from the bond-server job)
+        uses: actions/download-artifact@v4
+        with:
+          name: bond-server
+          path: server-files
+      - name: libssh 0.12.2 (Mbed TLS 3.6.7)
+        run: |
+          sudo apt-get install -y -qq ninja-build > /dev/null
+          bash ci/build-libssh.sh "$RUNNER_TEMP/libssh-work" "$RUNNER_TEMP/libssh" 2>&1 | grep -v "warning\|^ *[0-9]* |\|^ *|\|In function\|note:" | tail -40
+          test -f "$RUNNER_TEMP/libssh/lib/libssh.a"
+      - name: Build bondctl and bondctl-test
+        run: |
+          cmake -S bondctl -B build-bondctl -G Ninja -DCMAKE_BUILD_TYPE=Release -DMYOBS_LIBSSH_DIR="$RUNNER_TEMP/libssh"
+          cmake --build build-bondctl
+      - name: The server (Ubuntu 24.04, systemd, sshd on port 2222)
+        run: |
+          docker build -q -t myobs-test-server bondctl/test/server
+          docker run -d --name srv --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+            --tmpfs /run --tmpfs /run/lock -p 127.0.0.1:2222:22 myobs-test-server
+          for i in $(seq 1 60); do docker exec srv systemctl is-active --quiet ssh && break; sleep 1; done
+          docker exec srv systemctl is-system-running || true
+          # a firewall that is on (as on many rented servers): MyOBS must open its ports there
+          docker exec srv sh -c 'ufw allow 22/tcp && ufw --force enable && ufw status' || echo "ufw cannot run in this container"
+          for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/2222) 2>/dev/null && break; sleep 1; done
+      - name: Test - install, update, state, settings, keys, sudo user
+        run: |
+          chmod +x server-files/linux-*/myobs-bond
+          mkdir -p "$RUNNER_TEMP/work"
+          ./build-bondctl/bondctl-test 127.0.0.1 2222 rootpass-123 "$PWD/server-files" "$RUNNER_TEMP/work" install
+      - name: Check the server from inside (files, modes, key once, services, firewall)
+        run: |
+          F=0
+          ok() { echo "[ OK ] $*"; }; bad() { echo "[FAIL] $*"; F=1; }
+          x() { docker exec srv sh -c "$1"; }
+          [ "$(x 'grep -c myobs /root/.ssh/authorized_keys')" = 1 ] && ok "the key is in authorized_keys once" || bad "key lines: $(x 'grep -c myobs /root/.ssh/authorized_keys')"
+          [ "$(x 'stat -c %a /root/.ssh /root/.ssh/authorized_keys | tr "\n" " "')" = "700 600 " ] && ok ".ssh 700, authorized_keys 600" || bad ".ssh modes: $(x 'stat -c %a /root/.ssh /root/.ssh/authorized_keys')"
+          [ "$(x 'stat -c %a /etc/myobs-bond/bond.conf /etc/myobs-bond/mediamtx.yml | tr "\n" " "')" = "600 600 " ] && ok "bond.conf and mediamtx.yml mode 600" || bad "settings modes"
+          [ "$(x 'stat -c %a /usr/local/bin/myobs-bond')" = 755 ] && ok "myobs-bond mode 755" || bad "myobs-bond mode"
+          x 'systemctl is-enabled myobs-bond myobs-mediamtx && systemctl is-active myobs-bond myobs-mediamtx' && ok "services enabled and running" || bad "services"
+          x 'grep -q "^srtAddress: :8891" /etc/myobs-bond/mediamtx.yml && grep -q "^srt_port=8891" /etc/myobs-bond/bond.conf' && ok "the new SRT port is in the settings" || bad "SRT port not changed"
+          x 'ls /tmp/myobs-up-* 2>/dev/null' && bad "uploads left in /tmp" || ok "no uploads left in /tmp"
+          x 'cat /etc/myobs-bond/firewall; /usr/local/bin/mediamtx --version'
+          if x 'ufw status | grep -q "Status: active"'; then
+            x 'ufw status'
+            x 'ufw status | grep -q "^5000/udp" && ufw status | grep -q "^8891/udp"' && ok "ufw: the bonding and SRT ports open" || bad "ufw ports not open"
+            x 'ufw status | grep -q "^8890/udp"' && bad "ufw: the old SRT port is still open" || ok "ufw: the old SRT port closed"
+          else
+            echo "ufw is not active in the container: the firewall part is not checked"
+          fi
+          x 'journalctl -u myobs-bond -u myobs-mediamtx -n 20 --no-pager' || true
+          exit $F
+      - name: Test - removal
+        run: ./build-bondctl/bondctl-test 127.0.0.1 2222 rootpass-123 "$PWD/server-files" "$RUNNER_TEMP/work" uninstall
+      - name: Check the server after the removal
+        run: |
+          F=0
+          x() { docker exec srv sh -c "$1"; }
+          x 'systemctl cat myobs-bond >/dev/null 2>&1' && { echo "[FAIL] myobs-bond unit still there"; F=1; } || echo "[ OK ] no myobs-bond service"
+          x 'ls /etc/myobs-bond /usr/local/bin/myobs-bond /usr/local/bin/mediamtx /etc/systemd/system/myobs-*.service 2>/dev/null' && { echo "[FAIL] files left"; F=1; } || echo "[ OK ] no files left"
+          if x 'ufw status | grep -q "Status: active"'; then
+            x 'ufw status | grep -q "/udp"' && { echo "[FAIL] ufw rules left"; x 'ufw status'; F=1; } || echo "[ OK ] ufw rules removed"
+          fi
+          exit $F
+      - name: Server log on failure
+        if: failure()
+        run: |
+          docker exec srv journalctl -n 120 --no-pager || true
+          docker logs srv 2>&1 | tail -40 || true
