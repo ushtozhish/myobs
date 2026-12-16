@@ -1533,6 +1533,11 @@ private:
 		for (Row &r : rows_) {
 			if (!r.frame)
 				continue;
+			for (const PlatformCfg &p : c.platforms) /* a command (bond/platform) may have switched it */
+				if (p.id == r.id && p.enabled != r.on->isChecked()) {
+					const QSignalBlocker block(r.on);
+					r.on->setChecked(p.enabled);
+				}
 			const bond::PlatformState *ps = nullptr;
 			if (ctl->HaveState())
 				for (const bond::PlatformState &x : st.platforms)
