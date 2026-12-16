@@ -1792,6 +1792,17 @@ void Switcher::TickLocked()
 			}
 		}
 		obs_source_t *scene = obs_scene_get_source(scenes_[target]);
+		/* a clip that has ended and is still shown elsewhere (a screen, an overlay) gets no new «on air»
+		 * from libobs when it is taken back to the program: it would stay on its last frame. Going to the
+		 * program it plays again from the start, as an ended clip that was off air does. */
+		if (target != program_ && target < (int)sources_.size() && clip::IsClip(sources_[target])) {
+			const clip::Info ci = clip::Get(sources_[target]);
+			if (ci.ended && ci.onAir) {
+				obs_source_media_restart(sources_[target]);
+				blog(LOG_INFO, "[MyOBS] '%s' ended and still shown elsewhere: back to the program from the start",
+				     obs_source_get_name(sources_[target]));
+			}
+		}
 		if (r.kind == Request::Kind::Stinger && r.index >= 0 && r.index < kStingerSlots && stingers_[r.index].clip) {
 			const StingerSlot &sl = stingers_[r.index];
 			obs_video_info ovi = {};

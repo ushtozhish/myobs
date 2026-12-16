@@ -2353,6 +2353,26 @@ void TestClipLoop()
 					    (long long)r0, (long long)r1);
 				Check(ended3 && r1 > r0 + 300,
 				      "clip replay (" + tag + "): ended on air and rewound to the start, the clip plays");
+
+				/* the user's case: the clip is also on a screen (still active there), ends on air, the program
+				 * goes to another input and back: it plays again from the start, not stuck on its last frame */
+				obs_source_inc_active(clip);
+				wait(2600);
+				const bool ended4 = obs_source_media_get_state(clip) == OBS_MEDIA_STATE_ENDED;
+				sw.SetPreview(b);
+				sw.Cut();
+				wait(300);
+				sw.SetPreview(a);
+				sw.Cut();
+				wait(200);
+				const int64_t s0 = obs_source_media_get_time(clip);
+				wait(600);
+				const int64_t s1 = obs_source_media_get_time(clip);
+				obs_source_dec_active(clip);
+				std::printf("  clip back on air while on a screen (%s): ended %d, time %lld -> %lld\n", tag.c_str(),
+					    ended4 ? 1 : 0, (long long)s0, (long long)s1);
+				Check(ended4 && s0 < 700 && s1 > s0 + 300,
+				      "clip replay (" + tag + "): ended while also on a screen, back to the program it plays from the start");
 			}
 			obs_source_release(other);
 			obs_source_release(clip);
