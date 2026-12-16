@@ -68,6 +68,7 @@ jobs:
         run: |
           cmake -S bondctl -B build-bondctl -G Ninja -DCMAKE_BUILD_TYPE=Release -DMYOBS_LIBSSH_DIR="$RUNNER_TEMP/libssh"
           cmake --build build-bondctl
+          ./build-bondctl/bondctl-test 127.0.0.1 1 none none "$RUNNER_TEMP" selftest
       - name: The server (Ubuntu 24.04, systemd, sshd on port 2222)
         run: |
           # Ubuntu 24.04 from Docker Hub, or the same image from a mirror when Docker Hub refuses (rate limits)

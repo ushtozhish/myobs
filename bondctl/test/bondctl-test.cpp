@@ -1,6 +1,6 @@
 // Linux CI test of bondctl against a real Ubuntu server (a Docker container with systemd and sshd, bond.yml):
 // install, update, state, settings, key sign-in, host key check, a sudo user, removal.
-// usage: bondctl-test <host> <ssh port> <root password> <server files dir> <work dir> install|uninstall
+// usage: bondctl-test <host> <ssh port> <root password> <server files dir> <work dir> install|uninstall|selftest
 //   install also uses the user «op» (password «oppass-123», sudo with password) made by the workflow.
 #include "bondctl.hpp"
 
@@ -71,6 +71,26 @@ int main(int argc, char **argv)
 	root.user = "root";
 	root.keyFile = work + "/myobs_ed25519";
 
+	if (phase == "selftest") { /* no server: the library starts, a key is made, a closed port is refused */
+		const std::string p1 = NewPassphrase();
+		Check(p1.size() == 32 && p1 != NewPassphrase(), "NewPassphrase");
+		Access a = root;
+		a.password = "x";
+		Settings st;
+		st.passphrase = p1;
+		std::remove(a.keyFile.c_str());
+		const InstallResult r = Install(a, st, nullptr);
+		std::printf("  %s\n", r.error.c_str());
+		Check(!r.ok && Contains(r.error, "Cannot connect"), "SSH library started, the closed port refused: " + r.error);
+		std::ifstream k(a.keyFile);
+		std::string l1;
+		std::getline(k, l1);
+		Check(l1.rfind("-----BEGIN OPENSSH PRIVATE KEY-----", 0) == 0, "ed25519 key made");
+		ServerState ss = Status(a);
+		Check(!ss.reachable && Contains(ss.error, "Cannot connect"), "Status of a closed port: " + ss.error);
+		std::printf(g_fails ? "bondctl-test selftest: %d FAILED\n" : "bondctl-test selftest: all passed\n", g_fails);
+		return g_fails ? 1 : 0;
+	}
 	if (phase == "uninstall") {
 		std::ifstream f(fpFile);
 		std::getline(f, root.knownFingerprint);
