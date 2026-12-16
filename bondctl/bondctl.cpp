@@ -1103,9 +1103,11 @@ ServerState ReadState(Conn &c)
 	const long long serverNow = std::atoll(LineValue(r.out, "NOW=").c_str());
 	const std::string active = LineValue(r.out, "ACTIVE=");
 	ParseStatus(json, st);
-	if (st.running && active != "active") {
+	/* «systemctl is-active» answers only where it can reach systemd (a user without root needs D-Bus): an empty answer
+	 * leaves it to the state's age */
+	if (st.running && (active == "inactive" || active == "failed" || active == "deactivating")) {
 		st.running = false;
-		st.error = "The bonding server is not running (service " + (active.empty() ? std::string("unknown") : active) + ")";
+		st.error = "The bonding server is not running (service " + active + ")";
 	} else if (st.running && serverNow > 0 && st.serverTime > 0 && serverNow - st.serverTime > 10) {
 		st.running = false;
 		st.error = "The bonding server stopped updating its state";

@@ -251,7 +251,9 @@ int main(int argc, char **argv)
 		s5.platforms = {{"p1", "Test", "rtmp://127.0.0.1:1/live/x", true}};
 		Access noPw = op;
 		noPw.password.clear();
-		Check(!Apply(noPw, s5, &err), "no password and no key: refused (" + err + ")");
+		err.clear();
+		const bool applied = Apply(noPw, s5, &err);
+		Check(!applied && !err.empty(), "no password and no key: refused (" + err + ")");
 	}
 
 	/* 9. a kept session: Close and again */
