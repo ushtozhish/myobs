@@ -70,7 +70,11 @@ jobs:
           cmake --build build-bondctl
       - name: The server (Ubuntu 24.04, systemd, sshd on port 2222)
         run: |
-          docker build -q -t myobs-test-server bondctl/test/server
+          # Ubuntu 24.04 from Docker Hub, or the same image from a mirror when Docker Hub refuses (rate limits)
+          for b in ubuntu:24.04 mirror.gcr.io/library/ubuntu:24.04 public.ecr.aws/ubuntu/ubuntu:24.04; do
+            docker build -q --build-arg BASE=$b -t myobs-test-server bondctl/test/server && break
+            echo "base image $b failed, next"; sleep 5
+          done
           docker run -d --name srv --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
             --tmpfs /run --tmpfs /run/lock -p 127.0.0.1:2222:22 myobs-test-server
           for i in $(seq 1 60); do docker exec srv systemctl is-active --quiet ssh && break; sleep 1; done
