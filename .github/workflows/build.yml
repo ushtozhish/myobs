@@ -152,6 +152,33 @@ jobs:
           # every demo step of every run (screenshots, checks), for the CI log
           Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -Filter *.txt -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "--- $($_.Name)"; Select-String -Path $_.FullName -Pattern 'demo |error:|native window|UI thread stalled|slow step|MyOBS Screens' | ForEach-Object { $_.Line } }
 
+      - name: Publish the demo screenshots to the «screenshots» branch (for the README; on «[screenshots]» or a manual run)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[screenshots]')) && hashFiles('screenshots/*.png') != '' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $src = Join-Path $PWD 'screenshots'
+          $dst = Join-Path $env:RUNNER_TEMP 'shots-branch'
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          # the show as the operator sees it: Russian (the root), English, Kazakh, the input pictures and the 9:16
+          # project; not the DPI / monitor-size variants (checks only)
+          Get-ChildItem $src -Filter *.png | Where-Object { $_.Name -notmatch '^(dpi1|main_)' } | Copy-Item -Destination $dst
+          foreach ($d in 'en', 'kk', 'inputs', 'inputs-9x16') {
+            if (Test-Path (Join-Path $src $d)) {
+              New-Item -ItemType Directory -Force -Path (Join-Path $dst $d) | Out-Null
+              Get-ChildItem (Join-Path $src $d) -Filter *.png | Copy-Item -Destination (Join-Path $dst $d)
+            }
+          }
+          Set-Location $dst
+          git init -q -b screenshots
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          "Screenshots of the MyOBS demo show, made by CI from $env:GITHUB_SHA." | Out-File README.md -Encoding utf8
+          git add -A
+          git commit -q -m "Demo screenshots of $env:GITHUB_SHA"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots:screenshots
+          Write-Host "screenshots branch: $((Get-ChildItem -Recurse -Filter *.png).Count) pictures"
+
       - name: Demo checks (project file holds the show without stream keys, every command connected)
         if: ${{ !cancelled() && hashFiles('runtime/bin/64bit/myobs.exe') != '' }}
         shell: pwsh
