@@ -22,6 +22,7 @@ struct VideoEncoderParams {
 	uint32_t keyintFrames = 100;
 	bool repeatHeaders = false; // MPEG-TS (SRT/RIST): SPS/PPS with every key frame
 	video_t *video = nullptr;   // picture to encode; nullptr = the program (per-input recordings: their own)
+	bool exclusive = false;     // never shared: its bitrate changes while it runs (adaptive SRT, streamer.hpp)
 };
 
 /* The settings as they will really be used (encoder chosen, preset and rate control checked). */

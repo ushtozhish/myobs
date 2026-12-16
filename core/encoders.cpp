@@ -3,6 +3,7 @@
 #include "recorder.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <mutex>
 #include <utility>
 #include <vector>
@@ -83,8 +84,10 @@ obs_encoder_t *AcquireVideoEncoder(const VideoEncoderParams &p, const char *name
 	const ResolvedVideo r = ResolveVideo(p);
 	if (used)
 		*used = r;
-	/* another picture (an input of its own) never shares the program's encoder */
-	const std::string key = r.Key() + (p.video ? "|video" + std::to_string((uintptr_t)p.video) : std::string());
+	/* another picture (an input of its own) never shares the program's encoder; an exclusive one shares with nobody */
+	static std::atomic<uint64_t> own{0};
+	const std::string key = r.Key() + (p.video ? "|video" + std::to_string((uintptr_t)p.video) : std::string()) +
+				(p.exclusive ? "|own" + std::to_string(++own) : std::string());
 	std::lock_guard<std::mutex> lock(g_mutex);
 	if (obs_encoder_t *e = Find(key)) {
 		if (shared)

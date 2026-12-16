@@ -6,6 +6,11 @@
 // (encoders.hpp): all platforms with the same settings use one video encoder and one AAC encoder
 // per bus, and a recording with the same settings uses them too.
 //
+// Adaptive bitrate (SRT caller, SRTLA bonding; StreamTarget::adaptive): the platform gets a video encoder of its
+// own (CBR) whose bitrate follows what the connections carry (abr.hpp): the SRT stream goes through a sender in the
+// middle (srtla.hpp: the bonding sender, or a plain relay for SRT) that measures it; twice a second the controller
+// decides and the encoder's bitrate changes while it runs (obs_encoder_update, encoders with dynamic bitrate).
+//
 // Each platform reconnects on its own: when its connection fails or breaks, only that platform
 // waits (2 s, then 1.5 times longer each time, at most 30 s) and connects again, as long as it is
 // switched on; the other platforms and the recording are not touched.
@@ -39,6 +44,10 @@ struct StreamTarget {
 	 * server (MyOBS's bonding server, srtla_rec / OpenIRL, a BELABOX cloud). The IPv4 addresses of the
 	 * connections to use; empty = every connection of this computer that reaches the internet */
 	std::vector<std::string> bondIps;
+	/* adaptive bitrate (srt:// caller and srtla://): the video bitrate follows what the connections carry, within
+	 * minKbps..maxKbps (0: automatic - max = the stream's bitrate, min = max / 6, at least 300). An own encoder. */
+	bool adaptive = false;
+	uint32_t minKbps = 0, maxKbps = 0;
 };
 
 /* a network connection of this computer (for choosing what a bonded output sends over) */
@@ -88,6 +97,14 @@ struct StreamStatus {
 	std::string error;         // last error of this platform
 	std::vector<BondLinkStatus> links; // SRTLA: every connection it sends over
 	std::string bondCount;             // SRTLA: packets by way (diagnosis)
+	/* adaptive bitrate (StreamTarget::adaptive) */
+	bool adaptive = false;        // on and working: the video bitrate follows the connections
+	uint32_t targetKbps = 0;      // adaptive: the video bitrate now
+	uint32_t minKbps = 0, maxKbps = 0; // adaptive: its bounds
+	int adaptiveTrend = 0;        // adaptive: -1 lowered in the last seconds, +1 raised, 0 steady
+	std::string adaptiveNote;     // adaptive: why the last change (English, diagnosis)
+	std::string adaptiveOff;      // asked for but not possible: why (Core text, translatable)
+	double rttMs = -1;            // SRT round trip reported by the receiver (adaptive / bonding), -1 unknown
 };
 
 class Streamer {
@@ -116,12 +133,17 @@ public:
 	/* reconnect timing (tests use a short one) */
 	void SetRetryPolicy(int firstMs, double factor, int maxMs);
 
+	/* tests: the connections of a platform's sender (bonding / adaptive relay) carry at most kbps each (0: no
+	 * limit); link -1 = every one. false: no such platform or it has no sender */
+	bool SetTestLinkLimit(const std::string &id, int link, int kbps, int queueMs = 300);
+
 private:
 	struct Platform;
 	void Supervise();
 	void Connect(Platform &p);        // under mutex_
 	bool CreateOutput(Platform &p);   // under mutex_
 	void RenewOutput(Platform &p);    // under mutex_: SRT / RIST after a stop of its own
+	void Adapt(Platform &p, int64_t now); // under mutex_: the adaptive bitrate, every 500 ms
 	static void Release(Platform &p); // stops and frees the output (outside mutex_)
 	static void OnStart(void *data, calldata_t *cd);
 	static void OnStop(void *data, calldata_t *cd);
