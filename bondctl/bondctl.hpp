@@ -111,6 +111,10 @@ void SetServerFilesDir(const std::string &dir);
 // A new random SRT passphrase (32 characters, letters and digits).
 std::string NewPassphrase();
 
+// This MyOBS's SSH key (ed25519, OpenSSH format) at `keyFile`, made when missing (+ «.pub»); its public line
+// «ssh-ed25519 AAAA…». Install calls it itself; MyOBS may call it to show the key. (added with bondctl.cpp)
+bool MakeKey(const std::string &keyFile, std::string *publicLine, std::string *error);
+
 // Installs or updates the server and applies `s`. Blocking (call it on a worker thread); `cancel` may be set
 // from another thread. Runs again safely on an installed server (an update).
 InstallResult Install(const Access &a, const Settings &s, const Progress &progress, const bool *cancel = nullptr);

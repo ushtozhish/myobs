@@ -1213,6 +1213,17 @@ void SetServerFilesDir(const std::string &dir)
 	g_serverFilesDir = dir;
 }
 
+bool MakeKey(const std::string &keyFile, std::string *publicLine, std::string *error)
+{
+	std::string pub, e;
+	const bool ok = EnsureKey(keyFile, &pub, &e);
+	if (publicLine)
+		*publicLine = pub;
+	if (error)
+		*error = e;
+	return ok;
+}
+
 std::string NewPassphrase()
 {
 	static const char *abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";

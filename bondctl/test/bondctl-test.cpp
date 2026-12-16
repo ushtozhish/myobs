@@ -7,6 +7,9 @@
 #include <chrono>
 #include <cstdio>
 #include <thread>
+#include <atomic>
+#include <set>
+#include <vector>
 #include <cstdlib>
 #include <fstream>
 #include <string>
@@ -72,6 +75,46 @@ int main(int argc, char **argv)
 	root.keyFile = work + "/myobs_ed25519";
 
 	if (phase == "selftest") { /* no server: the library starts, a key is made, a closed port is refused */
+		/* keys first, in a fresh process (nothing else of libssh used yet): 200 one after another, then 4 threads at
+		 * once - a key that cannot be made now and then must not hide */
+		{
+			std::set<std::string> pubs;
+			int bad = 0;
+			std::string firstError;
+			for (int i = 0; i < 200; i++) {
+				const std::string f = work + "/stress_" + std::to_string(i);
+				std::remove(f.c_str());
+				std::string pub, err;
+				if (!MakeKey(f, &pub, &err) || pub.rfind("ssh-ed25519 ", 0) != 0) {
+					if (!bad++)
+						firstError = err;
+				} else {
+					pubs.insert(pub);
+				}
+				std::remove(f.c_str());
+				std::remove((f + ".pub").c_str());
+			}
+			Check(bad == 0 && pubs.size() == 200, "200 keys made one after another, all different (" + std::to_string(bad) + " failed " + firstError + ")");
+			std::atomic<int> tbad{0}, tok{0};
+			std::vector<std::thread> ts;
+			for (int t = 0; t < 4; t++)
+				ts.emplace_back([&, t]() {
+					for (int i = 0; i < 25; i++) {
+						const std::string f = work + "/thread_" + std::to_string(t) + "_" + std::to_string(i);
+						std::remove(f.c_str());
+						std::string pub, err;
+						if (MakeKey(f, &pub, &err) && pub.rfind("ssh-ed25519 ", 0) == 0)
+							tok++;
+						else
+							tbad++;
+						std::remove(f.c_str());
+						std::remove((f + ".pub").c_str());
+					}
+				});
+			for (auto &th : ts)
+				th.join();
+			Check(tbad == 0 && tok == 100, "100 keys made in 4 threads at once (" + std::to_string(tbad.load()) + " failed)");
+		}
 		const std::string p1 = NewPassphrase();
 		Check(p1.size() == 32 && p1 != NewPassphrase(), "NewPassphrase");
 		Access a = root;
