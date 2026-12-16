@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# End-to-end test of the MyOBS bonding server (CI, Linux), the whole chain as on a rented server:
+#   FFmpeg (the field program, H.264 + AAC) -> SRTLA sender over 3 connections -> myobs-bond (bonding) ->
+#   MediaMTX -> a platform (an RTMP server: FFmpeg listening) and the studio (SRT read with the passphrase).
+# Checks: all 3 connections carry the stream, the platform gets it, a platform that cannot connect retries
+# and reports why, the studio reads it, one connection going silent loses nothing, the platform is switched
+# off and on through the settings file.
+# usage: e2e-test.sh <myobs-bond> <bond-sendtest> <mediamtx> <mediamtx.yml.in> <work dir>
+set -u
+BOND=$1 SEND=$2 MTX=$3 TPL=$4 W=$5
+mkdir -p "$W" && cd "$W" || exit 1
+PASS=testpass-e2e-123
+FAILS=0
+ok() { echo "[ OK ] $*"; }
+fail() { echo "[FAIL] $*"; FAILS=$((FAILS + 1)); }
+cleanup() { kill $(jobs -p) 2>/dev/null; sleep 1; kill -9 $(jobs -p) 2>/dev/null; }
+trap cleanup EXIT
+
+sed -e s/@API_PORT@/9997/ -e s/@RTSP_PORT@/8554/ -e s/@SRT_PORT@/8890/ -e "s/@PASSPHRASE@/$PASS/" "$TPL" > mediamtx.yml
+"$MTX" mediamtx.yml > mediamtx.log 2>&1 &
+cat > bond.conf <<EOF
+bond_port=5000
+srt_port=8890
+api_port=9997
+rtsp_port=8554
+broadcast=1
+platform=1	sink	Test RTMP	rtmp://127.0.0.1:19350/live/testkey
+platform=1	dead	Closed port	rtmp://127.0.0.1:1/live/nokey
+EOF
+"$BOND" run --config "$W/bond.conf" --status "$W/status.json" > bond.log 2>&1 &
+sleep 2
+
+# the platform: an RTMP server that records what it gets (from t≈6 s for 12 s: across the link drop at 12 s)
+(sleep 6; timeout 40 ffmpeg -hide_banner -loglevel error -listen 1 -i rtmp://127.0.0.1:19350/live/testkey -t 12 -c copy -y sink.flv) > sink.log 2>&1 &
+
+"$SEND" 127.0.0.1 5000 34 12 > send.log 2>&1 &
+for i in $(seq 1 50); do grep -q '^PORT ' send.log && break; sleep 0.1; done
+PORT=$(awk '/^PORT /{print $2}' send.log)
+[ -n "$PORT" ] && ok "sender up on local port $PORT" || fail "sender did not start: $(cat send.log)"
+
+# the field program: 30 s of 720p30 with sound
+timeout 45 ffmpeg -hide_banner -loglevel error -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=1000:sample_rate=48000 \
+	-t 30 -c:v libx264 -preset veryfast -tune zerolatency -g 60 -b:v 2500k -c:a aac -b:a 128k \
+	-f mpegts "srt://127.0.0.1:$PORT?streamid=publish:live&passphrase=$PASS&latency=300000&pkt_size=1316" > field.log 2>&1 &
+
+# the studio reads the stream (t≈8 s, 5 s)
+(sleep 8; timeout 30 ffmpeg -hide_banner -loglevel error -i "srt://127.0.0.1:8890?streamid=read:live&passphrase=$PASS&latency=300000" -t 5 -c copy -y studio.ts) > studio.log 2>&1 &
+# a reader with a wrong passphrase must not get in
+(sleep 9; timeout 8 ffmpeg -hide_banner -loglevel error -i "srt://127.0.0.1:8890?streamid=read:live&passphrase=wrong-pass-0000" -t 2 -c copy -y intruder.ts) > intruder.log 2>&1 &
+
+sleep 10
+cp status.json status-10s.json 2>/dev/null
+echo "status at 10 s:"; cat status-10s.json
+sleep 8
+cp status.json status-22s.json 2>/dev/null
+echo "status at 20 s:"; cat status-22s.json
+
+# platform off through the settings file, then on again
+sed -i 's/^platform=1\tsink/platform=0\tsink/' bond.conf
+sleep 3
+cp status.json status-off.json
+sed -i 's/^platform=0\tsink/platform=1\tsink/' bond.conf
+sleep 5
+cp status.json status-on.json
+sleep 5 # the field program ends
+
+frames() { ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 "$1" 2>/dev/null | tr -d '\r'; }
+audio() { ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$1" 2>/dev/null | tr -d '\r'; }
+
+links=$(grep -o '"addr"' status-10s.json | wc -l)
+[ "$links" -ge 3 ] && ok "all 3 connections reach the server ($links)" || fail "connections at the server: $links"
+grep -q '"ready":true' status-10s.json && ok "the stream is on the server" || fail "the stream is not on the server"
+grep -q '"id":"sink"[^}]*"state":"live"' status-22s.json && ok "the platform is live" || fail "the platform is not live"
+grep -q '"id":"dead"[^}]*"state":"\(retrying\|connecting\)"' status-22s.json && ok "the closed platform retries" || fail "the closed platform does not retry"
+grep -q '"id":"dead"[^}]*"error":"[^"]\+"' status-22s.json && ok "the closed platform reports why" || fail "no reason for the closed platform"
+grep -q 'testkey' status-22s.json && fail "the stream key is shown in the status" || ok "the stream key is not shown in the status"
+grep -q '"id":"sink"[^}]*"state":"off"' status-off.json && ok "platform switched off through the settings" || fail "platform not off"
+grep -q '"id":"sink"[^}]*"state":"\(connecting\|live\)"' status-on.json && ok "platform switched on again" || fail "platform not on again"
+
+sf=$(frames sink.flv)
+[ "${sf:-0}" -ge 300 ] && ok "the platform got ${sf} frames in 12 s (one connection went silent at 12 s)" || fail "the platform got ${sf:-0} frames (want >= 300 of 360)"
+[ "$(audio sink.flv)" = "aac" ] && ok "the platform gets the sound (AAC)" || fail "no sound at the platform"
+st=$(frames studio.ts)
+[ "${st:-0}" -ge 120 ] && ok "the studio read ${st} frames in 5 s" || fail "the studio read ${st:-0} frames"
+it=$(frames intruder.ts)
+[ "${it:-0}" -eq 0 ] && ok "a wrong passphrase gets nothing" || fail "a wrong passphrase read ${it} frames"
+grep -q 'blocked' send.log && ok "link 2 went silent at 12 s" || fail "link 2 was not blocked"
+
+echo "--- sender"; tail -5 send.log
+echo "--- myobs-bond"; tail -20 bond.log
+echo "--- mediamtx"; tail -20 mediamtx.log
+echo "--- sink"; cat sink.log
+echo "--- studio"; cat studio.log
+echo "--- field"; cat field.log
+if [ "$FAILS" -eq 0 ]; then echo "PASSED: 0 failure(s)"; exit 0; fi
+echo "FAILED: $FAILS failure(s)"; exit 1

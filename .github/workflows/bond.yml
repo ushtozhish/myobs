@@ -1,0 +1,45 @@
+name: bond-server
+
+# The MyOBS bonding server (tools/bond-server, bondctl): built and tested on Linux. Called by build.yml for every
+# MyOBS build (its files go into the program); runs by itself on the bond development branches (no Windows build).
+on:
+  workflow_call:
+  push:
+    branches: ['bond/**']
+  workflow_dispatch:
+
+jobs:
+  bond-server:
+    # the bonding server for a rented Linux server (tools/bond-server): built for x86-64 and ARM64 on the oldest
+    # supported glibc (Ubuntu 22.04: runs on Ubuntu 22.04+, Debian 12+), tested end to end (e2e-test.sh)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq g++-aarch64-linux-gnu ffmpeg > /dev/null
+      - name: Build myobs-bond (x86-64, ARM64)
+        run: |
+          V=$(sed -n 's/.*project(myobs VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          echo "version $V"
+          mkdir -p out/linux-amd64 out/linux-arm64
+          g++ -std=c++17 -O2 -Wall -Wextra -DMYOBS_BOND_VERSION="\"$V\"" tools/bond-server/main.cpp -o out/linux-amd64/myobs-bond -lpthread -static-libstdc++ -static-libgcc
+          aarch64-linux-gnu-g++ -std=c++17 -O2 -Wall -DMYOBS_BOND_VERSION="\"$V\"" tools/bond-server/main.cpp -o out/linux-arm64/myobs-bond -lpthread -static-libstdc++ -static-libgcc
+          g++ -std=c++17 -O2 tools/bond-server/bond-sendtest.cpp -o bond-sendtest -lpthread
+          cp tools/bond-server/mediamtx.yml.in out/
+          file out/*/myobs-bond
+      - name: MediaMTX for the test (the same pinned release the installer puts on the server)
+        run: |
+          curl -sSL -o mtx.tgz https://github.com/bluenviron/mediamtx/releases/download/v1.22.1/mediamtx_v1.22.1_linux_amd64.tar.gz
+          echo "654fefeaefacec7af6b439ab918cddef24189111a50a6df23ee29aa0c0c31d13  mtx.tgz" | sha256sum -c
+          mkdir mtx && tar xzf mtx.tgz -C mtx
+      - name: Upload the server files
+        uses: actions/upload-artifact@v4
+        with:
+          name: bond-server
+          path: out/
+      - name: End-to-end test (field -> 3 connections -> server -> platform and studio)
+        run: bash tools/bond-server/e2e-test.sh "$PWD/out/linux-amd64/myobs-bond" "$PWD/bond-sendtest" "$PWD/mtx/mediamtx" "$PWD/tools/bond-server/mediamtx.yml.in" "$RUNNER_TEMP/e2e"
+
