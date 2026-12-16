@@ -64,13 +64,13 @@ sleep 5
 cp status.json status-on.json
 sleep 5 # the field program ends
 
-frames() { ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 "$1" 2>/dev/null | tr -d '\r'; }
+frames() { ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 "$1" 2>/dev/null | tr -d '\r' | head -1 | tr -dc '0-9'; }
 audio() { ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$1" 2>/dev/null | tr -d '\r'; }
 
 links=$(grep -o '"addr"' status-10s.json | wc -l)
 [ "$links" -ge 3 ] && ok "all 3 connections reach the server ($links)" || fail "connections at the server: $links"
 grep -q '"ready":true' status-10s.json && ok "the stream is on the server" || fail "the stream is not on the server"
-grep -q '"id":"sink"[^}]*"state":"live"' status-22s.json && ok "the platform is live" || fail "the platform is not live"
+grep -q '"id":"sink"[^}]*"state":"live"' status-10s.json && ok "the platform is live" || fail "the platform is not live"
 grep -q '"id":"dead"[^}]*"state":"\(retrying\|connecting\)"' status-22s.json && ok "the closed platform retries" || fail "the closed platform does not retry"
 grep -q '"id":"dead"[^}]*"error":"[^"]\+"' status-22s.json && ok "the closed platform reports why" || fail "no reason for the closed platform"
 grep -q 'testkey' status-22s.json && fail "the stream key is shown in the status" || ok "the stream key is not shown in the status"
