@@ -12,8 +12,9 @@
 //   delivered - the receiver's receiving rate: where to drop to when it is far below the bitrate.
 // Levels (thresholds grow with the SRT latency L - the stream tolerates more with a longer latency):
 //   severe (backlog or round trip over L/2)               - down to 60 % at once (or to what arrives);
-//   heavy  (over L/4, loss over 12 %)                     - down 20 % (or to what arrives), once a second;
-//   mild   (over L/8, loss over 6 %)                      - down 8 %, at most every 2 s;
+//   heavy  (over L/4; loss over 12 % *)                   - down 20 % (or to what arrives), once a second;
+//   mild   (over L/8; loss over 6 % *)                    - down 8 %, at most every 2 s;
+//          * losses only while the backlog is above quiet: their repairs hold the stream up;
 //   clean  (under L/16, loss under 3 %) for 2 s and 4 s after the last drop - up 5 % a second; the rate that was
 //          too much the last time is remembered for 20 s: until then only up to 97 % of it, the last 10 % of the
 //          way 2 % every 3 s - no saw-tooth around the limit.
@@ -152,14 +153,17 @@ public:
 			}
 			return v > th;
 		};
-		/* losses go on while the repairs of earlier ones are sent: alone they never make it severe */
+		/* losses count only when their repairs hold the stream up (the backlog is above quiet): SRT repairs losses
+		 * of a lossy link or of a burst on its own, and a lower bitrate would not help those. Alone they never make
+		 * it severe (the repairs of earlier losses go on while the queues drain). */
+		const bool lossHurts = blEx >= std::max(0.06 * L, 20.0);
 		if (over(blEx, std::max(0.5 * L, 150.0), "backlog +%.0f ms") | over(rttEx, std::max(0.5 * L, 150.0), "round trip +%.0f ms"))
 			raw = Level::Severe;
 		else if (over(blEx, std::max(0.25 * L, 70.0), "backlog +%.0f ms") |
-			 over(rttEx, std::max(0.25 * L, 4 * jitter_ + 50), "round trip +%.0f ms") | over(loss, 12, "loss %.0f %%"))
+			 over(rttEx, std::max(0.25 * L, 4 * jitter_ + 50), "round trip +%.0f ms") | (lossHurts && over(loss, 12, "loss %.0f %%")))
 			raw = Level::Heavy;
 		else if (over(blEx, std::max(0.12 * L, 35.0), "backlog +%.0f ms") |
-			 over(rttEx, std::max(0.12 * L, 3 * jitter_ + 30), "round trip +%.0f ms") | over(loss, 6, "loss %.0f %%"))
+			 over(rttEx, std::max(0.12 * L, 3 * jitter_ + 30), "round trip +%.0f ms") | (lossHurts && over(loss, 6, "loss %.0f %%")))
 			raw = Level::Mild;
 		else if (blEx < std::max(0.06 * L, 20.0) && rttEx < std::max(0.06 * L, 2 * jitter_ + 15) && loss < 3 && slope_ < slopeTh)
 			raw = Level::Clean;

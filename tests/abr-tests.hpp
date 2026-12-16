@@ -38,8 +38,10 @@ struct Net {
 		s.nowMs = now;
 		const double qMs = queueKbit / capacity * 1000.0;
 		s.rttMs = baseRtt + qMs + (Rand() * 2 - 1) * jitterMs;
-		s.lossPct = dropped / (offered * 0.5) * 100.0 + Rand() * lossNoise;
-		s.backlogMs = s.rttMs + 10 + (s.lossPct > 0.5 ? 60 + s.lossPct * 8 : 0);
+		/* losses of a full queue wait for their repair (the backlog grows); random ones are repaired in time */
+		const double overflowPct = dropped / (offered * 0.5) * 100.0;
+		s.lossPct = overflowPct + Rand() * lossNoise;
+		s.backlogMs = s.rttMs + 10 + (overflowPct > 0.5 ? 60 + overflowPct * 8 : 0);
 		s.sendKbps = offered;
 		s.deliveredKbps = std::min(offered, capacity);
 		return s;
@@ -139,6 +141,14 @@ void Cpu()
 	n.For(120);
 	Check(n.decreases <= 1 && n.c.Kbps() >= 5700, "ABR: a lossy (0–4 %), jittery (±25 ms) link with room: no needless drops (" +
 							      std::to_string(n.decreases) + " decreases, " + std::to_string(n.c.Kbps()) + ")");
+
+	/* many losses that SRT repairs in time (bursts on a lossy link, nothing waits): no drops either */
+	Run b(cfg);
+	b.net.capacity = 9000;
+	b.net.lossNoise = 20;
+	b.For(60);
+	Check(b.decreases == 0, "ABR: 0–20 % losses repaired in time (no backlog): the bitrate is not lowered (" + std::to_string(b.decreases) +
+					" decreases)");
 
 	/* a short latency (200 ms, the MyOBS default) reacts too */
 	ab::Config shortCfg = cfg;
