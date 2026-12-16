@@ -212,16 +212,16 @@ public:
 				cleanSince_ = now;
 			/* the rate that was too much the last time: for 20 s only up to just under it, slowly near it */
 			const bool remembered = ceiling_ && now - ceilingAt_ < 20000;
-			const bool near = remembered && cur_ >= ceiling_ * 0.9;
+			const bool nearTop = remembered && cur_ >= ceiling_ * 0.9;
 			const uint32_t top = remembered ? std::min<uint32_t>(cfg_.maxKbps, (uint32_t)(ceiling_ * 0.97)) : cfg_.maxKbps;
-			const int64_t step = near ? 3000 : 1000;
+			const int64_t step = nearTop ? 3000 : 1000;
 			if (cur_ < top && now - cleanSince_ >= 2000 && (lastDecr_ == kNever || now - lastDecr_ >= 4000) &&
 			    (lastIncr_ == kNever || now - lastIncr_ >= step)) {
-				const double add = near ? std::max(30.0, cur_ * 0.02) : std::max(50.0, cur_ * 0.05);
+				const double add = nearTop ? std::max(30.0, cur_ * 0.02) : std::max(50.0, cur_ * 0.05);
 				next = Clamp((uint32_t)std::min<double>(cur_ + add, std::max<uint32_t>(top, cur_)));
 				if (next > cur_) {
 					lastIncr_ = now;
-					reason_ = near ? "clean, close to the last limit" : "clean";
+					reason_ = nearTop ? "clean, close to the last limit" : "clean";
 				}
 			}
 		} else {
