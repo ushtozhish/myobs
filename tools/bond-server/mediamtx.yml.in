@@ -1,0 +1,38 @@
+# MediaMTX for the MyOBS bonding server (written by MyOBS when it installs the server).
+# The bonded stream comes in on SRT (from myobs-bond, 127.0.0.1) as path «live»; the studio reads it on SRT
+# with the passphrase; the platform senders read it on RTSP on 127.0.0.1. Nothing else is open.
+logLevel: warn
+logDestinations: [stdout]
+authMethod: internal
+authInternalUsers:
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: publish
+        path: live
+      - action: read
+        path: live
+  - user: any
+    pass:
+    ips: ["127.0.0.1", "::1"]
+    permissions:
+      - action: api
+api: true
+apiAddress: 127.0.0.1:@API_PORT@
+metrics: false
+pprof: false
+playback: false
+rtsp: true
+rtspTransports: [tcp]
+rtspAddress: 127.0.0.1:@RTSP_PORT@
+rtmp: false
+hls: false
+webrtc: false
+srt: true
+srtAddress: :@SRT_PORT@
+pathDefaults:
+  srtPublishPassphrase: "@PASSPHRASE@"
+  srtReadPassphrase: "@PASSPHRASE@"
+paths:
+  live:
