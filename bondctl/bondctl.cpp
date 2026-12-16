@@ -656,6 +656,16 @@ std::string FirewallScript(const std::vector<int> &ports)
 
 /* ---- the SSH connection ---- */
 
+/* libssh started once for the program (its random generator, its locks). Needed before any libssh call, key making
+ * included: a static libssh starts itself only where the compiler runs constructors (GCC), not with MSVC. */
+bool LibInit()
+{
+	static std::once_flag once;
+	static int rc = -1;
+	std::call_once(once, []() { rc = ssh_init(); });
+	return rc == SSH_OK;
+}
+
 struct ExecResult {
 	bool ran = false; // the command ran to its end (exit code known)
 	int code = -1;
@@ -684,10 +694,7 @@ public:
 	bool Open(const Access &a, std::string *error, std::string *log)
 	{
 		Close();
-		static std::once_flag once;
-		static int initRc = -1;
-		std::call_once(once, []() { initRc = ssh_init(); });
-		if (initRc != SSH_OK) {
+		if (!LibInit()) {
 			*error = "The SSH library could not start";
 			return false;
 		}
@@ -990,6 +997,10 @@ bool EnsureKey(const std::string &keyFile, std::string *pubLine, std::string *er
 {
 	if (keyFile.empty()) {
 		*error = "No key file for this MyOBS";
+		return false;
+	}
+	if (!LibInit()) {
+		*error = "The SSH library could not start";
 		return false;
 	}
 	ssh_key key = nullptr;
