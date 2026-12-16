@@ -79,6 +79,10 @@ grep -q '"id":"sink"[^}]*"state":"\(connecting\|live\|retrying\)"' status-on.jso
 
 sf=$(frames sink.flv)
 [ "${sf:-0}" -ge 300 ] && ok "the platform got ${sf} frames in 12 s (one connection went silent at 9 s)" || fail "the platform got ${sf:-0} frames (want >= 300 of 360)"
+gap=$(ffprobe -v error -select_streams v:0 -show_entries packet=dts_time -of csv=p=0 sink.flv 2>/dev/null | tr -d '\r' | sort -g | awk 'NR>1{d=$1-p; if(d>m)m=d} {p=$1} END{printf "%d", m*1000}')
+span=$(ffprobe -v error -select_streams v:0 -show_entries packet=dts_time -of csv=p=0 sink.flv 2>/dev/null | tr -d '\r' | sort -g | awk 'NR==1{f=$1} {l=$1} END{printf "%.1f", l-f}')
+echo "  platform recording: ${span} s of video, largest gap between frames ${gap} ms"
+[ "${gap:-9999}" -le 150 ] && ok "no frame lost at the platform across the link drop (largest gap ${gap} ms)" || fail "a gap of ${gap} ms in the platform's video"
 [ "$(audio sink.flv)" = "aac" ] && ok "the platform gets the sound (AAC)" || fail "no sound at the platform"
 st=$(frames studio.ts)
 [ "${st:-0}" -ge 100 ] && ok "the studio read ${st} frames in 5 s" || fail "the studio read ${st:-0} frames"
