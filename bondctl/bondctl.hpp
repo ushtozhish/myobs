@@ -31,7 +31,8 @@ namespace myobs::bond {
 struct Access {
 	std::string host;           // IP or name of the server
 	int port = 22;              // SSH
-	std::string user = "root";
+	std::string user = "root";  // another user needs sudo: passwordless, or `password` given on every Install /
+	                            // Apply / Uninstall (sudo -S); Status never needs root
 	std::string password;       // only for the first install (then the key)
 	std::string keyFile;        // this MyOBS's private key (created when missing)
 	std::string knownFingerprint; // SHA256:… of the server's host key; empty = first contact (it is filled in)
