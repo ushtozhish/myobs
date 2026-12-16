@@ -80,6 +80,11 @@ struct ServerState {
 	std::vector<PlatformState> platforms;
 	std::string error;          // why not reachable / not running (English, MyOBS translates)
 	std::string rawJson;
+	// (added with bondctl.cpp)
+	bool installed = false;     // /usr/local/bin/myobs-bond is on the server
+	bool streamApi = false;     // MediaMTX answers (its control API on the server)
+	long long serverTime = 0;   // the server's clock when the state was written (unix seconds)
+	std::string fingerprint;    // the server's host key (SHA256:…), also when the connection was refused for it
 };
 
 // Progress of an install: step text (English, translated by MyOBS) and 0..1.

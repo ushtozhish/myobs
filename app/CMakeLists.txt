@@ -4,8 +4,7 @@ target_link_libraries(myobs PRIVATE myobs-core OBS::libobs Qt6::Widgets Qt6::Net
 target_include_directories(myobs PRIVATE ${CMAKE_SOURCE_DIR}/plugins/common) # hwadapter.hpp: «Decode video on»
 # MyOBS Encoder link (encoder_ui.hpp): the codec of a clip file (probe), requests / results / on-air state files
 target_link_libraries(myobs PRIVATE myobs-encoder-core)
-# the bonding server on a rented Linux server (bond_ui.hpp): install and control over SSH
-target_link_libraries(myobs PRIVATE myobs-bondctl)
+target_link_libraries(myobs PRIVATE myobs-bondctl) # the bonding server on a rented server (bondctl.hpp)
 # main.cpp includes the whole interface (header-only widgets): too many sections for the default object format
 if(MSVC)
   target_compile_options(myobs PRIVATE /bigobj)
