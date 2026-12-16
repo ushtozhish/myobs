@@ -251,29 +251,41 @@ int main(int argc, char **argv)
 		Check(ok, "running again after the port change");
 	}
 
-	/* 8. a user with sudo (password) */
+	/* 8. a user with sudo that asks for the password: the install (with the password) lets the key of this MyOBS
+	 * run the server administration, and only it, without one */
 	{
 		Access op;
 		op.host = host;
 		op.port = port;
 		op.user = "op";
 		op.password = "oppass-123";
-		op.keyFile = work + "/op-no-key";
+		op.keyFile = work + "/op_ed25519";
 		op.knownFingerprint = fingerprint;
-		const ServerState st = Status(op);
-		Print(st);
-		Check(st.reachable && st.running, "Status as a user without root rights: " + st.error);
+		Access noKey = op;
+		noKey.keyFile = work + "/no-such-key";
+		noKey.password.clear();
+		std::string err;
 		Settings s4 = s;
 		s4.srtPort = 8891;
-		std::string err;
-		Check(Apply(op, s4, &err), "Apply as a sudo user with the password (sudo -S) " + err);
-		Settings s5 = s4;
-		s5.platforms = {{"p1", "Test", "rtmp://127.0.0.1:1/live/x", true}};
-		Access noPw = op;
-		noPw.password.clear();
+		Check(!Apply(noKey, s4, &err) && !err.empty(), "no password and no key: refused (" + err + ")");
+		const InstallResult r = Install(op, s4, nullptr);
+		if (!r.ok)
+			std::printf("---- op install log ----\n%s---- end ----\n", r.log.c_str());
+		Check(r.ok && Contains(r.log, "administration helper installed"), "Install as a sudo user with the password: " + (r.ok ? std::string("ok") : r.error));
+		Access opKey = op;
+		opKey.password.clear();
+		const ServerState st = Status(opKey);
+		Print(st);
+		Check(st.reachable && st.running, "Status as the sudo user with the key only: " + st.error);
+		s4.platforms = {{"p1", "Test", "rtmp://127.0.0.1:1/live/x", true}};
 		err.clear();
-		const bool applied = Apply(noPw, s5, &err);
-		Check(!applied && !err.empty(), "no password and no key: refused (" + err + ")");
+		Check(Apply(opKey, s4, &err), "Apply as the sudo user with the key only, no password " + err);
+		ServerState st2;
+		Check(WaitFor(opKey, st2, [](const ServerState &x) { return x.running && x.platforms.size() == 1; }), "the sudo user's settings arrived");
+		Settings bad = s4;
+		bad.platforms = {{"p2", "Evil", "file:/etc/cron.d/x", true}};
+		err.clear();
+		Check(!Apply(opKey, bad, &err) && Contains(err, "rtmp://"), "a platform address other than rtmp(s):// / srt:// refused: " + err);
 	}
 
 	/* 9. a kept session: Close and again */

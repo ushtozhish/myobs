@@ -74,8 +74,11 @@ jobs:
           # Ubuntu 24.04 from Docker Hub, or the same image from a mirror when Docker Hub refuses (rate limits)
           for b in ubuntu:24.04 mirror.gcr.io/library/ubuntu:24.04 public.ecr.aws/ubuntu/ubuntu:24.04; do
             docker build -q --build-arg BASE=$b -t myobs-test-server bondctl/test/server && break
-            echo "base image $b failed, next"; sleep 5
+            sleep 10
+            docker build -q --build-arg BASE=$b -t myobs-test-server bondctl/test/server && break
+            echo "base image $b failed twice, next"
           done
+          docker image inspect myobs-test-server > /dev/null
           docker run -d --name srv --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
             --tmpfs /run --tmpfs /run/lock -p 127.0.0.1:2222:22 myobs-test-server
           for i in $(seq 1 60); do docker exec srv systemctl is-active --quiet ssh && break; sleep 1; done
@@ -100,6 +103,15 @@ jobs:
           x 'systemctl is-enabled myobs-bond myobs-mediamtx && systemctl is-active myobs-bond myobs-mediamtx' && ok "services enabled and running" || bad "services"
           x 'grep -q "^srtAddress: :8891" /etc/myobs-bond/mediamtx.yml && grep -q "^srt_port=8891" /etc/myobs-bond/bond.conf' && ok "the new SRT port is in the settings" || bad "SRT port not changed"
           x 'ls /tmp/myobs-up-* 2>/dev/null' && bad "uploads left in /tmp" || ok "no uploads left in /tmp"
+          # the sudo user «op»: the helper and nothing else as root without a password, and the helper checks what it gets
+          [ "$(x 'stat -c %a /etc/sudoers.d/myobs-bond /usr/local/sbin/myobs-bond-admin | tr "\n" " "')" = "440 755 " ] && ok "sudoers drop-in 440, helper 755" || bad "sudoers / helper modes"
+          x 'visudo -c >/dev/null' && ok "sudoers valid" || bad "sudoers invalid"
+          x "su op -c 'sudo -n true' 2>/dev/null" && bad "op runs anything as root without a password" || ok "op cannot run other commands as root without a password"
+          before=$(x 'md5sum < /etc/myobs-bond/bond.conf')
+          x "su op -c 'printf \"bond_port=5000\\nsrt_port=8891\\napi_port=9997\\nrtsp_port=8554\\nbroadcast=1\\nplatform=1\\tx\\tX\\tfile:/etc/cron.d/x\\n\" > /tmp/bad.conf; printf abcdefghij0123 > /tmp/p; sudo -n /usr/local/sbin/myobs-bond-admin apply /tmp/bad.conf /tmp/p'" && bad "the helper took a file: address" || ok "the helper refuses a file: platform address"
+          x "su op -c 'printf \"bond_port=5000\\nsrt_port=8891\\napi_port=1\\n\" > /tmp/bad2.conf; printf abcdefghij0123 > /tmp/p; sudo -n /usr/local/sbin/myobs-bond-admin apply /tmp/bad2.conf /tmp/p'" && bad "the helper took api_port=1" || ok "the helper refuses other MediaMTX ports"
+          x "su op -c 'printf \"bond_port=5000\\nsrt_port=8891\\n\" > /tmp/ok.conf; printf \"a|b;\\\$(id)xxxxxx\" > /tmp/p2; sudo -n /usr/local/sbin/myobs-bond-admin apply /tmp/ok.conf /tmp/p2'" && bad "the helper took a passphrase with | ; \$" || ok "the helper refuses a passphrase with other characters"
+          [ "$(x 'md5sum < /etc/myobs-bond/bond.conf')" = "$before" ] && ok "bond.conf unchanged by the refused attempts" || bad "bond.conf changed"
           x 'cat /etc/myobs-bond/firewall; /usr/local/bin/mediamtx --version'
           if x 'ufw status | grep -q "Status: active"'; then
             x 'ufw status'
@@ -117,7 +129,7 @@ jobs:
           F=0
           x() { docker exec srv sh -c "$1"; }
           x 'systemctl cat myobs-bond >/dev/null 2>&1' && { echo "[FAIL] myobs-bond unit still there"; F=1; } || echo "[ OK ] no myobs-bond service"
-          x 'ls /etc/myobs-bond /usr/local/bin/myobs-bond /usr/local/bin/mediamtx /etc/systemd/system/myobs-*.service 2>/dev/null' && { echo "[FAIL] files left"; F=1; } || echo "[ OK ] no files left"
+          x 'ls /etc/myobs-bond /usr/local/bin/myobs-bond /usr/local/bin/mediamtx /etc/systemd/system/myobs-*.service /etc/sudoers.d/myobs-bond /usr/local/sbin/myobs-bond-admin 2>/dev/null' && { echo "[FAIL] files left"; F=1; } || echo "[ OK ] no files left"
           if x 'ufw status | grep -q "Status: active"'; then
             x 'ufw status | grep -q "/udp"' && { echo "[FAIL] ufw rules left"; x 'ufw status'; F=1; } || echo "[ OK ] ufw rules removed"
           fi

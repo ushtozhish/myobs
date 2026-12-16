@@ -7,10 +7,13 @@
 // (install + mv: a reader never sees half a file). Secrets (stream keys, the passphrase) travel only in file
 // contents, never on a command line, and are never written to the log.
 //
-// Root: the user «root» (or any user with uid 0) runs the scripts as they are. Another user needs sudo: without a
-// password when the server allows it («sudo -n»), otherwise with the password given in Access («sudo -S», the
-// password through the command's input). Such a user therefore has to give the password for every Install / Apply
-// / Uninstall unless sudo is passwordless for them; the state (Status) needs no root.
+// Root: the user «root» (or any user with uid 0) runs the install scripts as they are. Another user needs sudo: without
+// a password when the server allows it («sudo -n»), otherwise with the password given in Access («sudo -S», the
+// password through the command's input). Settings and removal go through one root-owned helper the install puts on
+// the server (/usr/local/sbin/myobs-bond-admin, AdminScript() below; root uses it too); for a user other than root the
+// install also writes /etc/sudoers.d/myobs-bond so that user may run that helper - and nothing else - as root without
+// a password. So after the install with the password, Apply / Status / Uninstall need only the key. The state
+// (Status) never needs root.
 
 #include "bondctl.hpp"
 
@@ -221,16 +224,6 @@ std::string LineValue(const std::string &text, const std::string &key)
 		}
 	}
 	return {};
-}
-
-std::string Replace(std::string s, const std::string &from, const std::string &to)
-{
-	size_t p = 0;
-	while ((p = s.find(from, p)) != std::string::npos) {
-		s.replace(p, from.size(), to);
-		p += to.size();
-	}
-	return s;
 }
 
 /* ---- a small JSON reader: enough for `myobs-bond status` ---- */
@@ -555,11 +548,21 @@ bool SettingsValid(const Settings &s, std::string *why)
 		}
 	if (!PassphraseValid(s.passphrase, why))
 		return false;
-	for (const Platform &p : s.platforms)
+	for (const Platform &p : s.platforms) {
 		if (Clean(p.id).empty()) {
 			*why = "A platform has no id";
 			return false;
 		}
+		const std::string u = Clean(p.url);
+		if (!u.empty() && !(u.rfind("rtmp://", 0) == 0 || u.rfind("rtmps://", 0) == 0 || u.rfind("srt://", 0) == 0)) {
+			*why = "The address of «" + Clean(p.name) + "» must start with rtmp://, rtmps:// or srt://";
+			return false;
+		}
+		if (u.find(' ') != std::string::npos) {
+			*why = "The address of «" + Clean(p.name) + "» has a space in it";
+			return false;
+		}
+	}
 	return true;
 }
 
@@ -578,23 +581,6 @@ std::string BondConf(const Settings &s)
 		c += "platform=" + std::string(p.enabled ? "1" : "0") + "\t" + Clean(p.id) + "\t" + Clean(p.name) + "\t" + url + "\n";
 	}
 	return c;
-}
-
-bool MediaMtxYml(const Settings &s, std::string &out, std::string *why)
-{
-	std::string tpl;
-	const std::string dir = ServerFilesDir();
-	const std::string path = JoinPath(dir, "mediamtx.yml.in");
-	if (dir.empty() || !ReadFile(path, tpl)) {
-		*why = "The server files of MyOBS are missing (" + path + ")";
-		return false;
-	}
-	tpl = Replace(tpl, "@API_PORT@", std::to_string(kApiPort));
-	tpl = Replace(tpl, "@RTSP_PORT@", std::to_string(kRtspPort));
-	tpl = Replace(tpl, "@SRT_PORT@", std::to_string(s.srtPort));
-	tpl = Replace(tpl, "@PASSPHRASE@", s.passphrase);
-	out = tpl;
-	return true;
 }
 
 const char *kUnitMediaMtx = "[Unit]\n"
@@ -627,31 +613,101 @@ const char *kUnitBond = "[Unit]\n"
 			"WantedBy=multi-user.target\n";
 
 /* the firewall: the ports MyOBS opened are remembered in /etc/myobs-bond/firewall («ufw 5000» / «firewalld 5000»)
- * so a port change or the removal closes exactly those. ufw is never switched on by MyOBS. */
-std::string FirewallScript(const std::vector<int> &ports)
+ * so a port change or the removal closes exactly those. ufw is never switched on by MyOBS. $WANT: the ports. */
+const char *kFirewall =
+	"F=/etc/myobs-bond/firewall\n"
+	"ufw_on() { command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; }\n"
+	"fwd_on() { command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; }\n"
+	"if [ -f \"$F\" ]; then\n"
+	"  while read -r tool port; do\n"
+	"    keep=0; for w in $WANT; do [ \"$w\" = \"$port\" ] && keep=1; done\n"
+	"    [ $keep = 1 ] && continue\n"
+	"    case \"$tool\" in\n"
+	"      ufw) command -v ufw >/dev/null 2>&1 && ufw delete allow \"$port/udp\" ;;\n"
+	"      firewalld) fwd_on && { firewall-cmd --remove-port=\"$port/udp\"; firewall-cmd --permanent --remove-port=\"$port/udp\"; } ;;\n"
+	"    esac\n"
+	"  done < \"$F\"\n"
+	"fi\n"
+	"if [ -d /etc/myobs-bond ]; then\n"
+	"  : > \"$F.new\"\n"
+	"  if [ -n \"$WANT\" ] && ufw_on; then for p in $WANT; do ufw allow \"$p/udp\" comment 'MyOBS bonding'; echo \"ufw $p\" >> \"$F.new\"; done; fi\n"
+	"  if [ -n \"$WANT\" ] && fwd_on; then for p in $WANT; do firewall-cmd --add-port=\"$p/udp\"; firewall-cmd --permanent --add-port=\"$p/udp\"; echo \"firewalld $p\" >> \"$F.new\"; done; fi\n"
+	"  mv -f \"$F.new\" \"$F\"\n"
+	"fi\n";
+
+/* /usr/local/sbin/myobs-bond-admin (root, 755): the only thing a user other than root may run as root without a
+ * password (/etc/sudoers.d/myobs-bond), so MyOBS needs only its key after the install. It cannot be used to run
+ * anything else as root: it takes the new settings from files, checks every line (known keys, ports, a passphrase of
+ * the allowed characters, platform addresses rtmp:// rtmps:// srt:// only - MediaMTX's and FFmpeg's other ways in
+ * stay closed) and makes mediamtx.yml itself from its root-owned template. root uses it too (one way for all).
+ *   myobs-bond-admin apply <bond.conf> <passphrase file>   the files are removed afterwards
+ *   myobs-bond-admin uninstall */
+std::string AdminScript()
 {
-	std::string want;
-	for (int p : ports)
-		want += (want.empty() ? "" : " ") + std::to_string(p);
-	return "F=/etc/myobs-bond/firewall; WANT=" + Q(want) +
-	       "\n"
-	       "ufw_on() { command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; }\n"
-	       "fwd_on() { command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; }\n"
-	       "if [ -f \"$F\" ]; then\n"
-	       "  while read -r tool port; do\n"
-	       "    keep=0; for w in $WANT; do [ \"$w\" = \"$port\" ] && keep=1; done\n"
-	       "    [ $keep = 1 ] && continue\n"
-	       "    case \"$tool\" in\n"
-	       "      ufw) command -v ufw >/dev/null 2>&1 && ufw delete allow \"$port/udp\" ;;\n"
-	       "      firewalld) fwd_on && { firewall-cmd --remove-port=\"$port/udp\"; firewall-cmd --permanent --remove-port=\"$port/udp\"; } ;;\n"
-	       "    esac\n"
-	       "  done < \"$F\"\n"
-	       "fi\n"
-	       ": > \"$F.new\"\n"
-	       "if [ -n \"$WANT\" ] && ufw_on; then for p in $WANT; do ufw allow \"$p/udp\" comment 'MyOBS bonding'; echo \"ufw $p\" >> \"$F.new\"; done; fi\n"
-	       "if [ -n \"$WANT\" ] && fwd_on; then for p in $WANT; do firewall-cmd --add-port=\"$p/udp\"; firewall-cmd --permanent --add-port=\"$p/udp\"; echo \"firewalld $p\" >> \"$F.new\"; done; fi\n"
-	       "if [ -d /etc/myobs-bond ]; then mv -f \"$F.new\" \"$F\"; else rm -f \"$F.new\"; fi\n"
-	       "true\n";
+	return std::string(
+		       "#!/bin/sh\n"
+		       "# MyOBS bonding server administration (written by MyOBS, bondctl). See /etc/sudoers.d/myobs-bond.\n"
+		       "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export PATH; LC_ALL=C; export LC_ALL\n"
+		       "D=/etc/myobs-bond\n"
+		       "die() { echo \"myobs-bond-admin: $*\" >&2; exit 2; }\n"
+		       "port_ok() { case \"$1\" in ''|*[!0-9]*) return 1;; esac; [ \"$1\" -ge 1 ] && [ \"$1\" -le 65535 ]; }\n"
+		       "case \"${1:-}\" in\n"
+		       "apply)\n"
+		       "  conf=${2:-}; pass=${3:-}\n"
+		       "  for f in \"$conf\" \"$pass\"; do [ -f \"$f\" ] && [ ! -L \"$f\" ] || die \"not a file: $f\"; done\n"
+		       "  [ -f $D/mediamtx.yml.in ] || die 'not installed'\n"
+		       "  # a private copy first: what is checked is what is used\n"
+		       "  W=$(mktemp -d) || die 'mktemp'; trap 'rm -rf \"$W\"' EXIT\n"
+		       "  cat \"$conf\" > \"$W/conf\" && cat \"$pass\" > \"$W/pass\" || die 'cannot read the files'\n"
+		       "  rm -f \"$conf\" \"$pass\"; conf=$W/conf; pass=$W/pass\n"
+		       "  B=; S=\n"
+		       "  T=$(printf '\\t')\n"
+		       "  while IFS= read -r line || [ -n \"$line\" ]; do\n"
+		       "    case \"$line\" in ''|'#'*) continue;; esac\n"
+		       "    k=${line%%=*}; v=${line#*=}\n"
+		       "    case \"$k\" in\n"
+		       "      bond_port) port_ok \"$v\" || die \"bad $k\"; B=$v ;;\n"
+		       "      srt_port) port_ok \"$v\" || die \"bad $k\"; S=$v ;;\n"
+		       "      api_port) [ \"$v\" = 9997 ] || die \"bad $k\" ;;\n"
+		       "      rtsp_port) [ \"$v\" = 8554 ] || die \"bad $k\" ;;\n"
+		       "      broadcast) [ \"$v\" = 0 ] || [ \"$v\" = 1 ] || die \"bad $k\" ;;\n"
+		       "      platform)\n"
+		       "        url=$(printf '%s\\n' \"$v\" | cut -f4)\n"
+		       "        case \"$url\" in rtmp://?*|rtmps://?*|srt://?*) ;; *) die 'a platform address must start with rtmp:// rtmps:// or srt://' ;; esac\n"
+		       "        case \"$url\" in *\"$T\"*|*' '*) die 'bad platform address' ;; esac ;;\n"
+		       "      *) die \"unknown setting $k\" ;;\n"
+		       "    esac\n"
+		       "  done < \"$conf\"\n"
+		       "  [ -n \"$B\" ] && [ -n \"$S\" ] && [ \"$B\" != \"$S\" ] || die 'ports missing'\n"
+		       "  P=$(cat \"$pass\")\n"
+		       "  case \"$P\" in *[!A-Za-z0-9._~!*+=:,@^-]*) die 'bad passphrase' ;; esac\n"
+		       "  [ ${#P} -ge 10 ] && [ ${#P} -le 79 ] || die 'bad passphrase length'\n"
+		       "  umask 077\n"
+		       "  sed -e \"s|@API_PORT@|9997|g\" -e \"s|@RTSP_PORT@|8554|g\" -e \"s|@SRT_PORT@|$S|g\" -e \"s|@PASSPHRASE@|$P|g\" $D/mediamtx.yml.in > $D/mediamtx.yml.myobs-new || die 'template'\n"
+		       "  changed=1; cmp -s $D/mediamtx.yml.myobs-new $D/mediamtx.yml 2>/dev/null && changed=0\n"
+		       "  chmod 600 $D/mediamtx.yml.myobs-new && mv -f $D/mediamtx.yml.myobs-new $D/mediamtx.yml || die 'mediamtx.yml'\n"
+		       "  install -m 600 -o root -g root \"$conf\" $D/bond.conf.myobs-new && mv -f $D/bond.conf.myobs-new $D/bond.conf || die 'bond.conf'\n"
+		       "  WANT=\"$B $S\"\n") +
+	       kFirewall +
+	       "  if [ $changed = 1 ] && systemctl is-enabled --quiet myobs-bond 2>/dev/null; then\n"
+	       "    echo 'ports or passphrase changed: restarting the services'; systemctl restart myobs-mediamtx myobs-bond\n"
+	       "  fi\n"
+	       "  echo 'settings written'\n"
+	       "  ;;\n"
+	       "uninstall)\n"
+	       "  systemctl disable --now myobs-bond myobs-mediamtx 2>/dev/null\n"
+	       "  rm -f /etc/systemd/system/myobs-bond.service /etc/systemd/system/myobs-mediamtx.service\n"
+	       "  systemctl daemon-reload\n"
+	       "  systemctl reset-failed myobs-bond myobs-mediamtx 2>/dev/null\n"
+	       "  WANT=\n" +
+	       kFirewall +
+	       "  rm -rf /etc/myobs-bond /run/myobs-bond\n"
+	       "  rm -f /usr/local/bin/myobs-bond /usr/local/bin/mediamtx /etc/sudoers.d/myobs-bond /usr/local/sbin/myobs-bond-admin\n"
+	       "  echo removed\n"
+	       "  ;;\n"
+	       "*) echo 'usage: myobs-bond-admin apply <bond.conf> <passphrase file> | uninstall' >&2; exit 2 ;;\n"
+	       "esac\n"
+	       "exit 0\n";
 }
 
 /* ---- the SSH connection ---- */
@@ -685,6 +741,8 @@ public:
 			s_ = nullptr;
 		}
 		root_ = -1;
+		sudo_ = 0;
+		sudoChecked_ = false;
 	}
 
 	bool Alive() const { return s_ && ssh_is_connected(s_); }
@@ -857,7 +915,10 @@ public:
 				return r;
 			}
 			root_ = Trim(id.out) == "0" ? 1 : 0;
-			if (!root_) {
+		}
+		if (root_ == 0 && !sudoChecked_) {
+			sudoChecked_ = true;
+			{
 				const ExecResult t = Exec("sudo -n true", "", 20);
 				sudo_ = t.ran && t.code == 0 ? 1 : (access_.password.empty() ? 0 : 2);
 				if (sudo_ == 2) {
@@ -877,6 +938,30 @@ public:
 		r.error = "The user «" + Trim(access_.user) + "» cannot act as root: give the password of a user with sudo, or sign in as root";
 		return r;
 	}
+
+	/* myobs-bond-admin as root: root runs it, another user through sudo (no password needed once the install has
+	 * written /etc/sudoers.d/myobs-bond; with the password when one is given) */
+	ExecResult Admin(const std::string &args, int timeoutS)
+	{
+		const std::string cmd = "/usr/local/sbin/myobs-bond-admin " + args;
+		if (root_ < 0) {
+			const ExecResult id = Exec("id -u", "", 20);
+			if (!id.ran)
+				return id;
+			root_ = Trim(id.out) == "0" ? 1 : 0;
+		}
+		if (root_ == 1)
+			return Exec(cmd, "", timeoutS);
+		if (!access_.password.empty())
+			return Exec("sudo -S -p '' " + cmd, access_.password + "\n", timeoutS);
+		ExecResult r = Exec("sudo -n " + cmd, "", timeoutS);
+		if (r.ran && r.code != 0 && r.err.find("password") != std::string::npos)
+			r.err = "The user «" + Trim(access_.user) + "» may not run the MyOBS server administration as root without a password: "
+				"install the server again with the password. (" + Trim(r.err) + ")";
+		return r;
+	}
+
+	bool IsRoot() const { return root_ == 1; }
 
 	ExecResult User(const std::string &script, int timeoutS, const std::string &in = std::string())
 	{
@@ -964,6 +1049,7 @@ private:
 	std::string fingerprint_;
 	int root_ = -1; // 1: uid 0
 	int sudo_ = 0;  // 1: sudo -n, 2: sudo -S with the password, 0: none
+	bool sudoChecked_ = false;
 };
 
 std::string Output(const ExecResult &r)
@@ -1052,36 +1138,22 @@ std::string PlaceScript(const std::string &tmp, const std::string &dest, const s
 	       " " + Q(dest) + "; rc=$?; rm -f " + Q(tmp) + "; [ $rc = 0 ] || exit $rc\n";
 }
 
-/* writes bond.conf and mediamtx.yml; restarts the services when mediamtx.yml changed (ports / passphrase) and
- * `restartIfChanged`; the firewall follows the ports. log gets everything. */
-bool WriteSettings(Conn &c, const Settings &s, bool restartIfChanged, std::string *log, std::string *error)
+/* writes bond.conf and mediamtx.yml through myobs-bond-admin: the services restart when mediamtx.yml changed (ports,
+ * passphrase) and they are already enabled; the firewall follows the ports. log gets everything. */
+bool WriteSettings(Conn &c, const Settings &s, std::string *log, std::string *error)
 {
 	std::string why;
 	if (!SettingsValid(s, &why)) {
 		*error = why;
 		return false;
 	}
-	std::string yml;
-	if (!MediaMtxYml(s, yml, &why)) {
-		*error = why;
+	std::string tConf, tPass;
+	if (!c.Upload(BondConf(s), &tConf, error) || !c.Upload(s.passphrase, &tPass, error))
 		return false;
-	}
-	std::string tConf, tYml;
-	if (!c.Upload(BondConf(s), &tConf, error) || !c.Upload(yml, &tYml, error))
-		return false;
-	std::string script = "set -e\ninstall -d -m 700 -o root -g root /etc/myobs-bond\n"
-			     "changed=1; if [ -f /etc/myobs-bond/mediamtx.yml ] && cmp -s " +
-			     Q(tYml) + " /etc/myobs-bond/mediamtx.yml; then changed=0; fi\n";
-	script += PlaceScript(tYml, "/etc/myobs-bond/mediamtx.yml", "600");
-	script += PlaceScript(tConf, "/etc/myobs-bond/bond.conf", "600");
-	script += "set +e\n" + FirewallScript({s.bondPort, s.srtPort});
-	if (restartIfChanged)
-		script += "if [ $changed = 1 ] && systemctl is-enabled --quiet myobs-bond 2>/dev/null; then echo 'ports or passphrase changed: "
-			  "restarting the services'; systemctl restart myobs-mediamtx myobs-bond; fi\n";
-	script += "echo settings written\n";
-	const ExecResult r = c.Root(script, 120);
+	const ExecResult r = c.Admin("apply " + Q(tConf) + " " + Q(tPass), 120);
 	*log += Output(r);
 	if (!r.ran || r.code != 0) {
+		c.User("rm -f " + Q(tConf) + " " + Q(tPass), 20);
 		*error = "The settings could not be written on the server: " + Tail(r);
 		return false;
 	}
@@ -1324,7 +1396,36 @@ InstallResult Install(const Access &a, const Settings &s, const Progress &progre
 	}
 
 	step("Starting the services", 0.75);
-	if (!WriteSettings(c, s, false, &res.log, &why))
+	{
+		/* the administration helper and the MediaMTX template (root-owned: the helper makes mediamtx.yml from it) */
+		std::string tpl, t0, t3, t4;
+		const std::string tplPath = JoinPath(ServerFilesDir(), "mediamtx.yml.in");
+		if (!ReadFile(tplPath, tpl))
+			return fail("The server files of MyOBS are missing (" + tplPath + ")");
+		if (!c.Upload(AdminScript(), &t0, &why) || !c.Upload(tpl, &t3, &why))
+			return fail(why);
+		std::string script = "set -e\ninstall -d -m 700 -o root -g root /etc/myobs-bond\n" +
+				     PlaceScript(t0, "/usr/local/sbin/myobs-bond-admin", "755") + PlaceScript(t3, "/etc/myobs-bond/mediamtx.yml.in", "600");
+		if (!c.IsRoot()) {
+			/* this user may run the helper (and only it) as root without a password: later Apply / Uninstall with the key */
+			const ExecResult u = c.User("id -un", 20);
+			const std::string name = Trim(u.out);
+			bool nameOk = !name.empty() && name.size() < 64 && !(name[0] >= '0' && name[0] <= '9');
+			for (char ch : name)
+				nameOk = nameOk && ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-' || ch == '.');
+			if (!u.ran || !nameOk)
+				return fail("The server user name could not be read");
+			if (!c.Upload(name + " ALL=(root) NOPASSWD: /usr/local/sbin/myobs-bond-admin\n", &t4, &why))
+				return fail(why);
+			script += "visudo -cf " + Q(t4) + "\n" + PlaceScript(t4, "/etc/sudoers.d/myobs-bond", "440") + "visudo -c >/dev/null\n";
+		}
+		script += "echo 'administration helper installed'\n";
+		const ExecResult r = c.Root(script, 60);
+		res.log += Output(r);
+		if (!r.ran || r.code != 0)
+			return fail("The server administration could not be installed: " + Tail(r));
+	}
+	if (!WriteSettings(c, s, &res.log, &why))
 		return fail(why);
 	{
 		std::string t1, t2;
@@ -1381,13 +1482,13 @@ bool Apply(const Access &a, const Settings &s, std::string *error)
 			*error = e;
 		return false;
 	}
-	const ExecResult r = c.User("[ -x /usr/local/bin/myobs-bond ] && echo yes || echo no", 20);
+	const ExecResult r = c.User("[ -x /usr/local/bin/myobs-bond ] && [ -x /usr/local/sbin/myobs-bond-admin ] && echo yes || echo no", 20);
 	if (!r.ran || Trim(r.out) != "yes") {
 		if (error)
 			*error = "The bonding server is not installed";
 		return false;
 	}
-	if (!WriteSettings(c, s, true, &log, &e)) {
+	if (!WriteSettings(c, s, &log, &e)) {
 		if (error)
 			*error = e;
 		return false;
@@ -1410,15 +1511,7 @@ bool Uninstall(const Access &a, std::string *error)
 			*error = e;
 		return false;
 	}
-	const ExecResult r = c.Root("systemctl disable --now myobs-bond myobs-mediamtx 2>/dev/null\n"
-				    "rm -f /etc/systemd/system/myobs-bond.service /etc/systemd/system/myobs-mediamtx.service\n"
-				    "systemctl daemon-reload\n"
-				    "systemctl reset-failed myobs-bond myobs-mediamtx 2>/dev/null\n" +
-					    FirewallScript({}) +
-					    "rm -rf /etc/myobs-bond /run/myobs-bond\n"
-					    "rm -f /usr/local/bin/myobs-bond /usr/local/bin/mediamtx\n"
-					    "echo removed\n",
-				    120);
+	const ExecResult r = c.Admin("uninstall", 120);
 	if (!r.ran || r.code != 0) {
 		if (error)
 			*error = "The bonding server could not be removed: " + Tail(r);
