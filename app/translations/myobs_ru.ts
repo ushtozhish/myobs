@@ -2567,6 +2567,18 @@ Return feed to the guest: %7</source>
         <source>the bonding server address is not valid</source>
         <translation>адрес сервера бондинга неверный</translation>
     </message>
+    <message>
+        <source>adaptive bitrate: the receiver&apos;s address is not an IPv4 address or name</source>
+        <translation>подстройка битрейта: адрес приёмника — не IPv4-адрес и не имя</translation>
+    </message>
+    <message>
+        <source>adaptive bitrate works for SRT caller and bonding only</source>
+        <translation>подстройка битрейта работает только для SRT Caller и бондинга</translation>
+    </message>
+    <message>
+        <source>adaptive bitrate: this encoder cannot change its bitrate while it runs</source>
+        <translation>подстройка битрейта: этот кодировщик не умеет менять битрейт на ходу</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -5856,6 +5868,46 @@ Right click — the «Stream» window (state of every platform).</source>
     <message>
         <source> · lost %1</source>
         <translation> · потеряно %1</translation>
+    </message>
+    <message>
+        <source>Adjust the bitrate to the connections</source>
+        <translation>Подстраивать битрейт под подключения</translation>
+    </message>
+    <message>
+        <source>When the connections carry less (a modem loses signal), the video bitrate goes down at once and comes back up slowly when they can carry more — the picture does not break up</source>
+        <translation>Когда подключения пропускают меньше (модем теряет сигнал), битрейт видео сразу снижается и медленно возвращается, когда они снова могут больше, — картинка не рассыпается</translation>
+    </message>
+    <message>
+        <source> kbit/s</source>
+        <translation> кбит/с</translation>
+    </message>
+    <message>
+        <source>automatic</source>
+        <translation>авто</translation>
+    </message>
+    <message>
+        <source>from</source>
+        <translation>от</translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation>до</translation>
+    </message>
+    <message>
+        <source>The lowest video bitrate; automatic — a sixth of the highest, at least 300</source>
+        <translation>Самый низкий битрейт видео; авто — шестая часть самого высокого, не меньше 300</translation>
+    </message>
+    <message>
+        <source>The highest video bitrate; automatic — the bitrate of «Stream» settings</source>
+        <translation>Самый высокий битрейт видео; авто — битрейт из настроек «Стрим»</translation>
+    </message>
+    <message>
+        <source>The stream gets an encoder of its own with a constant bitrate (CBR).</source>
+        <translation>У потока будет свой кодировщик с постоянным битрейтом (CBR).</translation>
+    </message>
+    <message>
+        <source>bitrate now %1 kbit/s (%2…%3)</source>
+        <translation>битрейт сейчас %1 кбит/с (%2…%3)</translation>
     </message>
 </context>
 <context>
@@ -11488,6 +11540,10 @@ The program does not change.</source>
     <message>
         <source>Bonding server</source>
         <translation>Сервер бондинга</translation>
+    </message>
+    <message>
+        <source>Bitrate</source>
+        <translation>Битрейт</translation>
     </message>
 </context>
 <context>

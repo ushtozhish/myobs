@@ -7,6 +7,10 @@
 // Sender: MyOBS's own SRT output over several connections of this computer. The SRT output calls a local port;
 // every packet goes out over the connection with the most room (window / packets in flight), losses shrink a
 // connection's window, acknowledgements widen it - a slow or dead link gets less and less, a good one more.
+// The sender sits between the SRT output and the network, so it also sees how the SRT stream is doing (Flow:
+// packets sent and not yet acknowledged, the receiver's round trip and rate, retransmissions) - the signals of
+// the adaptive bitrate (core/abr.hpp). «Direct» mode: one plain connection, no SRTLA (a relay for an ordinary
+// SRT caller that wants the same signals).
 //
 // Protocol (all big-endian): 2-byte type. REG1 (0x9200) + 256-byte id: a new group (the sender's random half);
 // REG2 (0x9201) + id: the receiver's answer with its half filled in, then the sender registers every
@@ -45,6 +49,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -87,6 +92,10 @@ inline bool NetInit() { return true; }
 inline int64_t NowMs()
 {
 	return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+inline int64_t NowUs()
+{
+	return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
 struct Addr {
@@ -149,6 +158,17 @@ inline int32_t SrtSeq(const uint8_t *p, int n)
 inline bool IsSrtCtrl(const uint8_t *p, int n, uint16_t t)
 {
 	return n >= kSrtMinLen && Type(p, n) == t;
+}
+/* an SRT data packet sent again (the R flag of the message number word, SRT 1.3+) */
+inline bool SrtRetransmitted(const uint8_t *p, int n)
+{
+	return n >= kSrtMinLen && !(p[0] & 0x80) && (p[4] & 0x04);
+}
+/* a - b over SRT's 31-bit sequence numbers (negative: a is before b) */
+inline int32_t SrtSeqDiff(int32_t a, int32_t b)
+{
+	int32_t d = (int32_t)(((uint32_t)a - (uint32_t)b) & 0x7FFFFFFF);
+	return d >= 0x40000000 ? d - 0x40000000 - 0x40000000 : d;
 }
 
 inline void NonBlocking(Socket s)
@@ -643,15 +663,21 @@ public:
 	Sender &operator=(const Sender &) = delete;
 
 	/* the SRT output calls 127.0.0.1:LocalPort(); everything goes to host:port over the connections of `localIps`
-	 * (empty: every connection of this computer with a way to the internet) */
-	bool Start(const std::string &host, uint16_t port, std::vector<std::string> localIps, std::string *error = nullptr)
+	 * (empty: every connection of this computer with a way to the internet).
+	 * direct: no SRTLA - one ordinary connection (the system's route) to an ordinary SRT listener; the packets pass
+	 * unchanged both ways and Flow() reports the stream (adaptive bitrate of a plain SRT caller) */
+	bool Start(const std::string &host, uint16_t port, std::vector<std::string> localIps, std::string *error = nullptr,
+		   bool direct = false)
 	{
 		Stop();
 		if (!NetInit() || !Resolve(host, port, server_, AF_INET)) {
 			if (error)
-				*error = "the bonding server " + host + " is not found";
+				*error = (direct ? "the SRT receiver " : "the bonding server ") + host + " is not found (IPv4)";
 			return false;
 		}
+		direct_ = direct;
+		if (direct)
+			localIps = {"0.0.0.0"};
 		if (localIps.empty())
 			for (const Interface &i : Interfaces())
 				if (i.gateway)
@@ -679,8 +705,14 @@ public:
 				if (i.ipv4 == ip)
 					l->name = i.name;
 			Open(*l);
+			if (direct) {
+				l->name = "direct";
+				l->up = l->sock != kNoSocket;
+			}
 			links_.push_back(std::move(l));
 		}
+		registered_ = direct;
+		ResetFlow();
 		if (links_.empty()) {
 			if (error)
 				*error = "no internet connection to send over";
@@ -713,6 +745,55 @@ public:
 		stats_.clear();
 	}
 
+	bool Direct() const { return direct_; }
+
+	/* What the SRT stream through this sender is doing (the adaptive bitrate, core/abr.hpp). The counters only
+	 * grow - the caller takes differences between two calls; backlogPkts is the average since the previous call. */
+	struct Flow {
+		int64_t atMs = 0;
+		uint64_t dataPkts = 0;    // SRT data packets from the SRT output, first sends
+		uint64_t retransPkts = 0; // SRT data packets sent again (losses repaired)
+		uint64_t dataBytes = 0;   // all SRT data bytes (first sends and again)
+		uint64_t nakPkts = 0;     // packets the receiver reported missing (every entry of every NAK)
+		uint64_t acks = 0;        // SRT acknowledgements from the receiver
+		double backlogPkts = -1;  // packets sent and not yet acknowledged: average over the acknowledgements since the
+					  // previous call; with none since then, the count now; -1 nothing sent yet
+		int64_t ackAgeMs = -1;    // since the last acknowledgement, -1 none yet
+		int rttUs = -1;           // the receiver's round trip (from its SRT ACK), -1 unknown
+		int64_t recvBytesPerSec = -1; // the receiver's receiving rate (full SRT ACK), -1 unknown
+		int linksUp = 0;
+	};
+	Flow TakeFlow()
+	{
+		Flow f;
+		f.atMs = NowMs();
+		f.dataPkts = flowPkts_.load();
+		f.retransPkts = flowRetrans_.load();
+		f.dataBytes = flowBytes_.load();
+		f.nakPkts = flowNak_.load();
+		f.acks = flowAcks_.load();
+		f.rttUs = flowRttUs_.load();
+		f.recvBytesPerSec = flowRecvBps_.load();
+		const int64_t lastAck = flowAckMs_.load();
+		f.ackAgeMs = lastAck ? f.atMs - lastAck : -1;
+		{
+			std::lock_guard<std::mutex> l(flowMutex_);
+			if (backlogN_) {
+				f.backlogPkts = backlogSum_ / (double)backlogN_;
+				backlogSum_ = 0;
+				backlogN_ = 0;
+			}
+		}
+		const int32_t top = maxSeq_.load(), ack = lastAck_.load();
+		if (f.backlogPkts < 0 && top >= 0 && ack >= 0)
+			f.backlogPkts = std::max(0, SrtSeqDiff(top + 1, ack));
+		for (const LinkStats &l : Stats())
+			f.linksUp += l.up;
+		return f;
+	}
+	/* the receiver's round trip from its last SRT acknowledgement (microseconds), -1 unknown */
+	int ReceiverRttUs() const { return flowRttUs_.load(); }
+
 	uint16_t LocalPort() const { return localPort_; }
 	bool Running() const { return local_ != kNoSocket; }
 
@@ -742,8 +823,22 @@ public:
 		}
 	}
 
+	/* tests: a connection carries at most `kbps` (0: no limit again), as a mobile link whose capacity dropped: what
+	 * does not fit at once waits in the link's queue (the round trip grows), beyond `queueMs` it is lost */
+	void SetLinkLimit(size_t i, int kbps, int queueMs = 300)
+	{
+		std::lock_guard<std::mutex> l(statsMutex_);
+		if (i >= limits_.size())
+			limits_.resize(i + 1, {0, 0});
+		limits_[i] = {std::max(0, kbps), std::max(1, queueMs)};
+	}
+
 private:
 	static constexpr int kPktLog = 256, kWinMin = 1000, kWinDef = 20000, kWinMax = 60000, kWinDecr = 100, kWinIncr = 30;
+	struct Queued { /* SetLinkLimit: a packet waiting for its turn on a limited connection */
+		int64_t dueUs = 0;
+		std::vector<uint8_t> data;
+	};
 	struct Link {
 		std::string ip, name, error;
 		Socket sock = kNoSocket;
@@ -756,8 +851,32 @@ private:
 		uint64_t bytes = 0, bytesMark = 0, naks = 0;
 		double kbps = 0;
 		int rtt = -1;
+		double busyUntilMs = 0;    // SetLinkLimit: when the queue is empty again
+		std::deque<Queued> queue;  // SetLinkLimit
 		Link() { std::fill(std::begin(log), std::end(log), -1); }
 	};
+
+	void ResetFlow()
+	{
+		flowPkts_ = 0;
+		flowRetrans_ = 0;
+		flowBytes_ = 0;
+		flowNak_ = 0;
+		flowAcks_ = 0;
+		ResetSeq();
+	}
+	/* a new SRT connection (its handshake): new sequence numbers, a new round trip; the counters go on */
+	void ResetSeq()
+	{
+		flowAckMs_ = 0;
+		flowRttUs_ = -1;
+		flowRecvBps_ = -1;
+		maxSeq_ = -1;
+		lastAck_ = -1;
+		std::lock_guard<std::mutex> l(flowMutex_);
+		backlogSum_ = 0;
+		backlogN_ = 0;
+	}
 
 	void Open(Link &l)
 	{
@@ -787,19 +906,69 @@ private:
 		std::lock_guard<std::mutex> l(statsMutex_);
 		return i < blocked_.size() && blocked_[i];
 	}
+	std::pair<int, int> Limit(size_t i)
+	{
+		std::lock_guard<std::mutex> l(statsMutex_);
+		return i < limits_.size() ? limits_[i] : std::pair<int, int>{0, 0};
+	}
+
+	void SendRaw(Link &l, const void *p, int n)
+	{
+		if (l.sock == kNoSocket)
+			return;
+		if (sendto(l.sock, (const char *)p, n, 0, (const sockaddr *)&server_.ss, server_.len) != n) {
+			if (!direct_) {
+				l.up = false; /* the connection went away: it will register again when it is back */
+				l.lastRcvd = 0;
+			}
+		} else {
+			l.lastSent = NowMs();
+			l.bytes += (uint64_t)n;
+		}
+	}
 
 	void SendLink(size_t i, const void *p, int n)
 	{
 		Link &l = *links_[i];
 		if (l.sock == kNoSocket || Blocked(i))
 			return;
-		if (sendto(l.sock, (const char *)p, n, 0, (const sockaddr *)&server_.ss, server_.len) != n) {
-			l.up = false; /* the connection went away: it will register again when it is back */
-			l.lastRcvd = 0;
-		} else {
-			l.lastSent = NowMs();
-			l.bytes += (uint64_t)n;
+		const std::pair<int, int> lim = Limit(i);
+		if (lim.first <= 0 && l.queue.empty()) {
+			SendRaw(l, p, n);
+			return;
 		}
+		/* a limited connection (tests): its turn after what waits before it; a full queue loses the packet */
+		const double now = NowUs() / 1000.0;
+		l.busyUntilMs = std::max(l.busyUntilMs, now);
+		if (lim.first > 0 && l.busyUntilMs - now > lim.second) {
+			l.lastSent = NowMs();
+			return;
+		}
+		if (lim.first > 0)
+			l.busyUntilMs += n * 8.0 / lim.first; /* kbit/s = bit/ms */
+		Queued q;
+		q.dueUs = (int64_t)(l.busyUntilMs * 1000.0);
+		q.data.assign((const uint8_t *)p, (const uint8_t *)p + n);
+		l.queue.push_back(std::move(q));
+	}
+
+	/* the limited connections' packets whose turn came; true while any still wait */
+	bool FlushQueues()
+	{
+		bool waiting = false;
+		const int64_t now = NowUs();
+		for (size_t i = 0; i < links_.size(); i++) {
+			Link &l = *links_[i];
+			if (l.queue.empty())
+				continue;
+			const bool unlimited = Limit(i).first <= 0;
+			while (!l.queue.empty() && (unlimited || l.queue.front().dueUs <= now)) {
+				SendRaw(l, l.queue.front().data.data(), (int)l.queue.front().data.size());
+				l.queue.pop_front();
+			}
+			waiting = waiting || !l.queue.empty();
+		}
+		return waiting;
 	}
 
 	void SendReg(size_t i, uint16_t type)
@@ -837,6 +1006,20 @@ private:
 				return;
 			client_ = from;
 			fromClient_++;
+			const int32_t seq = SrtSeq(b, n);
+			if (seq < 0 && IsSrtCtrl(b, n, kSrtHandshake))
+				ResetSeq();
+			if (seq >= 0) { /* the stream's own numbers (adaptive bitrate) */
+				flowBytes_ += (uint64_t)n;
+				if (SrtRetransmitted(b, n)) {
+					flowRetrans_++;
+				} else {
+					flowPkts_++;
+					const int32_t top = maxSeq_.load();
+					if (top < 0 || SrtSeqDiff(seq, top) > 0)
+						maxSeq_ = seq;
+				}
+			}
 			const int i = Pick();
 			if (i < 0) {
 				noLink_++;
@@ -878,6 +1061,30 @@ private:
 		if (n < 20)
 			return;
 		const int32_t upTo = (int32_t)(Be32(b + 16) & 0x7FFFFFFF);
+		/* the stream: sent and not yet acknowledged; the receiver's round trip and rate (full ACK: 7 fields) */
+		{
+			const int32_t top = maxSeq_.load();
+			const int32_t prev = lastAck_.load();
+			if (prev < 0 || SrtSeqDiff(upTo, prev) >= 0)
+				lastAck_ = upTo;
+			flowAcks_++;
+			flowAckMs_ = NowMs();
+			if (top >= 0) {
+				std::lock_guard<std::mutex> l(flowMutex_);
+				backlogSum_ += (uint64_t)std::max(0, SrtSeqDiff(top + 1, lastAck_.load()));
+				backlogN_++;
+			}
+			if (n >= 24) {
+				const uint32_t rtt = Be32(b + 20); /* microseconds */
+				if (rtt > 0 && rtt < 60000000u)
+					flowRttUs_ = (int)rtt;
+			}
+			if (n >= 44) {
+				const uint32_t bps = Be32(b + 40); /* bytes per second */
+				if (bps > 0)
+					flowRecvBps_ = (int64_t)bps;
+			}
+		}
 		for (auto &l : links_) {
 			int count = 0;
 			for (int k = 0; k < kPktLog; k++) {
@@ -910,6 +1117,7 @@ private:
 			uint32_t v = Be32(b + off);
 			if ((v & 0x80000000u) && off + 8 <= n) { /* a range: first .. last */
 				const int32_t first = (int32_t)(v & 0x7FFFFFFF), last = (int32_t)(Be32(b + off + 4) & 0x7FFFFFFF);
+				flowNak_ += (uint64_t)std::clamp(SrtSeqDiff(last, first) + 1, 1, 1 << 20);
 				off += 4;
 				for (int32_t s = first, k = 0; k < 1024; s = (s + 1) & 0x7FFFFFFF, k++) {
 					Nak1(s);
@@ -917,6 +1125,7 @@ private:
 						break;
 				}
 			} else {
+				flowNak_++;
 				Nak1((int32_t)(v & 0x7FFFFFFF));
 			}
 		}
@@ -987,6 +1196,14 @@ private:
 
 	void Housekeeping(int64_t now)
 	{
+		if (direct_) { /* one ordinary connection: no registration, no keepalive; up while it has a socket */
+			for (auto &l : links_) {
+				if (l->sock == kNoSocket && now - l->lastOpen > 3000)
+					Open(*l);
+				l->up = l->sock != kNoSocket;
+			}
+			return;
+		}
 		for (size_t i = 0; i < links_.size(); i++) {
 			Link &l = *links_[i];
 			if (l.sock == kNoSocket && now - l.lastOpen > 3000) /* the connection may be back (a modem re-plugged) */
@@ -1065,6 +1282,7 @@ private:
 	{
 		int64_t nextHk = 0, nextMeasure = NowMs() + 500;
 		lastMeasure_ = NowMs();
+		bool queued = false;
 		std::vector<pollfd> fds;
 		std::vector<size_t> polled;
 		while (!stop_) {
@@ -1076,12 +1294,13 @@ private:
 					fds.push_back({links_[i]->sock, POLLIN, 0});
 					polled.push_back(i);
 				}
-			Poll(fds.data(), fds.size(), 50);
+			Poll(fds.data(), fds.size(), queued ? 1 : 50);
 			if (fds[0].revents & POLLIN)
 				FromSrtClient();
 			for (size_t k = 1; k < fds.size(); k++)
 				if (fds[k].revents & (POLLIN | POLLERR | POLLHUP))
 					FromServer(polled[k - 1]);
+			queued = FlushQueues();
 			const int64_t now = NowMs();
 			if (now >= nextHk) {
 				Housekeeping(now);
@@ -1108,8 +1327,17 @@ private:
 	mutable std::mutex statsMutex_;
 	std::vector<LinkStats> stats_;
 	std::vector<bool> blocked_;
+	std::vector<std::pair<int, int>> limits_; // SetLinkLimit: kbit/s, queue ms
 	int64_t lastMeasure_ = 0;
 	std::atomic<uint64_t> fromClient_{0}, noLink_{0}, fromServer_{0}, toClient_{0}, toClientFailed_{0};
+	bool direct_ = false;
+	/* Flow (adaptive bitrate) */
+	std::atomic<uint64_t> flowPkts_{0}, flowRetrans_{0}, flowBytes_{0}, flowNak_{0}, flowAcks_{0};
+	std::atomic<int64_t> flowAckMs_{0}, flowRecvBps_{-1};
+	std::atomic<int> flowRttUs_{-1};
+	std::atomic<int32_t> maxSeq_{-1}, lastAck_{-1};
+	std::mutex flowMutex_;
+	uint64_t backlogSum_ = 0, backlogN_ = 0;
 };
 
 } // namespace srtla

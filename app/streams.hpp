@@ -134,6 +134,87 @@ private:
 	std::vector<QCheckBox *> boxes_;
 };
 
+/* «Adjust the bitrate to the connections» (SRT caller, bonding): on / off, the lowest and the highest video bitrate
+ * (0 = automatic: the highest = the stream's bitrate, the lowest = a sixth of it). Wraps on narrow windows. */
+class AdaptivePicker : public QWidget {
+public:
+	AdaptivePicker(bool on, int minKbps, int maxKbps, QWidget *parent) : QWidget(parent)
+	{
+		auto *v = new QVBoxLayout(this);
+		v->setContentsMargins(0, 0, 0, 0);
+		box_ = new QCheckBox(TR("Stream", "Adjust the bitrate to the connections"), this);
+		box_->setObjectName("adaptiveBitrate");
+		box_->setChecked(on);
+		box_->setToolTip(TR("Stream", "When the connections carry less (a modem loses signal), the video bitrate goes down at once and comes back up slowly when they can carry more — the picture does not break up"));
+		v->addWidget(box_);
+		auto *row = new QHBoxLayout;
+		auto spin = [this](int value) {
+			auto *s = new QSpinBox(this);
+			s->setRange(0, 50000);
+			s->setSingleStep(100);
+			s->setSuffix(TR("Stream", " kbit/s"));
+			s->setSpecialValueText(TR("Stream", "automatic"));
+			s->setValue(value);
+			s->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+			return s;
+		};
+		auto *fromLabel = new QLabel(TR("Stream", "from"), this);
+		min_ = spin(minKbps);
+		min_->setObjectName("adaptiveMin");
+		min_->setToolTip(TR("Stream", "The lowest video bitrate; automatic — a sixth of the highest, at least 300"));
+		auto *toLabel = new QLabel(TR("Stream", "to"), this);
+		max_ = spin(maxKbps);
+		max_->setObjectName("adaptiveMax");
+		max_->setToolTip(TR("Stream", "The highest video bitrate; automatic — the bitrate of «Stream» settings"));
+		row->addWidget(fromLabel);
+		row->addWidget(min_, 1);
+		row->addWidget(toLabel);
+		row->addWidget(max_, 1);
+		v->addLayout(row);
+		auto *note = new QLabel(TR("Stream", "The stream gets an encoder of its own with a constant bitrate (CBR)."), this);
+		note->setWordWrap(true);
+		note->setStyleSheet("color:#8a8f97");
+		v->addWidget(note);
+		auto enable = [this, fromLabel, toLabel]() {
+			for (QWidget *w : std::initializer_list<QWidget *>{min_, max_, fromLabel, toLabel})
+				w->setEnabled(box_->isChecked());
+		};
+		enable();
+		connect(box_, &QCheckBox::toggled, this, enable);
+		connect(box_, &QCheckBox::clicked, this, [this]() { touched_ = true; });
+	}
+	bool On() const { return box_->isChecked(); }
+	int Min() const { return min_->value(); }
+	int Max() const { return max_->value(); }
+	/* the mode is shown / changed: switching to bonding switches it on unless the operator decided already (the
+	 * first call only remembers the mode: a saved choice stays) */
+	void ModeChanged(const QString &mode)
+	{
+		if (!mode_.isNull() && mode != mode_ && !touched_ && mode == "bond")
+			box_->setChecked(true);
+		mode_ = mode;
+	}
+
+private:
+	QCheckBox *box_ = nullptr;
+	QSpinBox *min_ = nullptr, *max_ = nullptr;
+	bool touched_ = false;
+	QString mode_;
+};
+
+/* the adaptive bitrate of a running SRT stream: «bitrate now 3200 kbit/s (600…6000) ↓», or why it is off */
+inline QString AdaptiveHtml(const myobs::StreamStatus &s)
+{
+	if (s.adaptive && s.targetKbps) {
+		const QString arrow = s.adaptiveTrend < 0 ? QString(" <span style='color:#e07b1e'>↓</span>")
+							  : s.adaptiveTrend > 0 ? QString(" <span style='color:#3ec46d'>↑</span>") : QString();
+		return "<br>" + TR("Stream", "bitrate now %1 kbit/s (%2…%3)").arg(s.targetKbps).arg(s.minKbps).arg(s.maxKbps) + arrow;
+	}
+	if (!s.adaptiveOff.empty())
+		return "<br><span style='color:#8a8f97'>" + i18n::TrCore(s.adaptiveOff).toHtmlEscaped() + "</span>";
+	return QString();
+}
+
 /* the connections of a bonded output, a line each: «● Wi-Fi 3.2 Mbit/s · 45 ms · lost 3» */
 inline QString BondLinksHtml(const myobs::StreamStatus &s)
 {
@@ -210,6 +291,8 @@ struct PlatformCfg {
 	int srtKeyLen = 0;          // 0 = automatic, 16 / 24 / 32
 	QString srtStreamId;
 	QStringList srtBondIps;     // bond: the connections (IPv4) to send over; empty = every one with internet
+	bool srtAdaptive = false;   // caller / bond: the bitrate follows the connections (on by default for bonding)
+	int srtAbrMin = 0, srtAbrMax = 0; // its bounds, kbit/s; 0 = automatic
 	bool autostart = false;     // starts with the program («NDI / SRT выходы»)
 
 	bool IsSrt() const { return preset == "srt"; }
@@ -283,6 +366,9 @@ inline std::vector<PlatformCfg> LoadPlatforms()
 		p.srtLatency = std::clamp(srt["latency"].toInt(200), 20, 8000);
 		p.srtKeyLen = srt["keylen"].toInt(0);
 		p.srtStreamId = srt["streamid"].toString();
+		p.srtAdaptive = srt["adaptive"].toBool(p.srtMode == "bond");
+		p.srtAbrMin = std::clamp(srt["abr_min"].toInt(0), 0, 50000);
+		p.srtAbrMax = std::clamp(srt["abr_max"].toInt(0), 0, 50000);
 		p.autostart = o["autostart"].toBool(false);
 		out.push_back(p);
 	}
@@ -312,6 +398,9 @@ inline void SavePlatforms(const std::vector<PlatformCfg> &list)
 			srt["streamid"] = p.srtStreamId;
 			if (!p.srtBondIps.isEmpty())
 				srt["bond_ips"] = QJsonArray::fromStringList(p.srtBondIps);
+			srt["adaptive"] = p.srtAdaptive;
+			srt["abr_min"] = p.srtAbrMin;
+			srt["abr_max"] = p.srtAbrMax;
 			o["srt"] = srt;
 		}
 		if (p.autostart)
@@ -349,6 +438,9 @@ inline myobs::StreamTarget Target(const PlatformCfg &p)
 		if (p.srtMode == "bond")
 			for (const QString &ip : p.srtBondIps)
 				t.bondIps.push_back(ip.toStdString());
+		t.adaptive = p.srtAdaptive && p.srtMode != "listener";
+		t.minKbps = (uint32_t)std::max(0, p.srtAbrMin);
+		t.maxKbps = (uint32_t)std::max(0, p.srtAbrMax);
 	}
 	return t;
 }
@@ -544,6 +636,11 @@ public:
 			p.srtKeyLen = c.srtKeyLen->currentData().toInt();
 			p.srtStreamId = c.srtStreamId->text().trimmed();
 			p.srtBondIps = c.srtBond ? c.srtBond->Ips() : QStringList();
+			if (c.srtAdaptive) {
+				p.srtAdaptive = c.srtAdaptive->On();
+				p.srtAbrMin = c.srtAdaptive->Min();
+				p.srtAbrMax = c.srtAdaptive->Max();
+			}
 			p.autostart = c.autostart; /* «with the program» is set on «NDI / SRT выходы» */
 			for (const PlatformCfg &was : saved)
 				if (was.id == p.id)
@@ -583,6 +680,7 @@ private:
 		QLineEdit *srtHost = nullptr, *srtStreamId = nullptr;
 		QSpinBox *srtPort = nullptr, *srtLatency = nullptr;
 		BondPicker *srtBond = nullptr;
+		AdaptivePicker *srtAdaptive = nullptr;
 		bool autostart = false;
 	};
 
@@ -733,10 +831,16 @@ private:
 		sg->addWidget(bondLabel, 4, 0);
 		c.srtBond = new BondPicker(p.srtBondIps, c.srtBox);
 		sg->addWidget(c.srtBond, 4, 1, 1, 3);
+		auto *abrLabel = new QLabel(TR("Stream", "Bitrate"), c.srtBox);
+		abrLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+		sg->addWidget(abrLabel, 5, 0);
+		c.srtAdaptive = new AdaptivePicker(p.srtAdaptive, p.srtAbrMin, p.srtAbrMax, c.srtBox);
+		sg->addWidget(c.srtAdaptive, 5, 1, 1, 3);
 		QComboBox *modeBox = c.srtMode;
 		QLineEdit *hostEdit = c.srtHost;
 		BondPicker *bondPick = c.srtBond;
-		auto modeText = [modeBox, hostEdit, hostLabel, bondLabel, bondPick]() {
+		AdaptivePicker *abrPick = c.srtAdaptive;
+		auto modeText = [modeBox, hostEdit, hostLabel, bondLabel, bondPick, abrLabel, abrPick]() {
 			const QString m = modeBox->currentData().toString();
 			const bool listener = m == "listener", bond = m == "bond";
 			hostLabel->setText(listener ? TR("Stream", "Local address") : bond ? TR("Stream", "Bonding server") : TR("Stream", "Address"));
@@ -745,6 +849,9 @@ private:
 								     : TR("Stream", "receiver or server: IP or name"));
 			bondLabel->setVisible(bond);
 			bondPick->setVisible(bond);
+			abrLabel->setVisible(!listener); /* adaptive bitrate: caller and bonding */
+			abrPick->setVisible(!listener);
+			abrPick->ModeChanged(m);
 		};
 		modeText();
 		connect(c.srtMode, &QComboBox::currentIndexChanged, frame, modeText);
@@ -1296,6 +1403,7 @@ private:
 			}
 			if (!s->error.empty() && s->state != myobs::StreamState::Live)
 				text += "<br><span style='color:#8a8f97'>" + i18n::TrCore(s->error).toHtmlEscaped() + "</span>";
+			text += AdaptiveHtml(*s); /* adaptive bitrate: the bitrate now */
 			text += BondLinksHtml(*s); /* bonding: every connection, its rate */
 			row.state->setText(text);
 			const bool isLive = s->state == myobs::StreamState::Live;
