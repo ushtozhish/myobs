@@ -4,7 +4,9 @@
 //   install also uses the user «op» (password «oppass-123», sudo with password) made by the workflow.
 #include "bondctl.hpp"
 
+#include <chrono>
 #include <cstdio>
+#include <thread>
 #include <cstdlib>
 #include <fstream>
 #include <string>
@@ -47,7 +49,7 @@ static bool WaitFor(const Access &a, ServerState &st, bool (*cond)(const ServerS
 		st = s.Status(a);
 		if (cond(st))
 			return true;
-		std::system("sleep 1");
+		std::this_thread::sleep_for(std::chrono::seconds(1));
 	}
 	return false;
 }
@@ -239,7 +241,8 @@ int main(int argc, char **argv)
 		op.keyFile = work + "/op-no-key";
 		op.knownFingerprint = fingerprint;
 		const ServerState st = Status(op);
-		Check(st.reachable && st.running, "Status as a user without root rights");
+		Print(st);
+		Check(st.reachable && st.running, "Status as a user without root rights: " + st.error);
 		Settings s4 = s;
 		s4.srtPort = 8891;
 		std::string err;
@@ -253,11 +256,14 @@ int main(int argc, char **argv)
 
 	/* 9. a kept session: Close and again */
 	{
+		ServerState w;
+		WaitFor(root, w, [](const ServerState &x) { return x.running; }); /* the sudo user's Apply restarted the services */
 		Session ses;
 		ServerState a = ses.Status(root), b = ses.Status(root);
 		ses.Close();
 		ServerState c = ses.Status(root);
-		Check(a.running && b.running && c.running, "Session: polling, closed, reconnected");
+		Print(c);
+		Check(a.running && b.running && c.running, "Session: polling, closed, reconnected: " + a.error + b.error + c.error);
 	}
 
 	std::printf(g_fails ? "bondctl-test install: %d FAILED\n" : "bondctl-test install: all passed\n", g_fails);
