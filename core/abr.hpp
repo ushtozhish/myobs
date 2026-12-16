@@ -11,7 +11,7 @@
 //   loss - the share of packets SRT sent again;
 //   delivered - the receiver's receiving rate: where to drop to when it is far below the bitrate.
 // Levels (thresholds grow with the SRT latency L - the stream tolerates more with a longer latency):
-//   severe (backlog or round trip over L/2, loss over 25 %) - down to 60 % at once (or to what arrives);
+//   severe (backlog or round trip over L/2)               - down to 60 % at once (or to what arrives);
 //   heavy  (over L/4, loss over 12 %)                     - down 20 % (or to what arrives), once a second;
 //   mild   (over L/8, loss over 6 %)                      - down 8 %, at most every 2 s;
 //   clean  (under L/16, loss under 3 %) for 2 s and 4 s after the last drop - up 5 % a second; the rate that was
@@ -19,7 +19,7 @@
 //          way 2 % every 3 s - no saw-tooth around the limit.
 //   Between clean and mild nothing changes (hysteresis). A level counts when two measurements in a row reach it.
 //   Clean also needs the pressure (round trip / backlog excess) not rising; mild and heavy wait while it falls
-//   (the queues drain after a drop: no second drop for the same congestion).
+//   (the queues drain after a drop: no second drop for the same congestion; severe too within 3 s of a drop).
 // Pure logic, no engine: tests feed it synthetic signals (tests/abr-tests.hpp).
 #pragma once
 
@@ -134,8 +134,9 @@ public:
 		/* in flight for a round trip is normal (+ the receiver acknowledges every 10 ms) */
 		const double blEx = s.backlogMs >= 0 ? s.backlogMs - std::max(0.0, rttAvg_) - 30 : 0;
 		const double loss = s.lossPct;
-		/* the pressure (the larger excess) and how it moves: rising = a queue filling, falling = draining */
-		const double pressure = std::max(rttEx, blEx);
+		/* the pressure and how it moves: rising = a queue filling, falling = draining. The backlog when it is
+		 * known: it follows at once, the receiver's round trip is smoothed by SRT and lags */
+		const double pressure = s.backlogMs >= 0 ? blEx : rttEx;
 		if (havePressure_)
 			slope_ = slope_ * 0.6 + (pressure - lastPressure_) * 0.4;
 		lastPressure_ = pressure;
@@ -151,8 +152,8 @@ public:
 			}
 			return v > th;
 		};
-		if (over(blEx, std::max(0.5 * L, 150.0), "backlog +%.0f ms") | over(rttEx, std::max(0.5 * L, 150.0), "round trip +%.0f ms") |
-		    over(loss, 25, "loss %.0f %%"))
+		/* losses go on while the repairs of earlier ones are sent: alone they never make it severe */
+		if (over(blEx, std::max(0.5 * L, 150.0), "backlog +%.0f ms") | over(rttEx, std::max(0.5 * L, 150.0), "round trip +%.0f ms"))
 			raw = Level::Severe;
 		else if (over(blEx, std::max(0.25 * L, 70.0), "backlog +%.0f ms") |
 			 over(rttEx, std::max(0.25 * L, 4 * jitter_ + 50), "round trip +%.0f ms") | over(loss, 12, "loss %.0f %%"))
@@ -179,7 +180,7 @@ public:
 			cleanSince_ = kNever;
 			const int64_t gap = eff == Level::Severe ? 1000 : eff == Level::Heavy ? 1200 : 2000;
 			/* the queues already drain (an earlier drop works, or the capacity came back): wait, do not overshoot */
-			const bool draining = eff != Level::Severe && slope_ < -slopeTh;
+			const bool draining = slope_ < -slopeTh && (eff != Level::Severe || (lastDecr_ != kNever && now - lastDecr_ < 3000));
 			if (cur_ > cfg_.minKbps && !draining && (lastDecr_ == kNever || now - lastDecr_ >= gap)) {
 				double t;
 				if (eff == Level::Severe) {
@@ -193,6 +194,10 @@ public:
 				} else {
 					t = cur_ * 0.92;
 				}
+				/* what arrives is what the connections carry now: not far under it (the rest of the
+				 * congestion is the queue still draining - cutting more would overshoot) */
+				if (deliveredVideo > 0 && eff != Level::Mild)
+					t = std::max(t, std::min<double>(cur_ * 0.92, deliveredVideo * 0.85));
 				next = Clamp((uint32_t)t);
 				if (next < cur_) {
 					/* too much: this rate, or just over what arrived when that is lower */

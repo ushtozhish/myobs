@@ -2539,6 +2539,18 @@ Return feed to the guest: %7</source>
         <source>the bonding server address is not valid</source>
         <translation>бондинг серверінің мекенжайы дұрыс емес</translation>
     </message>
+    <message>
+        <source>adaptive bitrate: the receiver&apos;s address is not an IPv4 address or name</source>
+        <translation>битрейтті бейімдеу: қабылдағыштың мекенжайы IPv4-мекенжай да, атау да емес</translation>
+    </message>
+    <message>
+        <source>adaptive bitrate works for SRT caller and bonding only</source>
+        <translation>битрейтті бейімдеу тек SRT Caller мен бондинг үшін жұмыс істейді</translation>
+    </message>
+    <message>
+        <source>adaptive bitrate: this encoder cannot change its bitrate while it runs</source>
+        <translation>битрейтті бейімдеу: бұл кодтаушы битрейтті жұмыс кезінде өзгерте алмайды</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -5824,6 +5836,46 @@ Right click — the «Stream» window (state of every platform).</source>
     <message>
         <source> · lost %1</source>
         <translation> · жоғалды %1</translation>
+    </message>
+    <message>
+        <source>Adjust the bitrate to the connections</source>
+        <translation>Битрейтті қосылымдарға бейімдеу</translation>
+    </message>
+    <message>
+        <source>When the connections carry less (a modem loses signal), the video bitrate goes down at once and comes back up slowly when they can carry more — the picture does not break up</source>
+        <translation>Қосылымдар азырақ өткізгенде (модем сигналды жоғалтқанда), бейне битрейті бірден төмендейді және олар көбірек өткізе алғанда баяу қайта көтеріледі — сурет шашырамайды</translation>
+    </message>
+    <message>
+        <source> kbit/s</source>
+        <translation> кбит/с</translation>
+    </message>
+    <message>
+        <source>automatic</source>
+        <translation>авто</translation>
+    </message>
+    <message>
+        <source>from</source>
+        <translation>бастап</translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation>дейін</translation>
+    </message>
+    <message>
+        <source>The lowest video bitrate; automatic — a sixth of the highest, at least 300</source>
+        <translation>Ең төменгі бейне битрейті; авто — ең жоғарғысының алтыдан бірі, кемінде 300</translation>
+    </message>
+    <message>
+        <source>The highest video bitrate; automatic — the bitrate of «Stream» settings</source>
+        <translation>Ең жоғарғы бейне битрейті; авто — «Стрим» баптауларындағы битрейт</translation>
+    </message>
+    <message>
+        <source>The stream gets an encoder of its own with a constant bitrate (CBR).</source>
+        <translation>Ағынның тұрақты битрейтті (CBR) өз кодтаушысы болады.</translation>
+    </message>
+    <message>
+        <source>bitrate now %1 kbit/s (%2…%3)</source>
+        <translation>қазіргі битрейт %1 кбит/с (%2…%3)</translation>
     </message>
 </context>
 <context>
@@ -11444,6 +11496,10 @@ The program does not change.</source>
     <message>
         <source>Bonding server</source>
         <translation>Бондинг сервері</translation>
+    </message>
+    <message>
+        <source>Bitrate</source>
+        <translation>Битрейт</translation>
     </message>
 </context>
 <context>

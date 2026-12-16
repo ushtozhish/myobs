@@ -361,6 +361,8 @@ struct SrtCfg {
 	QString streamId;
 	QString passphrase;
 	QStringList bondIps; // bond: the connections to send over (empty = all with internet)
+	bool adaptive = false;        // caller / bond: the bitrate follows the connections (on by default for bonding)
+	int abrMin = 0, abrMax = 0;   // its bounds, kbit/s; 0 = automatic
 	myobs::projfmt::StartMode start = myobs::projfmt::StartMode::Manual; // «Запуск»
 };
 
@@ -414,6 +416,9 @@ inline SrtCfg SrtFromJson(const QJsonObject &o)
 	c.latency = std::clamp(o["latency"].toInt(200), 20, 8000);
 	c.keyLen = o["keylen"].toInt(0);
 	c.streamId = o["streamid"].toString();
+	c.adaptive = o["adaptive"].toBool(c.mode == "bond");
+	c.abrMin = std::clamp(o["abr_min"].toInt(0), 0, 50000);
+	c.abrMax = std::clamp(o["abr_max"].toInt(0), 0, 50000);
 	c.start = myobs::projfmt::StartModeFrom(o["start"].toString().toStdString(), o["autostart"].toBool(false));
 	return c;
 }
@@ -436,6 +441,9 @@ inline QJsonObject SrtToJson(const SrtCfg &c)
 	o["streamid"] = c.streamId;
 	if (!c.bondIps.isEmpty())
 		o["bond_ips"] = QJsonArray::fromStringList(c.bondIps);
+	o["adaptive"] = c.adaptive;
+	o["abr_min"] = c.abrMin;
+	o["abr_max"] = c.abrMax;
 	o["start"] = myobs::projfmt::StartModeKey(c.start);
 	o["autostart"] = c.start == myobs::projfmt::StartMode::WithProgram; /* older versions */
 	return o;
@@ -475,6 +483,9 @@ inline bool SrtFromPlatform(const appstreams::PlatformCfg &p, SrtCfg &c)
 		c.streamId = p.srtStreamId;
 		c.passphrase = p.key;
 		c.bondIps = p.srtBondIps;
+		c.adaptive = p.srtAdaptive;
+		c.abrMin = p.srtAbrMin;
+		c.abrMax = p.srtAbrMax;
 		return true;
 	}
 	if (!p.server.trimmed().startsWith("srt://"))
@@ -614,6 +625,9 @@ public:
 		if (c.mode == "bond")
 			for (const QString &ip : c.bondIps)
 				t.bondIps.push_back(ip.toStdString());
+		t.adaptive = c.adaptive && c.mode != "listener";
+		t.minKbps = (uint32_t)std::max(0, c.abrMin);
+		t.maxKbps = (uint32_t)std::max(0, c.abrMax);
 		const myobs::NdiFeed feed = myobs::NdiFeedFromKey(c.feed.toStdString());
 		if (feed != myobs::NdiFeed::Program) {
 			int index = c.index;
@@ -881,6 +895,8 @@ private:
 		QPushButton *button = nullptr;
 		appstreams::BondPicker *bond = nullptr;
 		QLabel *bondLabel = nullptr;
+		appstreams::AdaptivePicker *adaptive = nullptr;
+		QLabel *adaptiveLabel = nullptr;
 	};
 
 	static QLabel *Note(const QString &text, QWidget *parent)
@@ -954,6 +970,11 @@ private:
 		n.streamId = c.streamId->text().trimmed();
 		n.passphrase = c.passphrase->text().trimmed();
 		n.bondIps = c.bond ? c.bond->Ips() : QStringList();
+		if (c.adaptive) {
+			n.adaptive = c.adaptive->On();
+			n.abrMin = c.adaptive->Min();
+			n.abrMax = c.adaptive->Max();
+		}
 		n.start = (myobs::projfmt::StartMode)c.start->currentData().toInt();
 		return n;
 	}
@@ -1139,6 +1160,13 @@ private:
 		g->addWidget(c.bond, r, 1, 1, 2);
 		r++;
 
+		c.adaptiveLabel = RowText(TR("Outputs", "Bitrate"), frame);
+		c.adaptiveLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+		g->addWidget(c.adaptiveLabel, r, 0);
+		c.adaptive = new appstreams::AdaptivePicker(cfg.adaptive, cfg.abrMin, cfg.abrMax, frame);
+		g->addWidget(c.adaptive, r, 1, 1, 2);
+		r++;
+
 		c.port = new QSpinBox(frame);
 		c.port->setRange(1, 65535);
 		c.port->setValue(cfg.port);
@@ -1243,6 +1271,9 @@ private:
 		const bool bond = c.mode->currentData().toString() == "bond";
 		c.bond->setVisible(bond);
 		c.bondLabel->setVisible(bond);
+		c.adaptive->setVisible(!listener); /* adaptive bitrate: caller and bonding */
+		c.adaptiveLabel->setVisible(!listener);
+		c.adaptive->ModeChanged(c.mode->currentData().toString());
 		if (bond) {
 			c.hostLabel->setText(TR("Outputs", "Bonding server"));
 			c.host->setPlaceholderText(TR("Outputs", "studio.example.com or the studio's IP"));
@@ -1304,7 +1335,7 @@ private:
 				}
 			}
 			c.state->setText(QString("<span style='color:%1'>%2</span>").arg(color.name(), text.toHtmlEscaped()) +
-					 (s ? appstreams::BondLinksHtml(*s) : QString()));
+					 (s ? appstreams::AdaptiveHtml(*s) + appstreams::BondLinksHtml(*s) : QString()));
 			c.button->setText(s ? TR("Outputs", "Stop") : TR("Outputs", "Start"));
 		}
 	}
