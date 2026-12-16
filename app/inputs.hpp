@@ -1745,6 +1745,12 @@ public:
 		return Add(type, name, settings, QString(), 1.0, 0x1, false, true, {}, sourceId);
 	}
 
+	/* an SRT input made elsewhere (Settings → «Бондинг»: the stream of the bonding server), on the current tab */
+	bool AddSrtInput(const QString &name, obs_data_t *settings)
+	{
+		return Add("srt", name, settings, CurrentTab(), 1.0, 0x1, true, true);
+	}
+
 	void AddDemoInput(const QString &type, const QString &name, const QString &sourceId, obs_data_t *settings, bool automix)
 	{
 		Add(type, name, settings, QString(), 1.0, 0x1, automix, true, {}, sourceId);

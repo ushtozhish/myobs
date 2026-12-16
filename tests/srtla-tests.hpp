@@ -1,7 +1,7 @@
 /* Bonding (SRTLA, plugins/common/srtla.hpp): the sender spreads SRT over several connections, the receiver puts
  * them together; a connection that stops getting through is left out and comes back; the SRT output of the
  * engine over two connections to the bonding server of an «+ SRT» input: picture and sound arrive, both
- * connections carry the stream.
+ * connections carry the stream. Adaptive bitrate (abr.hpp) over limited connections.
  *
  * Included by myobs-tests.cpp inside its anonymous namespace (Check, NetStats, NetNumber, NetWord, MakeSoundInput). */
 #include "srtla.hpp"
@@ -211,6 +211,134 @@ void Engine()
 			std::printf("  sender: %s\n  input: %s\n", status[0].bondCount.c_str(), j.c_str());
 		Check(proto == "SRTLA" && carrying == 2, "SRTLA: the output reports both connections carrying the stream (" + proto + ", " +
 							     std::to_string(carrying) + ")");
+		st.StopAll();
+	}
+	obs_source_release(in);
+	obs_source_release(pattern);
+}
+
+/* adaptive bitrate through the engine: the bonded SRT output with «adjust the bitrate to the connections»; both
+ * connections are limited (2 × 1200 kbit/s, as modems losing signal) and freed again. The bitrate goes down within
+ * a few seconds, never leaves min..max, comes back up; the encoder really changes; the picture keeps coming. */
+void AdaptiveEngine()
+{
+	std::printf("\n== adaptive bitrate over bonding through the engine ==\n");
+	if (!obs_source_get_display_name("myobs_net")) {
+		Check(false, "ABR: the network input (myobs_net) is registered");
+		return;
+	}
+	obs_source_t *pattern = MakeSoundInput(2, 0.2);
+	obs_data_t *s = obs_data_create();
+	obs_data_set_string(s, "proto", "srt");
+	obs_data_set_string(s, "mode", "listener");
+	obs_data_set_string(s, "host", "127.0.0.1");
+	obs_data_set_int(s, "port", 19460);
+	obs_data_set_int(s, "latency", 400);
+	obs_data_set_bool(s, "bond", true);
+	obs_data_set_int(s, "bond_port", 19461);
+	obs_source_t *in = obs_source_create("myobs_net", "ABR in", s, nullptr);
+	obs_data_release(s);
+	{
+		myobs::Switcher sw;
+		sw.AddInput(pattern, "Pattern");
+		sw.AddInput(in, "ABR in");
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		myobs::Streamer st;
+		st.SetRetryPolicy(300, 1.5, 1000);
+		myobs::StreamSettings ss;
+		ss.video.keyintFrames = 30;
+		ss.video.kbps = 4000;
+		ss.video.rateControl = "CQP"; /* adaptive: CBR regardless */
+		st.SetSettings(ss);
+		myobs::StreamTarget t;
+		t.id = "abr";
+		t.name = "ABR";
+		t.server = "srtla://127.0.0.1:19461?latency=400000&timeout=5000000";
+		t.bondIps = {"127.0.0.1", "127.0.0.1"};
+		t.adaptive = true;
+		t.minKbps = 600;
+		t.maxKbps = 4000;
+		Check(st.Start(t), "ABR: the adaptive bonded output starts (" + st.Error() + ")");
+		std::string j;
+		double frames = -1;
+		for (int i = 0; i < 150 && frames < 30; i++) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(100));
+			j = NetStats(in);
+			if (NetWord(j, "state") == "live")
+				frames = NetNumber(j, "frames");
+		}
+		Check(frames >= 30, "ABR: the picture arrives over the bonded connections (" + j + ")");
+		auto status = [&]() {
+			for (const myobs::StreamStatus &x : st.Status())
+				if (x.id == "abr")
+					return x;
+			return myobs::StreamStatus();
+		};
+		myobs::StreamStatus x = status();
+		Check(x.adaptive && x.minKbps == 600 && x.maxKbps == 4000 && x.adaptiveOff.empty(),
+		      "ABR: the status reports adaptive 600..4000 (" + std::string(x.adaptive ? "on" : "off") + ", " + std::to_string(x.minKbps) + ".." +
+			      std::to_string(x.maxKbps) + (x.adaptiveOff.empty() ? "" : ", " + x.adaptiveOff) + ")");
+		Check(!x.sharedVideo, "ABR: the adaptive stream has an encoder of its own");
+
+		bool inBounds = true;
+		int silentWindows = 0;
+		double lastFrames = frames;
+		int64_t nextWindow = 0;
+		uint32_t target = 0;
+		/* one 200 ms step: the bitrate within its bounds, the picture still coming (2 s windows) */
+		auto step = [&](int64_t ms) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(200));
+			x = status();
+			target = x.targetKbps;
+			inBounds = inBounds && target >= 600 && target <= 4000;
+			if (ms >= nextWindow) {
+				const double f = NetNumber(NetStats(in), "frames");
+				if (nextWindow && f <= lastFrames)
+					silentWindows++;
+				lastFrames = f;
+				nextWindow = ms + 2000;
+			}
+		};
+		int64_t ms = 0;
+		for (int i = 0; i < 30; i++, ms += 200)
+			step(ms);
+		std::printf("  free: %u kbit/s, sent %.0f kbit/s, round trip %.1f ms\n", target, x.kbps, x.rttMs);
+		Check(target >= 3600, "ABR: with free connections the bitrate stays near the top (" + std::to_string(target) + ")");
+
+		/* the connections carry 2 × 1200 kbit/s */
+		Check(st.SetTestLinkLimit("abr", -1, 1200, 250), "ABR: the connections are limited (test hook)");
+		double down = -1;
+		for (int i = 0; i < 100; i++, ms += 200) {
+			step(ms);
+			if (down < 0 && target <= 2400)
+				down = i * 0.2;
+		}
+		const double limitedKbps = x.kbps;
+		std::printf("  limited: down to %u kbit/s after %.1f s, sent %.0f kbit/s, round trip %.1f ms, %s\n", target, down, limitedKbps,
+			    x.rttMs, x.adaptiveNote.c_str());
+		Check(down >= 0 && down <= 8, "ABR: capacity 2400: the bitrate goes under it within 8 s (" + std::to_string(down) + " s)");
+		Check(target <= 2400 && limitedKbps < 2800, "ABR: it stays under the capacity and the encoder follows (" + std::to_string(target) +
+								    " kbit/s, sent " + std::to_string((int)limitedKbps) + ")");
+		obs_encoder_t *enc = st.VideoEncoder("abr");
+		obs_data_t *es = enc ? obs_encoder_get_settings(enc) : nullptr;
+		const long long encKbps = es ? obs_data_get_int(es, "bitrate") : -1;
+		if (es)
+			obs_data_release(es);
+		Check(encKbps == (long long)target, "ABR: the encoder's bitrate is the one decided (" + std::to_string(encKbps) + ")");
+
+		/* free again: back up, slowly */
+		st.SetTestLinkLimit("abr", -1, 0);
+		double up = -1;
+		for (int i = 0; i < 350 && up < 0; i++, ms += 200) {
+			step(ms);
+			if (target >= 3600)
+				up = i * 0.2;
+		}
+		std::printf("  free again: %u kbit/s after %.1f s\n", target, up);
+		Check(up >= 2 && up <= 70, "ABR: connections free again: the bitrate comes back up, not at once (" + std::to_string(up) + " s)");
+		Check(inBounds, "ABR: the bitrate never left 600..4000");
+		Check(silentWindows <= 1, "ABR: the picture kept coming throughout (" + std::to_string(silentWindows) + " silent 2 s windows)");
+		std::printf("  input: %s\n", NetStats(in).c_str());
 		st.StopAll();
 	}
 	obs_source_release(in);

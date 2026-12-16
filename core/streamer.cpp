@@ -1,5 +1,6 @@
 #include "streamer.hpp"
 #include "srtla.hpp"
+#include "abr.hpp"
 #include "messages.hpp"
 
 #include <util/platform.h>
@@ -32,6 +33,30 @@ static bool IsSrtListener(const std::string &server)
  * runs timed out at their exit: ~Streamer joined a supervisor stuck in obs_output_release). With FFmpeg's own
  * «listen_timeout» (microseconds) the wait ends every few seconds; the supervisor listens again at once. */
 static constexpr int64_t kListenTimeoutUs = 3000000;
+
+/* host:port?query of an srt:// / srtla:// address (after the scheme); false: no usable host or port */
+static bool SplitAddress(const std::string &rest, std::string &host, int &port, std::string &query, int defPort)
+{
+	const size_t q = rest.find('?');
+	const std::string hostPort = rest.substr(0, q);
+	query = q == std::string::npos ? "" : rest.substr(q + 1);
+	const size_t colon = hostPort.rfind(':');
+	host = colon == std::string::npos ? hostPort : hostPort.substr(0, colon);
+	if (host.size() > 2 && host.front() == '[' && host.back() == ']')
+		host = host.substr(1, host.size() - 2);
+	port = colon == std::string::npos ? defPort : std::atoi(hostPort.c_str() + colon + 1);
+	return !host.empty() && port > 0 && port <= 65535;
+}
+
+/* the SRT latency of an address (FFmpeg: latency=<µs>), ms; 120 = libsrt's own default */
+static uint32_t LatencyMs(const std::string &query)
+{
+	const size_t at = ("&" + query).find("&latency=");
+	if (at == std::string::npos)
+		return 120;
+	const long long v = std::atoll(query.c_str() + at + 8);
+	return (uint32_t)std::clamp<long long>(v >= 10000 ? v / 1000 : v, 20, 20000);
+}
 
 static std::string ServerForOutput(const std::string &server)
 {
@@ -112,6 +137,14 @@ struct Streamer::Platform {
 	uint64_t sampleBytes = 0;
 	int64_t sampleMs = 0;
 	double kbps = 0;
+	/* adaptive bitrate (under the streamer's mutex) */
+	std::unique_ptr<abr::Controller> abr;
+	srtla::Sender::Flow flow;
+	bool haveFlow = false;
+	double pktRate = 0;
+	int64_t abrNextMs = 0, abrLogMs = 0;
+	uint32_t abrApplied = 0, abrLogged = 0;
+	std::string abrOff;
 };
 
 Streamer::Streamer()
@@ -183,18 +216,41 @@ bool Streamer::Start(const StreamTarget &t)
 	auto p = std::make_unique<Platform>();
 	p->owner = this;
 	p->target = t;
+	/* adaptive bitrate: SRT caller or bonding; anything else streams at the set bitrate */
+	bool adaptive = false;
+	uint32_t latencyMs = 120;
+	if (t.adaptive) {
+		const bool srtCaller = t.server.rfind("srt://", 0) == 0 && !IsSrtListener(t.server);
+		if (t.server.rfind("srtla://", 0) == 0) {
+			adaptive = true;
+		} else if (srtCaller) { /* a plain SRT caller: through a relay that measures the stream */
+			std::string host, query;
+			int port = 0;
+			std::string err;
+			auto relay = std::make_unique<srtla::Sender>();
+			if (SplitAddress(t.server.substr(6), host, port, query, 9000) && relay->Start(host, (uint16_t)port, {}, &err, true)) {
+				p->bond = std::move(relay);
+				p->target.server = "srt://127.0.0.1:" + std::to_string(p->bond->LocalPort()) + (query.empty() ? "" : "?" + query);
+				adaptive = true;
+			} else {
+				p->abrOff = QT_TRANSLATE_NOOP("Core", "adaptive bitrate: the receiver's address is not an IPv4 address or name");
+				blog(LOG_WARNING, "[MyOBS] stream «%s»: no adaptive bitrate (%s)", t.name.c_str(), err.c_str());
+			}
+		} else {
+			p->abrOff = QT_TRANSLATE_NOOP("Core", "adaptive bitrate works for SRT caller and bonding only");
+		}
+		if (adaptive) {
+			const size_t q = t.server.find('?');
+			latencyMs = LatencyMs(q == std::string::npos ? "" : t.server.substr(q + 1));
+		}
+	}
 	if (t.server.rfind("srtla://", 0) == 0) { /* bonding: the SRT output calls the local sender */
-		const std::string rest = t.server.substr(8);
-		const size_t q = rest.find('?');
-		const std::string hostPort = rest.substr(0, q), query = q == std::string::npos ? "" : rest.substr(q + 1);
-		const size_t colon = hostPort.rfind(':');
-		std::string host = colon == std::string::npos ? hostPort : hostPort.substr(0, colon);
-		if (host.size() > 2 && host.front() == '[' && host.back() == ']')
-			host = host.substr(1, host.size() - 2);
-		const int port = colon == std::string::npos ? 5000 : std::atoi(hostPort.c_str() + colon + 1);
+		std::string host, query;
+		int port = 0;
+		const bool addressOk = SplitAddress(t.server.substr(8), host, port, query, 5000);
 		p->bond = std::make_unique<srtla::Sender>();
 		std::string err;
-		if (host.empty() || port <= 0 || port > 65535 || !p->bond->Start(host, (uint16_t)port, t.bondIps, &err)) {
+		if (!addressOk || !p->bond->Start(host, (uint16_t)port, t.bondIps, &err)) {
 			error_ = err.empty() ? QT_TRANSLATE_NOOP("Core", "the bonding server address is not valid") : err;
 			return false;
 		}
@@ -222,6 +278,16 @@ bool Streamer::Start(const StreamTarget &t)
 	 * late starts at the next key frame (checked by the SRT test: headers at every key frame) */
 	vp.repeatHeaders = false;
 	vp.video = t.video; /* an own picture (Preview, an input, …): its own encoder */
+	abr::Config ac;
+	if (adaptive) { /* an encoder of its own (its bitrate changes), constant bitrate, starting at the top */
+		ac.maxKbps = std::max<uint32_t>(300, t.maxKbps ? t.maxKbps : settings_.video.kbps);
+		ac.minKbps = std::min(ac.maxKbps, t.minKbps ? t.minKbps : std::max<uint32_t>(300, ac.maxKbps / 6));
+		ac.latencyMs = latencyMs;
+		ac.audioKbps = settings_.audioKbps;
+		vp.exclusive = true;
+		vp.rateControl = "CBR";
+		vp.kbps = ac.maxKbps;
+	}
 	ResolvedVideo used;
 	p->video = AcquireVideoEncoder(vp, ("MyOBS stream video " + t.name).c_str(), &used, &p->sharedVideo);
 	p->encoderId = used.id;
@@ -229,6 +295,19 @@ bool Streamer::Start(const StreamTarget &t)
 		error_ = Fill(kMsgEncoderUnavailable, used.id);
 		Release(*p);
 		return false;
+	}
+	if (adaptive && !(obs_encoder_get_caps(p->video) & OBS_ENCODER_CAP_DYN_BITRATE)) {
+		p->abrOff = QT_TRANSLATE_NOOP("Core", "adaptive bitrate: this encoder cannot change its bitrate while it runs");
+		blog(LOG_WARNING, "[MyOBS] stream «%s»: encoder %s has no dynamic bitrate, the bitrate stays %u kbit/s", t.name.c_str(),
+		     used.id.c_str(), ac.maxKbps);
+		adaptive = false;
+	}
+	if (adaptive) {
+		ac.startKbps = ac.maxKbps;
+		p->abr = std::make_unique<abr::Controller>(ac);
+		p->abrApplied = p->abrLogged = ac.maxKbps;
+		blog(LOG_INFO, "[MyOBS] stream «%s»: adaptive bitrate %u..%u kbit/s (SRT latency %u ms)%s", t.name.c_str(),
+		     p->abr->Settings().minKbps, p->abr->Settings().maxKbps, latencyMs, p->bond && p->bond->Direct() ? ", via a relay" : "");
 	}
 	p->audio = AcquireAudioEncoder(t.audioBus, settings_.audioKbps, ts, ("MyOBS stream audio " + t.name).c_str());
 	if (!p->audio) {
@@ -371,6 +450,7 @@ void Streamer::Supervise()
 		const int64_t now = NowMs();
 		for (auto &pp : platforms_) {
 			Platform &p = *pp;
+			Adapt(p, now);
 			if (p.started.exchange(false)) {
 				if (p.reconnects)
 					blog(LOG_INFO, "[MyOBS] stream «%s»: connected again after %d attempt(s)",
@@ -411,6 +491,78 @@ void Streamer::Supervise()
 			}
 		}
 	}
+}
+
+/* the adaptive bitrate: the sender's measurements of the last ~500 ms to the controller, its bitrate to the encoder */
+void Streamer::Adapt(Platform &p, int64_t now)
+{
+	if (!p.abr || !p.bond || !p.video || now < p.abrNextMs)
+		return;
+	p.abrNextMs = now + 500;
+	const bool live = p.state.load() == (int)StreamState::Live;
+	const srtla::Sender::Flow f = p.bond->TakeFlow();
+	abr::Signals s;
+	s.nowMs = now;
+	s.live = live;
+	const bool measured = live && p.haveFlow && f.atMs > p.flow.atMs && f.dataPkts >= p.flow.dataPkts;
+	if (measured) {
+		const double dt = (double)(f.atMs - p.flow.atMs);
+		const double dP = (double)(f.dataPkts - p.flow.dataPkts), dR = (double)(f.retransPkts - p.flow.retransPkts);
+		s.sendKbps = (double)(f.dataBytes - p.flow.dataBytes) * 8.0 / dt;
+		const double rate = dP * 1000.0 / dt;
+		p.pktRate = p.pktRate <= 0 ? rate : p.pktRate * 0.7 + rate * 0.3;
+		if (f.backlogPkts >= 0 && p.pktRate > 1)
+			s.backlogMs = f.backlogPkts / p.pktRate * 1000.0;
+		s.lossPct = dP + dR > 0 ? 100.0 * dR / (dP + dR) : 0;
+		/* no acknowledgement for a second: the receiver's figures are old (the backlog still grows) */
+		const bool fresh = f.ackAgeMs >= 0 && f.ackAgeMs < 1000;
+		if (f.rttUs >= 0 && fresh)
+			s.rttMs = f.rttUs / 1000.0;
+		if (f.recvBytesPerSec > 0 && fresh)
+			s.deliveredKbps = f.recvBytesPerSec * 8.0 / 1000.0;
+	}
+	p.flow = f;
+	p.haveFlow = live;
+	if (!live) {
+		p.abr->Update(s); /* not connected: baselines forgotten, the bitrate kept */
+		p.pktRate = 0;
+		return;
+	}
+	if (!measured)
+		return;
+	const uint32_t k = p.abr->Update(s);
+	if (k == p.abrApplied)
+		return;
+	obs_data_t *d = obs_data_create();
+	obs_data_set_int(d, "bitrate", k);
+	obs_data_set_int(d, "max_bitrate", k * 3 / 2);
+	obs_encoder_update(p.video, d);
+	obs_data_release(d);
+	const bool down = k < p.abrApplied;
+	p.abrApplied = k;
+	/* every drop; rises at most every 5 s (and the top) */
+	if (down || now - p.abrLogMs >= 5000 || k == p.abr->Settings().maxKbps) {
+		blog(LOG_INFO,
+		     "[MyOBS] stream «%s»: bitrate %u → %u kbit/s (%s; round trip %.0f ms, backlog %.0f ms, sent again %.1f %%, "
+		     "arrives %.0f kbit/s)",
+		     p.target.name.c_str(), p.abrLogged, k, p.abr->Reason().c_str(), s.rttMs, s.backlogMs, s.lossPct, s.deliveredKbps);
+		p.abrLogMs = now;
+		p.abrLogged = k;
+	}
+}
+
+bool Streamer::SetTestLinkLimit(const std::string &id, int link, int kbps, int queueMs)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	for (auto &p : platforms_)
+		if (p->target.id == id && p->bond) {
+			const size_t n = p->bond->Stats().size();
+			for (size_t i = 0; i < std::max<size_t>(n, 1); i++)
+				if (link < 0 || (size_t)link == i)
+					p->bond->SetLinkLimit(i, kbps, queueMs);
+			return true;
+		}
+	return false;
 }
 
 void Streamer::Release(Platform &p)
@@ -508,7 +660,18 @@ std::vector<StreamStatus> Streamer::Status()
 		s.error = p.error;
 		s.encoder = p.encoderId;
 		s.protocol = IsMpegTs(p.target.server) ? (p.target.server.rfind("srt://", 0) == 0 ? "SRT" : "RIST") : "RTMP";
-		if (p.bond) {
+		s.adaptive = p.abr != nullptr;
+		s.adaptiveOff = p.abrOff;
+		if (p.abr) {
+			s.targetKbps = p.abrApplied;
+			s.minKbps = p.abr->Settings().minKbps;
+			s.maxKbps = p.abr->Settings().maxKbps;
+			s.adaptiveTrend = p.abr->Trend(now);
+			s.adaptiveNote = p.abr->Reason();
+		}
+		if (p.bond && p.bond->ReceiverRttUs() >= 0)
+			s.rttMs = p.bond->ReceiverRttUs() / 1000.0;
+		if (p.bond && !p.bond->Direct()) {
 			s.protocol = "SRTLA";
 			s.bondCount = p.bond->CountText();
 			for (const srtla::Sender::LinkStats &l : p.bond->Stats()) {
