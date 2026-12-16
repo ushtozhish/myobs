@@ -1,0 +1,12 @@
+diff --git a/src/threads/mbedtls.c b/src/threads/mbedtls.c
+index 62e1db8..68cb848 100644
+--- a/src/threads/mbedtls.c
++++ b/src/threads/mbedtls.c
+@@ -48,6 +48,7 @@ int crypto_thread_init(struct ssh_threads_callbacks_struct *user_callbacks)
+                                   user_callbacks->mutex_destroy,
+                                   user_callbacks->mutex_lock,
+                                   user_callbacks->mutex_unlock);
++        return SSH_OK;
+     }
+ #elif defined MBEDTLS_THREADING_PTHREAD
+     return SSH_OK;

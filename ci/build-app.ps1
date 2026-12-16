@@ -57,7 +57,7 @@ if (-not (Test-Path (Join-Path $mbed 'CMakeLists.txt'))) {
 # (bondctl/mbedtls: libssh's Windows locks), so the calls' private Mbed TLS stays as it is.
 $ssh = Join-Path $root 'engine-build/libssh-0.12.2'
 $sshPrefix = Join-Path $ssh 'install'
-if (-not (Test-Path (Join-Path $ssh '.myobs-built'))) {
+if (-not (Test-Path (Join-Path $ssh '.myobs-built-2'))) {
     if (Test-Path $ssh) { Remove-Item $ssh -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $ssh | Out-Null
     $sshMbed = Join-Path $ssh 'mbedtls-src'
@@ -77,6 +77,9 @@ if (-not (Test-Path (Join-Path $ssh '.myobs-built'))) {
     if ($LASTEXITCODE) { throw 'libssh clone failed' }
     $sshCommit = (git -C $sshSrc rev-parse HEAD).Trim()
     if ($sshCommit -ne '07430deb9b97b751ec5ea5a7fc307f40bf042e0a') { throw "libssh-0.12.2 is commit $sshCommit, expected 07430deb9b97b751ec5ea5a7fc307f40bf042e0a" }
+    # libssh's Mbed TLS threading set-up (MBEDTLS_THREADING_ALT) returned no value: ssh_init() failed at random
+    git -C $sshSrc apply --ignore-whitespace --whitespace=nowarn (Join-Path $root 'third_party/patches/libssh-0.12.2-mbedtls-threading-alt.patch')
+    if ($LASTEXITCODE) { throw 'libssh patch failed' }
     cmake -S $sshSrc -B (Join-Path $ssh 'build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_INSTALL_PREFIX=$($sshPrefix.Replace('\', '/'))" "-DMBEDTLS_ROOT_DIR=$($sshPrefix.Replace('\', '/'))" `
         -DBUILD_SHARED_LIBS=OFF -DWITH_MBEDTLS=ON -DWITH_ZLIB=OFF -DWITH_GSSAPI=OFF -DWITH_SERVER=OFF -DWITH_SFTP=OFF -DWITH_EXAMPLES=OFF `
         -DUNIT_TESTING=OFF -DCLIENT_TESTING=OFF -DWITH_PCAP=OFF -DWITH_NACL=OFF -DWITH_SYMBOL_VERSIONING=OFF -DWITH_EXEC=OFF -DWITH_GEX=OFF -DWITH_PKCS11_URI=OFF
@@ -86,7 +89,7 @@ if (-not (Test-Path (Join-Path $ssh '.myobs-built'))) {
     cmake --install (Join-Path $ssh 'build') --config Release
     if ($LASTEXITCODE) { throw 'libssh install failed' }
     Get-ChildItem (Join-Path $sshPrefix 'lib') -Filter *.lib | ForEach-Object { Write-Host "libssh prefix: $($_.Name)" }
-    New-Item -ItemType File (Join-Path $ssh '.myobs-built') | Out-Null
+    New-Item -ItemType File (Join-Path $ssh '.myobs-built-2') | Out-Null
 }
 $sshArg = $sshPrefix.Replace('\', '/')
 # Qt Linguist's lrelease (interface translations, app/translations/*.ts) and Qt's own Russian texts
@@ -144,6 +147,9 @@ cmake -S $root -B (Join-Path $root 'build') -G 'Visual Studio 18 2026' -A x64 "-
 if ($LASTEXITCODE) { throw 'configure failed' }
 cmake --build (Join-Path $root 'build') --config RelWithDebInfo --parallel
 if ($LASTEXITCODE) { throw 'build failed' }
+# bondctl on Windows: libssh starts (its Mbed TLS threading), a key is made, a closed port is refused cleanly
+& (Join-Path $root 'build/bondctl/RelWithDebInfo/bondctl-test.exe') 127.0.0.1 1 none none (Join-Path $root 'build/bondctl') selftest
+if ($LASTEXITCODE) { throw 'bondctl self-test failed' }
 
 $runtime = Join-Path $root 'runtime'
 if (Test-Path $runtime) { Remove-Item $runtime -Recurse -Force }

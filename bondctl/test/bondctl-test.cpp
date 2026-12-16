@@ -1,10 +1,12 @@
 // Linux CI test of bondctl against a real Ubuntu server (a Docker container with systemd and sshd, bond.yml):
 // install, update, state, settings, key sign-in, host key check, a sudo user, removal.
-// usage: bondctl-test <host> <ssh port> <root password> <server files dir> <work dir> install|uninstall
+// usage: bondctl-test <host> <ssh port> <root password> <server files dir> <work dir> install|uninstall|selftest
 //   install also uses the user «op» (password «oppass-123», sudo with password) made by the workflow.
 #include "bondctl.hpp"
 
+#include <chrono>
 #include <cstdio>
+#include <thread>
 #include <cstdlib>
 #include <fstream>
 #include <string>
@@ -47,7 +49,7 @@ static bool WaitFor(const Access &a, ServerState &st, bool (*cond)(const ServerS
 		st = s.Status(a);
 		if (cond(st))
 			return true;
-		std::system("sleep 1");
+		std::this_thread::sleep_for(std::chrono::seconds(1));
 	}
 	return false;
 }
@@ -69,6 +71,26 @@ int main(int argc, char **argv)
 	root.user = "root";
 	root.keyFile = work + "/myobs_ed25519";
 
+	if (phase == "selftest") { /* no server: the library starts, a key is made, a closed port is refused */
+		const std::string p1 = NewPassphrase();
+		Check(p1.size() == 32 && p1 != NewPassphrase(), "NewPassphrase");
+		Access a = root;
+		a.password = "x";
+		Settings st;
+		st.passphrase = p1;
+		std::remove(a.keyFile.c_str());
+		const InstallResult r = Install(a, st, nullptr);
+		std::printf("  %s\n", r.error.c_str());
+		Check(!r.ok && Contains(r.error, "Cannot connect"), "SSH library started, the closed port refused: " + r.error);
+		std::ifstream k(a.keyFile);
+		std::string l1;
+		std::getline(k, l1);
+		Check(l1.rfind("-----BEGIN OPENSSH PRIVATE KEY-----", 0) == 0, "ed25519 key made");
+		ServerState ss = Status(a);
+		Check(!ss.reachable && Contains(ss.error, "Cannot connect"), "Status of a closed port: " + ss.error);
+		std::printf(g_fails ? "bondctl-test selftest: %d FAILED\n" : "bondctl-test selftest: all passed\n", g_fails);
+		return g_fails ? 1 : 0;
+	}
 	if (phase == "uninstall") {
 		std::ifstream f(fpFile);
 		std::getline(f, root.knownFingerprint);
@@ -239,7 +261,8 @@ int main(int argc, char **argv)
 		op.keyFile = work + "/op-no-key";
 		op.knownFingerprint = fingerprint;
 		const ServerState st = Status(op);
-		Check(st.reachable && st.running, "Status as a user without root rights");
+		Print(st);
+		Check(st.reachable && st.running, "Status as a user without root rights: " + st.error);
 		Settings s4 = s;
 		s4.srtPort = 8891;
 		std::string err;
@@ -248,16 +271,21 @@ int main(int argc, char **argv)
 		s5.platforms = {{"p1", "Test", "rtmp://127.0.0.1:1/live/x", true}};
 		Access noPw = op;
 		noPw.password.clear();
-		Check(!Apply(noPw, s5, &err), "no password and no key: refused (" + err + ")");
+		err.clear();
+		const bool applied = Apply(noPw, s5, &err);
+		Check(!applied && !err.empty(), "no password and no key: refused (" + err + ")");
 	}
 
 	/* 9. a kept session: Close and again */
 	{
+		ServerState w;
+		WaitFor(root, w, [](const ServerState &x) { return x.running; }); /* the sudo user's Apply restarted the services */
 		Session ses;
 		ServerState a = ses.Status(root), b = ses.Status(root);
 		ses.Close();
 		ServerState c = ses.Status(root);
-		Check(a.running && b.running && c.running, "Session: polling, closed, reconnected");
+		Print(c);
+		Check(a.running && b.running && c.running, "Session: polling, closed, reconnected: " + a.error + b.error + c.error);
 	}
 
 	std::printf(g_fails ? "bondctl-test install: %d FAILED\n" : "bondctl-test install: all passed\n", g_fails);

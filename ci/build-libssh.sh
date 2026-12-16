@@ -25,6 +25,7 @@ rm -rf libssh
 git -c advice.detachedHead=false clone -q --depth 1 --branch libssh-0.12.2 https://github.com/libssh/libssh-mirror.git libssh
 C=$(git -C libssh rev-parse HEAD)
 [ "$C" = 07430deb9b97b751ec5ea5a7fc307f40bf042e0a ] || { echo "libssh-0.12.2 is commit $C, expected 07430deb9b97b751ec5ea5a7fc307f40bf042e0a"; exit 1; }
+git -C libssh apply "$HERE/third_party/patches/libssh-0.12.2-mbedtls-threading-alt.patch"
 cmake -S libssh -B libssh-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$P" -DMBEDTLS_ROOT_DIR="$P" \
 	-DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF -DWITH_MBEDTLS=ON -DWITH_ZLIB=OFF -DWITH_GSSAPI=OFF \
 	-DWITH_SERVER=OFF -DWITH_SFTP=OFF -DWITH_EXAMPLES=OFF -DUNIT_TESTING=OFF -DCLIENT_TESTING=OFF -DWITH_PCAP=OFF \
