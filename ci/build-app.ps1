@@ -52,6 +52,46 @@ if (-not (Test-Path (Join-Path $mbed 'CMakeLists.txt'))) {
     tar -xjf $tarball -C (Join-Path $root 'engine-build')
     if ($LASTEXITCODE) { throw 'mbedtls extract failed' }
 }
+# Bonding server control (bondctl): libssh 0.12.2 (the libssh-mirror tag, commit checked) with the Mbed TLS 3.6.7
+# above as its crypto backend, both static. libssh gets its own copy of Mbed TLS with threading switched on
+# (bondctl/mbedtls: libssh's Windows locks), so the calls' private Mbed TLS stays as it is.
+$ssh = Join-Path $root 'engine-build/libssh-0.12.2'
+$sshPrefix = Join-Path $ssh 'install'
+if (-not (Test-Path (Join-Path $ssh '.myobs-built-2'))) {
+    if (Test-Path $ssh) { Remove-Item $ssh -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $ssh | Out-Null
+    $sshMbed = Join-Path $ssh 'mbedtls-src'
+    Copy-Item $mbed $sshMbed -Recurse
+    Get-Content (Join-Path $root 'bondctl/mbedtls/config-append.h') | Add-Content (Join-Path $sshMbed 'include/mbedtls/mbedtls_config.h')
+    Copy-Item (Join-Path $root 'bondctl/mbedtls/threading_alt.h') (Join-Path $sshMbed 'include')
+    cmake -S $sshMbed -B (Join-Path $ssh 'mbedtls-build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_INSTALL_PREFIX=$($sshPrefix.Replace('\', '/'))" `
+        -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF -DGEN_FILES=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DMBEDTLS_FATAL_WARNINGS=OFF
+    if ($LASTEXITCODE) { throw 'Mbed TLS (libssh) configure failed' }
+    cmake --build (Join-Path $ssh 'mbedtls-build') --config Release --parallel
+    if ($LASTEXITCODE) { throw 'Mbed TLS (libssh) build failed' }
+    cmake --install (Join-Path $ssh 'mbedtls-build') --config Release
+    if ($LASTEXITCODE) { throw 'Mbed TLS (libssh) install failed' }
+    Copy-Item (Join-Path $root 'bondctl/mbedtls/threading_alt.h') (Join-Path $sshPrefix 'include')
+    $sshSrc = Join-Path $ssh 'src'
+    git -c core.autocrlf=false -c advice.detachedHead=false clone -q --depth 1 --branch libssh-0.12.2 https://github.com/libssh/libssh-mirror.git $sshSrc
+    if ($LASTEXITCODE) { throw 'libssh clone failed' }
+    $sshCommit = (git -C $sshSrc rev-parse HEAD).Trim()
+    if ($sshCommit -ne '07430deb9b97b751ec5ea5a7fc307f40bf042e0a') { throw "libssh-0.12.2 is commit $sshCommit, expected 07430deb9b97b751ec5ea5a7fc307f40bf042e0a" }
+    # libssh's Mbed TLS threading set-up (MBEDTLS_THREADING_ALT) returned no value: ssh_init() failed at random
+    git -C $sshSrc apply --ignore-whitespace --whitespace=nowarn (Join-Path $root 'third_party/patches/libssh-0.12.2-mbedtls-threading-alt.patch')
+    if ($LASTEXITCODE) { throw 'libssh patch failed' }
+    cmake -S $sshSrc -B (Join-Path $ssh 'build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_INSTALL_PREFIX=$($sshPrefix.Replace('\', '/'))" "-DMBEDTLS_ROOT_DIR=$($sshPrefix.Replace('\', '/'))" `
+        -DBUILD_SHARED_LIBS=OFF -DWITH_MBEDTLS=ON -DWITH_ZLIB=OFF -DWITH_GSSAPI=OFF -DWITH_SERVER=OFF -DWITH_SFTP=OFF -DWITH_EXAMPLES=OFF `
+        -DUNIT_TESTING=OFF -DCLIENT_TESTING=OFF -DWITH_PCAP=OFF -DWITH_NACL=OFF -DWITH_SYMBOL_VERSIONING=OFF -DWITH_EXEC=OFF -DWITH_GEX=OFF -DWITH_PKCS11_URI=OFF
+    if ($LASTEXITCODE) { throw 'libssh configure failed' }
+    cmake --build (Join-Path $ssh 'build') --config Release --parallel
+    if ($LASTEXITCODE) { throw 'libssh build failed' }
+    cmake --install (Join-Path $ssh 'build') --config Release
+    if ($LASTEXITCODE) { throw 'libssh install failed' }
+    Get-ChildItem (Join-Path $sshPrefix 'lib') -Filter *.lib | ForEach-Object { Write-Host "libssh prefix: $($_.Name)" }
+    New-Item -ItemType File (Join-Path $ssh '.myobs-built-2') | Out-Null
+}
+$sshArg = $sshPrefix.Replace('\', '/')
 # Qt Linguist's lrelease (interface translations, app/translations/*.ts) and Qt's own Russian texts
 # (qtbase_ru.qm): the engine's Qt build has neither. Taken from the official PySide6 wheel of the same
 # Qt version (6.11.1), pinned by hash.
@@ -103,10 +143,13 @@ $ldcArg = $ldc.Replace('\', '/')
 $mbedArg = $mbed.Replace('\', '/')
 
 
-cmake -S $root -B (Join-Path $root 'build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_PREFIX_PATH=$prefixArg" "-DMYOBS_NDI_SDK_DIR=$ndiInclude" "-DMYOBS_LIBDATACHANNEL_DIR=$ldcArg" "-DMYOBS_MBEDTLS_DIR=$mbedArg" "-DMYOBS_PDFIUM_DIR=$pdfiumArg" @zoomArg
+cmake -S $root -B (Join-Path $root 'build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_PREFIX_PATH=$prefixArg" "-DMYOBS_NDI_SDK_DIR=$ndiInclude" "-DMYOBS_LIBDATACHANNEL_DIR=$ldcArg" "-DMYOBS_MBEDTLS_DIR=$mbedArg" "-DMYOBS_LIBSSH_DIR=$sshArg" "-DMYOBS_PDFIUM_DIR=$pdfiumArg" @zoomArg
 if ($LASTEXITCODE) { throw 'configure failed' }
 cmake --build (Join-Path $root 'build') --config RelWithDebInfo --parallel
 if ($LASTEXITCODE) { throw 'build failed' }
+# bondctl on Windows: libssh starts (its Mbed TLS threading), a key is made, a closed port is refused cleanly
+& (Join-Path $root 'build/bondctl/RelWithDebInfo/bondctl-test.exe') 127.0.0.1 1 none none (Join-Path $root 'build/bondctl') selftest
+if ($LASTEXITCODE) { throw 'bondctl self-test failed' }
 
 $runtime = Join-Path $root 'runtime'
 if (Test-Path $runtime) { Remove-Item $runtime -Recurse -Force }

@@ -28,6 +28,8 @@ set(MYOBS_PLUGIN_DIR obs-plugins/64bit)
 # the virtual camera «MyOBS Camera» (its frame code is used by the core)
 add_subdirectory(plugins/myobs-vcam)
 add_subdirectory(core)
+# bonding server control over SSH (libssh from ci/build-app.ps1: MYOBS_LIBSSH_DIR); the «Бондинг» tab
+add_subdirectory(bondctl)
 # Zoom: the bridge program (MIT, bridges/zoom/LICENSE); the Zoom SDK only with MYOBS_ZOOM_SDK_DIR
 add_subdirectory(bridges/zoom)
 add_subdirectory(plugins/myobs-clip)

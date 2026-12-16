@@ -31,7 +31,8 @@ namespace myobs::bond {
 struct Access {
 	std::string host;           // IP or name of the server
 	int port = 22;              // SSH
-	std::string user = "root";
+	std::string user = "root";  // another user needs sudo: passwordless, or `password` given on every Install /
+	                            // Apply / Uninstall (sudo -S); Status never needs root
 	std::string password;       // only for the first install (then the key)
 	std::string keyFile;        // this MyOBS's private key (created when missing)
 	std::string knownFingerprint; // SHA256:… of the server's host key; empty = first contact (it is filled in)
@@ -80,6 +81,11 @@ struct ServerState {
 	std::vector<PlatformState> platforms;
 	std::string error;          // why not reachable / not running (English, MyOBS translates)
 	std::string rawJson;
+	// (added with bondctl.cpp)
+	bool installed = false;     // /usr/local/bin/myobs-bond is on the server
+	bool streamApi = false;     // MediaMTX answers (its control API on the server)
+	long long serverTime = 0;   // the server's clock when the state was written (unix seconds)
+	std::string fingerprint;    // the server's host key (SHA256:…), also when the connection was refused for it
 };
 
 // Progress of an install: step text (English, translated by MyOBS) and 0..1.
