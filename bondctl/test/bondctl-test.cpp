@@ -267,7 +267,8 @@ int main(int argc, char **argv)
 		std::string err;
 		Settings s4 = s;
 		s4.srtPort = 8891;
-		Check(!Apply(noKey, s4, &err) && !err.empty(), "no password and no key: refused (" + err + ")");
+		const bool appliedNoKey = Apply(noKey, s4, &err);
+		Check(!appliedNoKey && !err.empty(), "no password and no key: refused (" + err + ")");
 		const InstallResult r = Install(op, s4, nullptr);
 		if (!r.ok)
 			std::printf("---- op install log ----\n%s---- end ----\n", r.log.c_str());
@@ -285,7 +286,8 @@ int main(int argc, char **argv)
 		Settings bad = s4;
 		bad.platforms = {{"p2", "Evil", "file:/etc/cron.d/x", true}};
 		err.clear();
-		Check(!Apply(opKey, bad, &err) && Contains(err, "rtmp://"), "a platform address other than rtmp(s):// / srt:// refused: " + err);
+		const bool appliedBad = Apply(opKey, bad, &err);
+		Check(!appliedBad && Contains(err, "rtmp://"), "a platform address other than rtmp(s):// / srt:// refused: " + err);
 	}
 
 	/* 9. a kept session: Close and again */
