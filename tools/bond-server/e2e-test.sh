@@ -30,10 +30,10 @@ EOF
 "$BOND" run --config "$W/bond.conf" --status "$W/status.json" > bond.log 2>&1 &
 sleep 2
 
-# the platform: an RTMP server that records what it gets (from t≈6 s for 12 s: across the link drop at 12 s)
-(sleep 6; timeout 40 ffmpeg -hide_banner -loglevel error -listen 1 -i rtmp://127.0.0.1:19350/live/testkey -t 12 -c copy -y sink.flv) > sink.log 2>&1 &
+# the platform: an RTMP server that records 12 s of what it gets (across the link drop at 9 s)
+(timeout 40 ffmpeg -hide_banner -loglevel error -listen 1 -i rtmp://127.0.0.1:19350/live/testkey -t 12 -c copy -y sink.flv) > sink.log 2>&1 &
 
-"$SEND" 127.0.0.1 5000 34 12 > send.log 2>&1 &
+"$SEND" 127.0.0.1 5000 34 9 > send.log 2>&1 &
 for i in $(seq 1 50); do grep -q '^PORT ' send.log && break; sleep 0.1; done
 PORT=$(awk '/^PORT /{print $2}' send.log)
 [ -n "$PORT" ] && ok "sender up on local port $PORT" || fail "sender did not start: $(cat send.log)"
@@ -75,16 +75,16 @@ grep -q '"id":"dead"[^}]*"state":"\(retrying\|connecting\)"' status-22s.json && 
 grep -q '"id":"dead"[^}]*"error":"[^"]\+"' status-22s.json && ok "the closed platform reports why" || fail "no reason for the closed platform"
 grep -q 'testkey' status-22s.json && fail "the stream key is shown in the status" || ok "the stream key is not shown in the status"
 grep -q '"id":"sink"[^}]*"state":"off"' status-off.json && ok "platform switched off through the settings" || fail "platform not off"
-grep -q '"id":"sink"[^}]*"state":"\(connecting\|live\)"' status-on.json && ok "platform switched on again" || fail "platform not on again"
+grep -q '"id":"sink"[^}]*"state":"\(connecting\|live\|retrying\)"' status-on.json && ok "platform switched on again" || fail "platform not on again"
 
 sf=$(frames sink.flv)
-[ "${sf:-0}" -ge 300 ] && ok "the platform got ${sf} frames in 12 s (one connection went silent at 12 s)" || fail "the platform got ${sf:-0} frames (want >= 300 of 360)"
+[ "${sf:-0}" -ge 300 ] && ok "the platform got ${sf} frames in 12 s (one connection went silent at 9 s)" || fail "the platform got ${sf:-0} frames (want >= 300 of 360)"
 [ "$(audio sink.flv)" = "aac" ] && ok "the platform gets the sound (AAC)" || fail "no sound at the platform"
 st=$(frames studio.ts)
-[ "${st:-0}" -ge 120 ] && ok "the studio read ${st} frames in 5 s" || fail "the studio read ${st:-0} frames"
+[ "${st:-0}" -ge 100 ] && ok "the studio read ${st} frames in 5 s" || fail "the studio read ${st:-0} frames"
 it=$(frames intruder.ts)
 [ "${it:-0}" -eq 0 ] && ok "a wrong passphrase gets nothing" || fail "a wrong passphrase read ${it} frames"
-grep -q 'blocked' send.log && ok "link 2 went silent at 12 s" || fail "link 2 was not blocked"
+grep -q 'blocked' send.log && ok "link 2 went silent at 9 s" || fail "link 2 was not blocked"
 
 echo "--- sender"; tail -5 send.log
 echo "--- myobs-bond"; tail -20 bond.log

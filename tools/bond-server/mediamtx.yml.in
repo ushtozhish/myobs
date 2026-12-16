@@ -29,6 +29,7 @@ rtspAddress: 127.0.0.1:@RTSP_PORT@
 rtmp: false
 hls: false
 webrtc: false
+moq: false
 srt: true
 srtAddress: :@SRT_PORT@
 pathDefaults:
