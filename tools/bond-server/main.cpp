@@ -295,6 +295,21 @@ struct Sender {
 		return nl == std::string::npos ? s : s.substr(nl + 1);
 	}
 
+	/* FFmpeg names the address in its messages: the stream key never goes into the status */
+	std::string Hide(std::string t) const
+	{
+		const std::string masked = Masked(cfg.url);
+		for (size_t p; !cfg.url.empty() && (p = t.find(cfg.url)) != std::string::npos;)
+			t.replace(p, cfg.url.size(), masked);
+		const size_t slash = cfg.url.rfind('/');
+		if (slash != std::string::npos && slash + 1 < cfg.url.size()) {
+			const std::string key = cfg.url.substr(slash + 1);
+			for (size_t p; key.size() >= 4 && (p = t.find(key)) != std::string::npos;)
+				t.replace(p, key.size(), "•••");
+		}
+		return t;
+	}
+
 	/* every half second */
 	void Step(bool want, bool streamReady, uint16_t rtspPort)
 	{
@@ -308,7 +323,7 @@ struct Sender {
 					close(errFd);
 					errFd = -1;
 				}
-				lastError = LastLine(errTail);
+				lastError = Hide(LastLine(errTail));
 				if (lastError.empty())
 					lastError = "the sender stopped (exit " + std::to_string(WIFEXITED(st) ? WEXITSTATUS(st) : -1) + ")";
 				restarts++;
