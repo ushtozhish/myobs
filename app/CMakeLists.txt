@@ -1,5 +1,5 @@
 add_executable(myobs WIN32 main.cpp gpu.hpp display.hpp inputs.hpp thumbs.hpp demo.hpp props.hpp triggers_ui.hpp screens.hpp monitors.hpp overlays_ui.hpp
-  appconfig.hpp settings.hpp streams.hpp audiowidgets.hpp mixer.hpp transitions_ui.hpp i18n.hpp theme.hpp titles_ui.hpp zoom_ui.hpp)
+  appconfig.hpp settings.hpp streams.hpp audiowidgets.hpp mixer.hpp transitions_ui.hpp i18n.hpp theme.hpp titles_ui.hpp zoom_ui.hpp bond_ui.hpp)
 target_link_libraries(myobs PRIVATE myobs-core OBS::libobs Qt6::Widgets Qt6::Network FFmpeg::avformat FFmpeg::avcodec FFmpeg::avutil)
 target_include_directories(myobs PRIVATE ${CMAKE_SOURCE_DIR}/plugins/common) # hwadapter.hpp: «Decode video on»
 # MyOBS Encoder link (encoder_ui.hpp): the codec of a clip file (probe), requests / results / on-air state files

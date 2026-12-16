@@ -336,6 +336,10 @@ public:
 		vcam_.reset();
 		outputsui::NdiPtr() = nullptr; /* NDI outputs end before the inputs and screens they show */
 		ndi_.reset();
+		bondui::Ptr() = nullptr; /* the bonding server's control: its threads end (a running SSH call first) */
+		bond_.reset();
+		bondui::Hk() = {};
+		outputsui::ExtraSrt() = nullptr;
 		outputsui::SrtPtr() = nullptr; /* the SRT outputs too (their own pictures show inputs and screens) */
 		srt_.reset();
 		outputsui::Ctx() = {};
@@ -1404,6 +1408,28 @@ public:
 			}
 		}
 		sd.hide();
+		{ /* «Бондинг»: a live bonding server (demo state, no network) - three connections, two platforms on air */
+			bondui::DemoInject();
+			appsettings::SettingsDialog bd(this, hooks_, hotkeys_);
+			bd.ShowBonding();
+			look(&bd, "settings_bonding");
+			bondui::BondPage *page = bd.Bonding();
+			check(page && page->LivePlatformRows() == 2 && page->ServerLinkCount() == 3,
+			      QString("«Bonding» at %1: the server's three connections and two platforms on air shown (%2, %3)")
+				      .arg(tag)
+				      .arg(page ? page->ServerLinkCount() : -1)
+				      .arg(page ? page->LivePlatformRows() : -1));
+			for (const char *n : {"bondInstall", "bondCheck", "bondRemove", "bondBroadcast", "bondField", "bondTakeStream", "bondAddPlatform"}) {
+				auto *b = bd.findChild<QPushButton *>(n);
+				check(b && b->isVisible() && b->width() >= b->fontMetrics().horizontalAdvance(b->text()) + 8,
+				      QString("«Bonding» at %1: the button «%2» shows its whole text").arg(tag, b ? b->text() : QString(n)));
+			}
+			if (tag == "dpi100") {
+				bd.grab().save(dir + "/43_bonding.png");
+				blog(LOG_INFO, "demo screenshot 43_bonding.png");
+			}
+			bd.hide();
+		}
 		{ /* «Виртуальная камера» on «Выходы»: its card with the camera running, at this scale; the placeholder */
 			if (vcamui::Ptr() && !vcamui::Ptr()->Running())
 				vcamui::Ptr()->Start();
@@ -3459,6 +3485,12 @@ private:
 		outputsui::NdiPtr() = ndi_.get();
 		srt_ = std::make_unique<outputsui::SrtControl>(); /* moves the SRT platforms of «Стрим» here once */
 		outputsui::SrtPtr() = srt_.get();
+		/* «Бондинг» (bond_ui.hpp): the bonding server, its field output among the SRT outputs, bond/* commands */
+		bondui::Hk().addSrtInput = [this](const QString &name, obs_data_t *s) { return inputs_ && inputs_->AddSrtInput(name, s); };
+		bondui::Hk().inputNames = c.inputNames;
+		bond_ = std::make_unique<bondui::Control>();
+		bondui::Ptr() = bond_.get();
+		bondui::Install();
 		/* «Виртуальная камера» (vcam_ui.hpp): its card on «Выходы», «Запуск», sound minus the calls */
 		vcamui::Hk().inputType = [this](int i) { return inputs_ ? inputs_->InputType(i) : QString(); };
 		vcamui::Hk().live = [this]() { return inputs_ && inputs_->Streams() && inputs_->Streams()->AnyOn(); };
@@ -3890,6 +3922,7 @@ private:
 	InputsPanel *inputs_ = nullptr;
 	std::unique_ptr<outputsui::NdiControl> ndi_; /* NDI outputs (outputs_ui.hpp) */
 	std::unique_ptr<outputsui::SrtControl> srt_; /* SRT outputs (outputs_ui.hpp) */
+	std::unique_ptr<bondui::Control> bond_;       /* the bonding server (bond_ui.hpp) */
 	std::unique_ptr<vcamui::Control> vcam_;      /* the virtual camera (vcam_ui.hpp) */
 	QSplitter *splitter_ = nullptr;
 	mixerui::MixerPanel *mixer_ = nullptr;

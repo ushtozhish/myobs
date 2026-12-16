@@ -2045,6 +2045,34 @@ Return feed to the guest: %7</source>
         <source>PDF</source>
         <translation>PDF</translation>
     </message>
+    <message>
+        <source>Bonding server: start the broadcast to the platforms</source>
+        <translation>Сервер бондинга: начать трансляцию на платформы</translation>
+    </message>
+    <message>
+        <source>Bonding server: start broadcast</source>
+        <translation>Сервер бондинга: начать трансляцию</translation>
+    </message>
+    <message>
+        <source>Bonding server: stop the broadcast to the platforms</source>
+        <translation>Сервер бондинга: остановить трансляцию на платформы</translation>
+    </message>
+    <message>
+        <source>Bonding server: stop broadcast</source>
+        <translation>Сервер бондинга: остановить трансляцию</translation>
+    </message>
+    <message>
+        <source>&lt;platform&gt; [on|off|toggle]</source>
+        <translation>&lt;платформа&gt; [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>Bonding server: send to one platform or not (by its name)</source>
+        <translation>Сервер бондинга: отправлять на одну платформу или нет (по её имени)</translation>
+    </message>
+    <message>
+        <source>Bonding server: platform</source>
+        <translation>Сервер бондинга: платформа</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -5290,6 +5318,10 @@ Pictures on air change at once.</source>
     <message>
         <source>MKV (readable after a crash; not every editor takes it)</source>
         <translation>MKV (читается после сбоя; не каждый монтажный редактор его принимает)</translation>
+    </message>
+    <message>
+        <source>Bonding</source>
+        <translation>Бондинг</translation>
     </message>
 </context>
 <context>
@@ -13103,6 +13135,585 @@ Shift + правый клик или Ctrl + клик — что показыва
     <message>
         <source>screen or input</source>
         <translation>экран или вход</translation>
+    </message>
+</context>
+<context>
+    <name>Bond</name>
+    <message>
+        <source>YouTube Studio → «Create» → «Go live» → «Stream key». The server address is already filled in.</source>
+        <translation>YouTube Studio → «Создать» → «Начать трансляцию» → «Ключ трансляции». Адрес сервера уже вписан.</translation>
+    </message>
+    <message>
+        <source>Twitch: «Creator Dashboard» → «Settings» → «Stream» → «Primary Stream key».</source>
+        <translation>Twitch: «Панель автора» → «Настройки» → «Трансляция» → «Основной ключ трансляции».</translation>
+    </message>
+    <message>
+        <source>Facebook: «Live video» → «Streaming software» → «Stream key».</source>
+        <translation>Facebook: «Прямой эфир» → «Программа для трансляции» → «Ключ трансляции».</translation>
+    </message>
+    <message>
+        <source>Telegram: channel or group → «Live stream» → «Start with…»: paste «Server URL» and «Stream key».</source>
+        <translation>Telegram: канал или группа → «Трансляция» → «Начать с помощью…»: вставьте «URL сервера» и «Ключ трансляции».</translation>
+    </message>
+    <message>
+        <source>Paste the server address and the key. TikTok and Instagram give a key only to some accounts, usually a new one for every broadcast, and want a vertical picture.</source>
+        <translation>Вставьте адрес сервера и ключ. TikTok и Instagram дают ключ не всем аккаунтам, обычно новый на каждый эфир, и ждут вертикальную картинку.</translation>
+    </message>
+    <message>
+        <source>Other server</source>
+        <translation>Другой сервер</translation>
+    </message>
+    <message>
+        <source>Any server: RTMP, RTMPS or SRT. For SRT the key may stay empty.</source>
+        <translation>Любой сервер: RTMP, RTMPS или SRT. Для SRT ключ можно не заполнять.</translation>
+    </message>
+    <message>
+        <source>Bonding server</source>
+        <translation>Сервер бондинга</translation>
+    </message>
+    <message>
+        <source>Type the server address first.</source>
+        <translation>Сначала впишите адрес сервера.</translation>
+    </message>
+    <message>
+        <source>Connecting to the server…</source>
+        <translation>Подключение к серверу…</translation>
+    </message>
+    <message>
+        <source>Stopping…</source>
+        <translation>Останавливаю…</translation>
+    </message>
+    <message>
+        <source>Removing MyOBS from the server…</source>
+        <translation>Удаляю MyOBS с сервера…</translation>
+    </message>
+    <message>
+        <source>MyOBS is removed from the server.</source>
+        <translation>MyOBS удалён с сервера.</translation>
+    </message>
+    <message>
+        <source>Could not remove: %1</source>
+        <translation>Не удалось удалить: %1</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Проверяю…</translation>
+    </message>
+    <message>
+        <source>The server did not take the settings: %1</source>
+        <translation>Сервер не принял настройки: %1</translation>
+    </message>
+    <message>
+        <source>Install the server first.</source>
+        <translation>Сначала установите сервер.</translation>
+    </message>
+    <message>
+        <source>The SRT outputs are not ready yet.</source>
+        <translation>SRT-выходы ещё не готовы.</translation>
+    </message>
+    <message>
+        <source>The server is ready.</source>
+        <translation>Сервер готов.</translation>
+    </message>
+    <message>
+        <source>The install was stopped.</source>
+        <translation>Установка остановлена.</translation>
+    </message>
+    <message>
+        <source>The install did not finish: %1</source>
+        <translation>Установка не завершилась: %1</translation>
+    </message>
+    <message>
+        <source>The server answers.</source>
+        <translation>Сервер отвечает.</translation>
+    </message>
+    <message>
+        <source>The server answers, but MyOBS does not run on it.</source>
+        <translation>Сервер отвечает, но MyOBS на нём не работает.</translation>
+    </message>
+    <message>
+        <source>No answer from the server.</source>
+        <translation>Сервер не отвечает.</translation>
+    </message>
+    <message>
+        <source>%1 d %2 h</source>
+        <translation>%1 д %2 ч</translation>
+    </message>
+    <message>
+        <source>%1 h %2 min</source>
+        <translation>%1 ч %2 мин</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <translation>%1 мин</translation>
+    </message>
+    <message>
+        <source>ready</source>
+        <translation>готово</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>выключено</translation>
+    </message>
+    <message>
+        <source>waiting for the stream</source>
+        <translation>ждёт поток</translation>
+    </message>
+    <message>
+        <source>connecting…</source>
+        <translation>подключается…</translation>
+    </message>
+    <message>
+        <source>● live %1</source>
+        <translation>● в эфире %1</translation>
+    </message>
+    <message>
+        <source>trying again</source>
+        <translation>пробует снова</translation>
+    </message>
+    <message>
+        <source>A rented server on the internet takes the program from this computer over all its connections at once and sends it on to the platforms. The studio can take the stream from it too.</source>
+        <translation>Арендованный сервер в интернете принимает программу с этого компьютера сразу по всем его подключениям и отправляет дальше на платформы. Студия тоже может взять поток с него.</translation>
+    </message>
+    <message>
+        <source>Server</source>
+        <translation>Сервер</translation>
+    </message>
+    <message>
+        <source>the IP address the hosting company sent, e.g. 203.0.113.10</source>
+        <translation>IP-адрес из письма хостинга, например 203.0.113.10</translation>
+    </message>
+    <message>
+        <source>Server address</source>
+        <translation>Адрес сервера</translation>
+    </message>
+    <message>
+        <source>SSH port</source>
+        <translation>Порт SSH</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Пользователь</translation>
+    </message>
+    <message>
+        <source>only for the first install</source>
+        <translation>только для первой установки</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Пароль</translation>
+    </message>
+    <message>
+        <source>The password is used only to install: then MyOBS signs in with its own key. The password is not saved.</source>
+        <translation>Пароль нужен только для установки: дальше MyOBS входит своим ключом. Пароль не сохраняется.</translation>
+    </message>
+    <message>
+        <source>Install server</source>
+        <translation>Установить сервер</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>Проверить</translation>
+    </message>
+    <message>
+        <source>Remove from server</source>
+        <translation>Удалить с сервера</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Details ▸</source>
+        <translation>Подробно ▸</translation>
+    </message>
+    <message>
+        <source>Details ▾</source>
+        <translation>Подробно ▾</translation>
+    </message>
+    <message>
+        <source>Remove the MyOBS bonding server from %1? The broadcast to the platforms stops; the server itself stays yours.</source>
+        <translation>Удалить сервер бондинга MyOBS с %1? Трансляция на платформы остановится; сам сервер останется вашим.</translation>
+    </message>
+    <message>
+        <source>Forget the key</source>
+        <translation>Забыть ключ</translation>
+    </message>
+    <message>
+        <source>Only when the server was set up again by the hosting company</source>
+        <translation>Только если хостинг заново установил сервер</translation>
+    </message>
+    <message>
+        <source>Forget the remembered key of the server? Do it only when the server was set up again; otherwise a changed key may mean someone in the middle of the connection.</source>
+        <translation>Забыть запомненный ключ сервера? Делайте это, только если сервер переустановили; иначе изменившийся ключ может означать, что кто-то вклинился в соединение.</translation>
+    </message>
+    <message>
+        <source>The old server key is forgotten. Press «Check» or «Update server».</source>
+        <translation>Старый ключ сервера забыт. Нажмите «Проверить» или «Обновить сервер».</translation>
+    </message>
+    <message>
+        <source>Connections of this computer</source>
+        <translation>Подключения этого компьютера</translation>
+    </message>
+    <message>
+        <source>The server receives now:</source>
+        <translation>Сервер сейчас принимает:</translation>
+    </message>
+    <message>
+        <source>Platforms</source>
+        <translation>Платформы</translation>
+    </message>
+    <message>
+        <source>The server sends the stream to every platform that is ticked. The keys stay on this computer and on your server.</source>
+        <translation>Сервер отправляет поток на каждую отмеченную платформу. Ключи хранятся только на этом компьютере и на вашем сервере.</translation>
+    </message>
+    <message>
+        <source>+ Platform</source>
+        <translation>+ Платформа</translation>
+    </message>
+    <message>
+        <source>Send to this platform</source>
+        <translation>Отправлять на эту платформу</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>may stay empty for SRT</source>
+        <translation>для SRT можно оставить пустым</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Показать</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Скрыть</translation>
+    </message>
+    <message>
+        <source>Stream key</source>
+        <translation>Ключ трансляции</translation>
+    </message>
+    <message>
+        <source>Broadcast</source>
+        <translation>Трансляция</translation>
+    </message>
+    <message>
+        <source>Start broadcast to platforms</source>
+        <translation>Начать трансляцию на платформы</translation>
+    </message>
+    <message>
+        <source>Stop broadcast to platforms</source>
+        <translation>Остановить трансляцию на платформы</translation>
+    </message>
+    <message>
+        <source>Send the program to the server</source>
+        <translation>Отправка программы на сервер</translation>
+    </message>
+    <message>
+        <source>Start sending</source>
+        <translation>Начать отправку</translation>
+    </message>
+    <message>
+        <source>Stop sending</source>
+        <translation>Остановить отправку</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Запуск</translation>
+    </message>
+    <message>
+        <source>The program in the quality of «Stream», over the connections ticked above. It also shows in «Analytics».</source>
+        <translation>Программа в качестве из «Стрима», по отмеченным выше подключениям. Видно и в «Аналитике».</translation>
+    </message>
+    <message>
+        <source>Studio</source>
+        <translation>Студия</translation>
+    </message>
+    <message>
+        <source>The studio&apos;s MyOBS (with the same server here) or any SRT player takes the stream from the server.</source>
+        <translation>MyOBS в студии (с этим же сервером на этой вкладке) или любой SRT-плеер берёт поток с сервера.</translation>
+    </message>
+    <message>
+        <source>Take the stream into this MyOBS</source>
+        <translation>Взять поток в этот MyOBS</translation>
+    </message>
+    <message>
+        <source>Adds an SRT input that reads the stream from the server</source>
+        <translation>Добавляет SRT-вход, который читает поток с сервера</translation>
+    </message>
+    <message>
+        <source>Copy the address</source>
+        <translation>Скопировать адрес</translation>
+    </message>
+    <message>
+        <source>The inputs are not ready yet.</source>
+        <translation>Входы ещё не готовы.</translation>
+    </message>
+    <message>
+        <source>The input «%1» is added: it shows the stream from the server.</source>
+        <translation>Добавлен вход «%1»: он показывает поток с сервера.</translation>
+    </message>
+    <message>
+        <source>Update server</source>
+        <translation>Обновить сервер</translation>
+    </message>
+    <message>
+        <source>No server yet: type its address and press «Install server».</source>
+        <translation>Сервера пока нет: впишите его адрес и нажмите «Установить сервер».</translation>
+    </message>
+    <message>
+        <source>MyOBS is not installed on this server yet.</source>
+        <translation>MyOBS на этот сервер ещё не установлен.</translation>
+    </message>
+    <message>
+        <source>Installed (version %1). The state comes in a moment.</source>
+        <translation>Установлен (версия %1). Состояние появится через мгновение.</translation>
+    </message>
+    <message>
+        <source>Running — version %1, for %2</source>
+        <translation>Работает — версия %1, уже %2</translation>
+    </message>
+    <message>
+        <source>Bonding does not work: %1</source>
+        <translation>Бондинг не работает: %1</translation>
+    </message>
+    <message>
+        <source>Not reachable</source>
+        <translation>Недоступен</translation>
+    </message>
+    <message>
+        <source>This MyOBS brings version %1: press «Update server».</source>
+        <translation>В этом MyOBS версия %1: нажмите «Обновить сервер».</translation>
+    </message>
+    <message>
+        <source>Server key: %1</source>
+        <translation>Ключ сервера: %1</translation>
+    </message>
+    <message>
+        <source>%1 kbit/s</source>
+        <translation>%1 кбит/с</translation>
+    </message>
+    <message>
+        <source>nothing yet</source>
+        <translation>пока ничего</translation>
+    </message>
+    <message>
+        <source>The state of the server is not known yet.</source>
+        <translation>Состояние сервера пока неизвестно.</translation>
+    </message>
+    <message>
+        <source>The stream is on the server — %1 kbit/s</source>
+        <translation>Поток пришёл на сервер — %1 кбит/с</translation>
+    </message>
+    <message>
+        <source>No stream on the server yet: start «Send the program to the server» below.</source>
+        <translation>Потока на сервере пока нет: включите ниже «Отправка программы на сервер».</translation>
+    </message>
+    <message>
+        <source>Connecting</source>
+        <translation>Подключение</translation>
+    </message>
+    <message>
+        <source>Checking the server</source>
+        <translation>Проверка сервера</translation>
+    </message>
+    <message>
+        <source>Waiting for the server&apos;s own updates to finish</source>
+        <translation>Жду, пока сервер закончит свои обновления</translation>
+    </message>
+    <message>
+        <source>Installing FFmpeg</source>
+        <translation>Установка FFmpeg</translation>
+    </message>
+    <message>
+        <source>Downloading MediaMTX</source>
+        <translation>Загрузка MediaMTX</translation>
+    </message>
+    <message>
+        <source>Uploading the bonding program</source>
+        <translation>Загрузка программы бондинга</translation>
+    </message>
+    <message>
+        <source>Starting the services</source>
+        <translation>Запуск служб</translation>
+    </message>
+    <message>
+        <source>Checking that it works</source>
+        <translation>Проверка работы</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Готово</translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation>Отменено</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>Нет подключения</translation>
+    </message>
+    <message>
+        <source>No server address</source>
+        <translation>Нет адреса сервера</translation>
+    </message>
+    <message>
+        <source>Out of memory</source>
+        <translation>Не хватает памяти</translation>
+    </message>
+    <message>
+        <source>The SSH library could not start</source>
+        <translation>Не удалось запустить библиотеку SSH</translation>
+    </message>
+    <message>
+        <source>The server sent no host key</source>
+        <translation>Сервер не прислал свой ключ</translation>
+    </message>
+    <message>
+        <source>The server&apos;s host key could not be read</source>
+        <translation>Не удалось прочитать ключ сервера</translation>
+    </message>
+    <message>
+        <source>The command ended without an exit code</source>
+        <translation>Команда завершилась без кода выхода</translation>
+    </message>
+    <message>
+        <source>No key file for this MyOBS</source>
+        <translation>Нет файла ключа этого MyOBS</translation>
+    </message>
+    <message>
+        <source>A key for this MyOBS could not be made</source>
+        <translation>Не удалось создать ключ этого MyOBS</translation>
+    </message>
+    <message>
+        <source>The key of this MyOBS could not be saved</source>
+        <translation>Не удалось сохранить ключ этого MyOBS</translation>
+    </message>
+    <message>
+        <source>The public key of this MyOBS could not be read</source>
+        <translation>Не удалось прочитать открытый ключ этого MyOBS</translation>
+    </message>
+    <message>
+        <source>The bonding server is not installed</source>
+        <translation>Сервер бондинга не установлен</translation>
+    </message>
+    <message>
+        <source>The bonding server stopped updating its state</source>
+        <translation>Сервер бондинга перестал обновлять своё состояние</translation>
+    </message>
+    <message>
+        <source>The bonding server&apos;s state could not be read</source>
+        <translation>Не удалось прочитать состояние сервера бондинга</translation>
+    </message>
+    <message>
+        <source>The server does not run systemd; the MyOBS bonding server needs it</source>
+        <translation>На сервере нет systemd, а он нужен серверу бондинга MyOBS</translation>
+    </message>
+    <message>
+        <source>The server is still installing its own updates after 15 minutes; try again later</source>
+        <translation>Сервер уже 15 минут ставит свои обновления; попробуйте позже</translation>
+    </message>
+    <message>
+        <source>The SRT passphrase must be 10 to 79 characters long</source>
+        <translation>Пароль SRT должен быть от 10 до 79 символов</translation>
+    </message>
+    <message>
+        <source>The ports must be between 1 and 65535</source>
+        <translation>Порты должны быть от 1 до 65535</translation>
+    </message>
+    <message>
+        <source>The bonding port and the SRT port must differ</source>
+        <translation>Порт бондинга и порт SRT должны различаться</translation>
+    </message>
+    <message>
+        <source>Ports 9997 and 8554 are taken by the server&apos;s own services</source>
+        <translation>Порты 9997 и 8554 заняты службами самого сервера</translation>
+    </message>
+    <message>
+        <source>Cannot connect to %1:%2 (%3)</source>
+        <translation>Не удаётся подключиться к %1:%2 (%3)</translation>
+    </message>
+    <message>
+        <source>The server stopped answering (%1)</source>
+        <translation>Сервер перестал отвечать (%1)</translation>
+    </message>
+    <message>
+        <source>The bonding server is not running (service %1)</source>
+        <translation>Сервер бондинга не работает (служба %1)</translation>
+    </message>
+    <message>
+        <source>The bonding server is not running (%1)</source>
+        <translation>Сервер бондинга не работает (%1)</translation>
+    </message>
+    <message>
+        <source>The server did not finish in %1 s</source>
+        <translation>Сервер не закончил за %1 с</translation>
+    </message>
+    <message>
+        <source>The user «%1» cannot act as root: give the password of a user with sudo, or sign in as root</source>
+        <translation>Пользователь «%1» не может действовать как root: укажите пароль пользователя с sudo или входите как root</translation>
+    </message>
+    <message>
+        <source>The server refused the sign-in of «%1» (wrong password?)</source>
+        <translation>Сервер не впустил «%1» (неверный пароль?)</translation>
+    </message>
+    <message>
+        <source>The server refused the key of this MyOBS for «%1»; sign in with the password once</source>
+        <translation>Сервер не принял ключ этого MyOBS для «%1»; войдите один раз с паролем</translation>
+    </message>
+    <message>
+        <source>The key file of this MyOBS is damaged (%1)</source>
+        <translation>Файл ключа этого MyOBS повреждён (%1)</translation>
+    </message>
+    <message>
+        <source>The key of this MyOBS could not be saved (%1)</source>
+        <translation>Не удалось сохранить ключ этого MyOBS (%1)</translation>
+    </message>
+    <message>
+        <source>The upload arrived damaged (%1 of %2 bytes)</source>
+        <translation>Файл дошёл повреждённым (%1 из %2 байт)</translation>
+    </message>
+    <message>
+        <source>The server&apos;s host key has changed (remembered %1, the server now shows %2). If the server was reinstalled, forget its old key in MyOBS; otherwise someone may be in the middle of the connection. Nothing was sent.</source>
+        <translation>Ключ сервера изменился (запомнен %1, сейчас сервер показывает %2). Если сервер переустановили, нажмите в MyOBS «Забыть ключ»; иначе кто-то может вклиниться в соединение. Ничего не отправлено.</translation>
+    </message>
+    <message>
+        <source>The server runs %1; the MyOBS bonding server needs Ubuntu 22.04 or newer or Debian 12 or newer</source>
+        <translation>На сервере %1; серверу бондинга MyOBS нужна Ubuntu 22.04 или новее либо Debian 12 или новее</translation>
+    </message>
+    <message>
+        <source>The server&apos;s CPU type %1 is not supported (x86-64 and ARM64 are)</source>
+        <translation>Тип процессора сервера %1 не поддерживается (поддерживаются x86-64 и ARM64)</translation>
+    </message>
+    <message>
+        <source>The server files of MyOBS are missing (%1)</source>
+        <translation>Нет серверных файлов MyOBS (%1)</translation>
+    </message>
+    <message>
+        <source>The server could not be checked: %1</source>
+        <translation>Не удалось проверить сервер: %1</translation>
+    </message>
+    <message>
+        <source>The key of this MyOBS could not be added on the server: %1</source>
+        <translation>Не удалось добавить ключ этого MyOBS на сервер: %1</translation>
+    </message>
+    <message>
+        <source>The settings could not be written on the server: %1</source>
+        <translation>Не удалось записать настройки на сервер: %1</translation>
+    </message>
+    <message>
+        <source>The bonding program could not be installed: %1</source>
+        <translation>Не удалось установить программу бондинга: %1</translation>
+    </message>
+    <message>
+        <source>The services could not be started: %1</source>
+        <translation>Не удалось запустить службы: %1</translation>
+    </message>
+    <message>
+        <source>The bonding server could not be removed: %1</source>
+        <translation>Не удалось удалить сервер бондинга: %1</translation>
     </message>
 </context>
 </TS>

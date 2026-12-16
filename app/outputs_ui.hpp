@@ -538,6 +538,24 @@ inline QString SrtProblem(const SrtCfg &c)
 	return {};
 }
 
+/* SRT outputs kept elsewhere: the field output to the bonding server (Settings → «Бондинг», bond_ui.hpp). They
+ * start, stop and follow their «Запуск» like the others, without a card on this page. */
+inline std::function<std::vector<SrtCfg>()> &ExtraSrt()
+{
+	static std::function<std::vector<SrtCfg>()> f;
+	return f;
+}
+
+/* the SRT outputs of this page and those kept elsewhere */
+inline std::vector<SrtCfg> AllSrt()
+{
+	std::vector<SrtCfg> out = LoadSrt();
+	if (ExtraSrt())
+		for (const SrtCfg &c : ExtraSrt()())
+			out.push_back(c);
+	return out;
+}
+
 inline QString FeedKey(const QString &feed, int index, const QString &input)
 {
 	return feed == "bus" ? QString("bus:%1").arg(index) : feed == "input" ? "input:" + input : feed;
@@ -584,7 +602,7 @@ public:
 
 	bool Start(const QString &idOrName, QString *error = nullptr)
 	{
-		for (const SrtCfg &c : LoadSrt())
+		for (const SrtCfg &c : AllSrt())
 			if (c.id == idOrName || c.name.compare(idOrName, Qt::CaseInsensitive) == 0)
 				return StartCfg(c, error);
 		if (error)
@@ -641,7 +659,7 @@ public:
 
 	void Stop(const QString &idOrName)
 	{
-		for (const SrtCfg &c : LoadSrt())
+		for (const SrtCfg &c : AllSrt())
 			if (c.id == idOrName || c.name.compare(idOrName, Qt::CaseInsensitive) == 0)
 				streamer_.Stop(c.id.toStdString());
 		streamer_.Stop(idOrName.toStdString());
@@ -659,7 +677,7 @@ public:
 	QStringList StartAutostart()
 	{
 		QStringList errors;
-		for (const SrtCfg &c : LoadSrt())
+		for (const SrtCfg &c : AllSrt())
 			if (c.start == myobs::projfmt::StartMode::WithProgram) {
 				QString e;
 				if (!StartCfg(c, &e))
@@ -715,7 +733,7 @@ inline bool StartSrt(const QString &idOrName)
 	if (!idOrName.isEmpty())
 		return Srt()->Start(idOrName);
 	bool ok = true;
-	for (const SrtCfg &c : LoadSrt())
+	for (const SrtCfg &c : AllSrt())
 		ok = Srt()->StartCfg(c) && ok;
 	return ok;
 }
@@ -1523,7 +1541,7 @@ inline void FollowShow(bool live, bool recording)
 				}
 			}
 		if (Srt())
-			for (const SrtCfg &c : LoadSrt()) {
+			for (const SrtCfg &c : AllSrt()) {
 				const int a = StartAction(c.start, ev);
 				QString e;
 				if (a > 0 && !Srt()->StartCfg(c, &e))
@@ -1554,7 +1572,7 @@ inline QStringList FollowProblems(bool live, bool recording)
 				out << TR("Outputs", "NDI «%1» did not start").arg(c.name) + (e.isEmpty() ? QString() : ": " + e);
 			}
 	if (Srt())
-		for (const SrtCfg &c : LoadSrt())
+		for (const SrtCfg &c : AllSrt())
 			if (due(c.start) && !Srt()->IsOn(c.id)) {
 				const QString e = Srt()->LastError(c.id);
 				out << TR("Outputs", "SRT «%1» did not start").arg(c.name) + (e.isEmpty() ? QString() : ": " + e);
@@ -1571,7 +1589,7 @@ inline QStringList RunningNames()
 			if (Ndi()->IsOn(c.id))
 				out << TR("Outputs", "NDI «%1»").arg(c.name);
 	if (Srt())
-		for (const SrtCfg &c : LoadSrt())
+		for (const SrtCfg &c : AllSrt())
 			if (Srt()->IsOn(c.id))
 				out << TR("Outputs", "SRT «%1»").arg(c.name);
 	return out;
