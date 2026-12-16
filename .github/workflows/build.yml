@@ -107,6 +107,9 @@ jobs:
             $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$dir`"", '--lang', $lang -WorkingDirectory (Split-Path $exe) -PassThru
             Wait-Demo $p 240000 $lang
           }
+          # the 9:16 project in English too (the README's pictures are English)
+          $p = Start-Process -FilePath $exe -ArgumentList '--demo-screenshots', "`"$(Join-Path $out 'en')`"", '--demo-vertical', '--lang', 'en' -WorkingDirectory (Split-Path $exe) -PassThru
+          Wait-Demo $p 120000 'vertical en'
           # the interface at 150 % and 125 % (the operator's 4K monitor is at 150 %): dpi150_*.png, dpi125_*.png -
           # as Qt draws it and as Windows really shows it, the monitors' native windows checked against their
           # frames and every switching button clicked at its corners
