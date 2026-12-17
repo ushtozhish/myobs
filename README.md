@@ -21,7 +21,7 @@ are MyOBS's own. Version **0.15.0 (beta)** — every build is checked by automat
 [Clips](#clips) · [Titles and timers](#titles-and-timers) · [Overlays and triggers](#overlays-and-triggers) ·
 [Layers](#layers) · [Colour correction](#colour-correction) · [Key](#key) · [Sound](#sound) ·
 [Calls and Zoom](#calls-and-zoom) · [Recording and MyOBS Encoder](#recording-and-myobs-encoder) ·
-[Streaming and outputs](#streaming-and-outputs) · [Bonding (SRTLA)](#bonding-srtla) ·
+[Streaming and outputs](#streaming-and-outputs) · [Bonding (SRTLA)](#bonding-srtla-and-the-cloud-bonding-server) ·
 [Control: keys, MIDI, OSC](#control-keys-midi-osc) · [Analytics](#analytics) · [Vertical 9:16](#vertical-916) ·
 [Reliability](#reliability)
 
@@ -160,13 +160,24 @@ are MyOBS's own. Version **0.15.0 (beta)** — every build is checked by automat
 
 <p align="center"><img src="docs/screenshots/41_outputs.webp" width="700" alt="Outputs: virtual camera, NDI"></p>
 
-## Bonding (SRTLA)
+## Bonding (SRTLA) and the cloud bonding server
 
-SRT over **several internet connections at once** — two SIM cards, Wi-Fi and cable together; the protocol of
-BELABOX, Moblin and IRL Pro.
+<p align="center"><img src="docs/screenshots/43_bonding.webp" width="800" alt="Settings — Bonding: server, connections, platforms"></p>
 
-- **Receiving:** the «+ SRT» input has a bonding server of its own — a phone with Moblin or IRL Pro sends to `srtla://<studio IP>:5000` over all its connections; the tile shows each connection and its rate.
-- **Sending:** an SRT output in the mode **Bonding** goes out over the connections of this computer you tick (USB modems, a phone over USB, Wi-Fi, cable). A connection with losses gets less, a dead one drops out and comes back by itself.
+SRT over **several internet connections at once** — cable, Wi-Fi, USB modems with SIM cards of different operators,
+a phone over USB; the protocol of BELABOX, Moblin and IRL Pro.
+
+- **Cloud bonding server in one click:** rent a small Linux server (Ubuntu 22.04+ / Debian 12+, 1 CPU, 1 GB), type
+  its address and password in **Settings → Bonding**, press **Install server**. MyOBS installs and starts everything
+  itself; from then on it signs in with its own key, the password is not kept.
+- **Field → server → platforms:** the program leaves the field once, split over all connections; the server puts it
+  together and sends it on to YouTube, Telegram, Twitch, Facebook, TikTok, Instagram or any RTMP / SRT address —
+  copying, not re-encoding. Every platform shows its state; a dropped one reconnects by itself.
+- **The studio** can take the same stream from the server as an input (one button), encrypted with a passphrase.
+- **Bitrate follows the connections:** when they cannot carry it, the bitrate goes down within a second or two and
+  comes back up when they recover — the picture does not break up.
+- **Bonding into the studio directly:** the «+ SRT» input has a bonding server of its own for phones (Moblin, IRL Pro)
+  sending to `srtla://<studio IP>:5000`.
 
 ## Control: keys, MIDI, OSC
 
