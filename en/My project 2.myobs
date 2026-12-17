@@ -1,0 +1,505 @@
+{
+	"myobs": 1,
+	"inputs": {
+		"currentTab": "",
+		"list": [
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Camera 1",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/en/inputs-9x16/Camera 1.png"
+		        },
+		        "tab": "Cameras",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Camera 2",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/en/inputs-9x16/Camera 2.png"
+		        },
+		        "tab": "Cameras",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Camera 3",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/en/inputs-9x16/Camera 3.png"
+		        },
+		        "tab": "Cameras",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Placeholder",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/en/inputs-9x16/Placeholder.png"
+		        },
+		        "tab": "Graphics",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Title",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/en/inputs-9x16/Title.png"
+		        },
+		        "tab": "Graphics",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Black",
+		        "routes": 1,
+		        "settings": {
+		            "color": 4278190080,
+		            "height": 1920,
+		            "width": 1080
+		        },
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "color",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Host microphone",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 177,
+		            "level": 0.22,
+		            "pan": -0.3,
+		            "seed": 1
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "mic",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Guest microphone",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 214,
+		            "level": 0.16,
+		            "pan": 0.3,
+		            "seed": 2
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "mic",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Call · Almaty",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 251,
+		            "level": 0.2,
+		            "pan": 0,
+		            "seed": 3
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "call",
+		        "volume": 1
+		    },
+		    {
+		        "automix": false,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Music · bed",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 288,
+		            "level": 0.3,
+		            "pan": 0.1,
+		            "seed": 4
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "clip",
+		        "volume": 0.3499999940395355
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Camera 4 · room sound",
+		        "routes": 1,
+		        "settings": {
+		            "freq": 325,
+		            "level": 0.15,
+		            "pan": -0.1,
+		            "seed": 5
+		        },
+		        "sound": {
+		            "balance": 0,
+		            "delayMs": 0,
+		            "fx": {
+		                "bypass": false,
+		                "compressor": {
+		                    "attack": 10,
+		                    "knee": 6,
+		                    "makeup": 0,
+		                    "on": false,
+		                    "ratio": 3,
+		                    "release": 120,
+		                    "threshold": -18
+		                },
+		                "eq": {
+		                    "bands": [
+		                    ],
+		                    "on": false,
+		                    "output": 0
+		                },
+		                "gate": {
+		                    "attack": 1,
+		                    "hold": 80,
+		                    "on": false,
+		                    "range": -60,
+		                    "release": 150,
+		                    "threshold": -50
+		                },
+		                "limiter": {
+		                    "ceiling": -1,
+		                    "lookahead": 2,
+		                    "on": false,
+		                    "release": 60
+		                }
+		            },
+		            "sendsDb": [
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0,
+		                0
+		            ],
+		            "trimDb": 0
+		        },
+		        "sourceId": "myobs_demo_tone",
+		        "tab": "",
+		        "triggers": [
+		        ],
+		        "type": "camera",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Lower third · title",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/en/inputs-9x16/Lower third_title.png"
+		        },
+		        "tab": "Graphics",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    },
+		    {
+		        "automix": true,
+		        "devices": [
+		        ],
+		        "muted": false,
+		        "name": "Logo",
+		        "routes": 1,
+		        "settings": {
+		            "file": "D:/a/myobs/myobs/screenshots/en/inputs-9x16/Logo.png"
+		        },
+		        "tab": "Graphics",
+		        "triggers": [
+		        ],
+		        "type": "image",
+		        "volume": 1
+		    }
+		],
+		"tabs": [
+		    {
+		        "color": "#3a8ee6",
+		        "name": "Cameras"
+		    },
+		    {
+		        "color": "#b56ce0",
+		        "name": "Graphics"
+		    }
+		]
+	},
+	"mixer": {
+		"floatOnTop": "true",
+		"open": "false",
+		"pinned": "true"
+	},
+	"outputs": {
+		"srt": [
+		]
+	},
+	"switcher": {
+		"fadeMs": 2000
+	},
+	"triggers": {
+		"global": [
+		]
+	},
+	"video": {
+		"fps": 30,
+		"height": 1920,
+		"placedFor": "1080x1920",
+		"width": 1080
+	}
+}
