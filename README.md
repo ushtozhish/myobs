@@ -14,7 +14,7 @@
 
 MyOBS is a standalone program for live shows with several cameras, clips, calls, titles and LED screens. The OBS
 engine (libobs) works inside it as a library; the switcher, tiles, mixer, titles, screens, recording and streaming
-are MyOBS's own. Version **0.15.0 (beta)** — every build is checked by automatic tests and a crash test.
+are MyOBS's own. Version **0.16.0 (beta)** — every build is checked by automatic tests and a crash test.
 
 **Everything in it, in pictures:**
 [Switching](#switching) · [Multiview and screens](#multiview-and-screens) · [Inputs](#inputs) ·
