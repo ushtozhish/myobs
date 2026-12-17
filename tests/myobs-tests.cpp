@@ -4657,6 +4657,7 @@ void TestPlugins()
 #include "vcam-tests.hpp" /* the virtual camera: picture by commands, placeholder, sync test, sound minus the call */
 #include "marker-tests.hpp" /* the crash test's marker: id + frame in picture and sound, read back, FADEs */
 #include "srtla-tests.hpp" /* bonding: SRT over several connections (protocol, engine output -> input's bonding server) */
+#include "abr-tests.hpp" /* adaptive bitrate: the controller on a modelled connection (CPU) */
 
 /* every engine test by name: MYOBS_TESTS=Name,Name runs only those (isolating a crash), MYOBS_TESTS_SKIP=Name skips */
 struct NamedTest {
@@ -4688,6 +4689,7 @@ int main()
 	TestNdiAvSync(); /* CPU only: 10 minutes of engine time simulated */
 	projtest::Cpu(); /* CPU only: rates, format save / load, the clip clock over 10 minutes, outputs «Запуск» */
 	markertest::Cpu(); /* CPU only: the marker code and tone */
+	abrtest::Cpu(); /* CPU only: the adaptive bitrate's decisions */
 	static const NamedTest tests[] = {
 		{"Pipeline", TestPipeline},
 		{"Plugins", TestPlugins},
@@ -4724,6 +4726,7 @@ int main()
 		{"SrtLoopback", TestSrtLoopback},
 		{"SrtlaProtocol", srtlatest::Protocol},
 		{"SrtlaEngine", srtlatest::Engine},
+		{"AdaptiveEngine", srtlatest::AdaptiveEngine},
 		{"NdiLoopback", TestNdiLoopback},
 		{"ClipLoop", TestClipLoop},
 		{"ClipModes", TestClipModes},

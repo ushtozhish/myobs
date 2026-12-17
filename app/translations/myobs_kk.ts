@@ -2045,6 +2045,34 @@ Return feed to the guest: %7</source>
         <source>PDF</source>
         <translation>PDF</translation>
     </message>
+    <message>
+        <source>Bonding server: start the broadcast to the platforms</source>
+        <translation>Бондинг сервері: платформаларға трансляцияны бастау</translation>
+    </message>
+    <message>
+        <source>Bonding server: start broadcast</source>
+        <translation>Бондинг сервері: трансляцияны бастау</translation>
+    </message>
+    <message>
+        <source>Bonding server: stop the broadcast to the platforms</source>
+        <translation>Бондинг сервері: платформаларға трансляцияны тоқтату</translation>
+    </message>
+    <message>
+        <source>Bonding server: stop broadcast</source>
+        <translation>Бондинг сервері: трансляцияны тоқтату</translation>
+    </message>
+    <message>
+        <source>&lt;platform&gt; [on|off|toggle]</source>
+        <translation>&lt;платформа&gt; [on|off|toggle]</translation>
+    </message>
+    <message>
+        <source>Bonding server: send to one platform or not (by its name)</source>
+        <translation>Бондинг сервері: бір платформаға жіберу не жібермеу (атауы бойынша)</translation>
+    </message>
+    <message>
+        <source>Bonding server: platform</source>
+        <translation>Бондинг сервері: платформа</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -2538,6 +2566,18 @@ Return feed to the guest: %7</source>
     <message>
         <source>the bonding server address is not valid</source>
         <translation>бондинг серверінің мекенжайы дұрыс емес</translation>
+    </message>
+    <message>
+        <source>adaptive bitrate: the receiver&apos;s address is not an IPv4 address or name</source>
+        <translation>битрейтті бейімдеу: қабылдағыштың мекенжайы IPv4-мекенжай да, атау да емес</translation>
+    </message>
+    <message>
+        <source>adaptive bitrate works for SRT caller and bonding only</source>
+        <translation>битрейтті бейімдеу тек SRT Caller мен бондинг үшін жұмыс істейді</translation>
+    </message>
+    <message>
+        <source>adaptive bitrate: this encoder cannot change its bitrate while it runs</source>
+        <translation>битрейтті бейімдеу: бұл кодтаушы битрейтті жұмыс кезінде өзгерте алмайды</translation>
     </message>
 </context>
 <context>
@@ -5291,6 +5331,10 @@ Pictures on air change at once.</source>
         <source>MKV (readable after a crash; not every editor takes it)</source>
         <translation>MKV (ақаудан кейін оқылады; әр монтаж бағдарламасы қабылдай бермейді)</translation>
     </message>
+    <message>
+        <source>Bonding</source>
+        <translation>Бондинг</translation>
+    </message>
 </context>
 <context>
     <name>Sound</name>
@@ -5824,6 +5868,46 @@ Right click — the «Stream» window (state of every platform).</source>
     <message>
         <source> · lost %1</source>
         <translation> · жоғалды %1</translation>
+    </message>
+    <message>
+        <source>Adjust the bitrate to the connections</source>
+        <translation>Битрейтті қосылымдарға бейімдеу</translation>
+    </message>
+    <message>
+        <source>When the connections carry less (a modem loses signal), the video bitrate goes down at once and comes back up slowly when they can carry more — the picture does not break up</source>
+        <translation>Қосылымдар азырақ өткізгенде (модем сигналды жоғалтқанда), бейне битрейті бірден төмендейді және олар көбірек өткізе алғанда баяу қайта көтеріледі — сурет шашырамайды</translation>
+    </message>
+    <message>
+        <source> kbit/s</source>
+        <translation> кбит/с</translation>
+    </message>
+    <message>
+        <source>automatic</source>
+        <translation>авто</translation>
+    </message>
+    <message>
+        <source>from</source>
+        <translation>бастап</translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation>дейін</translation>
+    </message>
+    <message>
+        <source>The lowest video bitrate; automatic — a sixth of the highest, at least 300</source>
+        <translation>Ең төменгі бейне битрейті; авто — ең жоғарғысының алтыдан бірі, кемінде 300</translation>
+    </message>
+    <message>
+        <source>The highest video bitrate; automatic — the bitrate of «Stream» settings</source>
+        <translation>Ең жоғарғы бейне битрейті; авто — «Стрим» баптауларындағы битрейт</translation>
+    </message>
+    <message>
+        <source>The stream gets an encoder of its own with a constant bitrate (CBR).</source>
+        <translation>Ағынның тұрақты битрейтті (CBR) өз кодтаушысы болады.</translation>
+    </message>
+    <message>
+        <source>bitrate now %1 kbit/s (%2…%3)</source>
+        <translation>қазіргі битрейт %1 кбит/с (%2…%3)</translation>
     </message>
 </context>
 <context>
@@ -11445,6 +11529,10 @@ The program does not change.</source>
         <source>Bonding server</source>
         <translation>Бондинг сервері</translation>
     </message>
+    <message>
+        <source>Bitrate</source>
+        <translation>Битрейт</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>
@@ -13091,6 +13179,585 @@ Shift + оң жақ шерту немесе Ctrl + шерту — не көрс�
     <message>
         <source>screen or input</source>
         <translation>экран немесе кіріс</translation>
+    </message>
+</context>
+<context>
+    <name>Bond</name>
+    <message>
+        <source>YouTube Studio → «Create» → «Go live» → «Stream key». The server address is already filled in.</source>
+        <translation>YouTube Studio → «Жасау» → «Эфирді бастау» → «Трансляция кілті». Сервер мекенжайы толтырылған.</translation>
+    </message>
+    <message>
+        <source>Twitch: «Creator Dashboard» → «Settings» → «Stream» → «Primary Stream key».</source>
+        <translation>Twitch: «Creator Dashboard» → «Settings» → «Stream» → «Primary Stream key».</translation>
+    </message>
+    <message>
+        <source>Facebook: «Live video» → «Streaming software» → «Stream key».</source>
+        <translation>Facebook: «Тікелей эфир» → «Трансляция бағдарламасы» → «Трансляция кілті».</translation>
+    </message>
+    <message>
+        <source>Telegram: channel or group → «Live stream» → «Start with…»: paste «Server URL» and «Stream key».</source>
+        <translation>Telegram: арна немесе топ → «Тікелей эфир» → «… арқылы бастау»: «Сервер URL» мен «Трансляция кілтін» қойыңыз.</translation>
+    </message>
+    <message>
+        <source>Paste the server address and the key. TikTok and Instagram give a key only to some accounts, usually a new one for every broadcast, and want a vertical picture.</source>
+        <translation>Сервер мекенжайы мен кілтті қойыңыз. TikTok пен Instagram кілтті кейбір аккаунттарға ғана береді, әдетте әр эфирге жаңасын, және тік сурет күтеді.</translation>
+    </message>
+    <message>
+        <source>Other server</source>
+        <translation>Басқа сервер</translation>
+    </message>
+    <message>
+        <source>Any server: RTMP, RTMPS or SRT. For SRT the key may stay empty.</source>
+        <translation>Кез келген сервер: RTMP, RTMPS немесе SRT. SRT үшін кілт бос болуы мүмкін.</translation>
+    </message>
+    <message>
+        <source>Bonding server</source>
+        <translation>Бондинг сервері</translation>
+    </message>
+    <message>
+        <source>Type the server address first.</source>
+        <translation>Алдымен сервер мекенжайын жазыңыз.</translation>
+    </message>
+    <message>
+        <source>Connecting to the server…</source>
+        <translation>Серверге қосылу…</translation>
+    </message>
+    <message>
+        <source>Stopping…</source>
+        <translation>Тоқтатылуда…</translation>
+    </message>
+    <message>
+        <source>Removing MyOBS from the server…</source>
+        <translation>MyOBS серверден жойылуда…</translation>
+    </message>
+    <message>
+        <source>MyOBS is removed from the server.</source>
+        <translation>MyOBS серверден жойылды.</translation>
+    </message>
+    <message>
+        <source>Could not remove: %1</source>
+        <translation>Жою мүмкін болмады: %1</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Тексерілуде…</translation>
+    </message>
+    <message>
+        <source>The server did not take the settings: %1</source>
+        <translation>Сервер баптауларды қабылдамады: %1</translation>
+    </message>
+    <message>
+        <source>Install the server first.</source>
+        <translation>Алдымен серверді орнатыңыз.</translation>
+    </message>
+    <message>
+        <source>The SRT outputs are not ready yet.</source>
+        <translation>SRT шығыстары әлі дайын емес.</translation>
+    </message>
+    <message>
+        <source>The server is ready.</source>
+        <translation>Сервер дайын.</translation>
+    </message>
+    <message>
+        <source>The install was stopped.</source>
+        <translation>Орнату тоқтатылды.</translation>
+    </message>
+    <message>
+        <source>The install did not finish: %1</source>
+        <translation>Орнату аяқталмады: %1</translation>
+    </message>
+    <message>
+        <source>The server answers.</source>
+        <translation>Сервер жауап береді.</translation>
+    </message>
+    <message>
+        <source>The server answers, but MyOBS does not run on it.</source>
+        <translation>Сервер жауап береді, бірақ онда MyOBS жұмыс істемейді.</translation>
+    </message>
+    <message>
+        <source>No answer from the server.</source>
+        <translation>Сервер жауап бермейді.</translation>
+    </message>
+    <message>
+        <source>%1 d %2 h</source>
+        <translation>%1 күн %2 сағ</translation>
+    </message>
+    <message>
+        <source>%1 h %2 min</source>
+        <translation>%1 сағ %2 мин</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <translation>%1 мин</translation>
+    </message>
+    <message>
+        <source>ready</source>
+        <translation>дайын</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>өшірулі</translation>
+    </message>
+    <message>
+        <source>waiting for the stream</source>
+        <translation>ағынды күтуде</translation>
+    </message>
+    <message>
+        <source>connecting…</source>
+        <translation>қосылуда…</translation>
+    </message>
+    <message>
+        <source>● live %1</source>
+        <translation>● эфирде %1</translation>
+    </message>
+    <message>
+        <source>trying again</source>
+        <translation>қайта әрекет</translation>
+    </message>
+    <message>
+        <source>A rented server on the internet takes the program from this computer over all its connections at once and sends it on to the platforms. The studio can take the stream from it too.</source>
+        <translation>Интернеттегі жалға алынған сервер осы компьютерден бағдарламаны барлық қосылымдары арқылы бірден қабылдап, платформаларға жібереді. Студия да ағынды одан ала алады.</translation>
+    </message>
+    <message>
+        <source>Server</source>
+        <translation>Сервер</translation>
+    </message>
+    <message>
+        <source>the IP address the hosting company sent, e.g. 203.0.113.10</source>
+        <translation>хостинг жіберген IP мекенжай, мысалы 203.0.113.10</translation>
+    </message>
+    <message>
+        <source>Server address</source>
+        <translation>Сервер мекенжайы</translation>
+    </message>
+    <message>
+        <source>SSH port</source>
+        <translation>SSH порты</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Пайдаланушы</translation>
+    </message>
+    <message>
+        <source>only for the first install</source>
+        <translation>тек алғашқы орнату үшін</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Құпия сөз</translation>
+    </message>
+    <message>
+        <source>The password is used only to install: then MyOBS signs in with its own key. The password is not saved.</source>
+        <translation>Құпия сөз тек орнату үшін керек: кейін MyOBS өз кілтімен кіреді. Құпия сөз сақталмайды.</translation>
+    </message>
+    <message>
+        <source>Install server</source>
+        <translation>Серверді орнату</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>Тексеру</translation>
+    </message>
+    <message>
+        <source>Remove from server</source>
+        <translation>Серверден жою</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <source>Details ▸</source>
+        <translation>Толығырақ ▸</translation>
+    </message>
+    <message>
+        <source>Details ▾</source>
+        <translation>Толығырақ ▾</translation>
+    </message>
+    <message>
+        <source>Remove the MyOBS bonding server from %1? The broadcast to the platforms stops; the server itself stays yours.</source>
+        <translation>MyOBS бондинг серверін %1 ішінен жою керек пе? Платформаларға трансляция тоқтайды; сервердің өзі сізде қалады.</translation>
+    </message>
+    <message>
+        <source>Forget the key</source>
+        <translation>Кілтті ұмыту</translation>
+    </message>
+    <message>
+        <source>Only when the server was set up again by the hosting company</source>
+        <translation>Хостинг серверді қайта орнатқанда ғана</translation>
+    </message>
+    <message>
+        <source>Forget the remembered key of the server? Do it only when the server was set up again; otherwise a changed key may mean someone in the middle of the connection.</source>
+        <translation>Сервердің есте сақталған кілтін ұмыту керек пе? Мұны сервер қайта орнатылғанда ғана жасаңыз; әйтпесе өзгерген кілт байланысқа біреу араласқанын білдіруі мүмкін.</translation>
+    </message>
+    <message>
+        <source>The old server key is forgotten. Press «Check» or «Update server».</source>
+        <translation>Сервердің ескі кілті ұмытылды. «Тексеру» немесе «Серверді жаңарту» басыңыз.</translation>
+    </message>
+    <message>
+        <source>Connections of this computer</source>
+        <translation>Осы компьютердің қосылымдары</translation>
+    </message>
+    <message>
+        <source>The server receives now:</source>
+        <translation>Сервер қазір қабылдап жатыр:</translation>
+    </message>
+    <message>
+        <source>Platforms</source>
+        <translation>Платформалар</translation>
+    </message>
+    <message>
+        <source>The server sends the stream to every platform that is ticked. The keys stay on this computer and on your server.</source>
+        <translation>Сервер ағынды белгіленген әр платформаға жібереді. Кілттер осы компьютерде және сіздің серверіңізде ғана сақталады.</translation>
+    </message>
+    <message>
+        <source>+ Platform</source>
+        <translation>+ Платформа</translation>
+    </message>
+    <message>
+        <source>Send to this platform</source>
+        <translation>Осы платформаға жіберу</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <source>may stay empty for SRT</source>
+        <translation>SRT үшін бос қалдыруға болады</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Көрсету</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Жасыру</translation>
+    </message>
+    <message>
+        <source>Stream key</source>
+        <translation>Трансляция кілті</translation>
+    </message>
+    <message>
+        <source>Broadcast</source>
+        <translation>Трансляция</translation>
+    </message>
+    <message>
+        <source>Start broadcast to platforms</source>
+        <translation>Платформаларға трансляцияны бастау</translation>
+    </message>
+    <message>
+        <source>Stop broadcast to platforms</source>
+        <translation>Платформаларға трансляцияны тоқтату</translation>
+    </message>
+    <message>
+        <source>Send the program to the server</source>
+        <translation>Бағдарламаны серверге жіберу</translation>
+    </message>
+    <message>
+        <source>Start sending</source>
+        <translation>Жіберуді бастау</translation>
+    </message>
+    <message>
+        <source>Stop sending</source>
+        <translation>Жіберуді тоқтату</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Іске қосу</translation>
+    </message>
+    <message>
+        <source>The program in the quality of «Stream», over the connections ticked above. It also shows in «Analytics».</source>
+        <translation>«Стрим» сапасындағы бағдарлама, жоғарыда белгіленген қосылымдар арқылы. «Аналитикада» да көрінеді.</translation>
+    </message>
+    <message>
+        <source>Studio</source>
+        <translation>Студия</translation>
+    </message>
+    <message>
+        <source>The studio&apos;s MyOBS (with the same server here) or any SRT player takes the stream from the server.</source>
+        <translation>Студиядағы MyOBS (осы қойындыда сол сервермен) немесе кез келген SRT ойнатқышы ағынды серверден алады.</translation>
+    </message>
+    <message>
+        <source>Take the stream into this MyOBS</source>
+        <translation>Ағынды осы MyOBS-қа алу</translation>
+    </message>
+    <message>
+        <source>Adds an SRT input that reads the stream from the server</source>
+        <translation>Ағынды серверден оқитын SRT кірісін қосады</translation>
+    </message>
+    <message>
+        <source>Copy the address</source>
+        <translation>Мекенжайды көшіру</translation>
+    </message>
+    <message>
+        <source>The inputs are not ready yet.</source>
+        <translation>Кірістер әлі дайын емес.</translation>
+    </message>
+    <message>
+        <source>The input «%1» is added: it shows the stream from the server.</source>
+        <translation>«%1» кірісі қосылды: ол серверден келген ағынды көрсетеді.</translation>
+    </message>
+    <message>
+        <source>Update server</source>
+        <translation>Серверді жаңарту</translation>
+    </message>
+    <message>
+        <source>No server yet: type its address and press «Install server».</source>
+        <translation>Сервер әлі жоқ: мекенжайын жазып, «Серверді орнату» басыңыз.</translation>
+    </message>
+    <message>
+        <source>MyOBS is not installed on this server yet.</source>
+        <translation>Бұл серверге MyOBS әлі орнатылмаған.</translation>
+    </message>
+    <message>
+        <source>Installed (version %1). The state comes in a moment.</source>
+        <translation>Орнатылған (нұсқа %1). Күйі сәлден соң шығады.</translation>
+    </message>
+    <message>
+        <source>Running — version %1, for %2</source>
+        <translation>Жұмыс істеп тұр — нұсқа %1, %2 бойы</translation>
+    </message>
+    <message>
+        <source>Bonding does not work: %1</source>
+        <translation>Бондинг жұмыс істемейді: %1</translation>
+    </message>
+    <message>
+        <source>Not reachable</source>
+        <translation>Қолжетімсіз</translation>
+    </message>
+    <message>
+        <source>This MyOBS brings version %1: press «Update server».</source>
+        <translation>Бұл MyOBS-та %1 нұсқасы бар: «Серверді жаңарту» басыңыз.</translation>
+    </message>
+    <message>
+        <source>Server key: %1</source>
+        <translation>Сервер кілті: %1</translation>
+    </message>
+    <message>
+        <source>%1 kbit/s</source>
+        <translation>%1 кбит/с</translation>
+    </message>
+    <message>
+        <source>nothing yet</source>
+        <translation>әзірге ештеңе</translation>
+    </message>
+    <message>
+        <source>The state of the server is not known yet.</source>
+        <translation>Сервердің күйі әзірге белгісіз.</translation>
+    </message>
+    <message>
+        <source>The stream is on the server — %1 kbit/s</source>
+        <translation>Ағын серверге келді — %1 кбит/с</translation>
+    </message>
+    <message>
+        <source>No stream on the server yet: start «Send the program to the server» below.</source>
+        <translation>Серверде ағын әзірге жоқ: төменде «Бағдарламаны серверге жіберу» қосыңыз.</translation>
+    </message>
+    <message>
+        <source>Connecting</source>
+        <translation>Қосылу</translation>
+    </message>
+    <message>
+        <source>Checking the server</source>
+        <translation>Серверді тексеру</translation>
+    </message>
+    <message>
+        <source>Waiting for the server&apos;s own updates to finish</source>
+        <translation>Сервердің өз жаңартулары аяқталуын күту</translation>
+    </message>
+    <message>
+        <source>Installing FFmpeg</source>
+        <translation>FFmpeg орнату</translation>
+    </message>
+    <message>
+        <source>Downloading MediaMTX</source>
+        <translation>MediaMTX жүктеу</translation>
+    </message>
+    <message>
+        <source>Uploading the bonding program</source>
+        <translation>Бондинг бағдарламасын жүктеу</translation>
+    </message>
+    <message>
+        <source>Starting the services</source>
+        <translation>Қызметтерді іске қосу</translation>
+    </message>
+    <message>
+        <source>Checking that it works</source>
+        <translation>Жұмысын тексеру</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Дайын</translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation>Болдырылмады</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>Қосылмаған</translation>
+    </message>
+    <message>
+        <source>No server address</source>
+        <translation>Сервер мекенжайы жоқ</translation>
+    </message>
+    <message>
+        <source>Out of memory</source>
+        <translation>Жад жетпейді</translation>
+    </message>
+    <message>
+        <source>The SSH library could not start</source>
+        <translation>SSH кітапханасы іске қосылмады</translation>
+    </message>
+    <message>
+        <source>The server sent no host key</source>
+        <translation>Сервер өз кілтін жібермеді</translation>
+    </message>
+    <message>
+        <source>The server&apos;s host key could not be read</source>
+        <translation>Сервер кілтін оқу мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>The command ended without an exit code</source>
+        <translation>Команда шығу кодынсыз аяқталды</translation>
+    </message>
+    <message>
+        <source>No key file for this MyOBS</source>
+        <translation>Осы MyOBS-тың кілт файлы жоқ</translation>
+    </message>
+    <message>
+        <source>A key for this MyOBS could not be made</source>
+        <translation>Осы MyOBS үшін кілт жасау мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>The key of this MyOBS could not be saved</source>
+        <translation>Осы MyOBS кілтін сақтау мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>The public key of this MyOBS could not be read</source>
+        <translation>Осы MyOBS-тың ашық кілтін оқу мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>The bonding server is not installed</source>
+        <translation>Бондинг сервері орнатылмаған</translation>
+    </message>
+    <message>
+        <source>The bonding server stopped updating its state</source>
+        <translation>Бондинг сервері күйін жаңартуды тоқтатты</translation>
+    </message>
+    <message>
+        <source>The bonding server&apos;s state could not be read</source>
+        <translation>Бондинг серверінің күйін оқу мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>The server does not run systemd; the MyOBS bonding server needs it</source>
+        <translation>Серверде systemd жоқ, ал MyOBS бондинг серверіне ол керек</translation>
+    </message>
+    <message>
+        <source>The server is still installing its own updates after 15 minutes; try again later</source>
+        <translation>Сервер 15 минуттан бері өз жаңартуларын орнатып жатыр; кейінірек қайталаңыз</translation>
+    </message>
+    <message>
+        <source>The SRT passphrase must be 10 to 79 characters long</source>
+        <translation>SRT құпия сөзі 10–79 таңба болуы керек</translation>
+    </message>
+    <message>
+        <source>The ports must be between 1 and 65535</source>
+        <translation>Порттар 1 мен 65535 аралығында болуы керек</translation>
+    </message>
+    <message>
+        <source>The bonding port and the SRT port must differ</source>
+        <translation>Бондинг порты мен SRT порты әртүрлі болуы керек</translation>
+    </message>
+    <message>
+        <source>Ports 9997 and 8554 are taken by the server&apos;s own services</source>
+        <translation>9997 және 8554 порттарын сервердің өз қызметтері алып тұр</translation>
+    </message>
+    <message>
+        <source>Cannot connect to %1:%2 (%3)</source>
+        <translation>%1:%2 қосылу мүмкін емес (%3)</translation>
+    </message>
+    <message>
+        <source>The server stopped answering (%1)</source>
+        <translation>Сервер жауап беруді тоқтатты (%1)</translation>
+    </message>
+    <message>
+        <source>The bonding server is not running (service %1)</source>
+        <translation>Бондинг сервері жұмыс істемейді (қызмет %1)</translation>
+    </message>
+    <message>
+        <source>The bonding server is not running (%1)</source>
+        <translation>Бондинг сервері жұмыс істемейді (%1)</translation>
+    </message>
+    <message>
+        <source>The server did not finish in %1 s</source>
+        <translation>Сервер %1 с ішінде аяқтамады</translation>
+    </message>
+    <message>
+        <source>The user «%1» cannot act as root: give the password of a user with sudo, or sign in as root</source>
+        <translation>«%1» пайдаланушысы root ретінде әрекет ете алмайды: sudo құқығы бар пайдаланушының құпия сөзін беріңіз немесе root ретінде кіріңіз</translation>
+    </message>
+    <message>
+        <source>The server refused the sign-in of «%1» (wrong password?)</source>
+        <translation>Сервер «%1» кіруін қабылдамады (құпия сөз қате ме?)</translation>
+    </message>
+    <message>
+        <source>The server refused the key of this MyOBS for «%1»; sign in with the password once</source>
+        <translation>Сервер «%1» үшін осы MyOBS кілтін қабылдамады; бір рет құпия сөзбен кіріңіз</translation>
+    </message>
+    <message>
+        <source>The key file of this MyOBS is damaged (%1)</source>
+        <translation>Осы MyOBS-тың кілт файлы бүлінген (%1)</translation>
+    </message>
+    <message>
+        <source>The key of this MyOBS could not be saved (%1)</source>
+        <translation>Осы MyOBS кілтін сақтау мүмкін болмады (%1)</translation>
+    </message>
+    <message>
+        <source>The upload arrived damaged (%1 of %2 bytes)</source>
+        <translation>Файл бүлініп жетті (%2 байттың %1)</translation>
+    </message>
+    <message>
+        <source>The server&apos;s host key has changed (remembered %1, the server now shows %2). If the server was reinstalled, forget its old key in MyOBS; otherwise someone may be in the middle of the connection. Nothing was sent.</source>
+        <translation>Сервер кілті өзгерді (есте %1, сервер қазір %2 көрсетеді). Сервер қайта орнатылса, MyOBS-та «Кілтті ұмыту» басыңыз; әйтпесе байланысқа біреу араласуы мүмкін. Ештеңе жіберілген жоқ.</translation>
+    </message>
+    <message>
+        <source>The server runs %1; the MyOBS bonding server needs Ubuntu 22.04 or newer or Debian 12 or newer</source>
+        <translation>Серверде %1; MyOBS бондинг серверіне Ubuntu 22.04 не жаңасы немесе Debian 12 не жаңасы керек</translation>
+    </message>
+    <message>
+        <source>The server&apos;s CPU type %1 is not supported (x86-64 and ARM64 are)</source>
+        <translation>Сервердің %1 процессор түріне қолдау жоқ (x86-64 және ARM64 қолдайды)</translation>
+    </message>
+    <message>
+        <source>The server files of MyOBS are missing (%1)</source>
+        <translation>MyOBS сервер файлдары жоқ (%1)</translation>
+    </message>
+    <message>
+        <source>The server could not be checked: %1</source>
+        <translation>Серверді тексеру мүмкін болмады: %1</translation>
+    </message>
+    <message>
+        <source>The key of this MyOBS could not be added on the server: %1</source>
+        <translation>Осы MyOBS кілтін серверге қосу мүмкін болмады: %1</translation>
+    </message>
+    <message>
+        <source>The settings could not be written on the server: %1</source>
+        <translation>Баптауларды серверге жазу мүмкін болмады: %1</translation>
+    </message>
+    <message>
+        <source>The bonding program could not be installed: %1</source>
+        <translation>Бондинг бағдарламасын орнату мүмкін болмады: %1</translation>
+    </message>
+    <message>
+        <source>The services could not be started: %1</source>
+        <translation>Қызметтерді іске қосу мүмкін болмады: %1</translation>
+    </message>
+    <message>
+        <source>The bonding server could not be removed: %1</source>
+        <translation>Бондинг серверін жою мүмкін болмады: %1</translation>
     </message>
 </context>
 </TS>

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(myobs VERSION 0.15.0 LANGUAGES C CXX)
+project(myobs VERSION 0.16.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,6 +28,8 @@ set(MYOBS_PLUGIN_DIR obs-plugins/64bit)
 # the virtual camera «MyOBS Camera» (its frame code is used by the core)
 add_subdirectory(plugins/myobs-vcam)
 add_subdirectory(core)
+# bonding server control over SSH (libssh from ci/build-app.ps1: MYOBS_LIBSSH_DIR); the «Бондинг» tab
+add_subdirectory(bondctl)
 # Zoom: the bridge program (MIT, bridges/zoom/LICENSE); the Zoom SDK only with MYOBS_ZOOM_SDK_DIR
 add_subdirectory(bridges/zoom)
 add_subdirectory(plugins/myobs-clip)

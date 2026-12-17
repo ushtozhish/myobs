@@ -361,6 +361,8 @@ struct SrtCfg {
 	QString streamId;
 	QString passphrase;
 	QStringList bondIps; // bond: the connections to send over (empty = all with internet)
+	bool adaptive = false;        // caller / bond: the bitrate follows the connections (on by default for bonding)
+	int abrMin = 0, abrMax = 0;   // its bounds, kbit/s; 0 = automatic
 	myobs::projfmt::StartMode start = myobs::projfmt::StartMode::Manual; // «Запуск»
 };
 
@@ -414,6 +416,9 @@ inline SrtCfg SrtFromJson(const QJsonObject &o)
 	c.latency = std::clamp(o["latency"].toInt(200), 20, 8000);
 	c.keyLen = o["keylen"].toInt(0);
 	c.streamId = o["streamid"].toString();
+	c.adaptive = o["adaptive"].toBool(c.mode == "bond");
+	c.abrMin = std::clamp(o["abr_min"].toInt(0), 0, 50000);
+	c.abrMax = std::clamp(o["abr_max"].toInt(0), 0, 50000);
 	c.start = myobs::projfmt::StartModeFrom(o["start"].toString().toStdString(), o["autostart"].toBool(false));
 	return c;
 }
@@ -436,6 +441,9 @@ inline QJsonObject SrtToJson(const SrtCfg &c)
 	o["streamid"] = c.streamId;
 	if (!c.bondIps.isEmpty())
 		o["bond_ips"] = QJsonArray::fromStringList(c.bondIps);
+	o["adaptive"] = c.adaptive;
+	o["abr_min"] = c.abrMin;
+	o["abr_max"] = c.abrMax;
 	o["start"] = myobs::projfmt::StartModeKey(c.start);
 	o["autostart"] = c.start == myobs::projfmt::StartMode::WithProgram; /* older versions */
 	return o;
@@ -475,6 +483,9 @@ inline bool SrtFromPlatform(const appstreams::PlatformCfg &p, SrtCfg &c)
 		c.streamId = p.srtStreamId;
 		c.passphrase = p.key;
 		c.bondIps = p.srtBondIps;
+		c.adaptive = p.srtAdaptive;
+		c.abrMin = p.srtAbrMin;
+		c.abrMax = p.srtAbrMax;
 		return true;
 	}
 	if (!p.server.trimmed().startsWith("srt://"))
@@ -538,6 +549,24 @@ inline QString SrtProblem(const SrtCfg &c)
 	return {};
 }
 
+/* SRT outputs kept elsewhere: the field output to the bonding server (Settings → «Бондинг», bond_ui.hpp). They
+ * start, stop and follow their «Запуск» like the others, without a card on this page. */
+inline std::function<std::vector<SrtCfg>()> &ExtraSrt()
+{
+	static std::function<std::vector<SrtCfg>()> f;
+	return f;
+}
+
+/* the SRT outputs of this page and those kept elsewhere */
+inline std::vector<SrtCfg> AllSrt()
+{
+	std::vector<SrtCfg> out = LoadSrt();
+	if (ExtraSrt())
+		for (const SrtCfg &c : ExtraSrt()())
+			out.push_back(c);
+	return out;
+}
+
 inline QString FeedKey(const QString &feed, int index, const QString &input)
 {
 	return feed == "bus" ? QString("bus:%1").arg(index) : feed == "input" ? "input:" + input : feed;
@@ -584,7 +613,7 @@ public:
 
 	bool Start(const QString &idOrName, QString *error = nullptr)
 	{
-		for (const SrtCfg &c : LoadSrt())
+		for (const SrtCfg &c : AllSrt())
 			if (c.id == idOrName || c.name.compare(idOrName, Qt::CaseInsensitive) == 0)
 				return StartCfg(c, error);
 		if (error)
@@ -614,6 +643,9 @@ public:
 		if (c.mode == "bond")
 			for (const QString &ip : c.bondIps)
 				t.bondIps.push_back(ip.toStdString());
+		t.adaptive = c.adaptive && c.mode != "listener";
+		t.minKbps = (uint32_t)std::max(0, c.abrMin);
+		t.maxKbps = (uint32_t)std::max(0, c.abrMax);
 		const myobs::NdiFeed feed = myobs::NdiFeedFromKey(c.feed.toStdString());
 		if (feed != myobs::NdiFeed::Program) {
 			int index = c.index;
@@ -641,7 +673,7 @@ public:
 
 	void Stop(const QString &idOrName)
 	{
-		for (const SrtCfg &c : LoadSrt())
+		for (const SrtCfg &c : AllSrt())
 			if (c.id == idOrName || c.name.compare(idOrName, Qt::CaseInsensitive) == 0)
 				streamer_.Stop(c.id.toStdString());
 		streamer_.Stop(idOrName.toStdString());
@@ -659,7 +691,7 @@ public:
 	QStringList StartAutostart()
 	{
 		QStringList errors;
-		for (const SrtCfg &c : LoadSrt())
+		for (const SrtCfg &c : AllSrt())
 			if (c.start == myobs::projfmt::StartMode::WithProgram) {
 				QString e;
 				if (!StartCfg(c, &e))
@@ -715,7 +747,7 @@ inline bool StartSrt(const QString &idOrName)
 	if (!idOrName.isEmpty())
 		return Srt()->Start(idOrName);
 	bool ok = true;
-	for (const SrtCfg &c : LoadSrt())
+	for (const SrtCfg &c : AllSrt())
 		ok = Srt()->StartCfg(c) && ok;
 	return ok;
 }
@@ -881,6 +913,8 @@ private:
 		QPushButton *button = nullptr;
 		appstreams::BondPicker *bond = nullptr;
 		QLabel *bondLabel = nullptr;
+		appstreams::AdaptivePicker *adaptive = nullptr;
+		QLabel *adaptiveLabel = nullptr;
 	};
 
 	static QLabel *Note(const QString &text, QWidget *parent)
@@ -954,6 +988,11 @@ private:
 		n.streamId = c.streamId->text().trimmed();
 		n.passphrase = c.passphrase->text().trimmed();
 		n.bondIps = c.bond ? c.bond->Ips() : QStringList();
+		if (c.adaptive) {
+			n.adaptive = c.adaptive->On();
+			n.abrMin = c.adaptive->Min();
+			n.abrMax = c.adaptive->Max();
+		}
 		n.start = (myobs::projfmt::StartMode)c.start->currentData().toInt();
 		return n;
 	}
@@ -1139,6 +1178,13 @@ private:
 		g->addWidget(c.bond, r, 1, 1, 2);
 		r++;
 
+		c.adaptiveLabel = RowText(TR("Outputs", "Bitrate"), frame);
+		c.adaptiveLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+		g->addWidget(c.adaptiveLabel, r, 0);
+		c.adaptive = new appstreams::AdaptivePicker(cfg.adaptive, cfg.abrMin, cfg.abrMax, frame);
+		g->addWidget(c.adaptive, r, 1, 1, 2);
+		r++;
+
 		c.port = new QSpinBox(frame);
 		c.port->setRange(1, 65535);
 		c.port->setValue(cfg.port);
@@ -1243,6 +1289,9 @@ private:
 		const bool bond = c.mode->currentData().toString() == "bond";
 		c.bond->setVisible(bond);
 		c.bondLabel->setVisible(bond);
+		c.adaptive->setVisible(!listener); /* adaptive bitrate: caller and bonding */
+		c.adaptiveLabel->setVisible(!listener);
+		c.adaptive->ModeChanged(c.mode->currentData().toString());
 		if (bond) {
 			c.hostLabel->setText(TR("Outputs", "Bonding server"));
 			c.host->setPlaceholderText(TR("Outputs", "studio.example.com or the studio's IP"));
@@ -1304,7 +1353,7 @@ private:
 				}
 			}
 			c.state->setText(QString("<span style='color:%1'>%2</span>").arg(color.name(), text.toHtmlEscaped()) +
-					 (s ? appstreams::BondLinksHtml(*s) : QString()));
+					 (s ? appstreams::AdaptiveHtml(*s) + appstreams::BondLinksHtml(*s) : QString()));
 			c.button->setText(s ? TR("Outputs", "Stop") : TR("Outputs", "Start"));
 		}
 	}
@@ -1523,7 +1572,7 @@ inline void FollowShow(bool live, bool recording)
 				}
 			}
 		if (Srt())
-			for (const SrtCfg &c : LoadSrt()) {
+			for (const SrtCfg &c : AllSrt()) {
 				const int a = StartAction(c.start, ev);
 				QString e;
 				if (a > 0 && !Srt()->StartCfg(c, &e))
@@ -1554,7 +1603,7 @@ inline QStringList FollowProblems(bool live, bool recording)
 				out << TR("Outputs", "NDI «%1» did not start").arg(c.name) + (e.isEmpty() ? QString() : ": " + e);
 			}
 	if (Srt())
-		for (const SrtCfg &c : LoadSrt())
+		for (const SrtCfg &c : AllSrt())
 			if (due(c.start) && !Srt()->IsOn(c.id)) {
 				const QString e = Srt()->LastError(c.id);
 				out << TR("Outputs", "SRT «%1» did not start").arg(c.name) + (e.isEmpty() ? QString() : ": " + e);
@@ -1571,7 +1620,7 @@ inline QStringList RunningNames()
 			if (Ndi()->IsOn(c.id))
 				out << TR("Outputs", "NDI «%1»").arg(c.name);
 	if (Srt())
-		for (const SrtCfg &c : LoadSrt())
+		for (const SrtCfg &c : AllSrt())
 			if (Srt()->IsOn(c.id))
 				out << TR("Outputs", "SRT «%1»").arg(c.name);
 	return out;

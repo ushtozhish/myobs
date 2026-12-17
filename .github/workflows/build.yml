@@ -12,7 +12,13 @@ permissions:
   contents: write
 
 jobs:
+  bond-server:
+    # the bonding server for a rented Linux server: built and tested in its own workflow (bond.yml)
+    uses: ./.github/workflows/bond.yml
+
   windows:
+    needs: bond-server
+    if: ${{ !cancelled() }} # a failed bonding test does not stop the Windows build (its own run shows it)
     runs-on: windows-2025-vs2026
     timeout-minutes: 150
     steps:
@@ -39,6 +45,12 @@ jobs:
           ZOOM_SDK_REPO: ${{ secrets.ZOOM_SDK_REPO }}
           ZOOM_SDK_TOKEN: ${{ secrets.ZOOM_SDK_TOKEN }}
         run: ./ci/build-app.ps1
+
+      - name: Bonding server files (from the bond-server job) into the program
+        uses: actions/download-artifact@v4
+        with:
+          name: bond-server
+          path: runtime/bin/64bit/bond-server
 
       - name: LibreOffice for the presentation test (pptx → PDF)
         # the «Slides» test converts with it; without it the test says so and checks the rest
