@@ -5,6 +5,8 @@
 # Checks: all 3 connections carry the stream, the platform gets it, a platform that cannot connect retries
 # and reports why, the studio reads it, one connection going silent loses nothing, the platform is switched
 # off and on through the settings file.
+# SRT latency 1 s in the test (MyOBS uses 2 s for the field by default): room for a lost packet to be sent again
+# over another connection when one goes silent.
 # usage: e2e-test.sh <myobs-bond> <bond-sendtest> <mediamtx> <mediamtx.yml.in> <work dir>
 set -u
 BOND=$1 SEND=$2 MTX=$3 TPL=$4 W=$5
@@ -41,10 +43,10 @@ PORT=$(awk '/^PORT /{print $2}' send.log)
 # the field program: 30 s of 720p30 with sound
 timeout 45 ffmpeg -hide_banner -loglevel error -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=1000:sample_rate=48000 \
 	-t 30 -c:v libx264 -preset veryfast -tune zerolatency -g 60 -b:v 2500k -c:a aac -b:a 128k \
-	-f mpegts "srt://127.0.0.1:$PORT?streamid=publish:live&passphrase=$PASS&latency=300000&pkt_size=1316" > field.log 2>&1 &
+	-f mpegts "srt://127.0.0.1:$PORT?streamid=publish:live&passphrase=$PASS&latency=1000000&pkt_size=1316" > field.log 2>&1 &
 
 # the studio reads the stream (t≈8 s, 5 s)
-(sleep 8; timeout 30 ffmpeg -hide_banner -loglevel error -i "srt://127.0.0.1:8890?streamid=read:live&passphrase=$PASS&latency=300000" -t 5 -c copy -y studio.ts) > studio.log 2>&1 &
+(sleep 8; timeout 30 ffmpeg -hide_banner -loglevel error -i "srt://127.0.0.1:8890?streamid=read:live&passphrase=$PASS&latency=1000000" -t 5 -c copy -y studio.ts) > studio.log 2>&1 &
 # a reader with a wrong passphrase must not get in
 (sleep 9; timeout 8 ffmpeg -hide_banner -loglevel error -i "srt://127.0.0.1:8890?streamid=read:live&passphrase=wrong-pass-0000" -t 2 -c copy -y intruder.ts) > intruder.log 2>&1 &
 
