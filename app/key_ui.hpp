@@ -58,6 +58,7 @@
 #include <QWheelEvent>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <mutex>
@@ -100,8 +101,9 @@ public:
 		for (int i = 0; i < 2; i++) {
 			if (tr_[i])
 				gs_texrender_destroy(tr_[i]);
-			if (stage_[i])
-				gs_stagesurface_destroy(stage_[i]);
+			for (int k = 0; k < 2; k++)
+				if (stage_[i][k])
+					gs_stagesurface_destroy(stage_[i][k]);
 		}
 		obs_leave_graphics();
 	}
@@ -111,12 +113,19 @@ public:
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
 		weak_ = OBSGetWeakRef(source);
-		staged_ = false;
+		ready_[0] = ready_[1] = false;
 	}
 	void SetView(myobs::KeyView v)
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
 		view_ = v;
+	}
+	/* the window shows the source picture itself (view «Picture», the overlay of a key that is off): it is
+	 * read every frame; otherwise a few times a second (for the eyedropper) */
+	void SetSourceShown(bool on)
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		sourceShown_ = on;
 	}
 
 	/* UI thread: the source picture and the view, premultiplied RGBA */
@@ -125,33 +134,51 @@ public:
 private:
 	static void Rendered(void *param) { static_cast<KeyGrab *>(param)->Render(); }
 
+	/* Every engine frame, as smooth as the other monitors: the pictures are drawn and copied to a staging
+	 * surface, and the one staged a frame earlier is read (two surfaces each, taking turns: reading never
+	 * waits for the GPU). A new picture goes to the window only when it has taken the last one. */
 	void Render()
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
-		if (++frame_ % 3) /* ~10 pictures a second: the key is drawn twice for every one of them */
-			return;
-		if (staged_) {
+		frame_++;
+		const int cur = (int)(frame_ & 1), prev = cur ^ 1;
+		const bool wantSrc = sourceShown_ || frame_ % 6 == 0;
+		if (!pending_.load() && ready_[prev]) {
 			QImage imgs[2];
 			for (int i = 0; i < 2; i++) {
+				if (i == 0 && !srcStaged_[prev]) {
+					imgs[0] = lastSrc_;
+					continue;
+				}
 				uint8_t *data = nullptr;
 				uint32_t linesize = 0;
-				if (stage_[i] && gs_stagesurface_map(stage_[i], &data, &linesize)) {
-					imgs[i] = QImage(data, (int)gs_stagesurface_get_width(stage_[i]), (int)gs_stagesurface_get_height(stage_[i]),
-							 (int)linesize, QImage::Format_RGBA8888_Premultiplied)
+				gs_stagesurf_t *st = stage_[i][prev];
+				if (st && gs_stagesurface_map(st, &data, &linesize)) {
+					imgs[i] = QImage(data, (int)gs_stagesurface_get_width(st), (int)gs_stagesurface_get_height(st), (int)linesize,
+							 QImage::Format_RGBA8888_Premultiplied)
 							  .copy();
-					gs_stagesurface_unmap(stage_[i]);
+					gs_stagesurface_unmap(st);
 				}
 			}
-			staged_ = false;
-			QPointer<KeyGrab> self(this);
-			QMetaObject::invokeMethod(
-				this,
-				[self, a = imgs[0], b = imgs[1]]() {
-					if (self && self->onFrame && !a.isNull())
-						self->onFrame(a, b);
-				},
-				Qt::QueuedConnection);
+			if (srcStaged_[prev])
+				lastSrc_ = imgs[0];
+			ready_[prev] = false;
+			if (!imgs[0].isNull() || !imgs[1].isNull()) {
+				pending_ = true;
+				QPointer<KeyGrab> self(this);
+				QMetaObject::invokeMethod(
+					this,
+					[self, a = imgs[0], b = imgs[1]]() {
+						if (!self)
+							return;
+						self->pending_ = false;
+						if (self->onFrame && !a.isNull())
+							self->onFrame(a, b);
+					},
+					Qt::QueuedConnection);
+			}
 		}
+		ready_[cur] = false;
 		OBSSource source = OBSGetStrongRef(weak_);
 		if (!source)
 			return;
@@ -162,34 +189,42 @@ private:
 		const uint32_t w = std::max(16u, (uint32_t)std::lround(sw * scale)), h = std::max(16u, (uint32_t)std::lround(sh * scale));
 		const myobs::KeyView views[2] = {myobs::KeyView::Source, view_};
 		for (int i = 0; i < 2; i++) {
+			if (i == 0 && !wantSrc)
+				continue;
 			if (!tr_[i])
 				tr_[i] = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
-			if (stage_[i] && (gs_stagesurface_get_width(stage_[i]) != w || gs_stagesurface_get_height(stage_[i]) != h)) {
-				gs_stagesurface_destroy(stage_[i]);
-				stage_[i] = nullptr;
+			gs_stagesurf_t *&st = stage_[i][cur];
+			if (st && (gs_stagesurface_get_width(st) != w || gs_stagesurface_get_height(st) != h)) {
+				gs_stagesurface_destroy(st);
+				st = nullptr;
 			}
-			if (!stage_[i])
-				stage_[i] = gs_stagesurface_create(w, h, GS_RGBA);
+			if (!st)
+				st = gs_stagesurface_create(w, h, GS_RGBA);
 			gs_texrender_reset(tr_[i]);
-			if (!stage_[i] || !gs_texrender_begin(tr_[i], w, h))
+			if (!st || !gs_texrender_begin(tr_[i], w, h))
 				return;
 			vec4 clear;
 			vec4_zero(&clear);
 			gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
 			myobs::DrawKeyView(source, views[i], w, h);
 			gs_texrender_end(tr_[i]);
-			gs_stage_texture(stage_[i], gs_texrender_get_texture(tr_[i]));
+			gs_stage_texture(st, gs_texrender_get_texture(tr_[i]));
 		}
-		staged_ = true;
+		srcStaged_[cur] = wantSrc;
+		ready_[cur] = true;
 	}
 
 	std::mutex mutex_;
 	OBSWeakSource weak_;
 	myobs::KeyView view_ = myobs::KeyView::Result;
-	uint32_t frame_ = 0;
-	bool staged_ = false;
+	bool sourceShown_ = false;
+	uint64_t frame_ = 0;
+	bool ready_[2] = {};     // slot staged and not read yet
+	bool srcStaged_[2] = {}; // the source picture was staged in that slot
+	QImage lastSrc_;         // the last source picture read (between its reads)
+	std::atomic<bool> pending_{false};
 	gs_texrender_t *tr_[2] = {};
-	gs_stagesurf_t *stage_[2] = {};
+	gs_stagesurf_t *stage_[2][2] = {};
 };
 
 /* ---- the canvas: picture, zoom / pan, eyedropper, masks ---- */
@@ -1733,6 +1768,7 @@ private:
 		const bool composite = v == 2 && key_.bypass && myobs::HasInputKey(Source());
 		canvas_->SetMode((KeyCanvas::Mode)v, composite);
 		grab_->SetView(v == 1 || composite ? myobs::KeyView::Matte : myobs::KeyView::Result);
+		grab_->SetSourceShown(v == 0 || composite);
 	}
 	void ShowZoom() { zoomLabel_->setText(QString("%1 %").arg(std::lround(canvas_->Zoom() * 100))); }
 	void ShowStatus()
