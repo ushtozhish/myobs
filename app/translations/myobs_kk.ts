@@ -13771,5 +13771,33 @@ Shift + оң жақ шерту немесе Ctrl + шерту — не көрс�
         <source>The bonding server could not be removed: %1</source>
         <translation>Бондинг серверін жою мүмкін болмады: %1</translation>
     </message>
+    <message>
+        <source>A server for one broadcast: rent it by the hour before the show, delete it in the hosting panel after (delete, not stop: a stopped server is usually still paid for). Next time type the new address and password and press «Install server» — the old server&apos;s key is forgotten by itself, the platforms and the studio input move to the new server.</source>
+        <translation>Бір эфирге арналған сервер: эфир алдында сағат бойынша жалға алыңыз, эфирден кейін хостинг панелінде жойыңыз (тоқтатпай, жойыңыз: тоқтатылған сервер үшін әдетте ақы алына береді). Келесі жолы жаңа мекенжай мен құпиясөзді енгізіп, «Серверді орнату» батырмасын басыңыз — ескі сервердің кілті өзі ұмытылады, платформалар мен студия кірісі жаңа серверге көшеді.</translation>
+    </message>
+    <message>
+        <source>The server is ready. The studio input now takes the stream from the new server.</source>
+        <translation>Сервер дайын. Студия кірісі енді ағынды жаңа серверден алады.</translation>
+    </message>
+    <message>
+        <source>Another server on this address</source>
+        <translation>Бұл мекенжайда басқа сервер</translation>
+    </message>
+    <message>
+        <source>The server at this address has another key than the one MyOBS remembers.
+
+If you deleted the old server and the hosting company gave its address to a new one, press «Yes»: MyOBS forgets the old key and installs on the new server.
+
+If you did not change the server, press «No»: someone may be in the middle of the connection.</source>
+        <translation>Бұл мекенжайдағы сервердің кілті MyOBS есте сақтағаннан басқа.
+
+Егер ескі серверді жойып, хостинг оның мекенжайын жаңа серверге берсе, «Иә» басыңыз: MyOBS ескі кілтті ұмытып, бәрін жаңа серверге орнатады.
+
+Егер серверді ауыстырмасаңыз, «Жоқ» басыңыз: байланысқа біреу араласқан болуы мүмкін.</translation>
+    </message>
+    <message>
+        <source>Type the server&apos;s password and press «Install server».</source>
+        <translation>Сервер құпиясөзін енгізіп, «Серверді орнату» батырмасын басыңыз.</translation>
+    </message>
 </context>
 </TS>

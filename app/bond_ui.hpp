@@ -423,6 +423,7 @@ inline bool FieldCfg(const Cfg &c, outputsui::SrtCfg &out)
 struct Hooks {
 	std::function<bool(const QString &name, obs_data_t *settings)> addSrtInput; // «+ SRT» input made here
 	std::function<QStringList()> inputNames;
+	std::function<std::vector<obs_source_t *>()> inputs; // the project's inputs (not referenced)
 };
 
 inline Hooks &Hk()
@@ -582,6 +583,8 @@ public:
 		progress_ = 0;
 		log_.clear();
 		Say({}, false);
+		retryPassword_ = password; /* in memory only: «a new server on the same address» installs again with it */
+		keyChanged_ = false;
 		const bond::Access a = ToAccess(cfg_, password);
 		const bond::Settings s = ToSettings(cfg_);
 		cmd_.Post([this, a, s]() {
@@ -677,6 +680,61 @@ public:
 				Notify();
 			}, Qt::QueuedConnection);
 		});
+	}
+
+	/* the install met another key on this address (keyChanged): «it is a new server» - forget the old key and
+	 * install again with the password typed for that install; false if there is none to retry with */
+	bool KeyChanged() const { return keyChanged_; }
+	void DismissKeyChanged() { keyChanged_ = false; }
+	bool InstallAsNewServer()
+	{
+		if (!keyChanged_)
+			return false;
+		keyChanged_ = false;
+		cfg_.fingerprint.clear(); /* the new server's key is remembered by the next install */
+		cfg_.installed = false;
+		cfg_.version.clear();
+		Store();
+		if (retryPassword_.isEmpty()) { /* the install went with the key: a new server needs its password */
+			Notify();
+			return false;
+		}
+		Install(retryPassword_);
+		return true;
+	}
+
+	/* the studio inputs taking the stream from the bonding server (made with «Take the stream into this
+	 * MyOBS», marked bond_studio; older ones known by the passphrase) follow a new server address */
+	int UpdateStudioInputs()
+	{
+		if (!Hk().inputs || cfg_.host.trimmed().isEmpty() || cfg_.passphrase.isEmpty())
+			return 0;
+		const QUrl u(QString::fromStdString(bond::StudioAddress(cfg_.host.trimmed().toStdString(), ToSettings(cfg_), cfg_.latency)));
+		const QUrlQuery q(u);
+		const QByteArray host = (u.host().isEmpty() ? cfg_.host.trimmed() : u.host()).toUtf8();
+		const QByteArray pass = cfg_.passphrase.toUtf8();
+		int n = 0;
+		for (obs_source_t *src : Hk().inputs()) {
+			if (!src || std::string(obs_source_get_unversioned_id(src)) != "myobs_net")
+				continue;
+			OBSDataAutoRelease cur = obs_source_get_settings(src);
+			const bool ours = obs_data_get_bool(cur, "bond_studio") ||
+					  (QByteArray(obs_data_get_string(cur, "passphrase")) == pass && pass.size() >= 10);
+			if (!ours)
+				continue;
+			if (QByteArray(obs_data_get_string(cur, "host")) == host && obs_data_get_int(cur, "port") == u.port(cfg_.srtPort))
+				continue;
+			OBSDataAutoRelease upd = obs_data_create();
+			obs_data_set_string(upd, "host", host.constData());
+			obs_data_set_int(upd, "port", u.port(cfg_.srtPort));
+			obs_data_set_string(upd, "passphrase", pass.constData());
+			obs_data_set_string(upd, "streamid", q.queryItemValue("streamid", QUrl::FullyDecoded).toUtf8().constData());
+			obs_data_set_bool(upd, "bond_studio", true);
+			obs_source_update(src, upd);
+			blog(LOG_INFO, "[MyOBS Bond] the studio input «%s» follows the new server", obs_source_get_name(src));
+			n++;
+		}
+		return n;
 	}
 
 	/* the server was set up again (a new host key): the next contact remembers the new key */
@@ -808,14 +866,21 @@ private:
 		action_ = Action::None;
 		step_.clear();
 		log_ = QString::fromStdString(r.log);
-		if (!r.fingerprint.empty())
+		/* the server's key is remembered only from an install that went through: a refused one (another key on
+		 * this address) must not replace the remembered key by itself */
+		if (r.ok && !r.fingerprint.empty())
 			cfg_.fingerprint = QString::fromStdString(r.fingerprint);
+		keyChanged_ = !r.ok && !cancel_ && r.error.rfind("The server's host key has changed", 0) == 0;
 		if (r.ok) {
+			retryPassword_.clear();
 			cfg_.installed = true;
 			cfg_.version = QString::fromUtf8(bond::ShippedVersion());
 			cfg_.os = QString::fromStdString(r.os);
 			progress_ = 1;
-			Say(TR("Bond", "The server is ready."), false);
+			const int moved = UpdateStudioInputs();
+			Say(moved ? TR("Bond", "The server is ready. The studio input now takes the stream from the new server.")
+				  : TR("Bond", "The server is ready."),
+			    false);
 		} else {
 			Say(cancel_ ? TR("Bond", "The install was stopped.") : TR("Bond", "The install did not finish: %1").arg(BondText(QString::fromStdString(r.error))), true);
 		}
@@ -875,6 +940,8 @@ private:
 	bool messageError_ = false;
 	double progress_ = 0;
 	bool cancel_ = false; /* read by bondctl::Install on the worker */
+	bool keyChanged_ = false;   /* the last install met another key on this address */
+	QString retryPassword_;     /* the password of the last install, in memory only, until it succeeds */
 	bool polling_ = false, checking_ = false, demo_ = false;
 	int applying_ = 0, pageVisible_ = 0;
 	std::vector<Watcher> watchers_;
@@ -1100,6 +1167,12 @@ private:
 		g->addWidget(Text(TR("Bond", "Password"), f), r, 0);
 		g->addWidget(password_, r++, 1, 1, 2);
 		g->addWidget(Note(TR("Bond", "The password is used only to install: then MyOBS signs in with its own key. The password is not saved."), f), r++, 1, 1, 2);
+		g->addWidget(Note(TR("Bond", "A server for one broadcast: rent it by the hour before the show, delete it in the hosting panel after "
+					     "(delete, not stop: a stopped server is usually still paid for). Next time type the new address and "
+					     "password and press «Install server» — the old server's key is forgotten by itself, the platforms and "
+					     "the studio input move to the new server."),
+				  f),
+			      r++, 1, 1, 2);
 
 		install_ = Button(TR("Bond", "Install server"), "bondInstall", f);
 		check_ = Button(TR("Bond", "Check"), "bondCheck", f);
@@ -1447,6 +1520,7 @@ private:
 		obs_data_set_string(s, "passphrase",
 				    (q.hasQueryItem("passphrase") ? q.queryItemValue("passphrase", QUrl::FullyDecoded) : c.passphrase).toUtf8().constData());
 		obs_data_set_string(s, "streamid", q.queryItemValue("streamid", QUrl::FullyDecoded).toUtf8().constData());
+		obs_data_set_bool(s, "bond_studio", true); /* follows the server when its address changes */
 		const QStringList names = Hk().inputNames ? Hk().inputNames() : QStringList();
 		const QString base = TR("Bond", "Bonding server");
 		QString name = base;
@@ -1462,6 +1536,30 @@ private:
 		Control *ctl = Ptr();
 		if (!ctl || !host_)
 			return;
+		/* the install met another key on the same address: most likely a new server got this address */
+		if (ctl->KeyChanged() && isVisible() && !asking_) {
+			asking_ = true;
+			QTimer::singleShot(0, this, [this]() {
+				Control *ctl = Ptr();
+				if (!ctl || !ctl->KeyChanged()) {
+					asking_ = false;
+					return;
+				}
+				const auto answer = QMessageBox::question(
+					this, TR("Bond", "Another server on this address"),
+					TR("Bond", "The server at this address has another key than the one MyOBS remembers.\n\n"
+						   "If you deleted the old server and the hosting company gave its address to a new one, press «Yes»: "
+						   "MyOBS forgets the old key and installs on the new server.\n\n"
+						   "If you did not change the server, press «No»: someone may be in the middle of the connection."));
+				asking_ = false;
+				if (answer == QMessageBox::Yes) {
+					if (!ctl->InstallAsNewServer())
+						QMessageBox::information(this, "MyOBS", TR("Bond", "Type the server's password and press «Install server»."));
+				} else {
+					ctl->DismissKeyChanged();
+				}
+			});
+		}
 		const Cfg &c = ctl->Config();
 		const bond::ServerState &st = ctl->State();
 		const bool busy = ctl->Busy() == Control::Action::Installing || ctl->Busy() == Control::Action::Removing;
@@ -1607,6 +1705,7 @@ private:
 	Cfg cfg_;
 	bool shown_ = false;
 	QLineEdit *host_ = nullptr, *user_ = nullptr, *password_ = nullptr;
+	bool asking_ = false; // the «another server on this address» question is open
 	QSpinBox *sshPort_ = nullptr;
 	QPushButton *forget_ = nullptr;
 	QPushButton *install_ = nullptr, *check_ = nullptr, *remove_ = nullptr, *cancel_ = nullptr, *details_ = nullptr;

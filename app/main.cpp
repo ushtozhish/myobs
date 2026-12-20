@@ -3488,6 +3488,12 @@ private:
 		/* «Бондинг» (bond_ui.hpp): the bonding server, its field output among the SRT outputs, bond/* commands */
 		bondui::Hk().addSrtInput = [this](const QString &name, obs_data_t *s) { return inputs_ && inputs_->AddSrtInput(name, s); };
 		bondui::Hk().inputNames = c.inputNames;
+		bondui::Hk().inputs = [this]() {
+			std::vector<obs_source_t *> v;
+			for (int i = 0; i < switcher_->InputCount(); i++)
+				v.push_back(switcher_->InputSource(i));
+			return v;
+		};
 		bond_ = std::make_unique<bondui::Control>();
 		bondui::Ptr() = bond_.get();
 		bondui::Install();

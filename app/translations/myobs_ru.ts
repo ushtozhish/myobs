@@ -13783,5 +13783,33 @@ Shift + правый клик или Ctrl + клик — что показыва
         <source>The bonding server could not be removed: %1</source>
         <translation>Не удалось удалить сервер бондинга: %1</translation>
     </message>
+    <message>
+        <source>A server for one broadcast: rent it by the hour before the show, delete it in the hosting panel after (delete, not stop: a stopped server is usually still paid for). Next time type the new address and password and press «Install server» — the old server&apos;s key is forgotten by itself, the platforms and the studio input move to the new server.</source>
+        <translation>Сервер на один эфир: арендуйте его почасово перед эфиром, а после удалите в панели хостера (именно удалите, не останавливайте: за остановленный сервер обычно продолжают брать деньги). В следующий раз введите новый адрес и пароль и нажмите «Установить сервер» — ключ старого сервера забудется сам, площадки и студийный вход перейдут на новый сервер.</translation>
+    </message>
+    <message>
+        <source>The server is ready. The studio input now takes the stream from the new server.</source>
+        <translation>Сервер готов. Студийный вход теперь берёт поток с нового сервера.</translation>
+    </message>
+    <message>
+        <source>Another server on this address</source>
+        <translation>Другой сервер на этом адресе</translation>
+    </message>
+    <message>
+        <source>The server at this address has another key than the one MyOBS remembers.
+
+If you deleted the old server and the hosting company gave its address to a new one, press «Yes»: MyOBS forgets the old key and installs on the new server.
+
+If you did not change the server, press «No»: someone may be in the middle of the connection.</source>
+        <translation>У сервера по этому адресу другой ключ, не тот, что запомнил MyOBS.
+
+Если вы удалили старый сервер и хостер отдал его адрес новому, нажмите «Да»: MyOBS забудет старый ключ и установит всё на новый сервер.
+
+Если сервер вы не меняли, нажмите «Нет»: возможно, кто-то вклинился в соединение.</translation>
+    </message>
+    <message>
+        <source>Type the server&apos;s password and press «Install server».</source>
+        <translation>Введите пароль сервера и нажмите «Установить сервер».</translation>
+    </message>
 </context>
 </TS>
