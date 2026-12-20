@@ -3694,6 +3694,10 @@ LibreOffice орнатып, презентацияны қайта қосыңыз
         <source>The presentation could not be turned into pages: %1</source>
         <translation>Презентацияны беттерге айналдыру мүмкін болмады: %1</translation>
     </message>
+    <message>
+        <source>Screen %1 is shown nowhere (no monitor, no output): the input waits there off air and goes on air when the screen is shown.</source>
+        <translation>%1 экраны ешқайда шығарылмаған (монитор да, шығыс та жоқ): кіріс онда эфирден тыс күтеді және экран шығарылғанда эфирге шығады.</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>

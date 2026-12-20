@@ -404,17 +404,28 @@ public:
 	}
 	QString ClipMode() const { return clipModeWord_; } /* demo checks */
 	/* screen tally (screens.hpp «Экраны»): a blue «S2» badge per screen bus that shows this input */
-	void SetScreens(uint32_t mask)
+	/* shown: the screens whose picture goes somewhere (a monitor, an output); on the others the input waits */
+	void SetScreens(uint32_t mask, uint32_t shown = ~0u)
 	{
-		if (mask == screensMask_)
+		if (mask == screensMask_ && (shown & mask) == screensShown_)
 			return;
 		screensMask_ = mask;
-		QStringList s;
+		screensShown_ = shown & mask;
+		QStringList s, waiting;
 		for (int i = 0; i < 32; i++)
-			if (mask & (1u << i))
+			if (mask & (1u << i)) {
 				s << QString("S%1").arg(i + 1);
+				if (!(shown & (1u << i)))
+					waiting << QString("S%1").arg(i + 1);
+			}
 		screens_->setText(s.join(' '));
-		screens_->setToolTip(TR("Inputs", "On screen %1 (own switching of the screen, strip «Screens»)").arg(s.join(", ")));
+		QString tip = TR("Inputs", "On screen %1 (own switching of the screen, strip «Screens»)").arg(s.join(", "));
+		if (!waiting.isEmpty())
+			tip += "\n" + TR("Inputs", "Screen %1 is shown nowhere (no monitor, no output): the input waits there off air "
+						   "and goes on air when the screen is shown.").arg(waiting.join(", "));
+		screens_->setToolTip(tip);
+		/* pale when no screen of the badge is shown anywhere */
+		screensui::SetFlag(screens_, "idle", mask != 0 && screensShown_ == 0);
 		screens_->setVisible(mask != 0);
 		if (!type_.isEmpty()) /* the number line makes room for the badge */
 			number_->setText(number_->fontMetrics().elidedText(QString("%1  ·  %2").arg(index_ + 1).arg(type_), Qt::ElideRight,
@@ -857,6 +868,7 @@ private:
 	QPushButton *pdfPrev_ = nullptr, *pdfNext_ = nullptr; // a PDF input: ◀ ▶
 	QLabel *pdfPage_ = nullptr;                           // a PDF input: «3 / 12»
 	uint32_t screensMask_ = 0;
+	uint32_t screensShown_ = 0; // of screensMask_: the screens shown somewhere
 	clipsui::ProgressLine *progress_ = nullptr; /* clips: under the picture */
 	bool clipRed_ = false;
 	QLabel *name_ = nullptr;
@@ -1386,7 +1398,8 @@ public:
 				const pdfui::Info pi = pdfui::Get(in.source);
 				tile->SetPdf(pi.page, pi.count, SlidesState(in, pi));
 			}
-			tile->SetScreens(screens_ && screens_->Buses() ? screens_->Buses()->ScreensOf(i) : 0);
+			tile->SetScreens(screens_ && screens_->Buses() ? screens_->Buses()->ScreensOf(i) : 0,
+					 screens_ && screens_->Buses() ? screens_->Buses()->ShownMask() : ~0u);
 			if (in.type == "clip") {
 				const myobs::clip::Info ci = myobs::clip::Get(in.source);
 				if (ci.ok) {

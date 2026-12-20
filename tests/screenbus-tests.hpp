@@ -412,6 +412,47 @@ void TestScreenBuses()
 		}
 		wait(200);
 		Check(!obs_source_active(clip) || sw.Program() == 1, "screen buses: the clip is released when the screens are gone");
+
+		/* a screen shown nowhere does not hold its input on air: the clip waits; looking at it in the
+		 * multiview (LookSource) does not count; shown on a monitor / output (Source drawn) it plays */
+		if (sw.Program() != 1) {
+			myobs::ScreenBuses idle(&sw);
+			idle.Send(0, 1, myobs::ScreenTransition::Cut, 0, myobs::ScreenPlay::Restart);
+			wait(1200);
+			const bool waits = !obs_source_active(clip) && !idle.Shown(0);
+			ScreenReader look;
+			look.source = idle.LookSource(0);
+			look.log = &scr;
+			obs_add_main_rendered_callback(OnRendered, &look);
+			wait(1000);
+			const bool lookWaits = !obs_source_active(clip) && !idle.Shown(0);
+			const int64_t t0 = obs_source_media_get_time(clip);
+			obs_remove_main_rendered_callback(OnRendered, &look);
+			ScreenReader shown;
+			shown.source = idle.Source(0);
+			shown.log = &scr;
+			obs_add_main_rendered_callback(OnRendered, &shown);
+			wait(1000);
+			const bool plays = obs_source_active(clip) && idle.Shown(0);
+			const int64_t t1 = obs_source_media_get_time(clip);
+			obs_remove_main_rendered_callback(OnRendered, &shown);
+			wait(2500);
+			const bool released = !obs_source_active(clip) && !idle.Shown(0);
+			std::printf("  [screen buses] shown nowhere: waits %d, multiview look waits %d, shown plays %d (%lld -> %lld ms), not shown again released %d\n",
+				    waits, lookWaits, plays, (long long)t0, (long long)t1, released);
+			Check(waits, "screen buses: a screen shown nowhere keeps its clip off air");
+			Check(lookWaits, "screen buses: the multiview's look at a screen does not put its clip on air");
+			Check(plays && t1 > t0 + 400 && t0 < 300, "screen buses: shown on a monitor / output, the clip plays from the start");
+			Check(released, "screen buses: shown nowhere again, the clip goes off air");
+			obs_enter_graphics();
+			for (ScreenReader *r : {&look, &shown}) {
+				if (r->tr)
+					gs_texrender_destroy(r->tr);
+				if (r->stage)
+					gs_stagesurface_destroy(r->stage);
+			}
+			obs_leave_graphics();
+		}
 	}
 	obs_remove_raw_audio_callback(0, OnAbsMix, &master);
 	obs_remove_raw_audio_callback(2, OnAbsMix, &busB);

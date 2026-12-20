@@ -4,6 +4,7 @@
 #include "switcher.hpp"
 
 #include <graphics/vec4.h>
+#include <util/platform.h>
 
 #include <algorithm>
 #include <cmath>
@@ -14,6 +15,7 @@ struct ScreenBuses::Link {
 	std::mutex m;
 	ScreenBuses *owner = nullptr;
 	int screen = 0;
+	bool counts = true; // drawing it means the screen is shown (false: the multiview's look)
 };
 
 namespace {
@@ -89,7 +91,7 @@ void RegisterScreenSource()
 			return;
 		std::lock_guard<std::mutex> lock(link->m);
 		if (link->owner)
-			link->owner->Render(link->screen);
+			link->owner->Render(link->screen, link->counts);
 	};
 	obs_register_source(&info);
 }
@@ -114,10 +116,11 @@ bool RenderInto(gs_texrender_t *tr, obs_source_t *scene, uint32_t w, uint32_t h)
 	return true;
 }
 
-void Deactivate(obs_source_t *&scene, obs_source_t *&input)
+void Deactivate(obs_source_t *&scene, obs_source_t *&input, bool active)
 {
 	if (scene) {
-		obs_source_dec_active(scene);
+		if (active)
+			obs_source_dec_active(scene);
 		obs_source_release(scene);
 	}
 	obs_source_release(input);
@@ -173,6 +176,18 @@ ScreenBuses::ScreenBuses(Switcher *sw) : sw_(sw)
 			buses_[i].link = link;
 		else
 			delete link;
+		auto *look = new Link;
+		look->owner = this;
+		look->screen = i;
+		look->counts = false;
+		s = obs_data_create();
+		obs_data_set_int(s, "link", (long long)(uintptr_t)look);
+		buses_[i].look = obs_source_create_private("myobs_screen_bus", (name + " (look)").c_str(), s);
+		obs_data_release(s);
+		if (buses_[i].look)
+			buses_[i].lookLink = look;
+		else
+			delete look;
 	}
 	obs_add_tick_callback(TickCallback, this);
 }
@@ -181,10 +196,11 @@ ScreenBuses::~ScreenBuses()
 {
 	obs_remove_tick_callback(TickCallback, this); /* no tick runs after this */
 	for (Bus &b : buses_)
-		if (b.link) {
-			std::lock_guard<std::mutex> lock(b.link->m); /* a render running now ends first */
-			b.link->owner = nullptr;
-		}
+		for (Link *l : {b.link, b.lookLink})
+			if (l) {
+				std::lock_guard<std::mutex> lock(l->m); /* a render running now ends first */
+				l->owner = nullptr;
+			}
 	obs_enter_graphics();
 	for (Bus &b : buses_) {
 		if (b.texA)
@@ -201,13 +217,14 @@ ScreenBuses::~ScreenBuses()
 		if (mask)
 			sw_->Audio().SetScreenSound(input, 0, 20);
 	for (Bus &b : buses_) {
-		Deactivate(b.a, b.aIn);
-		Deactivate(b.b, b.bIn);
+		Deactivate(b.a, b.aIn, b.shown);
+		Deactivate(b.b, b.bIn, b.shown);
 		for (Request &r : b.queue)
 			Release(r);
 		b.queue.clear();
 		obs_source_release(b.self);
-		b.self = nullptr;
+		obs_source_release(b.look);
+		b.self = b.look = nullptr;
 	}
 	for (auto &[input, mask] : soundNow_)
 		obs_source_release(input);
@@ -343,6 +360,42 @@ uint32_t ScreenBuses::ScreensOf(int input) const
 	return m;
 }
 
+obs_source_t *ScreenBuses::LookSource(int screen) const
+{
+	return screen >= 0 && screen < kMax ? buses_[screen].look : nullptr;
+}
+
+bool ScreenBuses::Shown(int screen) const
+{
+	return screen >= 0 && screen < kMax && buses_[screen].shown;
+}
+
+uint32_t ScreenBuses::ShownMask() const
+{
+	uint32_t m = 0;
+	for (int i = 0; i < kMax; i++)
+		if (buses_[i].shown)
+			m |= 1u << i;
+	return m;
+}
+
+void ScreenBuses::Hold(Bus &b, bool on)
+{
+	if (b.shown == on)
+		return;
+	/* the shown input and the one coming in go on air (a clip plays by its rules) or wait */
+	for (obs_source_t *s : {b.a, b.b})
+		if (s) {
+			if (on)
+				obs_source_inc_active(s);
+			else
+				obs_source_dec_active(s);
+		}
+	b.shown = on;
+	blog(LOG_INFO, "[MyOBS Screens] screen %d %s", (int)(&b - buses_) + 1,
+	     on ? "is shown: its input is on air" : "is shown nowhere: its input waits off air");
+}
+
 obs_source_t *ScreenBuses::Source(int screen) const
 {
 	return screen >= 0 && screen < kMax ? buses_[screen].self : nullptr;
@@ -377,7 +430,7 @@ void ScreenBuses::Execute(int screen, Request &r)
 			return;
 		}
 		if (!r.frames) {
-			Deactivate(b.a, b.aIn);
+			Deactivate(b.a, b.aIn, b.shown);
 		} else {
 			b.toBlack = true;
 			b.tr = r.tr;
@@ -387,8 +440,11 @@ void ScreenBuses::Execute(int screen, Request &r)
 		Release(r);
 		return;
 	}
-	/* the input runs from this frame on (new one first: an input that stays keeps running) */
-	obs_source_inc_active(r.scene);
+	/* the input runs from this frame on (new one first: an input that stays keeps running) - when the
+	 * screen is shown somewhere; else it waits and goes on air when the screen is shown (Hold) */
+	const bool shown = b.shown;
+	if (shown)
+		obs_source_inc_active(r.scene);
 	if (clip::IsClip(r.input)) {
 		if (r.play == ScreenPlay::Restart)
 			obs_source_media_restart(r.input); /* executed in the clip's tick of this very frame */
@@ -396,12 +452,13 @@ void ScreenBuses::Execute(int screen, Request &r)
 			obs_source_media_play_pause(r.input, false);
 	}
 	if (r.scene == b.a) { /* already shown: only the play policy */
-		obs_source_dec_active(r.scene);
+		if (shown)
+			obs_source_dec_active(r.scene);
 		Release(r);
 		return;
 	}
 	if (!r.frames) {
-		Deactivate(b.a, b.aIn);
+		Deactivate(b.a, b.aIn, b.shown);
 		b.a = r.scene;
 		b.aIn = r.input;
 	} else {
@@ -417,9 +474,9 @@ void ScreenBuses::Execute(int screen, Request &r)
 void ScreenBuses::Finish(Bus &b)
 {
 	if (b.toBlack) {
-		Deactivate(b.a, b.aIn);
+		Deactivate(b.a, b.aIn, b.shown);
 	} else {
-		Deactivate(b.a, b.aIn);
+		Deactivate(b.a, b.aIn, b.shown);
 		b.a = b.b;
 		b.aIn = b.bIn;
 		b.b = b.bIn = nullptr;
@@ -435,8 +492,19 @@ void ScreenBuses::Tick()
 	bool changed = false;
 	static uint32_t sweep = 0;
 	const bool check = ++sweep % 10 == 0; /* inputs removed from the program: a few times a second */
+	const uint64_t now = os_gettime_ns();
 	for (int i = 0; i < kMax; i++) {
 		Bus &b = buses_[i];
+		/* shown: drawn by a monitor, an output or a call in the last moment (on at once, off after 1.5 s:
+		 * a window being moved or a frame skipped does not stop the clip) */
+		{
+			const uint64_t drawn = b.drawnNs.load();
+			const uint64_t age = drawn && now > drawn ? now - drawn : (drawn ? 0 : UINT64_MAX);
+			if (!b.shown && age < 500000000ULL)
+				Hold(b, true);
+			else if (b.shown && age > 1500000000ULL)
+				Hold(b, false);
+		}
 		const bool running = b.b || b.toBlack;
 		if (running) {
 			b.t += b.step * (float)TickSteps(tickSeconds_.load());
@@ -465,8 +533,8 @@ void ScreenBuses::Tick()
 		}
 		if (check && ((b.aIn && IndexOf(b.aIn) < 0) || (b.bIn && IndexOf(b.bIn) < 0))) {
 			/* its input was removed: the screen goes black at once */
-			Deactivate(b.a, b.aIn);
-			Deactivate(b.b, b.bIn);
+			Deactivate(b.a, b.aIn, b.shown);
+			Deactivate(b.b, b.bIn, b.shown);
 			b.toBlack = false;
 			b.t = b.step = 0.0f;
 			changed = true;
@@ -508,11 +576,13 @@ void ScreenBuses::UpdateSound(uint32_t rampMs)
 	}
 }
 
-void ScreenBuses::Render(int screen)
+void ScreenBuses::Render(int screen, bool counts)
 {
 	if (screen < 0 || screen >= kMax)
 		return;
 	Bus &b = buses_[screen];
+	if (counts)
+		b.drawnNs = os_gettime_ns(); /* a monitor, an output or a call shows this screen */
 	if (!b.b && !b.toBlack) {
 		if (b.a)
 			obs_source_video_render(b.a);

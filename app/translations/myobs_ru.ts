@@ -3694,6 +3694,10 @@ Install LibreOffice, then add the presentation again. Or save it as PDF yourself
         <source>The presentation could not be turned into pages: %1</source>
         <translation>Презентацию не удалось перевести в страницы: %1</translation>
     </message>
+    <message>
+        <source>Screen %1 is shown nowhere (no monitor, no output): the input waits there off air and goes on air when the screen is shown.</source>
+        <translation>Экран %1 никуда не выведен (ни на монитор, ни в выход): вход ждёт там вне эфира и выйдет в эфир, когда экран выведут.</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>

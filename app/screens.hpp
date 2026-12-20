@@ -757,6 +757,7 @@ namespace screensui {
 /* style of the strip «Экраны» and the tile badge (added to the window's style); blue = screen tally */
 inline const char *kStyle = R"(
 QLabel#tileScreens { background: #1f4f9e; color: #fff; border: 1px solid #2f7bea; font-size: 10px; font-weight: bold; padding: 0 3px; }
+QLabel#tileScreens[idle="true"] { background: #26324a; color: #8f9bb3; border: 1px dashed #3d5a8a; }
 )";
 
 inline void SetFlag(QWidget *w, const char *name, bool on)
@@ -904,7 +905,7 @@ public:
 			const int input = bus->Input(i);
 			const QString full = input >= 0 ? QString::fromStdString(sw_->InputName(input)) : TR("Screens", "black");
 			if (mv && (input >= 0 || out_->MonitorShowsBus(i))) {
-				mvSources.push_back(bus->Source(i));
+				mvSources.push_back(bus->LookSource(i)); /* looking at it does not put its input on air */
 				mvNames << QString("S%1  ·  %2").arg(i + 1).arg(full);
 			}
 		}

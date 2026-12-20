@@ -138,13 +138,21 @@ public:
 
 	// The screen's picture: a private source (valid while this object lives).
 	obs_source_t *Source(int screen) const;
+	// The same picture for looking only (the multiview's screen tiles): drawing it does not count as the
+	// screen being shown. A screen holds its input on air (clips play, cameras open) only while its picture
+	// goes somewhere: a monitor window, an NDI / SRT output, a call's return - anything drawing Source()
+	// within the last second. A screen nobody shows keeps its input waiting (a clip on its first frame,
+	// or where it was): shown again, the input goes on air by its own rules (a clip «from the start»).
+	obs_source_t *LookSource(int screen) const;
+	bool Shown(int screen) const;     // its picture goes somewhere now (the input is held on air)
+	uint32_t ShownMask() const;       // bit per screen
 
 	// Sound of a screen: -1 = silent (default), else a bus (0 = Мастер, 1 = A...).
 	void SetSoundBus(int screen, int bus);
 	int SoundBus(int screen) const;
 
 	// Called by the screen sources (graphics thread).
-	void Render(int screen);
+	void Render(int screen, bool counts = true);
 	struct Link;
 
 private:
@@ -159,6 +167,10 @@ private:
 	struct Bus {
 		obs_source_t *self = nullptr; // the screen's picture source
 		Link *link = nullptr;          // its handle on this object
+		obs_source_t *look = nullptr; // the same picture for looking only (multiview)
+		Link *lookLink = nullptr;
+		std::atomic<uint64_t> drawnNs{0}; // last time Source() was drawn (graphics thread)
+		std::atomic<bool> shown{false};    // a/b are active (engine thread sets it)
 		/* engine thread */
 		obs_source_t *a = nullptr, *aIn = nullptr; // scene and input shown (referenced, active)
 		obs_source_t *b = nullptr, *bIn = nullptr; // coming in
@@ -179,6 +191,7 @@ private:
 	std::atomic<float> tickSeconds_{0.0f}; // engine time of this tick (transitions keep their length when late)
 	void Tick();
 	void Execute(int screen, Request &r);
+	void Hold(Bus &b, bool on); // a/b on air or not (engine thread)
 	void Finish(Bus &b);
 	void UpdateSound(uint32_t rampMs);
 	static void Release(Request &r);
