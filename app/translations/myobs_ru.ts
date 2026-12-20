@@ -8556,6 +8556,14 @@ On air the clip continues from where it stands</source>
         <source>The clip in Preview is on air too — the keys do not touch it</source>
         <translation>Клип в превью сейчас и в эфире — клавиши его не трогают</translation>
     </message>
+    <message>
+        <source>On air: drag the head or click — the clip jumps there when you let go (until then only the place and its time are shown)
+Yellow brackets [ ] — in and out points: drag them, they change when you let go; double click — remove
+I / O — in / out point at the current frame; Esc while dragging — cancel</source>
+        <translation>В эфире: тяните бегунок или щёлкните — клип перейдёт туда, когда отпустите кнопку мыши (до этого показаны только место и его время)
+Жёлтые скобки [ ] — точки входа и выхода: тяните их, они меняются, когда отпустите; двойной щелчок — убрать
+I / O — точка входа / выхода на текущем кадре; Esc во время перетаскивания — отмена</translation>
+    </message>
 </context>
 <context>
     <name>Commands</name>

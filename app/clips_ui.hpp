@@ -132,9 +132,13 @@ private:
 
 class SeekTrack : public QWidget {
 public:
-	SeekTrack(bool interactive, QColor accent, QWidget *parent)
+	/* onAir: the Program bar - a drag only shows where it will go (a ghost head or bracket with the time);
+	 * the clip jumps there when the mouse is let go; no wheel or arrow keys (a stray scroll would hold the
+	 * clip on air); Esc while dragging cancels */
+	SeekTrack(bool interactive, QColor accent, QWidget *parent, bool onAir = false)
 		: QWidget(parent),
 		  interactive_(interactive),
+		  onAir_(onAir),
 		  accent_(accent)
 	{
 		setMinimumHeight(30);
@@ -143,10 +147,15 @@ public:
 			setCursor(Qt::PointingHandCursor);
 			setFocusPolicy(Qt::ClickFocus);
 			setMouseTracking(true);
-			setToolTip(TR("Clips", "Drag — move through the clip (the picture follows frame by frame, no sound)\n"
-					       "Yellow brackets [ ] — in and out points: drag them; double click — remove\n"
-					       "Wheel or ← → — one frame; I / O — in / out point at the current frame\n"
-					       "On air the clip continues from where it stands"));
+			if (onAir_)
+				setToolTip(TR("Clips", "On air: drag the head or click — the clip jumps there when you let go (until then only the place and its time are shown)\n"
+						       "Yellow brackets [ ] — in and out points: drag them, they change when you let go; double click — remove\n"
+						       "I / O — in / out point at the current frame; Esc while dragging — cancel"));
+			else
+				setToolTip(TR("Clips", "Drag — move through the clip (the picture follows frame by frame, no sound)\n"
+						       "Yellow brackets [ ] — in and out points: drag them; double click — remove\n"
+						       "Wheel or ← → — one frame; I / O — in / out point at the current frame\n"
+						       "On air the clip continues from where it stands"));
 		}
 	}
 	QSize sizeHint() const override { return QSize(300, 30); }
@@ -154,10 +163,12 @@ public:
 	void SetSource(obs_source_t *s)
 	{
 		if (s != source_.Get()) {
-			if (drag_ == Drag::Head && source_)
+			if (drag_ == Drag::Head && source_ && !onAir_)
 				clip::Scrub(source_, false);
 			drag_ = Drag::None;
+			pending_ = -1;
 			source_ = s;
+			update();
 		}
 	}
 	void SetInfo(const clip::Info &i)
@@ -210,6 +221,26 @@ protected:
 		tri.closeSubpath();
 		p.setBrush(Qt::white);
 		p.drawPath(tri);
+		/* on air, while dragging: where the head or the bracket will go, and its time */
+		if (onAir_ && drag_ != Drag::None && pending_ >= 0) {
+			const double gx = drag_ == Drag::Head ? X(pending_) + Fw() / 2 : X(pending_);
+			const QColor g = drag_ == Drag::Head ? QColor("#7fd3ff") : QColor("#ffd34d");
+			p.setPen(QPen(g, 2, Qt::DashLine));
+			p.drawLine(QPointF(gx, 1), QPointF(gx, height() - 1));
+			const long long f = drag_ == Drag::Out ? std::max(0LL, pending_ - 1) : pending_;
+			const QString t = Tc(f, info_.fps);
+			QFont fnt = font();
+			fnt.setBold(true);
+			p.setFont(fnt);
+			const QFontMetrics fm(fnt);
+			const int tw = fm.horizontalAdvance(t) + 8;
+			const double tx = std::clamp(gx + 6, 0.0, (double)width() - tw);
+			p.setPen(Qt::NoPen);
+			p.setBrush(QColor(0, 0, 0, 200));
+			p.drawRect(QRectF(tx, 9, tw, fm.height()));
+			p.setPen(g);
+			p.drawText(QRectF(tx, 9, tw, fm.height()), Qt::AlignCenter, t);
+		}
 	}
 
 	void mousePressEvent(QMouseEvent *e) override
@@ -224,6 +255,11 @@ protected:
 			return;
 		}
 		drag_ = Drag::Head;
+		if (onAir_) {
+			pending_ = FrameAt(x);
+			update();
+			return;
+		}
 		clip::Scrub(source_, true);
 		clip::SeekFrame(source_, FrameAt(x));
 	}
@@ -239,16 +275,30 @@ protected:
 		}
 		if (!source_)
 			return;
-		if (drag_ == Drag::Head)
-			clip::SeekFrame(source_, FrameAt(x));
-		else
+		if (drag_ == Drag::Head) {
+			if (onAir_) {
+				pending_ = FrameAt(x);
+				update();
+			} else {
+				clip::SeekFrame(source_, FrameAt(x));
+			}
+		} else {
 			MoveBracket(x);
+		}
 	}
 	void mouseReleaseEvent(QMouseEvent *) override
 	{
-		if (drag_ == Drag::Head && source_)
+		if (onAir_ && source_ && pending_ >= 0) {
+			if (drag_ == Drag::Head)
+				clip::SeekFrame(source_, pending_); /* the clip goes on playing from there */
+			else if (drag_ != Drag::None)
+				ApplyBracket(pending_);
+		} else if (drag_ == Drag::Head && source_ && !onAir_) {
 			clip::Scrub(source_, false);
+		}
 		drag_ = Drag::None;
+		pending_ = -1;
+		update();
 	}
 	void mouseDoubleClickEvent(QMouseEvent *e) override
 	{
@@ -262,7 +312,7 @@ protected:
 	}
 	void wheelEvent(QWheelEvent *e) override
 	{
-		if (!interactive_ || !source_)
+		if (!interactive_ || !source_ || onAir_) /* on air: a stray scroll must not hold the clip */
 			return;
 		const int d = e->angleDelta().y() + e->angleDelta().x();
 		if (d)
@@ -272,6 +322,17 @@ protected:
 	void keyPressEvent(QKeyEvent *e) override
 	{
 		if (!interactive_ || !source_) {
+			QWidget::keyPressEvent(e);
+			return;
+		}
+		if (onAir_ && e->key() == Qt::Key_Escape && drag_ != Drag::None) { /* cancel the drag */
+			drag_ = Drag::None;
+			pending_ = -1;
+			update();
+			e->accept();
+			return;
+		}
+		if (onAir_ && (e->key() == Qt::Key_Left || e->key() == Qt::Key_Right)) { /* steps: the -1 / +1 buttons */
 			QWidget::keyPressEvent(e);
 			return;
 		}
@@ -311,6 +372,15 @@ private:
 	{
 		/* the bracket stands on the edge between two frames */
 		const long long edge = std::clamp((long long)std::llround((x - kPad) / std::max(Fw(), 1e-9)), 0LL, info_.count);
+		if (onAir_) { /* shown only; it changes when the mouse is let go */
+			pending_ = drag_ == Drag::In ? std::min(edge, info_.OutFrame()) : std::max(edge, info_.InFrame() + 1);
+			update();
+			return;
+		}
+		ApplyBracket(edge);
+	}
+	void ApplyBracket(long long edge)
+	{
 		if (drag_ == Drag::In) {
 			clip::SetInOut(source_, std::min(edge, info_.OutFrame()), info_.out);
 		} else {
@@ -322,6 +392,8 @@ private:
 	}
 
 	bool interactive_;
+	bool onAir_ = false;
+	long long pending_ = -1; // on air, while dragging: the frame (head) or edge (bracket) it will go to
 	QColor accent_;
 	OBSSource source_;
 	clip::Info info_;
@@ -354,11 +426,11 @@ public:
 		auto *v = new QVBoxLayout(page);
 		v->setContentsMargins(0, 0, 0, 0);
 		v->setSpacing(3);
-		track_ = new SeekTrack(preview, preview ? QColor("#f28c1e") : QColor("#e0312b"), page);
+		track_ = new SeekTrack(true, preview ? QColor("#f28c1e") : QColor("#e0312b"), page, !preview);
 		v->addWidget(track_);
 		auto *row = new QHBoxLayout();
 		row->setSpacing(4);
-		if (preview) {
+		{ /* the same controls under Preview and Program (on air they act on the clip on air) */
 			auto button = [&](const QString &text, const QString &tip, auto fn) {
 				auto *b = new QPushButton(text, page);
 				b->setObjectName("clipButton");
@@ -402,10 +474,6 @@ public:
 					clip::SetMode(s, m, loop);
 			});
 			row->addWidget(mode_);
-		} else {
-			modeText_ = new QLabel(page);
-			modeText_->setStyleSheet("color:#9aa3ad;");
-			row->addWidget(modeText_);
 		}
 		gop_ = new QLabel(QString::fromUtf8("⚠ GOP"), page);
 		gop_->setStyleSheet("color:#f2b01e;");
