@@ -35,7 +35,7 @@ sleep 2
 # the platform: an RTMP server that records 12 s of what it gets (across the link drop at 9 s)
 (timeout 40 ffmpeg -hide_banner -loglevel error -listen 1 -i rtmp://127.0.0.1:19350/live/testkey -t 12 -c copy -y sink.flv) > sink.log 2>&1 &
 
-"$SEND" 127.0.0.1 5000 34 9 > send.log 2>&1 &
+"$SEND" 127.0.0.1 5000 34 9 dead 20 > send.log 2>&1 &
 for i in $(seq 1 50); do grep -q '^PORT ' send.log && break; sleep 0.1; done
 PORT=$(awk '/^PORT /{print $2}' send.log)
 [ -n "$PORT" ] && ok "sender up on local port $PORT" || fail "sender did not start: $(cat send.log)"
@@ -80,7 +80,9 @@ grep -q '"id":"sink"[^}]*"state":"off"' status-off.json && ok "platform switched
 grep -q '"id":"sink"[^}]*"state":"\(connecting\|live\|retrying\)"' status-on.json && ok "platform switched on again" || fail "platform not on again"
 
 sf=$(frames sink.flv)
-[ "${sf:-0}" -ge 300 ] && ok "the platform got ${sf} frames in 12 s (one connection went silent at 9 s)" || fail "the platform got ${sf:-0} frames (want >= 300 of 360)"
+[ "${sf:-0}" -ge 300 ] && ok "the platform got ${sf} frames in 12 s (one connection died silently at 9 s)" || fail "the platform got ${sf:-0} frames (want >= 300 of 360)"
+# where the largest gap is (seconds into the platform's recording)
+ffprobe -v error -select_streams v:0 -show_entries packet=dts_time -of csv=p=0 sink.flv 2>/dev/null | tr -d '\r' | sort -g | awk 'NR==1{f=$1} NR>1{d=$1-p; if(d>m){m=d; at=p-f}} {p=$1} END{printf "  largest gap at %.2f s into the recording\n", at}'
 gap=$(ffprobe -v error -select_streams v:0 -show_entries packet=dts_time -of csv=p=0 sink.flv 2>/dev/null | tr -d '\r' | sort -g | awk 'NR>1{d=$1-p; if(d>m)m=d} {p=$1} END{printf "%d", m*1000}')
 span=$(ffprobe -v error -select_streams v:0 -show_entries packet=dts_time -of csv=p=0 sink.flv 2>/dev/null | tr -d '\r' | sort -g | awk 'NR==1{f=$1} {l=$1} END{printf "%.1f", l-f}')
 echo "  platform recording: ${span} s of video, largest gap between frames ${gap} ms"
@@ -90,7 +92,12 @@ st=$(frames studio.ts)
 [ "${st:-0}" -ge 100 ] && ok "the studio read ${st} frames in 5 s" || fail "the studio read ${st:-0} frames"
 it=$(frames intruder.ts)
 [ "${it:-0}" -eq 0 ] && ok "a wrong passphrase gets nothing" || fail "a wrong passphrase read ${it} frames"
-grep -q 'blocked' send.log && ok "link 2 went silent at 9 s" || fail "link 2 was not blocked"
+grep -q 'died silently' send.log && ok "link 2 died silently at 9 s" || fail "link 2 was not killed"
+# the sender noticed by itself (within 2 s) and took it back when it worked again
+st=$(awk '/died silently/{k=1; next} k && /^t=/{n++; if ($0 ~ /127\.0\.0\.2 [a-z]+ STALLED/ || $0 ~ /127\.0\.0\.2 down/) {print n; exit}}' send.log)
+[ -n "$st" ] && [ "$st" -le 2 ] && ok "the sender noticed the silent connection after ${st} s" || fail "the sender did not notice the silent connection within 2 s (${st:-never})"
+last=$(grep '^t=' send.log | tail -1)
+echo "$last" | grep -q '127\.0\.0\.2 up [0-9]' && ok "the connection is used again after it works again" || fail "the connection is not back: $last"
 
 echo "--- sender"; tail -5 send.log
 echo "--- myobs-bond"; tail -20 bond.log

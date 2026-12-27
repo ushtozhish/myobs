@@ -654,6 +654,8 @@ public:
 		double kbps = 0;        // last second
 		uint64_t naks = 0;      // packets of it the receiver reported lost
 		int rttMs = -1;         // keepalive round trip, -1 unknown
+		bool stalled = false;   // went silent: gets nothing until it answers again
+		uint64_t stalls = 0;    // how many times it went silent
 		std::string error;      // e.g. the address cannot be bound (the connection is gone)
 	};
 
@@ -823,6 +825,16 @@ public:
 		}
 	}
 
+	/* tests: a connection dies silently (a modem losing signal): what is sent on it and what comes back is lost, and
+	 * the sender is not told - it has to notice by itself (as in the field, unlike SetLinkBlocked) */
+	void SetLinkDead(size_t i, bool dead)
+	{
+		std::lock_guard<std::mutex> l(statsMutex_);
+		if (i >= dead_.size())
+			dead_.resize(i + 1, false);
+		dead_[i] = dead;
+	}
+
 	/* tests: a connection carries at most `kbps` (0: no limit again), as a mobile link whose capacity dropped: what
 	 * does not fit at once waits in the link's queue (the round trip grows), beyond `queueMs` it is lost */
 	void SetLinkLimit(size_t i, int kbps, int queueMs = 300)
@@ -851,6 +863,11 @@ private:
 		uint64_t bytes = 0, bytesMark = 0, naks = 0;
 		double kbps = 0;
 		int rtt = -1;
+		/* a connection that went silent: data went out and nothing came back since pendingSince - a probe
+		 * (keepalive) asks, no answer in time = stalled: it gets nothing until it answers again */
+		int64_t pendingSince = 0, probeSent = 0, stalledAt = 0;
+		bool stalled = false;
+		uint64_t stalls = 0;
 		double busyUntilMs = 0;    // SetLinkLimit: when the queue is empty again
 		std::deque<Queued> queue;  // SetLinkLimit
 		Link() { std::fill(std::begin(log), std::end(log), -1); }
@@ -906,6 +923,11 @@ private:
 		std::lock_guard<std::mutex> l(statsMutex_);
 		return i < blocked_.size() && blocked_[i];
 	}
+	bool Dead(size_t i)
+	{
+		std::lock_guard<std::mutex> l(statsMutex_);
+		return i < dead_.size() && dead_[i];
+	}
 	std::pair<int, int> Limit(size_t i)
 	{
 		std::lock_guard<std::mutex> l(statsMutex_);
@@ -932,6 +954,10 @@ private:
 		Link &l = *links_[i];
 		if (l.sock == kNoSocket || Blocked(i))
 			return;
+		if (Dead(i)) { /* tests: lost on the way, the sender does not know */
+			l.lastSent = NowMs();
+			return;
+		}
 		const std::pair<int, int> lim = Limit(i);
 		if (lim.first <= 0 && l.queue.empty()) {
 			SendRaw(l, p, n);
@@ -981,18 +1007,25 @@ private:
 
 	int Pick()
 	{
-		int best = -1, bestScore = -1;
+		int best = -1, bestScore = -1, stalledBest = -1, stalledScore = -1;
 		for (size_t i = 0; i < links_.size(); i++) {
 			const Link &l = *links_[i];
 			if (!l.up || Blocked(i))
 				continue;
 			const int score = l.window / (l.inFlight + 1);
+			if (l.stalled) { /* only when every connection is stalled (better a try than nothing) */
+				if (score > stalledScore) {
+					stalledScore = score;
+					stalledBest = (int)i;
+				}
+				continue;
+			}
 			if (score > bestScore) {
 				bestScore = score;
 				best = (int)i;
 			}
 		}
-		return best;
+		return best >= 0 ? best : stalledBest;
 	}
 
 	void FromSrtClient()
@@ -1034,6 +1067,8 @@ private:
 				l.log[l.logIdx] = sn;
 				l.logIdx = (l.logIdx + 1) % kPktLog;
 				l.inFlight++;
+				if (!l.pendingSince)
+					l.pendingSince = NowMs();
 			}
 		}
 	}
@@ -1141,10 +1176,17 @@ private:
 			const int n = (int)recvfrom(l.sock, (char *)b, sizeof(b), 0, (sockaddr *)&from.ss, &from.len);
 			if (n <= 0)
 				return;
-			if (Blocked(i))
+			if (Blocked(i) || Dead(i))
 				continue;
 			const int64_t now = NowMs();
 			const uint16_t t = Type(b, n);
+			/* it answers: alive (a stalled one gets traffic again) */
+			l.pendingSince = 0;
+			l.probeSent = 0;
+			if (l.stalled) {
+				l.stalled = false;
+				l.window = kWinDef / 2;
+			}
 			if (t == kReg2 && n == 2 + kIdLen) {
 				if (pending_ == &l && std::memcmp(b + 2, id_, kIdLen / 2) == 0) {
 					std::memcpy(id_, b + 2, kIdLen);
@@ -1190,6 +1232,44 @@ private:
 					toClient_++;
 				else
 					toClientFailed_++;
+			}
+		}
+	}
+
+	/* A connection that dies silently (signal lost, the modem's operator drops it) still looks up for 4 s: the
+	 * packets sent on it in that time are lost and SRT has to send them again. So: data went out on it and
+	 * nothing came back for a while - a probe (keepalive) asks; no answer in time - stalled: no more data on it
+	 * (its packets in flight are sent again by SRT over the others). The first thing it answers brings it back.
+	 * Times follow its round trip: probe after 150 ms + rtt, stalled after 350 ms + 2 rtt. */
+	void CheckStalls(int64_t now)
+	{
+		for (size_t i = 0; i < links_.size(); i++) {
+			Link &l = *links_[i];
+			if (!l.up || l.stalled || !l.pendingSince)
+				continue;
+			const int rtt = l.rtt > 0 ? std::min(l.rtt, 1500) : 100;
+			const int64_t waited = now - l.pendingSince;
+			if (!l.probeSent && waited > 150 + rtt) {
+				uint8_t b[2];
+				PutBe16(b, kKeepalive);
+				l.keepaliveSent = now;
+				l.probeSent = now;
+				SendLink(i, b, 2);
+			}
+			if (waited > 350 + 2 * rtt) {
+				/* not when nothing answers at all (the server is gone): then all would stall at once */
+				bool othersAnswer = false;
+				for (size_t j = 0; j < links_.size(); j++)
+					if (j != i && links_[j]->up && !links_[j]->stalled && now - links_[j]->lastRcvd < waited)
+						othersAnswer = true;
+				if (!othersAnswer)
+					continue;
+				l.stalled = true;
+				l.stalledAt = now;
+				l.stalls++;
+				l.window = kWinMin;
+				l.inFlight = 0;
+				std::fill(std::begin(l.log), std::end(l.log), -1);
 			}
 		}
 	}
@@ -1271,6 +1351,8 @@ private:
 			ls.kbps = l->kbps;
 			ls.naks = l->naks;
 			ls.rttMs = l->rtt;
+			ls.stalled = l->stalled;
+			ls.stalls = l->stalls;
 			ls.error = l->error;
 			s.push_back(ls);
 		}
@@ -1302,6 +1384,8 @@ private:
 					FromServer(polled[k - 1]);
 			queued = FlushQueues();
 			const int64_t now = NowMs();
+			if (!direct_)
+				CheckStalls(now);
 			if (now >= nextHk) {
 				Housekeeping(now);
 				nextHk = now + 250;
@@ -1327,6 +1411,7 @@ private:
 	mutable std::mutex statsMutex_;
 	std::vector<LinkStats> stats_;
 	std::vector<bool> blocked_;
+	std::vector<bool> dead_; // SetLinkDead
 	std::vector<std::pair<int, int>> limits_; // SetLinkLimit: kbit/s, queue ms
 	int64_t lastMeasure_ = 0;
 	std::atomic<uint64_t> fromClient_{0}, noLink_{0}, fromServer_{0}, toClient_{0}, toClientFailed_{0};
