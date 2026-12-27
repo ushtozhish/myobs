@@ -380,9 +380,13 @@ private:
 	}
 	bool IsMarker(int input) const { return markerOf_.count(input) > 0; }
 
-	void Look(Watch &w, obs_source_t *src, int input, bool moving)
+	/* keepShown: a screen - drawn on every check, as a monitor window shows it all the time (a screen drawn
+	 * nowhere holds its input off air), also while its input is not checked */
+	void Look(Watch &w, obs_source_t *src, int input, bool moving, bool keepShown = false)
 	{
 		if (!src || input < 0 || !IsMarker(input) || moving) {
+			if (src && keepShown)
+				demo::Capture(src, 64, 36);
 			w.sameSince = 0;
 			return;
 		}
@@ -437,7 +441,7 @@ private:
 				if (in != lastScreen_[s] || b->Transitioning(s))
 					screenSettled_[s] = t + 400;
 				lastScreen_[s] = in;
-				Look(watches_[1 + s], b->Source(s), in, t < screenSettled_[s]);
+				Look(watches_[1 + s], b->Source(s), in, t < screenSettled_[s], true);
 			}
 	}
 
