@@ -354,6 +354,9 @@ private:
 	uint32_t titleOut_[kOverlayChannels] = {}; // a title playing its out animation: ticks until the channel goes
 	uint32_t titleWait_ = 0;      // the program's title plays its Out before a CUT / FADE: ticks left
 	bool titleWaitDone_ = false;  // its Out has played: the waiting request runs now
+	uint32_t clipWait_ = 0;       // the clip being taken jumps to its start: ticks left to wait for that frame
+	int clipWaitIndex_ = -1;      // its input
+	bool clipWaitDone_ = false;   // the frame is on screen (or the wait is over): the waiting request runs now
 	void FireTriggers(int oldProgram, int newProgram);
 	void RunAction(const TriggerAction &a, obs_source_t *self);
 	int IndexOf(obs_source_t *s) const;

@@ -2373,6 +2373,48 @@ void TestClipLoop()
 					    ended4 ? 1 : 0, (long long)s0, (long long)s1);
 				Check(ended4 && s0 < 700 && s1 > s0 + 300,
 				      "clip replay (" + tag + "): ended while also on a screen, back to the program it plays from the start");
+
+				/* «микроплан»: an ended clip taken to the program again (Preview and CUT at once, no time to
+				 * prepare) must never show its old last frame on the program - the take waits until its start
+				 * frame is on screen. And put in Preview, it stands on its start frame already. */
+				{
+					wait(2600); /* plays to its end on air */
+					const bool ended5 = obs_source_media_get_state(clip) == OBS_MEDIA_STATE_ENDED;
+					const long long lastFrame = myobs::clip::Shown(clip);
+					sw.SetPreview(b);
+					sw.Cut();
+					wait(400);
+					sw.SetPreview(a);
+					sw.Cut();
+					long long worst = -1, firstOnAir = -1;
+					for (int i = 0; i < 60; i++) { /* 0.6 s */
+						const bool onProgram = sw.Program() == a && !sw.Transitioning();
+						const long long f = myobs::clip::Shown(clip);
+						if (onProgram) {
+							if (firstOnAir < 0)
+								firstOnAir = f;
+							worst = std::max(worst, f);
+							if (f >= lastFrame - 2)
+								break; /* the old frame on air */
+						}
+						wait(10);
+					}
+					const long long start = myobs::clip::Get(clip).InFrame();
+					std::printf("  clip «микроплан» (%s): ended %d, last frame %lld, first frame on the program %lld (start %lld)\n",
+						    tag.c_str(), ended5 ? 1 : 0, lastFrame, firstOnAir, start);
+					Check(ended5 && firstOnAir >= 0 && firstOnAir <= start + 3 && worst < lastFrame - 2,
+					      "clip «микроплан» (" + tag + "): an ended clip cut back to the program shows its start frame first, never the old last frame");
+					/* in Preview it already stands on the start (ended again, cut away, put in Preview) */
+					wait(2600);
+					sw.SetPreview(b);
+					sw.Cut();
+					wait(300);
+					sw.SetPreview(a);
+					wait(500);
+					const long long pf = myobs::clip::Shown(clip);
+					std::printf("  clip in Preview after its end (%s): frame %lld (start %lld)\n", tag.c_str(), pf, start);
+					Check(pf <= start + 1, "clip «микроплан» (" + tag + "): an ended clip put in Preview stands on its start frame");
+				}
 			}
 			obs_source_release(other);
 			obs_source_release(clip);

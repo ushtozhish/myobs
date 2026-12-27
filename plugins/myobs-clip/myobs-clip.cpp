@@ -683,6 +683,28 @@ public:
 		/* J / K / L (Preview): speed in times the normal rate, < 0 backwards, 0 stops; ignored on air */
 		proc_handler_add(ph, "void shuttle(in float speed)",
 				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->Shuttle(calldata_float(cd, "speed")); }, this);
+		/* Before the clip goes on air (put in Preview, or the take): the jump it would make on air (an ended clip
+		 * or «from the start» back to its start) is made now, so the start frame is decoded and on screen before
+		 * the program shows the clip - no flash of the old still frame («микроплан»). off_air_only: not while it
+		 * is on air elsewhere (a screen). jumped: a jump was made. */
+		proc_handler_add(ph, "void prepare_air(in bool off_air_only, out bool jumped)",
+				 [](void *data, calldata_t *cd) {
+					 calldata_set_bool(cd, "jumped",
+							   static_cast<Clip *>(data)->PrepareAir(calldata_bool(cd, "off_air_only")));
+				 },
+				 this);
+		/* the frame last handed to OBS (on screen), -1 none yet */
+		proc_handler_add(ph, "void get_shown(out int frame)",
+				 [](void *data, calldata_t *cd) {
+					 Clip *c = static_cast<Clip *>(data);
+					 std::lock_guard<std::mutex> lock(c->cache_);
+					 calldata_set_int(cd, "frame", (long long)c->shown_);
+				 },
+				 this);
+		/* the frame the play head stands on is on screen (decoded and handed to OBS) */
+		proc_handler_add(ph, "void frame_ready(out bool ready)",
+				 [](void *data, calldata_t *cd) { calldata_set_bool(cd, "ready", static_cast<Clip *>(data)->FrameReady()); },
+				 this);
 		proc_handler_add(ph, "void scrub(in bool on)",
 				 [](void *data, calldata_t *cd) { static_cast<Clip *>(data)->Scrub(calldata_bool(cd, "on")); },
 				 this);
@@ -798,6 +820,41 @@ public:
 		Resolve();
 		blog(LOG_INFO, "[MyOBS Clip] '%s' on air (off air: %s), frame %lld", obs_source_get_name(source_), OffAirName(),
 		     fps_.load() > 0.0 ? (long long)CourseNow().FrameOf(head_) : 0LL);
+	}
+
+	/* the jump Activate would make, made now (see prepare_air) */
+	bool PrepareAir(bool offAirOnly)
+	{
+		std::lock_guard<std::mutex> lock(play_);
+		if (offAirOnly && onAir_)
+			return false;
+		bool jump = false;
+		if (offair_ == 1 && !userMoved_ && !forced_ && !AtStart()) {
+			jump = true;
+		} else if (ended_) {
+			jump = true;
+		}
+		if (!jump)
+			return false;
+		Cue();
+		ended_ = false;
+		Resolve();
+		forceOutput_ = true;
+		blog(LOG_INFO, "[MyOBS Clip] '%s' set on its start before going on air", obs_source_get_name(source_));
+		return true;
+	}
+
+	bool FrameReady()
+	{
+		int64_t want;
+		{
+			std::lock_guard<std::mutex> lock(play_);
+			if (needStart_ || jumped_ || fps_.load() <= 0.0)
+				return false;
+			want = CourseNow().FrameOf(head_);
+		}
+		std::lock_guard<std::mutex> lock(cache_);
+		return shown_ == want;
 	}
 
 	void Deactivate()

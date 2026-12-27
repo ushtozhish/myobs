@@ -1140,7 +1140,7 @@ void Switcher::RunOverlay(const OverlayRequest &r)
 
 void Switcher::PushOnAirLocked(Request r)
 {
-	if (transitioning_ || stActive_ || manual_ || titleWait_)
+	if (transitioning_ || stActive_ || manual_ || titleWait_ || clipWait_)
 		queue_.erase(std::remove_if(queue_.begin(), queue_.end(),
 					    [](const Request &q) { return q.kind != Request::Kind::Preview; }),
 			     queue_.end());
@@ -1767,12 +1767,25 @@ void Switcher::TickLocked()
 			return;
 		titleWaitDone_ = true;
 	}
+	/* the clip being taken was set on its start: the take waits (a few frames at most) until that frame is
+	 * on screen - the program never shows its old still frame first */
+	if (clipWait_) {
+		const bool ready = clipWaitIndex_ >= 0 && clipWaitIndex_ < (int)sources_.size() && clip::FrameReady(sources_[clipWaitIndex_]);
+		if (!ready && --clipWait_ > 0)
+			return;
+		clipWait_ = 0;
+		clipWaitDone_ = true;
+	}
 	while (!queue_.empty()) {
 		Request r = queue_.front();
 		queue_.pop_front();
 		if (r.kind == Request::Kind::Preview) {
 			if (r.index >= 0 && r.index < (int)scenes_.size()) {
 				preview_ = r.index;
+				/* a clip put in Preview stands on the frame it will go on air with (vMix): an ended clip or
+				 * «from the start» is set on its start now, not at the cut */
+				if (r.index < (int)sources_.size() && r.index != program_)
+					clip::PrepareAir(sources_[r.index], true);
 				Emit(Event::Kind::Preview);
 			}
 			continue; /* preview is not on air, it does not use up the frame */
@@ -1792,16 +1805,17 @@ void Switcher::TickLocked()
 			}
 		}
 		obs_source_t *scene = obs_scene_get_source(scenes_[target]);
-		/* a clip that has ended and is still shown elsewhere (a screen, an overlay) gets no new «on air»
-		 * from libobs when it is taken back to the program: it would stay on its last frame. Going to the
-		 * program it plays again from the start, as an ended clip that was off air does. */
-		if (target != program_ && target < (int)sources_.size() && clip::IsClip(sources_[target])) {
-			const clip::Info ci = clip::Get(sources_[target]);
-			if (ci.ended && ci.onAir) {
-				obs_source_media_restart(sources_[target]);
-				blog(LOG_INFO, "[MyOBS] '%s' ended and still shown elsewhere: back to the program from the start",
-				     obs_source_get_name(sources_[target]));
-			}
+		/* a clip going on air that has to jump (ended, «from the start» - also one still shown elsewhere, a
+		 * screen, which gets no new «on air» from libobs): the jump is made now and the take waits until its
+		 * start frame is on screen (at most 12 frames) - no flash of the old still frame */
+		if (clipWaitDone_) {
+			clipWaitDone_ = false;
+		} else if (target != program_ && target < (int)sources_.size() && clip::IsClip(sources_[target]) &&
+			   clip::PrepareAir(sources_[target], false) && !clip::FrameReady(sources_[target])) {
+			clipWait_ = 12;
+			clipWaitIndex_ = target;
+			queue_.push_front(r);
+			return;
 		}
 		if (r.kind == Request::Kind::Stinger && r.index >= 0 && r.index < kStingerSlots && stingers_[r.index].clip) {
 			const StingerSlot &sl = stingers_[r.index];

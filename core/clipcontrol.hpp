@@ -108,6 +108,47 @@ inline bool IsClip(obs_source_t *s)
 	return id && std::strcmp(id, "myobs_clip") == 0;
 }
 
+/* the jump the clip would make going on air, made now (start frame decoded before the program shows it);
+ * true if it jumped */
+inline bool PrepareAir(obs_source_t *s, bool offAirOnly)
+{
+	if (!IsClip(s))
+		return false;
+	calldata_t cd = {};
+	calldata_set_bool(&cd, "off_air_only", offAirOnly);
+	bool jumped = false;
+	if (proc_handler_call(obs_source_get_proc_handler(s), "prepare_air", &cd))
+		jumped = calldata_bool(&cd, "jumped");
+	calldata_free(&cd);
+	return jumped;
+}
+
+/* the frame on screen (last handed to OBS), -1 none */
+inline long long Shown(obs_source_t *s)
+{
+	if (!IsClip(s))
+		return -1;
+	calldata_t cd = {};
+	long long f = -1;
+	if (proc_handler_call(obs_source_get_proc_handler(s), "get_shown", &cd))
+		f = calldata_int(&cd, "frame");
+	calldata_free(&cd);
+	return f;
+}
+
+/* the frame the clip's play head stands on is on screen */
+inline bool FrameReady(obs_source_t *s)
+{
+	if (!IsClip(s))
+		return true;
+	calldata_t cd = {};
+	bool ready = true;
+	if (proc_handler_call(obs_source_get_proc_handler(s), "frame_ready", &cd))
+		ready = calldata_bool(&cd, "ready");
+	calldata_free(&cd);
+	return ready;
+}
+
 inline Info Get(obs_source_t *s)
 {
 	Info i;
