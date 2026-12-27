@@ -683,6 +683,8 @@ std::vector<StreamStatus> Streamer::Status()
 				b.share = l.window / 1000;
 				b.lost = l.naks;
 				b.rttMs = l.rttMs;
+				b.stalled = l.stalled;
+				b.stalls = l.stalls;
 				b.error = l.error;
 				s.links.push_back(b);
 			}

@@ -5913,6 +5913,14 @@ Right click — the «Stream» window (state of every platform).</source>
         <source>bitrate now %1 kbit/s (%2…%3)</source>
         <translation>битрейт сейчас %1 кбит/с (%2…%3)</translation>
     </message>
+    <message>
+        <source>went silent: the picture goes over the other connections</source>
+        <translation>замолчало: картинка идёт по остальным подключениям</translation>
+    </message>
+    <message>
+        <source> · went silent %1×</source>
+        <translation> · замолкало %1 раз</translation>
+    </message>
 </context>
 <context>
     <name>Transitions</name>

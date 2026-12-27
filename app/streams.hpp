@@ -228,12 +228,17 @@ inline QString BondLinksHtml(const myobs::StreamStatus &s)
 			line = QString("<span style='color:#e0312b'>● %1 — %2</span>").arg(name, TR("Stream", "not connected"));
 		else if (!l.up)
 			line = QString("<span style='color:#e0b31e'>● %1 — %2</span>").arg(name, TR("Stream", "no answer from the server"));
+		else if (l.stalled)
+			line = QString("<span style='color:#e0b31e'>● %1 — %2</span>")
+				       .arg(name, TR("Stream", "went silent: the picture goes over the other connections"));
 		else {
 			line = QString("<span style='color:#3ec46d'>●</span> %1 — %2").arg(name, TR("Stream", "%1 Mbit/s").arg(l.kbps / 1000.0, 0, 'f', 1));
 			if (l.rttMs >= 0)
 				line += TR("Stream", " · %1 ms").arg(l.rttMs);
 			if (l.lost)
 				line += TR("Stream", " · lost %1").arg(l.lost);
+			if (l.stalls)
+				line += TR("Stream", " · went silent %1×").arg(l.stalls);
 		}
 		h += "<br>" + line;
 	}

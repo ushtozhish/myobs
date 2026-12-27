@@ -65,6 +65,8 @@ struct BondLinkStatus {
 	int share = 0;        // its window: how much it may carry (1 … 60)
 	uint64_t lost = 0;    // its packets the receiver reported lost
 	int rttMs = -1;
+	bool stalled = false; // went silent: nothing is sent on it until it answers again
+	uint64_t stalls = 0;  // how many times it went silent
 	std::string error;
 };
 
