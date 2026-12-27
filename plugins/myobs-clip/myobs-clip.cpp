@@ -785,6 +785,9 @@ public:
 			}
 			mode_ = mode;
 			loop_ = loop;
+			/* the operator moved the in point off air (Preview: the bracket, «[»): the clip stands on it and goes
+			 * on air from it, whatever its off-air rule */
+			const bool inMoved = in != inF_ && !onAir_ && fps_.load() > 0.0;
 			inF_ = in;
 			outF_ = out < 0 ? -1 : std::max(out, in);
 			/* «Повтор» (or ping-pong) switched on for a clip that has already ended: it starts again */
@@ -793,6 +796,11 @@ public:
 				Cue();
 			}
 			ApplyOffAir(); /* «from the start» off air: the start follows the in point and the direction */
+			if (inMoved && !forced_) {
+				Cue();
+				ended_ = false;
+				Resolve();
+			}
 		}
 	}
 

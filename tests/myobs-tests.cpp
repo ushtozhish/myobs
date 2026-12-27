@@ -2414,6 +2414,23 @@ void TestClipLoop()
 					const long long pf = myobs::clip::Shown(clip);
 					std::printf("  clip in Preview after its end (%s): frame %lld (start %lld)\n", tag.c_str(), pf, start);
 					Check(pf <= start + 1, "clip «микроплан» (" + tag + "): an ended clip put in Preview stands on its start frame");
+					/* a new in point set in Preview: the clip stands on it and goes on air from it */
+					const long long newIn = std::min(start + 20, myobs::clip::Get(clip).OutFrame() - 10);
+					myobs::clip::SetInOut(clip, newIn, myobs::clip::Get(clip).out);
+					wait(500);
+					const long long pin = myobs::clip::Shown(clip);
+					sw.Cut();
+					long long firstIn = -1;
+					for (int i = 0; i < 60 && firstIn < 0; i++) {
+						if (sw.Program() == a && !sw.Transitioning())
+							firstIn = myobs::clip::Shown(clip);
+						wait(10);
+					}
+					std::printf("  clip new in point in Preview (%s): in %lld, Preview frame %lld, first on the program %lld\n", tag.c_str(),
+						    newIn, pin, firstIn);
+					Check(pin == newIn && firstIn >= newIn && firstIn <= newIn + 3,
+					      "clip «микроплан» (" + tag + "): a new in point set in Preview - the clip goes on air from it");
+					myobs::clip::SetInOut(clip, 0, -1);
 				}
 			}
 			obs_source_release(other);
