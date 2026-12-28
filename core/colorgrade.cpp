@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <charconv>
 #include <cmath>
@@ -24,9 +25,11 @@
 namespace myobs {
 
 namespace {
+std::atomic<bool> g_selPick{false}; /* the selection eyedropper armed (any thread) */
 thread_local bool g_zonesView = false; /* graphics thread: a render for the «Цвет» panel's picture */
 constexpr float kLumaR = 0.2126f, kLumaG = 0.7152f, kLumaB = 0.0722f;
 constexpr float kPi = 3.14159265358979323846f;
+constexpr float kSatScale = 0.5f; /* the selection's saturation 1 = chroma 0.5 */
 
 bool CurveIdentity(const std::vector<CurvePoint> &pts)
 {
@@ -54,7 +57,7 @@ bool Grade::IsIdentity() const
 	for (const GradeZone &z : zones)
 		if (!z.IsIdentity())
 			return false;
-	if (showZones || (cast.on && cast.strength > 0.0f && (cast.zone[0] || cast.zone[1] || cast.zone[2])))
+	if (showZones || cast.Active() || cast.show)
 		return false;
 	return lutPath.empty() || lutAmount <= 0.0f;
 }
@@ -398,9 +401,13 @@ GradeParams MakeParams(const Grade &g, const CubeLut *lut)
 	for (const auto &cv : g.curves)
 		p.curves = p.curves || !CurveIdentity(cv);
 	/* zones */
-	p.zLow = std::clamp(g.zoneLow, 0.0f, 1.0f);
-	p.zHigh = std::clamp(g.zoneHigh, p.zLow, 1.0f);
-	p.zSoft = std::clamp(g.zoneSoft, 0.002f, 1.0f);
+	{
+		float prev = 0.0f;
+		for (int i = 0; i < 4; i++) {
+			p.zEdges[i] = std::clamp(g.zoneEdges[(size_t)i], prev, 1.0f);
+			prev = p.zEdges[i];
+		}
+	}
 	bool zonesActive = false;
 	for (int z = 0; z < 3; z++) {
 		const GradeZone &zn = g.zones[(size_t)z];
@@ -410,16 +417,26 @@ GradeParams MakeParams(const Grade &g, const CubeLut *lut)
 		ZoneBalanceRgb(zn.green, zn.yellow, p.zBal[z]);
 		p.zBright[z] = 0.25f * zn.bright;
 	}
-	p.cast = g.cast.on && g.cast.strength > 0.0f && (g.cast.zone[0] || g.cast.zone[1] || g.cast.zone[2]);
-	p.castHue = g.cast.hue * kPi / 180.0f;
-	p.castHalf = std::clamp(g.cast.width, 5.0f, 180.0f) * 0.5f * kPi / 180.0f;
-	p.castStrength = std::clamp(g.cast.strength, 0.0f, 1.0f);
-	p.castT1 = 0.40f + (0.04f - 0.40f) * std::clamp(g.cast.protect, 0.0f, 1.0f);
-	p.castT0 = p.castT1 * 0.4f;
-	for (int z = 0; z < 3; z++)
-		p.castZone[z] = g.cast.zone[z] ? 1.0f : 0.0f;
+	{ /* the selection: hue in radians, saturation as chroma (x 0.5), luma as it is */
+		const GradeCast &c = g.cast;
+		p.cast = c.Active();
+		p.showSel = c.show; /* painted in the panel even with the selection off: to see what it would pick */
+		const GradeRange *r[3] = {&c.hue, &c.sat, &c.lum};
+		float *q[3] = {p.qHue, p.qSat, p.qLum};
+		const float scale[3] = {kPi / 180.0f, kSatScale, 1.0f};
+		for (int i = 0; i < 3; i++) {
+			p.qOn[i] = r[i]->on ? 1.0f : 0.0f;
+			q[i][0] = r[i]->begin * scale[i];
+			q[i][1] = std::max(r[i]->begin, r[i]->end) * scale[i];
+			q[i][2] = std::max(0.0f, r[i]->slopeLow) * scale[i];
+			q[i][3] = std::max(0.0f, r[i]->slopeHigh) * scale[i];
+		}
+		p.qShift = std::clamp(c.shift, -180.0f, 180.0f) * kPi / 180.0f;
+		p.qSat2 = std::clamp(c.sat2, 0.0f, 2.0f);
+		p.qBright = 0.25f * std::clamp(c.bright, -1.0f, 1.0f);
+	}
 	p.showZones = g.showZones;
-	p.zones = zonesActive || p.cast || p.showZones;
+	p.zones = zonesActive || p.cast || p.showZones || p.showSel;
 	return p;
 }
 
@@ -434,19 +451,132 @@ constexpr float kMagenta[3] = {0.5f, -0.19911f, 0.5f};
 constexpr float kYellow[3] = {0.05992f, 0.05992f, -0.77f};
 } // namespace
 
+namespace {
+/* a soft edge 0 -> 1 between a and b; a hard step when they meet */
+float Edge(float a, float b, float x)
+{
+	if (b - a < 1e-5f)
+		return x >= b ? 1.0f : 0.0f;
+	return Smooth(a, b, x);
+}
+} // namespace
+
 void ZoneWeights(const GradeParams &p, float l, float w[3])
 {
-	const float h = p.zSoft * 0.5f;
-	float s = 1.0f - Smooth(p.zLow - h, p.zLow + h, l);
-	float hi = Smooth(p.zHigh - h, p.zHigh + h, l);
-	if (s + hi > 1.0f) {
-		const float k = 1.0f / (s + hi);
-		s *= k;
-		hi *= k;
-	}
+	const float s = 1.0f - Edge(p.zEdges[0], p.zEdges[1], l);
+	const float hi = Edge(p.zEdges[2], p.zEdges[3], l);
 	w[0] = s;
 	w[2] = hi;
 	w[1] = std::max(0.0f, 1.0f - s - hi);
+}
+
+namespace {
+/* a range's weight: begin..end fully, smooth slopes; q = {begin, end, slope low, slope high}; a hue (radians)
+ * is first brought into the turn that starts at the range's lower foot */
+float RangeW(const float q[4], float x, bool wraps)
+{
+	if (wraps) {
+		const float base = q[0] - q[2];
+		x = base + std::fmod(std::fmod(x - base, 2.0f * kPi) + 2.0f * kPi, 2.0f * kPi);
+	}
+	return Edge(q[0] - q[2], q[0], x) * (1.0f - Edge(q[1], q[1] + q[3], x));
+}
+/* hue (radians), chroma and luma of a video-gamma colour */
+void Hsl(const float v[3], float &hue, float &chroma, float &luma)
+{
+	luma = kLumaR * v[0] + kLumaG * v[1] + kLumaB * v[2];
+	const float cb = (v[2] - luma) / 1.8556f, cr = (v[0] - luma) / 1.5748f;
+	chroma = std::sqrt(cb * cb + cr * cr);
+	hue = (std::fabs(cb) < 1e-7f && std::fabs(cr) < 1e-7f) ? 0.0f : std::atan2(cr, cb);
+}
+float SelW(const GradeParams &p, const float v[3])
+{
+	float h, c, l;
+	Hsl(v, h, c, l);
+	float w = 1.0f;
+	if (p.qOn[0] > 0.5f)
+		w *= RangeW(p.qHue, h, true);
+	if (p.qOn[1] > 0.5f)
+		w *= RangeW(p.qSat, c, false);
+	if (p.qOn[2] > 0.5f)
+		w *= RangeW(p.qLum, l, false);
+	return w;
+}
+} // namespace
+
+float RangeWeight(const GradeRange &r, float x, bool wraps)
+{
+	const float sc = wraps ? kPi / 180.0f : 1.0f;
+	const float q[4] = {r.begin * sc, std::max(r.begin, r.end) * sc, std::max(0.0f, r.slopeLow) * sc, std::max(0.0f, r.slopeHigh) * sc};
+	return RangeW(q, x * sc, wraps);
+}
+
+float SelectionWeight(const GradeCast &c, const float video[3])
+{
+	if (!c.on)
+		return 0.0f;
+	Grade g;
+	g.cast = c;
+	g.cast.show = true; /* the params of the selection even when it corrects nothing */
+	return SelW(MakeParams(g, nullptr), video);
+}
+
+float CastSatOf(const float video[3])
+{
+	float h, c, l;
+	Hsl(video, h, c, l);
+	return c / kSatScale;
+}
+
+void PickSelection(GradeCast &c, const float video[3])
+{
+	const float hue = CastHueOf(video);
+	const float half = std::max(1.0f, (c.hue.end - c.hue.begin) * 0.5f);
+	c.hue.begin = hue - half;
+	c.hue.end = hue + half;
+	c.hue.on = true;
+	c.on = true;
+}
+
+void HueBarRgb(float degrees, float rgb[3])
+{
+	const float a = degrees * kPi / 180.0f, l = 0.5f;
+	const float cb = 0.2f * std::cos(a), cr = 0.2f * std::sin(a);
+	const float r = l + 1.5748f * cr, bl = l + 1.8556f * cb;
+	const float g = (l - kLumaR * r - kLumaB * bl) / kLumaG;
+	rgb[0] = std::clamp(r, 0.0f, 1.0f);
+	rgb[1] = std::clamp(g, 0.0f, 1.0f);
+	rgb[2] = std::clamp(bl, 0.0f, 1.0f);
+}
+
+GradeCast CastFromLegacy(bool on, float hue, float width, float strength, float protect, const bool zone[3], const float edges[4])
+{
+	/* the old one: hue weight 1 within ± width / 4, falling to 0 at ± width / 2; saturation weight 1 below t0,
+	 * 0 above t1 (chroma), t1 = 0.40 .. 0.04 by «protect», t0 = 0.4 t1; chroma removed by «strength» */
+	GradeCast c;
+	c.on = on;
+	const float half = std::clamp(width, 5.0f, 180.0f) * 0.5f;
+	c.hue = {true, hue - half * 0.5f, hue + half * 0.5f, half * 0.5f, half * 0.5f};
+	const float t1 = 0.40f + (0.04f - 0.40f) * std::clamp(protect, 0.0f, 1.0f), t0 = t1 * 0.4f;
+	c.sat = {true, 0.0f, t0 / kSatScale, 0.0f, (t1 - t0) / kSatScale};
+	c.sat2 = 1.0f - std::clamp(strength, 0.0f, 1.0f);
+	if (!(zone[0] && zone[1] && zone[2])) { /* only some zones: the nearest luminance range */
+		int first = -1, last = -1;
+		for (int z = 0; z < 3; z++)
+			if (zone[z]) {
+				if (first < 0)
+					first = z;
+				last = z;
+			}
+		if (first < 0) {
+			c.on = false;
+		} else {
+			const float lo = first == 0 ? 0.0f : edges[first == 1 ? 1 : 3], loSlope = first == 0 ? 0.0f : edges[first == 1 ? 1 : 3] - edges[first == 1 ? 0 : 2];
+			const float hi = last == 2 ? 1.0f : edges[last == 1 ? 2 : 0], hiSlope = last == 2 ? 0.0f : edges[last == 1 ? 3 : 1] - edges[last == 1 ? 2 : 0];
+			c.lum = {true, lo, std::max(lo, hi), std::max(0.0f, loSlope), std::max(0.0f, hiSlope)};
+		}
+	}
+	return c;
 }
 
 void ZoneBalanceRgb(float green, float yellow, float rgb[3])
@@ -497,13 +627,13 @@ void ApplyZonePreset(int i, Grade &g)
 	g.cast = GradeCast();
 	g.showZones = false;
 	switch (i) {
-	case 0:
+	case 0: /* green light: greens near grey, removed */
 		g.cast.on = true;
-		g.cast.hue = -130.0f;
+		g.cast.hue = {true, -145.0f, -115.0f, 15.0f, 15.0f};
 		break;
-	case 1:
+	case 1: /* magenta light */
 		g.cast.on = true;
-		g.cast.hue = 50.0f;
+		g.cast.hue = {true, 35.0f, 65.0f, 15.0f, 15.0f};
 		break;
 	case 2:
 		g.zones[0].yellow = -0.25f;
@@ -530,18 +660,31 @@ static bool ApplyZones(const GradeParams &p, float v[3])
 			v[c] = w[0] * col[0][c] + w[1] * col[1][c] + w[2] * col[2][c];
 		return false;
 	}
-	if (p.cast) {
-		const float cb = (v[2] - l) / 1.8556f, cr = (v[0] - l) / 1.5748f;
-		const float mag = std::sqrt(cb * cb + cr * cr);
-		float d = std::fabs(std::atan2(cr, cb) - p.castHue);
-		if (d > kPi)
-			d = 2.0f * kPi - d;
-		const float hueW = 1.0f - Smooth(p.castHalf * 0.5f, p.castHalf, d);
-		const float satW = 1.0f - Smooth(p.castT0, p.castT1, mag);
-		const float zoneW = w[0] * p.castZone[0] + w[1] * p.castZone[1] + w[2] * p.castZone[2];
-		const float k = p.castStrength * hueW * satW * zoneW;
-		for (int c = 0; c < 3; c++)
-			v[c] = v[c] - (v[c] - l) * k;
+	if (p.showSel || p.cast) {
+		const float k = SelW(p, v);
+		if (p.showSel) { /* selected: its colour; the rest dark grey */
+			const float grey = 0.08f + 0.3f * l;
+			for (int c = 0; c < 3; c++)
+				v[c] = grey + (v[c] - grey) * k;
+			return false;
+		}
+		if (k > 0.0f) {
+			const float a = k * p.qShift;
+			if (a != 0.0f) {
+				const float kk = 1.0f / std::sqrt(3.0f), cs = std::cos(a), sn = std::sin(a);
+				const float kv = kk * (v[0] + v[1] + v[2]);
+				const float cr[3] = {kk * (v[2] - v[1]), kk * (v[0] - v[2]), kk * (v[1] - v[0])};
+				float r[3];
+				for (int c = 0; c < 3; c++)
+					r[c] = v[c] * cs + cr[c] * sn + kk * kv * (1.0f - cs);
+				for (int c = 0; c < 3; c++)
+					v[c] = r[c];
+			}
+			const float l1 = kLumaR * v[0] + kLumaG * v[1] + kLumaB * v[2];
+			const float sm = 1.0f + (p.qSat2 - 1.0f) * k;
+			for (int c = 0; c < 3; c++)
+				v[c] = l1 + (v[c] - l1) * sm + k * p.qBright;
+		}
 	}
 	const float a = w[0] * p.zHue[0] + w[1] * p.zHue[1] + w[2] * p.zHue[2];
 	if (a != 0.0f) { /* around the grey axis (Rodrigues) */
@@ -786,17 +929,27 @@ obs_data_t *GradeToData(const Grade &g)
 		obs_data_set_double(d, (k + "green").c_str(), zn.green);
 		obs_data_set_double(d, (k + "yellow").c_str(), zn.yellow);
 		obs_data_set_double(d, (k + "bright").c_str(), zn.bright);
-		obs_data_set_bool(d, ("cast_zone" + std::to_string(z)).c_str(), g.cast.zone[z]);
 	}
-	obs_data_set_double(d, "zone_low", g.zoneLow);
-	obs_data_set_double(d, "zone_high", g.zoneHigh);
-	obs_data_set_double(d, "zone_soft", g.zoneSoft);
+	for (int i = 0; i < 4; i++)
+		obs_data_set_double(d, ("zone_edge" + std::to_string(i)).c_str(), g.zoneEdges[(size_t)i]);
 	obs_data_set_bool(d, "zone_show", g.showZones);
+	/* the selection (version 2; the old «cast_hue / width / strength / protect» are read and converted) */
+	obs_data_set_int(d, "sel_version", 2);
 	obs_data_set_bool(d, "cast_on", g.cast.on);
-	obs_data_set_double(d, "cast_hue", g.cast.hue);
-	obs_data_set_double(d, "cast_width", g.cast.width);
-	obs_data_set_double(d, "cast_strength", g.cast.strength);
-	obs_data_set_double(d, "cast_protect", g.cast.protect);
+	const GradeRange *rs[3] = {&g.cast.hue, &g.cast.sat, &g.cast.lum};
+	const char *rn[3] = {"sel_hue", "sel_sat", "sel_lum"};
+	for (int i = 0; i < 3; i++) {
+		const std::string k = rn[i];
+		obs_data_set_bool(d, (k + "_on").c_str(), rs[i]->on);
+		obs_data_set_double(d, (k + "_begin").c_str(), rs[i]->begin);
+		obs_data_set_double(d, (k + "_end").c_str(), rs[i]->end);
+		obs_data_set_double(d, (k + "_slope_low").c_str(), rs[i]->slopeLow);
+		obs_data_set_double(d, (k + "_slope_high").c_str(), rs[i]->slopeHigh);
+	}
+	obs_data_set_double(d, "sel_shift", g.cast.shift);
+	obs_data_set_double(d, "sel_sat2", g.cast.sat2);
+	obs_data_set_double(d, "sel_bright", g.cast.bright);
+	obs_data_set_bool(d, "sel_show", g.cast.show);
 	obs_data_set_string(d, "lut", g.lutPath.c_str());
 	obs_data_set_double(d, "lut_amount", g.lutAmount);
 	obs_data_set_bool(d, "bypass", g.bypass);
@@ -847,18 +1000,40 @@ Grade GradeFromData(obs_data_t *d)
 		zn.green = num((k + "green").c_str(), 0.0f);
 		zn.yellow = num((k + "yellow").c_str(), 0.0f);
 		zn.bright = num((k + "bright").c_str(), 0.0f);
-		const std::string cz = "cast_zone" + std::to_string(z);
-		g.cast.zone[z] = obs_data_has_user_value(d, cz.c_str()) ? obs_data_get_bool(d, cz.c_str()) : true;
 	}
-	g.zoneLow = num("zone_low", 0.3f);
-	g.zoneHigh = num("zone_high", 0.7f);
-	g.zoneSoft = num("zone_soft", 0.2f);
+	if (obs_data_has_user_value(d, "zone_edge0")) {
+		for (int i = 0; i < 4; i++)
+			g.zoneEdges[(size_t)i] = num(("zone_edge" + std::to_string(i)).c_str(), g.zoneEdges[(size_t)i]);
+	} else { /* before: two edges and a softness around them */
+		const float lo = num("zone_low", 0.3f), hi = num("zone_high", 0.7f), h = num("zone_soft", 0.2f) * 0.5f;
+		g.zoneEdges = {std::max(0.0f, lo - h), std::min(1.0f, lo + h), std::max(0.0f, hi - h), std::min(1.0f, hi + h)};
+	}
 	g.showZones = obs_data_get_bool(d, "zone_show");
-	g.cast.on = obs_data_get_bool(d, "cast_on");
-	g.cast.hue = num("cast_hue", -130.0f);
-	g.cast.width = num("cast_width", 60.0f);
-	g.cast.strength = num("cast_strength", 1.0f);
-	g.cast.protect = num("cast_protect", 0.5f);
+	if (obs_data_get_int(d, "sel_version") >= 2) {
+		g.cast.on = obs_data_get_bool(d, "cast_on");
+		GradeRange *rs[3] = {&g.cast.hue, &g.cast.sat, &g.cast.lum};
+		const char *rn[3] = {"sel_hue", "sel_sat", "sel_lum"};
+		for (int i = 0; i < 3; i++) {
+			const std::string k = rn[i];
+			rs[i]->on = obs_data_get_bool(d, (k + "_on").c_str());
+			rs[i]->begin = num((k + "_begin").c_str(), rs[i]->begin);
+			rs[i]->end = num((k + "_end").c_str(), rs[i]->end);
+			rs[i]->slopeLow = num((k + "_slope_low").c_str(), rs[i]->slopeLow);
+			rs[i]->slopeHigh = num((k + "_slope_high").c_str(), rs[i]->slopeHigh);
+		}
+		g.cast.shift = num("sel_shift", 0.0f);
+		g.cast.sat2 = num("sel_sat2", 0.0f);
+		g.cast.bright = num("sel_bright", 0.0f);
+		g.cast.show = obs_data_get_bool(d, "sel_show");
+	} else if (obs_data_has_user_value(d, "cast_on")) { /* the old «remove a colour cast» */
+		bool zone[3];
+		for (int z = 0; z < 3; z++) {
+			const std::string cz = "cast_zone" + std::to_string(z);
+			zone[z] = obs_data_has_user_value(d, cz.c_str()) ? obs_data_get_bool(d, cz.c_str()) : true;
+		}
+		g.cast = CastFromLegacy(obs_data_get_bool(d, "cast_on"), num("cast_hue", -130.0f), num("cast_width", 60.0f),
+					num("cast_strength", 1.0f), num("cast_protect", 0.5f), zone, g.zoneEdges.data());
+	}
 	g.lutPath = obs_data_get_string(d, "lut");
 	g.lutAmount = num("lut_amount", 1.0f);
 	g.bypass = obs_data_get_bool(d, "bypass");
@@ -908,17 +1083,19 @@ uniform float lut_size;
 uniform float lut_amount;
 uniform float3 dom_min;
 uniform float3 dom_scale;
-uniform float2 z_flags;   /* use zones, show zones */
-uniform float3 z_edges;   /* low, high, half softness */
+uniform float3 z_flags;   /* use zones, show zones, show the selection */
+uniform float4 z_edges;   /* shadows up to, mids from, mids up to, highlights from */
 uniform float3 z_hue;
 uniform float3 z_sat;
 uniform float3 z_bright;
 uniform float3 z_bal0;
 uniform float3 z_bal1;
 uniform float3 z_bal2;
-uniform float4 cast_a;    /* on, hue, half width, strength */
-uniform float2 cast_t;    /* chroma limits */
-uniform float3 cast_zone;
+uniform float4 q_on;      /* corrects, hue on, sat on, lum on */
+uniform float4 q_hue;     /* radians: begin, end, slope low, slope high */
+uniform float4 q_sat;     /* chroma */
+uniform float4 q_lum;
+uniform float3 q_corr;    /* hue shift (radians), saturation, brightness */
 
 sampler_state imgSampler {
 	Filter   = Linear;
@@ -1009,16 +1186,43 @@ float3 lut3(float3 c)
 	return lerp(lerp(c00, c10, f.y), lerp(c01, c11, f.y), f.z);
 }
 
+float edge(float a, float b, float x)
+{
+	if (b - a < 0.00001)
+		return (x >= b) ? 1.0 : 0.0;
+	return smoothstep(a, b, x);
+}
+
 float3 zweights(float l)
 {
-	float s = 1.0 - smoothstep(z_edges.x - z_edges.z, z_edges.x + z_edges.z, l);
-	float h = smoothstep(z_edges.y - z_edges.z, z_edges.y + z_edges.z, l);
-	float t = s + h;
-	if (t > 1.0) {
-		s = s / t;
-		h = h / t;
-	}
+	float s = 1.0 - edge(z_edges.x, z_edges.y, l);
+	float h = edge(z_edges.z, z_edges.w, l);
 	return float3(s, max(0.0, 1.0 - s - h), h);
+}
+
+float rangew(float4 q, float x)
+{
+	return edge(q.x - q.z, q.x, x) * (1.0 - edge(q.y, q.y + q.w, x));
+}
+
+float selw(float3 v, float l)
+{
+	float cb = (v.z - l) / 1.8556;
+	float cr = (v.x - l) / 1.5748;
+	float mag = sqrt(cb * cb + cr * cr);
+	float w = 1.0;
+	if (q_on.y > 0.5) {
+		float hh = (abs(cb) < 0.0000001 && abs(cr) < 0.0000001) ? 0.0 : atan2(cr, cb);
+		float base = q_hue.x - q_hue.z;
+		float d = hh - base;
+		d = d - 6.28318531 * floor(d / 6.28318531);
+		w *= rangew(q_hue, base + d);
+	}
+	if (q_on.z > 0.5)
+		w *= rangew(q_sat, mag);
+	if (q_on.w > 0.5)
+		w *= rangew(q_lum, l);
+	return w;
 }
 
 float4 PSGrade(VertData v_in) : TARGET
@@ -1043,17 +1247,23 @@ float4 PSGrade(VertData v_in) : TARGET
 			v = float3(dec1(v.x), dec1(v.y), dec1(v.z));
 			return float4(v * a, a);
 		}
-		if (cast_a.x > 0.5) {
-			float cb = (v.z - zl) / 1.8556;
-			float cr = (v.x - zl) / 1.5748;
-			float mag = sqrt(cb * cb + cr * cr);
-			float d = abs(atan2(cr, cb) - cast_a.y);
-			if (d > 3.14159265)
-				d = 6.28318531 - d;
-			float hw = 1.0 - smoothstep(cast_a.z * 0.5, cast_a.z, d);
-			float sw = 1.0 - smoothstep(cast_t.x, cast_t.y, mag);
-			float k = cast_a.w * hw * sw * dot(w, cast_zone);
-			v = v - (v - zl) * k;
+		if (z_flags.z > 0.5 || q_on.x > 0.5) {
+			float k = selw(v, zl);
+			if (z_flags.z > 0.5) {
+				float grey = 0.08 + 0.3 * zl;
+				v = grey + (v - grey) * k;
+				v = float3(dec1(v.x), dec1(v.y), dec1(v.z));
+				return float4(v * a, a);
+			}
+			float qa = k * q_corr.x;
+			float qk = 0.57735027;
+			float qc = cos(qa);
+			float qs = sin(qa);
+			float qv = qk * (v.x + v.y + v.z);
+			float3 qx = qk * float3(v.z - v.y, v.x - v.z, v.y - v.x);
+			v = v * qc + qx * qs + qk * qv * (1.0 - qc);
+			float l1 = dot(v, float3(0.2126, 0.7152, 0.0722));
+			v = l1 + (v - l1) * (1.0 + (q_corr.y - 1.0) * k) + k * q_corr.z;
 		}
 		float ang = dot(w, z_hue);
 		float kk = 0.57735027;
@@ -1287,13 +1497,35 @@ void Sanitize(Grade &g)
 		z.yellow = std::clamp(Finite(z.yellow, 0.0f), -1.0f, 1.0f);
 		z.bright = std::clamp(Finite(z.bright, 0.0f), -1.0f, 1.0f);
 	}
-	g.zoneLow = std::clamp(Finite(g.zoneLow, 0.3f), 0.0f, 1.0f);
-	g.zoneHigh = std::clamp(Finite(g.zoneHigh, 0.7f), g.zoneLow, 1.0f);
-	g.zoneSoft = std::clamp(Finite(g.zoneSoft, 0.2f), 0.0f, 1.0f);
-	g.cast.hue = std::clamp(Finite(g.cast.hue, -130.0f), -180.0f, 180.0f);
-	g.cast.width = std::clamp(Finite(g.cast.width, 60.0f), 5.0f, 180.0f);
-	g.cast.strength = std::clamp(Finite(g.cast.strength, 1.0f), 0.0f, 1.0f);
-	g.cast.protect = std::clamp(Finite(g.cast.protect, 0.5f), 0.0f, 1.0f);
+	{
+		const std::array<float, 4> def{0.2f, 0.4f, 0.6f, 0.8f};
+		float prev = 0.0f;
+		for (size_t i = 0; i < 4; i++) {
+			g.zoneEdges[i] = std::clamp(Finite(g.zoneEdges[i], def[i]), prev, 1.0f);
+			prev = g.zoneEdges[i];
+		}
+	}
+	{ /* the selection: begin <= end; the hue range within one turn and -360..360 */
+		auto fix = [&](GradeRange &r, float lo, float hi, float maxSpan) {
+			r.begin = std::clamp(Finite(r.begin, lo), lo, hi);
+			r.end = std::clamp(Finite(r.end, r.begin), r.begin, hi);
+			r.slopeLow = std::clamp(Finite(r.slopeLow, 0.0f), 0.0f, maxSpan);
+			r.slopeHigh = std::clamp(Finite(r.slopeHigh, 0.0f), 0.0f, maxSpan);
+			const float span = r.end - r.begin + r.slopeLow + r.slopeHigh;
+			if (span > maxSpan) {
+				const float k = maxSpan / span;
+				r.end = r.begin + (r.end - r.begin) * k;
+				r.slopeLow *= k;
+				r.slopeHigh *= k;
+			}
+		};
+		fix(g.cast.hue, -360.0f, 360.0f, 360.0f);
+		fix(g.cast.sat, 0.0f, 2.0f, 2.0f);
+		fix(g.cast.lum, 0.0f, 1.0f, 1.0f);
+		g.cast.shift = std::clamp(Finite(g.cast.shift, 0.0f), -180.0f, 180.0f);
+		g.cast.sat2 = std::clamp(Finite(g.cast.sat2, 0.0f), 0.0f, 2.0f);
+		g.cast.bright = std::clamp(Finite(g.cast.bright, 0.0f), -1.0f, 1.0f);
+	}
 	for (auto &c : g.curves)
 		for (CurvePoint &p : c) {
 			p.x = std::clamp(Finite(p.x, 0.0f), 0.0f, 1.0f);
@@ -1458,25 +1690,32 @@ bool Prepare(GradeFilter *f)
 	gs_effect_set_float(gs_effect_get_param_by_name(e, "lut_size"), lut ? (float)lut->size : 2.0f);
 	SetVec3(e, "dom_min", dmin);
 	SetVec3(e, "dom_scale", dscale);
-	vec2 flags;
-	/* the zone colours only for the panel's picture (SetZonesViewRender); on air the grade as it is */
-	vec2_set(&flags, p.zones ? 1.0f : 0.0f, p.showZones && g_zonesView ? 1.0f : 0.0f);
-	gs_effect_set_vec2(gs_effect_get_param_by_name(e, "z_flags"), &flags);
-	const float edges[3] = {p.zLow, p.zHigh, p.zSoft * 0.5f};
-	SetVec3(e, "z_edges", edges);
+	/* the zone colours and the selection only for the panel's picture (SetZonesViewRender); on air the
+	 * grade as it is */
+	const bool pickRaw = g_zonesView && g_selPick.load();
+	const float flags[3] = {p.zones ? 1.0f : 0.0f, p.showZones && g_zonesView && !pickRaw ? 1.0f : 0.0f,
+				p.showSel && g_zonesView && !pickRaw ? 1.0f : 0.0f};
+	SetVec3(e, "z_flags", flags);
+	vec4 edges;
+	vec4_set(&edges, p.zEdges[0], p.zEdges[1], p.zEdges[2], p.zEdges[3]);
+	gs_effect_set_vec4(gs_effect_get_param_by_name(e, "z_edges"), &edges);
 	SetVec3(e, "z_hue", p.zHue);
 	SetVec3(e, "z_sat", p.zSat);
 	SetVec3(e, "z_bright", p.zBright);
 	SetVec3(e, "z_bal0", p.zBal[0]);
 	SetVec3(e, "z_bal1", p.zBal[1]);
 	SetVec3(e, "z_bal2", p.zBal[2]);
-	vec4 ca;
-	vec4_set(&ca, p.cast ? 1.0f : 0.0f, p.castHue, p.castHalf, p.castStrength);
-	gs_effect_set_vec4(gs_effect_get_param_by_name(e, "cast_a"), &ca);
-	vec2 ct;
-	vec2_set(&ct, p.castT0, p.castT1);
-	gs_effect_set_vec2(gs_effect_get_param_by_name(e, "cast_t"), &ct);
-	SetVec3(e, "cast_zone", p.castZone);
+	vec4 q;
+	vec4_set(&q, p.cast && !pickRaw ? 1.0f : 0.0f, p.qOn[0], p.qOn[1], p.qOn[2]);
+	gs_effect_set_vec4(gs_effect_get_param_by_name(e, "q_on"), &q);
+	vec4_set(&q, p.qHue[0], p.qHue[1], p.qHue[2], p.qHue[3]);
+	gs_effect_set_vec4(gs_effect_get_param_by_name(e, "q_hue"), &q);
+	vec4_set(&q, p.qSat[0], p.qSat[1], p.qSat[2], p.qSat[3]);
+	gs_effect_set_vec4(gs_effect_get_param_by_name(e, "q_sat"), &q);
+	vec4_set(&q, p.qLum[0], p.qLum[1], p.qLum[2], p.qLum[3]);
+	gs_effect_set_vec4(gs_effect_get_param_by_name(e, "q_lum"), &q);
+	const float corr[3] = {p.qShift, p.qSat2, p.qBright};
+	SetVec3(e, "q_corr", corr);
 	return true;
 }
 
@@ -1528,6 +1767,11 @@ obs_source_t *FindFilter(obs_source_t *input)
 }
 
 } // namespace
+
+void SetSelectionPickView(bool on)
+{
+	g_selPick = on;
+}
 
 void SetZonesViewRender(bool on)
 {

@@ -9123,6 +9123,186 @@ I / O — ағымдағы кадрда кіру / шығу нүктесі; сү
         <source>no LUT</source>
         <translation>LUT жоқ</translation>
     </message>
+    <message>
+        <source>Use this range in the selection (off: any value is selected)</source>
+        <translation>Бұл ауқымды таңдауда ескеру (өшірулі — кез келген мән сәйкес келеді)</translation>
+    </message>
+    <message>
+        <source>Drag a handle, or the mids to move all four; while dragging, the picture shows the zones. Shift — finer, right click — default.</source>
+        <translation>Тұтқаны немесе барлық төртеуін жылжыту үшін орталарды тартыңыз; тартқан кезде сурет аймақтарды көрсетеді. Shift — дәлірек, оң шерту — әдепкі.</translation>
+    </message>
+    <message>
+        <source>Drag Begin / End, a slope (the dashed handles: a soft edge) or the inside of the range to move all of it; while dragging, the picture shows the selection. Shift — finer, right click — default.</source>
+        <translation>Басы / Соңы, еңісті (үзік сызықты тұтқалар: жұмсақ шет) немесе ауқымның ішін тартып, оны толығымен жылжытыңыз; тартқан кезде сурет таңдауды көрсетеді. Shift — дәлірек, оң шерту — әдепкі.</translation>
+    </message>
+    <message>
+        <source>Hue on the vectorscope: green −130°, magenta +50°, skin about +123°; past ±180° the range goes on from the other side.</source>
+        <translation>Векторскоптағы реңк: жасыл −130°, қызғылт +50°, тері шамамен +123°; ±180°-тан әрі ауқым екінші жағынан жалғасады.</translation>
+    </message>
+    <message>
+        <source>Saturation: left grey, right a strong colour.</source>
+        <translation>Қанықтық: сол жақта сұр, оң жақта қанық түс.</translation>
+    </message>
+    <message>
+        <source>Brightness: left black, right white.</source>
+        <translation>Жарықтық: сол жақта қара, оң жақта ақ.</translation>
+    </message>
+    <message>
+        <source>Shadows (blue) up to the first handle, mids (grey) between the middle two, highlights (yellow) from the last one; smooth transitions between them.</source>
+        <translation>Көлеңкелер (көк) бірінші тұтқаға дейін, орталар (сұр) ортаңғы екеуінің арасында, жарықтар (сары) соңғысынан бастап; араларында біркелкі өтулер.</translation>
+    </message>
+    <message>
+        <source>Shadows up to</source>
+        <translation>Көлеңке дейін</translation>
+    </message>
+    <message>
+        <source>Mids from</source>
+        <translation>Орта бастап</translation>
+    </message>
+    <message>
+        <source>Mids up to</source>
+        <translation>Орта дейін</translation>
+    </message>
+    <message>
+        <source>Highlights from</source>
+        <translation>Жарық бастап</translation>
+    </message>
+    <message>
+        <source>Below this brightness only the shadows; above it the shadows fade into the mids</source>
+        <translation>Бұл жарықтықтан төмен тек көлеңкелер; жоғары көлеңкелер орталарға біртіндеп ауысады</translation>
+    </message>
+    <message>
+        <source>From this brightness only the mids</source>
+        <translation>Осы жарықтықтан бастап тек орталар</translation>
+    </message>
+    <message>
+        <source>Up to this brightness only the mids; above it the mids fade into the highlights</source>
+        <translation>Осы жарықтыққа дейін тек орталар; жоғары орталар жарықтарға біртіндеп ауысады</translation>
+    </message>
+    <message>
+        <source>From this brightness only the highlights</source>
+        <translation>Осы жарықтықтан бастап тек жарықтар</translation>
+    </message>
+    <message>
+        <source>Slope</source>
+        <translation>Еңіс</translation>
+    </message>
+    <message>
+        <source>Begin</source>
+        <translation>Басы</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation>Соңы</translation>
+    </message>
+    <message>
+        <source>Soft edge below the range: how far below Begin the selection fades out</source>
+        <translation>Ауқымнан төменгі жұмсақ шет: таңдау Басынан қаншалықты төменде біртіндеп жоғалады</translation>
+    </message>
+    <message>
+        <source>Where the fully selected part begins</source>
+        <translation>Толық таңдалған бөлік басталатын жер</translation>
+    </message>
+    <message>
+        <source>Where the fully selected part ends</source>
+        <translation>Толық таңдалған бөлік аяқталатын жер</translation>
+    </message>
+    <message>
+        <source>Soft edge above the range: how far above End the selection fades out</source>
+        <translation>Ауқымнан жоғарғы жұмсақ шет: таңдау Соңынан қаншалықты жоғарыда біртіндеп жоғалады</translation>
+    </message>
+    <message>
+        <source>Wheel — zoom in at the mouse (up to 16×), middle button held — move the picture, right click — the whole picture</source>
+        <translation>Дөңгелек — курсордағы үлкейту (16×-ке дейін), басулы дөңгелек — суретті жылжыту, оң шерту — бүкіл сурет</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Zone edges&lt;/b&gt; (brightness)</source>
+        <translation>&lt;b&gt;Аймақ шекаралары&lt;/b&gt; (жарықтық)</translation>
+    </message>
+    <message>
+        <source>Selection (colour cast)</source>
+        <translation>Таңдау (бөгде реңк)</translation>
+    </message>
+    <message>
+        <source>Select pixels by hue, saturation and brightness (like «Limit» in Edius or the qualifier in Resolve) and correct only them: remove the cast of the light or turn it to another hue</source>
+        <translation>Пикселдерді реңк, қанықтық және жарықтық бойынша таңдап (Edius-тағы «Limit» немесе Resolve-тағы квалификатор сияқты), тек соларды түзету: жарықтың бөгде реңкін алып тастау немесе басқа реңкке бұру</translation>
+    </message>
+    <message>
+        <source>The selection and its correction work (on air too)</source>
+        <translation>Таңдау және оның түзетуі жұмыс істейді (эфирде де)</translation>
+    </message>
+    <message>
+        <source>Show the selection</source>
+        <translation>Таңдауды көрсету</translation>
+    </message>
+    <message>
+        <source>The picture in this window: the selected pixels in colour, the rest dark grey (never on air; the selection must be on). Also shown while a handle of the selection is dragged.</source>
+        <translation>Осы терезедегі сурет: таңдалған пикселдер түсті, қалғаны күңгірт сұр (эфирде көрінбейді; таңдау қосулы болуы керек). Таңдау тұтқасын тартқанда да көрсетіледі.</translation>
+    </message>
+    <message>
+        <source>Eyedropper: pick the colour</source>
+        <translation>Тамызғыш: түсті таңдау</translation>
+    </message>
+    <message>
+        <source>Then click on the picture the colour to select (a grey wall in green light): the hue range is centred on it and the selection turns on. Zoom the picture with the wheel to hit the very pixels.</source>
+        <translation>Содан кейін суреттегі таңдайтын түсті шертіңіз (жасыл жарықтағы сұр қабырға): реңк ауқымы соның ортасына қойылады, таңдау қосылады. Дәл пикселдерге тию үшін суретті дөңгелекпен үлкейтіңіз.</translation>
+    </message>
+    <message>
+        <source>Click the colour to select</source>
+        <translation>Таңдайтын түсті шертіңіз</translation>
+    </message>
+    <message>
+        <source>Luminance</source>
+        <translation>Жарықтық</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;What to do with the selected&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Таңдалғанмен не істеу&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Hue shift</source>
+        <translation>Реңк жылжуы</translation>
+    </message>
+    <message>
+        <source>Turns the selected colours toward the needed hue (degrees on the vectorscope)</source>
+        <translation>Таңдалған түстерді қажетті реңкке бұрады (векторскоптағы градус)</translation>
+    </message>
+    <message>
+        <source>Saturation of the selected: 0 % — the cast removed (grey), 100 % — as it is, more — stronger</source>
+        <translation>Таңдалғанның қанықтығы: 0 % — реңк алынды (сұр), 100 % — сол күйі, көбірек — күштірек</translation>
+    </message>
+    <message>
+        <source>Brightness of the selected: − darker, + brighter</source>
+        <translation>Таңдалғанның жарықтығы: − күңгірттеу, + ашығырақ</translation>
+    </message>
+    <message>
+        <source>One frame back (pauses)</source>
+        <translation>Бір кадр артқа (кідіріс)</translation>
+    </message>
+    <message>
+        <source>Play / pause the clip</source>
+        <translation>Клипті ойнату / кідірту</translation>
+    </message>
+    <message>
+        <source>One frame forward (pauses)</source>
+        <translation>Бір кадр алға (кідіріс)</translation>
+    </message>
+    <message>
+        <source>Where the clip is: drag to the frame you need</source>
+        <translation>Клип қазір қайда: қажетті кадрға сүйреңіз</translation>
+    </message>
+    <message>
+        <source>Current position / length of the clip (minutes:seconds:frames)</source>
+        <translation>Клиптің ағымдағы орны / ұзындығы (минут:секунд:кадр)</translation>
+    </message>
+    <message>
+        <source>The clip is on air</source>
+        <translation>Клип эфирде</translation>
+    </message>
+    <message>
+        <source>The clip is on air: it is not stopped or moved from here</source>
+        <translation>Клип эфирде: оны осы жерден тоқтатпайды және айналдырмайды</translation>
+    </message>
 </context>
 <context>
     <name>Take</name>

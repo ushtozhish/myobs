@@ -56,6 +56,13 @@ public:
 		h_ = std::max(16u, h);
 	}
 
+	/* every how many engine frames a picture is taken (a big picture: less often) */
+	void SetEvery(int every)
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		every_ = std::max(1, every);
+	}
+
 	/* UI thread: a new picture */
 	std::function<void(const QImage &)> onFrame;
 

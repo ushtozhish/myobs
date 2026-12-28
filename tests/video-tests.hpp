@@ -1435,7 +1435,7 @@ void TestColorZones()
 	      "colour zones: «magenta light» removes magenta in greys, a green cast stays (other hue)");
 	/* limited to zones: only the shadows ticked - a cast mid grey stays */
 	myobs::Grade onlyShadows = cast;
-	onlyShadows.cast.zone[1] = onlyShadows.cast.zone[2] = false;
+	onlyShadows.cast.lum = {true, 0.0f, 0.2f, 0.0f, 0.15f};
 	const auto darkOut = LabOfVideo(GradeVideo3(onlyShadows, {0.1f, 0.15f, 0.1f}));
 	const auto midOut = GradeVideo3(onlyShadows, {0.5f, 0.55f, 0.5f});
 	Check(std::sqrt(darkOut[1] * darkOut[1] + darkOut[2] * darkOut[2]) < 2.0f && midOut[1] - midOut[0] > 0.04f,
@@ -1485,23 +1485,126 @@ void TestColorZones()
 	myobs::Grade z;
 	z.zones[0] = {12.0f, 1.3f, -0.2f, 0.4f, 0.1f};
 	z.zones[2].bright = -0.3f;
-	z.zoneLow = 0.25f;
-	z.zoneHigh = 0.8f;
-	z.zoneSoft = 0.1f;
+	z.zoneEdges = {0.15f, 0.3f, 0.75f, 0.85f};
 	z.showZones = true;
 	z.cast.on = true;
-	z.cast.hue = 44.0f;
-	z.cast.width = 90.0f;
-	z.cast.strength = 0.6f;
-	z.cast.protect = 0.7f;
-	z.cast.zone[1] = false;
+	z.cast.hue = {true, 150.0f, 200.0f, 10.0f, 20.0f}; /* past +180 */
+	z.cast.sat = {false, 0.1f, 0.5f, 0.05f, 0.2f};
+	z.cast.lum = {true, 0.2f, 0.6f, 0.1f, 0.1f};
+	z.cast.shift = -35.0f;
+	z.cast.sat2 = 0.7f;
+	z.cast.bright = 0.2f;
+	z.cast.show = true;
 	const myobs::Grade back = myobs::GradeFromJson(myobs::GradeToJson(z));
+	auto same = [](const myobs::GradeRange &a, const myobs::GradeRange &b) {
+		return a.on == b.on && std::fabs(a.begin - b.begin) < 1e-4f && std::fabs(a.end - b.end) < 1e-4f && std::fabs(a.slopeLow - b.slopeLow) < 1e-4f &&
+		       std::fabs(a.slopeHigh - b.slopeHigh) < 1e-4f;
+	};
+	bool edgesBack = true;
+	for (size_t i = 0; i < 4; i++)
+		edgesBack = edgesBack && std::fabs(back.zoneEdges[i] - z.zoneEdges[i]) < 1e-5f;
 	Check(back.zones[0].hue == 12.0f && std::fabs(back.zones[0].sat - 1.3f) < 1e-5f && std::fabs(back.zones[0].green + 0.2f) < 1e-5f &&
-		      std::fabs(back.zones[0].yellow - 0.4f) < 1e-5f && std::fabs(back.zones[2].bright + 0.3f) < 1e-5f && back.zoneLow == 0.25f &&
-		      back.zoneHigh == 0.8f && std::fabs(back.zoneSoft - 0.1f) < 1e-5f && back.showZones && back.cast.on && back.cast.hue == 44.0f &&
-		      back.cast.width == 90.0f && std::fabs(back.cast.strength - 0.6f) < 1e-5f && std::fabs(back.cast.protect - 0.7f) < 1e-5f &&
-		      back.cast.zone[0] && !back.cast.zone[1] && back.cast.zone[2],
-	      "colour zones: saved and read back (zones, edges, show, cast)");
+		      std::fabs(back.zones[0].yellow - 0.4f) < 1e-5f && std::fabs(back.zones[2].bright + 0.3f) < 1e-5f && edgesBack && back.showZones &&
+		      back.cast.on && same(back.cast.hue, z.cast.hue) && same(back.cast.sat, z.cast.sat) && same(back.cast.lum, z.cast.lum) &&
+		      back.cast.shift == -35.0f && std::fabs(back.cast.sat2 - 0.7f) < 1e-5f && std::fabs(back.cast.bright - 0.2f) < 1e-5f && back.cast.show,
+	      "colour zones: saved and read back (zones, 4 edges, show, the selection with its ranges and corrections)");
+	{ /* an old grade (two edges + softness, «remove a cast» with width / strength / protect / zones) reads as the same picture */
+		obs_data_t *d = obs_data_create();
+		obs_data_set_double(d, "zone_low", 0.3);
+		obs_data_set_double(d, "zone_high", 0.7);
+		obs_data_set_double(d, "zone_soft", 0.2);
+		obs_data_set_bool(d, "cast_on", true);
+		obs_data_set_double(d, "cast_hue", -130.0);
+		obs_data_set_double(d, "cast_width", 60.0);
+		obs_data_set_double(d, "cast_strength", 1.0);
+		obs_data_set_double(d, "cast_protect", 0.5);
+		const myobs::Grade old = myobs::GradeFromData(d);
+		obs_data_release(d);
+		const auto e = old.zoneEdges;
+		float worst = 0.0f;
+		for (int i = 1; i <= 9; i++) {
+			const float v = i / 10.0f;
+			const auto lab = LabOfVideo(GradeVideo3(old, {v, std::min(1.0f, v + 0.05f), v}));
+			worst = std::max(worst, std::sqrt(lab[1] * lab[1] + lab[2] * lab[2]));
+		}
+		Check(std::fabs(e[0] - 0.2f) < 1e-5f && std::fabs(e[1] - 0.4f) < 1e-5f && std::fabs(e[2] - 0.6f) < 1e-5f && std::fabs(e[3] - 0.8f) < 1e-5f &&
+			      old.cast.Active() && worst < 2.0f,
+		      "colour zones: an old saved grade (edges + softness, «remove a cast») reads into the new zones and selection (greys ΔE " +
+			      std::to_string(worst) + ")");
+	}
+	{ /* Edius-style edges: zones add up to 1; fully shadows / mids / highlights inside their ranges */
+		myobs::Grade e;
+		e.zoneEdges = {0.2f, 0.4f, 0.6f, 0.8f};
+		const myobs::GradeParams p = myobs::MakeParams(e, nullptr);
+		bool ok = true;
+		for (int i = 0; i <= 100; i++) {
+			float w[3];
+			myobs::ZoneWeights(p, i / 100.0f, w);
+			ok = ok && std::fabs(w[0] + w[1] + w[2] - 1.0f) < 1e-5f;
+		}
+		float a[3], m[3], h[3];
+		myobs::ZoneWeights(p, 0.1f, a);
+		myobs::ZoneWeights(p, 0.5f, m);
+		myobs::ZoneWeights(p, 0.9f, h);
+		Check(ok && a[0] == 1.0f && m[1] == 1.0f && h[2] == 1.0f, "colour zones: the four edges - shadows, mids, highlights full in their ranges, sum 1");
+	}
+	{ /* the selection: hue range across ±180, slopes, saturation and luminance ranges */
+		myobs::GradeCast c;
+		c.on = true;
+		c.hue = {true, 170.0f, 190.0f, 10.0f, 10.0f};
+		c.sat = {false, 0, 1, 0, 0};
+		auto hueColour = [](float deg) {
+			std::array<float, 3> v;
+			myobs::HueBarRgb(deg, v.data());
+			return v;
+		};
+		const float in1 = myobs::SelectionWeight(c, hueColour(179.0f).data());
+		const float in2 = myobs::SelectionWeight(c, hueColour(-175.0f).data()); /* = 185 */
+		const float half = myobs::SelectionWeight(c, hueColour(-165.0f).data()); /* = 195: half way down the slope */
+		const float out = myobs::SelectionWeight(c, hueColour(90.0f).data());
+		Check(in1 > 0.97f && in2 > 0.97f && half > 0.3f && half < 0.7f && out == 0.0f,
+		      "colour selection: a hue range across ±180 selects both sides, the slope is gradual, other hues not");
+		myobs::GradeCast g;
+		g.on = true;
+		g.hue.on = false;
+		g.sat = {true, 0.0f, 0.1f, 0.0f, 0.1f};
+		g.lum = {true, 0.4f, 0.6f, 0.1f, 0.1f};
+		const float grey[3] = {0.5f, 0.52f, 0.5f}, red[3] = {0.8f, 0.2f, 0.2f}, dark[3] = {0.1f, 0.11f, 0.1f};
+		Check(myobs::SelectionWeight(g, grey) > 0.97f && myobs::SelectionWeight(g, red) == 0.0f && myobs::SelectionWeight(g, dark) == 0.0f,
+		      "colour selection: saturation and luminance ranges - a near-grey mid selected, a red and a dark one not");
+		/* the eyedropper centres the hue range on the clicked colour */
+		myobs::GradeCast p;
+		const auto skin = hueColour(123.0f);
+		myobs::PickSelection(p, skin.data());
+		Check(p.on && std::fabs((p.hue.begin + p.hue.end) * 0.5f - 123.0f) < 1.0f, "colour selection: the eyedropper centres the hue range");
+	}
+	{ /* «turn the cast»: the hue shift moves the selected colour toward another hue, unselected colours stay */
+		myobs::Grade t;
+		t.cast.on = true;
+		t.cast.hue = {true, -150.0f, -110.0f, 20.0f, 20.0f};
+		t.cast.sat = {false, 0, 1, 0, 0};
+		t.cast.sat2 = 1.0f;
+		t.cast.shift = 60.0f;
+		std::array<float, 3> green;
+		myobs::HueBarRgb(-130.0f, green.data());
+		const auto o = GradeVideo3(t, green);
+		const float before = myobs::CastHueOf(green.data()), after = myobs::CastHueOf(o.data());
+		float turned = after - before;
+		if (turned > 180.0f)
+			turned -= 360.0f;
+		if (turned < -180.0f)
+			turned += 360.0f;
+		std::array<float, 3> red;
+		myobs::HueBarRgb(110.0f, red.data());
+		const auto ro = GradeVideo3(t, red);
+		Check(std::fabs(std::fabs(turned) - 60.0f) < 12.0f && DeltaE(LabOfVideo(red), LabOfVideo(ro)) < 0.05f,
+		      "colour selection: «hue shift» turns the selected colour by about 60° (" + std::to_string(turned) + "°), other colours stay");
+		myobs::Grade r = t;
+		r.cast.shift = 0.0f;
+		r.cast.sat2 = 0.0f;
+		const auto gone = LabOfVideo(GradeVideo3(r, green));
+		Check(std::sqrt(gone[1] * gone[1] + gone[2] * gone[2]) < 2.0f, "colour selection: saturation 0 removes the selected colour (grey)");
+	}
 	Check(myobs::GradeFromJson(myobs::GradeToJson(myobs::Grade())).IsIdentity() && !cast.IsIdentity(),
 	      "colour zones: an old grade without zones reads as none; a zone preset is a grade");
 
@@ -1516,7 +1619,7 @@ void TestColorZones()
 	mix.zones[0] = {-40.0f, 1.4f, 0.2f, -0.5f, 0.05f};
 	mix.zones[1] = {15.0f, 0.7f, -0.3f, 0.2f, 0.0f};
 	mix.zones[2] = {0.0f, 1.2f, 0.1f, 0.6f, -0.1f};
-	mix.zoneSoft = 0.3f;
+	mix.zoneEdges = {0.15f, 0.45f, 0.55f, 0.85f};
 	mix.contrast = 1.1f;
 	struct Case {
 		const char *name;
@@ -1524,12 +1627,23 @@ void TestColorZones()
 	};
 	myobs::Grade shown;
 	shown.showZones = true;
+	myobs::Grade turn; /* a selection over ±180 with all three ranges, turned, desaturated, brighter */
+	turn.cast.on = true;
+	turn.cast.hue = {true, 160.0f, 215.0f, 25.0f, 30.0f};
+	turn.cast.sat = {true, 0.05f, 0.6f, 0.05f, 0.3f};
+	turn.cast.lum = {true, 0.25f, 0.7f, 0.15f, 0.2f};
+	turn.cast.shift = 70.0f;
+	turn.cast.sat2 = 0.6f;
+	turn.cast.bright = 0.15f;
+	myobs::Grade selShown = turn;
+	selShown.cast.show = true;
 	for (const Case &c : {Case{"cast removal (green light)", cast}, Case{"zones: hue, saturation, balance, brightness", mix},
-			      Case{"«make neutral» result", n}, Case{"show zones", shown}}) {
+			      Case{"«make neutral» result", n}, Case{"show zones", shown}, Case{"selection: hue shift, saturation, brightness", turn},
+			      Case{"show the selection", selShown}}) {
 		myobs::SetInputGrade(src, c.g);
 		WaitGradeLut(src);
 		int cells = 0;
-		myobs::SetZonesViewRender(c.g.showZones); /* the zone colours are drawn only for the «Цвет» panel's picture */
+		myobs::SetZonesViewRender(c.g.showZones || c.g.cast.show); /* the zone colours are drawn only for the «Цвет» panel's picture */
 		const int worst = GradeWorst(src, c.g, nullptr, &cells);
 		myobs::SetZonesViewRender(false);
 		Check(cells == 144 && worst <= 3, std::string("colour zones GPU = CPU reference: ") + c.name + " (worst " + std::to_string(worst) + ")");

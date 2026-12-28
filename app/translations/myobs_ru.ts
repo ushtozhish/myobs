@@ -9123,6 +9123,186 @@ I / O — точка входа / выхода на текущем кадре; E
         <source>no LUT</source>
         <translation>без LUT</translation>
     </message>
+    <message>
+        <source>Use this range in the selection (off: any value is selected)</source>
+        <translation>Учитывать этот диапазон в выборке (выключено — подходит любое значение)</translation>
+    </message>
+    <message>
+        <source>Drag a handle, or the mids to move all four; while dragging, the picture shows the zones. Shift — finer, right click — default.</source>
+        <translation>Тяните ручку или средние, чтобы сдвинуть все четыре; пока тянете, картинка показывает зоны. Shift — точнее, правый щелчок — по умолчанию.</translation>
+    </message>
+    <message>
+        <source>Drag Begin / End, a slope (the dashed handles: a soft edge) or the inside of the range to move all of it; while dragging, the picture shows the selection. Shift — finer, right click — default.</source>
+        <translation>Тяните Начало / Конец, наклон (пунктирные ручки: мягкий край) или середину диапазона, чтобы сдвинуть его целиком; пока тянете, картинка показывает выборку. Shift — точнее, правый щелчок — по умолчанию.</translation>
+    </message>
+    <message>
+        <source>Hue on the vectorscope: green −130°, magenta +50°, skin about +123°; past ±180° the range goes on from the other side.</source>
+        <translation>Тон на векторскопе: зелёный −130°, пурпурный +50°, кожа около +123°; за ±180° диапазон продолжается с другой стороны.</translation>
+    </message>
+    <message>
+        <source>Saturation: left grey, right a strong colour.</source>
+        <translation>Насыщенность: слева серое, справа сочный цвет.</translation>
+    </message>
+    <message>
+        <source>Brightness: left black, right white.</source>
+        <translation>Яркость: слева чёрное, справа белое.</translation>
+    </message>
+    <message>
+        <source>Shadows (blue) up to the first handle, mids (grey) between the middle two, highlights (yellow) from the last one; smooth transitions between them.</source>
+        <translation>Тени (синие) до первой ручки, средние (серые) между двумя средними, света (жёлтые) от последней; между ними плавные переходы.</translation>
+    </message>
+    <message>
+        <source>Shadows up to</source>
+        <translation>Тени до</translation>
+    </message>
+    <message>
+        <source>Mids from</source>
+        <translation>Средние от</translation>
+    </message>
+    <message>
+        <source>Mids up to</source>
+        <translation>Средние до</translation>
+    </message>
+    <message>
+        <source>Highlights from</source>
+        <translation>Света от</translation>
+    </message>
+    <message>
+        <source>Below this brightness only the shadows; above it the shadows fade into the mids</source>
+        <translation>Ниже этой яркости только тени; выше тени плавно переходят в средние</translation>
+    </message>
+    <message>
+        <source>From this brightness only the mids</source>
+        <translation>С этой яркости только средние</translation>
+    </message>
+    <message>
+        <source>Up to this brightness only the mids; above it the mids fade into the highlights</source>
+        <translation>До этой яркости только средние; выше средние плавно переходят в света</translation>
+    </message>
+    <message>
+        <source>From this brightness only the highlights</source>
+        <translation>С этой яркости только света</translation>
+    </message>
+    <message>
+        <source>Slope</source>
+        <translation>Наклон</translation>
+    </message>
+    <message>
+        <source>Begin</source>
+        <translation>Начало</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation>Конец</translation>
+    </message>
+    <message>
+        <source>Soft edge below the range: how far below Begin the selection fades out</source>
+        <translation>Мягкий край ниже диапазона: насколько ниже Начала выборка плавно сходит на нет</translation>
+    </message>
+    <message>
+        <source>Where the fully selected part begins</source>
+        <translation>Где начинается полностью выбранная часть</translation>
+    </message>
+    <message>
+        <source>Where the fully selected part ends</source>
+        <translation>Где кончается полностью выбранная часть</translation>
+    </message>
+    <message>
+        <source>Soft edge above the range: how far above End the selection fades out</source>
+        <translation>Мягкий край выше диапазона: насколько выше Конца выборка плавно сходит на нет</translation>
+    </message>
+    <message>
+        <source>Wheel — zoom in at the mouse (up to 16×), middle button held — move the picture, right click — the whole picture</source>
+        <translation>Колесо — увеличение у курсора (до 16×), зажатое колесо — двигать картинку, правый щелчок — вся картинка</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Zone edges&lt;/b&gt; (brightness)</source>
+        <translation>&lt;b&gt;Границы зон&lt;/b&gt; (яркость)</translation>
+    </message>
+    <message>
+        <source>Selection (colour cast)</source>
+        <translation>Выборка (паразитный оттенок)</translation>
+    </message>
+    <message>
+        <source>Select pixels by hue, saturation and brightness (like «Limit» in Edius or the qualifier in Resolve) and correct only them: remove the cast of the light or turn it to another hue</source>
+        <translation>Выбрать пиксели по тону, насыщенности и яркости (как «Limit» в Edius или квалификатор в Resolve) и корректировать только их: убрать паразитный оттенок света или повернуть его в другой тон</translation>
+    </message>
+    <message>
+        <source>The selection and its correction work (on air too)</source>
+        <translation>Выборка и её коррекция работают (и в эфире)</translation>
+    </message>
+    <message>
+        <source>Show the selection</source>
+        <translation>Показать выборку</translation>
+    </message>
+    <message>
+        <source>The picture in this window: the selected pixels in colour, the rest dark grey (never on air; the selection must be on). Also shown while a handle of the selection is dragged.</source>
+        <translation>Картинка в этом окне: выбранные пиксели в цвете, остальное тёмно-серое (в эфире не видно; выборка должна быть включена). Показывается и пока тянете ручку выборки.</translation>
+    </message>
+    <message>
+        <source>Eyedropper: pick the colour</source>
+        <translation>Пипетка: выбрать цвет</translation>
+    </message>
+    <message>
+        <source>Then click on the picture the colour to select (a grey wall in green light): the hue range is centred on it and the selection turns on. Zoom the picture with the wheel to hit the very pixels.</source>
+        <translation>Затем щёлкните на картинке по цвету, который выбрать (серая стена в зелёном свете): диапазон тона встанет по центру на нём, выборка включится. Увеличьте картинку колесом, чтобы попасть точно в нужные пиксели.</translation>
+    </message>
+    <message>
+        <source>Click the colour to select</source>
+        <translation>Щёлкните по цвету, который выбрать</translation>
+    </message>
+    <message>
+        <source>Luminance</source>
+        <translation>Яркость</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;What to do with the selected&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Что сделать с выбранным&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Hue shift</source>
+        <translation>Сдвиг тона</translation>
+    </message>
+    <message>
+        <source>Turns the selected colours toward the needed hue (degrees on the vectorscope)</source>
+        <translation>Поворачивает выбранные цвета к нужному тону (градусы на векторскопе)</translation>
+    </message>
+    <message>
+        <source>Saturation of the selected: 0 % — the cast removed (grey), 100 % — as it is, more — stronger</source>
+        <translation>Насыщенность выбранного: 0 % — оттенок убран (серое), 100 % — как есть, больше — сильнее</translation>
+    </message>
+    <message>
+        <source>Brightness of the selected: − darker, + brighter</source>
+        <translation>Яркость выбранного: − темнее, + светлее</translation>
+    </message>
+    <message>
+        <source>One frame back (pauses)</source>
+        <translation>На кадр назад (пауза)</translation>
+    </message>
+    <message>
+        <source>Play / pause the clip</source>
+        <translation>Воспроизвести / пауза клипа</translation>
+    </message>
+    <message>
+        <source>One frame forward (pauses)</source>
+        <translation>На кадр вперёд (пауза)</translation>
+    </message>
+    <message>
+        <source>Where the clip is: drag to the frame you need</source>
+        <translation>Где сейчас клип: перетащите к нужному кадру</translation>
+    </message>
+    <message>
+        <source>Current position / length of the clip (minutes:seconds:frames)</source>
+        <translation>Текущая позиция / длина клипа (минуты:секунды:кадры)</translation>
+    </message>
+    <message>
+        <source>The clip is on air</source>
+        <translation>Клип в эфире</translation>
+    </message>
+    <message>
+        <source>The clip is on air: it is not stopped or moved from here</source>
+        <translation>Клип в эфире: отсюда его не останавливают и не перематывают</translation>
+    </message>
 </context>
 <context>
     <name>Take</name>

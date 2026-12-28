@@ -19,12 +19,16 @@
 //   5. gamma: v = v^(2^-gamma) for v > 0 (+gamma brightens the mids; black and white stay).
 //   6. contrast around pivot: v = (v - pivot) * contrast + pivot.
 //   7. hue rotation (degrees, around the grey axis), then saturation around Rec.709 luma.
-//  7b. ZONES (shadows / mids / highlights by Rec.709 luma, smooth edges: smoothstep over «softness»):
-//      first «remove a cast»: only near-grey pixels (chroma below a limit set by «protect saturated») of a
-//      chosen hue (± width / 2) lose that chroma, in the ticked zones; then per zone (weights blended, no
-//      steps): hue rotation, saturation, balance (green <-> magenta, blue <-> yellow: luma-neutral offsets),
-//      brightness. After the primaries (the cast is what the light left after the balance) and before curves
-//      and the LUT (a look / output transform should get a neutral picture). «Show zones» paints the zones.
+//  7b. ZONES (shadows / mids / highlights by Rec.709 luma, Edius-style edges: shadows up to sEnd, a smooth
+//      transition to the mids from mBegin, mids up to mEnd, a smooth transition to the highlights from
+//      hBegin - the three ranges always add up to 1, no steps).
+//      First the SELECTION (Edius «Limit», Resolve qualifier): pixels picked by hue (vectorscope angle, the
+//      range may wrap around), saturation (chroma / 0.5) and luminance, each range begin..end fully, with a
+//      smooth slope on both sides, each on / off; the weight is the product. The selected pixels get a hue
+//      rotation («turn the cast»), a saturation (0 = the cast removed: grey), a brightness. Then per zone
+//      (weights blended): hue rotation, saturation, balance (green <-> magenta, blue <-> yellow: luma-neutral
+//      offsets), brightness. After the primaries (the cast is what the light left after the balance) and
+//      before curves and the LUT. «Show zones» / «Show the selection» paint them - in the panel only.
 //   8. curves (optional, 1D): master then per channel, baked into one 1024-entry table per channel.
 //   9. LUT (.cube, 1D or 3D; manual trilinear in float, not the texture unit's 8-bit weights),
 //      input = video gamma values mapped from DOMAIN_MIN..MAX; mixed with the input by intensity.
@@ -57,15 +61,28 @@ struct GradeZone {
 	float bright = 0.0f; // -1..1
 	bool IsIdentity() const { return hue == 0.0f && sat == 1.0f && green == 0.0f && yellow == 0.0f && bright == 0.0f; }
 };
-// «Remove a colour cast» in near-grey pixels
+// One range of the selection (Edius «Limit»): fully selected begin..end, a smooth slope below and above
+struct GradeRange {
+	bool on = false;
+	float begin = 0.0f, end = 1.0f;
+	float slopeLow = 0.0f, slopeHigh = 0.0f;
+};
+// The selection («Выборка»): by hue, saturation and luminance; what is selected is corrected
 struct GradeCast {
 	bool on = false;
-	float hue = -130.0f;   // degrees on the vectorscope (x = Cb, y = Cr): green -130, magenta +50
-	float width = 60.0f;   // degrees 5..180
-	float strength = 1.0f; // 0..1
-	float protect = 0.5f;  // 0..1: higher = only greyer pixels are touched
-	bool zone[3] = {true, true, true};
+	// hue: degrees on the vectorscope (x = Cb, y = Cr): green -130, magenta +50, skin ~+123; the range may
+	// pass ±180 (begin..end with begin <= end, both in -360..360; the width with the slopes <= 360)
+	GradeRange hue{true, -145.0f, -115.0f, 15.0f, 15.0f};
+	GradeRange sat{true, 0.0f, 0.18f, 0.0f, 0.26f}; // chroma / 0.5 (1 = a strong colour); the default: greys
+	GradeRange lum{false, 0.0f, 1.0f, 0.0f, 0.0f};  // Rec.709 luma, video gamma
+	float shift = 0.0f;  // hue rotation of the selected pixels, degrees -180..180 («turn the cast»)
+	float sat2 = 0.0f;   // their saturation 0..2: 0 = the cast removed (grey), 1 = as it is
+	float bright = 0.0f; // their brightness -1..1
+	bool show = false;   // «Show the selection» (the panel's picture only)
+	bool Active() const { return on && (shift != 0.0f || sat2 != 1.0f || bright != 0.0f); }
 };
+// an old «remove a colour cast» (hue, width, strength, protect saturated, zones) as a selection
+GradeCast CastFromLegacy(bool on, float hue, float width, float strength, float protect, const bool zone[3], const float zoneEdges[4]);
 constexpr float kZoneBalance = 0.3f; // a balance of 1 = this much chroma (video gamma)
 
 struct CurvePoint {
@@ -84,8 +101,9 @@ struct Grade {
 	// curves: 0 master, 1 R, 2 G, 3 B; points sorted by x; empty or {0,0}-{1,1} = identity
 	std::array<std::vector<CurvePoint>, 4> curves;
 	std::array<GradeZone, 3> zones;
-	float zoneLow = 0.3f, zoneHigh = 0.7f; // luma (video gamma) between shadows / mids and mids / highlights
-	float zoneSoft = 0.2f;                 // width of the soft edge
+	// luma (video gamma), Edius-style: shadows up to [0], transition to the mids up to [1], mids up to [2],
+	// transition to the highlights up to [3]; 0 <= [0] <= [1] <= [2] <= [3] <= 1
+	std::array<float, 4> zoneEdges{0.2f, 0.4f, 0.6f, 0.8f};
 	bool showZones = false;                // paint the zones (shadows blue, mids grey, highlights yellow)
 	GradeCast cast;
 	std::string lutPath; // .cube file ("" = none)
@@ -129,14 +147,18 @@ struct GradeParams {
 	// zones (7b)
 	bool zones;        // anything of 7b to do
 	bool showZones;
-	float zLow, zHigh, zSoft;
+	float zEdges[4];
 	float zHue[3];     // radians
 	float zSat[3];
 	float zBal[3][3];  // RGB offset of each zone's balance
 	float zBright[3];
-	bool cast;
-	float castHue, castHalf, castStrength, castT0, castT1; // radians; chroma limits
-	float castZone[3];
+	bool cast;           // the selection corrects something
+	bool showSel;        // paint the selection (the panel's picture)
+	float qOn[3];        // hue, sat, lum ranges used (1) or not (0)
+	float qHue[4];       // radians: begin, end, slope low, slope high
+	float qSat[4];       // chroma (not / 0.5): begin, end, slopes
+	float qLum[4];
+	float qShift, qSat2, qBright;
 };
 GradeParams MakeParams(const Grade &g, const CubeLut *lut);
 // 1024 entries x RGB (master folded in); empty when the curves are identity
@@ -159,6 +181,16 @@ void ZoneBalanceRgb(float green, float yellow, float rgb[3]);
 bool NeutralizeZone(Grade &g, int zone, const float video[3]);
 // the hue (degrees, vectorscope angle) of a colour (video gamma) - the cast eyedropper
 float CastHueOf(const float video[3]);
+// the saturation of a colour as the selection measures it (chroma / 0.5, video gamma)
+float CastSatOf(const float video[3]);
+// the selection's weight of a colour (video gamma) 0..1 (1 = fully selected; 0 when the selection is off)
+float SelectionWeight(const GradeCast &c, const float video[3]);
+// one range's weight of a value (hue: degrees, wraps; others: as stored)
+float RangeWeight(const GradeRange &r, float x, bool wraps);
+// the selection eyedropper: the hue range centred on the clicked colour (its width and slopes kept), on
+void PickSelection(GradeCast &c, const float video[3]);
+// a colour of the hue bar at an angle (degrees, vectorscope) - the same colours the bar in the panel shows
+void HueBarRgb(float degrees, float rgb[3]);
 // built-in zone presets: 0 «green light: remove in greys», 1 «magenta light: remove in greys», 2 «shadows
 // cooler», 3 «highlights warmer». Only the zones / cast part of `g` is replaced (the rest kept).
 constexpr int kZonePresets = 4;
@@ -181,6 +213,9 @@ void RegisterGradeFilter(); // once, after obs_startup (Switcher does it)
 // «Show zones» paints the zones only in the «Цвет» panel's own picture, never on air: the panel's grab sets
 // this around its render (graphics thread); every other render of the input draws the grade without the zones.
 void SetZonesViewRender(bool on);
+// the selection eyedropper is armed: the panel's picture shows the colours WITHOUT the selection's correction
+// (the cast already removed would give back a grey); on air never affected
+void SetSelectionPickView(bool on);
 void SetInputGrade(obs_source_t *input, const Grade &g);
 Grade InputGrade(obs_source_t *input);
 bool HasInputGrade(obs_source_t *input);

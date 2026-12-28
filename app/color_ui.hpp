@@ -14,9 +14,11 @@
  * two when the panel came from a layer. Commands for a layer: layercolor <input> <layer> preset | bypass |
  * reset.
  * «Zones» tab: shadows / mids / highlights (hue knob, saturation, balance green <-> magenta and blue <-> yellow,
- * brightness; two edges and softness; «Show zones»), the «make neutral» eyedropper per zone and «Remove a
- * colour cast» (eyedropper or hue knob, width, strength, protect saturated, zones) on a picture of the
- * graded input; built-in presets (green / magenta light in greys, cooler shadows, warmer highlights). */
+ * brightness; the four Edius-style edges on one bar; «Show zones»), the «make neutral» eyedropper per zone and
+ * the «Selection» (Edius «Limit», Resolve qualifier: hue, saturation, luminance ranges with slopes on bars,
+ * an eyedropper; hue shift, saturation, brightness of what is selected; «Show the selection») on a picture of
+ * the graded input that zooms (wheel) and moves (middle button) for the eyedroppers, with the clip's transport
+ * under it (off air); built-in presets (green / magenta light in greys, cooler shadows, warmer highlights). */
 #pragma once
 
 #include "dialogfit.hpp"
@@ -25,19 +27,23 @@
 
 #include <obs.hpp>
 
+#include "clipcontrol.hpp"
 #include "colorgrade.hpp"
 #include "commands.hpp"
+#include "glyphs.hpp"
 #include "knob.hpp"
 #include "switcher.hpp"
 
 #include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
+#include <QCursor>
 #include <QDialog>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QHideEvent>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QInputDialog>
@@ -52,9 +58,11 @@
 #include <QPixmap>
 #include <QPushButton>
 #include <QSettings>
+#include <QShowEvent>
 #include <QSlider>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 #include <QCheckBox>
 #include <QGroupBox>
 #include <QTabWidget>
@@ -63,6 +71,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace colorui {
@@ -176,7 +185,7 @@ protected:
 						    std::clamp(0.5f + 0.35f * rgb[2], 0.0f, 1.0f));
 			QPainterPath p;
 			p.moveTo(d.center());
-			p.arcTo(d, -a0 * 180 / kPi, -(a1 - a0) * 180 / kPi);
+			p.arcTo(d, a0 * 180 / kPi, (a1 - a0) * 180 / kPi); /* Qt: counter-clockwise = y up, as the puck */
 			p.closeSubpath();
 			g.fillPath(p, c);
 		}
@@ -809,13 +818,602 @@ private:
 	int histMax_ = 0;
 };
 
-/* ---- the graded picture for the eyedroppers ---- */
+/* ---- a range bar (Edius «Limit»): Slope / Begin / End / Slope, or the four zone edges ---- */
 
+enum class RangeKind { Hue, Sat, Lum, Zones };
+
+/* The bar itself: the gradient of what it measures, the weight drawn over it (what is not selected goes
+ * dark), four handles under it. A range: low foot (begin − slope), begin, end, high foot (end + slope);
+ * dragging begin or end moves it with its slope, a foot changes the slope, inside the range moves all of
+ * it. The hue wraps around: past ±180° the mouse comes in from the other side and the range goes on. Zones:
+ * the four luma edges (shadows up to, mids from, mids up to, highlights from); inside the mids moves all
+ * four. Shift: finer. Right click: the default (as everywhere in the program). */
+class RangeTrack : public QWidget {
+public:
+	using Points = std::array<double, 4>;
+	RangeTrack(RangeKind kind, QWidget *parent) : QWidget(parent), kind_(kind)
+	{
+		wrap_ = kind == RangeKind::Hue;
+		lo_ = kind == RangeKind::Hue ? -180.0 : 0.0;
+		hi_ = kind == RangeKind::Hue ? 180.0 : kind == RangeKind::Sat ? 2.0 : 1.0;
+		setMinimumWidth(220);
+		setFixedHeight(BarH() + 16);
+		setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+		setMouseTracking(true);
+	}
+	void SetPoints(const Points &p)
+	{
+		if (drag_ >= 0)
+			return; /* never under the operator's hand */
+		p_ = Normal(p);
+		update();
+	}
+	const Points &GetPoints() const { return p_; }
+	void SetOn(bool on)
+	{
+		on_ = on;
+		update();
+	}
+	void SetBarHue(double deg)
+	{
+		if (barHue_ == deg)
+			return;
+		barHue_ = deg;
+		update();
+	}
+	bool Dragging() const { return drag_ >= 0; }
+	/* valid points: ordered, inside the bar; the hue: begin..end centred within one turn, all of it <= 360° */
+	Points Normal(Points p) const
+	{
+		for (double &v : p)
+			if (!std::isfinite(v))
+				v = 0.0;
+		for (int i = 1; i < 4; i++)
+			p[i] = std::max(p[i], p[i - 1]);
+		if (!wrap_) {
+			for (double &v : p)
+				v = std::clamp(v, lo_, hi_);
+			return p;
+		}
+		if (p[2] - p[1] > 360.0) {
+			p[2] = p[1] + 360.0;
+			p[0] = p[1];
+			p[3] = p[2];
+		}
+		const double slopes = (p[1] - p[0]) + (p[3] - p[2]), excess = (p[3] - p[0]) - 360.0;
+		if (excess > 0.0 && slopes > 0.0) { /* the slopes give way */
+			const double k = std::max(0.0, (slopes - excess) / slopes);
+			p[0] = p[1] - (p[1] - p[0]) * k;
+			p[3] = p[2] + (p[3] - p[2]) * k;
+		}
+		const double turns = std::floor(((p[1] + p[2]) / 2.0 + 180.0) / 360.0);
+		for (double &v : p)
+			v -= turns * 360.0;
+		return p;
+	}
+	std::function<void()> begin, changed, reset;
+	std::function<void(bool)> dragging; /* a drag starts (true) / ends (false) */
+
+protected:
+	static constexpr double kM = 8.0, kTri = 5.0, kHit = 7.0;
+	int BarH() const { return kind_ == RangeKind::Zones ? 26 : 20; }
+	QRectF Bar() const { return QRectF(kM, 2.0, std::max(10.0, width() - 2.0 * kM), BarH()); }
+	/* a value where the bar shows it (the hue: within -180..180) */
+	double Vis(double v) const
+	{
+		if (!wrap_)
+			return v;
+		double t = std::fmod(v - lo_, 360.0);
+		if (t < 0.0)
+			t += 360.0;
+		return lo_ + t;
+	}
+	double X(double v) const
+	{
+		const QRectF b = Bar();
+		return b.left() + (Vis(v) - lo_) / (hi_ - lo_) * b.width();
+	}
+	double ValueAt(double x) const
+	{
+		const QRectF b = Bar();
+		return lo_ + (x - b.left()) / b.width() * (hi_ - lo_);
+	}
+	double Weight(double x) const
+	{
+		myobs::GradeRange r;
+		r.on = true;
+		r.begin = (float)p_[1];
+		r.end = (float)p_[2];
+		r.slopeLow = (float)(p_[1] - p_[0]);
+		r.slopeHigh = (float)(p_[3] - p_[2]);
+		return myobs::RangeWeight(r, (float)x, wrap_);
+	}
+	QColor BarColor(double x) const
+	{
+		float rgb[3];
+		if (kind_ == RangeKind::Hue) {
+			myobs::HueBarRgb((float)x, rgb);
+		} else if (kind_ == RangeKind::Sat) { /* grey -> the colour of the selected hue (1 = chroma 0.5, the bar colour has 0.28) */
+			float c[3];
+			myobs::HueBarRgb((float)barHue_, c);
+			const float k = (float)(x * 0.5 / 0.28);
+			for (int i = 0; i < 3; i++)
+				rgb[i] = std::clamp(0.5f + (c[i] - 0.5f) * k, 0.0f, 1.0f);
+		} else {
+			rgb[0] = rgb[1] = rgb[2] = (float)std::clamp(x, 0.0, 1.0);
+		}
+		return QColor::fromRgbF(rgb[0], rgb[1], rgb[2]);
+	}
+	void paintEvent(QPaintEvent *) override
+	{
+		QPainter g(this);
+		const QRectF b = Bar();
+		const int n = std::max(1, (int)std::ceil(b.width()));
+		const double step = b.width() / n;
+		if (kind_ == RangeKind::Zones) {
+			/* above: the brightness; below: the zones (shadows blue, mids grey, highlights yellow) */
+			const QRectF up(b.left(), b.top(), b.width(), b.height() / 2.0), down(b.left(), up.bottom(), b.width(), b.height() - up.height());
+			QLinearGradient lg(up.topLeft(), up.topRight());
+			lg.setColorAt(0.0, Qt::black);
+			lg.setColorAt(1.0, Qt::white);
+			g.fillRect(up, lg);
+			myobs::Grade gr;
+			for (int i = 0; i < 4; i++)
+				gr.zoneEdges[(size_t)i] = (float)p_[(size_t)i];
+			const myobs::GradeParams pr = myobs::MakeParams(gr, nullptr);
+			static const float col[3][3] = {{0.15f, 0.3f, 0.8f}, {0.5f, 0.5f, 0.5f}, {1.0f, 0.85f, 0.2f}};
+			for (int i = 0; i < n; i++) {
+				float w[3];
+				myobs::ZoneWeights(pr, (float)(lo_ + (i + 0.5) / n * (hi_ - lo_)), w);
+				float c[3];
+				for (int k = 0; k < 3; k++)
+					c[k] = std::clamp(w[0] * col[0][k] + w[1] * col[1][k] + w[2] * col[2][k], 0.0f, 1.0f);
+				g.fillRect(QRectF(down.left() + i * step, down.top(), step + 0.5, down.height()), QColor::fromRgbF(c[0], c[1], c[2]));
+			}
+		} else {
+			std::vector<double> w((size_t)n, 1.0);
+			for (int i = 0; i < n; i++) {
+				const double v = lo_ + (i + 0.5) / n * (hi_ - lo_);
+				const QRectF c(b.left() + i * step, b.top(), step + 0.5, b.height());
+				g.fillRect(c, BarColor(v));
+				if (on_) {
+					w[(size_t)i] = Weight(v);
+					g.fillRect(c, QColor(0, 0, 0, (int)std::lround((1.0 - w[(size_t)i]) * 170.0)));
+				}
+			}
+			g.setRenderHint(QPainter::Antialiasing);
+			if (on_) { /* the weight: 1 = fully selected (top), 0 = not (bottom) */
+				QPainterPath path;
+				for (int i = 0; i < n; i++) {
+					const QPointF pt(b.left() + (i + 0.5) * step, b.bottom() - 2.0 - w[(size_t)i] * (b.height() - 5.0));
+					if (i == 0)
+						path.moveTo(pt);
+					else
+						path.lineTo(pt);
+				}
+				g.setBrush(Qt::NoBrush);
+				g.setPen(QPen(QColor(0, 0, 0, 140), 3.0));
+				g.drawPath(path);
+				g.setPen(QPen(QColor(255, 255, 255, 230), 1.5));
+				g.drawPath(path);
+			} else {
+				g.fillRect(b, QColor(40, 42, 46, 160)); /* this range is not used */
+			}
+		}
+		g.setRenderHint(QPainter::Antialiasing);
+		g.setBrush(Qt::NoBrush);
+		g.setPen(QPen(QColor("#3a3f47"), 1));
+		g.drawRect(b);
+		static const QColor normal("#e4e6ea"), foot("#9aa0a8"), hot("#ff9a3c");
+		for (int i = 0; i < 4; i++) {
+			const bool isFoot = kind_ != RangeKind::Zones && (i == 0 || i == 3);
+			const bool lit = drag_ == i || drag_ == 4 || (drag_ < 0 && (hover_ == i || hover_ == 4));
+			const QColor c = lit ? hot : isFoot ? foot : normal;
+			const double x = X(p_[(size_t)i]);
+			g.setPen(QPen(c, isFoot ? 1.0 : 1.5, isFoot ? Qt::DashLine : Qt::SolidLine));
+			g.drawLine(QPointF(x, b.top()), QPointF(x, b.bottom()));
+			QPainterPath tri;
+			tri.moveTo(x, b.bottom() + 1.0);
+			tri.lineTo(x - kTri, b.bottom() + 1.0 + kTri * 1.6);
+			tri.lineTo(x + kTri, b.bottom() + 1.0 + kTri * 1.6);
+			tri.closeSubpath();
+			g.setPen(QPen(QColor(0, 0, 0, 170), 1));
+			g.setBrush(c);
+			g.drawPath(tri);
+		}
+	}
+	/* the handle under the mouse; handles at one place: left of it the lower one, right of it the higher one */
+	int Hit(double mx) const
+	{
+		int best = -1;
+		double bestD = 1e9;
+		for (int i = 0; i < 4; i++) {
+			const double x = X(p_[(size_t)i]), d = std::fabs(x - mx);
+			if (d > kHit)
+				continue;
+			if (d < bestD - 0.5 || (std::fabs(d - bestD) <= 0.5 && mx > x)) {
+				best = i;
+				bestD = d;
+			}
+		}
+		return best;
+	}
+	/* inside the range (zones: inside the mids): the whole of it moves */
+	bool Inside(double mx) const
+	{
+		const double v = ValueAt(mx);
+		if (kind_ == RangeKind::Zones)
+			return v > p_[1] && v < p_[2];
+		if (!wrap_)
+			return v > p_[0] && v < p_[3];
+		double t = std::fmod(v - p_[0], 360.0);
+		if (t < 0.0)
+			t += 360.0;
+		return t < p_[3] - p_[0];
+	}
+	/* handle h (0..3, 4 = all) of the points q moved by d */
+	Points Moved(const Points &q, int h, double d) const
+	{
+		Points r = q;
+		if (kind_ == RangeKind::Zones) {
+			if (h == 4) {
+				const double dd = std::min(std::max(d, lo_ - q[0]), hi_ - q[3]);
+				for (double &v : r)
+					v += dd;
+			} else {
+				const double lower = h > 0 ? q[(size_t)h - 1] : lo_, upper = h < 3 ? q[(size_t)h + 1] : hi_;
+				r[(size_t)h] = std::min(std::max(q[(size_t)h] + d, lower), upper);
+			}
+			return Normal(r);
+		}
+		const double sl = q[1] - q[0], sh = q[3] - q[2];
+		const double lo = wrap_ ? -1e9 : lo_, hi = wrap_ ? 1e9 : hi_;
+		switch (h) {
+		case 0:
+			r[0] = std::max(std::min(q[0] + d, q[1]), lo);
+			break;
+		case 1:
+			r[1] = std::max(std::min(q[1] + d, q[2]), lo);
+			r[0] = std::max(r[1] - sl, lo);
+			break;
+		case 2:
+			r[2] = std::min(std::max(q[2] + d, q[1]), hi);
+			r[3] = std::min(r[2] + sh, hi);
+			break;
+		case 3:
+			r[3] = std::min(std::max(q[3] + d, q[2]), hi);
+			break;
+		default: {
+			const double dd = std::min(std::max(d, lo - q[0]), hi - q[3]);
+			for (double &v : r)
+				v += dd;
+			break;
+		}
+		}
+		return Normal(r);
+	}
+	void mousePressEvent(QMouseEvent *e) override
+	{
+		if (e->button() == Qt::RightButton) {
+			if (drag_ < 0 && reset)
+				reset();
+			return;
+		}
+		if (e->button() != Qt::LeftButton)
+			return;
+		const double mx = e->position().x();
+		int h = Hit(mx);
+		if (h < 0 && Inside(mx))
+			h = 4;
+		if (h < 0)
+			return;
+		drag_ = h;
+		press_ = p_;
+		acc_ = 0.0;
+		last_ = mx;
+		if (begin)
+			begin();
+		if (dragging)
+			dragging(true);
+		update();
+	}
+	void mouseMoveEvent(QMouseEvent *e) override
+	{
+		const double mx = e->position().x();
+		if (drag_ < 0) {
+			const int h = Hit(mx);
+			const int hv = h >= 0 ? h : Inside(mx) ? 4 : -1;
+			if (hv != hover_) {
+				hover_ = hv;
+				setCursor(hv >= 0 ? Qt::SizeHorCursor : Qt::ArrowCursor);
+				update();
+			}
+			return;
+		}
+		if (!(e->buttons() & Qt::LeftButton)) {
+			End();
+			return;
+		}
+		const QRectF b = Bar();
+		double dx = mx - last_;
+		last_ = mx;
+		if (std::fabs(dx) > b.width() / 2.0)
+			dx = 0.0; /* a late event from before the cursor was carried round */
+		const double fine = (e->modifiers() & Qt::ShiftModifier) ? 0.2 : 1.0;
+		acc_ += dx * fine * (hi_ - lo_) / b.width();
+		p_ = Moved(press_, drag_, acc_);
+		if (wrap_ && (mx > b.right() + 2.0 || mx < b.left() - 2.0)) { /* the hue goes on: the mouse comes in from the other side */
+			const double nx = mx > b.right() ? mx - b.width() : mx + b.width();
+			QCursor::setPos(mapToGlobal(QPoint((int)std::lround(nx), (int)std::lround(e->position().y()))));
+			last_ = nx;
+		}
+		update();
+		if (changed)
+			changed();
+	}
+	void mouseReleaseEvent(QMouseEvent *e) override
+	{
+		if (e->button() == Qt::LeftButton)
+			End();
+	}
+	void leaveEvent(QEvent *) override
+	{
+		if (drag_ < 0 && hover_ >= 0) {
+			hover_ = -1;
+			update();
+		}
+	}
+
+private:
+	void End()
+	{
+		if (drag_ < 0)
+			return;
+		drag_ = -1;
+		update();
+		if (dragging)
+			dragging(false);
+	}
+
+	RangeKind kind_;
+	bool wrap_ = false, on_ = true;
+	double lo_ = 0.0, hi_ = 1.0, barHue_ = -130.0;
+	Points p_{0.2, 0.4, 0.6, 0.8}, press_{};
+	int drag_ = -1, hover_ = -1;
+	double acc_ = 0.0, last_ = 0.0;
+};
+
+/* The bar with its checkbox (a range of the selection is used or not) and four numbers under it: Slope /
+ * Begin / End / Slope (the slopes as widths), or the four zone edges in %. */
+class RangeBar : public QWidget {
+public:
+	RangeBar(RangeKind kind, const QString &title, QWidget *parent) : QWidget(parent), kind_(kind)
+	{
+		/* the name (a checkbox) left of the bar, the numbers under the bar */
+		auto *v = new QGridLayout(this);
+		v->setContentsMargins(0, 0, 0, 0);
+		v->setHorizontalSpacing(6);
+		v->setVerticalSpacing(1);
+		if (kind == RangeKind::Zones) {
+			auto *t = new QLabel(title, this);
+			t->setWordWrap(true);
+			title_ = t;
+			v->addWidget(t, 0, 0, Qt::AlignLeft | Qt::AlignVCenter);
+		} else {
+			check_ = new QCheckBox(title, this);
+			check_->setToolTip(TR("Color", "Use this range in the selection (off: any value is selected)"));
+			title_ = check_;
+			v->addWidget(check_, 0, 0, Qt::AlignLeft | Qt::AlignVCenter);
+			connect(check_, &QCheckBox::toggled, this, [this](bool on) {
+				track_->SetOn(on);
+				if (filling_)
+					return;
+				if (begin)
+					begin();
+				if (changed)
+					changed();
+			});
+		}
+		track_ = new RangeTrack(kind, this);
+		const QString how = kind == RangeKind::Zones
+					    ? TR("Color", "Drag a handle, or the mids to move all four; while dragging, the picture shows the zones. "
+							  "Shift — finer, right click — default.")
+					    : TR("Color", "Drag Begin / End, a slope (the dashed handles: a soft edge) or the inside of the range to "
+							  "move all of it; while dragging, the picture shows the selection. Shift — finer, right click — default.");
+		const QString what =
+			kind == RangeKind::Hue	 ? TR("Color", "Hue on the vectorscope: green −130°, magenta +50°, skin about +123°; past ±180° the range goes on from the other side.")
+			: kind == RangeKind::Sat ? TR("Color", "Saturation: left grey, right a strong colour.")
+			: kind == RangeKind::Lum ? TR("Color", "Brightness: left black, right white.")
+						 : TR("Color", "Shadows (blue) up to the first handle, mids (grey) between the middle two, highlights "
+								       "(yellow) from the last one; smooth transitions between them.");
+		track_->setToolTip(what + "\n" + how);
+		v->addWidget(track_, 0, 1);
+		v->setColumnStretch(1, 1);
+		auto *grid = new QGridLayout();
+		grid->setContentsMargins(0, 0, 0, 0);
+		grid->setHorizontalSpacing(6);
+		grid->setVerticalSpacing(0);
+		QString names[4], tips[4];
+		if (kind == RangeKind::Zones) {
+			names[0] = TR("Color", "Shadows up to");
+			names[1] = TR("Color", "Mids from");
+			names[2] = TR("Color", "Mids up to");
+			names[3] = TR("Color", "Highlights from");
+			tips[0] = TR("Color", "Below this brightness only the shadows; above it the shadows fade into the mids");
+			tips[1] = TR("Color", "From this brightness only the mids");
+			tips[2] = TR("Color", "Up to this brightness only the mids; above it the mids fade into the highlights");
+			tips[3] = TR("Color", "From this brightness only the highlights");
+		} else {
+			names[0] = names[3] = TR("Color", "Slope");
+			names[1] = TR("Color", "Begin");
+			names[2] = TR("Color", "End");
+			tips[0] = TR("Color", "Soft edge below the range: how far below Begin the selection fades out");
+			tips[1] = TR("Color", "Where the fully selected part begins");
+			tips[2] = TR("Color", "Where the fully selected part ends");
+			tips[3] = TR("Color", "Soft edge above the range: how far above End the selection fades out");
+		}
+		const double s = Scale();
+		for (int i = 0; i < 4; i++) {
+			auto *l = new QLabel(names[i], this);
+			l->setWordWrap(true);
+			l->setAlignment(Qt::AlignHCenter | Qt::AlignBottom);
+			l->setToolTip(tips[i]);
+			l->setStyleSheet("color: #9aa0a8;");
+			spin_[i] = new QDoubleSpinBox(this);
+			spin_[i]->setDecimals(kind == RangeKind::Hue ? 0 : 1);
+			spin_[i]->setSuffix(kind == RangeKind::Hue ? QString::fromUtf8("°") : QString(" %"));
+			spin_[i]->setKeyboardTracking(false);
+			spin_[i]->setToolTip(tips[i]);
+			const bool slope = kind != RangeKind::Zones && (i == 0 || i == 3);
+			if (kind == RangeKind::Hue)
+				spin_[i]->setRange(slope ? 0.0 : -360.0, 360.0);
+			else
+				spin_[i]->setRange(0.0, (kind == RangeKind::Sat ? 2.0 : 1.0) * s);
+			grid->addWidget(l, 0, i);
+			grid->addWidget(spin_[i], 1, i);
+			grid->setColumnStretch(i, 1);
+			connect(spin_[i], &QDoubleSpinBox::valueChanged, this, [this, i](double x) {
+				if (filling_)
+					return;
+				FromField(i, x);
+			});
+		}
+		v->addLayout(grid, 1, 1);
+		track_->begin = [this]() {
+			if (begin)
+				begin();
+		};
+		track_->changed = [this]() {
+			ShowFields();
+			if (changed)
+				changed();
+		};
+		track_->dragging = [this](bool on) {
+			if (dragging)
+				dragging(on);
+		};
+		track_->reset = [this]() { Reset(); };
+		ShowFields();
+	}
+
+	void SetRange(const myobs::GradeRange &r)
+	{
+		filling_ = true;
+		if (check_)
+			check_->setChecked(r.on);
+		track_->SetOn(r.on);
+		const double b = r.begin, e = std::max(r.begin, r.end);
+		track_->SetPoints({b - std::max(0.0f, r.slopeLow), b, e, e + std::max(0.0f, r.slopeHigh)});
+		filling_ = false;
+		ShowFields();
+	}
+	myobs::GradeRange Range() const
+	{
+		const RangeTrack::Points &p = track_->GetPoints();
+		myobs::GradeRange r;
+		r.on = check_ ? check_->isChecked() : true;
+		r.begin = (float)p[1];
+		r.end = (float)p[2];
+		r.slopeLow = (float)(p[1] - p[0]);
+		r.slopeHigh = (float)(p[3] - p[2]);
+		return r;
+	}
+	void SetEdges(const std::array<float, 4> &e)
+	{
+		track_->SetPoints({e[0], e[1], e[2], e[3]});
+		ShowFields();
+	}
+	std::array<float, 4> Edges() const
+	{
+		const RangeTrack::Points &p = track_->GetPoints();
+		return {(float)p[0], (float)p[1], (float)p[2], (float)p[3]};
+	}
+	void SetDefaultRange(const myobs::GradeRange &r) { defRange_ = r; }
+	void SetDefaultEdges(const std::array<float, 4> &e) { defEdges_ = e; }
+	/* the saturation bar in the colour of the selected hue */
+	void SetBarHue(double deg) { track_->SetBarHue(deg); }
+	bool Dragging() const { return track_->Dragging(); }
+	/* bars one under the other: their names equally wide, the bars aligned */
+	int TitleWidth() const { return title_->sizeHint().width(); }
+	void SetTitleWidth(int w) { title_->setMinimumWidth(w); }
+
+	std::function<void()> begin, changed;
+	std::function<void(bool)> dragging;
+
+private:
+	double Scale() const { return kind_ == RangeKind::Hue ? 1.0 : 100.0; }
+	void ShowFields()
+	{
+		const RangeTrack::Points &p = track_->GetPoints();
+		const double v[4] = {kind_ == RangeKind::Zones ? p[0] : p[1] - p[0], p[1], p[2], kind_ == RangeKind::Zones ? p[3] : p[3] - p[2]};
+		const bool was = filling_;
+		filling_ = true;
+		for (int i = 0; i < 4; i++)
+			if (!spin_[i]->hasFocus() || track_->Dragging())
+				spin_[i]->setValue(v[i] * Scale());
+		filling_ = was;
+	}
+	/* a number typed (or stepped) in a field */
+	void FromField(int i, double x)
+	{
+		RangeTrack::Points p = track_->GetPoints();
+		const double v = x / Scale();
+		if (kind_ == RangeKind::Zones) {
+			p[(size_t)i] = v;
+		} else {
+			double b = p[1], e = p[2], sl = p[1] - p[0], sh = p[3] - p[2];
+			if (i == 0)
+				sl = std::max(0.0, v);
+			else if (i == 3)
+				sh = std::max(0.0, v);
+			else if (i == 1) {
+				b = v;
+				e = std::max(e, b);
+			} else {
+				e = v;
+				b = std::min(b, e);
+			}
+			p = {b - sl, b, e, e + sh};
+		}
+		if (begin)
+			begin();
+		track_->SetPoints(p);
+		ShowFields();
+		if (changed)
+			changed();
+	}
+	void Reset()
+	{
+		if (begin)
+			begin();
+		if (kind_ == RangeKind::Zones)
+			SetEdges(defEdges_);
+		else
+			SetRange(defRange_);
+		if (changed)
+			changed();
+	}
+
+	RangeKind kind_;
+	QCheckBox *check_ = nullptr;
+	QWidget *title_ = nullptr;
+	RangeTrack *track_ = nullptr;
+	QDoubleSpinBox *spin_[4] = {};
+	myobs::GradeRange defRange_;
+	std::array<float, 4> defEdges_{0.2f, 0.4f, 0.6f, 0.8f};
+	bool filling_ = false;
+};
+
+/* ---- the graded picture for the eyedroppers: zoom and move it to pick the very pixels ---- */
+
+/* Wheel: zoom at the mouse (1×..16×), the middle button held: move the picture, right click: the whole
+ * picture again. Left click with an eyedropper armed: the colour there (5 × 5 px of the picture, 3 × 3 when
+ * zoomed in more than 4×). */
 class PickView : public QWidget {
 public:
 	explicit PickView(QWidget *parent) : QWidget(parent)
 	{
-		setMinimumSize(320, 180);
+		setMinimumSize(480, 270);
 		setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 		setMouseTracking(true);
 	}
@@ -828,15 +1426,27 @@ public:
 	void Arm(const QString &what)
 	{
 		armed_ = what;
-		setCursor(what.isEmpty() ? Qt::ArrowCursor : Qt::CrossCursor);
+		Cursor();
+		update();
+		if (what.isEmpty() && disarmed)
+			disarmed();
+	}
+	std::function<void()> disarmed; /* the eyedropper done (picked or not) */
+	bool Armed() const { return !armed_.isEmpty(); }
+	double Zoom() const { return zoom_; }
+	void ResetZoom()
+	{
+		zoom_ = 1.0;
+		cu_ = cv_ = 0.5;
 		update();
 	}
-	bool Armed() const { return !armed_.isEmpty(); }
-	/* a click on the picture: the colour there (5 x 5 px average, video gamma 0..1) */
+	/* a click on the picture: the colour there (video gamma 0..1) */
 	std::function<void(const float[3])> picked;
 
 protected:
-	QRectF Pic() const
+	static constexpr double kMaxZoom = 16.0;
+	/* the whole picture in the widget */
+	QRectF Fit() const
 	{
 		if (img_.isNull())
 			return QRectF(rect());
@@ -844,38 +1454,143 @@ protected:
 		const QSizeF sz(img_.width() * k, img_.height() * k);
 		return QRectF(QPointF((width() - sz.width()) / 2, (height() - sz.height()) / 2), sz);
 	}
+	/* the picture as shown (zoomed, moved; never moved away from the edges) */
+	QRectF Shown() const
+	{
+		const QRectF f = Fit();
+		const QSizeF s(f.width() * zoom_, f.height() * zoom_);
+		const QPointF c = QRectF(rect()).center();
+		double x = c.x() - cu_ * s.width(), y = c.y() - cv_ * s.height();
+		x = s.width() <= width() ? (width() - s.width()) / 2 : std::clamp(x, width() - s.width(), 0.0);
+		y = s.height() <= height() ? (height() - s.height()) / 2 : std::clamp(y, height() - s.height(), 0.0);
+		return QRectF(QPointF(x, y), s);
+	}
+	/* remember where the picture is (its point in the widget's centre) */
+	void Keep(const QRectF &r)
+	{
+		const QPointF c = QRectF(rect()).center();
+		cu_ = r.width() > 0 ? (c.x() - r.left()) / r.width() : 0.5;
+		cv_ = r.height() > 0 ? (c.y() - r.top()) / r.height() : 0.5;
+		const QRectF s = Shown(); /* inside the edges */
+		cu_ = s.width() > 0 ? (c.x() - s.left()) / s.width() : 0.5;
+		cv_ = s.height() > 0 ? (c.y() - s.top()) / s.height() : 0.5;
+	}
+	/* the picture's pixel under a point of the widget; false = not on the picture */
+	bool PixelAt(QPointF p, int &px, int &py) const
+	{
+		if (img_.isNull())
+			return false;
+		const QRectF r = Shown();
+		if (!r.contains(p))
+			return false;
+		px = std::clamp((int)std::floor((p.x() - r.left()) / r.width() * img_.width()), 0, img_.width() - 1);
+		py = std::clamp((int)std::floor((p.y() - r.top()) / r.height() * img_.height()), 0, img_.height() - 1);
+		return true;
+	}
+	int Radius() const { return zoom_ > 4.0 ? 1 : 2; }
+	void Cursor()
+	{
+		setCursor(panning_ ? Qt::ClosedHandCursor : armed_.isEmpty() ? Qt::ArrowCursor : Qt::CrossCursor);
+	}
 	void paintEvent(QPaintEvent *) override
 	{
 		QPainter g(this);
 		g.fillRect(rect(), QColor("#0b0c0e"));
-		if (!img_.isNull())
-			g.drawImage(Pic(), img_);
+		if (!img_.isNull()) {
+			const QRectF r = Shown();
+			const QRectF vis = r.intersected(QRectF(rect()));
+			if (!vis.isEmpty()) { /* only the part in sight */
+				const double kx = img_.width() / r.width(), ky = img_.height() / r.height();
+				const QRectF src((vis.left() - r.left()) * kx, (vis.top() - r.top()) * ky, vis.width() * kx, vis.height() * ky);
+				g.setRenderHint(QPainter::SmoothPixmapTransform, r.width() / img_.width() < 2.0); /* zoomed in: the pixels as they are */
+				g.drawImage(vis, img_, src);
+			}
+			/* the eyedropper: the pixels it will average */
+			int px = 0, py = 0;
+			if (!armed_.isEmpty() && hover_ && PixelAt(*hover_, px, py)) {
+				const int rad = Radius();
+				const double sx = r.width() / img_.width(), sy = r.height() / img_.height();
+				const QRectF box(r.left() + (px - rad) * sx, r.top() + (py - rad) * sy, (2 * rad + 1) * sx, (2 * rad + 1) * sy);
+				if (box.width() >= 4.0) {
+					g.setPen(QPen(QColor(0, 0, 0, 200), 3));
+					g.drawRect(box);
+					g.setPen(QPen(QColor("#ff9a3c"), 1));
+					g.drawRect(box);
+				}
+			}
+		}
+		const QFontMetrics fm = fontMetrics();
 		if (!armed_.isEmpty()) {
 			g.setPen(QColor("#ff9a3c"));
 			g.drawRect(rect().adjusted(0, 0, -1, -1));
-			g.fillRect(QRect(0, 0, width(), fontMetrics().height() + 6), QColor(0, 0, 0, 170));
-			g.drawText(QRect(4, 2, width() - 8, fontMetrics().height() + 2), Qt::AlignLeft | Qt::AlignVCenter, armed_);
+			const QRect band(0, 0, width(), fm.height() + 6);
+			g.fillRect(band, QColor(0, 0, 0, 170));
+			g.drawText(band.adjusted(4, 0, -4, 0), Qt::AlignLeft | Qt::AlignVCenter | Qt::TextWordWrap, armed_);
 		}
+		/* the zoom, bottom right */
+		const QString z = QString::fromUtf8("%1×").arg(zoom_, 0, 'f', zoom_ < 10.0 ? 1 : 0);
+		const int tw = fm.horizontalAdvance(z) + 12, th = fm.height() + 4;
+		const QRect zr(width() - tw - 4, height() - th - 4, tw, th);
+		g.fillRect(zr, QColor(0, 0, 0, 170));
+		g.setPen(zoom_ > 1.0 ? QColor("#ff9a3c") : QColor("#9aa0a8"));
+		g.drawText(zr, Qt::AlignCenter, z);
+	}
+	void wheelEvent(QWheelEvent *e) override
+	{
+		const int dy = e->angleDelta().y();
+		if (dy == 0 || img_.isNull()) {
+			e->ignore();
+			return;
+		}
+		const QPointF at = e->position();
+		const QRectF r = Shown();
+		const double u = (at.x() - r.left()) / r.width(), v = (at.y() - r.top()) / r.height();
+		const double z = std::clamp(zoom_ * std::pow(1.25, dy / 120.0), 1.0, kMaxZoom);
+		if (z == zoom_) {
+			e->accept();
+			return;
+		}
+		if (z <= 1.0) {
+			ResetZoom();
+			e->accept();
+			return;
+		}
+		/* the point under the mouse stays under the mouse */
+		const QRectF f = Fit();
+		const QSizeF s(f.width() * z, f.height() * z);
+		zoom_ = z;
+		Keep(QRectF(QPointF(at.x() - u * s.width(), at.y() - v * s.height()), s));
+		update();
+		e->accept();
 	}
 	void mousePressEvent(QMouseEvent *e) override
 	{
-		if (armed_.isEmpty() || img_.isNull() || e->button() != Qt::LeftButton)
+		if (e->button() == Qt::RightButton) { /* right click: the whole picture (as everywhere in the program: right = reset) */
+			ResetZoom();
 			return;
-		const QRectF r = Pic();
-		if (!r.contains(e->position()))
+		}
+		if (e->button() == Qt::MiddleButton) {
+			panning_ = true;
+			last_ = e->position();
+			Cursor();
 			return;
-		const int cx = (int)((e->position().x() - r.left()) / r.width() * img_.width());
-		const int cy = (int)((e->position().y() - r.top()) / r.height() * img_.height());
-		const QImage im = img_.convertToFormat(QImage::Format_RGBA8888);
+		}
+		if (armed_.isEmpty() || e->button() != Qt::LeftButton)
+			return;
+		int cx = 0, cy = 0;
+		if (!PixelAt(e->position(), cx, cy))
+			return;
+		const QImage im = img_.convertToFormat(QImage::Format_RGBA8888_Premultiplied);
+		const int rad = Radius();
 		double sum[3] = {0, 0, 0};
 		int n = 0;
-		for (int y = std::max(0, cy - 2); y <= std::min(im.height() - 1, cy + 2); y++)
-			for (int x = std::max(0, cx - 2); x <= std::min(im.width() - 1, cx + 2); x++) {
+		for (int y = std::max(0, cy - rad); y <= std::min(im.height() - 1, cy + rad); y++)
+			for (int x = std::max(0, cx - rad); x <= std::min(im.width() - 1, cx + rad); x++) {
 				const uchar *p = im.constScanLine(y) + x * 4;
 				if (p[3] < 8)
 					continue;
 				for (int c = 0; c < 3; c++)
-					sum[c] += p[c] * 255.0 / p[3] / 255.0; /* un-premultiplied */
+					sum[c] += p[c] / (double)p[3]; /* un-premultiplied */
 				n++;
 			}
 		Arm(QString());
@@ -884,10 +1599,45 @@ protected:
 		const float v[3] = {(float)(sum[0] / n), (float)(sum[1] / n), (float)(sum[2] / n)};
 		picked(v);
 	}
+	void mouseMoveEvent(QMouseEvent *e) override
+	{
+		if (panning_) {
+			if (!(e->buttons() & Qt::MiddleButton)) {
+				panning_ = false;
+				Cursor();
+				return;
+			}
+			const QPointF d = e->position() - last_;
+			last_ = e->position();
+			Keep(Shown().translated(d));
+			update();
+			return;
+		}
+		hover_ = e->position();
+		if (!armed_.isEmpty())
+			update();
+	}
+	void mouseReleaseEvent(QMouseEvent *e) override
+	{
+		if (e->button() == Qt::MiddleButton && panning_) {
+			panning_ = false;
+			Cursor();
+		}
+	}
+	void leaveEvent(QEvent *) override
+	{
+		hover_.reset();
+		if (!armed_.isEmpty())
+			update();
+	}
 
 private:
 	QImage img_;
 	QString armed_;
+	double zoom_ = 1.0, cu_ = 0.5, cv_ = 0.5; /* the zoom; the picture's point (0..1) in the widget's centre */
+	bool panning_ = false;
+	QPointF last_;
+	std::optional<QPointF> hover_;
 };
 
 /* ---- the panel ---- */
@@ -1110,6 +1860,8 @@ public:
 		tabs_->addTab(lowPage, TR("Color", "Correction"));
 		tabs_->addTab(BuildZones(), TR("Color", "Zones and colour cast"));
 		connect(tabs_, &QTabWidget::currentChanged, this, [this]() {
+			UpdateGrabSize(); /* the zones tab: a bigger picture for the eyedroppers */
+			RefreshClip();
 			if (isVisible())
 				dialogfit::Fit(this, true); /* the zones need more room than the curves: grow, never cut */
 		});
@@ -1125,7 +1877,8 @@ public:
 		bottom->addWidget(closeBtn);
 		root->addLayout(bottom);
 
-		/* 640 x 360 of the graded input, every 2nd engine frame, read back a frame later (no stall) */
+		/* 640 x 360 of the graded input, every 2nd engine frame, read back a frame later (no stall); on the zones
+		 * tab the input's own size (UpdateGrabSize) */
 		grab_ = new SourceGrab(this, 640, 360, 2);
 		grab_->zonesView = true; /* «Show zones» is seen here only, never on air */
 		grab_->onFrame = [this](const QImage &img) {
@@ -1239,6 +1992,7 @@ public:
 			}
 			if (TargetText() != shownTarget_)
 				ShowTarget();
+			UpdateGrabSize(); /* the input's size may change */
 			const myobs::Grade nowGrade = TargetGrade();
 			const std::string now = myobs::GradeToJson(nowGrade);
 			if (now != myobs::GradeToJson(grade_) && !editing_.isActive()) {
@@ -1265,6 +2019,7 @@ public:
 	{
 		if (Instance() == this)
 			Instance() = nullptr;
+		myobs::SetSelectionPickView(false);
 	}
 	/* the first panel made (the one the tiles open): the «Слои» window opens a layer's grade in it */
 	static ColorPanel *&Instance()
@@ -1325,6 +2080,18 @@ public:
 	{
 		const int i = input_->currentData().toInt();
 		return i >= 0 && i < sw_->InputCount() ? sw_->InputSource(i) : nullptr;
+	}
+
+protected:
+	void showEvent(QShowEvent *e) override
+	{
+		QDialog::showEvent(e);
+		UpdateGrabSize();
+	}
+	void hideEvent(QHideEvent *e) override
+	{
+		QDialog::hideEvent(e);
+		UpdateGrabSize(false); /* closed: back to the small picture */
 	}
 
 private:
@@ -1425,8 +2192,10 @@ private:
 		grade_ = TargetGrade();
 		OBSSourceAutoRelease target = TargetRef(); /* the scopes show what this grade gives */
 		grab_->SetSource(target);
+		UpdateGrabSize();
 		ShowTarget();
 		Fill();
+		RefreshClip();
 	}
 	void Fill()
 	{
@@ -1473,20 +2242,41 @@ private:
 		connect(showZones_, &QPushButton::toggled, this, [this](bool on) {
 			if (filling_)
 				return;
+			Begin();
 			grade_.showZones = on;
+			if (on)
+				grade_.cast.show = false; /* one picture at a time */
 			Apply();
+			FillShowButtons();
 		});
 		top->addWidget(showZones_);
 		v->addLayout(top);
 
 		auto *mid = new QHBoxLayout();
-		/* the picture and the zone edges */
+		/* the picture (zoom, move), the clip's transport, the zone edges */
 		auto *left = new QVBoxLayout();
 		pick_ = new PickView(page);
+		pick_->setObjectName("colorPicture");
 		pick_->setToolTip(TR("Color", "The graded input. With an eyedropper armed: click what should be grey (a wall, a shirt, asphalt) "
-					      "or the colour of the cast"));
+					      "or the colour of the cast") +
+				  "\n" +
+				  TR("Color", "Wheel — zoom in at the mouse (up to 16×), middle button held — move the picture, right click — the "
+					      "whole picture"));
 		pick_->picked = [this](const float c[3]) { Picked(c); };
+		pick_->disarmed = []() { myobs::SetSelectionPickView(false); };
 		left->addWidget(pick_, 1);
+		left->addWidget(BuildClipRow(page));
+		zoneBar_ = new RangeBar(RangeKind::Zones, TR("Color", "<b>Zone edges</b> (brightness)"), page);
+		zoneBar_->setObjectName("colorZoneEdges");
+		zoneBar_->SetDefaultEdges(myobs::Grade().zoneEdges);
+		zoneBar_->begin = [this]() { Begin(); };
+		zoneBar_->changed = [this]() {
+			grade_.zoneEdges = zoneBar_->Edges();
+			Apply();
+		};
+		zoneBar_->dragging = [this](bool on) { DragView(true, on); };
+		left->addWidget(zoneBar_);
+		mid->addLayout(left, 5);
 		auto slider = [&](QWidget *parent, const QString &title, double lo, double hi, double def, int dec, const QString &unit,
 				  std::function<void(double)> set) {
 			knobui::Spec sp;
@@ -1504,16 +2294,6 @@ private:
 			};
 			return k;
 		};
-		zLow_ = slider(page, TR("Color", "Shadows / mids"), 0, 100, 30, 0, " %", [this](double x) { grade_.zoneLow = (float)(x / 100.0); });
-		zHigh_ = slider(page, TR("Color", "Mids / highlights"), 0, 100, 70, 0, " %", [this](double x) { grade_.zoneHigh = (float)(x / 100.0); });
-		zSoft_ = slider(page, TR("Color", "Transition softness"), 0, 100, 20, 0, " %", [this](double x) { grade_.zoneSoft = (float)(x / 100.0); });
-		zLow_->SetToolTip(TR("Color", "Brightness where the shadows end and the mids begin (video level)"));
-		zHigh_->SetToolTip(TR("Color", "Brightness where the mids end and the highlights begin (video level)"));
-		zSoft_->SetToolTip(TR("Color", "How wide the smooth transition between zones is: no steps"));
-		left->addWidget(zLow_);
-		left->addWidget(zHigh_);
-		left->addWidget(zSoft_);
-		mid->addLayout(left, 3);
 
 		/* three zones */
 		const QString names[3] = {TR("Color", "Shadows"), TR("Color", "Mids (greys)"), TR("Color", "Highlights")};
@@ -1552,10 +2332,7 @@ private:
 			u.neutral->setObjectName(QString("colorNeutral%1").arg(z));
 			u.neutral->setToolTip(TR("Color", "Eyedropper: then click on the picture what should be grey in this zone — the zone gets the "
 							  "opposite shift (click again to refine)"));
-			connect(u.neutral, &QPushButton::clicked, this, [this, z, names]() {
-				pickWhat_ = z;
-				pick_->Arm(TR("Color", "Click what should be grey (%1)").arg(names[z]));
-			});
+			connect(u.neutral, &QPushButton::clicked, this, [this, z, names]() { ArmPick(z, TR("Color", "Click what should be grey (%1)").arg(names[z])); });
 			col->addWidget(u.neutral);
 			auto *reset = new QPushButton(TR("Color", "Reset zone"), box);
 			connect(reset, &QPushButton::clicked, this, [this, z]() {
@@ -1569,12 +2346,16 @@ private:
 			mid->addWidget(box, 2);
 		}
 
-		/* colour cast */
-		auto *cast = new QGroupBox(TR("Color", "Remove a colour cast"), page);
-		cast->setObjectName("colorCast");
-		cast->setToolTip(TR("Color", "Only in near-grey pixels: the cast of the light goes, saturated colours (clothes, trees, logos) stay"));
-		auto *cc = new QVBoxLayout(cast);
-		castOn_ = new QCheckBox(TR("Color", "On"), cast);
+		/* the selection («Выборка», Edius «Limit», Resolve qualifier): hue, saturation, luminance; what is selected is corrected */
+		auto *sel = new QGroupBox(TR("Color", "Selection (colour cast)"), page);
+		sel->setObjectName("colorCast");
+		sel->setToolTip(TR("Color", "Select pixels by hue, saturation and brightness (like «Limit» in Edius or the qualifier in Resolve) and "
+					    "correct only them: remove the cast of the light or turn it to another hue"));
+		auto *sc = new QVBoxLayout(sel);
+		auto *selTop = new QHBoxLayout();
+		castOn_ = new QCheckBox(TR("Color", "On"), sel);
+		castOn_->setObjectName("colorCastOn");
+		castOn_->setToolTip(TR("Color", "The selection and its correction work (on air too)"));
 		connect(castOn_, &QCheckBox::toggled, this, [this](bool on) {
 			if (filling_)
 				return;
@@ -1582,68 +2363,233 @@ private:
 			grade_.cast.on = on;
 			Apply();
 		});
-		cc->addWidget(castOn_);
-		auto *castPick = new QPushButton(TR("Color", "Eyedropper: the cast"), cast);
-		castPick->setObjectName("colorCastPick");
-		castPick->setToolTip(TR("Color", "Then click on the picture where the cast shows (a grey wall in green light)"));
-		connect(castPick, &QPushButton::clicked, this, [this]() {
-			pickWhat_ = 3;
-			pick_->Arm(TR("Color", "Click where the cast shows"));
-		});
-		cc->addWidget(castPick);
-		knobui::Spec hs;
-		hs.lo = -180;
-		hs.hi = 180;
-		hs.def = -130;
-		hs.dec = 0;
-		hs.unit = "°";
-		hs.sign = true;
-		castHue_ = new knobui::Knob(TR("Color", "Cast hue"), hs, cast);
-		castHue_->SetToolTip(TR("Color", "The hue to remove (vectorscope angle): green −130°, magenta +50°"));
-		castHue_->onChanged = [this](double x) {
+		selTop->addWidget(castOn_);
+		selTop->addStretch(1);
+		selShow_ = new QPushButton(TR("Color", "Show the selection"), sel);
+		selShow_->setObjectName("colorShowSelection");
+		selShow_->setCheckable(true);
+		selShow_->setToolTip(TR("Color", "The picture in this window: the selected pixels in colour, the rest dark grey (never on air; "
+						 "the selection must be on). Also shown while a handle of the selection is dragged."));
+		connect(selShow_, &QPushButton::toggled, this, [this](bool on) {
+			if (filling_)
+				return;
 			Begin();
-			grade_.cast.hue = (float)x;
-			grade_.cast.on = true;
-			Fill();
+			grade_.cast.show = on;
+			if (on)
+				grade_.showZones = false; /* one picture at a time */
 			Apply();
-		};
-		cc->addWidget(castHue_, 0, Qt::AlignHCenter);
-		castSwatch_ = new QLabel(cast);
-		castSwatch_->setMinimumHeight(10);
-		cc->addWidget(castSwatch_);
-		castWidth_ = slider(cast, TR("Color", "Range width"), 5, 180, 60, 0, "°", [this](double x) { grade_.cast.width = (float)x; });
-		castStrength_ = slider(cast, TR("Color", "Strength"), 0, 100, 100, 0, " %", [this](double x) { grade_.cast.strength = (float)(x / 100.0); });
-		castProtect_ = slider(cast, TR("Color", "Protect saturated"), 0, 100, 50, 0, " %", [this](double x) { grade_.cast.protect = (float)(x / 100.0); });
-		castProtect_->SetToolTip(TR("Color", "Higher: only greyer pixels are cleaned, saturated colours are never touched"));
-		for (knobui::Knob *k : {castWidth_, castStrength_, castProtect_})
-			cc->addWidget(k);
-		auto *zr = new QHBoxLayout();
-		const QString shortNames[3] = {TR("Color", "Shadows"), TR("Color", "Mids"), TR("Color", "Highlights")};
-		for (int z = 0; z < 3; z++) {
-			castZone_[z] = new QCheckBox(shortNames[z], cast);
-			connect(castZone_[z], &QCheckBox::toggled, this, [this, z](bool on) {
-				if (filling_)
-					return;
-				Begin();
-				grade_.cast.zone[z] = on;
+			FillShowButtons();
+		});
+		selTop->addWidget(selShow_);
+		sc->addLayout(selTop);
+		auto *castPick = new QPushButton(TR("Color", "Eyedropper: pick the colour"), sel);
+		castPick->setObjectName("colorCastPick");
+		castPick->setToolTip(TR("Color", "Then click on the picture the colour to select (a grey wall in green light): the hue range is "
+						 "centred on it and the selection turns on. Zoom the picture with the wheel to hit the very pixels."));
+		connect(castPick, &QPushButton::clicked, this, [this]() { ArmPick(3, TR("Color", "Click the colour to select")); });
+		sc->addWidget(castPick);
+		auto range = [&](RangeKind k, const QString &title, myobs::GradeRange myobs::GradeCast::*field, const char *name) {
+			auto *r = new RangeBar(k, title, sel);
+			r->setObjectName(name);
+			r->SetDefaultRange(myobs::GradeCast().*field);
+			r->begin = [this]() { Begin(); };
+			r->changed = [this, r, field]() {
+				grade_.cast.*field = r->Range();
+				UpdateSatHue();
 				Apply();
-			});
-			zr->addWidget(castZone_[z]);
-		}
-		cc->addLayout(zr);
-		cc->addStretch(1);
-		mid->addWidget(cast, 2);
+			};
+			r->dragging = [this](bool on) { DragView(false, on); };
+			sc->addWidget(r);
+			return r;
+		};
+		selHue_ = range(RangeKind::Hue, TR("Color", "Hue"), &myobs::GradeCast::hue, "colorSelHue");
+		selSat_ = range(RangeKind::Sat, TR("Color", "Saturation"), &myobs::GradeCast::sat, "colorSelSat");
+		selLum_ = range(RangeKind::Lum, TR("Color", "Luminance"), &myobs::GradeCast::lum, "colorSelLum");
+		const int titleW = std::max({selHue_->TitleWidth(), selSat_->TitleWidth(), selLum_->TitleWidth()});
+		for (RangeBar *r : {selHue_, selSat_, selLum_})
+			r->SetTitleWidth(titleW);
+		auto *corr = new QLabel(TR("Color", "<b>What to do with the selected</b>"), sel);
+		corr->setWordWrap(true);
+		sc->addWidget(corr);
+		selShift_ = slider(sel, TR("Color", "Hue shift"), -180, 180, 0, 0, "°", [this](double x) { grade_.cast.shift = (float)x; });
+		selShift_->SetToolTip(TR("Color", "Turns the selected colours toward the needed hue (degrees on the vectorscope)"));
+		selSat2_ = slider(sel, TR("Color", "Saturation"), 0, 200, 0, 0, " %", [this](double x) { grade_.cast.sat2 = (float)(x / 100.0); });
+		selSat2_->SetToolTip(TR("Color", "Saturation of the selected: 0 % — the cast removed (grey), 100 % — as it is, more — stronger"));
+		selBright_ = slider(sel, TR("Color", "Brightness"), -100, 100, 0, 0, QString(), [this](double x) { grade_.cast.bright = (float)(x / 100.0); });
+		selBright_->SetToolTip(TR("Color", "Brightness of the selected: − darker, + brighter"));
+		for (knobui::Knob *k : {selShift_, selSat2_, selBright_})
+			sc->addWidget(k);
+		sc->addStretch(1);
+		mid->addWidget(sel, 3);
 		v->addLayout(mid, 1);
 		return page;
+	}
+	/* the clip's transport under the picture: stop on the frame needed and pick the colour there (off air only) */
+	QWidget *BuildClipRow(QWidget *page)
+	{
+		clipRow_ = new QWidget(page);
+		clipRow_->setObjectName("colorClipRow");
+		auto *h = new QHBoxLayout(clipRow_);
+		h->setContentsMargins(0, 0, 0, 0);
+		h->setSpacing(4);
+		auto button = [&](const QString &text, const QString &tip, std::function<void(obs_source_t *)> fn) {
+			auto *b = new QPushButton(text, clipRow_);
+			b->setToolTip(tip);
+			b->setProperty("myobsTip", tip);
+			b->setFocusPolicy(Qt::NoFocus);
+			b->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+			connect(b, &QPushButton::clicked, this, [this, fn]() {
+				if (obs_source_t *s = ClipSource())
+					fn(s);
+				RefreshClip();
+			});
+			h->addWidget(b);
+			return b;
+		};
+		clipBack_ = button("-1", TR("Color", "One frame back (pauses)"), [](obs_source_t *s) { myobs::clip::Step(s, -1); });
+		clipPlay_ = button(QString(), TR("Color", "Play / pause the clip"),
+				   [](obs_source_t *s) { obs_source_media_play_pause(s, myobs::clip::Get(s).playing); });
+		glyphs::Set(clipPlay_, glyphs::G::Play, 14, QColor("#d8dade"));
+		clipFwd_ = button("+1", TR("Color", "One frame forward (pauses)"), [](obs_source_t *s) { myobs::clip::Step(s, 1); });
+		clipSeek_ = new QSlider(Qt::Horizontal, clipRow_);
+		clipSeek_->setMinimumWidth(160);
+		clipSeek_->setFocusPolicy(Qt::NoFocus);
+		const QString seekTip = TR("Color", "Where the clip is: drag to the frame you need");
+		clipSeek_->setToolTip(seekTip);
+		clipSeek_->setProperty("myobsTip", seekTip);
+		h->addWidget(clipSeek_, 1);
+		clipTime_ = new QLabel(clipRow_);
+		clipTime_->setStyleSheet("color:#c9d1d9; font-family: Consolas, monospace;");
+		clipTime_->setToolTip(TR("Color", "Current position / length of the clip (minutes:seconds:frames)"));
+		h->addWidget(clipTime_);
+		clipAir_ = new QLabel(TR("Color", "The clip is on air"), clipRow_);
+		clipAir_->setStyleSheet("color:#ff5a4f; font-weight: bold;");
+		clipAir_->setWordWrap(true);
+		clipAir_->hide();
+		h->addWidget(clipAir_);
+		connect(clipSeek_, &QSlider::sliderPressed, this, [this]() {
+			if (obs_source_t *s = ClipSource()) {
+				myobs::clip::Scrub(s, true);
+				clipScrub_ = true;
+			}
+		});
+		connect(clipSeek_, &QSlider::sliderReleased, this, [this]() {
+			obs_source_t *s = Source();
+			if (clipScrub_ && s && myobs::clip::IsClip(s))
+				myobs::clip::Scrub(s, false);
+			clipScrub_ = false;
+		});
+		connect(clipSeek_, &QSlider::valueChanged, this, [this](int frame) {
+			if (clipFilling_)
+				return;
+			if (obs_source_t *s = ClipSource())
+				myobs::clip::SeekFrame(s, frame);
+		});
+		clipRow_->hide();
+		auto *t = new QTimer(this);
+		t->setInterval(100);
+		connect(t, &QTimer::timeout, this, [this]() {
+			if (isVisible() && tabs_ && tabs_->currentIndex() == 1)
+				RefreshClip();
+		});
+		t->start();
+		return clipRow_;
+	}
+	/* the graded input when it is a clip that is not on air (nothing on air is ever stopped from here) */
+	obs_source_t *ClipSource() const
+	{
+		obs_source_t *s = Source();
+		return s && myobs::clip::IsClip(s) && !myobs::clip::Get(s).onAir ? s : nullptr;
+	}
+	void RefreshClip()
+	{
+		if (!clipRow_)
+			return;
+		obs_source_t *s = Source();
+		const bool isClip = s && myobs::clip::IsClip(s);
+		if (clipRow_->isHidden() == isClip)
+			clipRow_->setVisible(isClip);
+		if (!isClip)
+			return;
+		const myobs::clip::Info i = myobs::clip::Get(s);
+		const bool can = i.ok && !i.onAir;
+		const QString airTip = TR("Color", "The clip is on air: it is not stopped or moved from here");
+		for (QWidget *w : {(QWidget *)clipBack_, (QWidget *)clipPlay_, (QWidget *)clipFwd_, (QWidget *)clipSeek_}) {
+			if (w->isEnabled() != can)
+				w->setEnabled(can);
+			const QString tip = i.onAir ? airTip : w->property("myobsTip").toString();
+			if (w->toolTip() != tip)
+				w->setToolTip(tip);
+		}
+		if (clipAir_->isHidden() == i.onAir)
+			clipAir_->setVisible(i.onAir);
+		clipFilling_ = true;
+		const int last = (int)std::clamp<long long>(i.Last(), 0LL, 2000000000LL);
+		if (clipSeek_->maximum() != last || clipSeek_->minimum() != 0)
+			clipSeek_->setRange(0, last);
+		if (!clipSeek_->isSliderDown() && clipSeek_->value() != (int)std::clamp<long long>(i.frame, 0LL, (long long)last))
+			clipSeek_->setValue((int)std::clamp<long long>(i.frame, 0LL, (long long)last));
+		clipFilling_ = false;
+		const QString t = i.ok ? QString::fromStdString(myobs::clip::Timecode(i.frame, i.fps)) + " / " +
+						 QString::fromStdString(myobs::clip::Timecode(i.count, i.fps))
+				       : QString("--:--:-- / --:--:--");
+		if (clipTime_->text() != t)
+			clipTime_->setText(t);
+		if (clipPlaying_ != (int)i.playing) {
+			clipPlaying_ = (int)i.playing;
+			glyphs::Set(clipPlay_, i.playing ? glyphs::G::Pause : glyphs::G::Play, 14, QColor("#d8dade"));
+		}
+	}
+	/* the picture fed to the scopes and the eyedroppers: small for the scopes; on the zones tab the input's own
+	 * size (up to 1920 wide), so zooming in shows the real pixels - only while that tab is in sight */
+	void UpdateGrabSize(bool allowBig = true)
+	{
+		if (!grab_)
+			return;
+		OBSSourceAutoRelease t = TargetRef();
+		uint32_t sw = t ? obs_source_get_width(t) : 0, sh = t ? obs_source_get_height(t) : 0;
+		if (!sw || !sh) {
+			obs_video_info ovi = {};
+			if (obs_get_video_info(&ovi)) {
+				sw = ovi.base_width;
+				sh = ovi.base_height;
+			}
+		}
+		if (!sw || !sh) {
+			sw = 1920;
+			sh = 1080;
+		}
+		const bool big = allowBig && isVisible() && tabs_ && tabs_->currentIndex() == 1;
+		const uint32_t w = big ? std::min<uint32_t>(sw, 1920u) : 640u;
+		const uint32_t h = std::clamp<uint32_t>((uint32_t)std::lround((double)sh * w / sw), 16u, 4096u);
+		if (w == grabW_ && h == grabH_)
+			return;
+		grabW_ = w;
+		grabH_ = h;
+		grab_->SetSize(w, h);
+		grab_->SetEvery(big ? 3 : 2); /* the big picture ~10 times a second */
+	}
+	void FillShowButtons()
+	{
+		if (!showZones_)
+			return;
+		const bool was = filling_;
+		filling_ = true;
+		showZones_->setChecked(grade_.showZones);
+		selShow_->setChecked(grade_.cast.show);
+		filling_ = was;
+	}
+	void UpdateSatHue()
+	{
+		if (selSat_)
+			selSat_->SetBarHue((grade_.cast.hue.begin + grade_.cast.hue.end) / 2.0);
 	}
 	void FillZones()
 	{
 		if (!pick_)
 			return;
-		showZones_->setChecked(grade_.showZones);
-		zLow_->SetValue(grade_.zoneLow * 100.0);
-		zHigh_->SetValue(grade_.zoneHigh * 100.0);
-		zSoft_->SetValue(grade_.zoneSoft * 100.0);
+		FillShowButtons();
+		zoneBar_->SetEdges(grade_.zoneEdges);
 		for (int z = 0; z < 3; z++) {
 			const myobs::GradeZone &zn = grade_.zones[(size_t)z];
 			zui_[z].hue->SetValue(zn.hue);
@@ -1651,32 +2597,68 @@ private:
 			zui_[z].green->SetValue(zn.green * 100.0);
 			zui_[z].yellow->SetValue(zn.yellow * 100.0);
 			zui_[z].bright->SetValue(zn.bright * 100.0);
-			castZone_[z]->setChecked(grade_.cast.zone[z]);
 		}
 		castOn_->setChecked(grade_.cast.on);
-		castHue_->SetValue(grade_.cast.hue);
-		castWidth_->SetValue(grade_.cast.width);
-		castStrength_->SetValue(grade_.cast.strength * 100.0);
-		castProtect_->SetValue(grade_.cast.protect * 100.0);
-		/* the cast's colour: the hue on the vectorscope as a swatch */
-		const double a = grade_.cast.hue * kPi / 180.0;
-		float rgb[3];
-		myobs::WheelRgb((float)(0.3 * std::cos(a)), (float)(0.3 * std::sin(a)), rgb);
-		const QColor c = QColor::fromRgbF(std::clamp(0.5f + rgb[0], 0.0f, 1.0f), std::clamp(0.5f + rgb[1], 0.0f, 1.0f), std::clamp(0.5f + rgb[2], 0.0f, 1.0f));
-		castSwatch_->setStyleSheet(QString("background: %1;").arg(c.name()));
+		selHue_->SetRange(grade_.cast.hue);
+		selSat_->SetRange(grade_.cast.sat);
+		selLum_->SetRange(grade_.cast.lum);
+		UpdateSatHue();
+		selShift_->SetValue(grade_.cast.shift);
+		selSat2_->SetValue(grade_.cast.sat2 * 100.0);
+		selBright_->SetValue(grade_.cast.bright * 100.0);
+	}
+	/* an eyedropper armed: a painted picture (zones, selection) has no colours to pick - off until the click */
+	void ArmPick(int what, const QString &text)
+	{
+		pickWhat_ = what;
+		if (!pickRestore_ && (grade_.showZones || grade_.cast.show)) {
+			pickRestore_ = true;
+			pickKeep_[0] = grade_.showZones;
+			pickKeep_[1] = grade_.cast.show;
+			grade_.showZones = grade_.cast.show = false;
+			Begin();
+			Apply();
+			FillShowButtons();
+		}
+		/* the selection's eyedropper sees the colours before the selection's correction */
+		myobs::SetSelectionPickView(what == 3);
+		pick_->Arm(text);
+	}
+	/* while a handle is dragged the picture shows what it picks: the zones or the selection (never on air) */
+	void DragView(bool zones, bool on)
+	{
+		if (on == dragView_)
+			return;
+		dragView_ = on;
+		if (on) {
+			dragKeep_[0] = grade_.showZones;
+			dragKeep_[1] = grade_.cast.show;
+			grade_.showZones = zones;
+			if (!zones)
+				grade_.cast.show = true;
+		} else {
+			grade_.showZones = dragKeep_[0];
+			grade_.cast.show = dragKeep_[1];
+		}
+		Begin();
+		Apply();
+		if (!on)
+			FillShowButtons();
 	}
 	/* an eyedropper's click on the picture */
 	void Picked(const float c[3])
 	{
 		Begin();
+		if (pickRestore_) { /* the painted picture back as it was */
+			pickRestore_ = false;
+			grade_.showZones = pickKeep_[0];
+			grade_.cast.show = pickKeep_[1];
+		}
 		if (pickWhat_ >= 0 && pickWhat_ < 3) {
-			if (!myobs::NeutralizeZone(grade_, pickWhat_, c)) {
+			if (!myobs::NeutralizeZone(grade_, pickWhat_, c))
 				error_->setText(TR("Color", "This colour is not in that zone: pick something of the zone's brightness, or move the zone edges"));
-				return;
-			}
 		} else if (pickWhat_ == 3) {
-			grade_.cast.hue = myobs::CastHueOf(c);
-			grade_.cast.on = true;
+			myobs::PickSelection(grade_.cast, c);
 		}
 		Fill();
 		Apply();
@@ -1710,12 +2692,21 @@ private:
 	ZoneUi zui_[3];
 	QTabWidget *tabs_ = nullptr;
 	PickView *pick_ = nullptr;
-	QPushButton *showZones_ = nullptr;
-	knobui::Knob *zLow_ = nullptr, *zHigh_ = nullptr, *zSoft_ = nullptr, *castHue_ = nullptr, *castWidth_ = nullptr, *castStrength_ = nullptr,
-		     *castProtect_ = nullptr;
-	QCheckBox *castOn_ = nullptr, *castZone_[3] = {};
-	QLabel *castSwatch_ = nullptr;
-	int pickWhat_ = -1; /* 0..2 neutral in a zone, 3 the cast */
+	QPushButton *showZones_ = nullptr, *selShow_ = nullptr;
+	RangeBar *zoneBar_ = nullptr, *selHue_ = nullptr, *selSat_ = nullptr, *selLum_ = nullptr;
+	knobui::Knob *selShift_ = nullptr, *selSat2_ = nullptr, *selBright_ = nullptr;
+	QCheckBox *castOn_ = nullptr;
+	int pickWhat_ = -1; /* 0..2 neutral in a zone, 3 the selection */
+	bool pickRestore_ = false, pickKeep_[2] = {}; /* «show zones / selection» put off while an eyedropper is armed */
+	bool dragView_ = false, dragKeep_[2] = {};    /* … and put on while a handle is dragged */
+	/* the clip's transport under the picture */
+	QWidget *clipRow_ = nullptr;
+	QPushButton *clipBack_ = nullptr, *clipPlay_ = nullptr, *clipFwd_ = nullptr;
+	QSlider *clipSeek_ = nullptr;
+	QLabel *clipTime_ = nullptr, *clipAir_ = nullptr;
+	bool clipFilling_ = false, clipScrub_ = false;
+	int clipPlaying_ = -1;
+	uint32_t grabW_ = 640, grabH_ = 360;
 	QWidget *modeBox_ = nullptr;
 	QPushButton *modeSource_ = nullptr, *modeLayer_ = nullptr;
 	obs_source_t *layerHost_ = nullptr, *layerHolder_ = nullptr; /* compared only, never used: the layer's input host and source */
