@@ -8184,6 +8184,654 @@ Cut point %3 ms, sound %4</source>
         <source>Elastic</source>
         <translation>Упруго</translation>
     </message>
+    <message>
+        <source>3D layer: drag moves it (X / Y); size and turns — the «Layer» tab</source>
+        <translation>3D-слой: перетаскивание двигает его (X / Y); размер и повороты — вкладка «Слой»</translation>
+    </message>
+    <message>
+        <source>Style gallery</source>
+        <translation>Галерея стилей</translation>
+    </message>
+    <message>
+        <source>Style gallery…</source>
+        <translation>Галерея стилей…</translation>
+    </message>
+    <message>
+        <source>Find:</source>
+        <translation>Найти:</translation>
+    </message>
+    <message>
+        <source>a word of the name: news, timer, 3D…</source>
+        <translation>слово из названия: новости, таймер, 3D…</translation>
+    </message>
+    <message>
+        <source>All styles</source>
+        <translation>Все стили</translation>
+    </message>
+    <message>
+        <source>3D (all with depth and turns)</source>
+        <translation>3D (всё с глубиной и поворотами)</translation>
+    </message>
+    <message>
+        <source>Classic templates</source>
+        <translation>Классические шаблоны</translation>
+    </message>
+    <message>
+        <source>3D motion</source>
+        <translation>3D-движение</translation>
+    </message>
+    <message>
+        <source>Double click — use it</source>
+        <translation>Двойной щелчок — применить</translation>
+    </message>
+    <message>
+        <source>Double click or «Use» — the title becomes this style. Texts of fields with the same name (Name, Position…) stay; Ctrl+Z in the designer brings back what was.</source>
+        <translation>Двойной щелчок или «Применить» — титр становится этим стилем. Тексты полей с тем же именем (Имя, Должность…) сохраняются; Ctrl+Z в дизайнере вернёт то, что было.</translation>
+    </message>
+    <message>
+        <source>Use</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <source>Title Designer</source>
+        <translation>Дизайнер титров</translation>
+    </message>
+    <message>
+        <source>The title has changes that are not applied.</source>
+        <translation>В титре есть изменения, которые не применены.</translation>
+    </message>
+    <message>
+        <source>Apply and close</source>
+        <translation>Применить и закрыть</translation>
+    </message>
+    <message>
+        <source>Close without them</source>
+        <translation>Закрыть без них</translation>
+    </message>
+    <message>
+        <source>Back to the designer</source>
+        <translation>Вернуться в дизайнер</translation>
+    </message>
+    <message>
+        <source>Click — select (Shift / Ctrl — add), drag — move (snaps to edges, centre, safe areas and other layers; Alt — no snapping; Shift — one axis). Arrows — 1 px, Shift + arrows — 10 px. Double click on a text — type it. Ctrl + wheel — zoom at the mouse, middle button held — move the picture, right click — the layer's menu (on an empty place of a zoomed picture: the whole picture again). Alt + click — a group.</source>
+        <translation>Щелчок — выбрать (Shift / Ctrl — добавить), перетаскивание — двигать (прилипает к краям, центру, безопасным зонам и другим слоям; Alt — без прилипания; Shift — по одной оси). Стрелки — 1 px, Shift + стрелки — 10 px. Двойной щелчок по тексту — набрать его. Ctrl + колесо — увеличение у курсора, зажатое колесо — двигать картинку, правый щелчок — меню слоя (на пустом месте увеличенной картинки — снова вся картинка). Alt + щелчок — группа.</translation>
+    </message>
+    <message>
+        <source>Ready titles with pictures, by category: lower thirds, news, full screen, timers, social, 3D, classic and your own templates</source>
+        <translation>Готовые титры с картинками по категориям: плашки, новости, полный экран, таймеры, соцсети, 3D, классические и ваши шаблоны</translation>
+    </message>
+    <message>
+        <source>Animate the title ▾</source>
+        <translation>Анимация титра ▾</translation>
+    </message>
+    <message>
+        <source>A ready In / Out for all layers at once (or the selected ones), one after another; it plays at once</source>
+        <translation>Готовые появление / уход сразу для всех слоёв (или выбранных), один за другим; сразу проигрывается</translation>
+    </message>
+    <message>
+        <source>The picture's size. Ctrl + wheel on the picture — zoom at the mouse, middle button held — move it; Ctrl+0 — fit, Ctrl+1 — 100 %, right click on an empty place — fit</source>
+        <translation>Размер картинки. Ctrl + колесо на картинке — увеличение у курсора, зажатое колесо — двигать её; Ctrl+0 — по окну, Ctrl+1 — 100 %, правый щелчок на пустом месте — по окну</translation>
+    </message>
+    <message>
+        <source>Double click / F2 — rename; right click — the layer's menu; Ctrl / Shift + click — several</source>
+        <translation>Двойной щелчок / F2 — переименовать; правый щелчок — меню слоя; Ctrl / Shift + щелчок — несколько</translation>
+    </message>
+    <message>
+        <source>Plays the Out from the Hold, as when the title leaves the air (stopped: In first, then at once the Out)</source>
+        <translation>Проигрывает уход из стояния, как когда титр уходит из эфира (если остановлено: сначала появление, затем сразу уход)</translation>
+    </message>
+    <message>
+        <source>▶ In → Hold → Out</source>
+        <translation>▶ Появление → Стояние → Уход</translation>
+    </message>
+    <message>
+        <source>The whole life of the title on air: In, the Hold for the seconds on the right, then Out (with «Repeat»: again and again)</source>
+        <translation>Вся жизнь титра в эфире: появление, стояние столько секунд, сколько справа, затем уход (с «Повтором» — снова и снова)</translation>
+    </message>
+    <message>
+        <source>Hold </source>
+        <translation>Стояние </translation>
+    </message>
+    <message>
+        <source>How long «In → Hold → Out» keeps the title standing before its Out (on air: until you take it off)</source>
+        <translation>Сколько «Появление → Стояние → Уход» держит титр до ухода (в эфире — пока вы его не уберёте)</translation>
+    </message>
+    <message>
+        <source>Repeat</source>
+        <translation>Повтор</translation>
+    </message>
+    <message>
+        <source>«In → Hold → Out» and «Play Out» start again after the Out (to watch a motion many times while you change it)</source>
+        <translation>«Появление → Стояние → Уход» и «Уход» начинаются снова после ухода (чтобы смотреть движение много раз, пока вы его меняете)</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>выключено</translation>
+    </message>
+    <message>
+        <source>time left (full → empty)</source>
+        <translation>сколько осталось (полная → пустая)</translation>
+    </message>
+    <message>
+        <source>time passed (empty → full)</source>
+        <translation>сколько прошло (пустая → полная)</translation>
+    </message>
+    <message>
+        <source>The layer becomes a progress bar of the input's timer: it is cut from the right as the countdown runs (settings of the timer: «Title and timer» tab). A rectangle under the time, a line, a picture — any layer.</source>
+        <translation>Слой становится полосой таймера этого входа: он обрезается справа по ходу отсчёта (настройки таймера — вкладка «Титр и таймер»). Прямоугольник под временем, линия, картинка — любой слой.</translation>
+    </message>
+    <message>
+        <source>Timer bar</source>
+        <translation>Полоса таймера</translation>
+    </message>
+    <message>
+        <source>The text; a new line — Enter. {timer} — the input's timer, {clock} — the time of day. F2 or a double click on the text in the picture — here.</source>
+        <translation>Текст; новая строка — Enter. {timer} — таймер входа, {clock} — время суток. F2 или двойной щелчок по тексту на картинке — сюда.</translation>
+    </message>
+    <message>
+        <source>3D (perspective)</source>
+        <translation>3D (перспектива)</translation>
+    </message>
+    <message>
+        <source>Turns the layer in space around its anchor point and moves it in depth; ◆ — key frames, as every value. How strong the perspective is: «Title and timer» tab → Perspective.</source>
+        <translation>Поворачивает слой в пространстве вокруг его точки привязки и двигает в глубину; ◆ — ключевые кадры, как у любого значения. Сила перспективы: вкладка «Титр и таймер» → Перспектива.</translation>
+    </message>
+    <message>
+        <source>Tilt (X axis)</source>
+        <translation>Наклон (ось X)</translation>
+    </message>
+    <message>
+        <source>Turn (Y axis)</source>
+        <translation>Поворот (ось Y)</translation>
+    </message>
+    <message>
+        <source>Depth Z (− nearer, + farther)</source>
+        <translation>Глубина Z (− ближе, + дальше)</translation>
+    </message>
+    <message>
+        <source>Reset 3D</source>
+        <translation>Сбросить 3D</translation>
+    </message>
+    <message>
+        <source>The layer flat again: tilt, turn and depth to 0 (their own key frames go; a 3D motion of the «Animation» tab stays)</source>
+        <translation>Слой снова плоский: наклон, поворот и глубина в 0 (их собственные ключи удаляются; 3D-движение вкладки «Анимация» остаётся)</translation>
+    </message>
+    <message>
+        <source>▶ See the In</source>
+        <translation>▶ Посмотреть появление</translation>
+    </message>
+    <message>
+        <source>▶ See the Out</source>
+        <translation>▶ Посмотреть уход</translation>
+    </message>
+    <message>
+        <source>Plays the In of the title (and stays)</source>
+        <translation>Проигрывает появление титра (и он остаётся)</translation>
+    </message>
+    <message>
+        <source>Plays the In, then at once the Out</source>
+        <translation>Проигрывает появление, затем сразу уход</translation>
+    </message>
+    <message>
+        <source>3D: how far the viewer is from the picture. Smaller — a stronger perspective (near edges grow, far ones shrink), larger — flatter. 1600 px — as a usual lens on a 1080 picture.</source>
+        <translation>3D: как далеко зритель от картинки. Меньше — сильнее перспектива (ближние края растут, дальние уменьшаются), больше — плоскостнее. 1600 px — как обычный объектив на картинке 1080.</translation>
+    </message>
+    <message>
+        <source>Perspective (viewer distance)</source>
+        <translation>Перспектива (расстояние до зрителя)</translation>
+    </message>
+    <message>
+        <source>Animation of the whole title</source>
+        <translation>Анимация всего титра</translation>
+    </message>
+    <message>
+        <source>A ready In and Out for all layers at once, one after another. It fills the «Appearing» and «Leaving» of each layer below — change them after if you like.</source>
+        <translation>Готовые появление и уход сразу для всех слоёв, один за другим. Заполняет «Появление» и «Уход» каждого слоя ниже — потом их можно поменять.</translation>
+    </message>
+    <message>
+        <source>Each next layer starts this much later (0 — all together)</source>
+        <translation>Каждый следующий слой начинает на столько позже (0 — все вместе)</translation>
+    </message>
+    <message>
+        <source>One after another</source>
+        <translation>Один за другим</translation>
+    </message>
+    <message>
+        <source>all layers</source>
+        <translation>все слои</translation>
+    </message>
+    <message>
+        <source>the selected layers</source>
+        <translation>выбранные слои</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>К чему</translation>
+    </message>
+    <message>
+        <source>Apply and play</source>
+        <translation>Применить и проиграть</translation>
+    </message>
+    <message>
+        <source>The motion goes to the layers (Ctrl+Z — back) and the title plays In → Hold → Out once</source>
+        <translation>Движение получают слои (Ctrl+Z — вернуть), и титр один раз проигрывается: появление → стояние → уход</translation>
+    </message>
+    <message>
+        <source>All layers</source>
+        <translation>Все слои</translation>
+    </message>
+    <message>
+        <source>The selected layers</source>
+        <translation>Выбранные слои</translation>
+    </message>
+    <message>
+        <source>One after another: %1 s… (the «Animation» tab)</source>
+        <translation>Один за другим: %1 с… (вкладка «Анимация»)</translation>
+    </message>
+    <message>
+        <source>Edit the text</source>
+        <translation>Изменить текст</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Вырезать</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Вставить</translation>
+    </message>
+    <message>
+        <source>Bring forward</source>
+        <translation>Вперёд на один</translation>
+    </message>
+    <message>
+        <source>Send backward</source>
+        <translation>Назад на один</translation>
+    </message>
+    <message>
+        <source>Bring to the front</source>
+        <translation>На передний план</translation>
+    </message>
+    <message>
+        <source>Send to the back</source>
+        <translation>На задний план</translation>
+    </message>
+    <message>
+        <source>Centre on the canvas</source>
+        <translation>По центру холста</translation>
+    </message>
+    <message>
+        <source>Animate the selected</source>
+        <translation>Анимация выбранных</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Выбрать все</translation>
+    </message>
+    <message>
+        <source>Add a layer</source>
+        <translation>Добавить слой</translation>
+    </message>
+    <message>
+        <source>Fit the picture</source>
+        <translation>Картинка по окну</translation>
+    </message>
+    <message>
+        <source>100 %</source>
+        <translation>100 %</translation>
+    </message>
+    <message>
+        <source>New empty title</source>
+        <translation>Новый пустой титр</translation>
+    </message>
+    <message>
+        <source>3D tilt X</source>
+        <translation>3D-наклон X</translation>
+    </message>
+    <message>
+        <source>3D turn Y</source>
+        <translation>3D-поворот Y</translation>
+    </message>
+    <message>
+        <source>3D depth Z</source>
+        <translation>3D-глубина Z</translation>
+    </message>
+    <message>
+        <source>Zoom out (grows and fades)</source>
+        <translation>Наезд (растёт и тает)</translation>
+    </message>
+    <message>
+        <source>Zoom in (from big)</source>
+        <translation>Отъезд (из крупного)</translation>
+    </message>
+    <message>
+        <source>Pop out</source>
+        <translation>Схлопнуться</translation>
+    </message>
+    <message>
+        <source>Pop in</source>
+        <translation>Выскочить</translation>
+    </message>
+    <message>
+        <source>Fall down</source>
+        <translation>Упасть вниз</translation>
+    </message>
+    <message>
+        <source>Drop in with a bounce</source>
+        <translation>Упасть сверху с отскоком</translation>
+    </message>
+    <message>
+        <source>Fold to a line</source>
+        <translation>Сложиться в линию</translation>
+    </message>
+    <message>
+        <source>Unfold from a line</source>
+        <translation>Развернуться из линии</translation>
+    </message>
+    <message>
+        <source>Squeeze sideways</source>
+        <translation>Сжаться в стороны</translation>
+    </message>
+    <message>
+        <source>Stretch open sideways</source>
+        <translation>Раскрыться в стороны</translation>
+    </message>
+    <message>
+        <source>Fly out to the left (motion blur)</source>
+        <translation>Улететь влево (смаз движения)</translation>
+    </message>
+    <message>
+        <source>Fly in from the left (motion blur)</source>
+        <translation>Влететь слева (смаз движения)</translation>
+    </message>
+    <message>
+        <source>Fly out to the right (motion blur)</source>
+        <translation>Улететь вправо (смаз движения)</translation>
+    </message>
+    <message>
+        <source>Fly in from the right (motion blur)</source>
+        <translation>Влететь справа (смаз движения)</translation>
+    </message>
+    <message>
+        <source>3D: flip away (horizontal axis)</source>
+        <translation>3D: перевернуться и уйти (горизонтальная ось)</translation>
+    </message>
+    <message>
+        <source>3D: flip in (horizontal axis)</source>
+        <translation>3D: перевернуться и появиться (горизонтальная ось)</translation>
+    </message>
+    <message>
+        <source>3D: flip away (vertical axis)</source>
+        <translation>3D: перевернуться и уйти (вертикальная ось)</translation>
+    </message>
+    <message>
+        <source>3D: flip in (vertical axis)</source>
+        <translation>3D: перевернуться и появиться (вертикальная ось)</translation>
+    </message>
+    <message>
+        <source>3D: door closes</source>
+        <translation>3D: дверь закрывается</translation>
+    </message>
+    <message>
+        <source>3D: door opens</source>
+        <translation>3D: дверь открывается</translation>
+    </message>
+    <message>
+        <source>3D: fly away into the distance</source>
+        <translation>3D: улететь вдаль</translation>
+    </message>
+    <message>
+        <source>3D: come from the distance</source>
+        <translation>3D: прилететь издалека</translation>
+    </message>
+    <message>
+        <source>3D: fly at the viewer</source>
+        <translation>3D: улететь на зрителя</translation>
+    </message>
+    <message>
+        <source>3D: come from behind the camera</source>
+        <translation>3D: прилететь из-за камеры</translation>
+    </message>
+    <message>
+        <source>3D: spin out</source>
+        <translation>3D: уйти вращением</translation>
+    </message>
+    <message>
+        <source>3D: spin in</source>
+        <translation>3D: появиться вращением</translation>
+    </message>
+    <message>
+        <source>3D: tumble away</source>
+        <translation>3D: улететь кувырком</translation>
+    </message>
+    <message>
+        <source>3D: tumble in</source>
+        <translation>3D: влететь кувырком</translation>
+    </message>
+    <message>
+        <source>Ticker: run right to left</source>
+        <translation>Бегущая строка: справа налево</translation>
+    </message>
+    <message>
+        <source>Credits: roll up</source>
+        <translation>Титры: прокрутка вверх</translation>
+    </message>
+    <message>
+        <source>3D: swing</source>
+        <translation>3D: покачивание</translation>
+    </message>
+    <message>
+        <source>3D: float in depth</source>
+        <translation>3D: плавать в глубине</translation>
+    </message>
+    <message>
+        <source>3D: keep turning</source>
+        <translation>3D: вращаться постоянно</translation>
+    </message>
+    <message>
+        <source>Breathe (slow)</source>
+        <translation>Дыхание (медленно)</translation>
+    </message>
+    <message>
+        <source>Shake</source>
+        <translation>Дрожь</translation>
+    </message>
+    <message>
+        <source>Lower thirds</source>
+        <translation>Плашки (нижняя треть)</translation>
+    </message>
+    <message>
+        <source>Accent bar and plate</source>
+        <translation>Акцентная полоса и плашка</translation>
+    </message>
+    <message>
+        <source>Two bars (name and position)</source>
+        <translation>Две полосы (имя и должность)</translation>
+    </message>
+    <message>
+        <source>Minimal: text and a line</source>
+        <translation>Минимализм: текст и линия</translation>
+    </message>
+    <message>
+        <source>Glass plate</source>
+        <translation>Стеклянная плашка</translation>
+    </message>
+    <message>
+        <source>Neon</source>
+        <translation>Неон</translation>
+    </message>
+    <message>
+        <source>3D: plate flips in</source>
+        <translation>3D: плашка переворачивается</translation>
+    </message>
+    <message>
+        <source>3D: plate opens like a door</source>
+        <translation>3D: плашка открывается как дверь</translation>
+    </message>
+    <message>
+        <source>Sport: number and player</source>
+        <translation>Спорт: номер и игрок</translation>
+    </message>
+    <message>
+        <source>News</source>
+        <translation>Новости</translation>
+    </message>
+    <message>
+        <source>Breaking news</source>
+        <translation>Срочная новость</translation>
+    </message>
+    <message>
+        <source>Ticker (running line)</source>
+        <translation>Бегущая строка</translation>
+    </message>
+    <message>
+        <source>Headline with clock</source>
+        <translation>Заголовок с часами</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Полный экран</translation>
+    </message>
+    <message>
+        <source>3D title: from the distance, away at the viewer</source>
+        <translation>3D-титр: издалека, уходит на зрителя</translation>
+    </message>
+    <message>
+        <source>Chapter</source>
+        <translation>Глава</translation>
+    </message>
+    <message>
+        <source>Quote card</source>
+        <translation>Цитата</translation>
+    </message>
+    <message>
+        <source>Credits (roll up)</source>
+        <translation>Финальные титры (прокрутка вверх)</translation>
+    </message>
+    <message>
+        <source>3D: words tumble in</source>
+        <translation>3D: слова влетают кувырком</translation>
+    </message>
+    <message>
+        <source>Timers and clocks</source>
+        <translation>Таймеры и часы</translation>
+    </message>
+    <message>
+        <source>Big countdown with a bar</source>
+        <translation>Большой обратный отсчёт с полосой</translation>
+    </message>
+    <message>
+        <source>Countdown in the corner</source>
+        <translation>Обратный отсчёт в углу</translation>
+    </message>
+    <message>
+        <source>Clock in the corner</source>
+        <translation>Часы в углу</translation>
+    </message>
+    <message>
+        <source>3D countdown card</source>
+        <translation>3D-карточка обратного отсчёта</translation>
+    </message>
+    <message>
+        <source>Social and bugs</source>
+        <translation>Соцсети и логотипы</translation>
+    </message>
+    <message>
+        <source>LIVE bug</source>
+        <translation>Плашка «В ЭФИРЕ»</translation>
+    </message>
+    <message>
+        <source>Subscribe</source>
+        <translation>Подписаться</translation>
+    </message>
+    <message>
+        <source>Location tag</source>
+        <translation>Метка места</translation>
+    </message>
+    <message>
+        <source>Channel name in the corner</source>
+        <translation>Название канала в углу</translation>
+    </message>
+    <message>
+        <source>Fade</source>
+        <translation>Растворение</translation>
+    </message>
+    <message>
+        <source>Slide in from the left, out to the left</source>
+        <translation>Въезд слева, уход влево</translation>
+    </message>
+    <message>
+        <source>Fly through (motion blur)</source>
+        <translation>Пролёт насквозь (смаз движения)</translation>
+    </message>
+    <message>
+        <source>Wipe</source>
+        <translation>Шторка</translation>
+    </message>
+    <message>
+        <source>Pop</source>
+        <translation>Выскок</translation>
+    </message>
+    <message>
+        <source>Drop with a bounce</source>
+        <translation>Падение с отскоком</translation>
+    </message>
+    <message>
+        <source>Unfold</source>
+        <translation>Раскрытие</translation>
+    </message>
+    <message>
+        <source>Typewriter (texts), fade (the rest)</source>
+        <translation>Пишущая машинка (тексты), растворение (остальное)</translation>
+    </message>
+    <message>
+        <source>3D flip</source>
+        <translation>3D-переворот</translation>
+    </message>
+    <message>
+        <source>3D door</source>
+        <translation>3D-дверь</translation>
+    </message>
+    <message>
+        <source>3D: from the distance, away at the viewer</source>
+        <translation>3D: издалека, уход на зрителя</translation>
+    </message>
+    <message>
+        <source>3D spin</source>
+        <translation>3D-вращение</translation>
+    </message>
+    <message>
+        <source>3D tumble</source>
+        <translation>3D-кувырок</translation>
+    </message>
+    <message>
+        <source>No animation (cut)</source>
+        <translation>Без анимации (склейка)</translation>
+    </message>
+    <message>
+        <source>Unlock the layer</source>
+        <translation>Разблокировать слой</translation>
+    </message>
+    <message>
+        <source>Lock the layer</source>
+        <translation>Заблокировать слой</translation>
+    </message>
+    <message>
+        <source>Hide the layer</source>
+        <translation>Скрыть слой</translation>
+    </message>
+    <message>
+        <source>Show the layer</source>
+        <translation>Показать слой</translation>
+    </message>
+    <message>
+        <source>Put into a group</source>
+        <translation>Сгруппировать</translation>
+    </message>
 </context>
 <context>
     <name>Triggers</name>

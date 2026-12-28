@@ -470,8 +470,7 @@ void ThreeD()
 		const int xr = (int)std::lround(rx / 3.0), xl = (int)std::lround(lx / 3.0), yc = (int)kH / 2;
 		const bool edges = IsRed(Px(img, xr - 3, yc)) && !IsRed(Px(img, xr + 3, yc)) && IsRed(Px(img, xl + 3, yc)) && !IsRed(Px(img, xl - 3, yc));
 		const int hl = RedRows(img, xl + 4), hr = RedRows(img, xr - 4);
-		std::printf("  3D %s turned 60°: edges at x %d / %d (CPU), heights %d / %d rows
-", what.c_str(), xl, xr, hl, hr);
+		std::printf("  3D %s turned 60°: edges at x %d / %d (CPU), heights %d / %d rows\n", what.c_str(), xl, xr, hl, hr);
 		Check(edges, "title 3D: " + what + " turned 60° - its edges on the GPU where the CPU map puts them");
 		Check(hr > hl + 6, "title 3D: " + what + " in perspective - the near edge taller than the far one (" + std::to_string(hr) + " / " +
 					     std::to_string(hl) + ")");
@@ -497,8 +496,7 @@ void ThreeD()
 		myobs::TitleScrub(src, d.inEnd);
 		const std::vector<uint8_t> end = Shot(src);
 		const int full = RedRows(end, (int)kW / 2);
-		std::printf("  3D fly in: %d rows half way, %d rows at the end of the In (in %.2f s)
-", mid, full, d.inEnd);
+		std::printf("  3D fly in: %d rows half way, %d rows at the end of the In (in %.2f s)\n", mid, full, d.inEnd);
 		Check(mid < full && full >= 95 && full <= 105, "title 3D: «from the distance» grows to its own size");
 		obs_source_release(src);
 	}
@@ -551,8 +549,7 @@ void StylesAndPresets()
 		for (int y = 0; y < (int)kH; y++)
 			for (int x = 0; x < (int)kW; x++)
 				left += Px(gone, x, y)[3] > 40 ? 1 : 0;
-		std::printf("  style %-14s %-36s %6d px shown, %d after the Out
-", st.id, st.name, shown, left);
+		std::printf("  style %-14s %-36s %6d px shown, %d after the Out\n", st.id, st.name, shown, left);
 		if (shown < 150 || left > 0) {
 			bad++;
 			which += std::string(" ") + st.id;

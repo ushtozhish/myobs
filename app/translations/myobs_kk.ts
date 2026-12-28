@@ -8184,6 +8184,654 @@ Cut point %3 ms, sound %4</source>
         <source>Elastic</source>
         <translation>Серпімді</translation>
     </message>
+    <message>
+        <source>3D layer: drag moves it (X / Y); size and turns — the «Layer» tab</source>
+        <translation>3D-қабат: сүйреу оны жылжытады (X / Y); өлшемі мен бұрылыстары — «Қабат» қойындысы</translation>
+    </message>
+    <message>
+        <source>Style gallery</source>
+        <translation>Стильдер галереясы</translation>
+    </message>
+    <message>
+        <source>Style gallery…</source>
+        <translation>Стильдер галереясы…</translation>
+    </message>
+    <message>
+        <source>Find:</source>
+        <translation>Табу:</translation>
+    </message>
+    <message>
+        <source>a word of the name: news, timer, 3D…</source>
+        <translation>атауындағы сөз: жаңалықтар, таймер, 3D…</translation>
+    </message>
+    <message>
+        <source>All styles</source>
+        <translation>Барлық стильдер</translation>
+    </message>
+    <message>
+        <source>3D (all with depth and turns)</source>
+        <translation>3D (тереңдік пен бұрылысы барлары)</translation>
+    </message>
+    <message>
+        <source>Classic templates</source>
+        <translation>Классикалық үлгілер</translation>
+    </message>
+    <message>
+        <source>3D motion</source>
+        <translation>3D-қозғалыс</translation>
+    </message>
+    <message>
+        <source>Double click — use it</source>
+        <translation>Қос шерту — қолдану</translation>
+    </message>
+    <message>
+        <source>Double click or «Use» — the title becomes this style. Texts of fields with the same name (Name, Position…) stay; Ctrl+Z in the designer brings back what was.</source>
+        <translation>Қос шерту немесе «Қолдану» — титр осы стильге айналады. Аттас өрістердің мәтіндері (Аты, Лауазымы…) сақталады; дизайнердегі Ctrl+Z бұрынғыны қайтарады.</translation>
+    </message>
+    <message>
+        <source>Use</source>
+        <translation>Қолдану</translation>
+    </message>
+    <message>
+        <source>Title Designer</source>
+        <translation>Титр дизайнері</translation>
+    </message>
+    <message>
+        <source>The title has changes that are not applied.</source>
+        <translation>Титрде қолданылмаған өзгерістер бар.</translation>
+    </message>
+    <message>
+        <source>Apply and close</source>
+        <translation>Қолдану және жабу</translation>
+    </message>
+    <message>
+        <source>Close without them</source>
+        <translation>Оларсыз жабу</translation>
+    </message>
+    <message>
+        <source>Back to the designer</source>
+        <translation>Дизайнерге оралу</translation>
+    </message>
+    <message>
+        <source>Click — select (Shift / Ctrl — add), drag — move (snaps to edges, centre, safe areas and other layers; Alt — no snapping; Shift — one axis). Arrows — 1 px, Shift + arrows — 10 px. Double click on a text — type it. Ctrl + wheel — zoom at the mouse, middle button held — move the picture, right click — the layer's menu (on an empty place of a zoomed picture: the whole picture again). Alt + click — a group.</source>
+        <translation>Шерту — таңдау (Shift / Ctrl — қосу), сүйреу — жылжыту (шеттерге, ортаға, қауіпсіз аймақтарға және басқа қабаттарға жабысады; Alt — жабыспай; Shift — бір ось бойымен). Бағыттауыштар — 1 px, Shift + бағыттауыштар — 10 px. Мәтінді қос шерту — оны теру. Ctrl + дөңгелек — курсордағы үлкейту, басулы дөңгелек — суретті жылжыту, оң шерту — қабат мәзірі (үлкейтілген суреттің бос жерінде — қайтадан бүкіл сурет). Alt + шерту — топ.</translation>
+    </message>
+    <message>
+        <source>Ready titles with pictures, by category: lower thirds, news, full screen, timers, social, 3D, classic and your own templates</source>
+        <translation>Суреттері бар дайын титрлер санат бойынша: тақтайшалар, жаңалықтар, толық экран, таймерлер, әлеуметтік желілер, 3D, классикалық және өз үлгілеріңіз</translation>
+    </message>
+    <message>
+        <source>Animate the title ▾</source>
+        <translation>Титр анимациясы ▾</translation>
+    </message>
+    <message>
+        <source>A ready In / Out for all layers at once (or the selected ones), one after another; it plays at once</source>
+        <translation>Барлық қабаттарға бірден (немесе таңдалғандарға) дайын пайда болу / кету, бірінен соң бірі; бірден ойнатылады</translation>
+    </message>
+    <message>
+        <source>The picture's size. Ctrl + wheel on the picture — zoom at the mouse, middle button held — move it; Ctrl+0 — fit, Ctrl+1 — 100 %, right click on an empty place — fit</source>
+        <translation>Сурет өлшемі. Суреттегі Ctrl + дөңгелек — курсордағы үлкейту, басулы дөңгелек — оны жылжыту; Ctrl+0 — терезеге, Ctrl+1 — 100 %, бос жерде оң шерту — терезеге</translation>
+    </message>
+    <message>
+        <source>Double click / F2 — rename; right click — the layer's menu; Ctrl / Shift + click — several</source>
+        <translation>Қос шерту / F2 — атын өзгерту; оң шерту — қабат мәзірі; Ctrl / Shift + шерту — бірнешеуі</translation>
+    </message>
+    <message>
+        <source>Plays the Out from the Hold, as when the title leaves the air (stopped: In first, then at once the Out)</source>
+        <translation>Тұрыстан кетуді ойнатады, титр эфирден кеткендегідей (тоқтатулы болса: алдымен пайда болу, сосын бірден кету)</translation>
+    </message>
+    <message>
+        <source>▶ In → Hold → Out</source>
+        <translation>▶ Пайда болу → Тұрыс → Кету</translation>
+    </message>
+    <message>
+        <source>The whole life of the title on air: In, the Hold for the seconds on the right, then Out (with «Repeat»: again and again)</source>
+        <translation>Титрдің эфирдегі бүкіл өмірі: пайда болу, оң жақтағы секунд бойы тұрыс, сосын кету («Қайталау» болса — қайта-қайта)</translation>
+    </message>
+    <message>
+        <source>Hold </source>
+        <translation>Тұрыс </translation>
+    </message>
+    <message>
+        <source>How long «In → Hold → Out» keeps the title standing before its Out (on air: until you take it off)</source>
+        <translation>«Пайда болу → Тұрыс → Кету» титрді кетуге дейін қанша ұстайды (эфирде — сіз алып тастағанша)</translation>
+    </message>
+    <message>
+        <source>Repeat</source>
+        <translation>Қайталау</translation>
+    </message>
+    <message>
+        <source>«In → Hold → Out» and «Play Out» start again after the Out (to watch a motion many times while you change it)</source>
+        <translation>«Пайда болу → Тұрыс → Кету» және «Кету» кетуден кейін қайта басталады (қозғалысты өзгерткен кезде оны көп рет көру үшін)</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>өшірулі</translation>
+    </message>
+    <message>
+        <source>time left (full → empty)</source>
+        <translation>қанша қалды (толық → бос)</translation>
+    </message>
+    <message>
+        <source>time passed (empty → full)</source>
+        <translation>қанша өтті (бос → толық)</translation>
+    </message>
+    <message>
+        <source>The layer becomes a progress bar of the input's timer: it is cut from the right as the countdown runs (settings of the timer: «Title and timer» tab). A rectangle under the time, a line, a picture — any layer.</source>
+        <translation>Қабат осы кірістің таймер жолағына айналады: санау жүрген сайын оң жағынан қиылады (таймер баптаулары — «Титр және таймер» қойындысы). Уақыт астындағы тіктөртбұрыш, сызық, сурет — кез келген қабат.</translation>
+    </message>
+    <message>
+        <source>Timer bar</source>
+        <translation>Таймер жолағы</translation>
+    </message>
+    <message>
+        <source>The text; a new line — Enter. {timer} — the input's timer, {clock} — the time of day. F2 or a double click on the text in the picture — here.</source>
+        <translation>Мәтін; жаңа жол — Enter. {timer} — кірістің таймері, {clock} — тәулік уақыты. F2 немесе суреттегі мәтінді қос шерту — осында.</translation>
+    </message>
+    <message>
+        <source>3D (perspective)</source>
+        <translation>3D (перспектива)</translation>
+    </message>
+    <message>
+        <source>Turns the layer in space around its anchor point and moves it in depth; ◆ — key frames, as every value. How strong the perspective is: «Title and timer» tab → Perspective.</source>
+        <translation>Қабатты кеңістікте байлау нүктесінің айналасында бұрады және тереңдікке жылжытады; ◆ — кез келген мәндегідей кілттік кадрлар. Перспектива күші: «Титр және таймер» қойындысы → Перспектива.</translation>
+    </message>
+    <message>
+        <source>Tilt (X axis)</source>
+        <translation>Еңкею (X осі)</translation>
+    </message>
+    <message>
+        <source>Turn (Y axis)</source>
+        <translation>Бұрылыс (Y осі)</translation>
+    </message>
+    <message>
+        <source>Depth Z (− nearer, + farther)</source>
+        <translation>Тереңдік Z (− жақынырақ, + алысырақ)</translation>
+    </message>
+    <message>
+        <source>Reset 3D</source>
+        <translation>3D қалпына келтіру</translation>
+    </message>
+    <message>
+        <source>The layer flat again: tilt, turn and depth to 0 (their own key frames go; a 3D motion of the «Animation» tab stays)</source>
+        <translation>Қабат қайтадан жазық: еңкею, бұрылыс және тереңдік 0-ге (өз кілттері жойылады; «Анимация» қойындысының 3D-қозғалысы қалады)</translation>
+    </message>
+    <message>
+        <source>▶ See the In</source>
+        <translation>▶ Пайда болуды көру</translation>
+    </message>
+    <message>
+        <source>▶ See the Out</source>
+        <translation>▶ Кетуді көру</translation>
+    </message>
+    <message>
+        <source>Plays the In of the title (and stays)</source>
+        <translation>Титрдің пайда болуын ойнатады (және ол қалады)</translation>
+    </message>
+    <message>
+        <source>Plays the In, then at once the Out</source>
+        <translation>Пайда болуды, сосын бірден кетуді ойнатады</translation>
+    </message>
+    <message>
+        <source>3D: how far the viewer is from the picture. Smaller — a stronger perspective (near edges grow, far ones shrink), larger — flatter. 1600 px — as a usual lens on a 1080 picture.</source>
+        <translation>3D: көрермен суреттен қаншалықты алыс. Азырақ — перспектива күштірек (жақын шеттер үлкейеді, алыстары кішірейеді), көбірек — жазығырақ. 1600 px — 1080 суреттегі әдеттегі объектив сияқты.</translation>
+    </message>
+    <message>
+        <source>Perspective (viewer distance)</source>
+        <translation>Перспектива (көрерменге дейінгі қашықтық)</translation>
+    </message>
+    <message>
+        <source>Animation of the whole title</source>
+        <translation>Бүкіл титрдің анимациясы</translation>
+    </message>
+    <message>
+        <source>A ready In and Out for all layers at once, one after another. It fills the «Appearing» and «Leaving» of each layer below — change them after if you like.</source>
+        <translation>Барлық қабаттарға бірден дайын пайда болу мен кету, бірінен соң бірі. Төмендегі әр қабаттың «Пайда болу» және «Кету» бөлімдерін толтырады — кейін оларды өзгертуге болады.</translation>
+    </message>
+    <message>
+        <source>Each next layer starts this much later (0 — all together)</source>
+        <translation>Әр келесі қабат осынша кешірек басталады (0 — бәрі бірге)</translation>
+    </message>
+    <message>
+        <source>One after another</source>
+        <translation>Бірінен соң бірі</translation>
+    </message>
+    <message>
+        <source>all layers</source>
+        <translation>барлық қабаттар</translation>
+    </message>
+    <message>
+        <source>the selected layers</source>
+        <translation>таңдалған қабаттар</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Неге</translation>
+    </message>
+    <message>
+        <source>Apply and play</source>
+        <translation>Қолдану және ойнату</translation>
+    </message>
+    <message>
+        <source>The motion goes to the layers (Ctrl+Z — back) and the title plays In → Hold → Out once</source>
+        <translation>Қозғалыс қабаттарға беріледі (Ctrl+Z — қайтару) және титр бір рет ойнатылады: пайда болу → тұрыс → кету</translation>
+    </message>
+    <message>
+        <source>All layers</source>
+        <translation>Барлық қабаттар</translation>
+    </message>
+    <message>
+        <source>The selected layers</source>
+        <translation>Таңдалған қабаттар</translation>
+    </message>
+    <message>
+        <source>One after another: %1 s… (the «Animation» tab)</source>
+        <translation>Бірінен соң бірі: %1 с… («Анимация» қойындысы)</translation>
+    </message>
+    <message>
+        <source>Edit the text</source>
+        <translation>Мәтінді өзгерту</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Көшіру</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Қиып алу</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Қою</translation>
+    </message>
+    <message>
+        <source>Bring forward</source>
+        <translation>Бір алға</translation>
+    </message>
+    <message>
+        <source>Send backward</source>
+        <translation>Бір артқа</translation>
+    </message>
+    <message>
+        <source>Bring to the front</source>
+        <translation>Алдыңғы жоспарға</translation>
+    </message>
+    <message>
+        <source>Send to the back</source>
+        <translation>Артқы жоспарға</translation>
+    </message>
+    <message>
+        <source>Centre on the canvas</source>
+        <translation>Кенептің ортасына</translation>
+    </message>
+    <message>
+        <source>Animate the selected</source>
+        <translation>Таңдалғандардың анимациясы</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Барлығын таңдау</translation>
+    </message>
+    <message>
+        <source>Add a layer</source>
+        <translation>Қабат қосу</translation>
+    </message>
+    <message>
+        <source>Fit the picture</source>
+        <translation>Сурет терезеге</translation>
+    </message>
+    <message>
+        <source>100 %</source>
+        <translation>100 %</translation>
+    </message>
+    <message>
+        <source>New empty title</source>
+        <translation>Жаңа бос титр</translation>
+    </message>
+    <message>
+        <source>3D tilt X</source>
+        <translation>3D еңкею X</translation>
+    </message>
+    <message>
+        <source>3D turn Y</source>
+        <translation>3D бұрылыс Y</translation>
+    </message>
+    <message>
+        <source>3D depth Z</source>
+        <translation>3D тереңдік Z</translation>
+    </message>
+    <message>
+        <source>Zoom out (grows and fades)</source>
+        <translation>Үлкейіп кету (өседі және солады)</translation>
+    </message>
+    <message>
+        <source>Zoom in (from big)</source>
+        <translation>Үлкеннен кіру</translation>
+    </message>
+    <message>
+        <source>Pop out</source>
+        <translation>Жиырылып кету</translation>
+    </message>
+    <message>
+        <source>Pop in</source>
+        <translation>Атылып шығу</translation>
+    </message>
+    <message>
+        <source>Fall down</source>
+        <translation>Төмен құлау</translation>
+    </message>
+    <message>
+        <source>Drop in with a bounce</source>
+        <translation>Жоғарыдан секіріп түсу</translation>
+    </message>
+    <message>
+        <source>Fold to a line</source>
+        <translation>Сызыққа бүктелу</translation>
+    </message>
+    <message>
+        <source>Unfold from a line</source>
+        <translation>Сызықтан жазылу</translation>
+    </message>
+    <message>
+        <source>Squeeze sideways</source>
+        <translation>Жанына қысылу</translation>
+    </message>
+    <message>
+        <source>Stretch open sideways</source>
+        <translation>Жанына ашылу</translation>
+    </message>
+    <message>
+        <source>Fly out to the left (motion blur)</source>
+        <translation>Солға ұшып кету (қозғалыс бұлдырлығы)</translation>
+    </message>
+    <message>
+        <source>Fly in from the left (motion blur)</source>
+        <translation>Сол жақтан ұшып кіру (қозғалыс бұлдырлығы)</translation>
+    </message>
+    <message>
+        <source>Fly out to the right (motion blur)</source>
+        <translation>Оңға ұшып кету (қозғалыс бұлдырлығы)</translation>
+    </message>
+    <message>
+        <source>Fly in from the right (motion blur)</source>
+        <translation>Оң жақтан ұшып кіру (қозғалыс бұлдырлығы)</translation>
+    </message>
+    <message>
+        <source>3D: flip away (horizontal axis)</source>
+        <translation>3D: аударылып кету (көлденең ось)</translation>
+    </message>
+    <message>
+        <source>3D: flip in (horizontal axis)</source>
+        <translation>3D: аударылып пайда болу (көлденең ось)</translation>
+    </message>
+    <message>
+        <source>3D: flip away (vertical axis)</source>
+        <translation>3D: аударылып кету (тік ось)</translation>
+    </message>
+    <message>
+        <source>3D: flip in (vertical axis)</source>
+        <translation>3D: аударылып пайда болу (тік ось)</translation>
+    </message>
+    <message>
+        <source>3D: door closes</source>
+        <translation>3D: есік жабылады</translation>
+    </message>
+    <message>
+        <source>3D: door opens</source>
+        <translation>3D: есік ашылады</translation>
+    </message>
+    <message>
+        <source>3D: fly away into the distance</source>
+        <translation>3D: алысқа ұшып кету</translation>
+    </message>
+    <message>
+        <source>3D: come from the distance</source>
+        <translation>3D: алыстан ұшып келу</translation>
+    </message>
+    <message>
+        <source>3D: fly at the viewer</source>
+        <translation>3D: көрерменге қарай ұшу</translation>
+    </message>
+    <message>
+        <source>3D: come from behind the camera</source>
+        <translation>3D: камераның артынан ұшып келу</translation>
+    </message>
+    <message>
+        <source>3D: spin out</source>
+        <translation>3D: айналып кету</translation>
+    </message>
+    <message>
+        <source>3D: spin in</source>
+        <translation>3D: айналып пайда болу</translation>
+    </message>
+    <message>
+        <source>3D: tumble away</source>
+        <translation>3D: домаланып кету</translation>
+    </message>
+    <message>
+        <source>3D: tumble in</source>
+        <translation>3D: домаланып кіру</translation>
+    </message>
+    <message>
+        <source>Ticker: run right to left</source>
+        <translation>Жүгірмелі жол: оңнан солға</translation>
+    </message>
+    <message>
+        <source>Credits: roll up</source>
+        <translation>Титрлер: жоғары айналдыру</translation>
+    </message>
+    <message>
+        <source>3D: swing</source>
+        <translation>3D: тербелу</translation>
+    </message>
+    <message>
+        <source>3D: float in depth</source>
+        <translation>3D: тереңдікте қалқу</translation>
+    </message>
+    <message>
+        <source>3D: keep turning</source>
+        <translation>3D: үнемі айналу</translation>
+    </message>
+    <message>
+        <source>Breathe (slow)</source>
+        <translation>Тыныс (баяу)</translation>
+    </message>
+    <message>
+        <source>Shake</source>
+        <translation>Дірілдеу</translation>
+    </message>
+    <message>
+        <source>Lower thirds</source>
+        <translation>Тақтайшалар (төменгі үштен бір)</translation>
+    </message>
+    <message>
+        <source>Accent bar and plate</source>
+        <translation>Екпінді жолақ пен тақтайша</translation>
+    </message>
+    <message>
+        <source>Two bars (name and position)</source>
+        <translation>Екі жолақ (аты және лауазымы)</translation>
+    </message>
+    <message>
+        <source>Minimal: text and a line</source>
+        <translation>Минимализм: мәтін мен сызық</translation>
+    </message>
+    <message>
+        <source>Glass plate</source>
+        <translation>Шыны тақтайша</translation>
+    </message>
+    <message>
+        <source>Neon</source>
+        <translation>Неон</translation>
+    </message>
+    <message>
+        <source>3D: plate flips in</source>
+        <translation>3D: тақтайша аударылып шығады</translation>
+    </message>
+    <message>
+        <source>3D: plate opens like a door</source>
+        <translation>3D: тақтайша есік сияқты ашылады</translation>
+    </message>
+    <message>
+        <source>Sport: number and player</source>
+        <translation>Спорт: нөмір және ойыншы</translation>
+    </message>
+    <message>
+        <source>News</source>
+        <translation>Жаңалықтар</translation>
+    </message>
+    <message>
+        <source>Breaking news</source>
+        <translation>Шұғыл жаңалық</translation>
+    </message>
+    <message>
+        <source>Ticker (running line)</source>
+        <translation>Жүгірмелі жол</translation>
+    </message>
+    <message>
+        <source>Headline with clock</source>
+        <translation>Сағаты бар тақырып</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Толық экран</translation>
+    </message>
+    <message>
+        <source>3D title: from the distance, away at the viewer</source>
+        <translation>3D-титр: алыстан келеді, көрерменге қарай кетеді</translation>
+    </message>
+    <message>
+        <source>Chapter</source>
+        <translation>Тарау</translation>
+    </message>
+    <message>
+        <source>Quote card</source>
+        <translation>Дәйексөз</translation>
+    </message>
+    <message>
+        <source>Credits (roll up)</source>
+        <translation>Соңғы титрлер (жоғары айналдыру)</translation>
+    </message>
+    <message>
+        <source>3D: words tumble in</source>
+        <translation>3D: сөздер домаланып кіреді</translation>
+    </message>
+    <message>
+        <source>Timers and clocks</source>
+        <translation>Таймерлер мен сағаттар</translation>
+    </message>
+    <message>
+        <source>Big countdown with a bar</source>
+        <translation>Жолағы бар үлкен кері санау</translation>
+    </message>
+    <message>
+        <source>Countdown in the corner</source>
+        <translation>Бұрыштағы кері санау</translation>
+    </message>
+    <message>
+        <source>Clock in the corner</source>
+        <translation>Бұрыштағы сағат</translation>
+    </message>
+    <message>
+        <source>3D countdown card</source>
+        <translation>3D кері санау картасы</translation>
+    </message>
+    <message>
+        <source>Social and bugs</source>
+        <translation>Әлеуметтік желілер мен белгілер</translation>
+    </message>
+    <message>
+        <source>LIVE bug</source>
+        <translation>«ТІКЕЛЕЙ ЭФИР» белгісі</translation>
+    </message>
+    <message>
+        <source>Subscribe</source>
+        <translation>Жазылу</translation>
+    </message>
+    <message>
+        <source>Location tag</source>
+        <translation>Орын белгісі</translation>
+    </message>
+    <message>
+        <source>Channel name in the corner</source>
+        <translation>Бұрыштағы арна атауы</translation>
+    </message>
+    <message>
+        <source>Fade</source>
+        <translation>Еру</translation>
+    </message>
+    <message>
+        <source>Slide in from the left, out to the left</source>
+        <translation>Сол жақтан кіру, солға кету</translation>
+    </message>
+    <message>
+        <source>Fly through (motion blur)</source>
+        <translation>Өте ұшу (қозғалыс бұлдырлығы)</translation>
+    </message>
+    <message>
+        <source>Wipe</source>
+        <translation>Перде</translation>
+    </message>
+    <message>
+        <source>Pop</source>
+        <translation>Атылу</translation>
+    </message>
+    <message>
+        <source>Drop with a bounce</source>
+        <translation>Секіріп түсу</translation>
+    </message>
+    <message>
+        <source>Unfold</source>
+        <translation>Жазылу</translation>
+    </message>
+    <message>
+        <source>Typewriter (texts), fade (the rest)</source>
+        <translation>Жазу машинкасы (мәтіндер), еру (қалғаны)</translation>
+    </message>
+    <message>
+        <source>3D flip</source>
+        <translation>3D аудару</translation>
+    </message>
+    <message>
+        <source>3D door</source>
+        <translation>3D есік</translation>
+    </message>
+    <message>
+        <source>3D: from the distance, away at the viewer</source>
+        <translation>3D: алыстан, көрерменге қарай кету</translation>
+    </message>
+    <message>
+        <source>3D spin</source>
+        <translation>3D айналу</translation>
+    </message>
+    <message>
+        <source>3D tumble</source>
+        <translation>3D домалау</translation>
+    </message>
+    <message>
+        <source>No animation (cut)</source>
+        <translation>Анимациясыз (кесу)</translation>
+    </message>
+    <message>
+        <source>Unlock the layer</source>
+        <translation>Қабатты құлыптан босату</translation>
+    </message>
+    <message>
+        <source>Lock the layer</source>
+        <translation>Қабатты құлыптау</translation>
+    </message>
+    <message>
+        <source>Hide the layer</source>
+        <translation>Қабатты жасыру</translation>
+    </message>
+    <message>
+        <source>Show the layer</source>
+        <translation>Қабатты көрсету</translation>
+    </message>
+    <message>
+        <source>Put into a group</source>
+        <translation>Топқа біріктіру</translation>
+    </message>
 </context>
 <context>
     <name>Triggers</name>

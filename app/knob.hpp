@@ -5,7 +5,7 @@
  *   Look::Dial   - a round knob (title above, the number below): drag up / down (right / left too),
  *   Look::Slider - a horizontal slider (the number on its right; the title, if any, on its left): drag along
  *                  it, a click beside the handle moves it there.
- * Both: Shift (or Ctrl) - finer, wheel - small steps (Shift finer), double click - the default value,
+ * Both: Shift (or Ctrl) - finer, wheel - small steps (Shift finer), double click or right click - the default value,
  * arrows / Page Up / Page Down with the focus, a click on the number - type a value (Enter). The number is
  * never cut: its field is as wide as the widest value; the title wraps.
  * Scales: linear, logarithmic (frequency, Q, times; `logOffset` for ranges from 0); `minusInf` shows the
@@ -355,6 +355,11 @@ inline void Face::paintEvent(QPaintEvent *)
 
 inline void Face::mousePressEvent(QMouseEvent *e)
 {
+	if (e->button() == Qt::RightButton) { /* the program's rule: right click = back to the default */
+		k_->Change(k_->GetSpec().def);
+		e->accept();
+		return;
+	}
 	if (e->button() != Qt::LeftButton)
 		return;
 	setFocus(Qt::MouseFocusReason);
