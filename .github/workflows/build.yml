@@ -220,6 +220,17 @@ jobs:
           if ($report) { Get-Content $report.FullName | ForEach-Object { Write-Host $_ } } else { Write-Host 'no report' }
           $logs = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -Filter *.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
           if ($logs) { Select-String -Path $logs.FullName -Pattern '\[stress\]' | Select-Object -First 60 | ForEach-Object { Write-Host $_.Line } }
+          # freezes: what the log says about them and the stacks of the first two dumps (cdb from the Windows SDK, if there)
+          if ($logs) { Select-String -Path $logs.FullName -Pattern 'freeze|froze|hang|stood still|did not answer' | Select-Object -First 40 | ForEach-Object { Write-Host $_.Line } }
+          $cdb = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          $dumps = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/crashes') -Filter 'myobs-hang-*.dmp' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -First 2
+          foreach ($d in $dumps) {
+            Write-Host "=== $($d.Name)"
+            if ($cdb) {
+              $sym = (Resolve-Path 'runtime/bin/64bit').Path
+              & $cdb.FullName -z $d.FullName -y "$sym;srv*" -c '.ecxr; ~*k 25; q' 2>&1 | Select-String -Pattern 'myobs|obs!|libobs|Qt6|ntdll!Nt|KERNELBASE!Wait|^\s*#|^ *[0-9a-f]+ Id:' | Select-Object -First 220 | ForEach-Object { Write-Host $_.Line }
+            } else { Write-Host 'no cdb on this runner' }
+          }
           if ($code -ne 0) { throw "crash test: exit code $code" }
 
       - name: Upload the crash test report and its unread pictures
