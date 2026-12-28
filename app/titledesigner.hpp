@@ -1896,7 +1896,7 @@ private:
 		animScroll_ = Scroller();
 		tabs_->addTab(propsScroll_, TT("Layer"));
 		tabs_->addTab(animScroll_, TT("Animation"));
-		tabs_->addTab(DataTab(), TT("Data"));
+		tabs_->addTab(Scroll(DataTab()), TT("Data")); /* a short window: it scrolls, nothing squeezed */
 		tabs_->addTab(Scroll(DocTab()), TT("Title and timer"));
 		hsplit->addWidget(tabs_);
 		hsplit->setStretchFactor(0, 0);
@@ -2827,7 +2827,7 @@ private:
 		hint->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
 		v->addWidget(hint);
 		rows_ = new QTableWidget(w);
-		rows_->setMinimumHeight(60);
+		rows_->setMinimumHeight(140);
 		rows_->setObjectName("titleRows");
 		rows_->setSelectionBehavior(QAbstractItemView::SelectRows);
 		rows_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
