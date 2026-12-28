@@ -4194,10 +4194,11 @@ void TestTitles()
 	});
 	const int left = (int)(kW * 0.05), bottom = (int)(kH * 0.95);
 	/* the text sources are made on the title's first ticks (graphics thread): a loaded CI machine can
-	 * take a while for those; the picture is read again until the text is there (at most 3 s) */
+	 * take a while for those (seen: more than 3 s on a busy runner); the picture is read again until the
+	 * text is there (at most 9 s) */
 	std::vector<uint8_t> img;
 	int boxPx = 0, textPx = 0, maxX = 0, waited = 0;
-	for (int attempt = 0; attempt < 10; attempt++) {
+	for (int attempt = 0; attempt < 30; attempt++) {
 		std::this_thread::sleep_for(std::chrono::milliseconds(attempt ? 300 : 400)); /* ticks: texts and layout */
 		waited += attempt ? 300 : 400;
 		img = RenderRGBA(title);
