@@ -2823,8 +2823,11 @@ private:
 		v->setContentsMargins(6, 6, 6, 6);
 		auto *hint = new QLabel(TT("Fields: text layers with a field name. Their text changes without the designer — the tile's «Text», hot keys, OSC / commands «title/set <input> <field> <text>», triggers. Rows: a list of names; «title/next» / «title/prev» show the next / previous row."), w);
 		hint->setWordWrap(true);
+		/* never squeezed below its text (a short window: the table gives way) */
+		hint->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
 		v->addWidget(hint);
 		rows_ = new QTableWidget(w);
+		rows_->setMinimumHeight(60);
 		rows_->setObjectName("titleRows");
 		rows_->setSelectionBehavior(QAbstractItemView::SelectRows);
 		rows_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
