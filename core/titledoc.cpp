@@ -21,10 +21,10 @@ constexpr double kPi = 3.14159265358979323846;
 const char *kTypeWords[kLayerTypes] = {"text", "rect", "ellipse", "line", "image", "logo", "timer", "group"};
 const char *kTypeNames[kLayerTypes] = {"Text", "Rectangle", "Ellipse", "Line", "Picture", "Logo", "Timer / clock", "Group"};
 const char *kPropWords[kProps] = {"x", "y", "w", "h", "rot", "ax", "ay", "sx", "sy", "opacity",
-				  "crop_l", "crop_t", "crop_r", "crop_b", "blur", "reveal"};
+				  "crop_l", "crop_t", "crop_r", "crop_b", "blur", "reveal", "rot_x", "rot_y", "z"};
 const char *kPropNames[kProps] = {"Position X", "Position Y", "Width", "Height", "Rotation", "Anchor X", "Anchor Y",
 				  "Scale X", "Scale Y", "Opacity", "Crop left", "Crop top", "Crop right", "Crop bottom",
-				  "Blur", "Typewriter"};
+				  "Blur", "Typewriter", "3D tilt X", "3D turn Y", "3D depth Z"};
 const char *kEaseWords[kEases] = {"linear", "in", "out", "inout", "backin", "backout", "elasticin", "elasticout", "hold"};
 const char *kEaseNames[kEases] = {"Linear", "Ease in", "Ease out", "Ease in and out", "Back (start)", "Back (end)",
 				  "Elastic (start)", "Elastic (end)", "Hold (jump)"};
@@ -162,6 +162,8 @@ void WriteLayer(obs_data_t *o, const Layer &l)
 		obs_data_set_bool(o, "caps", l.caps);
 		obs_data_set_bool(o, "reveal_words", l.revealWords);
 	}
+	if (l.timerBar)
+		obs_data_set_int(o, "timer_bar", l.timerBar);
 	if (l.type == LayerType::Image || l.type == LayerType::Logo) {
 		obs_data_set_string(o, "asset", l.asset.c_str());
 		obs_data_set_int(o, "fit", l.fit);
@@ -266,6 +268,7 @@ Layer ReadLayer(obs_data_t *o)
 	l.wrap = GetB(o, "wrap", l.wrap);
 	l.caps = GetB(o, "caps", l.caps);
 	l.revealWords = GetB(o, "reveal_words", l.revealWords);
+	l.timerBar = std::clamp((int)GetI(o, "timer_bar", 0), 0, 2);
 	l.asset = GetS(o, "asset");
 	l.fit = std::clamp((int)GetI(o, "fit", l.fit), 0, 2);
 	{
@@ -382,6 +385,11 @@ PropRange PropLimits(Prop p)
 		return {0, 200, 0, 1, " px"};
 	case Prop::Reveal:
 		return {0, 100, 100, 1, " %"};
+	case Prop::RotX:
+	case Prop::RotY:
+		return {-3600, 3600, 0, 1, "°"};
+	case Prop::Z:
+		return {-20000, 20000, 0, 1, " px"};
 	}
 	return {0, 1, 0, 1, ""};
 }
@@ -423,8 +431,27 @@ const char *PresetName(Preset p, bool out)
 	case Preset::TypeLetters: return out ? "Typewriter back, by letters" : "Typewriter, by letters";
 	case Preset::TypeWords: return out ? "Typewriter back, by words" : "Typewriter, by words";
 	case Preset::Blur: return out ? "Blur out" : "Blur in";
+	case Preset::Zoom: return out ? "Zoom out (grows and fades)" : "Zoom in (from big)";
+	case Preset::Pop: return out ? "Pop out" : "Pop in";
+	case Preset::Drop: return out ? "Fall down" : "Drop in with a bounce";
+	case Preset::Unfold: return out ? "Fold to a line" : "Unfold from a line";
+	case Preset::Stretch: return out ? "Squeeze sideways" : "Stretch open sideways";
+	case Preset::SlideBlurLeft: return out ? "Fly out to the left (motion blur)" : "Fly in from the left (motion blur)";
+	case Preset::SlideBlurRight: return out ? "Fly out to the right (motion blur)" : "Fly in from the right (motion blur)";
+	case Preset::FlipX: return out ? "3D: flip away (horizontal axis)" : "3D: flip in (horizontal axis)";
+	case Preset::FlipY: return out ? "3D: flip away (vertical axis)" : "3D: flip in (vertical axis)";
+	case Preset::Door: return out ? "3D: door closes" : "3D: door opens";
+	case Preset::FlyFar: return out ? "3D: fly away into the distance" : "3D: come from the distance";
+	case Preset::FlyCamera: return out ? "3D: fly at the viewer" : "3D: come from behind the camera";
+	case Preset::Spin3D: return out ? "3D: spin out" : "3D: spin in";
+	case Preset::Tumble: return out ? "3D: tumble away" : "3D: tumble in";
 	}
 	return "";
+}
+bool PresetIs3D(Preset p)
+{
+	return p == Preset::FlipX || p == Preset::FlipY || p == Preset::Door || p == Preset::FlyFar || p == Preset::FlyCamera ||
+	       p == Preset::Spin3D || p == Preset::Tumble;
 }
 const char *LoopPresetName(LoopPreset p)
 {
@@ -435,6 +462,13 @@ const char *LoopPresetName(LoopPreset p)
 	case LoopPreset::Bob: return "Float up and down";
 	case LoopPreset::Spin: return "Spin";
 	case LoopPreset::Sway: return "Sway";
+	case LoopPreset::Crawl: return "Ticker: run right to left";
+	case LoopPreset::Roll: return "Credits: roll up";
+	case LoopPreset::Swing3D: return "3D: swing";
+	case LoopPreset::Float3D: return "3D: float in depth";
+	case LoopPreset::Turn3D: return "3D: keep turning";
+	case LoopPreset::Breathe: return "Breathe (slow)";
+	case LoopPreset::Shake: return "Shake";
 	}
 	return "";
 }
@@ -556,6 +590,7 @@ void WriteDoc(obs_data_t *o, const Doc &d)
 	obs_data_set_bool(o, "loop_hold", d.loopHold);
 	obs_data_set_bool(o, "wait_out", d.waitOut);
 	obs_data_set_int(o, "text_fade_ms", d.textFadeMs);
+	obs_data_set_double(o, "persp", d.persp);
 	obs_data_set_string(o, "template", d.tpl.c_str());
 	{
 		ArrayRef layers(obs_data_array_create());
@@ -616,6 +651,7 @@ Doc ReadDoc(obs_data_t *o)
 	d.loopHold = GetB(o, "loop_hold", d.loopHold);
 	d.waitOut = GetB(o, "wait_out", d.waitOut);
 	d.textFadeMs = std::clamp((int)GetI(o, "text_fade_ms", d.textFadeMs), 0, 5000);
+	d.persp = std::clamp(GetD(o, "persp", d.persp), 200.0, 20000.0);
 	d.tpl = GetS(o, "template");
 	d.layers.clear();
 	{
@@ -822,6 +858,18 @@ void GenPhase(const Doc &d, Layer &l, const SimpleAnim &a, bool out)
 	};
 	double left = 0, right = 0, up = 0, down = 0;
 	Offscreen(d, l, left, right, up, down);
+	/* a motion that no two keys describe (a circle, a curve of opacity): sampled in 12 steps along the
+	 * phase's curve, linear between them; fn(k): k = 0 the layer's own value, 1 the hidden end. `eased`:
+	 * k follows the phase's curve, else k is the plain time fraction (in: 1 -> 0, out: 0 -> 1) */
+	auto sampled = [&](Prop prop, const std::function<double(double)> &fn, bool eased) {
+		constexpr int n = 12;
+		for (int i = 0; i <= n; i++) {
+			const double f = (double)i / n;                       /* time fraction of the phase */
+			const double q = eased ? EaseValue(e, f) : f;          /* progress of the motion */
+			const double k = out ? q : 1.0 - q;                    /* 1 = hidden */
+			AddGen(l, prop, t0 + f * a.dur, fn(k), Ease::Linear);
+		}
+	};
 	switch (p) {
 	case Preset::None:
 		break;
@@ -867,6 +915,72 @@ void GenPhase(const Doc &d, Layer &l, const SimpleAnim &a, bool out)
 	case Preset::Blur:
 		anim(Prop::Blur, 40.0, e);
 		anim(Prop::Opacity, 0.0, e);
+		break;
+	case Preset::Zoom:
+		anim(Prop::ScaleX, l.Get(Prop::ScaleX) * 2.5, e);
+		anim(Prop::ScaleY, l.Get(Prop::ScaleY) * 2.5, e);
+		anim(Prop::Opacity, 0.0, e);
+		anim(Prop::Blur, 24.0, e);
+		break;
+	case Preset::Pop:
+		anim(Prop::ScaleX, 0.0, out ? Ease::BackIn : Ease::BackOut);
+		anim(Prop::ScaleY, 0.0, out ? Ease::BackIn : Ease::BackOut);
+		break;
+	case Preset::Drop:
+		anim(Prop::Y, l.Get(Prop::Y) + (out ? down : -up), out ? Ease::In : Ease::BackOut);
+		break;
+	case Preset::Unfold:
+		anim(Prop::ScaleY, 0.0, e);
+		break;
+	case Preset::Stretch:
+		anim(Prop::ScaleX, 0.0, e);
+		break;
+	case Preset::SlideBlurLeft:
+	case Preset::SlideBlurRight: {
+		const bool toLeft = p == Preset::SlideBlurLeft;
+		anim(Prop::X, l.Get(Prop::X) + (toLeft ? -left : right), e);
+		/* the blur only while it moves fast: full at the far end, none at rest */
+		anim(Prop::Blur, 30.0, e);
+		break;
+	}
+	case Preset::FlipX:
+		anim(Prop::RotX, l.Get(Prop::RotX) + (out ? -90.0 : 90.0), e);
+		sampled(Prop::Opacity, [&](double k) { return l.Get(Prop::Opacity) * std::clamp(1.0 - k * 1.25, 0.0, 1.0); }, false);
+		break;
+	case Preset::FlipY:
+		anim(Prop::RotY, l.Get(Prop::RotY) + (out ? 90.0 : -90.0), e);
+		sampled(Prop::Opacity, [&](double k) { return l.Get(Prop::Opacity) * std::clamp(1.0 - k * 1.25, 0.0, 1.0); }, false);
+		break;
+	case Preset::Door: {
+		/* turns around the layer's left edge: the anchor moves on a circle around that hinge */
+		const double sx = l.Get(Prop::ScaleX) / 100.0;
+		const double dx = l.Get(Prop::AnchorX) / 100.0 * l.Get(Prop::W) * sx;
+		const double x = l.Get(Prop::X), z = l.Get(Prop::Z), ry = l.Get(Prop::RotY);
+		auto ang = [&](double k) { return 100.0 * k * kPi / 180.0; }; /* k: 0 at rest, 1 hidden */
+		sampled(Prop::RotY, [&](double k) { return ry + 100.0 * k; }, true);
+		sampled(Prop::X, [&](double k) { return x - dx + dx * std::cos(ang(k)); }, true);
+		sampled(Prop::Z, [&](double k) { return z - dx * std::sin(ang(k)); }, true);
+		sampled(Prop::Opacity, [&](double k) { return l.Get(Prop::Opacity) * std::clamp((1.0 - k) * 3.0, 0.0, 1.0); }, false);
+		break;
+	}
+	case Preset::FlyFar:
+		anim(Prop::Z, l.Get(Prop::Z) + 6000.0, e);
+		sampled(Prop::Opacity, [&](double k) { return l.Get(Prop::Opacity) * std::clamp((1.0 - k) * 2.5, 0.0, 1.0); }, false);
+		break;
+	case Preset::FlyCamera:
+		anim(Prop::Z, l.Get(Prop::Z) - d.persp * 0.93, e);
+		sampled(Prop::Opacity, [&](double k) { return l.Get(Prop::Opacity) * std::clamp((1.0 - k) * 4.0, 0.0, 1.0); }, false);
+		break;
+	case Preset::Spin3D:
+		anim(Prop::RotY, l.Get(Prop::RotY) + (out ? 360.0 : -360.0), e);
+		anim(Prop::ScaleX, l.Get(Prop::ScaleX) * 0.2, e);
+		anim(Prop::ScaleY, l.Get(Prop::ScaleY) * 0.2, e);
+		anim(Prop::Opacity, 0.0, e);
+		break;
+	case Preset::Tumble:
+		anim(Prop::Y, l.Get(Prop::Y) + (out ? down : -up), out ? Ease::In : Ease::Out);
+		anim(Prop::RotX, l.Get(Prop::RotX) + (out ? 200.0 : -200.0), out ? Ease::In : Ease::Out);
+		anim(Prop::Rotation, l.Get(Prop::Rotation) + (out ? 35.0 : -35.0), out ? Ease::In : Ease::Out);
 		break;
 	}
 }
@@ -918,6 +1032,51 @@ void GenLoop(const Doc &d, Layer &l)
 	case LoopPreset::Sway: {
 		const double r = l.Get(Prop::Rotation), a = amt > 0 ? amt : 5.0;
 		cycle(Prop::Rotation, {r, r + a, r, r - a});
+		break;
+	}
+	case LoopPreset::Crawl:
+	case LoopPreset::Roll: {
+		/* one pass per cycle: from off the canvas on one side to off the other, linear, then jump back */
+		double left = 0, right = 0, up = 0, down = 0;
+		Offscreen(d, l, left, right, up, down);
+		const bool crawl = p == LoopPreset::Crawl;
+		const Prop prop = crawl ? Prop::X : Prop::Y;
+		const double base = l.Get(prop);
+		const double from = crawl ? base + right : base + down, to = crawl ? base - left : base - up;
+		for (int c = 0; c < n; c++) {
+			const double ts = d.inEnd + c * period;
+			AddGen(l, prop, ts, from, Ease::Linear);
+			AddGen(l, prop, ts + period - 0.0005, to, Ease::Hold);
+		}
+		break;
+	}
+	case LoopPreset::Swing3D: {
+		const double r = l.Get(Prop::RotY), a = amt > 0 ? amt : 20.0;
+		cycle(Prop::RotY, {r, r + a, r, r - a});
+		break;
+	}
+	case LoopPreset::Float3D: {
+		const double r = l.Get(Prop::RotX), a = amt > 0 ? amt : 10.0, z = l.Get(Prop::Z);
+		cycle(Prop::RotX, {r, r + a, r, r - a});
+		cycle(Prop::Z, {z, z + a * 8.0, z, z - a * 4.0});
+		break;
+	}
+	case LoopPreset::Turn3D: {
+		const double r = l.Get(Prop::RotY);
+		AddGen(l, Prop::RotY, d.inEnd, r, Ease::Linear);
+		AddGen(l, Prop::RotY, d.outStart, r + 360.0 * n * (amt < 0 ? -1.0 : 1.0), Ease::Linear);
+		break;
+	}
+	case LoopPreset::Breathe: {
+		const double k = 1.0 + (amt > 0 ? amt : 4.0) / 100.0, o = l.Get(Prop::Opacity);
+		cycle(Prop::ScaleX, {l.Get(Prop::ScaleX), l.Get(Prop::ScaleX) * k});
+		cycle(Prop::ScaleY, {l.Get(Prop::ScaleY), l.Get(Prop::ScaleY) * k});
+		cycle(Prop::Opacity, {o, o * 0.85});
+		break;
+	}
+	case LoopPreset::Shake: {
+		const double x = l.Get(Prop::X), a = amt > 0 ? amt : 6.0;
+		cycle(Prop::X, {x, x + a, x - a, x + a * 0.5, x - a * 0.5, x});
 		break;
 	}
 	}
@@ -1080,6 +1239,137 @@ Affine CanvasMatrix(const Doc &d, int index, double t, const std::map<std::strin
 		i = l.parent.empty() ? -1 : d.Find(l.parent);
 	}
 	return m;
+}
+
+/* ---- 3D ---- */
+
+bool Homography::Map(double x, double y, double &ox, double &oy) const
+{
+	const double w = m[6] * x + m[7] * y + m[8];
+	if (w <= 1e-6)
+		return false;
+	ox = (m[0] * x + m[1] * y + m[2]) / w;
+	oy = (m[3] * x + m[4] * y + m[5]) / w;
+	return true;
+}
+
+Homography Homography::operator*(const Homography &o) const
+{
+	Homography r;
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+			r.m[i * 3 + j] = m[i * 3] * o.m[j] + m[i * 3 + 1] * o.m[3 + j] + m[i * 3 + 2] * o.m[6 + j];
+	return r;
+}
+
+Homography Homography::Inverse() const
+{
+	const double *a = m;
+	const double c0 = a[4] * a[8] - a[5] * a[7], c1 = a[5] * a[6] - a[3] * a[8], c2 = a[3] * a[7] - a[4] * a[6];
+	const double det = a[0] * c0 + a[1] * c1 + a[2] * c2;
+	Homography r;
+	if (std::fabs(det) < 1e-18) {
+		for (double &x : r.m)
+			x = 0.0;
+		return r;
+	}
+	const double k = 1.0 / det;
+	r.m[0] = c0 * k;
+	r.m[1] = (a[2] * a[7] - a[1] * a[8]) * k;
+	r.m[2] = (a[1] * a[5] - a[2] * a[4]) * k;
+	r.m[3] = c1 * k;
+	r.m[4] = (a[0] * a[8] - a[2] * a[6]) * k;
+	r.m[5] = (a[2] * a[3] - a[0] * a[5]) * k;
+	r.m[6] = c2 * k;
+	r.m[7] = (a[1] * a[6] - a[0] * a[7]) * k;
+	r.m[8] = (a[0] * a[4] - a[1] * a[3]) * k;
+	/* keep w positive in front of the viewer */
+	if (r.m[8] < 0.0)
+		for (double &x : r.m)
+			x = -x;
+	return r;
+}
+
+Homography Homography::From(const Affine &a)
+{
+	Homography h;
+	h.m[0] = a.a;
+	h.m[1] = a.c;
+	h.m[2] = a.e;
+	h.m[3] = a.b;
+	h.m[4] = a.d;
+	h.m[5] = a.f;
+	h.m[6] = h.m[7] = 0.0;
+	h.m[8] = 1.0;
+	return h;
+}
+
+bool Has3D(const std::array<double, kProps> &v)
+{
+	return std::fabs(v[(int)Prop::RotX]) > 1e-6 || std::fabs(v[(int)Prop::RotY]) > 1e-6 || std::fabs(v[(int)Prop::Z]) > 1e-6;
+}
+
+Homography LocalHomography(const std::array<double, kProps> &v, const Affine &M, double ccx, double ccy, double persp)
+{
+	/* the box point (x, y, 1) -> a point of the parent in 3D: rows of (x, y, 1) */
+	const double sx = v[(int)Prop::ScaleX] / 100.0, sy = v[(int)Prop::ScaleY] / 100.0;
+	const double ax = v[(int)Prop::AnchorX] / 100.0 * v[(int)Prop::W], ay = v[(int)Prop::AnchorY] / 100.0 * v[(int)Prop::H];
+	const double rz = v[(int)Prop::Rotation] * kPi / 180.0, ry = v[(int)Prop::RotY] * kPi / 180.0, rx = v[(int)Prop::RotX] * kPi / 180.0;
+	const double cz = std::cos(rz), sz = std::sin(rz), cy = std::cos(ry), sny = std::sin(ry), cx = std::cos(rx), snx = std::sin(rx);
+	struct Row {
+		double a, b, c;
+		Row operator*(double k) const { return {a * k, b * k, c * k}; }
+		Row operator+(const Row &o) const { return {a + o.a, b + o.b, c + o.c}; }
+		Row operator-(const Row &o) const { return {a - o.a, b - o.b, c - o.c}; }
+	};
+	const Row px{sx, 0.0, -sx * ax}, py{0.0, sy, -sy * ay};
+	/* Z (the 2D rotation), then Y (turn), then X (tilt) */
+	const Row r1x = px * cz - py * sz, r1y = px * sz + py * cz;
+	const Row r2x = r1x * cy, r2z = r1x * (-sny), r2y = r1y;
+	const Row r3y = r2y * cx - r2z * snx, r3z = r2y * snx + r2z * cx, r3x = r2x;
+	const Row qx = r3x + Row{0, 0, v[(int)Prop::X]}, qy = r3y + Row{0, 0, v[(int)Prop::Y]}, qz = r3z + Row{0, 0, v[(int)Prop::Z]};
+	/* the parent -> the canvas (affine), depth in canvas units, then perspective around the canvas centre */
+	const double km = std::sqrt(std::fabs(M.a * M.d - M.b * M.c));
+	const Row cxr = qx * M.a + qy * M.c + Row{0, 0, M.e}, cyr = qx * M.b + qy * M.d + Row{0, 0, M.f}, czr = qz * km;
+	Homography h;
+	const double f = persp > 1.0 ? persp : 1e12;
+	const Row hx = cxr + czr * (ccx / f), hy = cyr + czr * (ccy / f), hw = Row{0, 0, 1} + czr * (1.0 / f);
+	const Row rows[3] = {hx, hy, hw};
+	for (int i = 0; i < 3; i++) {
+		h.m[i * 3] = rows[i].a;
+		h.m[i * 3 + 1] = rows[i].b;
+		h.m[i * 3 + 2] = rows[i].c;
+	}
+	return h;
+}
+
+Homography CanvasHomography(const Doc &d, int index, double t, const std::map<std::string, std::pair<double, double>> *sizes)
+{
+	if (index < 0 || index >= (int)d.layers.size())
+		return Homography();
+	const Layer &l = d.layers[index];
+	std::array<double, kProps> v = Values(l, t);
+	if (sizes) {
+		auto it = sizes->find(l.id);
+		if (it != sizes->end()) {
+			v[(int)Prop::W] = it->second.first;
+			v[(int)Prop::H] = it->second.second;
+		}
+	}
+	const int pi = l.parent.empty() ? -1 : d.Find(l.parent);
+	if (pi < 0 || pi == index)
+		return LocalHomography(v, Affine(), d.w / 2.0, d.h / 2.0, d.persp);
+	/* as drawn: the layer into its group's flat picture, that picture through the group's own map
+	 * (the group's box -> the canvas, its groups included) */
+	const Affine flat = CanvasMatrix(d, pi, t, sizes);
+	const Homography inGroup = LocalHomography(v, flat, d.w / 2.0, d.h / 2.0, d.persp);
+	static thread_local int depth = 0;
+	if (depth > 32)
+		return inGroup;
+	depth++;
+	const Homography group = CanvasHomography(d, pi, t, sizes);
+	depth--;
+	return group * Homography::From(flat).Inverse() * inGroup;
 }
 
 std::vector<int> DrawOrder(const Doc &d)

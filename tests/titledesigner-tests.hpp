@@ -416,6 +416,172 @@ void OldTitles()
 	obs_source_release(old);
 }
 
+/* 0.17: 3D layers and groups (GPU = the CPU map), timer bars, the style library, motion presets */
+bool IsRed(const uint8_t *p)
+{
+	return p[3] > 200 && p[0] > 180 && p[1] < 60 && p[2] < 60;
+}
+int RedRows(const std::vector<uint8_t> &img, int x)
+{
+	int n = 0;
+	for (int y = 0; y < (int)kH; y++)
+		n += IsRed(Px(img, x, y)) ? 1 : 0;
+	return n;
+}
+td::Doc Box3D(double rotY, bool inGroup)
+{
+	td::Doc d = BoxDoc(0.5);
+	td::Layer &r = d.layers[0];
+	r.in = r.out = td::SimpleAnim();
+	if (!inGroup) {
+		r.Set(td::Prop::RotY, rotY);
+	} else { /* the same box inside a group that turns */
+		td::Layer g = td::NewLayer(d, td::LayerType::Group);
+		g.id = "grp";
+		g.Set(td::Prop::W, 600);
+		g.Set(td::Prop::H, 300);
+		g.Set(td::Prop::RotY, rotY);
+		g.in = g.out = td::SimpleAnim();
+		r.parent = "grp";
+		r.Set(td::Prop::AnchorX, 0);
+		r.Set(td::Prop::AnchorY, 0);
+		r.Set(td::Prop::X, 0);
+		r.Set(td::Prop::Y, 0);
+		d.layers.insert(d.layers.begin(), g);
+	}
+	td::RegenerateAll(d);
+	return d;
+}
+
+void ThreeD()
+{
+	for (bool group : {false, true}) {
+		const std::string what = group ? "a group" : "a layer";
+		const td::Doc d = Box3D(60.0, group);
+		obs_source_t *src = MakeDocTitle(d);
+		myobs::TitleScrub(src, 1.0);
+		const std::vector<uint8_t> img = Shot(src);
+		/* where the CPU puts the right and left edges (doc px; the test canvas is a third of it) */
+		const int bi = d.Find("box");
+		const td::Homography H = td::CanvasHomography(d, bi, 1.0);
+		double rx = 0, ry = 0, lx = 0, ly = 0;
+		H.Map(600, 150, rx, ry);
+		H.Map(0, 150, lx, ly);
+		const int xr = (int)std::lround(rx / 3.0), xl = (int)std::lround(lx / 3.0), yc = (int)kH / 2;
+		const bool edges = IsRed(Px(img, xr - 3, yc)) && !IsRed(Px(img, xr + 3, yc)) && IsRed(Px(img, xl + 3, yc)) && !IsRed(Px(img, xl - 3, yc));
+		const int hl = RedRows(img, xl + 4), hr = RedRows(img, xr - 4);
+		std::printf("  3D %s turned 60°: edges at x %d / %d (CPU), heights %d / %d rows
+", what.c_str(), xl, xr, hl, hr);
+		Check(edges, "title 3D: " + what + " turned 60° - its edges on the GPU where the CPU map puts them");
+		Check(hr > hl + 6, "title 3D: " + what + " in perspective - the near edge taller than the far one (" + std::to_string(hr) + " / " +
+					     std::to_string(hl) + ")");
+		obs_source_release(src);
+	}
+	{ /* edge on: almost nothing; behind the viewer: nothing */
+		obs_source_t *src = MakeDocTitle(Box3D(90.0, false));
+		myobs::TitleScrub(src, 1.0);
+		const std::vector<uint8_t> img = Shot(src);
+		int red = 0;
+		for (int y = 0; y < (int)kH; y++)
+			for (int x = 0; x < (int)kW; x++)
+				red += IsRed(Px(img, x, y)) ? 1 : 0;
+		Check(red < 400, "title 3D: turned 90° it is a thin line (" + std::to_string(red) + " px)");
+		obs_source_release(src);
+	}
+	{ /* a 3D preset: «come from the distance» - small at the start, full size at the end of the In */
+		td::Doc d = BoxDoc(0.5);
+		td::ApplyMotionPreset(d, "fly3d", {}, 0.0);
+		obs_source_t *src = MakeDocTitle(d);
+		myobs::TitleScrub(src, d.inEnd * 0.5);
+		const int mid = RedRows(Shot(src), (int)kW / 2);
+		myobs::TitleScrub(src, d.inEnd);
+		const std::vector<uint8_t> end = Shot(src);
+		const int full = RedRows(end, (int)kW / 2);
+		std::printf("  3D fly in: %d rows half way, %d rows at the end of the In (in %.2f s)
+", mid, full, d.inEnd);
+		Check(mid < full && full >= 95 && full <= 105, "title 3D: «from the distance» grows to its own size");
+		obs_source_release(src);
+	}
+}
+
+void TimerBar()
+{
+	td::Doc d = BoxDoc(0.5);
+	td::Layer &r = d.layers[0];
+	r.in = r.out = td::SimpleAnim();
+	r.timerBar = 1;
+	td::RegenerateAll(d);
+	obs_source_t *src = MakeDocTitle(d, [](obs_data_t *s) {
+		obs_data_set_int(s, "timer_mode", 0);
+		obs_data_set_double(s, "timer_duration", 10.0);
+	});
+	myobs::TitleScrub(src, 1.0);
+	const std::vector<uint8_t> full = Shot(src);
+	myobs::TitleTimerControl(src, myobs::TimerOp::Add, -7.5); /* 2.5 s of 10 left */
+	const std::vector<uint8_t> quarter = Shot(src);
+	const int y = (int)kH / 2;
+	/* the box: doc x 660..1260 -> test 220..420; a quarter left = 220..270 */
+	Check(IsRed(Px(full, 410, y)), "title timer bar: full at the start of the countdown");
+	Check(IsRed(Px(quarter, 240, y)) && !IsRed(Px(quarter, 300, y)) && !IsRed(Px(quarter, 410, y)),
+	      "title timer bar: a quarter of the time left - a quarter of the bar");
+	obs_source_release(src);
+}
+
+void StylesAndPresets()
+{
+	int bad = 0;
+	std::string which;
+	for (const td::StyleInfo &st : td::Styles()) {
+		td::Doc d;
+		if (!td::StyleDoc(st.id, 1920, 1080, d)) {
+			bad++;
+			which += std::string(" ") + st.id + "(no doc)";
+			continue;
+		}
+		obs_source_t *src = MakeDocTitle(d);
+		myobs::TitleScrub(src, (d.inEnd + d.outStart) * 0.5); /* the middle of the Hold: a ticker / roll on the canvas */
+		const std::vector<uint8_t> img = Shot(src, 200);
+		int shown = 0;
+		for (int y = 0; y < (int)kH; y++)
+			for (int x = 0; x < (int)kW; x++)
+				shown += Px(img, x, y)[3] > 40 ? 1 : 0;
+		myobs::TitleScrub(src, d.end + 0.2);
+		const std::vector<uint8_t> gone = Shot(src, 120);
+		int left = 0;
+		for (int y = 0; y < (int)kH; y++)
+			for (int x = 0; x < (int)kW; x++)
+				left += Px(gone, x, y)[3] > 40 ? 1 : 0;
+		std::printf("  style %-14s %-36s %6d px shown, %d after the Out
+", st.id, st.name, shown, left);
+		if (shown < 150 || left > 0) {
+			bad++;
+			which += std::string(" ") + st.id;
+		}
+		obs_source_release(src);
+	}
+	Check(bad == 0 && td::Styles().size() >= 20, "title styles: every ready style is drawn in its Hold and gone after its Out" + which);
+	/* motion presets: on every layer, In before the hold, the Out after it, staggered */
+	td::Doc d;
+	td::StyleDoc("lt_accent", 1920, 1080, d);
+	bool ok = true;
+	for (const td::MotionPreset &m : td::MotionPresets()) {
+		td::Doc x = d;
+		td::ApplyMotionPreset(x, m.id, {"accent", "box", "name", "role"}, 0.1);
+		ok = ok && x.inEnd <= x.outStart && x.outStart <= x.end;
+		const td::Layer &n = x.layers[(size_t)x.Find("name")];
+		const td::Layer &a = x.layers[(size_t)x.Find("accent")];
+		if (std::string(m.id) != "none")
+			ok = ok && n.in.delay > a.in.delay && n.out.delay < a.out.delay;
+	}
+	Check(ok, "title motion presets: every preset sets the In / Out of the layers in order (stagger), the phases fit");
+	/* the ticker runs: two times of its Hold, the text in two places */
+	td::Doc tk;
+	td::StyleDoc("news_ticker", 1920, 1080, tk);
+	const td::Layer &t = tk.layers[(size_t)tk.Find("ticker")];
+	const double x1 = td::Value(t, td::Prop::X, tk.inEnd + 2.0), x2 = td::Value(t, td::Prop::X, tk.inEnd + 6.0);
+	Check(x2 < x1 - 300, "title ticker: the running line moves right to left in the Hold");
+}
+
 void Run()
 {
 	myobs::LoadPlugins({"obs-text", "text-freetype2"});
@@ -427,6 +593,9 @@ void Run()
 	Fields();
 	Files();
 	OldTitles();
+	ThreeD();
+	TimerBar();
+	StylesAndPresets();
 }
 
 } // namespace tdtest

@@ -45,6 +45,9 @@ uniform float rad_px;
 uniform float2 dir;
 uniform float4 color_a;
 uniform float2 offset_uv;
+uniform float3 uvw;
+uniform float3 tex_x;
+uniform float3 tex_y;
 
 sampler_state def {
 	Filter    = Linear;
@@ -101,6 +104,24 @@ float4 PSComp(VertData v_in) : TARGET
 	return image.Sample(def, v_in.uv) * opacity * m;
 }
 
+/* a layer in 3D, drawn over the whole canvas: the canvas point goes back through the perspective
+ * (uvx, uvy, uvw: rows of the inverse map, canvas uv -> the layer's box) to the layer's box (crop, typewriter
+ * there), then to its texture (tex_x, tex_y); outside the texture or behind the viewer nothing */
+float4 PSComp3D(VertData v_in) : TARGET
+{
+	float3 u = float3(v_in.uv, 1.0);
+	float w = dot(uvw, u);
+	if (w <= 0.00001)
+		return float4(0.0, 0.0, 0.0, 0.0);
+	float lx = dot(uvx, u) / w;
+	float ly = dot(uvy, u) / w;
+	float3 b = float3(lx, ly, 1.0);
+	float2 t = float2(dot(tex_x, b), dot(tex_y, b));
+	float m = step(clip.x, lx) * step(lx, clip.z) * step(clip.y, ly) * step(ly, clip.w);
+	m = m * step(0.0, t.x) * step(t.x, 1.0) * step(0.0, t.y) * step(t.y, 1.0);
+	return image.Sample(def, t) * opacity * m;
+}
+
 /* the title: the new picture over the old one (a new text crossfades), opacity */
 float4 PSFinal(VertData v_in) : TARGET
 {
@@ -151,6 +172,7 @@ float4 PSShadow(VertData v_in) : TARGET
 technique Shape { pass { vertex_shader = VSDefault(v_in); pixel_shader = PSShape(v_in); } }
 technique Copy { pass { vertex_shader = VSDefault(v_in); pixel_shader = PSCopy(v_in); } }
 technique Comp { pass { vertex_shader = VSDefault(v_in); pixel_shader = PSComp(v_in); } }
+technique Comp3D { pass { vertex_shader = VSDefault(v_in); pixel_shader = PSComp3D(v_in); } }
 technique Final { pass { vertex_shader = VSDefault(v_in); pixel_shader = PSFinal(v_in); } }
 technique Outline { pass { vertex_shader = VSDefault(v_in); pixel_shader = PSOutline(v_in); } }
 technique Blur { pass { vertex_shader = VSDefault(v_in); pixel_shader = PSBlur(v_in); } }
@@ -448,6 +470,12 @@ struct Engine::Impl {
 		}
 		for (Layer &l : doc.layers) {
 			LayerRT &rt = rts[l.id];
+			/* a timer bar: cropped from the right by the countdown */
+			if (l.timerBar && ti.timerLeft >= 0.0) {
+				const double crop = 100.0 * (l.timerBar == 1 ? 1.0 - ti.timerLeft : ti.timerLeft);
+				double &cr = rt.vals[(int)Prop::CropR];
+				cr = std::max(cr, std::clamp(crop, 0.0, 100.0 - rt.vals[(int)Prop::CropL]));
+			}
 			if (!l.fitIds.empty()) {
 				double w = -1.0;
 				for (const std::string &id : l.fitIds) {
@@ -785,6 +813,10 @@ struct Engine::Impl {
 			if (op <= 0.001)
 				continue;
 			const Affine LM = M * LocalMatrix(rt.vals);
+			const bool in3d = Has3D(rt.vals);
+			Homography HM;
+			if (in3d)
+				HM = LocalHomography(rt.vals, M, offX + s * doc.w / 2.0, offY + s * doc.h / 2.0, doc.persp * s);
 			const double W = rt.vals[(int)Prop::W], H = rt.vals[(int)Prop::H];
 			const double cl = rt.vals[(int)Prop::CropL], ct = rt.vals[(int)Prop::CropT], cr = rt.vals[(int)Prop::CropR],
 				     cb = rt.vals[(int)Prop::CropB];
@@ -793,7 +825,7 @@ struct Engine::Impl {
 			const float clip[4] = {cl > 0 ? (float)(W * cl / 100.0) : -1e9f, ct > 0 ? (float)(H * ct / 100.0) : -1e9f,
 					       cr > 0 ? (float)(W * (1.0 - cr / 100.0)) : 1e9f, cb > 0 ? (float)(H * (1.0 - cb / 100.0)) : 1e9f};
 			if (l.type == LayerType::Group) {
-				DrawGroup(fx, l, rt, LM, op, clip, depth);
+				DrawGroup(fx, l, rt, LM, op, clip, depth, in3d ? &HM : nullptr);
 				continue;
 			}
 			if (W <= 0.0 || H <= 0.0)
@@ -807,6 +839,15 @@ struct Engine::Impl {
 			std::vector<std::array<float, 4>> rects = {{-1e9f, -1e9f, 1e9f, 1e9f}};
 			if (IsTextLayer(l.type))
 				rects = RevealRects(l, rt, rt.vals[(int)Prop::Reveal]);
+			if (in3d) {
+				const float tx[3] = {(float)(1.0 / (W + 2 * pd)), 0.0f, (float)(pd / (W + 2 * pd))};
+				const float ty[3] = {0.0f, (float)(1.0 / (H + 2 * pd)), (float)(pd / (H + 2 * pd))};
+				for (const auto &r : rects) {
+					const float c4[4] = {std::max(clip[0], r[0]), std::max(clip[1], r[1]), std::min(clip[2], r[2]), std::min(clip[3], r[3])};
+					Draw3D(fx, tex, HM, tx, ty, c4, op);
+				}
+				continue;
+			}
 			const Affine toTex = LM * Translate(-pd, -pd) * Scale((W + 2 * pd) / rt.tw, (H + 2 * pd) / rt.th);
 			const matrix4 mm = ToMatrix(toTex);
 			for (const auto &r : rects) {
@@ -824,7 +865,25 @@ struct Engine::Impl {
 		}
 	}
 
-	void DrawGroup(gs_effect_t *fx, const Layer &g, LayerRT &rt, const Affine &LM, double op, const float clip[4], int depth)
+	/* a texture through a perspective map over the whole canvas (PSComp3D) */
+	void Draw3D(gs_effect_t *fx, gs_texture_t *tex, const Homography &H, const float tx[3], const float ty[3], const float clip[4], double op)
+	{
+		const Homography inv = H.Inverse();
+		const double *m = inv.m;
+		Defaults(fx, tex);
+		SetF(fx, "opacity", (float)op);
+		SetV3(fx, "uvx", (float)(m[0] * cw), (float)(m[1] * ch), (float)m[2]);
+		SetV3(fx, "uvy", (float)(m[3] * cw), (float)(m[4] * ch), (float)m[5]);
+		SetV3(fx, "uvw", (float)(m[6] * cw), (float)(m[7] * ch), (float)m[8]);
+		SetV3(fx, "tex_x", tx[0], tx[1], tx[2]);
+		SetV3(fx, "tex_y", ty[0], ty[1], ty[2]);
+		SetV4(fx, "clip", clip[0], clip[1], clip[2], clip[3]);
+		while (gs_effect_loop(fx, "Comp3D"))
+			gs_draw_sprite(tex, 0, cw, ch);
+	}
+
+	void DrawGroup(gs_effect_t *fx, const Layer &g, LayerRT &rt, const Affine &LM, double op, const float clip[4], int depth,
+		       const Homography *H3 = nullptr)
 	{
 		if (!rt.content)
 			rt.content = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
@@ -844,6 +903,12 @@ struct Engine::Impl {
 		gs_texture_t *tex = gs_texrender_get_texture(out);
 		if (!tex)
 			return;
+		if (H3) { /* 3D: the canvas point -> the group's box (perspective) -> where its layers were drawn flat */
+			const float tx[3] = {(float)(LM.a / cw), (float)(LM.c / cw), (float)(LM.e / cw)};
+			const float ty[3] = {(float)(LM.b / ch), (float)(LM.d / ch), (float)(LM.f / ch)};
+			Draw3D(fx, tex, *H3, tx, ty, clip, op);
+			return;
+		}
 		/* canvas px -> the group's units: crop in its box */
 		const Affine inv = LM.Inverse();
 		Defaults(fx, tex);

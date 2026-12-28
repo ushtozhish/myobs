@@ -42,6 +42,7 @@ public:
 		uint32_t cw = 1920, ch = 1080; // the canvas
 		std::string timer, clock;     // {timer} / {clock} as shown now
 		bool warn = false;            // the timer is in its warning time
+		double timerLeft = -1.0;      // a countdown's time left 0..1 (bars of layers with timerBar), < 0 none
 		uint32_t warnColor = 0xFF3C3CFF;
 	};
 	void Tick(const TickInfo &ti);

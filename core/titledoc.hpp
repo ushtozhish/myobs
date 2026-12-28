@@ -42,8 +42,10 @@ bool IsTextLayer(LayerType t);            // text or timer / clock
 bool IsShapeLayer(LayerType t);           // rectangle, ellipse, line
 
 // the animatable properties (saved by word; new ones are appended)
-enum class Prop { X = 0, Y, W, H, Rotation, AnchorX, AnchorY, ScaleX, ScaleY, Opacity, CropL, CropT, CropR, CropB, Blur, Reveal };
-constexpr int kProps = 16;
+// RotX, RotY, Z: 3D - the layer turned around its anchor's horizontal / vertical axis and moved toward (−) or
+// away from (+) the viewer, seen in perspective (Doc::persp)
+enum class Prop { X = 0, Y, W, H, Rotation, AnchorX, AnchorY, ScaleX, ScaleY, Opacity, CropL, CropT, CropR, CropB, Blur, Reveal, RotX, RotY, Z };
+constexpr int kProps = 19;
 const char *PropWord(Prop p);
 const char *PropName(Prop p); // English (context "Titles")
 bool PropFromWord(const std::string &w, Prop &out);
@@ -76,11 +78,36 @@ struct Track {
 // the simple level: presets
 enum class Preset {
 	None = 0, Fade, SlideLeft, SlideRight, SlideTop, SlideBottom, WipeLeft, WipeRight, WipeTop, WipeBottom,
-	Scale, Rotate, TypeLetters, TypeWords, Blur
+	Scale, Rotate, TypeLetters, TypeWords, Blur,
+	/* 0.17: more motion and 3D */
+	Zoom,        // from big and blurred (in) / grows and fades (out)
+	Pop,         // from nothing with an overshoot
+	Drop,        // falls from above and bounces (in) / falls down (out)
+	Unfold,      // opens from a line (height)
+	Stretch,     // opens sideways (width)
+	SlideBlurLeft, SlideBlurRight, // a fast slide with a motion blur
+	FlipX,       // 3D: turns over the horizontal axis
+	FlipY,       // 3D: turns over the vertical axis
+	Door,        // 3D: swings like a door
+	FlyFar,      // 3D: comes from the distance (in) / flies away into the distance (out)
+	FlyCamera,   // 3D: comes from behind the camera (in) / flies at the viewer (out)
+	Spin3D,      // 3D: a full turn around the vertical axis
+	Tumble       // 3D: falls in tumbling (in) / tumbles away (out)
 };
-constexpr int kPresets = 15;
-enum class LoopPreset { None = 0, Pulse, Blink, Bob, Spin, Sway };
-constexpr int kLoopPresets = 6;
+constexpr int kPresets = 29;
+bool PresetIs3D(Preset p);
+enum class LoopPreset {
+	None = 0, Pulse, Blink, Bob, Spin, Sway,
+	/* 0.17 */
+	Crawl,       // ticker: runs right to left across the canvas, again and again (one pass = the cycle)
+	Roll,        // credits: run up from below the canvas over the top (one pass = the cycle)
+	Swing3D,     // 3D: sways around the vertical axis
+	Float3D,     // 3D: rocks gently in depth
+	Turn3D,      // 3D: keeps turning around the vertical axis
+	Breathe,     // slow scale and opacity
+	Shake        // a short nervous shake
+};
+constexpr int kLoopPresets = 13;
 // curves offered by the simple level (Back / Elastic: overshoot at the end of an «in», at the start of an «out»)
 enum class SimpleEase { Linear = 0, EaseIn, EaseOut, EaseInOut, Back, Elastic };
 constexpr int kSimpleEases = 6;
@@ -143,6 +170,10 @@ struct Layer {
 	bool caps = false;     // ALL CAPITALS
 	bool revealWords = false; // typewriter by words (else by letters)
 
+	/* a bar of the input's timer: this layer is cropped from the right by the timer's progress
+	 * (0 off, 1 the time left: full at the start, empty at zero, 2 the time passed: grows) - any layer */
+	int timerBar = 0;
+
 	/* picture / logo */
 	std::string asset; // id in Doc::assets
 	int fit = 1;       // 0 stretch, 1 fit inside, 2 fill (crop)
@@ -180,6 +211,7 @@ struct Doc {
 	bool loopHold = true;    // Hold plays inEnd..outStart again and again (when it has key frames)
 	bool waitOut = true;     // a CUT / FADE away from the title waits for its Out (false: cut it off)
 	int textFadeMs = 300;    // a new text on air crossfades
+	double persp = 1600.0;   // 3D: the viewer's distance from the canvas, px (smaller = stronger perspective)
 	std::string tpl;         // the template it was made from
 	std::vector<Layer> layers;
 	std::vector<Asset> assets;
@@ -230,6 +262,21 @@ struct Affine {
 Affine LocalMatrix(const std::array<double, kProps> &v);
 // box of the layer -> canvas, through its groups, at time t
 Affine CanvasMatrix(const Doc &d, int index, double t, const std::map<std::string, std::pair<double, double>> *sizes = nullptr);
+
+// 3D: a projective map (x', y', w') = H (x, y, 1), point = (x'/w', y'/w')
+struct Homography {
+	double m[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}; // row major
+	bool Map(double x, double y, double &ox, double &oy) const; // false: behind the viewer
+	Homography operator*(const Homography &o) const;
+	Homography Inverse() const;
+	static Homography From(const Affine &a);
+};
+bool Has3D(const std::array<double, kProps> &v); // RotX, RotY or Z used
+// box of the layer -> its parent with 3D: the parent's affine map M (parent -> canvas) gives where the
+// canvas centre is (the perspective's centre) and its scale; persp = Doc::persp in canvas px
+Homography LocalHomography(const std::array<double, kProps> &v, const Affine &parentToCanvas, double canvasCx, double canvasCy, double persp);
+// box of the layer -> canvas with 3D (the designer's outline and hit test)
+Homography CanvasHomography(const Doc &d, int index, double t, const std::map<std::string, std::pair<double, double>> *sizes = nullptr);
 // group / layer order for drawing: indices bottom to top, children right after their group (depth first)
 std::vector<int> DrawOrder(const Doc &d);
 int Depth(const Doc &d, int index);
@@ -272,6 +319,25 @@ std::string Lower(const std::string &utf8); // ASCII and Cyrillic (incl. Kazakh)
 Doc FromLegacy(obs_data_t *legacySettings, uint32_t canvasW, uint32_t canvasH);
 // a built-in template (TitleTemplates() ids) in the new format
 Doc BuiltinTemplate(const std::string &id, uint32_t canvasW, uint32_t canvasH);
+
+// the style library (0.17): ready titles drawn in the new format, by category
+struct StyleInfo {
+	const char *id;
+	const char *category; // English (context "Titles"): Lower thirds, News, Timers and clocks...
+	const char *name;     // English (context "Titles")
+};
+const std::vector<StyleInfo> &Styles();
+// a style as a document for this canvas; false: no such id
+bool StyleDoc(const std::string &id, uint32_t canvasW, uint32_t canvasH, Doc &out);
+
+// animation presets for a whole title (0.17): In / Out / Loop of every layer at once, with a stagger
+struct MotionPreset {
+	const char *id;
+	const char *name; // English (context "Titles")
+};
+const std::vector<MotionPreset> &MotionPresets();
+// applies to the layers `ids` (empty: every layer that is not in a group); stagger = s between layers
+void ApplyMotionPreset(Doc &d, const std::string &id, const std::vector<std::string> &ids, double stagger);
 // a new empty document with one text layer
 Doc NewDoc(uint32_t canvasW, uint32_t canvasH);
 // a new layer of a type, centred on the canvas, with a name and id not used yet

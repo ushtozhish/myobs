@@ -590,11 +590,13 @@ void Update(Title &t, obs_data_t *s)
 		t.eng->SetDoc(json);
 		const title::Doc doc = t.eng->GetDoc();
 		t.docTimer = t.docClock = false;
-		for (const title::Layer &l : doc.layers)
+		for (const title::Layer &l : doc.layers) {
+			t.docTimer = t.docTimer || l.timerBar != 0; /* a timer bar needs the timer even without its text */
 			if (title::IsTextLayer(l.type)) {
 				t.docTimer = t.docTimer || l.text.find("{timer}") != std::string::npos;
 				t.docClock = t.docClock || l.text.find("{clock}") != std::string::npos;
 			}
+		}
 		std::map<std::string, std::string> fields;
 		obs_data_t *f = obs_data_get_obj(s, "fields");
 		if (f) {
@@ -649,6 +651,8 @@ void Tick(Title &t, float seconds)
 			ti.timer = TimerText(t, t.timer.shown, warn);
 			ti.warn = warn;
 			ti.warnColor = t.st.warnColor;
+			if (t.timer.mode == TimerMode::Countdown && t.timer.duration > 0.0)
+				ti.timerLeft = std::clamp(t.timer.shown / t.timer.duration, 0.0, 1.0);
 		}
 		if (t.docClock)
 			ti.clock = ClockText(t.st.clockFormat);
