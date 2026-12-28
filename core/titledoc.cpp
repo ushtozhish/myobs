@@ -981,6 +981,8 @@ void GenPhase(const Doc &d, Layer &l, const SimpleAnim &a, bool out)
 		anim(Prop::Y, l.Get(Prop::Y) + (out ? down : -up), out ? Ease::In : Ease::Out);
 		anim(Prop::RotX, l.Get(Prop::RotX) + (out ? 200.0 : -200.0), out ? Ease::In : Ease::Out);
 		anim(Prop::Rotation, l.Get(Prop::Rotation) + (out ? 35.0 : -35.0), out ? Ease::In : Ease::Out);
+		/* tumbling near the camera can still throw a corner into the picture: it fades on the way */
+		sampled(Prop::Opacity, [&](double k) { return l.Get(Prop::Opacity) * std::clamp((1.0 - k) * 2.5, 0.0, 1.0); }, false);
 		break;
 	}
 }
@@ -1283,10 +1285,7 @@ Homography Homography::Inverse() const
 	r.m[6] = c2 * k;
 	r.m[7] = (a[1] * a[6] - a[0] * a[7]) * k;
 	r.m[8] = (a[0] * a[4] - a[1] * a[3]) * k;
-	/* keep w positive in front of the viewer */
-	if (r.m[8] < 0.0)
-		for (double &x : r.m)
-			x = -x;
+	/* (an exact inverse: for a point in front of the viewer its w comes out positive by itself) */
 	return r;
 }
 
