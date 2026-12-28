@@ -2402,7 +2402,8 @@ void TestClipLoop()
 					const long long start = myobs::clip::Get(clip).InFrame();
 					std::printf("  clip «микроплан» (%s): ended %d, last frame %lld, first frame on the program %lld (start %lld)\n",
 						    tag.c_str(), ended5 ? 1 : 0, lastFrame, firstOnAir, start);
-					Check(ended5 && firstOnAir >= 0 && firstOnAir <= start + 3 && worst < lastFrame - 2,
+					const long long slack = myobs::clip::Get(clip).offair == 2 ? (long long)(fps * 0.3) : 3; /* «keep playing»: runs off air */
+					Check(ended5 && firstOnAir >= 0 && firstOnAir <= start + slack && worst < lastFrame - 2,
 					      "clip «микроплан» (" + tag + "): an ended clip cut back to the program shows its start frame first, never the old last frame");
 					/* in Preview it already stands on the start (ended again, cut away, put in Preview) */
 					wait(2600);
@@ -2413,7 +2414,10 @@ void TestClipLoop()
 					wait(500);
 					const long long pf = myobs::clip::Shown(clip);
 					std::printf("  clip in Preview after its end (%s): frame %lld (start %lld)\n", tag.c_str(), pf, start);
-					Check(pf <= start + 1, "clip «микроплан» (" + tag + "): an ended clip put in Preview stands on its start frame");
+					/* «keep playing» (2) plays on off air: from its start */
+					const bool plays = myobs::clip::Get(clip).offair == 2;
+					Check(plays ? pf <= start + (long long)(fps * 0.8) : pf <= start + 1,
+					      "clip «микроплан» (" + tag + "): an ended clip put in Preview stands on its start frame");
 					/* a new in point set in Preview: the clip stands on it and goes on air from it */
 					const long long newIn = std::min(start + 20, myobs::clip::Get(clip).OutFrame() - 10);
 					myobs::clip::SetInOut(clip, newIn, myobs::clip::Get(clip).out);
@@ -2428,7 +2432,8 @@ void TestClipLoop()
 					}
 					std::printf("  clip new in point in Preview (%s): in %lld, Preview frame %lld, first on the program %lld\n", tag.c_str(),
 						    newIn, pin, firstIn);
-					Check(pin == newIn && firstIn >= newIn && firstIn <= newIn + 3,
+					Check(plays ? (firstIn >= newIn && firstIn <= newIn + (long long)(fps * 0.8))
+						    : (pin == newIn && firstIn >= newIn && firstIn <= newIn + 3),
 					      "clip «микроплан» (" + tag + "): a new in point set in Preview - the clip goes on air from it");
 					myobs::clip::SetInOut(clip, 0, -1);
 				}

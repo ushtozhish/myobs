@@ -1811,7 +1811,9 @@ void Switcher::TickLocked()
 		if (clipWaitDone_) {
 			clipWaitDone_ = false;
 		} else if (target != program_ && target < (int)sources_.size() && clip::IsClip(sources_[target]) &&
-			   clip::PrepareAir(sources_[target], false) && !clip::FrameReady(sources_[target])) {
+			   (clip::PrepareAir(sources_[target], false), !clip::FrameReady(sources_[target]))) {
+			/* also when it was set on its start a moment ago (put in Preview with this very take) and the
+			 * frame is not on screen yet */
 			clipWait_ = 12;
 			clipWaitIndex_ = target;
 			queue_.push_front(r);
