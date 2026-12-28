@@ -608,6 +608,8 @@ const char *kUnitBond = "[Unit]\n"
 			"Restart=always\n"
 			"RestartSec=2\n"
 			"RuntimeDirectory=myobs-bond\n"
+			"LogsDirectory=myobs-bond\n"
+			"LogsDirectoryMode=0755\n"
 			"\n"
 			"[Install]\n"
 			"WantedBy=multi-user.target\n";
@@ -701,7 +703,7 @@ std::string AdminScript()
 	       "  systemctl reset-failed myobs-bond myobs-mediamtx 2>/dev/null\n"
 	       "  WANT=\n" +
 	       kFirewall +
-	       "  rm -rf /etc/myobs-bond /run/myobs-bond\n"
+	       "  rm -rf /etc/myobs-bond /run/myobs-bond /var/log/myobs-bond\n"
 	       "  rm -f /usr/local/bin/myobs-bond /usr/local/bin/mediamtx /etc/sudoers.d/myobs-bond /usr/local/sbin/myobs-bond-admin\n"
 	       "  echo removed\n"
 	       "  ;;\n"
@@ -1511,6 +1513,29 @@ ServerState Status(const Access &a)
 {
 	Session s;
 	return s.Status(a);
+}
+
+bool FetchJournal(const Access &a, std::string *text, std::string *error)
+{
+	std::string e, log;
+	Conn c;
+	if (!c.Open(a, &e, &log)) {
+		if (error)
+			*error = e;
+		return false;
+	}
+	/* the journal (myobs-bond log) and the services' own last messages (when the user may read them) */
+	const ExecResult r = c.User("/usr/local/bin/myobs-bond log; echo; echo '--- myobs-bond status'; /usr/local/bin/myobs-bond status; "
+				    "echo; echo '--- system journal (last 300 lines)'; journalctl -u myobs-bond -u myobs-mediamtx -n 300 --no-pager 2>&1 || true",
+				    120);
+	if (!r.ran) {
+		if (error)
+			*error = "The journal could not be read: " + Tail(r);
+		return false;
+	}
+	if (text)
+		*text = r.out;
+	return true;
 }
 
 bool Uninstall(const Access &a, std::string *error)

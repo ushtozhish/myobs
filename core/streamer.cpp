@@ -143,6 +143,7 @@ struct Streamer::Platform {
 	bool haveFlow = false;
 	double pktRate = 0;
 	int64_t abrNextMs = 0, abrLogMs = 0;
+	int64_t bondLogMs = 0; /* the minute line of a bonded stream in the log */
 	uint32_t abrApplied = 0, abrLogged = 0;
 	std::string abrOff;
 };
@@ -451,6 +452,22 @@ void Streamer::Supervise()
 		for (auto &pp : platforms_) {
 			Platform &p = *pp;
 			Adapt(p, now);
+			/* bonded or relayed: a line a minute (every connection, its silences, the bitrate) - with the
+			 * server's journal it shows a long broadcast hour by hour */
+			if (p.bond && now - p.bondLogMs >= 60000) {
+				p.bondLogMs = now;
+				std::string l;
+				for (const auto &ls : p.bond->Stats()) {
+					char b[192];
+					std::snprintf(b, sizeof(b), " %s %s%s %.0f kbit/s rtt %d ms lost %llu silent %llu×;", ls.localIp.c_str(),
+						      ls.up ? "up" : "down", ls.stalled ? " SILENT" : "", ls.kbps, ls.rttMs,
+						      (unsigned long long)ls.naks, (unsigned long long)ls.stalls);
+					l += b;
+				}
+				const uint32_t vk = p.abr ? p.abrApplied : 0;
+				blog(LOG_INFO, "[MyOBS] bonding «%s» minute:%s bitrate %u kbit/s%s", p.target.name.c_str(), l.c_str(), vk,
+				     p.abr ? "" : " (fixed)");
+			}
 			if (p.started.exchange(false)) {
 				if (p.reconnects)
 					blog(LOG_INFO, "[MyOBS] stream «%s»: connected again after %d attempt(s)",

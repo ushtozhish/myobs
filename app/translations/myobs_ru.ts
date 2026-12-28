@@ -13819,5 +13819,33 @@ If you did not change the server, press «No»: someone may be in the middle of 
         <source>Type the server&apos;s password and press «Install server».</source>
         <translation>Введите пароль сервера и нажмите «Установить сервер».</translation>
     </message>
+    <message>
+        <source>Reading the server journal…</source>
+        <translation>Читаю журнал сервера…</translation>
+    </message>
+    <message>
+        <source>Could not read the journal: %1</source>
+        <translation>Не удалось прочитать журнал: %1</translation>
+    </message>
+    <message>
+        <source>Could not write the file %1</source>
+        <translation>Не удалось записать файл %1</translation>
+    </message>
+    <message>
+        <source>The server journal is saved: %1</source>
+        <translation>Журнал сервера сохранён: %1</translation>
+    </message>
+    <message>
+        <source>Save the server journal…</source>
+        <translation>Сохранить журнал сервера…</translation>
+    </message>
+    <message>
+        <source>The server writes a line a minute and every event (platforms, connections, the stream, memory). Saved to a text file on this computer - send it after a long broadcast.</source>
+        <translation>Сервер пишет строку раз в минуту и каждое событие (площадки, подключения, поток, память). Сохраняется в текстовый файл на этом компьютере — пришлите его после долгого эфира.</translation>
+    </message>
+    <message>
+        <source>Save the server journal</source>
+        <translation>Сохранить журнал сервера</translation>
+    </message>
 </context>
 </TS>

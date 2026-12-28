@@ -13807,5 +13807,33 @@ If you did not change the server, press «No»: someone may be in the middle of 
         <source>Type the server&apos;s password and press «Install server».</source>
         <translation>Сервер құпиясөзін енгізіп, «Серверді орнату» батырмасын басыңыз.</translation>
     </message>
+    <message>
+        <source>Reading the server journal…</source>
+        <translation>Сервер журналын оқып жатырмын…</translation>
+    </message>
+    <message>
+        <source>Could not read the journal: %1</source>
+        <translation>Журналды оқу мүмкін болмады: %1</translation>
+    </message>
+    <message>
+        <source>Could not write the file %1</source>
+        <translation>%1 файлын жазу мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>The server journal is saved: %1</source>
+        <translation>Сервер журналы сақталды: %1</translation>
+    </message>
+    <message>
+        <source>Save the server journal…</source>
+        <translation>Сервер журналын сақтау…</translation>
+    </message>
+    <message>
+        <source>The server writes a line a minute and every event (platforms, connections, the stream, memory). Saved to a text file on this computer - send it after a long broadcast.</source>
+        <translation>Сервер минутына бір жол және әр оқиғаны жазады (платформалар, қосылымдар, ағын, жад). Осы компьютердегі мәтіндік файлға сақталады — ұзақ эфирден кейін жіберіңіз.</translation>
+    </message>
+    <message>
+        <source>Save the server journal</source>
+        <translation>Сервер журналын сақтау</translation>
+    </message>
 </context>
 </TS>

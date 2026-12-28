@@ -22,6 +22,7 @@
 #include "../../plugins/common/srtla.hpp"
 
 #include <csignal>
+#include <dirent.h>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -40,6 +41,9 @@ namespace {
 
 std::string g_confPath = "/etc/myobs-bond/bond.conf";
 std::string g_statusPath = "/run/myobs-bond/status.json";
+std::string g_logPath = "/var/log/myobs-bond/bond.log"; // the journal: a line a minute + every event
+int g_logEvery = 60;                                       // seconds between the minute lines (tests: less)
+constexpr long kLogMax = 8L * 1024 * 1024;                 // then bond.log -> bond.log.1 (two files at most)
 std::string g_ffmpeg = "ffmpeg";
 volatile sig_atomic_t g_stop = 0;
 
@@ -51,6 +55,7 @@ struct Platform {
 struct Config {
 	uint16_t bondPort = 5000, srtPort = 8890, apiPort = 9997, rtspPort = 8554;
 	bool broadcast = false;
+	int logEvery = 0; // 0: g_logEvery
 	std::vector<Platform> platforms;
 };
 
@@ -92,6 +97,8 @@ bool ReadConfig(const std::string &path, Config &c)
 			port(n.apiPort);
 		else if (k == "rtsp_port")
 			port(n.rtspPort);
+		else if (k == "log_every_s")
+			n.logEvery = std::max(1, (int)std::strtol(v.c_str(), nullptr, 10));
 		else if (k == "broadcast")
 			n.broadcast = v == "1";
 		else if (k == "platform") {
@@ -394,12 +401,85 @@ void MakeDirs(const std::string &file)
 	}
 }
 
+/* the journal: «2026-12-29 21:04:05  <text>», UTC; a size limit keeps the server's disk safe */
+void Journal(const std::string &text)
+{
+	struct stat st{};
+	if (stat(g_logPath.c_str(), &st) == 0 && st.st_size > kLogMax)
+		std::rename(g_logPath.c_str(), (g_logPath + ".1").c_str());
+	FILE *f = std::fopen(g_logPath.c_str(), "ab");
+	if (!f)
+		return;
+	char ts[32];
+	const std::time_t now = std::time(nullptr);
+	std::tm tm{};
+	gmtime_r(&now, &tm);
+	std::strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", &tm);
+	std::fprintf(f, "%s UTC  %s\n", ts, text.c_str());
+	std::fclose(f);
+}
+
+/* resident memory of a process in MB (0 unknown) */
+double RssMb(pid_t pid)
+{
+	std::ifstream f("/proc/" + std::to_string(pid) + "/status");
+	std::string line;
+	while (std::getline(f, line))
+		if (line.rfind("VmRSS:", 0) == 0)
+			return std::strtod(line.c_str() + 6, nullptr) / 1024.0;
+	return 0;
+}
+
+/* the MediaMTX process (by its name) */
+pid_t FindPid(const char *name)
+{
+	DIR *d = opendir("/proc");
+	if (!d)
+		return 0;
+	pid_t found = 0;
+	while (dirent *e = readdir(d)) {
+		const pid_t pid = (pid_t)std::atoi(e->d_name);
+		if (pid <= 0)
+			continue;
+		std::ifstream f(std::string("/proc/") + e->d_name + "/comm");
+		std::string comm;
+		std::getline(f, comm);
+		if (comm == name) {
+			found = pid;
+			break;
+		}
+	}
+	closedir(d);
+	return found;
+}
+
+std::string MemLine()
+{
+	std::ifstream f("/proc/meminfo");
+	std::string line;
+	long total = 0, avail = 0;
+	while (std::getline(f, line)) {
+		if (line.rfind("MemTotal:", 0) == 0)
+			total = std::strtol(line.c_str() + 9, nullptr, 10);
+		else if (line.rfind("MemAvailable:", 0) == 0)
+			avail = std::strtol(line.c_str() + 13, nullptr, 10);
+	}
+	std::ifstream la("/proc/loadavg");
+	double l1 = 0;
+	la >> l1;
+	char b[96];
+	std::snprintf(b, sizeof(b), "server memory free %ld of %ld MB, load %.2f", avail / 1024, total / 1024, l1);
+	return b;
+}
+
 int Run()
 {
 	std::signal(SIGTERM, OnSignal);
 	std::signal(SIGINT, OnSignal);
 	std::signal(SIGPIPE, SIG_IGN);
 	MakeDirs(g_statusPath);
+	MakeDirs(g_logPath);
+	Journal(std::string("myobs-bond ") + MYOBS_BOND_VERSION + " started");
 
 	Config cfg;
 	if (!ReadConfig(g_confPath, cfg))
@@ -426,6 +506,10 @@ int Run()
 	int64_t lastBytesMs = NowMs();
 	double inKbps = 0;
 	int tick = 0;
+	int64_t lastLog = 0;
+	bool lastReady = false;
+	std::map<std::string, std::string> lastState; // platform id -> state
+	std::map<std::string, bool> lastLinks;        // address -> seen
 
 	while (!g_stop) {
 		std::this_thread::sleep_for(std::chrono::milliseconds(500));
@@ -472,6 +556,57 @@ int Run()
 			} else {
 				++it;
 			}
+		}
+
+		/* events: the stream, every platform, every connection */
+		if (ready != lastReady) {
+			Journal(ready ? "EVENT the stream arrived" : "EVENT the stream is gone");
+			lastReady = ready;
+		}
+		for (const Platform &p : cfg.platforms) {
+			const Sender &sd = senders[p.id];
+			std::string &was = lastState[p.id];
+			if (sd.state != was) {
+				Journal("EVENT platform «" + p.name + "»: " + (was.empty() ? "-" : was) + " -> " + sd.state +
+					(sd.state == "retrying" && !sd.lastError.empty() ? " (" + sd.lastError + ")" : ""));
+				was = sd.state;
+			}
+		}
+		{
+			std::map<std::string, bool> now;
+			for (const auto &g : rx.Stats())
+				for (const auto &c : g.conns)
+					if (c.idleMs < 3000)
+						now[c.address] = true;
+			for (const auto &kv : now)
+				if (!lastLinks.count(kv.first))
+					Journal("EVENT connection " + kv.first + " arrived");
+			for (const auto &kv : lastLinks)
+				if (!now.count(kv.first))
+					Journal("EVENT connection " + kv.first + " went silent");
+			lastLinks = now;
+		}
+		/* the minute line */
+		const int every = cfg.logEvery > 0 ? cfg.logEvery : g_logEvery;
+		if (now - lastLog >= every * 1000LL) {
+			lastLog = now;
+			std::string l = "STATE stream " + std::string(ready ? "on" : "off") + " " + std::to_string((long long)inKbps) + " kbit/s;";
+			for (const auto &g : rx.Stats())
+				for (const auto &c : g.conns)
+					l += " link " + c.address + " " + std::to_string((long long)c.kbps) + " kbit/s idle " +
+					     std::to_string((long long)c.idleMs) + " ms;";
+			double ff = 0;
+			for (const Platform &p : cfg.platforms) {
+				const Sender &sd = senders[p.id];
+				l += " «" + p.name + "» " + sd.state + " restarts " + std::to_string(sd.restarts) + ";";
+				if (sd.pid > 0)
+					ff += RssMb(sd.pid);
+			}
+			char mem[160];
+			const pid_t mtx = FindPid("mediamtx");
+			std::snprintf(mem, sizeof(mem), " memory MB: myobs-bond %.1f, mediamtx %.1f, ffmpeg %.1f; ", RssMb(getpid()),
+				      mtx ? RssMb(mtx) : 0.0, ff);
+			Journal(l + mem + MemLine());
 		}
 
 		if (tick % 2)
@@ -528,11 +663,24 @@ int main(int argc, char **argv)
 			g_statusPath = v;
 		else if (k == "--ffmpeg")
 			g_ffmpeg = v;
+		else if (k == "--log")
+			g_logPath = v;
 	}
 	if (cmd == "run")
 		return Run();
 	if (cmd == "version") {
 		std::printf("%s\n", MYOBS_BOND_VERSION);
+		return 0;
+	}
+	if (cmd == "log") { /* the journal, older file first */
+		for (const std::string &p : {g_logPath + ".1", g_logPath}) {
+			std::ifstream f(p);
+			if (f) {
+				std::stringstream ss;
+				ss << f.rdbuf();
+				std::fputs(ss.str().c_str(), stdout);
+			}
+		}
 		return 0;
 	}
 	if (cmd == "status") {
@@ -549,6 +697,7 @@ int main(int argc, char **argv)
 	std::printf("myobs-bond %s - the MyOBS bonding server\n"
 		    "  myobs-bond run [--config FILE] [--status FILE] [--ffmpeg PATH]\n"
 		    "  myobs-bond status\n"
+		    "  myobs-bond log      (the journal: a line a minute and every event)\n"
 		    "  myobs-bond version\n",
 		    MYOBS_BOND_VERSION);
 	return cmd == "help" ? 0 : 2;

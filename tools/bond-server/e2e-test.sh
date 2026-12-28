@@ -26,10 +26,11 @@ srt_port=8890
 api_port=9997
 rtsp_port=8554
 broadcast=1
+log_every_s=5
 platform=1	sink	Test RTMP	rtmp://127.0.0.1:19350/live/testkey
 platform=1	dead	Closed port	rtmp://127.0.0.1:1/live/nokey
 EOF
-"$BOND" run --config "$W/bond.conf" --status "$W/status.json" > bond.log 2>&1 &
+"$BOND" run --config "$W/bond.conf" --status "$W/status.json" --log "$W/bond.log" > bond.log 2>&1 &
 sleep 2
 
 # the platform: an RTMP server that records 12 s of what it gets (across the link drop at 9 s)
@@ -99,6 +100,15 @@ st=$(awk '/died silently/{k=1; next} k && /^t=/{n++; if ($0 ~ /127\.0\.0\.2 [a-z
 last=$(grep '^t=' send.log | tail -1)
 echo "$last" | grep -q '127\.0\.0\.2 up [0-9]' && ok "the connection is used again after it works again" || fail "the connection is not back: $last"
 
+# the journal (a line every 5 s here, every minute on the server, and every event)
+"$BOND" log --log "$W/bond.log" > journal.txt
+states=$(grep -c ' STATE ' journal.txt)
+[ "$states" -ge 5 ] && ok "the journal has its regular lines ($states)" || fail "the journal has $states regular lines"
+grep -q 'EVENT platform «Test RTMP»: .* -> live' journal.txt && ok "the journal notes the platform going live" || fail "no «platform live» in the journal"
+grep -q 'EVENT connection 127.0.0.2:[0-9]* went silent' journal.txt && ok "the journal notes the silent connection" || fail "no «connection went silent» in the journal"
+grep -q 'memory MB: myobs-bond' journal.txt && ok "the journal notes the memory of the server's programs" || fail "no memory in the journal"
+grep -q 'testkey' journal.txt && fail "the stream key is in the journal" || ok "the stream key is not in the journal"
+echo "--- journal"; cat journal.txt
 echo "--- sender"; tail -5 send.log
 echo "--- myobs-bond"; tail -20 bond.log
 echo "--- mediamtx"; tail -20 mediamtx.log

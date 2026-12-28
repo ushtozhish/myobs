@@ -44,6 +44,8 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <QFile>
+#include <QFileDialog>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QProgressBar>
@@ -645,6 +647,43 @@ public:
 		Notify();
 	}
 
+	/* «Save the server journal…»: the server's journal (a line a minute, every event), its status and the
+	 * services' last messages into a text file on this computer */
+	void SaveJournal(const QString &path)
+	{
+		if (demo_ || cfg_.host.trimmed().isEmpty())
+			return;
+		Say(TR("Bond", "Reading the server journal…"), false);
+		Notify();
+		const bond::Access a = ToAccess(cfg_);
+		const QString host = cfg_.host.trimmed();
+		cmd_.Post([this, a, path, host]() {
+			std::string text, error;
+			const bool ok = bond::FetchJournal(a, &text, &error);
+			bool written = false;
+			if (ok) {
+				QFile f(path);
+				if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+					const QByteArray head = QString("MyOBS %1 - bonding server %2 - journal saved %3\n\n")
+									.arg(QCoreApplication::applicationVersion(), host,
+									     QDateTime::currentDateTime().toString(Qt::ISODate))
+									.toUtf8();
+					written = f.write(head) == head.size() && f.write(text.data(), (qint64)text.size()) == (qint64)text.size();
+				}
+			}
+			const QString e = QString::fromStdString(error);
+			QMetaObject::invokeMethod(obj_.get(), [this, ok, written, e, path]() {
+				if (!ok)
+					Say(TR("Bond", "Could not read the journal: %1").arg(BondText(e)), true);
+				else if (!written)
+					Say(TR("Bond", "Could not write the file %1").arg(QDir::toNativeSeparators(path)), true);
+				else
+					Say(TR("Bond", "The server journal is saved: %1").arg(QDir::toNativeSeparators(path)), false);
+				Notify();
+			}, Qt::QueuedConnection);
+		});
+	}
+
 	/* «Проверить»: the state now, also of a server not installed from here (with the password typed) */
 	void Check(const QString &password = {})
 	{
@@ -1177,7 +1216,10 @@ private:
 		install_ = Button(TR("Bond", "Install server"), "bondInstall", f);
 		check_ = Button(TR("Bond", "Check"), "bondCheck", f);
 		remove_ = Button(TR("Bond", "Remove from server"), "bondRemove", f);
-		g->addWidget(ButtonRow({install_, check_, remove_}, f), r++, 0, 1, 3);
+		journal_ = Button(TR("Bond", "Save the server journal…"), "bondJournal", f);
+		journal_->setToolTip(TR("Bond", "The server writes a line a minute and every event (platforms, connections, the stream, memory). "
+						 "Saved to a text file on this computer - send it after a long broadcast."));
+		g->addWidget(ButtonRow({install_, check_, remove_, journal_}, f), r++, 0, 1, 3);
 
 		progressRow_ = new QWidget(f);
 		auto *pl = new QGridLayout(progressRow_);
@@ -1232,6 +1274,14 @@ private:
 		connect(check_, &QPushButton::clicked, this, [this]() {
 			ReadServer();
 			Ptr()->Check(password_->text());
+		});
+		connect(journal_, &QPushButton::clicked, this, [this]() {
+			ReadServer();
+			const QString def = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+						    .filePath(QString("MyOBS-bonding-journal-%1.txt").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd_HH-mm")));
+			const QString path = QFileDialog::getSaveFileName(this, TR("Bond", "Save the server journal"), def, "Text (*.txt)");
+			if (!path.isEmpty())
+				Ptr()->SaveJournal(path);
 		});
 		connect(remove_, &QPushButton::clicked, this, [this]() {
 			ReadServer();
@@ -1570,6 +1620,7 @@ private:
 		install_->setEnabled(!busy && hasHost && !ctl->Demo());
 		check_->setEnabled(!busy && hasHost && !ctl->Demo());
 		remove_->setEnabled(!busy && hasHost && c.installed && !ctl->Demo());
+		journal_->setEnabled(!busy && hasHost && c.installed && !ctl->Demo());
 		for (QWidget *w : std::initializer_list<QWidget *>{host_, user_, sshPort_, password_})
 			w->setEnabled(!busy);
 		progressRow_->setVisible(busy);
@@ -1709,6 +1760,7 @@ private:
 	QSpinBox *sshPort_ = nullptr;
 	QPushButton *forget_ = nullptr;
 	QPushButton *install_ = nullptr, *check_ = nullptr, *remove_ = nullptr, *cancel_ = nullptr, *details_ = nullptr;
+	QPushButton *journal_ = nullptr;
 	QWidget *progressRow_ = nullptr;
 	QProgressBar *progress_ = nullptr;
 	QLabel *step_ = nullptr, *status_ = nullptr, *message_ = nullptr, *fingerprint_ = nullptr;

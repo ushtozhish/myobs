@@ -126,6 +126,10 @@ bool Apply(const Access &a, const Settings &s, std::string *error);
 // Reads the state. Blocking (about one SSH round trip on an open connection).
 ServerState Status(const Access &a);
 
+// The server's journal (a line a minute and every event: platforms, connections, the stream, memory) with its
+// status and the services' last system messages, as text. Blocking.
+bool FetchJournal(const Access &a, std::string *text, std::string *error);
+
 // Removes everything MyOBS installed (services, files, firewall rules). Blocking.
 bool Uninstall(const Access &a, std::string *error);
 

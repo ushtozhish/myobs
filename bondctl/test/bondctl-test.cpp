@@ -227,6 +227,11 @@ int main(int argc, char **argv)
 		Check(ok && st.reachable && st.installed, "Status with the key, no password: running, bonding port open, MediaMTX answers");
 		Check(st.version == ShippedVersion(), "server version " + st.version + " = shipped " + ShippedVersion());
 		Check(st.fingerprint == fingerprint, "Status reports the host key");
+		std::string journal, jerr;
+		const bool jok = FetchJournal(root, &journal, &jerr);
+		std::printf("  journal (%zu bytes): %s\n", journal.size(), journal.substr(0, 300).c_str());
+		Check(jok && Contains(journal, "myobs-bond ") && Contains(journal, " started") && Contains(journal, "--- myobs-bond status"),
+		      "FetchJournal: the server's journal and status come back " + jerr);
 	}
 
 	/* 4. platforms through Apply */
