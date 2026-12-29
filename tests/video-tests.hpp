@@ -2063,7 +2063,7 @@ void TestStudio()
 		const uint8_t *p = &img[(size_t)y * stride + (size_t)x * 4];
 		return std::array<int, 3>{p[0], p[1], p[2]};
 	};
-	auto near = [](std::array<int, 3> c, int r, int g, int b) { return std::abs(c[0] - r) < 40 && std::abs(c[1] - g) < 40 && std::abs(c[2] - b) < 40; };
+	auto close3 = [](std::array<int, 3> c, int r, int g, int b) { return std::abs(c[0] - r) < 40 && std::abs(c[1] - g) < 40 && std::abs(c[2] - b) < 40; };
 	auto str = [](std::array<int, 3> c) { return std::to_string(c[0]) + "," + std::to_string(c[1]) + "," + std::to_string(c[2]); };
 	obs_source_t *red = MakeRect(0, 0, kW, kH, 0xFF0000);
 	obs_source_t *green = MakeRect(0, 0, kW, kH, 0x00FF00);
@@ -2101,16 +2101,16 @@ void TestStudio()
 		if (!img.empty()) {
 			const auto c1 = at(img, stride, (int)p1x, (int)p1y), c2 = at(img, stride, (int)p2x, (int)p2y), top = at(img, stride, kW / 2, 8);
 			std::printf("  studio wide: screen 1 %s, screen 2 %s, background top %s\n", str(c1).c_str(), str(c2).c_str(), str(top).c_str());
-			Check(near(c1, 255, 0, 0), "studio wide: screen 1 shows the red input in its place (" + str(c1) + ")");
-			Check(near(c2, 0, 255, 0), "studio wide: screen 2 shows the green input (" + str(c2) + ")");
-			Check(!near(top, 255, 0, 0) && !near(top, 0, 255, 0), "studio wide: the built-in background around the screens (" + str(top) + ")");
+			Check(close3(c1, 255, 0, 0), "studio wide: screen 1 shows the red input in its place (" + str(c1) + ")");
+			Check(close3(c2, 0, 255, 0), "studio wide: screen 2 shows the green input (" + str(c2) + ")");
+			Check(!close3(top, 255, 0, 0) && !close3(top, 0, 255, 0), "studio wide: the built-in background around the screens (" + str(top) + ")");
 		}
 		/* cut to screen 1: it fills the frame */
 		Check(myobs::SetStudioAngle(studio, 1, 0), "studio: the camera cuts to screen 1");
 		img = read();
 		if (!img.empty()) {
 			const auto c = at(img, stride, kW / 2, kH / 2), l2 = at(img, stride, kW / 6, kH / 2), r2 = at(img, stride, kW * 5 / 6, kH / 2);
-			Check(near(c, 255, 0, 0) && near(l2, 255, 0, 0) && near(r2, 255, 0, 0),
+			Check(close3(c, 255, 0, 0) && close3(l2, 255, 0, 0) && close3(r2, 255, 0, 0),
 			      "studio angle 1: screen 1 fills the frame (" + str(l2) + " | " + str(c) + " | " + str(r2) + ")");
 		}
 		/* fly to screen 2 at «fast»: moving, then there */
@@ -2122,7 +2122,7 @@ void TestStudio()
 		img = read();
 		if (!img.empty()) {
 			const auto c = at(img, stride, kW / 2, kH / 2);
-			Check(near(c, 0, 255, 0) && !myobs::StudioCameraMoving(studio), "studio angle 2: after the flight screen 2 fills the frame (" + str(c) + ")");
+			Check(close3(c, 0, 255, 0) && !myobs::StudioCameraMoving(studio), "studio angle 2: after the flight screen 2 fills the frame (" + str(c) + ")");
 		}
 		Check(moving, "studio: the camera was moving during the flight (not a cut)");
 		/* a screen switched off: its bezel stays a dark screen, not the input */
@@ -2130,7 +2130,7 @@ void TestStudio()
 		img = read();
 		if (!img.empty()) {
 			const auto c = at(img, stride, kW / 2, kH / 2);
-			Check(!near(c, 0, 255, 0), "studio: a layer switched off leaves its screen (" + str(c) + ")");
+			Check(!close3(c, 0, 255, 0), "studio: a layer switched off leaves its screen (" + str(c) + ")");
 		}
 		Check(!myobs::SetStudioAngle(studio, 9, 0), "studio: no angle 9 in «two»");
 		obs_source_t *plain = sw.InputSource(r);
