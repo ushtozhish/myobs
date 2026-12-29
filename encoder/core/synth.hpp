@@ -25,6 +25,7 @@ struct SynthOptions {
 	std::string videoCodec = "libx264"; // "mpeg2video", "libx264"
 	int gop = 30;
 	int bframes = 2;
+	bool alpha = false;         // ProRes 4444 with alpha (videoCodec ignored): the left half transparent, the right opaque
 };
 
 bool MakeSynthetic(const std::string &path, const SynthOptions &o, std::string *error = nullptr,

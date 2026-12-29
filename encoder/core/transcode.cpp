@@ -107,6 +107,12 @@ int VendorOrdinal(const std::string &gpu, unsigned vendor)
 
 } // namespace
 
+int AlphaQuant(int level)
+{
+	static const int q[kQualityLevels] = {12, 8, 5, 3};
+	return level >= 0 && level < kQualityLevels ? q[level] : 8;
+}
+
 int QualityKbps(int level, int w, int h, int fixedKbps)
 {
 	if (level < 0 || level >= kQualityLevels)
@@ -427,6 +433,7 @@ public:
 		if (!info_.ok)
 			return Fail(info_.error);
 		OutputRate(info_, s_, r_.fpsNum, r_.fpsDen);
+		alpha_ = s_.keepAlpha && info_.alpha;
 		OutputSize(info_, s_, r_.width, r_.height);
 		const double rate = info_.Fps() > 0 ? info_.Fps() : 25.0;
 		const int64_t in = std::max<int64_t>(0, job_.inFrame);
@@ -617,7 +624,7 @@ private:
 		std::string ext = job_.output.substr(job_.output.find_last_of('.') == std::string::npos ? job_.output.size() : job_.output.find_last_of('.') + 1);
 		for (char &c : ext)
 			c = (char)((c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c);
-		const char *format = ext == "mp4" ? "mp4" : ext == "mkv" ? "matroska" : "mov";
+		const char *format = ext == "mp4" && !alpha_ ? "mp4" : ext == "mkv" ? "matroska" : "mov"; /* ProRes: never MP4 */
 		if (avformat_alloc_output_context2(&out_, nullptr, format, part_.c_str()) < 0 || !out_) {
 			error_ = std::string("the ") + format + " writer is not available";
 			return false;
@@ -625,7 +632,11 @@ private:
 		const bool globalHeader = out_->oformat->flags & AVFMT_GLOBALHEADER;
 		const AVRational fps{r_.fpsNum, r_.fpsDen};
 		std::string why;
-		for (const EncoderChoice &e : Candidates(s_)) {
+		if (alpha_ && !(venc_ = OpenAlphaEncoder(fps, globalHeader, why))) {
+			r_.notes.push_back("ProRes 4444 is not available here (" + why + "): the alpha is lost, H.264");
+			alpha_ = false;
+		}
+		for (const EncoderChoice &e : alpha_ ? std::vector<EncoderChoice>() : Candidates(s_)) {
 			venc_ = OpenVideoEncoder(e, s_, r_.width, r_.height, fps, globalHeader, why);
 			if (venc_) {
 				r_.encoder = e.title + " (" + e.codec + ")";
@@ -747,6 +758,12 @@ private:
 		if (sw != r_.width || sh != r_.height)
 			chain += ",pad=" + std::to_string(r_.width) + ":" + std::to_string(r_.height) + ":" + std::to_string((r_.width - sw) / 2) +
 				 ":" + std::to_string((r_.height - sh) / 2) + ":black";
+		if (alpha_) /* bands of a different shape: transparent, not black */
+			for (const char *b : {":black", ":color=black"})
+				if (const size_t at = chain.rfind(b); at != std::string::npos && chain.find(",pad=") != std::string::npos) {
+					chain.replace(at, std::strlen(b), ":color=black@0");
+					break;
+				}
 		const char *pix = av_get_pix_fmt_name(venc_->pix_fmt);
 		chain += std::string(",format=") + pix + ",setsar=1";
 
@@ -1147,6 +1164,50 @@ private:
 	int vi_ = -1, ai_ = -1;
 	double vstart_ = 0.0, inSec_ = 0.0;
 	AVCodecContext *vdec_ = nullptr, *adec_ = nullptr, *venc_ = nullptr, *aenc_ = nullptr;
+	bool alpha_ = false; /* the source has alpha: ProRes 4444 keeps it */
+
+	/* ProRes 4444 with its alpha (16 bit), every frame a key frame; the quality level sets its quantiser */
+	AVCodecContext *OpenAlphaEncoder(AVRational fps, bool globalHeader, std::string &why)
+	{
+		const AVCodec *codec = avcodec_find_encoder_by_name("prores_ks");
+		if (!codec) {
+			why = "prores_ks is not in this FFmpeg";
+			return nullptr;
+		}
+		AVCodecContext *c = avcodec_alloc_context3(codec);
+		c->width = r_.width;
+		c->height = r_.height;
+		c->pix_fmt = AV_PIX_FMT_YUVA444P10LE;
+		c->time_base = AVRational{fps.den, fps.num};
+		c->framerate = fps;
+		c->sample_aspect_ratio = AVRational{1, 1};
+		c->color_range = AVCOL_RANGE_MPEG;
+		c->colorspace = AVCOL_SPC_BT709;
+		c->color_primaries = AVCOL_PRI_BT709;
+		c->color_trc = AVCOL_TRC_BT709;
+		c->field_order = AV_FIELD_PROGRESSIVE;
+		c->thread_count = ThreadsFor(s_);
+		c->flags |= AV_CODEC_FLAG_QSCALE;
+		c->global_quality = FF_QP2LAMBDA * AlphaQuant(s_.quality < 0 ? 1 : s_.quality);
+		if (globalHeader)
+			c->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+		AVDictionary *o = nullptr;
+		av_dict_set(&o, "profile", "4444", 0);
+		av_dict_set(&o, "alpha_bits", "16", 0);
+		av_dict_set(&o, "vendor", "apl0", 0);
+		const int r = avcodec_open2(c, codec, &o);
+		av_dict_free(&o);
+		if (r < 0) {
+			char e[128] = {};
+			av_strerror(r, e, sizeof(e));
+			why = std::string("prores_ks: ") + e;
+			avcodec_free_context(&c);
+			return nullptr;
+		}
+		r_.encoder = "ProRes 4444 + alpha (prores_ks)";
+		r_.notes.push_back("the source has alpha: ProRes 4444 keeps it");
+		return c;
+	}
 	SwrContext *swr_ = nullptr;
 	AVFilterGraph *graph_ = nullptr;
 	AVFilterContext *src_ = nullptr, *sink_ = nullptr;

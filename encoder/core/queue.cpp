@@ -291,7 +291,12 @@ void Queue::Worker()
 				running_ = false; /* the queue is through */
 				continue;
 			}
-			it->output = OutputPath(it->input, rule_, it->inFrame, it->outFrame);
+			{ /* a source with alpha becomes ProRes 4444: a .mov whatever the sound chose */
+				OutputRule rule = rule_;
+				if (settings_.keepAlpha && it->info.alpha)
+					rule.ext = "mov";
+				it->output = OutputPath(it->input, rule, it->inFrame, it->outFrame);
+			}
 			std::error_code ec;
 			if (rule_.existing == Existing::Skip && fs::exists(U8(it->output), ec)) {
 				it->state = State::Skipped;

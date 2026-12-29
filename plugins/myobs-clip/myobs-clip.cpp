@@ -1842,8 +1842,12 @@ private:
 			f = sw;
 		}
 		if (ToObsFormat(f->format) == VIDEO_FORMAT_NONE) {
+			/* a picture with alpha (ProRes 4444, QuickTime Animation, PNG 16 bit...): BGRA keeps its transparency */
+			const AVPixFmtDescriptor *pd = av_pix_fmt_desc_get((AVPixelFormat)f->format);
+			const bool alpha = pd && (pd->flags & AV_PIX_FMT_FLAG_ALPHA);
+			const AVPixelFormat target = alpha ? AV_PIX_FMT_BGRA : AV_PIX_FMT_YUV420P;
 			AVFrame *conv = av_frame_alloc();
-			conv->format = AV_PIX_FMT_YUV420P;
+			conv->format = target;
 			conv->width = f->width;
 			conv->height = f->height;
 			if (av_frame_get_buffer(conv, 32) < 0) {
@@ -1853,10 +1857,23 @@ private:
 				return nullptr;
 			}
 			sws_ = sws_getCachedContext(sws_, f->width, f->height, (AVPixelFormat)f->format, f->width,
-						    f->height, AV_PIX_FMT_YUV420P, SWS_BILINEAR, nullptr, nullptr, nullptr);
+						    f->height, target, SWS_BILINEAR, nullptr, nullptr, nullptr);
+			if (sws_ && alpha && !(pd->flags & AV_PIX_FMT_FLAG_RGB)) {
+				/* YUV with alpha to RGB: the file's matrix and range (HD: Rec.709), full-range RGB out */
+				const int cs = f->colorspace == AVCOL_SPC_BT470BG || f->colorspace == AVCOL_SPC_SMPTE170M ||
+							       (f->colorspace == AVCOL_SPC_UNSPECIFIED && f->height < 720)
+						       ? SWS_CS_ITU601
+						       : SWS_CS_ITU709;
+				sws_setColorspaceDetails(sws_, sws_getCoefficients(cs), f->color_range == AVCOL_RANGE_JPEG ? 1 : 0,
+							 sws_getCoefficients(SWS_CS_ITU709), 1, 0, 1 << 16, 1 << 16);
+			}
 			if (sws_)
 				sws_scale(sws_, f->data, f->linesize, 0, f->height, conv->data, conv->linesize);
 			av_frame_copy_props(conv, f);
+			if (alpha) { /* RGB now: full range, no matrix */
+				conv->color_range = AVCOL_RANGE_JPEG;
+				conv->colorspace = AVCOL_SPC_RGB;
+			}
 			if (f != frame)
 				av_frame_free(&f);
 			f = conv;

@@ -73,7 +73,11 @@ bool MakeSynthetic(const std::string &path, const SynthOptions &o, std::string *
 	AVFormatContext *oc = nullptr;
 	if (avformat_alloc_output_context2(&oc, nullptr, o.container.c_str(), path.c_str()) < 0 || !oc)
 		return fail("no muxer");
-	const AVCodec *vc = avcodec_find_encoder_by_name(o.videoCodec.c_str());
+	const AVCodec *vc = avcodec_find_encoder_by_name(o.alpha ? "prores_ks" : o.videoCodec.c_str());
+	if (o.alpha && !vc) {
+		avformat_free_context(oc);
+		return fail("no ProRes encoder (alpha)");
+	}
 	if (!vc)
 		vc = avcodec_find_encoder(AV_CODEC_ID_MPEG2VIDEO);
 	if (!vc) {
@@ -83,7 +87,7 @@ bool MakeSynthetic(const std::string &path, const SynthOptions &o, std::string *
 	AVCodecContext *v = avcodec_alloc_context3(vc);
 	v->width = o.width;
 	v->height = o.height;
-	v->pix_fmt = AV_PIX_FMT_YUV420P;
+	v->pix_fmt = o.alpha ? AV_PIX_FMT_YUVA444P10LE : AV_PIX_FMT_YUV420P;
 	/* a fine clock: a dropped frame leaves a gap of two frame times */
 	v->time_base = AVRational{o.fpsDen, o.fpsNum};
 	v->framerate = AVRational{o.fpsNum, o.fpsDen};
@@ -101,6 +105,8 @@ bool MakeSynthetic(const std::string &path, const SynthOptions &o, std::string *
 	AVDictionary *opt = nullptr;
 	if (std::strcmp(vc->name, "libx264") == 0)
 		av_dict_set(&opt, "preset", "ultrafast", 0);
+	if (o.alpha)
+		av_dict_set(&opt, "profile", "4444", 0);
 	int opened = avcodec_open2(v, vc, &opt);
 	if (opened < 0 && o.interlaced && std::strcmp(vc->name, "mpeg2video") != 0) {
 		/* a libx264 built without interlaced support (the OBS deps): interlaced MPEG-2, as broadcast files are */
@@ -184,6 +190,14 @@ bool MakeSynthetic(const std::string &path, const SynthOptions &o, std::string *
 	f->width = o.width;
 	f->height = o.height;
 	av_frame_get_buffer(f, 0);
+	AVFrame *fa = nullptr; /* alpha: the 8-bit picture into 10-bit 4:4:4 + alpha */
+	if (o.alpha) {
+		fa = av_frame_alloc();
+		fa->format = AV_PIX_FMT_YUVA444P10LE;
+		fa->width = o.width;
+		fa->height = o.height;
+		av_frame_get_buffer(fa, 0);
+	}
 	for (int64_t i = 0; i < frames; i++) {
 		/* sound up to this frame's time */
 		while (a && sampleAt < samples && sampleAt * o.fpsNum < (i + 1) * (int64_t)o.fpsDen * o.audioRate) {
@@ -212,7 +226,26 @@ bool MakeSynthetic(const std::string &path, const SynthOptions &o, std::string *
 		DrawFrame(f, i, o.interlaced, i);
 		f->pts = i;
 		f->flags = o.interlaced ? (AV_FRAME_FLAG_INTERLACED | AV_FRAME_FLAG_TOP_FIELD_FIRST) : 0;
-		if (avcodec_send_frame(v, f) < 0)
+		AVFrame *send = f;
+		if (fa) {
+			av_frame_make_writable(fa);
+			for (int y = 0; y < o.height; y++) {
+				const uint8_t *src = f->data[0] + (size_t)y * f->linesize[0];
+				auto *Y = (uint16_t *)(fa->data[0] + (size_t)y * fa->linesize[0]);
+				auto *U = (uint16_t *)(fa->data[1] + (size_t)y * fa->linesize[1]);
+				auto *V = (uint16_t *)(fa->data[2] + (size_t)y * fa->linesize[2]);
+				auto *A = (uint16_t *)(fa->data[3] + (size_t)y * fa->linesize[3]);
+				for (int x = 0; x < o.width; x++) {
+					Y[x] = (uint16_t)(src[x] << 2);
+					U[x] = V[x] = 512;
+					A[x] = x < o.width / 2 ? 0 : 1023;
+				}
+			}
+			fa->pts = i;
+			fa->flags = 0;
+			send = fa;
+		}
+		if (avcodec_send_frame(v, send) < 0)
 			break;
 		if (codes)
 			codes->push_back(i);
@@ -226,6 +259,7 @@ bool MakeSynthetic(const std::string &path, const SynthOptions &o, std::string *
 	}
 	av_write_trailer(oc);
 	av_frame_free(&f);
+	av_frame_free(&fa);
 	av_packet_free(&pkt);
 	avcodec_free_context(&v);
 	avcodec_free_context(&a);

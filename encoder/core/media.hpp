@@ -24,6 +24,7 @@ struct MediaInfo {
 	std::string profile;   // "High", "Main"... (empty: unknown)
 	std::string pixfmt;    // "yuv420p", "yuv422p10le"...
 	int bitDepth = 8;
+	bool alpha = false;    // the picture has an alpha channel (ProRes 4444, QuickTime PNG / Animation, RGBA...)
 	int width = 0, height = 0;
 	int sarNum = 1, sarDen = 1;
 	int fpsNum = 0, fpsDen = 1; // the rate frames are numbered by (av_guess_frame_rate, as the clip does)

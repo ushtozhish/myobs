@@ -65,6 +65,7 @@ MediaInfo Probe(const std::string &path)
 	const AVPixFmtDescriptor *pd = av_pix_fmt_desc_get((AVPixelFormat)par->format);
 	m.pixfmt = pd ? pd->name : "";
 	m.bitDepth = pd ? pd->comp[0].depth : 8;
+	m.alpha = pd && (pd->flags & AV_PIX_FMT_FLAG_ALPHA);
 	m.width = par->width;
 	m.height = par->height;
 	if (par->sample_aspect_ratio.num > 0 && par->sample_aspect_ratio.den > 0) {
@@ -172,7 +173,13 @@ bool IsWorkingCodec(const MediaInfo &m, std::vector<std::string> *reasons)
 	std::vector<std::string> r;
 	if (!m.ok)
 		r.push_back(m.error.empty() ? "not readable" : m.error);
-	else {
+	else if (m.alpha && m.vcodec == "prores") {
+		/* the alpha working codec: ProRes 4444 (every frame a key frame); only interlace or a variable rate differ */
+		if (m.interlaced)
+			r.push_back("interlaced");
+		if (m.vfr)
+			r.push_back("variable frame rate");
+	} else {
 		if (m.vcodec != "h264")
 			r.push_back("codec " + ShortCodecName(m.vcodec) + " (not H.264)");
 		if (m.pixfmt != "yuv420p" && m.pixfmt != "yuvj420p" && m.pixfmt != "nv12")

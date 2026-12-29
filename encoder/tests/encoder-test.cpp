@@ -77,6 +77,7 @@ struct Decoded {
 	int64_t samples = 0;
 	double comb = 0.0; /* combing of the picture's middle (interlace) */
 	std::vector<float> left;
+	float alphaLeft = -1.0f, alphaRight = -1.0f; /* the first frame's alpha (0..1) at a quarter / three quarters of the middle row */
 };
 
 /* line-to-line difference against the neighbours' mean in the bar area: high = combed */
@@ -139,6 +140,17 @@ Decoded Decode(const std::string &path, bool keepSound = false)
 		while (avcodec_receive_frame(vd, f) >= 0) {
 			d.frames++;
 			d.codes.push_back(ReadFrameCode(f->data[0], f->linesize[0], f->width, f->height));
+			if (const AVPixFmtDescriptor *pd = av_pix_fmt_desc_get((AVPixelFormat)f->format);
+			    d.frames == 1 && pd && (pd->flags & AV_PIX_FMT_FLAG_ALPHA) && !(pd->flags & AV_PIX_FMT_FLAG_RGB) && f->data[3]) {
+				const int depth = pd->comp[3].depth, y = f->height / 2;
+				auto at = [&](int x) {
+					const uint8_t *row = f->data[3] + (size_t)y * f->linesize[3];
+					const int v = depth > 8 ? ((const uint16_t *)row)[x] : row[x];
+					return (float)v / (float)((1 << depth) - 1);
+				};
+				d.alphaLeft = at(f->width / 4);
+				d.alphaRight = at(f->width * 3 / 4);
+			}
 			if (f->pict_type == AV_PICTURE_TYPE_B)
 				d.bFrames++;
 			if (f->flags & AV_FRAME_FLAG_INTERLACED)
@@ -393,6 +405,48 @@ void TestPcmOrAac()
 	Check(aac > pcm, "AAC: the first block after a seek is not exact (" + std::to_string(aac) + ") - PCM for the most exact scrubbing");
 }
 
+/* graphics with alpha: ProRes 4444 with its alpha in a .mov, the queue names it .mov */
+void TestAlpha()
+{
+	std::printf("\n== alpha: ProRes 4444 ==\n");
+	SynthOptions o;
+	o.interlaced = false;
+	o.dropEvery = 0;
+	o.fpsNum = 25;
+	o.fpsDen = 1;
+	o.seconds = 1.0;
+	o.audioRate = 0;
+	o.alpha = true;
+	o.container = "mov";
+	const std::string src = In("alpha_src.mov");
+	std::string err;
+	if (!MakeSynthetic(src, o, &err)) {
+		Check(false, "alpha source written (" + err + ")");
+		return;
+	}
+	const MediaInfo m = Probe(src);
+	Check(m.ok && m.alpha && m.vcodec == "prores", "probe: the source has alpha (" + m.pixfmt + ")");
+	Check(IsWorkingCodec(m), "ProRes 4444 with alpha counts as the alpha working codec");
+	Job job;
+	job.input = src;
+	job.output = In("alpha_out.mp4"); /* AAC chose .mp4: ProRes still goes into a MOV container */
+	Settings s;
+	const Result r = Transcode(job, s);
+	Check(r.ok && r.encoder.find("ProRes") != std::string::npos, "transcoded with ProRes 4444 (" + r.encoder + " " + r.error + ")");
+	const Decoded d = Decode(In("alpha_out.mp4"));
+	std::printf("  out: %s %s, alpha left %.3f right %.3f\n", d.vcodec.c_str(), d.pixfmt.c_str(), d.alphaLeft, d.alphaRight);
+	Check(d.vcodec == "prores" && d.alphaLeft >= 0.0f && d.alphaLeft < 0.02f && d.alphaRight > 0.98f,
+	      "the alpha is kept: the left half transparent, the right opaque");
+	s.keepAlpha = false;
+	job.output = In("alpha_off.mkv");
+	const Result r2 = Transcode(job, s);
+	const Decoded d2 = Decode(job.output);
+	Check(r2.ok && d2.vcodec == "h264" && d2.alphaLeft < 0.0f, "alpha off: H.264 as before (" + d2.vcodec + ")");
+	OutputRule rule;
+	rule.ext = "mp4";
+	Check(OutputPath(src, rule, 0, -1).find(".mp4") != std::string::npos, "names: the rule's extension for ordinary files");
+}
+
 /* 3. loudness */
 void TestLoudness()
 {
@@ -551,6 +605,7 @@ int main()
 	TestNames();
 	TestWorkingCodec();
 	TestPcmOrAac();
+	TestAlpha();
 	TestLoudness();
 	TestQueue();
 	std::printf("\nMyOBS Encoder tests: %d passed, %d failed\n", g_passed, g_failed);

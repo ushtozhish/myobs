@@ -1316,7 +1316,8 @@ private:
 		const int w = s.width() > 0 ? s.width() : 1920, h = s.height() > 0 ? s.height() : 1080;
 		const int kbps = QualityKbps(std::clamp(quality_->currentData().toInt(), 0, kQualityLevels - 1), w, h);
 		qualityNow_->setText(T("For %1×%2: %3 Mbit/s").arg(w).arg(h).arg(kbps / 1000.0, 0, 'f', kbps % 1000 ? 1 : 0) +
-				     (s.width() > 0 ? QString() : " (" + T("the size as the source: by its size") + ")"));
+				     (s.width() > 0 ? QString() : " (" + T("the size as the source: by its size") + ")") + "\n" +
+				     T("Files with an alpha channel (graphics) go to ProRes 4444 with their alpha, in a .mov."));
 	}
 	QLineEdit *ownFolder_, *pattern_;
 	QPushButton *browse_, *add_, *remove_, *start_, *stop_, *cancel_;

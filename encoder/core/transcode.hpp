@@ -39,6 +39,9 @@ constexpr int kQualityLevels = 4;
 constexpr int kQualityMbps1080[kQualityLevels] = {20, 40, 80, 150};
 // the bit rate of a level for a picture of w x h (kbps); level -1 = fixed (kbps given)
 int QualityKbps(int level, int w, int h, int fixedKbps = 40000);
+// the alpha working codec: ProRes 4444 (every frame a key frame, the alpha kept, 4:4:4 - sharp colour edges of graphics);
+// its quantiser for a quality level (smaller = finer, bigger file)
+int AlphaQuant(int level);
 
 struct Settings {
 	int width = 0, height = 0;   // 0 = as the source (its display size)
@@ -50,6 +53,7 @@ struct Settings {
 	std::string gpu;             // graphics card name (DXGI description); empty = the first one that encodes
 	int kbps = 40000;            // CBR (quality -1)
 	int quality = -1;            // -1 = kbps as given; 0..3 = economy / working / high / maximum (QualityKbps)
+	bool keepAlpha = true;       // a source with alpha -> ProRes 4444 with its alpha in a .mov (H.264 has none)
 	int keyint = 10;             // frames between key frames
 	bool lowPriority = false;    // fewer encoder threads (MyOBS is on air)
 };
