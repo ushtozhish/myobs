@@ -667,6 +667,7 @@ std::vector<uint8_t> RenderAt(obs_source_t *src, uint32_t w, uint32_t h)
 int Reel(const std::string &dir)
 {
 	myobs::LoadPlugins({"obs-text", "text-freetype2"});
+	myobs::RegisterTitleSource(); /* the tests register it in «Titles»: here nothing ran before */
 	obs_video_info ovi = {};
 	obs_get_video_info(&ovi);
 	const uint32_t W = 1280, H = 720;
@@ -691,6 +692,10 @@ int Reel(const std::string &dir)
 			obs_data_set_int(s, "timer_mode", 0);
 			obs_data_set_double(s, "timer_duration", 300.0);
 		});
+		if (!src) {
+			std::printf("reel: %s - no title source\n", id.c_str());
+			continue;
+		}
 		const std::string out = dir + "/" + id;
 		os_mkdirs(out.c_str());
 		/* the first ticks make the text sources: wait for them */
@@ -704,8 +709,11 @@ int Reel(const std::string &dir)
 			const std::vector<uint8_t> img = RenderAt(src, W, H);
 			char name[32];
 			std::snprintf(name, sizeof(name), "/%04d.png", i);
+			bool any = false;
+			for (size_t k = 3; k < img.size() && !any; k += 4 * 97)
+				any = img[k] != 0;
 			if (!img.empty() && SavePng(img, (int)W, (int)H, out + name))
-				frames++;
+				frames += any ? 1 : 0; /* counted only when something is drawn */
 		}
 		std::printf("reel: %s %d frames\n", id.c_str(), n);
 		obs_source_release(src);
