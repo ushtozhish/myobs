@@ -19,6 +19,7 @@
 namespace myobs {
 
 namespace {
+constexpr uint32_t kReturnHeight = 720; /* lines of the picture the guest gets */
 
 /* What the router sends to a call (its buses) -> the return feed's own audio output (opus encoder).
  * The router pushes one tick at a time on the engine audio thread; the return audio output pulls on
@@ -770,6 +771,13 @@ bool Calls::StartReturn(Call &c, std::string *error)
 		if (c.feed && !c.view) {
 			obs_video_info ovi = {};
 			if (obs_get_video_info(&ovi)) {
+				/* the guest's picture is made at its own size (720 lines) by the view itself: an encoder
+				 * scaled size on this extra mix gave the guest the NV12 planes as one tall grey picture
+				 * (the bottom third striped: the colour plane read as brightness) */
+				if (ovi.output_height > kReturnHeight) {
+					ovi.output_width = std::max<uint32_t>(2, (uint32_t)((uint64_t)ovi.output_width * kReturnHeight / ovi.output_height) & ~1u);
+					ovi.output_height = kReturnHeight;
+				}
 				c.view = obs_view_create();
 				obs_view_set_source(c.view, 0, c.feed);
 				c.video = obs_view_add2(c.view, &ovi);

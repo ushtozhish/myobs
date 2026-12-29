@@ -4240,7 +4240,9 @@ bool VDONinjaSource::startReturnFeed(const std::string &returnStreamId, int mixe
 	rs.forceTurn = settings_.forceTurn;
 	/* without return video the picture is still needed by the transport: keep it tiny */
 	rs.videoBitrate = video ? 2500 : 150;
-	rs.maxHeight = video ? 720 : 360;
+	/* MyOBS: a picture of its own (videoOut) is already made at the guest's size by its view - no encoder
+	 * scaling on that mix (it sent the NV12 planes as one tall picture); the program is scaled as before */
+	rs.maxHeight = video && videoOut ? 0 : video ? 720 : 360;
 	rs.frameRateDivisor = video ? 1 : 4;
 	returnFeed_ = std::make_unique<GuestReturnOutput>();
 	if (!returnFeed_->start(rs)) {
