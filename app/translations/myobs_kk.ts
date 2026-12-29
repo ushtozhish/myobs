@@ -140,6 +140,46 @@ Swap the clip's source for it? In / out are recomputed, every setting stays, the
         <source>Interact with the page… (Alt + double click)</source>
         <translation>Бетпен әрекеттесу… (Alt + қос шерту)</translation>
     </message>
+    <message>
+        <source>◀ Back</source>
+        <translation>◀ Артқа</translation>
+    </message>
+    <message>
+        <source>Forward ▶</source>
+        <translation>Алға ▶</translation>
+    </message>
+    <message>
+        <source>⌂ Start page</source>
+        <translation>⌂ Бастапқы бет</translation>
+    </message>
+    <message>
+        <source>The previous page (also the mouse&apos;s side button or Alt + ←)</source>
+        <translation>Алдыңғы бет (тінтуірдің бүйір батырмасы немесе Alt + ← да)</translation>
+    </message>
+    <message>
+        <source>The next page (also the mouse&apos;s side button or Alt + →)</source>
+        <translation>Келесі бет (тінтуірдің бүйір батырмасы немесе Alt + → да)</translation>
+    </message>
+    <message>
+        <source>The address of the input itself (its properties)</source>
+        <translation>Кірістің өз мекенжайы (оның қасиеттерінен)</translation>
+    </message>
+    <message>
+        <source>This engine build has no page history: update MyOBS</source>
+        <translation>Қозғалтқыштың бұл құрастыруында бет тарихы жоқ: MyOBS-ті жаңартыңыз</translation>
+    </message>
+    <message>
+        <source>Address: —</source>
+        <translation>Мекенжай: —</translation>
+    </message>
+    <message>
+        <source>Loading… %1</source>
+        <translation>Жүктелуде… %1</translation>
+    </message>
+    <message>
+        <source>Address: %1</source>
+        <translation>Мекенжай: %1</translation>
+    </message>
 </context>
 <context>
     <name>Analytics</name>

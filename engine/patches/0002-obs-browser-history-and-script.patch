@@ -1,0 +1,94 @@
+diff --git a/plugins/obs-browser/obs-browser-source.cpp b/plugins/obs-browser/obs-browser-source.cpp
+index bb43839..845533c 100644
+--- a/plugins/obs-browser/obs-browser-source.cpp
++++ b/plugins/obs-browser/obs-browser-source.cpp
+@@ -101,6 +101,71 @@ BrowserSource::BrowserSource(obs_data_t *, obs_source_t *source_) : source(sourc
+ 	proc_handler_add(ph, "void javascript_event(string eventName, string jsonString)", jsEventFunction,
+ 			 (void *)this);
+ 
++	/* MyOBS: back / forward / stop for the operator's «Взаимодействие» window (off-screen CEF has no
++	 * browser buttons of its own), the page's address and history state, and a script run in the page
++	 * (a wheel the page itself does not scroll is scrolled by it) */
++	proc_handler_add(
++		ph, "void myobs_nav(in string action)",
++		[](void *p, calldata_t *cd) {
++			const char *a = calldata_string(cd, "action");
++			if (!a)
++				return;
++			const std::string action = a;
++			((BrowserSource *)p)
++				->ExecuteOnBrowser(
++					[action](CefRefPtr<CefBrowser> b) {
++						if (action == "back" && b->CanGoBack())
++							b->GoBack();
++						else if (action == "forward" && b->CanGoForward())
++							b->GoForward();
++						else if (action == "stop")
++							b->StopLoad();
++					},
++					true);
++		},
++		(void *)this);
++	proc_handler_add(
++		ph, "void myobs_nav_state(out bool can_back, out bool can_forward, out bool loading, out string url)",
++		[](void *p, calldata_t *cd) {
++			BrowserSource *bs = (BrowserSource *)p;
++			/* the answer is the last state read; a new read is queued for the next call */
++			{
++				std::lock_guard<std::mutex> lock(bs->myobs_nav_mutex);
++				calldata_set_bool(cd, "can_back", bs->myobs_can_back);
++				calldata_set_bool(cd, "can_forward", bs->myobs_can_forward);
++				calldata_set_bool(cd, "loading", bs->myobs_loading);
++				calldata_set_string(cd, "url", bs->myobs_url.c_str());
++			}
++			bs->ExecuteOnBrowser(
++				[bs](CefRefPtr<CefBrowser> b) {
++					CefRefPtr<CefFrame> f = b->GetMainFrame();
++					const std::string url = f ? f->GetURL().ToString() : std::string();
++					std::lock_guard<std::mutex> lock(bs->myobs_nav_mutex);
++					bs->myobs_can_back = b->CanGoBack();
++					bs->myobs_can_forward = b->CanGoForward();
++					bs->myobs_loading = b->IsLoading();
++					bs->myobs_url = url;
++				},
++				true);
++		},
++		(void *)this);
++	proc_handler_add(
++		ph, "void myobs_js(in string code)",
++		[](void *p, calldata_t *cd) {
++			const char *c = calldata_string(cd, "code");
++			if (!c)
++				return;
++			const std::string code = c;
++			((BrowserSource *)p)
++				->ExecuteOnBrowser(
++					[code](CefRefPtr<CefBrowser> b) {
++						if (CefRefPtr<CefFrame> f = b->GetMainFrame())
++							f->ExecuteJavaScript(code, "", 0);
++					},
++					true);
++		},
++		(void *)this);
++
+ 	/* defer update */
+ 	obs_source_update(source, nullptr);
+ 
+diff --git a/plugins/obs-browser/obs-browser-source.hpp b/plugins/obs-browser/obs-browser-source.hpp
+index 5bf26b5..acd35af 100644
+--- a/plugins/obs-browser/obs-browser-source.hpp
++++ b/plugins/obs-browser/obs-browser-source.hpp
+@@ -83,6 +83,13 @@ struct BrowserSource {
+ #endif
+ 	bool is_showing = false;
+ 
++	/* MyOBS: the page's history and address, last read on the CEF thread (myobs_nav_state) */
++	std::mutex myobs_nav_mutex;
++	bool myobs_can_back = false;
++	bool myobs_can_forward = false;
++	bool myobs_loading = false;
++	std::string myobs_url;
++
+ 	inline void DestroyTextures()
+ 	{
+ 		obs_enter_graphics();

@@ -4805,6 +4805,7 @@ int main()
 		{"GuestFeed", TestGuestFeed},
 		{"Browser", TestBrowser},
 		{"BrowserInteract", TestBrowserInteract},
+		{"BrowserScrollHistory", TestBrowserScrollHistory},
 		{"ColorGpu", TestColorGpu},
 		{"ColorLutLive", TestColorLutLive},
 		{"ColorFuzz", TestColorFuzz},

@@ -135,3 +135,133 @@ void TestBrowserInteract()
 	obs_source_release(b);
 	fs::remove_all(dir, ec);
 }
+
+/* The engine's obs-browser patch (engine/patches/0002): the wheel scrolls a long page (the real wheel, and the
+ * window's script when the page did not scroll by itself), back / forward through the page's history and its
+ * address - as app/browser_ui.hpp calls them. */
+bool BrowserProc(obs_source_t *b, const char *name, calldata_t *cd)
+{
+	return proc_handler_call(obs_source_get_proc_handler(b), name, cd);
+}
+bool BrowserScript(obs_source_t *b, const std::string &code)
+{
+	calldata_t cd = {};
+	calldata_set_string(&cd, "code", code.c_str());
+	const bool ok = BrowserProc(b, "myobs_js", &cd);
+	calldata_free(&cd);
+	return ok;
+}
+
+void TestBrowserScrollHistory()
+{
+	if (!obs_source_get_display_name("browser_source"))
+		return;
+	namespace fs = std::filesystem;
+	std::error_code ec;
+	const fs::path dir = fs::temp_directory_path(ec) / "myobs-scroll-test";
+	fs::create_directories(dir, ec);
+	const fs::path file = dir / "scroll.html";
+	{
+		std::ofstream f(file, std::ios::binary | std::ios::trunc);
+		/* a long page; a fixed layer shows the state: red at the top, green scrolled, blue «#b», yellow back */
+		f << "<!DOCTYPE html><html><head><meta charset='utf-8'><style>html,body{margin:0}"
+		     "#s{position:fixed;left:0;top:0;width:100%;height:100%;background:rgb(255,0,0)}"
+		     "#l{height:6000px}</style></head><body><div id=l></div><div id=s></div><script>"
+		     "var s=document.getElementById('s');var nav=0;"
+		     "function show(){if(location.hash==='#b')s.style.background='rgb(0,0,255)';"
+		     "else if(nav)s.style.background='rgb(255,255,0)';"
+		     "else s.style.background=scrollY>0?'rgb(0,255,0)':'rgb(255,0,0)';}"
+		     "addEventListener('scroll',show);addEventListener('hashchange',function(){nav=1;show();});"
+		     "</script></body></html>";
+	}
+	obs_data_t *s = obs_data_create();
+	obs_data_set_bool(s, "is_local_file", true);
+	obs_data_set_string(s, "local_file", file.generic_string().c_str());
+	obs_data_set_int(s, "width", kW);
+	obs_data_set_int(s, "height", kH);
+	obs_data_set_bool(s, "fps_custom", true);
+	obs_data_set_int(s, "fps", 30);
+	obs_source_t *b = obs_source_create_private("browser_source", "scroll", s);
+	obs_data_release(s);
+	{
+		myobs::Switcher sw;
+		sw.AddInput(b, "Web");
+		auto waitColor = [b](int r, int g, int bl, double seconds, const char *what) {
+			uint32_t stride = 0;
+			const uint8_t *c = nullptr;
+			std::vector<uint8_t> px;
+			for (int i = 0; i < (int)(seconds * 10); i++) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(100));
+				px = ReadSource(b, kW, kH, stride);
+				if (px.empty())
+					continue;
+				c = &px[(size_t)(kH / 2) * stride + (kW / 2) * 4];
+				if (std::abs(c[0] - r) < 50 && std::abs(c[1] - g) < 50 && std::abs(c[2] - bl) < 50)
+					return true;
+			}
+			if (c)
+				std::printf("  browser %s: centre pixel %u %u %u\n", what, c[0], c[1], c[2]);
+			return false;
+		};
+		const bool loaded = waitColor(255, 0, 0, 30, "page");
+		Check(loaded, "browser scroll: the long page is shown (red)");
+		calldata_t probe = {};
+		const bool patched = BrowserProc(b, "myobs_nav_state", &probe);
+		calldata_free(&probe);
+		Check(patched, "browser: the engine's obs-browser has the MyOBS procs (history, address, script)");
+		if (loaded && patched) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(500));
+			obs_mouse_event m = {};
+			m.x = (int32_t)(kW / 2);
+			m.y = (int32_t)(kH / 2);
+			obs_source_send_focus(b, true);
+			obs_source_send_mouse_move(b, &m, false);
+			/* the real wheel alone: does off-screen CEF scroll by itself? (reported, not judged) */
+			obs_source_send_mouse_wheel(b, &m, 0, -120);
+			const bool native = waitColor(0, 255, 0, 3, "native wheel");
+			std::printf("  browser: the real wheel alone %s the page\n", native ? "scrolls" : "does NOT scroll");
+			BrowserScript(b, "scrollTo(0,0);");
+			Check(waitColor(255, 0, 0, 3, "back to the top"), "browser scroll: the script scrolls the page back to the top");
+			/* as the window does it: the watcher, then the real wheel */
+			const std::string assist =
+				"(function(x,y,dx,dy){var d=document;var t=d.elementFromPoint(x,y);"
+				"function box(e){for(;e&&e!==d.body&&e!==d.documentElement;e=e.parentElement){var s=getComputedStyle(e);"
+				"if(/(auto|scroll|overlay)/.test(s.overflowY+' '+s.overflowX)&&(e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1))return e;}"
+				"return d.scrollingElement||d.documentElement;}"
+				"var b=box(t);var l=b.scrollLeft,tp=b.scrollTop,ev=null;function h(e){ev=e;}"
+				"window.addEventListener('wheel',h,{capture:true,passive:true});"
+				"setTimeout(function(){window.removeEventListener('wheel',h,{capture:true});"
+				"if(ev&&ev.defaultPrevented)return;if(b.scrollLeft!==l||b.scrollTop!==tp)return;"
+				"b.scrollBy({left:dx,top:dy,behavior:'smooth'});},160);})(" +
+				std::to_string(m.x) + "," + std::to_string(m.y) + ",0,100);";
+			BrowserScript(b, assist);
+			obs_source_send_mouse_wheel(b, &m, 0, -120);
+			Check(waitColor(0, 255, 0, 4, "wheel"), "browser scroll: the wheel scrolls the long page (green)");
+
+			/* history: «#b» is a new entry; then back */
+			BrowserScript(b, "location.hash='b';");
+			Check(waitColor(0, 0, 255, 4, "hash"), "browser history: a new page entry (blue)");
+			bool canBack = false;
+			std::string url;
+			for (int i = 0; i < 20 && !canBack; i++) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(150));
+				calldata_t cd = {};
+				BrowserProc(b, "myobs_nav_state", &cd);
+				canBack = calldata_bool(&cd, "can_back");
+				const char *u = calldata_string(&cd, "url");
+				url = u ? u : "";
+				calldata_free(&cd);
+			}
+			std::printf("  browser: address %s\n", url.c_str());
+			Check(canBack && url.find("#b") != std::string::npos, "browser history: «back» is possible and the address is the page's (" + url + ")");
+			calldata_t cd = {};
+			calldata_set_string(&cd, "action", "back");
+			BrowserProc(b, "myobs_nav", &cd);
+			calldata_free(&cd);
+			Check(waitColor(255, 255, 0, 4, "back"), "browser history: «Назад» returns to the previous entry (yellow)");
+			obs_source_send_focus(b, false);
+		}
+	}
+	obs_source_release(b);
+	fs::remove_all(dir, ec);
+}

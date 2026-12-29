@@ -140,6 +140,46 @@ Swap the clip's source for it? In / out are recomputed, every setting stays, the
         <source>Interact with the page… (Alt + double click)</source>
         <translation>Взаимодействие со страницей… (Alt + двойной клик)</translation>
     </message>
+    <message>
+        <source>◀ Back</source>
+        <translation>◀ Назад</translation>
+    </message>
+    <message>
+        <source>Forward ▶</source>
+        <translation>Вперёд ▶</translation>
+    </message>
+    <message>
+        <source>⌂ Start page</source>
+        <translation>⌂ Начальная</translation>
+    </message>
+    <message>
+        <source>The previous page (also the mouse&apos;s side button or Alt + ←)</source>
+        <translation>Предыдущая страница (а также боковая кнопка мыши или Alt + ←)</translation>
+    </message>
+    <message>
+        <source>The next page (also the mouse&apos;s side button or Alt + →)</source>
+        <translation>Следующая страница (а также боковая кнопка мыши или Alt + →)</translation>
+    </message>
+    <message>
+        <source>The address of the input itself (its properties)</source>
+        <translation>Адрес самого входа (из его свойств)</translation>
+    </message>
+    <message>
+        <source>This engine build has no page history: update MyOBS</source>
+        <translation>В этой сборке движка нет истории страниц: обновите MyOBS</translation>
+    </message>
+    <message>
+        <source>Address: —</source>
+        <translation>Адрес: —</translation>
+    </message>
+    <message>
+        <source>Loading… %1</source>
+        <translation>Загрузка… %1</translation>
+    </message>
+    <message>
+        <source>Address: %1</source>
+        <translation>Адрес: %1</translation>
+    </message>
 </context>
 <context>
     <name>Analytics</name>

@@ -13,8 +13,13 @@
  * command «browser/interact <input>». «Управлять страницей прямо на мониторе PREVIEW»: with that on,
  * Ctrl + mouse on the Preview monitor goes to the page of a browser input that is in Preview.
  *
- * obs-browser offers no history (Назад / Вперёд) and no DevTools for its pages (off-screen CEF, no
- * debugging port): the window has «Обновить» and the page size; nothing it cannot do. */
+ * Off-screen CEF has no browser buttons of its own: the engine's obs-browser carries a MyOBS patch
+ * (engine/patches/0002) with the procs myobs_nav (back / forward / stop), myobs_nav_state (history and
+ * the page's address) and myobs_js (a script in the page). With them the window has «Назад», «Вперёд»,
+ * «Начальная», the address, the mouse's side buttons and Alt + ← / →; and the wheel scrolls every page:
+ * the real wheel goes to the page first, and if the page neither scrolled nor took the wheel itself
+ * (a map, a slider), a small script scrolls the scrollable box under the pointer. No DevTools (no
+ * debugging port). */
 #pragma once
 
 #include "i18n.hpp"
@@ -41,6 +46,7 @@
 #include <QScreen>
 #include <QSettings>
 #include <QTimer>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <QWidget>
@@ -117,6 +123,92 @@ inline int32_t MouseButton(Qt::MouseButton b)
 inline QPoint WheelDelta(const QWheelEvent *e)
 {
 	return !e->pixelDelta().isNull() ? e->pixelDelta() : e->angleDelta();
+}
+
+/* ---- history, address, scroll: the engine's obs-browser procs (MyOBS patch); false: an engine without them ---- */
+
+inline bool Nav(obs_source_t *source, const char *action)
+{
+	if (!IsBrowser(source))
+		return false;
+	calldata_t cd = {};
+	calldata_set_string(&cd, "action", action);
+	const bool ok = proc_handler_call(obs_source_get_proc_handler(source), "myobs_nav", &cd);
+	calldata_free(&cd);
+	return ok;
+}
+
+struct NavState {
+	bool ok = false; /* the engine answers */
+	bool back = false, forward = false, loading = false;
+	QString url;
+};
+inline NavState GetNav(obs_source_t *source)
+{
+	NavState n;
+	if (!IsBrowser(source))
+		return n;
+	calldata_t cd = {};
+	n.ok = proc_handler_call(obs_source_get_proc_handler(source), "myobs_nav_state", &cd);
+	if (n.ok) {
+		n.back = calldata_bool(&cd, "can_back");
+		n.forward = calldata_bool(&cd, "can_forward");
+		n.loading = calldata_bool(&cd, "loading");
+		const char *u = calldata_string(&cd, "url");
+		n.url = QString::fromUtf8(u ? u : "");
+	}
+	calldata_free(&cd);
+	return n;
+}
+
+inline bool RunScript(obs_source_t *source, const QString &code)
+{
+	if (!IsBrowser(source))
+		return false;
+	calldata_t cd = {};
+	const QByteArray c = code.toUtf8();
+	calldata_set_string(&cd, "code", c.constData());
+	const bool ok = proc_handler_call(obs_source_get_proc_handler(source), "myobs_js", &cd);
+	calldata_free(&cd);
+	return ok;
+}
+
+/* the start page: the input's own address (its settings) */
+inline bool GoHome(obs_source_t *source)
+{
+	if (!IsBrowser(source))
+		return false;
+	obs_data_t *s = obs_source_get_settings(source);
+	const bool local = obs_data_get_bool(s, "is_local_file");
+	const QString url = QString::fromUtf8(obs_data_get_string(s, local ? "local_file" : "url"));
+	obs_data_release(s);
+	if (url.isEmpty())
+		return false;
+	const QString target = local ? QUrl::fromLocalFile(url).toString() : url;
+	QString js = target;
+	js.replace("\\", "\\\\").replace("'", "\\'");
+	return RunScript(source, "location.href='" + js + "';");
+}
+
+/* Before the real wheel goes to the page: a watcher in the page. If after 0.16 s the box under the pointer
+ * has not moved and the page did not take the wheel itself (preventDefault: a map, a slider), the script
+ * scrolls it - some pages in off-screen CEF do not scroll by the wheel event alone. x, y: page pixels;
+ * the delta as the wheel gives it (+ = up / left). */
+inline void ScrollAssist(obs_source_t *source, int32_t x, int32_t y, const QPoint &delta, bool pixels)
+{
+	const double k = pixels ? 1.0 : 100.0 / 120.0; /* a notch: 100 px, as Chromium scrolls */
+	const double dx = -delta.x() * k, dy = -delta.y() * k;
+	static const char *js =
+		"(function(x,y,dx,dy){var d=document;var t=d.elementFromPoint(x,y);"
+		"function box(e){for(;e&&e!==d.body&&e!==d.documentElement;e=e.parentElement){var s=getComputedStyle(e);"
+		"if(/(auto|scroll|overlay)/.test(s.overflowY+' '+s.overflowX)&&(e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1))return e;}"
+		"return d.scrollingElement||d.documentElement;}"
+		"var b=box(t);var l=b.scrollLeft,tp=b.scrollTop,ev=null;function h(e){ev=e;}"
+		"window.addEventListener('wheel',h,{capture:true,passive:true});"
+		"setTimeout(function(){window.removeEventListener('wheel',h,{capture:true});"
+		"if(ev&&ev.defaultPrevented)return;if(b.scrollLeft!==l||b.scrollTop!==tp)return;"
+		"b.scrollBy({left:dx,top:dy,behavior:'smooth'});},160);})(%1,%2,%3,%4);";
+	RunScript(source, QString::fromLatin1(js).arg(x).arg(y).arg(dx, 0, 'f', 1).arg(dy, 0, 'f', 1));
 }
 
 /* ---- the page itself: a native display of the source that passes the input on ---- */
@@ -210,6 +302,13 @@ protected:
 
 	void mousePressEvent(QMouseEvent *e) override
 	{
+		/* the mouse's side buttons: the page's history, as in a browser */
+		if (e->button() == Qt::BackButton || e->button() == Qt::ForwardButton) {
+			if (OBSSource s = Source())
+				Nav(s, e->button() == Qt::BackButton ? "back" : "forward");
+			e->accept();
+			return;
+		}
 		setFocus(Qt::MouseFocusReason);
 		SendFocus(true);
 		clicks_ = 1;
@@ -251,12 +350,26 @@ protected:
 		Map(e->position(), m.x, m.y);
 		m.modifiers = MouseModifiers(e->modifiers(), e->buttons());
 		const QPoint d = WheelDelta(e);
-		if (OBSSource s = Source())
+		if (OBSSource s = Source()) {
+			if (!(e->modifiers() & Qt::ControlModifier)) /* Ctrl + wheel: the page's own zoom, no scroll */
+				ScrollAssist(s, m.x, m.y, d, !e->pixelDelta().isNull());
+			obs_source_send_mouse_move(s, &m, false); /* the page knows where the pointer is */
 			obs_source_send_mouse_wheel(s, &m, d.x(), d.y());
+		}
 		e->accept();
 	}
 
-	void keyPressEvent(QKeyEvent *e) override { Key(e, false); }
+	void keyPressEvent(QKeyEvent *e) override
+	{
+		/* Alt + ← / →: back / forward, as in a browser (the page does not get them) */
+		if ((e->modifiers() & Qt::AltModifier) && (e->key() == Qt::Key_Left || e->key() == Qt::Key_Right)) {
+			if (OBSSource s = Source())
+				Nav(s, e->key() == Qt::Key_Left ? "back" : "forward");
+			e->accept();
+			return;
+		}
+		Key(e, false);
+	}
 	void keyReleaseEvent(QKeyEvent *e) override { Key(e, true); }
 
 	/* IME (and other input methods): the committed text, one character after another */
@@ -359,6 +472,21 @@ public:
 
 		auto *bar = new QHBoxLayout();
 		bar->setSpacing(8);
+		back_ = new QPushButton(TR("Browser", "◀ Back"), this);
+		back_->setObjectName("browserBack");
+		back_->setToolTip(TR("Browser", "The previous page (also the mouse's side button or Alt + ←)"));
+		back_->setFocusPolicy(Qt::NoFocus);
+		bar->addWidget(back_);
+		forward_ = new QPushButton(TR("Browser", "Forward ▶"), this);
+		forward_->setObjectName("browserForward");
+		forward_->setToolTip(TR("Browser", "The next page (also the mouse's side button or Alt + →)"));
+		forward_->setFocusPolicy(Qt::NoFocus);
+		bar->addWidget(forward_);
+		home_ = new QPushButton(TR("Browser", "⌂ Start page"), this);
+		home_->setObjectName("browserHome");
+		home_->setToolTip(TR("Browser", "The address of the input itself (its properties)"));
+		home_->setFocusPolicy(Qt::NoFocus);
+		bar->addWidget(home_);
 		refresh_ = new QPushButton(TR("Browser", "⟳ Refresh"), this);
 		refresh_->setObjectName("browserRefresh");
 		refresh_->setToolTip(TR("Browser", "Load the page again, without the cache (command browser/refresh)"));
@@ -377,6 +505,13 @@ public:
 		preview_->setFocusPolicy(Qt::NoFocus);
 		bar->addWidget(preview_);
 		root->addLayout(bar);
+
+		address_ = new QLabel(this);
+		address_->setObjectName("browserAddress");
+		address_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+		address_->setWordWrap(true);
+		address_->setStyleSheet("QLabel { color: palette(text); background: palette(base); border-radius: 4px; padding: 4px 8px; }");
+		root->addWidget(address_);
 
 		auto *hint = new QLabel(TR("Browser", "Mouse, wheel and keyboard go to the page (log in, press play, close a banner). "
 						      "MyOBS hot keys do not work while this window is active."),
@@ -398,6 +533,21 @@ public:
 			view_->setFocus();
 		});
 		connect(preview_, &QCheckBox::toggled, this, [](bool on) { SetPreviewControl(on); });
+		connect(back_, &QPushButton::clicked, this, [this]() {
+			if (OBSSource s = view_->Source())
+				Nav(s, "back");
+			view_->setFocus();
+		});
+		connect(forward_, &QPushButton::clicked, this, [this]() {
+			if (OBSSource s = view_->Source())
+				Nav(s, "forward");
+			view_->setFocus();
+		});
+		connect(home_, &QPushButton::clicked, this, [this]() {
+			if (OBSSource s = view_->Source())
+				GoHome(s);
+			view_->setFocus();
+		});
 
 		/* the display follows the window (moves, monitors, scaling) and the page size its settings */
 		sync_ = new QTimer(this);
@@ -430,7 +580,9 @@ public:
 		const qreal dpr = screen->devicePixelRatio();
 		const QRect avail = screen->availableGeometry();
 		const double sw = std::max(1u, obs_source_get_width(s)) / dpr, sh = std::max(1u, obs_source_get_height(s)) / dpr;
-		const int chromeW = 16, chromeH = 16 + 6 + 6 + std::max(refresh_->sizeHint().height(), preview_->sizeHint().height()) + 40;
+		const int chromeW = 16,
+			  chromeH = 16 + 6 + 6 + std::max(refresh_->sizeHint().height(), preview_->sizeHint().height()) + 40 +
+				    address_->sizeHint().height() + 6;
 		const double room = std::min({1.0, (avail.width() * 0.92 - chromeW) / sw, (avail.height() * 0.88 - chromeH) / sh});
 		const int w = std::max(480, (int)(sw * room) + chromeW), h = std::max(320, (int)(sh * room) + chromeH);
 		resize(w, h);
@@ -457,6 +609,18 @@ private:
 			info_->setText(TR("Browser", "The input is gone."));
 			return;
 		}
+		/* history and address (an engine without the MyOBS procs: the buttons off, with the reason) */
+		const NavState n = GetNav(s);
+		back_->setEnabled(n.ok && n.back);
+		forward_->setEnabled(n.ok && n.forward);
+		home_->setEnabled(n.ok);
+		const QString noEngine = TR("Browser", "This engine build has no page history: update MyOBS");
+		back_->setToolTip(n.ok ? TR("Browser", "The previous page (also the mouse's side button or Alt + ←)") : noEngine);
+		const QString addr = !n.ok ? noEngine
+				  : n.url.isEmpty() ? TR("Browser", "Address: —")
+				  : (n.loading ? TR("Browser", "Loading… %1") : TR("Browser", "Address: %1")).arg(n.url);
+		if (address_->text() != addr)
+			address_->setText(addr);
 		const QSize px = view_->Pixels();
 		const uint32_t sw = obs_source_get_width(s), sh = obs_source_get_height(s);
 		const int shown = sw ? (int)std::lround(100.0 * myobs::interact::Letterbox((uint32_t)px.width(), (uint32_t)px.height(), sw, sh).w / sw) : 0;
@@ -473,7 +637,11 @@ private:
 
 	QString name_;
 	InteractView *view_ = nullptr;
+	QPushButton *back_ = nullptr;
+	QPushButton *forward_ = nullptr;
+	QPushButton *home_ = nullptr;
 	QPushButton *refresh_ = nullptr;
+	QLabel *address_ = nullptr;
 	QCheckBox *preview_ = nullptr;
 	QLabel *info_ = nullptr;
 	QTimer *sync_ = nullptr;
@@ -644,6 +812,8 @@ protected:
 				return false;
 			m.modifiers = MouseModifiers(we->modifiers() & ~Qt::ControlModifier, we->buttons());
 			const QPoint d = WheelDelta(we);
+			ScrollAssist(src, m.x, m.y, d, !we->pixelDelta().isNull());
+			obs_source_send_mouse_move(src, &m, false);
 			obs_source_send_mouse_wheel(src, &m, d.x(), d.y());
 			return true;
 		}
