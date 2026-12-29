@@ -127,6 +127,73 @@ using audioui::InputAudio;
 
 /* ---- one tile ---- */
 
+/* the input tabs: each tab's whole header in its colour (the «Все» tab plain), the text readable on it; while a
+ * tile is dragged over a tab it is lit (a drop there puts the input into that tab) */
+class ColorTabBar : public QTabBar {
+public:
+	using QTabBar::QTabBar;
+	void SetTabColor(int i, const QColor &c)
+	{
+		setTabData(i, c.isValid() ? QVariant(c) : QVariant());
+		update();
+	}
+	void SetDropHover(int i)
+	{
+		if (i != hover_) {
+			hover_ = i;
+			update();
+		}
+	}
+	int DropHover() const { return hover_; }
+
+protected:
+	void paintEvent(QPaintEvent *) override
+	{
+		QPainter p(this);
+		p.setRenderHint(QPainter::Antialiasing, true);
+		for (int i = 0; i < count(); i++) {
+			const QRect r = tabRect(i).adjusted(0, 0, -2, 0);
+			const QVariant v = tabData(i);
+			const bool sel = i == currentIndex();
+			QColor bg = v.canConvert<QColor>() && v.value<QColor>().isValid() ? v.value<QColor>() : QColor(sel ? "#2a2e34" : "#1b1d21");
+			const bool coloured = v.canConvert<QColor>() && v.value<QColor>().isValid();
+			if (coloured && !sel)
+				bg = bg.darker(135);
+			p.setPen(Qt::NoPen);
+			p.setBrush(bg);
+			p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, 0), 3, 3);
+			if (i == hover_) { /* a tile over it: a drop goes into this tab */
+				p.setBrush(Qt::NoBrush);
+				p.setPen(QPen(QColor("#ffffff"), 2));
+				p.drawRoundedRect(QRectF(r).adjusted(1, 1, -1, -1), 3, 3);
+			} else {
+				p.setBrush(Qt::NoBrush);
+				p.setPen(QPen(sel ? QColor("#f2f2f2") : QColor("#2c3036"), sel ? 1.5 : 1));
+				p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, 0), 3, 3);
+			}
+			if (sel) /* the selected tab: a bright line under it */
+				p.fillRect(QRect(r.left() + 2, r.bottom() - 2, r.width() - 4, 3), coloured ? QColor("#ffffff") : QColor("#f28c1e"));
+			const double lum = 0.2126 * bg.redF() + 0.7152 * bg.greenF() + 0.0722 * bg.blueF();
+			p.setPen(coloured ? (lum > 0.55 ? QColor("#111111") : QColor("#ffffff")) : QColor(sel ? "#ffffff" : "#c9ccd1"));
+			QFont f = font();
+			f.setBold(sel);
+			p.setFont(f);
+			p.drawText(r, Qt::AlignCenter, tabText(i));
+		}
+	}
+	QSize tabSizeHint(int index) const override
+	{
+		QSize s = QTabBar::tabSizeHint(index);
+		QFont f = font();
+		f.setBold(true); /* room for the bold text of the selected tab */
+		s.setWidth(std::max(s.width(), QFontMetrics(f).horizontalAdvance(tabText(index)) + 30));
+		return s;
+	}
+
+private:
+	int hover_ = -1;
+};
+
 class InputTile : public QFrame {
 public:
 	static constexpr int kThumbW = 208, kThumbH = 117;
@@ -1172,12 +1239,12 @@ public:
 		connect(recordBtn_, &QPushButton::customContextMenuRequested, this, [this]() { RecordMenu(); });
 		streams_ = new appstreams::StreamControl(this); /* «● Эфир» and its «▾» (streams.hpp) */
 
-		tabs_ = new QTabBar(this);
+		tabs_ = new ColorTabBar(this);
 		tabs_->setObjectName("inputTabs");
 		tabs_->setExpanding(false);
 		tabs_->setDrawBase(false);
 		tabs_->setContextMenuPolicy(Qt::CustomContextMenu);
-		tabs_->setToolTip(TR("Inputs", "Right click — new tab, rename, colour, delete"));
+		tabs_->setToolTip(TR("Inputs", "Right click — new tab, rename, colour, delete. Drag an input's tile onto a tab — it goes into that tab"));
 		connect(tabs_, &QTabBar::currentChanged, this, [this](int) {
 			if (restoringTabs_)
 				return;
@@ -2673,6 +2740,7 @@ public:
 			}
 		}
 		dragGhost_->move(global + QPoint(16, 12));
+		tabs_->SetDropHover(TabDropAt(global));
 		if (!dragGhost_->isVisible())
 			dragGhost_->show();
 		/* near the top / bottom of the tiles area: it scrolls */
@@ -2694,12 +2762,27 @@ public:
 		dropMarker_->raise();
 		dropMarker_->show();
 	}
+	/* the tab under a point while a tile is dragged (not «Все»): -1 = none */
+	int TabDropAt(const QPoint &global) const
+	{
+		const QPoint p = tabs_->mapFromGlobal(global);
+		const int t = tabs_->rect().contains(p) ? tabs_->tabAt(p) : -1;
+		return t > 0 ? t : -1;
+	}
 	void DragEnd(int from, const QPoint &global, bool drop)
 	{
 		if (dropMarker_)
 			dropMarker_->hide();
 		if (dragGhost_)
 			dragGhost_->hide();
+		tabs_->SetDropHover(-1);
+		if (const int tab = drop ? TabDropAt(global) : -1; tab > 0 && from >= 0 && from < (int)inputs_.size()) {
+			/* dropped on a tab: the input goes into it (its tiles rebuilt after this event) */
+			const QString name = tab - 1 < (int)tabList_.size() ? tabList_[tab - 1].name : QString();
+			if (!name.isEmpty())
+				QMetaObject::invokeMethod(this, [this, from, name]() { SetInputTab(from, name); }, Qt::QueuedConnection);
+			return;
+		}
 		const int to = drop ? DropTarget(from, DropSlot(global, nullptr)) : -1;
 		if (to < 0)
 			return;
@@ -3948,7 +4031,7 @@ private:
 		int sel = 0;
 		for (const Tab &t : tabList_) {
 			const int i = tabs_->addTab(t.name);
-			tabs_->setTabTextColor(i, t.color);
+			tabs_->SetTabColor(i, t.color);
 			if (t.name == select)
 				sel = i;
 		}
@@ -3976,7 +4059,7 @@ private:
 		const QString current = proj::Store().value("inputs/currentTab").toString();
 		for (const Tab &t : tabList_) {
 			const int i = tabs_->addTab(t.name);
-			tabs_->setTabTextColor(i, t.color);
+			tabs_->SetTabColor(i, t.color);
 			if (t.name == current)
 				tabs_->setCurrentIndex(i);
 		}
@@ -4074,7 +4157,7 @@ private:
 	std::vector<Tab> tabList_;
 	std::vector<InputTile *> tiles_;
 	std::vector<int> tileInput_;
-	QTabBar *tabs_ = nullptr;
+	ColorTabBar *tabs_ = nullptr;
 	QWidget *host_ = nullptr;
 	QGridLayout *grid_ = nullptr;
 	QSpinBox *fadeMs_ = nullptr;

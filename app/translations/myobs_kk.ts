@@ -3912,6 +3912,10 @@ Transition and duration — Shift + right click on the cube %1 of the same colou
 Оң батырма — ол %1 оверлейде тек ПРЕВЬЮ-де (сары) эфирге шығатындай қайта-қайта ойнайды; тағы бір рет — ПРЕВЬЮ-ден алу.
 Өту және ұзақтығы — өтулердің оң жағындағы сол түсті %1 текшесінде Shift + оң батырма.</translation>
     </message>
+    <message>
+        <source>Right click — new tab, rename, colour, delete. Drag an input&apos;s tile onto a tab — it goes into that tab</source>
+        <translation>Оң батырма — жаңа қойынды, атын өзгерту, түс, жою. Кіріс плиткасын қойындыға сүйреңіз — ол сол қойындыға түседі</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>

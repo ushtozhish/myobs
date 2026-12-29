@@ -3912,6 +3912,10 @@ Transition and duration — Shift + right click on the cube %1 of the same colou
 Правая кнопка — он проигрывается в оверлее %1 только в ПРЕВЬЮ (жёлтый), как выйдет в эфир, по кругу; ещё раз — убрать из ПРЕВЬЮ.
 Переход и длительность — Shift + правая кнопка по кубику %1 того же цвета справа от переходов.</translation>
     </message>
+    <message>
+        <source>Right click — new tab, rename, colour, delete. Drag an input&apos;s tile onto a tab — it goes into that tab</source>
+        <translation>Правая кнопка — новая вкладка, переименовать, цвет, удалить. Перетащите плитку входа на вкладку — он попадёт в эту вкладку</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>

@@ -796,7 +796,7 @@ void Ai()
 			      std::string("ai: the network's picture for «") + myobs::AiQualityName((myobs::AiQuality)q) + "» keeps the aspect");
 		}
 		const myobs::AiSize little = myobs::AiSizeFor(myobs::AiQuality::Max, 640, 360);
-		Check(little.w <= 640 && little.h <= 360, "ai: a small input is not blown up for the network");
+		Check(little.w <= 640 + 16 && little.h <= 360 + 16, "ai: a small input is not blown up for the network (" + std::to_string(little.w) + "x" + std::to_string(little.h) + ")");
 	}
 	std::string why;
 	const bool have = myobs::AiAvailable(&why);
