@@ -142,8 +142,41 @@ if ($env:ZOOM_SDK_REPO -and $env:ZOOM_SDK_TOKEN) {
 $ldcArg = $ldc.Replace('\', '/')
 $mbedArg = $mbed.Replace('\', '/')
 
+# «AI: человек» key: ONNX Runtime with DirectML (Microsoft, MIT) and DirectML.dll - the newest releases from NuGet
+# (headers from the same package: the C API must not be newer than the DLL) - and the person-matting network
+# RVM MobileNetV3 (GPL-3.0, its official release, pinned by hash). Installed to bin/64bit/ai.
+$ai = Join-Path $root 'engine-build/ai'
+New-Item -ItemType Directory -Force -Path $ai | Out-Null
+function Get-NugetLatest([string]$id) {
+    $index = Invoke-RestMethod "https://api.nuget.org/v3-flatcontainer/$($id.ToLower())/index.json"
+    $v = $index.versions | Where-Object { $_ -notmatch '-' } | Select-Object -Last 1
+    $dir = Join-Path $ai "$id.$v"
+    if (-not (Test-Path $dir)) {
+        $pkg = Join-Path $ai "$id.$v.zip"
+        Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/$($id.ToLower())/$v/$($id.ToLower()).$v.nupkg" -OutFile $pkg
+        Expand-Archive $pkg -DestinationPath $dir -Force
+        Remove-Item $pkg
+    }
+    Write-Host "AI: $id $v"
+    return $dir
+}
+$ortPkg = Get-NugetLatest 'Microsoft.ML.OnnxRuntime.DirectML'
+$dmlPkg = Get-NugetLatest 'Microsoft.AI.DirectML'
+$aiFiles = Join-Path $ai 'files'
+New-Item -ItemType Directory -Force -Path $aiFiles | Out-Null
+Copy-Item (Join-Path $ortPkg 'runtimes/win-x64/native/onnxruntime.dll') $aiFiles -Force
+Copy-Item (Join-Path $dmlPkg 'bin/x64-win/DirectML.dll') $aiFiles -Force
+$model = Join-Path $aiFiles 'rvm_mobilenetv3_fp32.onnx'
+if (-not (Test-Path $model)) {
+    Invoke-WebRequest 'https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_fp32.onnx' -OutFile $model
+}
+$mh = (Get-FileHash $model -Algorithm SHA256).Hash.ToLower()
+Write-Host "AI: RVM model sha256 $mh"
+$ortInclude = (Join-Path $ortPkg 'build/native/include').Replace('\', '/')
+$aiArg = @("-DMYOBS_ORT_INCLUDE=$ortInclude", "-DMYOBS_AI_FILES=$($aiFiles.Replace('\', '/'))")
 
-cmake -S $root -B (Join-Path $root 'build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_PREFIX_PATH=$prefixArg" "-DMYOBS_NDI_SDK_DIR=$ndiInclude" "-DMYOBS_LIBDATACHANNEL_DIR=$ldcArg" "-DMYOBS_MBEDTLS_DIR=$mbedArg" "-DMYOBS_LIBSSH_DIR=$sshArg" "-DMYOBS_PDFIUM_DIR=$pdfiumArg" @zoomArg
+
+cmake -S $root -B (Join-Path $root 'build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_PREFIX_PATH=$prefixArg" "-DMYOBS_NDI_SDK_DIR=$ndiInclude" "-DMYOBS_LIBDATACHANNEL_DIR=$ldcArg" "-DMYOBS_MBEDTLS_DIR=$mbedArg" "-DMYOBS_LIBSSH_DIR=$sshArg" "-DMYOBS_PDFIUM_DIR=$pdfiumArg" @zoomArg @aiArg
 if ($LASTEXITCODE) { throw 'configure failed' }
 cmake --build (Join-Path $root 'build') --config RelWithDebInfo --parallel
 if ($LASTEXITCODE) { throw 'build failed' }

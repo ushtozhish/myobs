@@ -2619,6 +2619,18 @@ Return feed to the guest: %7</source>
         <source>adaptive bitrate: this encoder cannot change its bitrate while it runs</source>
         <translation>подстройка битрейта: этот кодировщик не умеет менять битрейт на ходу</translation>
     </message>
+    <message>
+        <source>Fast (960 px)</source>
+        <translation>Быстро (960 px)</translation>
+    </message>
+    <message>
+        <source>Accurate (1920 px)</source>
+        <translation>Точно (1920 px)</translation>
+    </message>
+    <message>
+        <source>Maximum (1920 px, finest edges)</source>
+        <translation>Максимум (1920 px, самый тонкий край)</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -13693,6 +13705,54 @@ Shift + правый клик или Ctrl + клик — что показыва
     <message>
         <source>The matte is taken from the pixel together with its neighbours: the compression noise of a camera or a stream does not reach the edge (0 — the pixel alone, the sharpest matte)</source>
         <translation>Матт берётся с пикселя вместе с соседними: шум сжатия камеры или потока не доходит до края (0 — только сам пиксель, самый резкий матт)</translation>
+    </message>
+    <message>
+        <source>AI: person</source>
+        <translation>AI: человек</translation>
+    </message>
+    <message>
+        <source>A neural network cuts the person out of any background - no green screen, no light: a DJ filming himself with a phone, a guest at home. The video card does it (DirectML)</source>
+        <translation>Нейросеть вырезает человека с любого фона — без зелёного фона и света: диджей снимает себя на телефон, гость из дома. Работает на видеокарте (DirectML)</translation>
+    </message>
+    <message>
+        <source>Accuracy:</source>
+        <translation>Точность:</translation>
+    </message>
+    <message>
+        <source>How big a picture the network looks at: finer edges (hair, fingers) cost the video card more. «Accurate» is right for most; «Fast» for a weak card</source>
+        <translation>Насколько крупную картинку смотрит нейросеть: более тонкий край (волосы, пальцы) сильнее нагружает видеокарту. «Точно» подходит почти всегда, «Быстро» — для слабой видеокарты</translation>
+    </message>
+    <message>
+        <source>The picture goes out late by the network&apos;s time (1-2 frames) so the matte sits exactly on it. A desk or a DJ console: a «+ Holdout» mask around it. Shrink / grow, blur and clip below clean the edge.</source>
+        <translation>Картинка выходит с задержкой на время работы нейросети (1–2 кадра), чтобы маска точно лежала на ней. Стол или диджейский пульт — обведите маской «+ Holdout». Сжатие, смягчение и отсечка ниже чистят край.</translation>
+    </message>
+    <message>
+        <source>The network is not available: %1</source>
+        <translation>Нейросеть недоступна: %1</translation>
+    </message>
+    <message>
+        <source>The network starts with the first frame of the input.</source>
+        <translation>Нейросеть запустится с первым кадром входа.</translation>
+    </message>
+    <message>
+        <source>Loading the network…</source>
+        <translation>Загрузка нейросети…</translation>
+    </message>
+    <message>
+        <source>The network could not start: %1</source>
+        <translation>Нейросеть не запустилась: %1</translation>
+    </message>
+    <message>
+        <source>%1 · %2 ms a frame · %3 frames a second · skipped %4</source>
+        <translation>%1 · %2 мс на кадр · %3 кадров в секунду · пропущено %4</translation>
+    </message>
+    <message>
+        <source>Video card (DirectML)</source>
+        <translation>Видеокарта (DirectML)</translation>
+    </message>
+    <message>
+        <source>Processor (no DirectX 12 video card)</source>
+        <translation>Процессор (нет видеокарты DirectX 12)</translation>
     </message>
 </context>
 <context>

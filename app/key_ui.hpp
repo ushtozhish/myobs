@@ -24,6 +24,7 @@
 
 #include "commands.hpp"
 #include "keyer.hpp"
+#include "aimatte.hpp"
 #include "switcher.hpp"
 
 #include <QApplication>
@@ -1025,10 +1026,14 @@ public:
 		top->addWidget(enabled_);
 		modeChroma_ = new QPushButton(TR("Key", "Chroma Key"), this);
 		modeLuma_ = new QPushButton(TR("Key", "Luma Key"), this);
+		modeAi_ = new QPushButton(TR("Key", "AI: person"), this);
+		modeAi_->setObjectName("keyModeAi");
 		modeChroma_->setToolTip(TR("Key", "Remove a coloured background (green / blue screen)"));
 		modeLuma_->setToolTip(TR("Key", "Remove by brightness (a black or white background, graphics without alpha)"));
+		modeAi_->setToolTip(TR("Key", "A neural network cuts the person out of any background - no green screen, no light: "
+					      "a DJ filming himself with a phone, a guest at home. The video card does it (DirectML)"));
 		auto *modes = new QButtonGroup(this);
-		for (QPushButton *b : {modeChroma_, modeLuma_}) {
+		for (QPushButton *b : {modeChroma_, modeLuma_, modeAi_}) {
 			b->setCheckable(true);
 			modes->addButton(b);
 			top->addWidget(b);
@@ -1208,6 +1213,42 @@ public:
 		lg->setColumnStretch(3, 1);
 		lb->addLayout(lg);
 		pv->addWidget(lumaBox_);
+		/* AI: person */
+		aiBox_ = new QWidget(panel);
+		auto *ab = new QVBoxLayout(aiBox_);
+		ab->setContentsMargins(0, 0, 0, 0);
+		ab->addWidget(new QLabel(QString("<b>%1</b>").arg(TR("Key", "AI: person").toHtmlEscaped()), aiBox_));
+		auto *aq = new QHBoxLayout();
+		aq->addWidget(new QLabel(TR("Key", "Accuracy:"), aiBox_));
+		aiQuality_ = new QComboBox(aiBox_);
+		aiQuality_->setObjectName("keyAiQuality");
+		for (int q = 0; q < 3; q++)
+			aiQuality_->addItem(TR("Core", myobs::AiQualityName((myobs::AiQuality)q)), q);
+		aiQuality_->setToolTip(TR("Key", "How big a picture the network looks at: finer edges (hair, fingers) cost the video card more. "
+						  "«Accurate» is right for most; «Fast» for a weak card"));
+		aq->addWidget(aiQuality_);
+		aq->addStretch(1);
+		ab->addLayout(aq);
+		aiStatus_ = new QLabel(aiBox_);
+		aiStatus_->setObjectName("keyAiStatus");
+		aiStatus_->setWordWrap(true);
+		ab->addWidget(aiStatus_);
+		auto *aiHint = new QLabel(TR("Key", "The picture goes out late by the network's time (1-2 frames) so the matte sits exactly on it. "
+						 "A desk or a DJ console: a «+ Holdout» mask around it. Shrink / grow, blur and clip below clean the edge."),
+					  aiBox_);
+		aiHint->setWordWrap(true);
+		ab->addWidget(aiHint);
+		pv->addWidget(aiBox_);
+		connect(aiQuality_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int i) {
+			if (filling_)
+				return;
+			const int q = aiQuality_->itemData(i).toInt();
+			Change([q](myobs::Key &k) { k.aiQuality = q; });
+		});
+		aiTimer_ = new QTimer(this);
+		aiTimer_->setInterval(500);
+		connect(aiTimer_, &QTimer::timeout, this, [this]() { UpdateAiStatus(); });
+		aiTimer_->start();
 		/* matte */
 		section(TR("Key", "Matte"));
 		auto *mg = new QGridLayout();
@@ -1317,6 +1358,7 @@ public:
 		});
 		connect(modeChroma_, &QPushButton::clicked, this, [this]() { Change([](myobs::Key &k) { k.mode = myobs::KeyMode::Chroma; }); });
 		connect(modeLuma_, &QPushButton::clicked, this, [this]() { Change([](myobs::Key &k) { k.mode = myobs::KeyMode::Luma; }); });
+		connect(modeAi_, &QPushButton::clicked, this, [this]() { Change([](myobs::Key &k) { k.mode = myobs::KeyMode::Ai; }); });
 		for (QPushButton *b : {viewSource_, viewMatte_, viewOverlay_})
 			connect(b, &QPushButton::clicked, this, [this]() { ViewChanged(); });
 		auto startPick = [this](bool on) {
@@ -1685,8 +1727,12 @@ private:
 		enabled_->setChecked(!key_.bypass);
 		modeChroma_->setChecked(key_.mode == myobs::KeyMode::Chroma);
 		modeLuma_->setChecked(key_.mode == myobs::KeyMode::Luma);
+		modeAi_->setChecked(key_.mode == myobs::KeyMode::Ai);
 		chromaBox_->setVisible(key_.mode == myobs::KeyMode::Chroma);
 		lumaBox_->setVisible(key_.mode == myobs::KeyMode::Luma);
+		aiBox_->setVisible(key_.mode == myobs::KeyMode::Ai);
+		aiQuality_->setCurrentIndex(std::clamp(key_.aiQuality, 0, 2));
+		UpdateAiStatus();
 		auto swatch = [](QPushButton *b, const float c[3]) {
 			const QColor q = ToQ(c);
 			b->setStyleSheet(QString("QPushButton { background: %1; border: 1px solid #5a5f67; }").arg(q.name()));
@@ -1860,6 +1906,38 @@ private:
 	std::vector<myobs::Key> undo_stack_, redo_stack_;
 	QComboBox *input_ = nullptr, *presets_ = nullptr, *kind_ = nullptr, *combine_ = nullptr;
 	QPushButton *enabled_ = nullptr, *modeChroma_ = nullptr, *modeLuma_ = nullptr, *paste_ = nullptr, *undo_ = nullptr, *redo_ = nullptr;
+	QPushButton *modeAi_ = nullptr;
+	QWidget *aiBox_ = nullptr;
+	QComboBox *aiQuality_ = nullptr;
+	QLabel *aiStatus_ = nullptr;
+	QTimer *aiTimer_ = nullptr;
+
+	/* what the network does now: where it runs, its time, or why it does not */
+	void UpdateAiStatus()
+	{
+		if (!aiStatus_ || !aiBox_->isVisible())
+			return;
+		QString t;
+		std::string why;
+		if (!myobs::AiAvailable(&why)) {
+			t = TR("Key", "The network is not available: %1").arg(QString::fromStdString(why));
+		} else {
+			myobs::AiStatus s;
+			obs_source_t *src = Source();
+			if (!src || !myobs::InputAiStatus(src, s))
+				t = TR("Key", "The network starts with the first frame of the input.");
+			else if (!s.ready)
+				t = s.error.empty() ? TR("Key", "Loading the network…") : TR("Key", "The network could not start: %1").arg(QString::fromStdString(s.error));
+			else
+				t = TR("Key", "%1 · %2 ms a frame · %3 frames a second · skipped %4")
+					    .arg(s.gpu ? TR("Key", "Video card (DirectML)") : TR("Key", "Processor (no DirectX 12 video card)"))
+					    .arg(s.ms, 0, 'f', 1)
+					    .arg(s.fps, 0, 'f', 0)
+					    .arg((qulonglong)s.dropped);
+		}
+		if (aiStatus_->text() != t)
+			aiStatus_->setText(t);
+	}
 	QPushButton *viewSource_ = nullptr, *viewMatte_ = nullptr, *viewOverlay_ = nullptr, *pick_ = nullptr, *screen_ = nullptr, *tone_ = nullptr;
 	QPushButton *delMask_ = nullptr, *curve_ = nullptr, *straight_ = nullptr, *delPoint_ = nullptr, *finish_ = nullptr;
 	QLabel *status_ = nullptr, *zoomLabel_ = nullptr, *screenHex_ = nullptr;

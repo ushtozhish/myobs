@@ -56,7 +56,8 @@ struct KeyMask {
 	std::vector<KeyPoint> points; // a closed outline; fewer than 3 points = not applied
 };
 
-enum class KeyMode { Chroma = 0, Luma = 1 };
+// Ai: «AI: человек» - the person cut out by a neural network (aimatte.hpp), no screen needed
+enum class KeyMode { Chroma = 0, Luma = 1, Ai = 2 };
 
 struct Key {
 	KeyMode mode = KeyMode::Chroma;
@@ -75,6 +76,7 @@ struct Key {
 	float clipBlack = 0.0f, clipWhite = 1.0f;   // matte levels
 	float choke = 0.0f;                         // shrink (−) / grow (+) of the matte, pixels at 1080 lines
 	float blur = 0.0f;                          // edge blur, pixels at 1080 lines
+	int aiQuality = 1;                          // AI: 0 fast, 1 accurate, 2 maximum (AiQuality)
 	std::vector<KeyMask> masks;
 };
 
@@ -156,5 +158,11 @@ struct KeyCost {
 };
 std::vector<KeyCost> KeyCosts();
 void SetKeyTiming(bool on);
+
+// «AI: человек»: the state of an input's network (false: the input has no AI key running)
+struct AiStatus;
+bool InputAiStatus(obs_source_t *input, AiStatus &out);
+// tests: wait until the input's network has given an alpha for its newest frame (ms)
+bool WaitInputAi(obs_source_t *input, int ms);
 
 } // namespace myobs

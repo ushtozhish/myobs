@@ -780,4 +780,85 @@ void Run()
 	obs_source_release(src);
 }
 
+/* ---- «AI: человек»: the network (ONNX Runtime + RVM, bin/64bit/ai) on the processor ----
+ * The CI machine has no DirectX 12 video card worth the name, so MYOBS_AI_CPU forces the processor; the
+ * plumbing is the same: frames go to the worker, a matte comes back and is drawn on its own frame. */
+void Ai()
+{
+	{ /* sizes fed to the network: the long side, the aspect kept, even sizes */
+		for (int q = 0; q < 3; q++) {
+			const myobs::AiSize z = myobs::AiSizeFor((myobs::AiQuality)q, 1920, 1080);
+			const myobs::AiSize v = myobs::AiSizeFor((myobs::AiQuality)q, 1080, 1920);
+			std::printf("  ai size %s: 1920x1080 -> %ux%u ratio %.2f; 1080x1920 -> %ux%u\n", myobs::AiQualityName((myobs::AiQuality)q), z.w, z.h,
+				    z.ratio, v.w, v.h);
+			Check(z.w == v.h && z.h == v.w && z.w <= 1920 && z.w >= 960 && z.w % 2 == 0 && z.h % 2 == 0 && std::abs((float)z.w / z.h - 16.0f / 9.0f) < 0.02f &&
+				      z.ratio > 0.2f && z.ratio <= 1.0f,
+			      std::string("ai: the network's picture for «") + myobs::AiQualityName((myobs::AiQuality)q) + "» keeps the aspect");
+		}
+		const myobs::AiSize small = myobs::AiSizeFor(myobs::AiQuality::Max, 640, 360);
+		Check(small.w <= 640 && small.h <= 360, "ai: a small input is not blown up for the network");
+	}
+	std::string why;
+	const bool have = myobs::AiAvailable(&why);
+	std::printf("  ai runtime: %s %s (dir %s)\n", have ? "found" : "NOT found", why.c_str(), myobs::AiDir().c_str());
+#ifdef _WIN32
+	Check(have, "ai: ONNX Runtime and the RVM network are installed next to the program (bin/64bit/ai)");
+	_putenv_s("MYOBS_AI_CPU", "1");
+#endif
+	if (!have)
+		return;
+	obs_source_t *src = MakePic(0);
+	myobs::Key k = GreenKey();
+	k.mode = myobs::KeyMode::Ai;
+	k.aiQuality = 0;
+	myobs::SetInputKey(src, k);
+	uint32_t stride = 0;
+	std::vector<uint8_t> px = Read(src, stride);
+	Check(!px.empty() && At(px, stride, 5, 5).a == 255, "ai: before the network answers the picture stays whole (opaque), never a hole");
+	/* frames keep coming (each Read on a new engine frame) until the worker has answered */
+	const uint64_t t0 = os_gettime_ns();
+	bool done = false;
+	while (!done && os_gettime_ns() - t0 < 60000000000ULL) {
+		Read(src, stride);
+		os_sleep_ms(40);
+		done = myobs::WaitInputAi(src, 1);
+	}
+	myobs::AiStatus s;
+	const bool st = myobs::InputAiStatus(src, s);
+	std::printf("  ai status: %s ready %d gpu %d device «%s» %.1f ms %.1f fps dropped %llu error «%s» (%.1f s)\n", st ? "read" : "none", s.ready, s.gpu,
+		    s.device.c_str(), s.ms, s.fps, (unsigned long long)s.dropped, s.error.c_str(), (os_gettime_ns() - t0) / 1e9);
+	Check(st && s.ready && s.error.empty(), "ai: the network started (" + (s.error.empty() ? std::string("no error") : s.error) + ")");
+	Check(done && s.ms > 0.0, "ai: the network answers frames (" + std::to_string(s.ms) + " ms a frame on the processor)");
+	/* a few more frames: the matte drawn now comes from the network */
+	for (int i = 0; i < 10; i++) {
+		px = Read(src, stride);
+		os_sleep_ms(40);
+	}
+	px = Read(src, stride);
+	if (!px.empty()) {
+		int lo = 255, hi = 0;
+		for (auto [x, y] : {std::pair{5, 5}, {kW - 5, 5}, {5, kH - 5}, {kW - 5, kH - 5}, {kW / 2, kH / 2}}) {
+			lo = std::min(lo, (int)At(px, stride, x, y).a);
+			hi = std::max(hi, (int)At(px, stride, x, y).a);
+		}
+		/* a synthetic picture has no person: what the network makes of it is only shown, not judged */
+		std::printf("  ai matte on the synthetic picture: alpha %d..%d (corners, centre)\n", lo, hi);
+	}
+	Check(!px.empty(), "ai: the keyed picture is read back with the network on");
+	{ /* quality changes restart nothing visible: the key keeps drawing */
+		k.aiQuality = 2;
+		myobs::SetInputKey(src, k);
+		for (int i = 0; i < 5; i++) {
+			px = Read(src, stride);
+			os_sleep_ms(40);
+		}
+		Check(!px.empty(), "ai: «Maximum» accuracy keeps drawing");
+	}
+	k.mode = myobs::KeyMode::Chroma;
+	myobs::SetInputKey(src, k);
+	px = Read(src, stride);
+	Check(!px.empty() && At(px, stride, 5, 5).a <= 5, "ai: back to the chroma key - the network is left, the green is removed again");
+	obs_source_release(src);
+}
+
 } // namespace keytest

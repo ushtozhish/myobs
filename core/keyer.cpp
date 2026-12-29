@@ -1,4 +1,5 @@
 #include "keyer.hpp"
+#include "aimatte.hpp"
 
 #include "colorgrade.hpp"
 
@@ -55,7 +56,7 @@ void KeyYCbCr(const float rgb[3], float &y, float &cb, float &cr)
 KeyParams MakeKeyParams(const Key &k)
 {
 	KeyParams p = {};
-	p.mode = k.mode == KeyMode::Luma ? 1 : 0;
+	p.mode = k.mode == KeyMode::Luma ? 1 : k.mode == KeyMode::Ai ? 2 : 0;
 	for (int c = 0; c < 3; c++)
 		p.scr[c] = Sat(Finite(k.screen[c], 0.0f));
 	float y, cb, cr;
@@ -375,6 +376,7 @@ obs_data_t *KeyToData(const Key &k)
 {
 	obs_data_t *d = obs_data_create();
 	obs_data_set_int(d, "mode", (int)k.mode);
+	obs_data_set_int(d, "ai_quality", k.aiQuality);
 	obs_data_set_bool(d, "bypass", k.bypass);
 	const char *sc[3] = {"screen_r", "screen_g", "screen_b"}, *tc[3] = {"tone_r", "tone_g", "tone_b"};
 	for (int c = 0; c < 3; c++) {
@@ -436,7 +438,11 @@ Key KeyFromData(obs_data_t *d)
 		const float v = obs_data_has_user_value(o, n) ? (float)obs_data_get_double(o, n) : def;
 		return std::isfinite(v) ? v : def;
 	};
-	k.mode = obs_data_get_int(d, "mode") == 1 ? KeyMode::Luma : KeyMode::Chroma;
+	{
+		const long long mode = obs_data_get_int(d, "mode");
+		k.mode = mode == 1 ? KeyMode::Luma : mode == 2 ? KeyMode::Ai : KeyMode::Chroma;
+		k.aiQuality = obs_data_has_user_value(d, "ai_quality") ? (int)std::clamp<long long>(obs_data_get_int(d, "ai_quality"), 0, 2) : 1;
+	}
 	k.bypass = obs_data_get_bool(d, "bypass");
 	const char *sc[3] = {"screen_r", "screen_g", "screen_b"}, *tc[3] = {"tone_r", "tone_g", "tone_b"};
 	for (int c = 0; c < 3; c++) {
@@ -739,10 +745,43 @@ float4 PSShowSource(VertData v_in) : TARGET
 	return float4(enc3(unpremul(c)) * c.a, c.a);
 }
 
+/* «AI: человек»: the network's alpha (its own size, drawn over the picture: bilinear) with the matte levels */
+float4 PSAiMatte(VertData v_in) : TARGET
+{
+	float a = mtex.Sample(linSampler, v_in.uv).r;
+	a = saturate((a - clip_b) / (clip_w - clip_b));
+	return float4(a, a, a, 1.0);
+}
+
+/* the picture for the network: sRGB code values, as a camera gives them (opaque) */
+float4 PSAiFeed(VertData v_in) : TARGET
+{
+	float4 c = image.Sample(linSampler, v_in.uv);
+	return float4(enc3(unpremul(c)), 1.0);
+}
+
 float4 PSShowMatte(VertData v_in) : TARGET
 {
 	float a = key_alpha(v_in.uv);
 	return float4(a, a, a, 1.0);
+}
+
+technique AiMatte
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSAiMatte(v_in);
+	}
+}
+
+technique AiFeed
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSAiFeed(v_in);
+	}
 }
 
 technique Matte
@@ -830,6 +869,13 @@ constexpr int kGpuSlots = 4;
 std::atomic<bool> g_timing{false};
 bool g_rangeOpen = false; /* graphics thread: a range of ours is open (no nesting) */
 
+/* «AI: человек»: the last frames of the picture (the one whose alpha is ready is shown) */
+constexpr int kAiRing = 6;
+struct AiFrame {
+	gs_texrender_t *tr = nullptr;
+	uint64_t frame = 0;
+};
+
 struct KeyFilter {
 	obs_source_t *self = nullptr;
 	/* settings side (Apply, any thread) <-> drawing side; held only to copy */
@@ -851,6 +897,19 @@ struct KeyFilter {
 	bool capValid = false;
 	GpuSlot gpu[kGpuSlots];
 	uint64_t gpuFrame = 0;
+	/* «AI: человек» (graphics thread; the network on its own thread) */
+	std::unique_ptr<AiMatter> ai;
+	AiFrame ring[kAiRing];
+	int ringNext = 0;
+	gs_texrender_t *feed = nullptr;
+	gs_stagesurf_t *stage[2] = {nullptr, nullptr};
+	uint64_t stageFrame[2] = {0, 0};
+	float stageRatio[2] = {0.4f, 0.4f};
+	int stageNext = 0;
+	gs_texture_t *alphaTex = nullptr;
+	uint64_t alphaFrame = 0;
+	uint64_t aiLastFrame = 0;
+	std::vector<uint8_t> alphaBuf;
 	/* statistics (graphics thread writes, KeyCosts reads under statsM) */
 	std::mutex statsM;
 	uint64_t statFrame = 0, statFrames = 0, statRenders = 0, statCpuNs = 0, statStart = 0;
@@ -881,6 +940,7 @@ void Sanitize(Key &k)
 	k.clipWhite = Sat(Finite(k.clipWhite, 1.0f));
 	k.choke = std::clamp(Finite(k.choke, 0.0f), -100.0f, 100.0f);
 	k.blur = std::clamp(Finite(k.blur, 0.0f), 0.0f, 100.0f);
+	k.aiQuality = std::clamp(k.aiQuality, 0, 2);
 	for (KeyMask &m : k.masks) {
 		m.feather = std::clamp(Finite(m.feather, 0.0f), 0.0f, 500.0f);
 		for (KeyPoint &q : m.points) {
@@ -1006,6 +1066,16 @@ void Destroy(void *data)
 		gs_texrender_destroy(f->cap);
 	if (f->maskTex)
 		gs_texture_destroy(f->maskTex);
+	for (AiFrame &r : f->ring)
+		if (r.tr)
+			gs_texrender_destroy(r.tr);
+	if (f->feed)
+		gs_texrender_destroy(f->feed);
+	for (gs_stagesurf_t *s : f->stage)
+		if (s)
+			gs_stagesurface_destroy(s);
+	if (f->alphaTex)
+		gs_texture_destroy(f->alphaTex);
 	for (GpuSlot &s : f->gpu) {
 		if (s.timer)
 			gs_timer_destroy(s.timer);
@@ -1015,6 +1085,7 @@ void Destroy(void *data)
 	if (f->effect)
 		gs_effect_destroy(f->effect);
 	obs_leave_graphics();
+	f->ai.reset(); /* stops its thread */
 	delete f;
 }
 
@@ -1139,6 +1210,98 @@ void CollectGpu(KeyFilter *f, uint64_t frame)
 	}
 }
 
+/* «AI: человек», once per engine frame (the first render of the frame; graphics thread, inside the filter's
+ * begin): the input into the ring of frames, a smaller copy to the network (read back a frame later: no
+ * wait for the GPU), the newest alpha up to the GPU. Returns the frame of the picture the shown alpha
+ * belongs to (the newest frame while there is no alpha yet). */
+gs_texture_t *AiStep(KeyFilter *f, gs_effect_t *e, const KeyParams &p, uint32_t cx, uint32_t cy, int quality)
+{
+	const uint64_t frame = obs_get_video_frame_time();
+	if (!f->ai) {
+		std::lock_guard<std::mutex> lock(f->m); /* InputAiStatus reads it under the same lock */
+		f->ai = std::make_unique<AiMatter>();
+	}
+	if (frame != f->aiLastFrame) {
+		f->aiLastFrame = frame;
+		/* the picture into the ring */
+		AiFrame &slot = f->ring[f->ringNext];
+		f->ringNext = (f->ringNext + 1) % kAiRing;
+		if (!slot.tr)
+			slot.tr = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
+		InputPass(f, "Copy", slot.tr, cx, cy);
+		slot.frame = frame;
+		/* the frame staged a frame ago: to the network */
+		const int ready = (f->stageNext + 1) % 2;
+		if (f->stage[ready] && f->stageFrame[ready]) {
+			uint8_t *data = nullptr;
+			uint32_t ls = 0;
+			if (gs_stagesurface_map(f->stage[ready], &data, &ls)) {
+				f->ai->Push(f->stageFrame[ready], data, gs_stagesurface_get_width(f->stage[ready]),
+					    gs_stagesurface_get_height(f->stage[ready]), ls, f->stageRatio[ready]);
+				gs_stagesurface_unmap(f->stage[ready]);
+			}
+			f->stageFrame[ready] = 0;
+		}
+		/* this frame, smaller, for the network */
+		const AiSize as = AiSizeFor((AiQuality)std::clamp(quality, 0, 2), cx, cy);
+		if (!f->feed)
+			f->feed = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+		gs_texrender_reset(f->feed);
+		if (gs_texrender_begin(f->feed, as.w, as.h)) {
+			gs_ortho(0.0f, (float)cx, 0.0f, (float)cy, -100.0f, 100.0f);
+			gs_blend_state_push();
+			gs_enable_blending(false);
+			SetParams(e, p);
+			gs_texture_t *src = gs_texrender_get_texture(slot.tr);
+			gs_effect_set_texture(P(e, "image"), src);
+			DrawTech(e, "AiFeed", src, cx, cy);
+			gs_blend_state_pop();
+			gs_texrender_end(f->feed);
+			UnbindTextures();
+			gs_stagesurf_t *&st = f->stage[f->stageNext];
+			if (st && (gs_stagesurface_get_width(st) != as.w || gs_stagesurface_get_height(st) != as.h)) {
+				gs_stagesurface_destroy(st);
+				st = nullptr;
+			}
+			if (!st)
+				st = gs_stagesurface_create(as.w, as.h, GS_RGBA);
+			if (st) {
+				gs_stage_texture(st, gs_texrender_get_texture(f->feed));
+				f->stageFrame[f->stageNext] = frame;
+				f->stageRatio[f->stageNext] = as.ratio;
+				f->stageNext = (f->stageNext + 1) % 2;
+			}
+		}
+		/* the newest alpha */
+		uint64_t af = 0;
+		uint32_t aw = 0, ah = 0;
+		if (f->ai->Take(f->alphaFrame, af, f->alphaBuf, aw, ah)) {
+			if (f->alphaTex && (gs_texture_get_width(f->alphaTex) != aw || gs_texture_get_height(f->alphaTex) != ah)) {
+				gs_texture_destroy(f->alphaTex);
+				f->alphaTex = nullptr;
+			}
+			if (!f->alphaTex)
+				f->alphaTex = gs_texture_create(aw, ah, GS_R8, 1, nullptr, GS_DYNAMIC);
+			if (f->alphaTex) {
+				gs_texture_set_image(f->alphaTex, f->alphaBuf.data(), aw, false);
+				f->alphaFrame = af;
+			}
+		}
+	}
+	/* the picture of the alpha's frame; the newest one when that frame has left the ring */
+	const AiFrame *best = nullptr, *newest = nullptr;
+	for (const AiFrame &r : f->ring) {
+		if (!r.tr || !r.frame)
+			continue;
+		if (!newest || r.frame > newest->frame)
+			newest = &r;
+		if (f->alphaTex && r.frame == f->alphaFrame)
+			best = &r;
+	}
+	const AiFrame *use = best ? best : newest;
+	return use ? gs_texrender_get_texture(use->tr) : nullptr;
+}
+
 /* graphics thread (inside the graphics context) */
 void Render(void *data, gs_effect_t *)
 {
@@ -1155,6 +1318,7 @@ void Render(void *data, gs_effect_t *)
 	KeyParams p;
 	bool bypass, hasMasks, needRaster = false;
 	float choke, blur;
+	int aiQuality = 1;
 	std::vector<uint8_t> mask;
 	int mw = 0, mh = 0;
 	uint64_t maskSerial;
@@ -1166,6 +1330,7 @@ void Render(void *data, gs_effect_t *)
 		hasMasks = f->hasMasks;
 		choke = f->key.choke;
 		blur = f->key.blur;
+		aiQuality = f->key.aiQuality;
 		maskSerial = f->maskSerial;
 		if (hasMasks) {
 			int ew, eh;
@@ -1255,11 +1420,25 @@ void Render(void *data, gs_effect_t *)
 		if (!f->tb)
 			f->tb = gs_texrender_create(GS_R16F, GS_ZS_NONE);
 		/* 1. the matte */
-		SetParams(e, p);
-		vec2 tx;
-		vec2_set(&tx, 1.0f / cx, 1.0f / cy);
-		gs_effect_set_vec2(P(e, "texel"), &tx);
-		InputPass(f, "Matte", f->ta, cx, cy);
+		gs_texture_t *aiPicture = nullptr; /* AI: the frame the alpha belongs to */
+		if (p.mode == 2) {
+			aiPicture = AiStep(f, e, p, cx, cy, aiQuality);
+			if (f->alphaTex) {
+				SetParams(e, p);
+				MattePass(e, "AiMatte", f->alphaTex, f->ta, cx, cy);
+			} else { /* no alpha yet (the network is starting, or not there): the picture as it is */
+				SetParams(e, p);
+				gs_effect_set_float(P(e, "clip_b"), -1.0f);
+				gs_effect_set_float(P(e, "clip_w"), 0.0f);
+				MattePass(e, "AiMatte", aiPicture ? aiPicture : gs_texrender_get_texture(f->ring[0].tr), f->ta, cx, cy);
+			}
+		} else {
+			SetParams(e, p);
+			vec2 tx;
+			vec2_set(&tx, 1.0f / cx, 1.0f / cy);
+			gs_effect_set_vec2(P(e, "texel"), &tx);
+			InputPass(f, "Matte", f->ta, cx, cy);
+		}
 		/* 2. shrink / grow: min / max, horizontal then vertical */
 		const float scale = cy / 1080.0f;
 		const int r = (int)std::lround(std::fabs(choke) * scale);
@@ -1299,7 +1478,21 @@ void Render(void *data, gs_effect_t *)
 		/* the input as it came in (also what the «Кей» window shows) */
 		if (!f->cap)
 			f->cap = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
-		InputPass(f, "Copy", f->cap, cx, cy);
+		if (aiPicture) { /* AI: the frame of the alpha (the video late by the network's time) */
+			gs_texrender_reset(f->cap);
+			if (gs_texrender_begin_with_color_space(f->cap, cx, cy, GS_CS_SRGB_16F)) {
+				gs_ortho(0.0f, (float)cx, 0.0f, (float)cy, -100.0f, 100.0f);
+				gs_blend_state_push();
+				gs_enable_blending(false);
+				gs_effect_set_texture(P(e, "image"), aiPicture);
+				DrawTech(e, "Copy", aiPicture, cx, cy);
+				gs_blend_state_pop();
+				gs_texrender_end(f->cap);
+				UnbindTextures();
+			}
+		} else {
+			InputPass(f, "Copy", f->cap, cx, cy);
+		}
 		f->capValid = capture;
 		/* 5. the picture: screen subtraction and spill, the matte as its alpha */
 		gs_texture_t *in = gs_texrender_get_texture(f->cap);
@@ -1537,6 +1730,33 @@ bool ReadKeyMatte(obs_source_t *input, std::vector<float> &out, uint32_t &w, uin
 	obs_leave_graphics();
 	obs_source_release(filter);
 	return ok;
+}
+
+bool InputAiStatus(obs_source_t *input, AiStatus &out)
+{
+	std::lock_guard<std::mutex> lock(g_listM);
+	for (KeyFilter *f : g_list) {
+		if (obs_filter_get_parent(f->self) != input)
+			continue;
+		std::lock_guard<std::mutex> k(f->m);
+		if (!f->ai || f->key.mode != KeyMode::Ai)
+			return false;
+		out = f->ai->Status();
+		return true;
+	}
+	return false;
+}
+
+bool WaitInputAi(obs_source_t *input, int ms)
+{
+	const uint64_t until = os_gettime_ns() + (uint64_t)ms * 1000000ULL;
+	while (os_gettime_ns() < until) {
+		AiStatus s;
+		if (InputAiStatus(input, s) && (s.fps > 0.0 || s.ms > 0.0))
+			return true;
+		os_sleep_ms(20);
+	}
+	return false;
 }
 
 std::vector<KeyCost> KeyCosts()

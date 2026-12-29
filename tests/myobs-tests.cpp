@@ -72,6 +72,7 @@ extern "C" {
 #include "transcode.hpp"
 #include "colorgrade.hpp"
 #include "keyer.hpp"
+#include "aimatte.hpp"
 #include "audiofx.hpp"
 #include "layers.hpp"
 #include "interact.hpp"
@@ -4810,6 +4811,7 @@ int main()
 		{"ColorLutLive", TestColorLutLive},
 		{"ColorFuzz", TestColorFuzz},
 		{"Key", keytest::Run},
+		{"KeyAi", keytest::Ai},
 		{"Layers", TestLayers},
 		{"Blank", TestBlank},
 		{"OverlayPreview", TestOverlayPreview},

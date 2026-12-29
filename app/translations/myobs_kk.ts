@@ -2619,6 +2619,18 @@ Return feed to the guest: %7</source>
         <source>adaptive bitrate: this encoder cannot change its bitrate while it runs</source>
         <translation>битрейтті бейімдеу: бұл кодтаушы битрейтті жұмыс кезінде өзгерте алмайды</translation>
     </message>
+    <message>
+        <source>Fast (960 px)</source>
+        <translation>Жылдам (960 px)</translation>
+    </message>
+    <message>
+        <source>Accurate (1920 px)</source>
+        <translation>Дәл (1920 px)</translation>
+    </message>
+    <message>
+        <source>Maximum (1920 px, finest edges)</source>
+        <translation>Максимум (1920 px, ең жіңішке шет)</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -13681,6 +13693,54 @@ Shift + оң жақ шерту немесе Ctrl + шерту — не көрс�
     <message>
         <source>The matte is taken from the pixel together with its neighbours: the compression noise of a camera or a stream does not reach the edge (0 — the pixel alone, the sharpest matte)</source>
         <translation>Матт пикселмен бірге көршілерінен алынады: камера мен ағынның сығу шуы шетке жетпейді (0 — тек пикселдің өзі, ең өткір матт)</translation>
+    </message>
+    <message>
+        <source>AI: person</source>
+        <translation>AI: адам</translation>
+    </message>
+    <message>
+        <source>A neural network cuts the person out of any background - no green screen, no light: a DJ filming himself with a phone, a guest at home. The video card does it (DirectML)</source>
+        <translation>Нейрожелі адамды кез келген фоннан қиып алады — жасыл фонсыз, жарықсыз: диджей өзін телефонға түсіреді, қонақ үйден. Бейнекартада жұмыс істейді (DirectML)</translation>
+    </message>
+    <message>
+        <source>Accuracy:</source>
+        <translation>Дәлдік:</translation>
+    </message>
+    <message>
+        <source>How big a picture the network looks at: finer edges (hair, fingers) cost the video card more. «Accurate» is right for most; «Fast» for a weak card</source>
+        <translation>Нейрожелі қаншалықты үлкен суретке қарайды: жіңішке шет (шаш, саусақ) бейнекартаға көбірек жүк салады. «Дәл» әрдайым дерлік жарайды, «Жылдам» — әлсіз бейнекартаға</translation>
+    </message>
+    <message>
+        <source>The picture goes out late by the network&apos;s time (1-2 frames) so the matte sits exactly on it. A desk or a DJ console: a «+ Holdout» mask around it. Shrink / grow, blur and clip below clean the edge.</source>
+        <translation>Сурет нейрожелінің жұмыс уақытына (1–2 кадр) кешігіп шығады, маска оған дәл түсу үшін. Үстел немесе диджей пульті — «+ Holdout» маскасымен қоршаңыз. Төмендегі қысу, жұмсарту және кесу шетті тазалайды.</translation>
+    </message>
+    <message>
+        <source>The network is not available: %1</source>
+        <translation>Нейрожелі қолжетімсіз: %1</translation>
+    </message>
+    <message>
+        <source>The network starts with the first frame of the input.</source>
+        <translation>Нейрожелі кірістің бірінші кадрымен іске қосылады.</translation>
+    </message>
+    <message>
+        <source>Loading the network…</source>
+        <translation>Нейрожелі жүктелуде…</translation>
+    </message>
+    <message>
+        <source>The network could not start: %1</source>
+        <translation>Нейрожелі іске қосылмады: %1</translation>
+    </message>
+    <message>
+        <source>%1 · %2 ms a frame · %3 frames a second · skipped %4</source>
+        <translation>%1 · кадрға %2 мс · секундына %3 кадр · өткізілді %4</translation>
+    </message>
+    <message>
+        <source>Video card (DirectML)</source>
+        <translation>Бейнекарта (DirectML)</translation>
+    </message>
+    <message>
+        <source>Processor (no DirectX 12 video card)</source>
+        <translation>Процессор (DirectX 12 бейнекартасы жоқ)</translation>
     </message>
 </context>
 <context>
