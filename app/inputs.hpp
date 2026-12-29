@@ -740,7 +740,7 @@ private:
 			ov_[ch]->setObjectName("tileOv");
 			ov_[ch]->setProperty("ch", ch + 1); /* the colour of overlay channel ch (overlays_ui.hpp) */
 			ov_[ch]->setFixedSize(21, 20);
-			ov_[ch]->setToolTip(TR("Inputs", "Overlay %1: show this input over the program; again — take it off.\nRight click — this input in overlay %1 in PREVIEW only (yellow), again — out of PREVIEW.\nTransition and duration — Shift + right click on the cube %1 of the same colour right of the transitions.")
+			ov_[ch]->setToolTip(TR("Inputs", "Overlay %1: show this input over the program (it leaves the other overlays: one overlay per input); again — take it off.\nRight click — it plays in overlay %1 in PREVIEW only (yellow), as it will come on air, again and again; again — out of PREVIEW.\nTransition and duration — Shift + right click on the cube %1 of the same colour right of the transitions.")
 						    .arg(ch + 1));
 			connect(ov_[ch], &QPushButton::clicked, this, [this, ch]() {
 				if (onOverlay)
@@ -2518,7 +2518,7 @@ private:
 			t->SetText(TypeTitle(in.type), in.name, TabColor(in.tab));
 			t->onClick = [](int idx) { myobs::Commands().Run("preview", {idx + 1}); };
 			t->onPicture = [](int idx) { myobs::Commands().Run("program", {idx + 1}); };
-			t->onOverlay = [](int idx, int ch) { myobs::Commands().Run("overlay", {ch + 1, "toggle", idx + 1}); };
+			t->onOverlay = [](int idx, int ch) { myobs::Commands().Run("overlay", {ch + 1, "assign", idx + 1}); };
 			t->onOverlayPreview = [](int idx, int ch) { myobs::Commands().Run("overlay/preview", {ch + 1, idx + 1, "toggle"}); };
 			t->onPdfStep = [this](int idx, int delta) { myobs::Commands().Run(delta > 0 ? "pdf/next" : "pdf/prev", {idx + 1}); };
 			t->onRecord = [this](int idx) {

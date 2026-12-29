@@ -195,6 +195,10 @@ public:
 	void OverlayShow(int ch, int index = -1);
 	void OverlayHide(int ch);
 	void OverlayToggle(int ch, int index = -1);
+	// a tile's overlay button: an input in ONE channel. On air in `ch` -> it goes out and the channel is left
+	// empty when it is gone; otherwise it leaves every other channel (out with its transition, then empty)
+	// and comes in on `ch`.
+	void OverlayAssign(int ch, int index);
 	void OverlaySetInput(int ch, int index); // content; shown at once if the channel is on
 	int OverlayInput(int ch) const;          // content of the channel, -1 = none
 	bool OverlayOnAir(int ch) const;         // shown or coming in (as of the last frame)
@@ -275,7 +279,7 @@ private:
 		MergeOptions merge{};
 	};
 	struct OverlayRequest {
-		enum class Kind { Show, Hide, Toggle, SetInput } kind;
+		enum class Kind { Show, Hide, Toggle, SetInput, Assign } kind;
 		int ch;
 		obs_source_t *input; // nullptr = the channel's content
 	};
@@ -397,11 +401,24 @@ private:
 	std::atomic<bool> overlayOn_[kOverlayChannels] = {};
 	std::atomic<bool> overlayDrawn_[kOverlayChannels] = {};
 	obs_source_t *overlayPreview_[kOverlayChannels] = {}; // previewed input per channel; not referenced
+	bool overlayClearOnGone_[kOverlayChannels] = {};      // the channel's content goes when its picture is gone
+	/* the overlay preview plays like on air, again and again: in (its transition; a title its In), held,
+	 * out, a pause. Per channel: when the cycle started, the part it is in, the title / clip it moves */
+	uint64_t ovPvStart_[kOverlayChannels] = {};
+	int ovPvSeg_[kOverlayChannels] = {};
+	obs_source_t *ovPvSrc_[kOverlayChannels] = {}; // not referenced
+	bool ovPvTitle_[kOverlayChannels] = {};        // its title is played by the preview (TitlePreviewPlay)
 	std::atomic<int> previewCount_{0};
 	void UpdatePreviewViewLocked();   // tick: what PreviewView draws
 	obs_source_t *previewView_ = nullptr;
 	static obs_source_t *CreatePreviewView();
-	static void PreviewViewSet(obs_source_t *view, obs_source_t *base, const std::vector<obs_source_t *> &overlays);
+	// overlays: (scene, progress 0..1 of its transition, slide) in channel order
+	struct PreviewOverlay {
+		obs_source_t *scene;
+		float t;
+		bool slide;
+	};
+	static void PreviewViewSet(obs_source_t *view, obs_source_t *base, const std::vector<PreviewOverlay> &overlays);
 	std::function<void(const Event &)> onEvent_;
 	std::atomic<int> program_{-1};
 	std::atomic<int> preview_{-1};

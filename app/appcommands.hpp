@@ -374,6 +374,10 @@ inline void RegisterCommands(const Context &c)
 			if (i < 0 && sw->OverlayInput(ch) < 0)
 				return false;
 			sw->OverlayToggle(ch, i);
+		} else if (op == "assign" || op == "one") { /* a tile's button: the input in this channel only */
+			if (i < 0)
+				return false;
+			sw->OverlayAssign(ch, i);
 		} else if (op == "input") {
 			if (i < 0)
 				return false;

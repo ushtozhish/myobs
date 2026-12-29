@@ -2133,6 +2133,10 @@ Return feed to the guest: %7</source>
         <source>speed</source>
         <translation>скорость</translation>
     </message>
+    <message>
+        <source>&lt;channel 1–4&gt; show|hide|toggle [input] | assign &lt;input&gt; | input &lt;input&gt; | transition cut|fade|slide [ms]</source>
+        <translation>&lt;канал 1–4&gt; show|hide|toggle [вход] | assign &lt;вход&gt; | input &lt;вход&gt; | transition cut|fade|slide [мс]</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -3899,6 +3903,14 @@ Or drag files onto the window: clips, pictures, sound, PDF</source>
     <message>
         <source>What is on the screens (layers)…</source>
         <translation>Что на экранах (слои)…</translation>
+    </message>
+    <message>
+        <source>Overlay %1: show this input over the program (it leaves the other overlays: one overlay per input); again — take it off.
+Right click — it plays in overlay %1 in PREVIEW only (yellow), as it will come on air, again and again; again — out of PREVIEW.
+Transition and duration — Shift + right click on the cube %1 of the same colour right of the transitions.</source>
+        <translation>Оверлей %1: показать этот вход поверх программы (из других оверлеев он уходит: у входа один оверлей); ещё раз — убрать.
+Правая кнопка — он проигрывается в оверлее %1 только в ПРЕВЬЮ (жёлтый), как выйдет в эфир, по кругу; ещё раз — убрать из ПРЕВЬЮ.
+Переход и длительность — Shift + правая кнопка по кубику %1 того же цвета справа от переходов.</translation>
     </message>
 </context>
 <context>

@@ -2133,6 +2133,10 @@ Return feed to the guest: %7</source>
         <source>speed</source>
         <translation>жылдамдық</translation>
     </message>
+    <message>
+        <source>&lt;channel 1–4&gt; show|hide|toggle [input] | assign &lt;input&gt; | input &lt;input&gt; | transition cut|fade|slide [ms]</source>
+        <translation>&lt;арна 1–4&gt; show|hide|toggle [кіріс] | assign &lt;кіріс&gt; | input &lt;кіріс&gt; | transition cut|fade|slide [мс]</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -3899,6 +3903,14 @@ Or drag files onto the window: clips, pictures, sound, PDF</source>
     <message>
         <source>What is on the screens (layers)…</source>
         <translation>Экрандарда не бар (қабаттар)…</translation>
+    </message>
+    <message>
+        <source>Overlay %1: show this input over the program (it leaves the other overlays: one overlay per input); again — take it off.
+Right click — it plays in overlay %1 in PREVIEW only (yellow), as it will come on air, again and again; again — out of PREVIEW.
+Transition and duration — Shift + right click on the cube %1 of the same colour right of the transitions.</source>
+        <translation>Оверлей %1: бұл кірісті бағдарлама үстінен көрсету (басқа оверлейлерден кетеді: кірістің бір оверлейі бар); тағы бір рет — алып тастау.
+Оң батырма — ол %1 оверлейде тек ПРЕВЬЮ-де (сары) эфирге шығатындай қайта-қайта ойнайды; тағы бір рет — ПРЕВЬЮ-ден алу.
+Өту және ұзақтығы — өтулердің оң жағындағы сол түсті %1 текшесінде Shift + оң батырма.</translation>
     </message>
 </context>
 <context>

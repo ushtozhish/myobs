@@ -993,6 +993,14 @@ void Switcher::OverlayToggle(int ch, int index)
 	overlayQueue_.push_back({OverlayRequest::Kind::Toggle, ch, index >= 0 ? sources_[index] : nullptr});
 }
 
+void Switcher::OverlayAssign(int ch, int index)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (ch < 0 || ch >= kOverlayChannels || index < 0 || index >= (int)sources_.size())
+		return;
+	overlayQueue_.push_back({OverlayRequest::Kind::Assign, ch, sources_[index]});
+}
+
 void Switcher::OverlaySetInput(int ch, int index)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -1040,6 +1048,10 @@ void Switcher::EmitOverlay(Event::Kind kind, int ch)
 {
 	if (onEvent_)
 		onEvent_({kind, program_.load(), preview_.load(), frame_, ch, IndexOf(overlays_[ch].content)});
+	if (kind == Event::Kind::OverlayGone && overlayClearOnGone_[ch] && !overlays_[ch].on) {
+		overlayClearOnGone_[ch] = false; /* a tile's button took it off: the channel is empty again */
+		overlays_[ch].content = nullptr;
+	}
 }
 
 /* engine thread, mutex held: the channel's content in (in = true) or out */
@@ -1112,7 +1124,10 @@ void Switcher::RunOverlay(const OverlayRequest &r)
 	/* another input replaces the one shown: that one leaves the overlay (trigger «overlay off») */
 	const bool replacing = st.on && r.input && st.content && st.content != r.input &&
 			       (r.kind == OverlayRequest::Kind::SetInput || r.kind == OverlayRequest::Kind::Show ||
-				r.kind == OverlayRequest::Kind::Toggle);
+				r.kind == OverlayRequest::Kind::Toggle ||
+				(r.kind == OverlayRequest::Kind::Assign && !(st.on && st.content == r.input)));
+	if (r.kind != OverlayRequest::Kind::Assign)
+		overlayClearOnGone_[r.ch] = false;
 	if (replacing)
 		FireLocked(IndexOf(st.content), TriggerEvent::OverlayOut);
 	switch (r.kind) {
@@ -1128,6 +1143,36 @@ void Switcher::RunOverlay(const OverlayRequest &r)
 		break;
 	case OverlayRequest::Kind::Hide:
 		OverlayGo(r.ch, false);
+		break;
+	case OverlayRequest::Kind::Assign:
+		if (st.on && st.content == r.input) { /* on air here: out, and the channel empty once it is gone */
+			overlayClearOnGone_[r.ch] = true;
+			OverlayGo(r.ch, false);
+			if (!mix_->OverlayDrawn(r.ch) && !st.on) {
+				overlayClearOnGone_[r.ch] = false;
+				st.content = nullptr;
+			}
+			break;
+		}
+		for (int o = 0; o < kOverlayChannels; o++) { /* one channel per input: it leaves the others */
+			if (o == r.ch || overlays_[o].content != r.input)
+				continue;
+			if (overlays_[o].on || mix_->OverlayDrawn(o)) {
+				overlayClearOnGone_[o] = true;
+				OverlayGo(o, false);
+				overlayOn_[o] = overlays_[o].on;
+				overlayDrawn_[o] = mix_->OverlayDrawn(o);
+			}
+			if (!overlays_[o].on && !mix_->OverlayDrawn(o)) {
+				overlayClearOnGone_[o] = false;
+				overlays_[o].content = nullptr;
+			}
+			if (overlayPreview_[o] == r.input)
+				overlayPreview_[o] = nullptr;
+		}
+		overlayClearOnGone_[r.ch] = false;
+		st.content = r.input;
+		OverlayGo(r.ch, true);
 		break;
 	case OverlayRequest::Kind::Toggle:
 		if (r.input && !(st.on && st.content == r.input)) {
@@ -1491,7 +1536,23 @@ struct PreviewViewData {
 	std::mutex m;
 	obs_source_t *base = nullptr; // referenced
 	std::vector<obs_source_t *> overlays; // referenced, channel order (1 lowest)
+	std::vector<float> t;                 // each overlay's progress in its transition (0 out .. 1 in)
+	std::vector<bool> slide;
+	std::vector<gs_texrender_t *> tex;    // graphics thread only
+	gs_effect_t *fx = nullptr;
+	bool fxFailed = false;
 };
+
+const char *kPreviewFx = R"(
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform float opacity;
+sampler_state def { Filter = Linear; AddressU = Clamp; AddressV = Clamp; };
+struct VertInOut { float4 pos : POSITION; float2 uv : TEXCOORD0; };
+VertInOut VSMain(VertInOut v) { VertInOut o; o.pos = mul(float4(v.pos.xyz, 1.0), ViewProj); o.uv = v.uv; return o; }
+float4 PSMain(VertInOut v) : TARGET { return image.Sample(def, v.uv) * opacity; }
+technique Draw { pass { vertex_shader = VSMain(v); pixel_shader = PSMain(v); } }
+)";
 
 void *PreviewViewCreate(obs_data_t *, obs_source_t *)
 {
@@ -1504,6 +1565,13 @@ void PreviewViewDestroy(void *data)
 	obs_source_release(d->base);
 	for (obs_source_t *s : d->overlays)
 		obs_source_release(s);
+	obs_enter_graphics();
+	for (gs_texrender_t *t : d->tex)
+		if (t)
+			gs_texrender_destroy(t);
+	if (d->fx)
+		gs_effect_destroy(d->fx);
+	obs_leave_graphics();
 	delete d;
 }
 
@@ -1522,17 +1590,70 @@ uint32_t PreviewViewHeight(void *)
 void PreviewViewRender(void *data, gs_effect_t *)
 {
 	auto *d = static_cast<PreviewViewData *>(data);
+	obs_source_t *base = nullptr;
 	std::vector<obs_source_t *> draw;
+	std::vector<float> t;
+	std::vector<bool> slide;
 	{
 		std::lock_guard<std::mutex> lock(d->m);
 		if (d->base)
-			draw.push_back(obs_source_get_ref(d->base));
+			base = obs_source_get_ref(d->base);
 		for (obs_source_t *s : d->overlays)
 			draw.push_back(obs_source_get_ref(s));
+		t = d->t;
+		slide = d->slide;
 	}
-	for (obs_source_t *s : draw) {
-		if (s)
+	if (base)
+		obs_source_video_render(base);
+	obs_source_release(base);
+	obs_video_info ovi = {};
+	const bool size = obs_get_video_info(&ovi) && ovi.base_width && ovi.base_height;
+	if (!d->fx && !d->fxFailed) {
+		d->fx = gs_effect_create(kPreviewFx, "myobs-preview-overlay", nullptr);
+		d->fxFailed = !d->fx;
+	}
+	if (d->tex.size() < draw.size())
+		d->tex.resize(draw.size(), nullptr);
+	/* each overlay as it comes in on air: its transition's progress (fade / slide); full = drawn as it is */
+	for (size_t i = 0; i < draw.size(); i++) {
+		obs_source_t *s = draw[i];
+		const float k = i < t.size() ? t[i] : 1.0f;
+		if (s && k >= 0.999f) {
 			obs_source_video_render(s);
+		} else if (s && k > 0.001f && size && d->fx) {
+			const uint32_t w = ovi.base_width, h = ovi.base_height;
+			if (!d->tex[i])
+				d->tex[i] = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
+			gs_texrender_reset(d->tex[i]);
+			if (gs_texrender_begin_with_color_space(d->tex[i], w, h, GS_CS_SRGB_16F)) {
+				vec4 clear;
+				vec4_zero(&clear);
+				gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+				gs_ortho(0.0f, (float)w, 0.0f, (float)h, -100.0f, 100.0f);
+				gs_blend_state_push();
+				gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+				obs_source_video_render(s);
+				gs_blend_state_pop();
+				gs_texrender_end(d->tex[i]);
+			}
+			if (gs_texture_t *tex = gs_texrender_get_texture(d->tex[i])) {
+				const bool sl = i < slide.size() && slide[i];
+				const bool previous = gs_framebuffer_srgb_enabled();
+				gs_enable_framebuffer_srgb(true);
+				gs_blend_state_push();
+				gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+				gs_effect_set_texture_srgb(gs_effect_get_param_by_name(d->fx, "image"), tex);
+				gs_effect_set_float(gs_effect_get_param_by_name(d->fx, "opacity"), sl ? 1.0f : k);
+				gs_matrix_push();
+				if (sl) /* as on air: in from the left edge */
+					gs_matrix_translate3f(-(1.0f - k) * (float)w, 0.0f, 0.0f);
+				while (gs_effect_loop(d->fx, "Draw"))
+					gs_draw_sprite(tex, 0, w, h);
+				gs_matrix_pop();
+				gs_blend_state_pop();
+				gs_enable_framebuffer_srgb(previous);
+			}
+		}
 		obs_source_release(s);
 	}
 }
@@ -1558,8 +1679,11 @@ obs_source_t *Switcher::CreatePreviewView()
 	return obs_source_create_private("myobs_preview_view", "MyOBS preview", nullptr);
 }
 
-void Switcher::PreviewViewSet(obs_source_t *view, obs_source_t *base, const std::vector<obs_source_t *> &overlays)
+void Switcher::PreviewViewSet(obs_source_t *view, obs_source_t *base, const std::vector<PreviewOverlay> &list)
 {
+	std::vector<obs_source_t *> overlays;
+	for (const PreviewOverlay &o : list)
+		overlays.push_back(o.scene);
 	auto *d = view ? static_cast<PreviewViewData *>(obs_obj_get_data(view)) : nullptr;
 	if (!d)
 		return;
@@ -1575,6 +1699,12 @@ void Switcher::PreviewViewSet(obs_source_t *view, obs_source_t *base, const std:
 		for (obs_source_t *s : overlays)
 			d->overlays.push_back(obs_source_get_ref(s));
 	}
+	d->t.clear();
+	d->slide.clear();
+	for (const PreviewOverlay &o : list) {
+		d->t.push_back(o.t);
+		d->slide.push_back(o.slide);
+	}
 }
 
 /* mutex held (tick): the Preview input's scene and the previewed channels' scenes */
@@ -1582,16 +1712,76 @@ void Switcher::UpdatePreviewViewLocked()
 {
 	const int pv = preview_.load();
 	obs_source_t *base = pv >= 0 && pv < (int)scenes_.size() ? obs_scene_get_source(scenes_[pv]) : nullptr;
-	std::vector<obs_source_t *> ov;
+	std::vector<PreviewOverlay> ov;
 	int n = 0;
+	const uint64_t now = tickNs_;
 	for (int ch = 0; ch < kOverlayChannels; ch++) {
 		const int i = overlayPreview_[ch] ? IndexOf(overlayPreview_[ch]) : -1;
+		obs_source_t *src = i >= 0 ? overlayPreview_[ch] : nullptr;
+		/* on air (program or an overlay): the preview leaves its title / clip alone */
+		auto onAir = [&](obs_source_t *x) {
+			if (!x)
+				return false;
+			const int pg = program_.load();
+			if (pg >= 0 && pg < (int)sources_.size() && sources_[pg] == x)
+				return true;
+			for (int c = 0; c < kOverlayChannels; c++)
+				if (overlays_[c].content == x && (overlays_[c].on || mix_->OverlayDrawn(c)))
+					return true;
+			return false;
+		};
+		if (ovPvSrc_[ch] != src) { /* another input (or none): the old one's title back as it was */
+			if (ovPvTitle_[ch] && ovPvSrc_[ch] && IndexOf(ovPvSrc_[ch]) >= 0 && !onAir(ovPvSrc_[ch])) {
+				TitlePreviewPlay(ovPvSrc_[ch], false);
+				TitleShow(ovPvSrc_[ch], true);
+			}
+			ovPvTitle_[ch] = false;
+			ovPvSrc_[ch] = src;
+			ovPvStart_[ch] = now;
+			ovPvSeg_[ch] = -1;
+		}
 		if (i < 0) {
 			overlayPreview_[ch] = nullptr;
 			continue;
 		}
 		n++;
-		ov.push_back(obs_scene_get_source(scenes_[i]));
+		/* the cycle: in (the channel's transition), held 2.5 s, out, 0.7 s empty; a title plays its In / Out */
+		const OverlayState &st = overlays_[ch];
+		const bool title = IsTitle(src);
+		const double inMs = st.tr == OverlayTransition::Cut ? 0.0 : (double)st.ms;
+		/* a clip: held for its whole length (it plays from its start) */
+		const int64_t clipMs = !title && obs_source_media_get_state(src) != OBS_MEDIA_STATE_NONE ? obs_source_media_get_duration(src) : 0;
+		const double outMs = std::max(title ? 1200.0 : 0.0, inMs), gapMs = 700.0;
+		const double holdMs = clipMs > 0 ? std::clamp((double)clipMs - inMs - outMs, 2500.0, 120000.0) : 2500.0;
+		const double cycle = inMs + holdMs + outMs + gapMs;
+		const double ph = std::fmod((double)(now - ovPvStart_[ch]) / 1e6, cycle);
+		const int seg = ph < inMs ? 0 : ph < inMs + holdMs ? 1 : ph < inMs + holdMs + outMs ? 2 : 3;
+		float t = 1.0f;
+		if (seg == 0)
+			t = inMs > 0 ? (float)(ph / inMs) : 1.0f;
+		else if (seg == 2)
+			t = outMs > 0 && st.tr != OverlayTransition::Cut ? (float)(1.0 - (ph - inMs - holdMs) / outMs) : (title ? 1.0f : 0.0f);
+		else if (seg == 3)
+			t = 0.0f;
+		const bool free = !onAir(src);
+		const bool entering = seg != ovPvSeg_[ch] && (seg == 0 || (seg == 1 && ovPvSeg_[ch] != 0));
+		if (seg != ovPvSeg_[ch] && free) {
+			if (entering) {
+				if (title) { /* its In plays, as on air */
+					TitlePreviewPlay(src, true);
+					TitleShow(src, true);
+					ovPvTitle_[ch] = true;
+				} else if (obs_source_media_get_state(src) != OBS_MEDIA_STATE_NONE) {
+					obs_source_media_restart(src); /* a clip from its start */
+				}
+			} else if (seg == 2 && title) {
+				TitleShow(src, false); /* its Out */
+			} else if (seg == 3 && title) {
+				TitlePreviewPlay(src, false);
+			}
+		}
+		ovPvSeg_[ch] = seg;
+		ov.push_back({obs_scene_get_source(scenes_[i]), std::clamp(t, 0.0f, 1.0f), st.tr == OverlayTransition::Slide});
 	}
 	previewCount_ = n;
 	PreviewViewSet(previewView_, base, ov);
