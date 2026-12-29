@@ -3738,6 +3738,48 @@ LibreOffice орнатып, презентацияны қайта қосыңыз
         <source>Screen %1 is shown nowhere (no monitor, no output): the input waits there off air and goes on air when the screen is shown.</source>
         <translation>%1 экраны ешқайда шығарылмаған (монитор да, шығыс та жоқ): кіріс онда эфирден тыс күтеді және экран шығарылғанда эфирге шығады.</translation>
     </message>
+    <message>
+        <source>Screen capture</source>
+        <translation>Экранды түсіру</translation>
+    </message>
+    <message>
+        <source>Window capture</source>
+        <translation>Терезені түсіру</translation>
+    </message>
+    <message>
+        <source>Game capture</source>
+        <translation>Ойынды түсіру</translation>
+    </message>
+    <message>
+        <source>Screen</source>
+        <translation>Экран</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Терезе</translation>
+    </message>
+    <message>
+        <source>Game</source>
+        <translation>Ойын</translation>
+    </message>
+    <message>
+        <source>A whole monitor of this computer, with the mouse pointer: a presentation, a program, a web page shown to the viewers</source>
+        <translation>Осы компьютердің бүкіл мониторы тінтуір меңзерімен бірге: көрерменге презентацияны, бағдарламаны, веб-бетті көрсету</translation>
+    </message>
+    <message>
+        <source>One window of a program (only it, even when other windows cover it)</source>
+        <translation>Бағдарламаның бір терезесі (тек сол, басқа терезелер жапса да)</translation>
+    </message>
+    <message>
+        <source>A game in full screen or a chosen game window (DirectX / OpenGL / Vulkan): smoother than the screen capture</source>
+        <translation>Толық экрандағы ойын немесе таңдалған ойын терезесі (DirectX / OpenGL / Vulkan): экранды түсіруден бірқалыпты</translation>
+    </message>
+    <message>
+        <source>Add an input: blank, clip, image, PDF, colour, camera, DeckLink, NDI, SRT, URL, call, browser, screen, window or game capture, title, timer, audio file, microphone.
+Or drag files onto the window: clips, pictures, sound, PDF</source>
+        <translation>Кіріс қосу: бос, клип, сурет, PDF, түс, камера, DeckLink, NDI, SRT, URL, қоңырау, браузер, экранды, терезені не ойынды түсіру, титр, таймер, аудиофайл, микрофон.
+Немесе файлдарды терезеге сүйреңіз: клиптер, суреттер, дыбыс, PDF</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>

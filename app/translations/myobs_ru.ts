@@ -3738,6 +3738,48 @@ Install LibreOffice, then add the presentation again. Or save it as PDF yourself
         <source>Screen %1 is shown nowhere (no monitor, no output): the input waits there off air and goes on air when the screen is shown.</source>
         <translation>Экран %1 никуда не выведен (ни на монитор, ни в выход): вход ждёт там вне эфира и выйдет в эфир, когда экран выведут.</translation>
     </message>
+    <message>
+        <source>Screen capture</source>
+        <translation>Захват экрана</translation>
+    </message>
+    <message>
+        <source>Window capture</source>
+        <translation>Захват окна</translation>
+    </message>
+    <message>
+        <source>Game capture</source>
+        <translation>Захват игры</translation>
+    </message>
+    <message>
+        <source>Screen</source>
+        <translation>Экран</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Окно</translation>
+    </message>
+    <message>
+        <source>Game</source>
+        <translation>Игра</translation>
+    </message>
+    <message>
+        <source>A whole monitor of this computer, with the mouse pointer: a presentation, a program, a web page shown to the viewers</source>
+        <translation>Весь монитор этого компьютера вместе с курсором мыши: показать зрителям презентацию, программу, веб-страницу</translation>
+    </message>
+    <message>
+        <source>One window of a program (only it, even when other windows cover it)</source>
+        <translation>Одно окно программы (только оно, даже если его закрывают другие окна)</translation>
+    </message>
+    <message>
+        <source>A game in full screen or a chosen game window (DirectX / OpenGL / Vulkan): smoother than the screen capture</source>
+        <translation>Игра на весь экран или выбранное окно игры (DirectX / OpenGL / Vulkan): плавнее, чем захват экрана</translation>
+    </message>
+    <message>
+        <source>Add an input: blank, clip, image, PDF, colour, camera, DeckLink, NDI, SRT, URL, call, browser, screen, window or game capture, title, timer, audio file, microphone.
+Or drag files onto the window: clips, pictures, sound, PDF</source>
+        <translation>Добавить вход: пустой, клип, картинка, PDF, цвет, камера, DeckLink, NDI, SRT, URL, звонок, браузер, захват экрана, окна или игры, титр, таймер, аудиофайл, микрофон.
+Или перетащите файлы в окно: клипы, картинки, звук, PDF</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>

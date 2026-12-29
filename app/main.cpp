@@ -2601,7 +2601,9 @@ public:
 				x0 = r.x();
 			oneColumn = oneColumn && r.x() == x0;
 		}
-		QStringList expected = {"blank", "clip", "image", "pdf", "color", "camera", "decklink", "ndi", "srt", "url", "call", "browser", "title", "timer", "audio", "mic"};
+		QStringList expected = {"blank", "clip", "image", "pdf", "color", "camera", "decklink", "ndi", "srt", "url", "call", "browser", "screen", "window", "title", "timer", "audio", "mic"};
+		if (obs_source_get_display_name("game_capture"))
+			expected.insert(expected.indexOf("window") + 1, "game");
 		if (zoomui::BridgeAvailable()) /* a build with the Zoom bridge: «Zoom» after «Call» */
 			expected.insert(expected.indexOf("call") + 1, "zoom");
 		check(types == expected, QString("«+ Sources ▴»: %1 items in order (%2)").arg(expected.size()).arg(types.join(", ")));
@@ -3536,7 +3538,7 @@ private:
 			f.perf = [this]() { return &perf_; };
 			f.inputType = [this](int i) { return InputsPanel::TypeName(inputs_->InputType(i)); };
 			f.liveInput = [this](int i) {
-				static const QStringList live = {"camera", "decklink", "ndi", "srt", "url", "call", "clip"};
+				static const QStringList live = {"camera", "decklink", "ndi", "srt", "url", "call", "clip", "screen", "window", "game"};
 				return live.contains(inputs_->InputType(i));
 			};
 			f.gpuName = gpu_;

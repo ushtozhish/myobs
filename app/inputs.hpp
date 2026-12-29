@@ -1092,7 +1092,7 @@ public:
 		 * input type, opened upwards */
 		addSources_ = new QPushButton(TR("Inputs", "+ Sources ▴"), this);
 		addSources_->setObjectName("addSources");
-		addSources_->setToolTip(TR("Inputs", "Add an input: blank, clip, image, PDF, colour, camera, DeckLink, NDI, SRT, URL, call, browser, title, timer, audio file, microphone.\nOr drag files onto the window: clips, pictures, sound, PDF"));
+		addSources_->setToolTip(TR("Inputs", "Add an input: blank, clip, image, PDF, colour, camera, DeckLink, NDI, SRT, URL, call, browser, screen, window or game capture, title, timer, audio file, microphone.\nOr drag files onto the window: clips, pictures, sound, PDF"));
 		connect(addSources_, &QPushButton::clicked, this, [this]() { OpenAddMenu(); });
 		auto item = [this](const QString &type, const QString &text, const QString &tip, std::function<void()> run) {
 			addItems_.push_back({type, text, tip, std::move(run)});
@@ -1122,6 +1122,13 @@ public:
 		item("browser", TR("Inputs", "Browser"), TR("Inputs", "A web page as an input (web graphics, overlays, widgets): URL, size, "
 							   "frame rate, own CSS; its sound goes through the mixer"),
 		     [this]() { AddDevice("browser", TR("Inputs", "Browser")); });
+		item("screen", TR("Inputs", "Screen capture"), TR("Inputs", "A whole monitor of this computer, with the mouse pointer: a presentation, a program, a web page shown to the viewers"),
+		     [this]() { AddDevice("screen", TR("Inputs", "Screen")); });
+		item("window", TR("Inputs", "Window capture"), TR("Inputs", "One window of a program (only it, even when other windows cover it)"),
+		     [this]() { AddDevice("window", TR("Inputs", "Window")); });
+		if (obs_source_get_display_name("game_capture"))
+			item("game", TR("Inputs", "Game capture"), TR("Inputs", "A game in full screen or a chosen game window (DirectX / OpenGL / Vulkan): smoother than the screen capture"),
+			     [this]() { AddDevice("game", TR("Inputs", "Game")); });
 		item("title", TR("Inputs", "Title"), TR("Inputs", "A title with transparency: lower third, name plate, caption, «LIVE» bug, clock — "
 							       "templates, fonts, colours, box, in / out animation"),
 		     [this]() { AddTitle("title"); });
@@ -1835,6 +1842,9 @@ private:
 		       : type == "zoom"     ? QString("Zoom")
 		       : type == "mic"      ? TR("Inputs", "Microphone")
 		       : type == "browser"  ? TR("Inputs", "Browser")
+		       : type == "screen"   ? TR("Inputs", "Screen capture")
+		       : type == "window"   ? TR("Inputs", "Window capture")
+		       : type == "game"     ? TR("Inputs", "Game capture")
 		       : type == "title"    ? TR("Inputs", "Title")
 		       : type == "audio"    ? TR("Inputs", "Audio file")
 		       : type == "timer"    ? TR("Inputs", "Timer")
@@ -1856,6 +1866,9 @@ private:
 		       : type == "zoom"     ? myobs::kZoomSourceId
 		       : type == "mic"      ? "wasapi_input_capture"
 		       : type == "browser"  ? "browser_source"
+		       : type == "screen"   ? "monitor_capture"
+		       : type == "window"   ? "window_capture"
+		       : type == "game"     ? "game_capture"
 		       : type == "audio"    ? myobs::clip::kAudioFileSourceId
 		       : type == "title" || type == "timer" ? myobs::kTitleSourceId
 					    : "color_source_v3";
@@ -2262,6 +2275,14 @@ private:
 		}
 		if (type == "url")
 			obs_data_set_string(s, "proto", "url");
+		if (type == "screen") { /* the main monitor with the pointer; the method Windows picks (DXGI / WGC) */
+			obs_data_set_bool(s, "capture_cursor", true);
+			obs_data_set_int(s, "method", 0);
+		}
+		if (type == "window")
+			obs_data_set_bool(s, "cursor", true);
+		if (type == "game") /* any full-screen game; a chosen window in the properties */
+			obs_data_set_string(s, "capture_mode", "any_fullscreen");
 		if (type == "browser") { /* the canvas size and rate, sound through the mixer, keeps running */
 			obs_video_info ovi = {};
 			obs_get_video_info(&ovi);
