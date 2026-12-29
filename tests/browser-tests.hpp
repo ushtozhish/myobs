@@ -166,7 +166,7 @@ void TestBrowserScrollHistory()
 		/* a long page; a fixed layer shows the state: red at the top, green scrolled, blue «#b», yellow back */
 		f << "<!DOCTYPE html><html><head><meta charset='utf-8'><style>html,body{margin:0}"
 		     "#s{position:fixed;left:0;top:0;width:100%;height:100%;background:rgb(255,0,0)}"
-		     "#l{height:6000px}</style></head><body><div id=l></div><div id=s></div><script>"
+		     "#l{height:6000px}</style></head><body><div id=l></div><a id=s href='#b'></a><script>"
 		     "var s=document.getElementById('s');var nav=0;"
 		     "function show(){if(location.hash==='#b')s.style.background='rgb(0,0,255)';"
 		     "else if(nav)s.style.background='rgb(255,255,0)';"
@@ -238,8 +238,11 @@ void TestBrowserScrollHistory()
 			obs_source_send_mouse_wheel(b, &m, 0, -120);
 			Check(waitColor(0, 255, 0, 4, "wheel"), "browser scroll: the wheel scrolls the long page (green)");
 
-			/* history: «#b» is a new entry; then back */
-			BrowserScript(b, "location.hash='b';");
+			/* history: «#b» is a new entry made by a click (Chromium's Back skips entries a script added
+			 * without the user's click - as in Chrome itself); then back */
+			obs_source_send_mouse_click(b, &m, MOUSE_LEFT, false, 1);
+			std::this_thread::sleep_for(std::chrono::milliseconds(30));
+			obs_source_send_mouse_click(b, &m, MOUSE_LEFT, true, 1);
 			Check(waitColor(0, 0, 255, 4, "hash"), "browser history: a new page entry (blue)");
 			bool canBack = false;
 			std::string url;
