@@ -3,6 +3,7 @@ name: build
 on:
   push:
     branches: [main]
+    tags: ['v*'] # a version release (docs/releases/<version>.md: its notes)
     paths-ignore:
       - 'README*.md'
       - 'docs/**'
@@ -62,6 +63,28 @@ jobs:
       - name: Automatic tests
         shell: pwsh
         run: ./ci/run-tests.ps1
+
+      - name: Title styles reel (frames for the presentation video, to the «reel» branch; on «[reel]»)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[reel]') && hashFiles('runtime/bin/64bit/myobs-tests.exe') != '' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $bin = (Resolve-Path 'runtime/bin/64bit').Path
+          $dst = Join-Path $env:RUNNER_TEMP 'reel'
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          $env:MYOBS_TITLE_REEL = $dst
+          $p = Start-Process -FilePath (Join-Path $bin 'myobs-tests.exe') -WorkingDirectory $bin -NoNewWindow -PassThru
+          if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'reel: timed out' }
+          Remove-Item Env:MYOBS_TITLE_REEL
+          Write-Host "reel: $((Get-ChildItem $dst -Recurse -Filter *.png).Count) frames"
+          Set-Location $dst
+          git init -q -b reel
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          "Title styles of MyOBS, frame by frame (1280x720, 30 fps, PNG with alpha), made by CI from $env:GITHUB_SHA." | Out-File README.md -Encoding utf8
+          git add -A
+          git commit -q -m "Title reel of $env:GITHUB_SHA"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" reel:reel
 
       - name: Windows installer (Inno Setup) in MyOBS-Setup.zip
         id: installer
@@ -330,6 +353,22 @@ jobs:
           "@
           $ver = (Select-String -Path CMakeLists.txt -Pattern 'project\(myobs VERSION ([0-9.]+)').Matches[0].Groups[1].Value
           gh release create test-build @files --prerelease --target ${{ github.sha }} --title "MyOBS $ver (beta) — test build / тестовая сборка / тестілік құрастыру" --notes $notes
+
+      - name: Publish a version release (a «v*» tag; notes from docs/releases/<version>.md)
+        if: startsWith(github.ref, 'refs/tags/v') && success()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $ver = $tag.TrimStart('v')
+          if (-not (Test-Path MyOBS-Setup.zip)) { throw 'no installer: not publishing' }
+          Copy-Item MyOBS-Setup.zip "MyOBS-$ver-Setup.zip"
+          Compress-Archive -Path runtime/* -DestinationPath "MyOBS-$ver-portable.zip" -Force
+          $notes = Join-Path 'docs/releases' "$ver.md"
+          if (-not (Test-Path $notes)) { throw "no release notes $notes" }
+          gh release delete $tag --yes 2>$null
+          gh release create $tag "MyOBS-$ver-Setup.zip" "MyOBS-$ver-portable.zip" --verify-tag --title "MyOBS $ver" --notes-file $notes --latest
 
       - name: Upload MyOBS
         if: always()

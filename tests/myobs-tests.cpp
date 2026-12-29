@@ -4827,6 +4827,11 @@ int main()
 		{"ProjectFormat", projtest::Run}, /* last: it resets the engine's format (29.97, 59.94, turned canvas) and back */
 	};
 	const char *only = std::getenv("MYOBS_TESTS");
+	if (const char *reel = std::getenv("MYOBS_TITLE_REEL"); reel && *reel) { /* not the tests: the styles' frames */
+		const int rc = StartEngine() ? tdtest::Reel(reel) : 1;
+		obs_shutdown();
+		return rc;
+	}
 	if (StartEngine()) {
 		crashreport::Install(); /* again: a module of the engine may have put its own filter in place */
 		for (const NamedTest &t : tests) {

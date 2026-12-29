@@ -3,7 +3,7 @@
 [English](README.md) · [Русский](README.ru.md) · **Қазақша**
 
 <p align="center">
-<a href="https://github.com/ushtozhish/myobs/releases/tag/test-build"><b>⬇ Орнатқышты жүктеу (Windows 10 / 11)</b></a>
+<a href="https://github.com/ushtozhish/myobs/releases/latest"><b>⬇ Орнатқышты жүктеу (Windows 10 / 11)</b></a>
 <br><br>
 <a href="#️-бауырша-қолда"><img src="docs/support/badge-kk.svg" height="30" alt="❤ Бауырша қолда"></a>
 </p>
@@ -14,7 +14,7 @@
 
 MyOBS — бірнеше камера, клиптер, қоңыраулар, титрлер және LED экрандары бар эфирлерге арналған дербес бағдарлама.
 OBS қозғалтқышы (libobs) ішінде кітапхана ретінде жұмыс істейді; ауыстырғыш, тақталар, микшер, титрлер, экрандар,
-жазу және стрим — өзінікі. Нұсқасы **0.16.0 (бета)**: әр құрастыру автотесттерден және краш-тесттен өтеді.
+жазу және стрим — өзінікі. Нұсқасы **0.17.0 (бета)**: әр құрастыру автотесттерден және краш-тесттен өтеді.
 
 **Бағдарламадағының бәрі — суреттерде:**
 [Ауыстыру](#ауыстыру) · [Мультивью және экрандар](#мультивью-және-экрандар) · [Кірістер](#кірістер) ·
@@ -214,7 +214,7 @@ Reels, Shorts және TikTok-қа арналған жобалар: бүкіл �
 
 ## Орнату
 
-1. **MyOBS-Setup.zip** файлын [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build) бетінен жүктеңіз.
+1. **MyOBS-…-Setup.zip** файлын [соңғы релизден](https://github.com/ushtozhish/myobs/releases/latest) жүктеңіз (ең жаңа тестілік құрастыру, соңғы өзгерістермен: [test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build)).
 2. Ашып, **MyOBS-Setup.exe** іске қосыңыз (әкімші құқығы керек).
 3. MyOBS-ты «Бастау» мәзірінен іске қосыңыз.
 

@@ -3,7 +3,7 @@
 [English](README.md) · **Русский** · [Қазақша](README.kk.md)
 
 <p align="center">
-<a href="https://github.com/ushtozhish/myobs/releases/tag/test-build"><b>⬇ Скачать установщик (Windows 10 / 11)</b></a>
+<a href="https://github.com/ushtozhish/myobs/releases/latest"><b>⬇ Скачать установщик (Windows 10 / 11)</b></a>
 <br><br>
 <a href="#️-поддержи-по-братски"><img src="docs/support/badge-ru.svg" height="30" alt="❤ Поддержи по-братски"></a>
 </p>
@@ -14,7 +14,7 @@
 
 MyOBS — самостоятельная программа для эфиров с несколькими камерами, клипами, звонками, титрами и LED-экранами.
 Движок OBS (libobs) работает внутри как библиотека, а переключатель, плитки, микшер, титры, экраны, запись и стрим —
-собственные. Версия **0.16.0 (бета)**: каждая сборка проходит автоматические тесты и краш-тест.
+собственные. Версия **0.17.0 (бета)**: каждая сборка проходит автоматические тесты и краш-тест.
 
 **Всё, что есть в программе, в картинках:**
 [Переключение](#переключение) · [Мультивью и экраны](#мультивью-и-экраны) · [Входы](#входы) ·
@@ -214,7 +214,7 @@ SRT **через несколько интернет-подключений ср
 
 ## Установка
 
-1. Скачайте **MyOBS-Setup.zip** со страницы [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
+1. Скачайте **MyOBS-…-Setup.zip** из [последнего релиза](https://github.com/ushtozhish/myobs/releases/latest) (самая свежая тестовая сборка, со всеми последними изменениями: [test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build)).
 2. Распакуйте и запустите **MyOBS-Setup.exe** (нужны права администратора).
 3. Запустите MyOBS из меню «Пуск».
 

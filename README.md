@@ -3,7 +3,7 @@
 **English** · [Русский](README.ru.md) · [Қазақша](README.kk.md)
 
 <p align="center">
-<a href="https://github.com/ushtozhish/myobs/releases/tag/test-build"><b>⬇ Download the installer (Windows 10 / 11)</b></a>
+<a href="https://github.com/ushtozhish/myobs/releases/latest"><b>⬇ Download the installer (Windows 10 / 11)</b></a>
 <br><br>
 <a href="#️-support-the-dev"><img src="docs/support/badge-en.svg" height="30" alt="❤ Support the dev"></a>
 </p>
@@ -14,7 +14,7 @@
 
 MyOBS is a standalone program for live shows with several cameras, clips, calls, titles and LED screens. The OBS
 engine (libobs) works inside it as a library; the switcher, tiles, mixer, titles, screens, recording and streaming
-are MyOBS's own. Version **0.16.0 (beta)** — every build is checked by automatic tests and a crash test.
+are MyOBS's own. Version **0.17.0 (beta)** — every build is checked by automatic tests and a crash test.
 
 **Everything in it, in pictures:**
 [Switching](#switching) · [Multiview and screens](#multiview-and-screens) · [Inputs](#inputs) ·
@@ -214,7 +214,7 @@ Projects for Reels, Shorts and TikTok: the whole program works in 1080×1920 —
 
 ## Installation
 
-1. Download **MyOBS-Setup.zip** from [Releases → test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build).
+1. Download **MyOBS-…-Setup.zip** from [the latest release](https://github.com/ushtozhish/myobs/releases/latest) (the newest test build, with the very latest changes: [test-build](https://github.com/ushtozhish/myobs/releases/tag/test-build)).
 2. Unpack it and run **MyOBS-Setup.exe** (administrator rights are needed).
 3. Start MyOBS from the Start menu.
 

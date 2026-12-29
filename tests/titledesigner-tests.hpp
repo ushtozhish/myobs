@@ -595,4 +595,123 @@ void Run()
 	StylesAndPresets();
 }
 
+/* not a test: the title styles animated, frame by frame (1280 x 720, 30 fps, PNG with alpha) into
+ * <dir>/<style>/0000.png ... - for the program's presentation video (MYOBS_TITLE_REEL=<dir>) */
+bool SavePng(const std::vector<uint8_t> &rgba, int w, int h, const std::string &path)
+{
+	const AVCodec *c = avcodec_find_encoder(AV_CODEC_ID_PNG);
+	if (!c)
+		return false;
+	AVCodecContext *ctx = avcodec_alloc_context3(c);
+	ctx->width = w;
+	ctx->height = h;
+	ctx->pix_fmt = AV_PIX_FMT_RGBA;
+	ctx->time_base = {1, 30};
+	bool ok = false;
+	if (avcodec_open2(ctx, c, nullptr) >= 0) {
+		AVFrame *f = av_frame_alloc();
+		f->format = AV_PIX_FMT_RGBA;
+		f->width = w;
+		f->height = h;
+		av_frame_get_buffer(f, 0);
+		for (int y = 0; y < h; y++)
+			std::memcpy(f->data[0] + (size_t)y * f->linesize[0], &rgba[(size_t)y * w * 4], (size_t)w * 4);
+		AVPacket *p = av_packet_alloc();
+		if (avcodec_send_frame(ctx, f) >= 0 && avcodec_send_frame(ctx, nullptr) >= 0 && avcodec_receive_packet(ctx, p) >= 0) {
+			if (FILE *o = std::fopen(path.c_str(), "wb")) {
+				ok = std::fwrite(p->data, 1, (size_t)p->size, o) == (size_t)p->size;
+				std::fclose(o);
+			}
+		}
+		av_packet_free(&p);
+		av_frame_free(&f);
+	}
+	avcodec_free_context(&ctx);
+	return ok;
+}
+
+std::vector<uint8_t> RenderAt(obs_source_t *src, uint32_t w, uint32_t h)
+{
+	std::vector<uint8_t> out;
+	obs_enter_graphics();
+	gs_texrender_t *tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+	gs_stagesurf_t *stage = gs_stagesurface_create(w, h, GS_RGBA);
+	if (tr && stage && gs_texrender_begin(tr, w, h)) {
+		vec4 clear;
+		vec4_zero(&clear);
+		gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+		gs_ortho(0.0f, (float)w, 0.0f, (float)h, -100.0f, 100.0f);
+		gs_blend_state_push();
+		gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+		obs_source_video_render(src);
+		gs_blend_state_pop();
+		gs_texrender_end(tr);
+		gs_stage_texture(stage, gs_texrender_get_texture(tr));
+		uint8_t *data = nullptr;
+		uint32_t ls = 0;
+		if (gs_stagesurface_map(stage, &data, &ls)) {
+			out.resize((size_t)w * h * 4);
+			for (uint32_t y = 0; y < h; y++)
+				std::memcpy(&out[(size_t)y * w * 4], data + (size_t)y * ls, (size_t)w * 4);
+			gs_stagesurface_unmap(stage);
+		}
+	}
+	if (stage)
+		gs_stagesurface_destroy(stage);
+	if (tr)
+		gs_texrender_destroy(tr);
+	obs_leave_graphics();
+	return out;
+}
+
+int Reel(const std::string &dir)
+{
+	myobs::LoadPlugins({"obs-text", "text-freetype2"});
+	obs_video_info ovi = {};
+	obs_get_video_info(&ovi);
+	const uint32_t W = 1280, H = 720;
+	ovi.base_width = ovi.output_width = W;
+	ovi.base_height = ovi.output_height = H;
+	if (obs_reset_video(&ovi) != OBS_VIDEO_SUCCESS) {
+		std::printf("reel: the canvas 1280 x 720 did not start\n");
+		return 1;
+	}
+	/* the style and how many seconds of it (a ticker / credits: a part of their long hold) */
+	const std::vector<std::pair<std::string, double>> list = {
+		{"lt_accent", 0}, {"lt_two_bars", 0}, {"lt_glass", 0}, {"lt_neon", 0}, {"lt_flip3d", 0}, {"lt_door3d", 0},
+		{"lt_sport", 0}, {"news_breaking", 6.0}, {"news_ticker", 9.0}, {"news_headline", 5.0}, {"fs_title_3d", 0},
+		{"fs_chapter", 0}, {"fs_quote", 6.0}, {"fs_credits", 9.0}, {"fs_tumble", 0}, {"tm_big", 0}, {"tm_corner", 0},
+		{"tm_flip3d", 0}, {"so_live", 0}, {"so_subscribe", 0}, {"so_location", 0}};
+	int frames = 0;
+	for (const auto &[id, cap] : list) {
+		td::Doc d;
+		if (!td::StyleDoc(id, W, H, d))
+			continue;
+		obs_source_t *src = MakeDocTitle(d, [](obs_data_t *s) {
+			obs_data_set_int(s, "timer_mode", 0);
+			obs_data_set_double(s, "timer_duration", 300.0);
+		});
+		const std::string out = dir + "/" + id;
+		os_mkdirs(out.c_str());
+		/* the first ticks make the text sources: wait for them */
+		myobs::TitleScrub(src, d.inEnd);
+		std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+		const double end = cap > 0 ? cap : d.end + 0.3;
+		const int n = (int)std::ceil(end * 30.0);
+		for (int i = 0; i < n; i++) {
+			myobs::TitleScrub(src, i / 30.0);
+			std::this_thread::sleep_for(std::chrono::milliseconds(40)); /* a tick: the frame's layers */
+			const std::vector<uint8_t> img = RenderAt(src, W, H);
+			char name[32];
+			std::snprintf(name, sizeof(name), "/%04d.png", i);
+			if (!img.empty() && SavePng(img, (int)W, (int)H, out + name))
+				frames++;
+		}
+		std::printf("reel: %s %d frames\n", id.c_str(), n);
+		obs_source_release(src);
+	}
+	std::printf("reel: %d frames written to %s\n", frames, dir.c_str());
+	return frames > 0 ? 0 : 1;
+}
+
 } // namespace tdtest
