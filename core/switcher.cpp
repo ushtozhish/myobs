@@ -166,7 +166,7 @@ void Switcher::ApplyFit(int index)
 	}
 }
 
-static obs_sceneitem_t *BaseItem(obs_scene_t *scene, obs_source_t *source)
+obs_sceneitem_t *BaseItem(obs_scene_t *scene, obs_source_t *source)
 {
 	struct Find {
 		obs_source_t *source;
@@ -229,8 +229,12 @@ bool Switcher::SetBase(int index, const LayerSpec &spec)
 	s.input = sources_[index];
 	s.visible = true;
 	s.opacity = std::clamp(s.opacity, 0.0f, 1.0f);
+	s.level = IsBlank(sources_[index]) ? 0 : std::clamp(s.level, 0, kMaxLayers); /* a blank has no picture of its own */
+	const bool reorder = base_[index].spec.level != s.level;
 	base_[index].spec = s;
 	ApplyBaseLocked(index);
+	if (reorder)
+		ReorderLayersLocked(index);
 	return true;
 }
 
@@ -1259,10 +1263,21 @@ std::vector<MergeElement> Switcher::MergeElementsLocked(int index) const
 			e.cropR = (float)std::max(0, p.cropR);
 			e.cropB = (float)std::max(0, p.cropB);
 		}
-		out.push_back(e);
-		if (i >= (int)layers_.size() || IsBlank(sources_[i]))
+		if (i >= (int)layers_.size() || IsBlank(sources_[i])) {
+			out.push_back(e);
 			return; /* a blank draws its layers inside its own picture (its canvas): one element */
-		for (const LayerSlot &s : layers_[i]) { /* slot order = z-order (ReorderLayersLocked) */
+		}
+		/* the input's own picture lies over its first `level` slots (a background under a keyed clip) */
+		const int level = i < (int)base_.size() ? std::clamp(base_[i].spec.level, 0, kMaxLayers) : 0;
+		bool baseOut = false;
+		for (int k = 0; k <= kMaxLayers; k++) {
+			if (k == level && !baseOut) {
+				out.push_back(e);
+				baseOut = true;
+			}
+			if (k == kMaxLayers)
+				break;
+			const LayerSlot &s = layers_[i][k]; /* slot order = z-order (ReorderLayersLocked) */
 			if (!s.spec.input || !s.src)
 				continue;
 			const float alpha = LayerSourceAlpha(s.src);

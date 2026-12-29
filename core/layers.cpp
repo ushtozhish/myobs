@@ -397,12 +397,21 @@ static obs_scene_t *LayerScene(obs_scene_t *inputScene, obs_source_t *input, flo
 	return inputScene;
 }
 
+obs_sceneitem_t *BaseItem(obs_scene_t *scene, obs_source_t *source); /* switcher.cpp */
+
+/* bottom to top: slots 1..level, the input itself, the other slots (a blank's own scene has only the layers) */
 void Switcher::ReorderLayersLocked(int index)
 {
-	int pos = IsBlank(sources_[index]) ? 0 : 1; /* 0 = the input itself (a blank's own scene has only the layers) */
-	for (LayerSlot &s : layers_[index])
-		if (s.item)
-			obs_sceneitem_set_order_position(s.item, pos++);
+	const bool blank = IsBlank(sources_[index]);
+	const int level = blank || index >= (int)base_.size() ? 0 : std::clamp(base_[index].spec.level, 0, kMaxLayers);
+	obs_sceneitem_t *own = blank ? nullptr : BaseItem(scenes_[index], sources_[index]);
+	int pos = 0;
+	for (int k = 0; k <= kMaxLayers; k++) {
+		if (k == level && own)
+			obs_sceneitem_set_order_position(own, pos++);
+		if (k < kMaxLayers && layers_[index][k].item)
+			obs_sceneitem_set_order_position(layers_[index][k].item, pos++);
+	}
 }
 
 void Switcher::ApplyLayerLocked(int index, int slot, bool animate)

@@ -9646,6 +9646,14 @@ I / O — ағымдағы кадрда кіру / шығу нүктесі; сү
         <source>Key…</source>
         <translation>Кей…</translation>
     </message>
+    <message>
+        <source>The input&apos;s own picture one layer higher: the layer it passes goes under it (key the input, then put a background in a layer under it)</source>
+        <translation>Кірістің өзі бір қабат жоғары: ол өткен қабат оның астында қалады (кірісті кейлеп, астындағы қабатқа фон салыңыз)</translation>
+    </message>
+    <message>
+        <source>The input&apos;s own picture one layer lower</source>
+        <translation>Кірістің өзі бір қабат төмен</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>

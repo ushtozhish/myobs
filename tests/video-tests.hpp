@@ -843,6 +843,25 @@ void TestLayers()
 		px = read();
 		Check(is(at(px, stride, 50, 50), 255, 0, 0) && sw.Layer(0, 1).input == red, "layers: z-order swapped (red on top)");
 		sw.MoveLayer(0, 0, 1);
+		{ /* the input's own picture moved up among its layers: a background under a keyed clip */
+			myobs::LayerSpec b = sw.Base(0);
+			b.level = 1; /* layer 1 (red) under the blue input, layer 2 (green) over it */
+			sw.SetBase(0, b);
+			px = read();
+			Check(is(at(px, stride, 50, 50), 0, 255, 0), "layers: base over layer 1 - layer 2 still on top (green)");
+			sw.SetLayerVisible(0, 1, false);
+			px = read();
+			Check(is(at(px, stride, 50, 50), 0, 0, 255), "layers: base over layer 1 - the red layer lies under the blue input");
+			b.level = 10; /* over every layer */
+			sw.SetBase(0, b);
+			sw.SetLayerVisible(0, 1, true);
+			px = read();
+			Check(is(at(px, stride, 50, 50), 0, 0, 255) && sw.Base(0).level == 10, "layers: base on top - every layer under it");
+			b.level = 0;
+			sw.SetBase(0, b);
+			px = read();
+			Check(is(at(px, stride, 50, 50), 0, 255, 0) && is(at(px, stride, 300, 200), 0, 0, 255), "layers: base back under all layers");
+		}
 
 		l2.opacity = 0.5f;
 		sw.SetLayer(0, 1, l2);

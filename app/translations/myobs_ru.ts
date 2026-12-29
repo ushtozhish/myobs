@@ -9646,6 +9646,14 @@ I / O — точка входа / выхода на текущем кадре; E
         <source>Key…</source>
         <translation>Кей…</translation>
     </message>
+    <message>
+        <source>The input&apos;s own picture one layer higher: the layer it passes goes under it (key the input, then put a background in a layer under it)</source>
+        <translation>Сам вход на один слой выше: слой, через который он прошёл, оказывается под ним (прокеите вход и положите фон в слой под ним)</translation>
+    </message>
+    <message>
+        <source>The input&apos;s own picture one layer lower</source>
+        <translation>Сам вход на один слой ниже</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>

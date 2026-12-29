@@ -39,6 +39,8 @@ struct LayerSpec {
 	enum class Transition { Cut = 0, Fade = 1 } transition = Transition::Fade;
 	uint32_t ms = 300;             // fade length
 	bool flipH = false, flipV = false; // mirror (the base picture only, Switcher::SetBase)
+	int level = 0; // the base picture only: how many layer slots lie under it (0 = under all layers,
+	               // 2 = slots 1 and 2 under the input's own picture - a background under a keyed clip)
 	// the base picture: no move, scale, turn, crop or mirror (opacity apart)
 	bool IsIdentityTransform() const
 	{

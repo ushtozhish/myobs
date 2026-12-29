@@ -7,7 +7,8 @@
  * Snapping to the frame's edges, centre and the safe areas (90 % action, 80 % title); Alt = no
  * snapping. Right: the same as numbers (centre X / Y, width / height %, rotation, crop, opacity,
  * transition when switched). Undo / redo (Ctrl+Z / Ctrl+Y). Every change goes on air live.
- * The bottom row «Base» is the input's own picture (under all layers): the same tools plus mirror H / V;
+ * The row «Base» is the input's own picture (under all layers; its ▲ / ▼ move it up among them - a keyed clip over a
+ * background in a layer under it, LayerSpec::level): the same tools plus mirror H / V;
  * the fit («Картинка в кадре»: fit / fill / stretch) applies first, this transform on top.
  * «Цвет» on a row: the colour panel (color_ui.hpp) on THAT layer only (Switcher::SetLayerGrade; after the
  * layer input's own grade; the input elsewhere unchanged); ◆ = the layer has its own grade; right click on
@@ -282,9 +283,12 @@ protected:
 			if (mode_ == Mode::None && b.Contains(ToCanvas(m)))
 				mode_ = Mode::Move;
 		}
-		if (mode_ == Mode::None) { /* pick the top layer under the mouse (the base last) */
+		if (mode_ == Mode::None) { /* pick the top layer under the mouse (the base where it lies among them) */
+			const int level = std::clamp(SpecOf(kBase).level, 0, myobs::kMaxLayers);
 			for (int k = 0; k <= kBase; k++) {
-				const int s = k < myobs::kMaxLayers ? myobs::kMaxLayers - 1 - k : kBase;
+				/* top down: slots 10..level+1, the base, slots level..1 */
+				const int above = myobs::kMaxLayers - level;
+				const int s = k < above ? myobs::kMaxLayers - 1 - k : k == above ? kBase : myobs::kMaxLayers - k;
 				const Spec sp = SpecOf(s);
 				if (sp.input && sp.visible && Box::Of(sp).Contains(ToCanvas(m))) {
 					selected_ = s;
@@ -553,6 +557,7 @@ public:
 		/* slots */
 		auto *slotsBox = new QWidget(this);
 		auto *grid = new QGridLayout(slotsBox);
+		grid_ = grid;
 		grid->setContentsMargins(0, 0, 0, 0);
 		grid->setVerticalSpacing(3);
 		auto header = [&](int col, const QString &t, const QString &tip) {
@@ -635,18 +640,24 @@ public:
 						     "(«Picture in the frame» fit / fill / stretch applies first)"));
 		baseName_ = new QLabel(slotsBox);
 		baseName_->setWordWrap(true);
-		auto *baseOn = new QCheckBox(slotsBox);
-		baseOn->setChecked(true);
-		baseOn->setEnabled(false);
-		grid->addWidget(basePick_, myobs::kMaxLayers + 1, 0);
-		grid->addWidget(baseOn, myobs::kMaxLayers + 1, 1, Qt::AlignCenter);
-		grid->addWidget(baseName_, myobs::kMaxLayers + 1, 2, 1, 4);
+		baseOn_ = new QCheckBox(slotsBox);
+		baseOn_->setChecked(true);
+		baseOn_->setEnabled(false);
+		baseUp_ = new QPushButton("▲", slotsBox);
+		baseDown_ = new QPushButton("▼", slotsBox);
+		baseUp_->setObjectName("layersBaseUp");
+		baseDown_->setObjectName("layersBaseDown");
+		baseUp_->setToolTip(TR("Layers", "The input's own picture one layer higher: the layer it passes goes under it "
+						 "(key the input, then put a background in a layer under it)"));
+		baseDown_->setToolTip(TR("Layers", "The input's own picture one layer lower"));
 		baseColor_ = new QPushButton(TR("Layers", "Colour"), slotsBox);
 		baseColor_->setToolTip(TR("Layers", "Colour correction of the input itself (everywhere it is shown)"));
-		grid->addWidget(baseColor_, myobs::kMaxLayers + 1, 6);
-		auto *baseKey = new QPushButton(TR("Layers", "Key…"), slotsBox);
-		baseKey->setToolTip(TR("Layers", "Chroma / Luma Key of the input itself"));
-		grid->addWidget(baseKey, myobs::kMaxLayers + 1, 8);
+		baseKey_ = new QPushButton(TR("Layers", "Key…"), slotsBox);
+		baseKey_->setToolTip(TR("Layers", "Chroma / Luma Key of the input itself"));
+		auto *baseKey = baseKey_;
+		connect(baseUp_, &QPushButton::clicked, this, [this]() { MoveBase(+1); });
+		connect(baseDown_, &QPushButton::clicked, this, [this]() { MoveBase(-1); });
+		PlaceRows(0);
 		connect(baseKey, &QPushButton::clicked, this, [this]() { OpenKey(host()); });
 		connect(baseColor_, &QPushButton::clicked, this, [this]() {
 			if (auto *p = Panel())
@@ -990,6 +1001,8 @@ private:
 				     .arg(sp.opacity);
 			if (i < myobs::kMaxLayers)
 				s += sw_->HasLayerGrade(host(), i) ? "c;" : "-;";
+			else
+				s += QString("L%1;").arg(sp.level);
 		}
 		return s;
 	}
@@ -1038,8 +1051,13 @@ private:
 		}
 		basePick_->setChecked(canvas_->Selected() == kBase);
 		/* a «Пустой» input: its canvas is the base (placed in the frame by «Картинка в кадре») */
-		basePick_->setEnabled(!myobs::IsBlank(sw_->InputSource(host())));
+		const bool blankHost = myobs::IsBlank(sw_->InputSource(host()));
+		basePick_->setEnabled(!blankHost);
 		baseName_->setText(TR("Layers", "%1 (the input itself)").arg(QString::fromStdString(sw_->InputName(host()))));
+		const int level = blankHost ? 0 : sw_->Base(host()).level;
+		PlaceRows(level);
+		baseUp_->setEnabled(!blankHost && level < myobs::kMaxLayers);
+		baseDown_->setEnabled(!blankHost && level > 0);
 		filling_ = false;
 		FillFields();
 		UpdateUndo();
@@ -1165,6 +1183,61 @@ private:
 	QPushButton *undoBtn_ = nullptr, *redoBtn_ = nullptr;
 	LayerCanvas *canvas_ = nullptr;
 	Row rows_[myobs::kMaxLayers];
+	QGridLayout *grid_ = nullptr;
+	QCheckBox *baseOn_ = nullptr;
+	QPushButton *baseUp_ = nullptr, *baseDown_ = nullptr, *baseKey_ = nullptr;
+	int placedLevel_ = -1;
+	/* the rows top to bottom as drawn: slots 10..level+1, the input itself, slots level..1 */
+	void PlaceRows(int level)
+	{
+		if (level == placedLevel_ || !grid_)
+			return;
+		placedLevel_ = level;
+		auto put = [this](QWidget *w, int row, int col, int span = 1, Qt::Alignment a = {}) {
+			grid_->removeWidget(w);
+			grid_->addWidget(w, row, col, 1, span, a);
+		};
+		int row = 1;
+		for (int s = myobs::kMaxLayers; s >= 0; s--) {
+			if (s == level) {
+				put(basePick_, row, 0);
+				put(baseOn_, row, 1, 1, Qt::AlignCenter);
+				put(baseName_, row, 2, 2);
+				put(baseUp_, row, 4);
+				put(baseDown_, row, 5);
+				put(baseColor_, row, 6);
+				put(baseKey_, row, 8);
+				row++;
+			}
+			if (s == 0)
+				break;
+			Row &r = rows_[s - 1];
+			put(r.pick, row, 0);
+			put(r.on, row, 1, 1, Qt::AlignCenter);
+			put(r.input, row, 2);
+			put(r.sound, row, 3, 1, Qt::AlignCenter);
+			put(r.up, row, 4);
+			put(r.down, row, 5);
+			put(r.color, row, 6);
+			put(r.badge, row, 7, 1, Qt::AlignCenter);
+			put(r.key, row, 8);
+			row++;
+		}
+	}
+	void MoveBase(int step)
+	{
+		if (myobs::IsBlank(sw_->InputSource(host())))
+			return;
+		Spec b = sw_->Base(host());
+		const int to = std::clamp(b.level + step, 0, myobs::kMaxLayers);
+		if (to == b.level)
+			return;
+		Snapshot();
+		b.level = to;
+		sw_->SetBase(host(), b);
+		FillAll();
+		Changed();
+	}
 	QLabel *selTitle_ = nullptr;
 	QDoubleSpinBox *x_ = nullptr, *y_ = nullptr, *w_ = nullptr, *h_ = nullptr, *rot_ = nullptr;
 	QDoubleSpinBox *cropL_ = nullptr, *cropT_ = nullptr, *cropR_ = nullptr, *cropB_ = nullptr, *opacity_ = nullptr;
@@ -1211,9 +1284,10 @@ inline QJsonArray ToJson(myobs::Switcher *sw, int index)
 		arr.append(o);
 	}
 	const Spec b = sw->Base(index); /* the base picture's transform */
-	if (!b.IsIdentityTransform() || b.opacity < 0.999f) {
+	if (!b.IsIdentityTransform() || b.opacity < 0.999f || b.level > 0) {
 		QJsonObject o;
 		o["base"] = true;
+		o["level"] = b.level; /* layer slots under the input's own picture */
 		o["x"] = b.x;
 		o["y"] = b.y;
 		o["scaleX"] = b.scaleX;
@@ -1250,6 +1324,7 @@ inline void FromJson(myobs::Switcher *sw, int index, const QJsonArray &arr, cons
 			b.opacity = (float)o["opacity"].toDouble(1);
 			b.flipH = o["flipH"].toBool();
 			b.flipV = o["flipV"].toBool();
+			b.level = std::clamp(o["level"].toInt(0), 0, myobs::kMaxLayers);
 			sw->SetBase(index, b);
 			continue;
 		}
