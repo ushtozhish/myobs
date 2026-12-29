@@ -2601,7 +2601,7 @@ public:
 				x0 = r.x();
 			oneColumn = oneColumn && r.x() == x0;
 		}
-		QStringList expected = {"blank", "clip", "image", "pdf", "color", "camera", "decklink", "ndi", "srt", "url", "call", "browser", "screen", "window", "title", "timer", "audio", "mic"};
+		QStringList expected = {"blank", "studio", "clip", "image", "pdf", "color", "camera", "decklink", "ndi", "srt", "url", "call", "browser", "screen", "window", "title", "timer", "audio", "mic"};
 		if (obs_source_get_display_name("game_capture"))
 			expected.insert(expected.indexOf("window") + 1, "game");
 		if (zoomui::BridgeAvailable()) /* a build with the Zoom bridge: «Zoom» after «Call» */

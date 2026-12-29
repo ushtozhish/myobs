@@ -409,8 +409,13 @@ void Switcher::ReorderLayersLocked(int index)
 	for (int k = 0; k <= kMaxLayers; k++) {
 		if (k == level && own)
 			obs_sceneitem_set_order_position(own, pos++);
-		if (k < kMaxLayers && layers_[index][k].item)
+		if (k < kMaxLayers && layers_[index][k].item) {
 			obs_sceneitem_set_order_position(layers_[index][k].item, pos++);
+			/* its slot, for the «3D студия» (studio.hpp: background, screens, presenter by slot) */
+			obs_data_t *ps = obs_sceneitem_get_private_settings(layers_[index][k].item);
+			obs_data_set_int(ps, "myobs_slot", k);
+			obs_data_release(ps);
+		}
 	}
 }
 

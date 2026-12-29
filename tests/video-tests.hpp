@@ -2031,3 +2031,115 @@ void TestBaseTransform()
 	obs_source_release(corner);
 	obs_source_release(blue);
 }
+
+/* «3D студия» (core/studio.hpp): the camera's maths, then a set with two screens drawn and flown through */
+void TestStudio()
+{
+	{ /* maths, no engine */
+		const int two = myobs::StudioTemplateIndex("two");
+		Check(two >= 0 && myobs::StudioScreens(two) == 2 && myobs::StudioAngleCount(two) == 4, "studio: template «two» has 2 screens, 4 angles");
+		Check(myobs::StudioAngleFromText(two, "wide", 2) == 0 && myobs::StudioAngleFromText(two, "2", 0) == 2 &&
+			      myobs::StudioAngleFromText(two, "screen1", 0) == 1 && myobs::StudioAngleFromText(two, "presenter", 0) == 3 &&
+			      myobs::StudioAngleFromText(two, "next", 3) == 0 && myobs::StudioAngleFromText(two, "prev", 0) == 3 &&
+			      myobs::StudioAngleFromText(two, "7", 0) == -1,
+		      "studio: angle words (wide, 2, screen1, presenter, next, prev; 7 refused)");
+		myobs::StudioSpeed sp;
+		Check(myobs::StudioSpeedFromName("fast", sp) && sp == myobs::StudioSpeed::Fast && myobs::StudioSpeedMs(myobs::StudioSpeed::Cut) == 0 &&
+			      !myobs::StudioSpeedFromName("warp", sp),
+		      "studio: speeds cut / fast / medium / slow");
+		for (int t = 0; t < myobs::StudioTemplateCount(); t++)
+			for (int n = 1; n <= myobs::StudioScreens(t); n++) {
+				double x, y, z, px = 0, py = 0;
+				myobs::StudioScreenCentre(t, n, x, y, z);
+				const bool wide = myobs::StudioProject(t, 0, x, y, z, 1920, 1080, px, py);
+				Check(wide && px > 0 && px < 1920 && py > 0 && py < 1080,
+				      std::string("studio: ") + myobs::StudioTemplateId(t) + " screen " + std::to_string(n) + " is in the wide shot");
+				const bool close = myobs::StudioProject(t, n, x, y, z, 1920, 1080, px, py);
+				Check(close && std::abs(px - 960) < 2 && std::abs(py - 540) < 2,
+				      std::string("studio: ") + myobs::StudioTemplateId(t) + " angle " + std::to_string(n) + " looks at the centre of its screen");
+			}
+	}
+	auto at = [](const std::vector<uint8_t> &img, uint32_t stride, int x, int y) {
+		const uint8_t *p = &img[(size_t)y * stride + (size_t)x * 4];
+		return std::array<int, 3>{p[0], p[1], p[2]};
+	};
+	auto near = [](std::array<int, 3> c, int r, int g, int b) { return std::abs(c[0] - r) < 40 && std::abs(c[1] - g) < 40 && std::abs(c[2] - b) < 40; };
+	auto str = [](std::array<int, 3> c) { return std::to_string(c[0]) + "," + std::to_string(c[1]) + "," + std::to_string(c[2]); };
+	obs_source_t *red = MakeRect(0, 0, kW, kH, 0xFF0000);
+	obs_source_t *green = MakeRect(0, 0, kW, kH, 0x00FF00);
+	{
+		myobs::Switcher sw;
+		obs_source_t *prog = MakeRect(0, 0, kW, kH, 0x202020);
+		sw.AddInput(prog, "Program");
+		const int r = sw.AddInput(red, "Red");
+		const int g = sw.AddInput(green, "Green");
+		obs_data_t *s = obs_data_create();
+		obs_data_set_string(s, "studio", "two");
+		obs_source_t *studio = obs_source_create_private(myobs::kBlankSourceId, "Studio", s);
+		obs_data_release(s);
+		const int st = sw.AddInput(studio, "Studio");
+		Check(myobs::IsStudio(studio) && myobs::StudioTemplateOf(studio) == myobs::StudioTemplateIndex("two"), "studio: a blank with «studio: two» is a 3D studio");
+		myobs::LayerSpec l;
+		l.transition = myobs::LayerSpec::Transition::Cut;
+		l.input = red;
+		Check(sw.SetLayer(st, myobs::kStudioScreenSlot, l), "studio: the red input on screen 1 (layer 2)");
+		l.input = green;
+		Check(sw.SetLayer(st, myobs::kStudioScreenSlot + 1, l), "studio: the green input on screen 2 (layer 3)");
+		uint32_t stride = 0;
+		auto read = [&]() {
+			std::this_thread::sleep_for(std::chrono::milliseconds(200));
+			return ReadSource(sw.InputScene(st), kW, kH, stride);
+		};
+		const int tw = myobs::StudioTemplateIndex("two");
+		double x1, y1, z1, x2, y2, z2, p1x, p1y, p2x, p2y;
+		myobs::StudioScreenCentre(tw, 1, x1, y1, z1);
+		myobs::StudioScreenCentre(tw, 2, x2, y2, z2);
+		myobs::StudioProject(tw, 0, x1, y1, z1, kW, kH, p1x, p1y);
+		myobs::StudioProject(tw, 0, x2, y2, z2, kW, kH, p2x, p2y);
+		auto img = read();
+		Check(!img.empty(), "studio: the set is drawn");
+		if (!img.empty()) {
+			const auto c1 = at(img, stride, (int)p1x, (int)p1y), c2 = at(img, stride, (int)p2x, (int)p2y), top = at(img, stride, kW / 2, 8);
+			std::printf("  studio wide: screen 1 %s, screen 2 %s, background top %s\n", str(c1).c_str(), str(c2).c_str(), str(top).c_str());
+			Check(near(c1, 255, 0, 0), "studio wide: screen 1 shows the red input in its place (" + str(c1) + ")");
+			Check(near(c2, 0, 255, 0), "studio wide: screen 2 shows the green input (" + str(c2) + ")");
+			Check(!near(top, 255, 0, 0) && !near(top, 0, 255, 0), "studio wide: the built-in background around the screens (" + str(top) + ")");
+		}
+		/* cut to screen 1: it fills the frame */
+		Check(myobs::SetStudioAngle(studio, 1, 0), "studio: the camera cuts to screen 1");
+		img = read();
+		if (!img.empty()) {
+			const auto c = at(img, stride, kW / 2, kH / 2), l2 = at(img, stride, kW / 6, kH / 2), r2 = at(img, stride, kW * 5 / 6, kH / 2);
+			Check(near(c, 255, 0, 0) && near(l2, 255, 0, 0) && near(r2, 255, 0, 0),
+			      "studio angle 1: screen 1 fills the frame (" + str(l2) + " | " + str(c) + " | " + str(r2) + ")");
+		}
+		/* fly to screen 2 at «fast»: moving, then there */
+		Check(myobs::SetStudioAngle(studio, 2, myobs::StudioSpeedMs(myobs::StudioSpeed::Fast)) && myobs::StudioAngleOf(studio) == 2, "studio: the camera flies to screen 2");
+		std::this_thread::sleep_for(std::chrono::milliseconds(250));
+		ReadSource(sw.InputScene(st), kW, kH, stride);
+		const bool moving = myobs::StudioCameraMoving(studio);
+		std::this_thread::sleep_for(std::chrono::milliseconds(900));
+		img = read();
+		if (!img.empty()) {
+			const auto c = at(img, stride, kW / 2, kH / 2);
+			Check(near(c, 0, 255, 0) && !myobs::StudioCameraMoving(studio), "studio angle 2: after the flight screen 2 fills the frame (" + str(c) + ")");
+		}
+		Check(moving, "studio: the camera was moving during the flight (not a cut)");
+		/* a screen switched off: its bezel stays a dark screen, not the input */
+		sw.SetLayerVisible(st, myobs::kStudioScreenSlot + 1, false);
+		img = read();
+		if (!img.empty()) {
+			const auto c = at(img, stride, kW / 2, kH / 2);
+			Check(!near(c, 0, 255, 0), "studio: a layer switched off leaves its screen (" + str(c) + ")");
+		}
+		Check(!myobs::SetStudioAngle(studio, 9, 0), "studio: no angle 9 in «two»");
+		obs_source_t *plain = sw.InputSource(r);
+		Check(!myobs::IsStudio(plain) && !myobs::SetStudioAngle(plain, 1, 0), "studio: another input has no studio camera");
+		(void)g;
+		sw.RemoveInput(st);
+		obs_source_release(studio);
+		obs_source_release(prog);
+	}
+	obs_source_release(red);
+	obs_source_release(green);
+}

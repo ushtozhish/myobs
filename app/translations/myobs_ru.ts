@@ -2113,6 +2113,26 @@ Return feed to the guest: %7</source>
         <source>Bonding server: platform</source>
         <translation>Сервер бондинга: платформа</translation>
     </message>
+    <message>
+        <source>&lt;input&gt; wide|&lt;screen 1–4&gt;|presenter|next|prev [cut|fast|medium|slow]</source>
+        <translation>&lt;вход&gt; wide|&lt;экран 1–4&gt;|presenter|next|prev [cut|fast|medium|slow]</translation>
+    </message>
+    <message>
+        <source>3D studio camera: fly to the wide shot, a screen or the presenter (the speed as vMix&apos;s C / F / M / S; medium if not given)</source>
+        <translation>Камера 3D-студии: наезд на общий план, экран или ведущего (скорость как C / F / M / S в vMix; без неё — средне)</translation>
+    </message>
+    <message>
+        <source>3D studio: camera</source>
+        <translation>3D-студия: камера</translation>
+    </message>
+    <message>
+        <source>angle</source>
+        <translation>план</translation>
+    </message>
+    <message>
+        <source>speed</source>
+        <translation>скорость</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -2630,6 +2650,58 @@ Return feed to the guest: %7</source>
     <message>
         <source>Maximum (1920 px, finest edges)</source>
         <translation>Максимум (1920 px, самый тонкий край)</translation>
+    </message>
+    <message>
+        <source>One screen</source>
+        <translation>Один экран</translation>
+    </message>
+    <message>
+        <source>Two screens</source>
+        <translation>Два экрана</translation>
+    </message>
+    <message>
+        <source>Three screens</source>
+        <translation>Три экрана</translation>
+    </message>
+    <message>
+        <source>Video wall 2 × 2</source>
+        <translation>Видеостена 2 × 2</translation>
+    </message>
+    <message>
+        <source>News desk: big screen</source>
+        <translation>Новости: большой экран</translation>
+    </message>
+    <message>
+        <source>Wide</source>
+        <translation>Общий план</translation>
+    </message>
+    <message>
+        <source>Presenter</source>
+        <translation>Ведущий</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>Фон</translation>
+    </message>
+    <message>
+        <source>Graphics</source>
+        <translation>Графика</translation>
+    </message>
+    <message>
+        <source>Screen 1</source>
+        <translation>Экран 1</translation>
+    </message>
+    <message>
+        <source>Screen 2</source>
+        <translation>Экран 2</translation>
+    </message>
+    <message>
+        <source>Screen 3</source>
+        <translation>Экран 3</translation>
+    </message>
+    <message>
+        <source>Screen 4</source>
+        <translation>Экран 4</translation>
     </message>
 </context>
 <context>
@@ -3792,6 +3864,42 @@ Or drag files onto the window: clips, pictures, sound, PDF</source>
         <translation>Добавить вход: пустой, клип, картинка, PDF, цвет, камера, DeckLink, NDI, SRT, URL, звонок, браузер, захват экрана, окна или игры, титр, таймер, аудиофайл, микрофон.
 Или перетащите файлы в окно: клипы, картинки, звук, PDF</translation>
     </message>
+    <message>
+        <source>3D studio</source>
+        <translation>3D-студия</translation>
+    </message>
+    <message>
+        <source>A virtual studio like vMix Virtual Set: a background, 1-4 screens in perspective and a presenter; the camera flies from the wide shot to any screen and back. The inputs go into its layers</source>
+        <translation>Виртуальная студия как Virtual Set в vMix: фон, 1–4 экрана в перспективе и ведущий; камера наезжает с общего плана на любой экран и обратно. Входы ставятся в её слои</translation>
+    </message>
+    <message>
+        <source>3D studio camera</source>
+        <translation>Камера 3D-студии</translation>
+    </message>
+    <message>
+        <source>Camera speed</source>
+        <translation>Скорость камеры</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Срез</translation>
+    </message>
+    <message>
+        <source>Fast</source>
+        <translation>Быстро</translation>
+    </message>
+    <message>
+        <source>Medium</source>
+        <translation>Средне</translation>
+    </message>
+    <message>
+        <source>Slow</source>
+        <translation>Медленно</translation>
+    </message>
+    <message>
+        <source>What is on the screens (layers)…</source>
+        <translation>Что на экранах (слои)…</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -4476,6 +4584,62 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
     <message>
         <source>In Moblin, IRL Pro or BELABOX choose SRTLA and give the address srtla://&lt;this computer&apos;s IP&gt;:&lt;bonding port&gt; — the sender sends over all its connections (mobile data, Wi-Fi, cable) at once. From the internet the router must pass this UDP port to this computer. A plain SRT sender still works on the SRT port.</source>
         <translation>В Moblin, IRL Pro или BELABOX выберите SRTLA и укажите адрес srtla://&lt;IP этого компьютера&gt;:&lt;порт бондинга&gt; — передатчик шлёт через все свои подключения (мобильный интернет, Wi-Fi, кабель) сразу. Из интернета роутер должен пробросить этот UDP-порт на этот компьютер. Обычный SRT-передатчик по-прежнему работает на SRT-порту.</translation>
+    </message>
+    <message>
+        <source>One screen</source>
+        <translation>Один экран</translation>
+    </message>
+    <message>
+        <source>Two screens</source>
+        <translation>Два экрана</translation>
+    </message>
+    <message>
+        <source>Three screens</source>
+        <translation>Три экрана</translation>
+    </message>
+    <message>
+        <source>Video wall 2 × 2</source>
+        <translation>Видеостена 2 × 2</translation>
+    </message>
+    <message>
+        <source>News desk: big screen</source>
+        <translation>Новости: большой экран</translation>
+    </message>
+    <message>
+        <source>Blue studio</source>
+        <translation>Синяя студия</translation>
+    </message>
+    <message>
+        <source>Dark studio</source>
+        <translation>Тёмная студия</translation>
+    </message>
+    <message>
+        <source>Warm studio</source>
+        <translation>Тёплая студия</translation>
+    </message>
+    <message>
+        <source>Neon</source>
+        <translation>Неон</translation>
+    </message>
+    <message>
+        <source>3D studio</source>
+        <translation>3D-студия</translation>
+    </message>
+    <message>
+        <source>Off (an ordinary blank)</source>
+        <translation>Выкл. (обычный «Пустой»)</translation>
+    </message>
+    <message>
+        <source>The layers in a 3D set: layer 1 the background, layers 2-5 the screens, layer 6 the presenter, layers 7-10 flat graphics; the camera flies between the wide shot, the screens and the presenter</source>
+        <translation>Слои в 3D-декорации: слой 1 — фон, слои 2–5 — экраны, слой 6 — ведущий, слои 7–10 — плоская графика; камера летает между общим планом, экранами и ведущим</translation>
+    </message>
+    <message>
+        <source>Studio background (when layer 1 is empty)</source>
+        <translation>Фон студии (если слой 1 пуст)</translation>
+    </message>
+    <message>
+        <source>Reflections of the screens in the floor</source>
+        <translation>Отражения экранов в полу</translation>
     </message>
 </context>
 <context>
@@ -9653,6 +9817,22 @@ I / O — точка входа / выхода на текущем кадре; E
     <message>
         <source>The input&apos;s own picture one layer lower</source>
         <translation>Сам вход на один слой ниже</translation>
+    </message>
+    <message>
+        <source>Studio camera:</source>
+        <translation>Камера студии:</translation>
+    </message>
+    <message>
+        <source>Speed:</source>
+        <translation>Скорость:</translation>
+    </message>
+    <message>
+        <source>How the camera flies to the chosen angle (as vMix&apos;s C / F / M / S)</source>
+        <translation>Как камера летит к выбранному плану (как C / F / M / S в vMix)</translation>
+    </message>
+    <message>
+        <source>The camera flies here (command: studio &lt;input&gt; %1 [cut|fast|medium|slow])</source>
+        <translation>Камера летит сюда (команда: studio &lt;вход&gt; %1 [cut|fast|medium|slow])</translation>
     </message>
 </context>
 <context>

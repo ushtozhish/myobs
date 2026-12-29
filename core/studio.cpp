@@ -1,0 +1,857 @@
+// The «3D студия» renderer (studio.hpp).
+//
+// Each element (background, screen, bezel, reflection, presenter) is a flat rectangle in the world, drawn as
+// one pass over the canvas: every pixel's ray from the camera is cut with the element's plane (an exact
+// perspective map, no clipping problems when the camera turns), outside the rectangle nothing is drawn and the
+// edge is anti-aliased from the map's own footprint. Elements go back to front.
+#include "studio.hpp"
+
+#include "layers.hpp"
+
+#include <graphics/graphics.h>
+#include <graphics/matrix4.h>
+#include <graphics/vec3.h>
+#include <graphics/vec4.h>
+#include <util/platform.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cctype>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <vector>
+
+namespace myobs {
+
+namespace {
+
+constexpr double kPi = 3.14159265358979323846;
+constexpr double kTanHalf = 0.45; /* tan(fov / 2): 4.5 units of height at 10 units away */
+constexpr double kCamZ = 10.0;
+
+struct Elem {
+	double x, y, z, w, rot; /* centre, width (height = w * 9 / 16), turn about y in degrees (+ faces right) */
+};
+
+struct Template {
+	const char *id, *name;
+	int screens;
+	Elem s[kStudioMaxScreens];
+	double px, pz, pscale; /* the presenter: x, z, size (1 = a full frame at z = 0) */
+};
+
+const Template kTemplates[] = {
+	{"one", "One screen", 1, {{3.0, 0.8, -1.5, 8.6, -14}}, -4.0, 0.6, 0.92},
+	{"two", "Two screens", 2, {{-4.4, 0.9, -1.6, 6.8, 16}, {4.4, 0.9, -1.6, 6.8, -16}}, 0.0, 0.8, 0.9},
+	{"three", "Three screens", 3, {{0.0, 1.5, -2.8, 6.8, 0}, {-5.8, 0.9, -1.4, 4.8, 30}, {5.8, 0.9, -1.4, 4.8, -30}}, 0.0, 1.0, 0.9},
+	{"four", "Video wall 2 × 2", 4,
+	 {{-3.1, 2.0, -2.6, 6.0, 6}, {3.1, 2.0, -2.6, 6.0, -6}, {-3.1, -1.5, -2.6, 6.0, 6}, {3.1, -1.5, -2.6, 6.0, -6}}, 0.0, 1.2, 0.9},
+	{"news", "News desk: big screen", 1, {{0.0, 1.6, -3.5, 11.0, 0}}, 0.0, 1.0, 0.95},
+};
+constexpr int kTemplateCount = (int)(sizeof(kTemplates) / sizeof(kTemplates[0]));
+
+const char *kLookNames[kStudioLooks] = {"Blue studio", "Dark studio", "Warm studio", "Neon"};
+
+struct V3 {
+	double x = 0, y = 0, z = 0;
+};
+V3 operator+(V3 a, V3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+V3 operator-(V3 a, V3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+V3 operator*(V3 a, double k) { return {a.x * k, a.y * k, a.z * k}; }
+double Dot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+struct Cam {
+	double x = 0, y = 0, z = kCamZ, yaw = 0; /* yaw in degrees: the camera faces a screen turned by the same */
+};
+
+double Aspect(uint32_t w, uint32_t h) { return h ? (double)w / h : 16.0 / 9.0; }
+
+/* a rectangle in the world: top-left corner, its u axis (width) and v axis (height, downwards), normal */
+struct Plane {
+	V3 c0, a, b, n;
+	double w = 0, h = 0;
+};
+
+Plane PlaneOf(double x, double y, double z, double w, double h, double rotDeg)
+{
+	const double r = rotDeg * kPi / 180.0;
+	Plane p;
+	p.a = {std::cos(r), 0.0, -std::sin(r)};
+	p.b = {0.0, -1.0, 0.0};
+	p.n = {std::sin(r), 0.0, std::cos(r)};
+	p.w = w;
+	p.h = h;
+	p.c0 = V3{x, y, z} - p.a * (w / 2.0) - p.b * (h / 2.0);
+	return p;
+}
+
+/* the camera's axes */
+void Axes(const Cam &c, V3 &right, V3 &up, V3 &fwd)
+{
+	const double r = c.yaw * kPi / 180.0;
+	right = {std::cos(r), 0.0, -std::sin(r)};
+	up = {0.0, 1.0, 0.0};
+	fwd = {-std::sin(r), 0.0, -std::cos(r)};
+}
+
+bool Project(const Cam &c, V3 p, uint32_t w, uint32_t h, double &px, double &py)
+{
+	V3 r, u, f;
+	Axes(c, r, u, f);
+	const V3 v = p - V3{c.x, c.y, c.z};
+	const double zc = Dot(v, f);
+	if (zc <= 1e-3)
+		return false;
+	const double F = (h / 2.0) / kTanHalf;
+	px = w / 2.0 + Dot(v, r) / zc * F;
+	py = h / 2.0 - Dot(v, u) / zc * F;
+	return true;
+}
+
+/* the presenter's centre height: his feet (the bottom of his frame) at the bottom of the wide shot */
+double PresenterYOf(const Template &t)
+{
+	return -(kCamZ - t.pz) * kTanHalf + 9.0 * t.pscale / 2.0;
+}
+
+/* the camera for an angle */
+Cam CamFor(const Template &t, int angle, uint32_t w, uint32_t h)
+{
+	Cam c;
+	const double asp = Aspect(w, h);
+	if (angle >= 1 && angle <= t.screens) {
+		const Elem &e = t.s[angle - 1];
+		const double eh = e.w * 9.0 / 16.0;
+		/* the whole screen in the frame with a small margin, whatever the canvas' shape */
+		const double needH = std::max(eh, e.w / asp) * 1.06;
+		const double d = (needH / 2.0) / kTanHalf;
+		const double r = e.rot * kPi / 180.0;
+		c.x = e.x + std::sin(r) * d;
+		c.y = e.y;
+		c.z = e.z + std::cos(r) * d;
+		c.yaw = e.rot;
+	} else if (angle == t.screens + 1) {
+		const double ph = 9.0 * t.pscale;
+		const double py = PresenterYOf(t);
+		const double needH = ph * 0.55;
+		c.x = t.px;
+		c.y = py + ph * 0.2;
+		c.z = t.pz + (needH / 2.0) / kTanHalf;
+		c.yaw = 0.0;
+	}
+	return c;
+}
+
+} // namespace
+
+/* ---------------- the effect ---------------- */
+
+namespace {
+
+const char *kEffect = R"(
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform float3 ru;
+uniform float3 rv;
+uniform float3 rw;
+uniform float sgn;
+uniform float opacity;
+uniform float4 color;
+uniform float rscale;
+uniform float rstrength;
+uniform float style;
+
+sampler_state def {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertIn {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+struct VertOut {
+	float4 pos : POSITION;
+	float2 pix : TEXCOORD0;
+};
+
+VertOut VSMain(VertIn v)
+{
+	VertOut o;
+	o.pos = mul(float4(v.pos.xyz, 1.0), ViewProj);
+	o.pix = v.pos.xy;
+	return o;
+}
+
+float3 MapAt(float2 p)
+{
+	float3 q = float3(p, 1.0);
+	return float3(dot(ru, q), dot(rv, q), dot(rw, q));
+}
+
+float2 UVAt(float2 p)
+{
+	float3 m = MapAt(p);
+	return m.xy / m.z;
+}
+
+float Cover(float2 p, float2 uv)
+{
+	float3 m = MapAt(p);
+	float front = (m.z * sgn > 0.0) ? 1.0 : 0.0;
+	float2 ux = UVAt(p + float2(1.0, 0.0));
+	float2 uy = UVAt(p + float2(0.0, 1.0));
+	float du = max(abs(ux.x - uv.x), abs(uy.x - uv.x)) + 0.000001;
+	float dv = max(abs(ux.y - uv.y), abs(uy.y - uv.y)) + 0.000001;
+	float e = min(min(uv.x, 1.0 - uv.x) / du, min(uv.y, 1.0 - uv.y) / dv);
+	return saturate(e + 0.5) * front;
+}
+
+float4 PSQuad(VertOut v) : TARGET
+{
+	float2 uv = UVAt(v.pix);
+	float c = Cover(v.pix, uv);
+	return image.Sample(def, saturate(uv)) * (opacity * c);
+}
+
+float4 PSSolid(VertOut v) : TARGET
+{
+	float2 uv = UVAt(v.pix);
+	return color * Cover(v.pix, uv);
+}
+
+float4 PSReflect(VertOut v) : TARGET
+{
+	float2 uv = UVAt(v.pix);
+	float c = Cover(v.pix, uv);
+	float k = rstrength * (1.0 - uv.y) * (1.0 - uv.y);
+	float2 t = float2(saturate(uv.x), saturate(1.0 - uv.y * rscale));
+	return image.Sample(def, t) * (k * c * opacity);
+}
+
+float3 Lin(float3 c)
+{
+	return pow(saturate(c), float3(2.2, 2.2, 2.2));
+}
+
+float4 PSBack(VertOut v) : TARGET
+{
+	float2 uv = UVAt(v.pix);
+	float c = Cover(v.pix, uv);
+	float3 top = float3(0.02, 0.04, 0.10);
+	float3 wall = float3(0.07, 0.17, 0.38);
+	float3 floorc = float3(0.02, 0.05, 0.12);
+	float3 glow = float3(0.30, 0.60, 1.00);
+	if (style > 0.5 && style < 1.5) {
+		top = float3(0.03, 0.03, 0.035);
+		wall = float3(0.13, 0.13, 0.15);
+		floorc = float3(0.04, 0.04, 0.045);
+		glow = float3(0.75, 0.78, 0.85);
+	} else if (style > 1.5 && style < 2.5) {
+		top = float3(0.07, 0.03, 0.02);
+		wall = float3(0.36, 0.17, 0.08);
+		floorc = float3(0.10, 0.05, 0.03);
+		glow = float3(1.00, 0.62, 0.30);
+	} else if (style > 2.5) {
+		top = float3(0.03, 0.01, 0.06);
+		wall = float3(0.16, 0.04, 0.26);
+		floorc = float3(0.03, 0.01, 0.06);
+		glow = float3(0.95, 0.25, 1.00);
+	}
+	float hz = 0.64;
+	float3 col;
+	if (uv.y < hz) {
+		float t = uv.y / hz;
+		col = lerp(top, wall, t * t);
+		float beams = pow(abs(sin(uv.x * 3.14159 * 7.0)), 30.0) * (1.0 - t);
+		col += glow * beams * 0.12;
+	} else {
+		float t = (uv.y - hz) / (1.0 - hz);
+		col = lerp(wall * 0.45, floorc, t);
+		float dx = uv.x - 0.5;
+		float dz = t - 0.35;
+		col += glow * exp(-(dx * dx * 8.0 + dz * dz * 14.0)) * 0.30;
+		if (style > 2.5) {
+			float z = 1.0 / (t + 0.08);
+			float gx = frac(dx * z * 3.0);
+			float gz = frac(z * 1.2);
+			float lx = max(smoothstep(0.94, 1.0, gx), 1.0 - smoothstep(0.0, 0.06, gx));
+			float lz = smoothstep(0.92, 1.0, gz);
+			col += glow * max(lx, lz) * 0.45 * t;
+		}
+	}
+	col += glow * exp(-abs(uv.y - hz) * 120.0) * 0.45;
+	return float4(Lin(col) * c, c);
+}
+
+technique Quad
+{
+	pass
+	{
+		vertex_shader = VSMain(v);
+		pixel_shader  = PSQuad(v);
+	}
+}
+
+technique Solid
+{
+	pass
+	{
+		vertex_shader = VSMain(v);
+		pixel_shader  = PSSolid(v);
+	}
+}
+
+technique Reflect
+{
+	pass
+	{
+		vertex_shader = VSMain(v);
+		pixel_shader  = PSReflect(v);
+	}
+}
+
+technique Back
+{
+	pass
+	{
+		vertex_shader = VSMain(v);
+		pixel_shader  = PSBack(v);
+	}
+}
+)";
+
+/* the map of canvas pixels to (u, v) of a plane, as three rows over (px, py, 1) and the front side's sign */
+struct PixMap {
+	V3 ru, rv, rw;
+	double sgn = 1.0;
+	bool front = false;
+};
+
+PixMap MapOf(const Cam &c, const Plane &p, uint32_t w, uint32_t h)
+{
+	PixMap m;
+	V3 r, u, f;
+	Axes(c, r, u, f);
+	const double F = (h / 2.0) / kTanHalf, cx = w / 2.0, cy = h / 2.0;
+	const V3 P{c.x, c.y, c.z};
+	const V3 Q = p.c0 - P;
+	const double nq = Dot(p.n, Q);
+	m.front = nq < -1e-6; /* the camera on the side the plane faces */
+	m.sgn = nq < 0 ? -1.0 : 1.0;
+	const V3 U = (p.a * nq - p.n * Dot(Q, p.a)) * (1.0 / p.w);
+	const V3 Vv = (p.b * nq - p.n * Dot(Q, p.b)) * (1.0 / p.h);
+	/* D = M (px, py, 1): columns r / F, -up / F, f - r cx / F + up cy / F;  row = M^T X */
+	auto row = [&](V3 X) {
+		const double xr = Dot(r, X) / F, xu = Dot(u, X) / F;
+		return V3{xr, -xu, Dot(f, X) - xr * cx + xu * cy};
+	};
+	m.ru = row(U);
+	m.rv = row(Vv);
+	m.rw = row(p.n);
+	return m;
+}
+
+void SetV3(gs_effect_t *e, const char *name, V3 v)
+{
+	vec3 x;
+	vec3_set(&x, (float)v.x, (float)v.y, (float)v.z);
+	gs_effect_set_vec3(gs_effect_get_param_by_name(e, name), &x);
+}
+
+void SetF(gs_effect_t *e, const char *name, double v)
+{
+	gs_effect_set_float(gs_effect_get_param_by_name(e, name), (float)v);
+}
+
+} // namespace
+
+struct StudioState {
+	std::mutex m;
+	int tmpl = 1, look = 0;
+	bool reflect = true;
+	std::atomic<int> target{0};
+	std::atomic<uint32_t> ms{0};
+	std::atomic<uint64_t> seq{0};
+	uint64_t seenSeq = 0;
+	int seenTmpl = -1;
+	uint32_t seenW = 0, seenH = 0;
+	Cam from, to;
+	uint64_t t0 = 0, dur = 0;
+	double pull = 0.0;
+	std::atomic<bool> moving{false};
+	gs_effect_t *fx = nullptr;
+	bool fxFailed = false;
+	gs_texrender_t *tex[kMaxLayers] = {};
+};
+
+/* ---------------- templates ---------------- */
+
+int StudioTemplateCount() { return kTemplateCount; }
+
+const char *StudioTemplateId(int t) { return t >= 0 && t < kTemplateCount ? kTemplates[t].id : ""; }
+
+const char *StudioTemplateName(int t) { return t >= 0 && t < kTemplateCount ? kTemplates[t].name : ""; }
+
+int StudioTemplateIndex(const std::string &id)
+{
+	for (int t = 0; t < kTemplateCount; t++)
+		if (id == kTemplates[t].id)
+			return t;
+	return -1;
+}
+
+int StudioScreens(int t) { return t >= 0 && t < kTemplateCount ? kTemplates[t].screens : 0; }
+
+int StudioAngleCount(int t) { return t >= 0 && t < kTemplateCount ? kTemplates[t].screens + 2 : 0; }
+
+std::string StudioAngleName(int t, int angle)
+{
+	if (angle == 0)
+		return "Wide";
+	if (angle >= 1 && angle <= StudioScreens(t))
+		return "Screen " + std::to_string(angle);
+	if (angle == StudioScreens(t) + 1)
+		return "Presenter";
+	return "";
+}
+
+const char *StudioLookName(int look) { return look >= 0 && look < kStudioLooks ? kLookNames[look] : ""; }
+
+std::string StudioSlotRole(int t, int slot)
+{
+	if (slot == kStudioBgSlot)
+		return "Background";
+	if (slot >= kStudioScreenSlot && slot < kStudioScreenSlot + kStudioMaxScreens)
+		return slot - kStudioScreenSlot < StudioScreens(t) ? "Screen " + std::to_string(slot - kStudioScreenSlot + 1) : "";
+	if (slot == kStudioPresenterSlot)
+		return "Presenter";
+	if (slot >= kStudioOverlaySlot && slot < kMaxLayers)
+		return "Graphics";
+	return "";
+}
+
+uint32_t StudioSpeedMs(StudioSpeed s)
+{
+	switch (s) {
+	case StudioSpeed::Cut:
+		return 0;
+	case StudioSpeed::Fast:
+		return 600;
+	case StudioSpeed::Slow:
+		return 2600;
+	default:
+		return 1300;
+	}
+}
+
+bool StudioSpeedFromName(const std::string &n, StudioSpeed &out)
+{
+	if (n == "cut" || n == "c")
+		out = StudioSpeed::Cut;
+	else if (n == "fast" || n == "f")
+		out = StudioSpeed::Fast;
+	else if (n == "medium" || n == "m")
+		out = StudioSpeed::Medium;
+	else if (n == "slow" || n == "s")
+		out = StudioSpeed::Slow;
+	else
+		return false;
+	return true;
+}
+
+int StudioAngleFromText(int t, const std::string &raw, int current)
+{
+	const int n = StudioAngleCount(t);
+	if (n <= 0)
+		return -1;
+	std::string x;
+	for (char ch : raw)
+		x += (char)std::tolower((unsigned char)ch);
+	if (x == "wide" || x == "w" || x == "0" || x == "all")
+		return 0;
+	if (x == "presenter" || x == "p" || x == "host")
+		return n - 1;
+	if (x == "next")
+		return (std::max(0, current) + 1) % n;
+	if (x == "prev")
+		return (std::max(0, current) + n - 1) % n;
+	if (x.rfind("screen", 0) == 0)
+		x = x.substr(6);
+	char *end = nullptr;
+	const long v = std::strtol(x.c_str(), &end, 10);
+	if (!x.empty() && end && !*end && v >= 0 && v < n)
+		return (int)v;
+	return -1;
+}
+
+bool StudioProject(int tmpl, int angle, double x, double y, double z, uint32_t w, uint32_t h, double &px, double &py)
+{
+	if (tmpl < 0 || tmpl >= kTemplateCount)
+		return false;
+	return Project(CamFor(kTemplates[tmpl], angle, w, h), V3{x, y, z}, w, h, px, py);
+}
+
+bool StudioScreenCentre(int tmpl, int screen, double &x, double &y, double &z)
+{
+	if (tmpl < 0 || tmpl >= kTemplateCount || screen < 1 || screen > kTemplates[tmpl].screens)
+		return false;
+	const Elem &e = kTemplates[tmpl].s[screen - 1];
+	x = e.x;
+	y = e.y;
+	z = e.z;
+	return true;
+}
+
+/* ---------------- state ---------------- */
+
+StudioState *StudioCreate() { return new StudioState(); }
+
+void StudioDestroy(StudioState *s)
+{
+	if (!s)
+		return;
+	if (s->fx)
+		gs_effect_destroy(s->fx);
+	for (gs_texrender_t *t : s->tex)
+		if (t)
+			gs_texrender_destroy(t);
+	delete s;
+}
+
+void StudioSetLook(StudioState *s, int tmpl, int look, bool reflections)
+{
+	if (!s)
+		return;
+	std::lock_guard<std::mutex> lock(s->m);
+	s->tmpl = std::clamp(tmpl, 0, kTemplateCount - 1);
+	s->look = std::clamp(look, 0, kStudioLooks - 1);
+	s->reflect = reflections;
+	if (s->target.load() >= StudioAngleCount(s->tmpl))
+		s->target = 0;
+}
+
+void StudioSetAngle(StudioState *s, int angle, uint32_t ms)
+{
+	if (!s)
+		return;
+	int tmpl;
+	{
+		std::lock_guard<std::mutex> lock(s->m);
+		tmpl = s->tmpl;
+	}
+	if (angle < 0 || angle >= StudioAngleCount(tmpl))
+		return;
+	s->ms = ms;
+	s->target = angle;
+	s->seq++;
+}
+
+int StudioTargetAngle(const StudioState *s) { return s ? s->target.load() : 0; }
+
+bool StudioMoving(const StudioState *s) { return s && s->moving.load(); }
+
+/* ---------------- render ---------------- */
+
+namespace {
+
+double Ease(double t)
+{
+	t = std::clamp(t, 0.0, 1.0);
+	return t < 0.5 ? 4.0 * t * t * t : 1.0 - std::pow(-2.0 * t + 2.0, 3.0) / 2.0;
+}
+
+Cam CamNow(StudioState *s, uint64_t now)
+{
+	if (!s->dur || now >= s->t0 + s->dur) {
+		s->moving = false;
+		return s->to;
+	}
+	const double k = Ease((double)(now - s->t0) / (double)s->dur);
+	Cam c;
+	c.x = s->from.x + (s->to.x - s->from.x) * k;
+	c.y = s->from.y + (s->to.y - s->from.y) * k;
+	c.z = s->from.z + (s->to.z - s->from.z) * k + std::sin(kPi * k) * s->pull;
+	c.yaw = s->from.yaw + (s->to.yaw - s->from.yaw) * k;
+	s->moving = true;
+	return c;
+}
+
+struct Item {
+	int slot = -1;
+	obs_sceneitem_t *item = nullptr; /* referenced */
+	obs_source_t *src = nullptr;
+};
+
+/* a layer's picture into its texture, at the size it is seen (no shimmer when small, less work) */
+gs_texture_t *LayerTexture(StudioState *s, const Item &it, uint32_t tw, uint32_t th)
+{
+	const uint32_t sw = obs_source_get_width(it.src), sh = obs_source_get_height(it.src);
+	if (!sw || !sh || !tw || !th)
+		return nullptr;
+	gs_texrender_t *&tr = s->tex[it.slot];
+	if (!tr)
+		tr = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
+	gs_texrender_reset(tr);
+	if (!gs_texrender_begin_with_color_space(tr, tw, th, GS_CS_SRGB_16F))
+		return nullptr;
+	vec4 clear;
+	vec4_zero(&clear);
+	gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+	gs_ortho(0.0f, (float)sw, 0.0f, (float)sh, -100.0f, 100.0f);
+	gs_blend_state_push();
+	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+	obs_source_video_render(it.src);
+	gs_blend_state_pop();
+	gs_texrender_end(tr);
+	return gs_texrender_get_texture(tr);
+}
+
+/* how wide a plane is on the canvas (the canvas width when it is partly behind the camera) */
+double SeenWidth(const Cam &c, const Plane &p, uint32_t w, uint32_t h)
+{
+	double minx = 1e18, maxx = -1e18;
+	const V3 corners[4] = {p.c0, p.c0 + p.a * p.w, p.c0 + p.b * p.h, p.c0 + p.a * p.w + p.b * p.h};
+	for (const V3 &q : corners) {
+		double px, py;
+		if (!Project(c, q, w, h, px, py))
+			return w;
+		minx = std::min(minx, px);
+		maxx = std::max(maxx, px);
+	}
+	return maxx - minx;
+}
+
+void Draw(gs_effect_t *fx, const char *tech, const PixMap &m, uint32_t w, uint32_t h)
+{
+	SetV3(fx, "ru", m.ru);
+	SetV3(fx, "rv", m.rv);
+	SetV3(fx, "rw", m.rw);
+	SetF(fx, "sgn", m.sgn);
+	while (gs_effect_loop(fx, tech))
+		gs_draw_sprite(nullptr, 0, w, h);
+}
+
+} // namespace
+
+void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, uint32_t w, uint32_t h)
+{
+	if (!s || !target || !w || !h)
+		return;
+	if (!s->fx && !s->fxFailed) {
+		char *err = nullptr;
+		s->fx = gs_effect_create(kEffect, "myobs-studio", &err);
+		if (!s->fx) {
+			s->fxFailed = true;
+			blog(LOG_ERROR, "[MyOBS studio] effect: %s", err ? err : "?");
+		}
+		bfree(err);
+	}
+	int tmplIndex, look;
+	bool reflect;
+	{
+		std::lock_guard<std::mutex> lock(s->m);
+		tmplIndex = s->tmpl;
+		look = s->look;
+		reflect = s->reflect;
+	}
+	const Template &t = kTemplates[std::clamp(tmplIndex, 0, kTemplateCount - 1)];
+	const uint64_t now = os_gettime_ns();
+	/* the camera: a new angle starts a flight from where the camera is now; a new template or size jumps */
+	if (s->seenTmpl != tmplIndex || s->seenW != w || s->seenH != h) {
+		s->seenTmpl = tmplIndex;
+		s->seenW = w;
+		s->seenH = h;
+		s->to = CamFor(t, s->target.load(), w, h);
+		s->dur = 0;
+		s->seenSeq = s->seq.load();
+	}
+	if (s->seq.load() != s->seenSeq) {
+		s->seenSeq = s->seq.load();
+		const Cam cur = CamNow(s, now);
+		s->from = cur;
+		s->to = CamFor(t, s->target.load(), w, h);
+		s->t0 = now;
+		s->dur = (uint64_t)s->ms.load() * 1000000ULL;
+		/* between two screens: a short pull back, as a real camera would */
+		const double dx = std::fabs(s->to.x - s->from.x);
+		s->pull = (s->from.z < kCamZ - 0.5 && s->to.z < kCamZ - 0.5) ? std::min(4.0, dx * 0.35) : 0.0;
+	}
+	const Cam cam = CamNow(s, now);
+
+	/* the layers by slot */
+	std::vector<Item> items;
+	if (layers)
+		obs_scene_enum_items(
+			layers,
+			[](obs_scene_t *, obs_sceneitem_t *it, void *p) {
+				obs_data_t *ps = obs_sceneitem_get_private_settings(it);
+				const int slot = ps && obs_data_has_user_value(ps, "myobs_slot") ? (int)obs_data_get_int(ps, "myobs_slot") : -1;
+				obs_data_release(ps);
+				if (slot >= 0 && slot < kMaxLayers) {
+					obs_sceneitem_addref(it);
+					static_cast<std::vector<Item> *>(p)->push_back({slot, it, obs_sceneitem_get_source(it)});
+				}
+				return true;
+			},
+			&items);
+	auto find = [&](int slot) -> const Item * {
+		for (const Item &i : items)
+			if (i.slot == slot && i.src && LayerSourceAlpha(i.src) > 0.002f)
+				return &i;
+		return nullptr;
+	};
+
+	const double asp = Aspect(w, h);
+	const double sh = 9.0; /* the presenter's and the background's frames keep the canvas' shape */
+	const double sw = 9.0 * asp;
+
+	/* textures first (each its own target), then the set */
+	struct Pending {
+		double depth;
+		int kind; /* 0 screen, 1 presenter */
+		int index;
+	};
+	gs_texture_t *texOf[kMaxLayers] = {};
+	const Item *bg = find(kStudioBgSlot);
+	if (bg)
+		texOf[kStudioBgSlot] = LayerTexture(s, *bg, w, h);
+	std::vector<Plane> screens(t.screens);
+	for (int i = 0; i < t.screens; i++) {
+		const Elem &e = t.s[i];
+		screens[i] = PlaneOf(e.x, e.y, e.z, e.w, e.w * 9.0 / 16.0, e.rot);
+		if (const Item *it = find(kStudioScreenSlot + i)) {
+			const double seen = std::clamp(SeenWidth(cam, screens[i], w, h), 64.0, (double)w);
+			const uint32_t tw = (uint32_t)std::ceil(seen);
+			const uint32_t th = std::max<uint32_t>(16, (uint32_t)std::ceil(seen * obs_source_get_height(it->src) /
+										  std::max<uint32_t>(1, obs_source_get_width(it->src))));
+			texOf[kStudioScreenSlot + i] = LayerTexture(s, *it, tw, th);
+		}
+	}
+	const Item *pres = find(kStudioPresenterSlot);
+	const Plane presPlane = PlaneOf(t.px, PresenterYOf(t), t.pz, sw * t.pscale, sh * t.pscale, 0.0);
+	if (pres)
+		texOf[kStudioPresenterSlot] = LayerTexture(s, *pres, w, h);
+
+	if (!gs_texrender_begin_with_color_space(target, w, h, GS_CS_SRGB_16F)) {
+		for (Item &i : items)
+			obs_sceneitem_release(i.item);
+		return;
+	}
+	vec4 clear;
+	vec4_set(&clear, 0.004f, 0.006f, 0.012f, 1.0f);
+	gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+	gs_ortho(0.0f, (float)w, 0.0f, (float)h, -100.0f, 100.0f);
+	gs_blend_state_push();
+	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+	gs_effect_t *fx = s->fx;
+	if (fx) {
+		/* the background: far behind, a little larger than the wide shot */
+		const double bz = -6.0, scale = (kCamZ - bz) / kCamZ * 1.12;
+		const Plane back = PlaneOf(0.0, 0.0, bz, sw * scale, sh * scale, 0.0);
+		const PixMap bm = MapOf(cam, back, w, h);
+		if (bm.front) {
+			SetF(fx, "opacity", 1.0);
+			if (texOf[kStudioBgSlot]) {
+				gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), texOf[kStudioBgSlot]);
+				Draw(fx, "Quad", bm, w, h);
+			} else {
+				SetF(fx, "style", look);
+				Draw(fx, "Back", bm, w, h);
+			}
+		}
+		/* the screens and the presenter, back to front */
+		V3 r, u, f;
+		Axes(cam, r, u, f);
+		const V3 P{cam.x, cam.y, cam.z};
+		std::vector<Pending> order;
+		for (int i = 0; i < t.screens; i++)
+			order.push_back({Dot(V3{t.s[i].x, t.s[i].y, t.s[i].z} - P, f), 0, i});
+		if (pres)
+			order.push_back({Dot(V3{t.px, PresenterYOf(t), t.pz} - P, f), 1, 0});
+		std::sort(order.begin(), order.end(), [](const Pending &a, const Pending &b) { return a.depth > b.depth; });
+		/* the floor for the reflections: just under the lowest screens */
+		double lowest = 1e9;
+		for (int i = 0; i < t.screens; i++)
+			lowest = std::min(lowest, t.s[i].y - t.s[i].w * 9.0 / 32.0);
+		const double floorY = lowest - 0.18;
+		for (const Pending &o : order) {
+			if (o.kind == 1) {
+				const PixMap pm = MapOf(cam, presPlane, w, h);
+				if (pm.front && texOf[kStudioPresenterSlot]) {
+					SetF(fx, "opacity", 1.0);
+					gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), texOf[kStudioPresenterSlot]);
+					Draw(fx, "Quad", pm, w, h);
+				}
+				continue;
+			}
+			const Elem &e = t.s[o.index];
+			const Plane &p = screens[o.index];
+			const Item *it = find(kStudioScreenSlot + o.index);
+			gs_texture_t *tex = texOf[kStudioScreenSlot + o.index];
+			const double alpha = it ? LayerSourceAlpha(it->src) : 0.0;
+			const double eh = e.w * 9.0 / 16.0, bottom = e.y - eh / 2.0;
+			/* the reflection: the screen mirrored in the floor (only the screens standing on it) */
+			if (reflect && tex && bottom - floorY < 0.6) {
+				const double gap = 2.0 * (bottom - floorY);
+				const double rh = eh * 0.45;
+				const Plane rp = PlaneOf(e.x, bottom - gap - rh / 2.0, e.z, e.w, rh, e.rot);
+				const PixMap rm = MapOf(cam, rp, w, h);
+				if (rm.front) {
+					SetF(fx, "opacity", 1.0);
+					SetF(fx, "rscale", 0.45);
+					SetF(fx, "rstrength", 0.24);
+					gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), tex);
+					Draw(fx, "Reflect", rm, w, h);
+				}
+			}
+			/* the bezel (and the dark glass of an empty screen) */
+			const double bz = e.w * 0.014;
+			const Plane frame = PlaneOf(e.x, e.y, e.z, e.w + 2.0 * bz, eh + 2.0 * bz, e.rot);
+			const PixMap fm = MapOf(cam, frame, w, h);
+			if (fm.front) {
+				vec4 c;
+				const float k = it ? (float)alpha : 1.0f;
+				vec4_set(&c, 0.006f * k, 0.006f * k, 0.008f * k, k);
+				gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "color"), &c);
+				Draw(fx, "Solid", fm, w, h);
+			}
+			const PixMap sm = MapOf(cam, p, w, h);
+			if (sm.front) {
+				if (tex) {
+					SetF(fx, "opacity", 1.0);
+					gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), tex);
+					Draw(fx, "Quad", sm, w, h);
+				} else if (!it) {
+					vec4 c;
+					vec4_set(&c, 0.012f, 0.014f, 0.02f, 1.0f);
+					gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "color"), &c);
+					Draw(fx, "Solid", sm, w, h);
+				}
+			}
+		}
+	}
+	/* the flat graphics: as ordinary layers (their move / scale / turn), over the set */
+	for (int slot = kStudioOverlaySlot; slot < kMaxLayers; slot++) {
+		const Item *it = find(slot);
+		if (!it)
+			continue;
+		matrix4 m;
+		obs_sceneitem_get_draw_transform(it->item, &m);
+		gs_matrix_push();
+		gs_matrix_mul(&m);
+		obs_source_video_render(it->src);
+		gs_matrix_pop();
+	}
+	gs_blend_state_pop();
+	gs_texrender_end(target);
+	for (Item &i : items)
+		obs_sceneitem_release(i.item);
+}
+
+} // namespace myobs

@@ -24,11 +24,13 @@
 #include <obs.hpp>
 
 #include "blank.hpp"
+#include "studio.hpp"
 #include "commands.hpp"
 #include "layers.hpp"
 #include "switcher.hpp"
 
 #include <QCheckBox>
+#include <QSettings>
 #include <QComboBox>
 #include <QDialog>
 #include <QDoubleSpinBox>
@@ -552,6 +554,29 @@ public:
 		top->addWidget(undoBtn_);
 		top->addWidget(redoBtn_);
 		root->addLayout(top);
+		/* «3D студия»: the camera's angles (like vMix's virtual set thumbnails) and its speed */
+		studioBar_ = new QWidget(this);
+		studioBar_->setObjectName("studioBar");
+		auto *sb = new QHBoxLayout(studioBar_);
+		sb->setContentsMargins(0, 0, 0, 0);
+		sb->addWidget(new QLabel(TR("Layers", "Studio camera:"), studioBar_));
+		studioAngles_ = new QHBoxLayout();
+		sb->addLayout(studioAngles_);
+		sb->addSpacing(12);
+		sb->addWidget(new QLabel(TR("Layers", "Speed:"), studioBar_));
+		studioSpeed_ = new QComboBox(studioBar_);
+		studioSpeed_->setObjectName("studioSpeed");
+		studioSpeed_->addItem(TR("Inputs", "Cut"));
+		studioSpeed_->addItem(TR("Inputs", "Fast"));
+		studioSpeed_->addItem(TR("Inputs", "Medium"));
+		studioSpeed_->addItem(TR("Inputs", "Slow"));
+		studioSpeed_->setCurrentIndex(std::clamp(QSettings().value("studio/speed", 2).toInt(), 0, 3));
+		studioSpeed_->setToolTip(TR("Layers", "How the camera flies to the chosen angle (as vMix's C / F / M / S)"));
+		connect(studioSpeed_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [](int i) { QSettings().setValue("studio/speed", i); });
+		sb->addWidget(studioSpeed_);
+		sb->addStretch(1);
+		studioBar_->setVisible(false);
+		root->addWidget(studioBar_);
 
 		auto *mid = new QHBoxLayout();
 		/* slots */
@@ -1057,6 +1082,7 @@ private:
 		const int level = blankHost ? 0 : sw_->Base(host()).level;
 		PlaceRows(level);
 		baseUp_->setEnabled(!blankHost && level < myobs::kMaxLayers);
+		FillStudio();
 		baseDown_->setEnabled(!blankHost && level > 0);
 		filling_ = false;
 		FillFields();
@@ -1183,6 +1209,44 @@ private:
 	QPushButton *undoBtn_ = nullptr, *redoBtn_ = nullptr;
 	LayerCanvas *canvas_ = nullptr;
 	Row rows_[myobs::kMaxLayers];
+	QWidget *studioBar_ = nullptr;
+	QHBoxLayout *studioAngles_ = nullptr;
+	QComboBox *studioSpeed_ = nullptr;
+	std::vector<QPushButton *> studioBtns_;
+	int studioTmpl_ = -2;
+	/* the studio's angle buttons (rebuilt with the template), the one the camera is at checked; the rows named by role */
+	void FillStudio()
+	{
+		obs_source_t *src = sw_->InputSource(host());
+		const int tmpl = src ? myobs::StudioTemplateOf(src) : -1;
+		studioBar_->setVisible(tmpl >= 0);
+		if (tmpl != studioTmpl_) {
+			studioTmpl_ = tmpl;
+			for (QPushButton *b : studioBtns_)
+				b->deleteLater();
+			studioBtns_.clear();
+			for (int a = 0; tmpl >= 0 && a < myobs::StudioAngleCount(tmpl); a++) {
+				auto *b = new QPushButton(i18n::TrCore(QString::fromStdString(myobs::StudioAngleName(tmpl, a))), studioBar_);
+				b->setObjectName(QString("studioAngle%1").arg(a));
+				b->setCheckable(true);
+				b->setToolTip(TR("Layers", "The camera flies here (command: studio <input> %1 [cut|fast|medium|slow])").arg(a));
+				connect(b, &QPushButton::clicked, this, [this, a]() {
+					static const char *speeds[4] = {"cut", "fast", "medium", "slow"};
+					myobs::Commands().Run("studio", {host() + 1, a, speeds[std::clamp(studioSpeed_->currentIndex(), 0, 3)]});
+					FillStudio();
+				});
+				studioAngles_->addWidget(b);
+				studioBtns_.push_back(b);
+			}
+		}
+		const int at = src ? myobs::StudioAngleOf(src) : -1;
+		for (int a = 0; a < (int)studioBtns_.size(); a++)
+			studioBtns_[a]->setChecked(a == at);
+		for (int s = 0; s < myobs::kMaxLayers; s++) {
+			const QString role = tmpl >= 0 ? i18n::TrCore(QString::fromStdString(myobs::StudioSlotRole(tmpl, s))) : QString();
+			rows_[s].pick->setText(role.isEmpty() ? QString::number(s + 1) : QString("%1 · %2").arg(s + 1).arg(role));
+		}
+	}
 	QGridLayout *grid_ = nullptr;
 	QCheckBox *baseOn_ = nullptr;
 	QPushButton *baseUp_ = nullptr, *baseDown_ = nullptr, *baseKey_ = nullptr;

@@ -23,4 +23,12 @@ obs_scene_t *BlankScene(obs_source_t *source);
 // the canvas size (the project's size for "project")
 void BlankCanvas(obs_source_t *source, uint32_t &w, uint32_t &h);
 
+// «3D студия» (studio.hpp): a blank whose setting "studio" names a template ("studio_look", "studio_reflect").
+bool IsStudio(obs_source_t *source);
+int StudioTemplateOf(obs_source_t *source); // -1: not a studio
+// the camera flies to an angle (0 wide, 1..N screens, N+1 presenter) in ms (0 = cut); false: not a studio / no such angle
+bool SetStudioAngle(obs_source_t *source, int angle, uint32_t ms);
+int StudioAngleOf(obs_source_t *source); // the angle the camera is at or flying to; -1: not a studio
+bool StudioCameraMoving(obs_source_t *source);
+
 } // namespace myobs

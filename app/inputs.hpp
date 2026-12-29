@@ -34,6 +34,7 @@
 #include "calls_ui.hpp"
 #include "zoom_ui.hpp"
 #include "blank.hpp"
+#include "studio.hpp"
 #include "switcher.hpp"
 #include "osc.hpp"
 #include "osc_ui.hpp"
@@ -1099,6 +1100,10 @@ public:
 		};
 		item("blank", TR("Inputs", "Blank"), TR("Inputs", "A transparent input with a canvas of its own (the project's size or any other): put layers into it; on air it is fitted into the frame"),
 		     [this]() { AddDevice("blank", TR("Inputs", "Blank")); });
+		item("studio", TR("Inputs", "3D studio"),
+		     TR("Inputs", "A virtual studio like vMix Virtual Set: a background, 1-4 screens in perspective and a presenter; "
+				  "the camera flies from the wide shot to any screen and back. The inputs go into its layers"),
+		     [this]() { AddDevice("studio", TR("Inputs", "3D studio")); });
 		item("clip", TR("Inputs", "Clip"), QString(), [this]() { AddClipDialog(); });
 		item("image", TR("Inputs", "Image"), QString(), [this]() { AddImageDialog(); });
 		item("pdf", "PDF", TR("Inputs", "A PDF document page by page (a presentation, a script): ◀ ▶ on its tile, the commands pdf/next, pdf/prev, "
@@ -1830,6 +1835,7 @@ private:
 	{
 		return type == "clip"       ? TR("Inputs", "Clip")
 		       : type == "blank"    ? TR("Inputs", "Blank")
+		       : type == "studio"   ? TR("Inputs", "3D studio")
 		       : type == "image"    ? TR("Inputs", "Image")
 		       : type == "pdf"      ? QString("PDF")
 		       : type == "color"    ? TR("Inputs", "Colour")
@@ -1854,7 +1860,7 @@ private:
 	static const char *SourceId(const QString &type)
 	{
 		return type == "clip"       ? "myobs_clip"
-		       : type == "blank"    ? myobs::kBlankSourceId
+		       : type == "blank" || type == "studio" ? myobs::kBlankSourceId
 		       : type == "image"    ? "image_source"
 		       : type == "pdf"      ? pdfui::kSourceId
 		       : type == "color"    ? myobs::kColorSourceId
@@ -2275,6 +2281,8 @@ private:
 		}
 		if (type == "url")
 			obs_data_set_string(s, "proto", "url");
+		if (type == "studio") /* two screens and a presenter, the blue set; layers 2 / 3 = the screens */
+			obs_data_set_string(s, "studio", "two");
 		if (type == "screen") { /* the main monitor with the pointer; the method Windows picks (DXGI / WGC) */
 			obs_data_set_bool(s, "capture_cursor", true);
 			obs_data_set_int(s, "method", 0);
@@ -2920,6 +2928,31 @@ private:
 				timerMinus = menu.addAction(TR("Inputs", "−10 seconds"));
 			}
 		}
+		std::vector<std::pair<QAction *, int>> studioAngles;
+		std::vector<std::pair<QAction *, int>> studioSpeeds;
+		QAction *studioLayers = nullptr;
+		if (myobs::IsStudio(inputs_[index].source)) {
+			obs_source_t *st = inputs_[index].source;
+			const int tmpl = myobs::StudioTemplateOf(st);
+			menu.addSection(TR("Inputs", "3D studio camera"));
+			for (int a = 0; a < myobs::StudioAngleCount(tmpl); a++) {
+				QAction *act = menu.addAction(i18n::TrCore(QString::fromStdString(myobs::StudioAngleName(tmpl, a))));
+				act->setCheckable(true);
+				act->setChecked(myobs::StudioAngleOf(st) == a);
+				studioAngles.push_back({act, a});
+			}
+			QMenu *speed = menu.addMenu(TR("Inputs", "Camera speed"));
+			const int cur = QSettings().value("studio/speed", 2).toInt();
+			const char *names[4] = {QT_TRANSLATE_NOOP("Inputs", "Cut"), QT_TRANSLATE_NOOP("Inputs", "Fast"), QT_TRANSLATE_NOOP("Inputs", "Medium"),
+						QT_TRANSLATE_NOOP("Inputs", "Slow")};
+			for (int k = 0; k < 4; k++) {
+				QAction *act = speed->addAction(TR("Inputs", names[k]));
+				act->setCheckable(true);
+				act->setChecked(cur == k);
+				studioSpeeds.push_back({act, k});
+			}
+			studioLayers = menu.addAction(TR("Inputs", "What is on the screens (layers)…"));
+		}
 		zoomui::InputMenu zoomMenu;
 		if (myobs::IsZoom(inputs_[index].source))
 			zoomMenu.Build(&menu, inputs_[index].source);
@@ -2964,6 +2997,17 @@ private:
 		QAction *chosen = menu.exec(QCursor::pos());
 		if (!chosen)
 			return;
+		for (const auto &[act, a] : studioAngles)
+			if (chosen == act) {
+				static const char *speeds[4] = {"cut", "fast", "medium", "slow"};
+				myobs::Commands().Run("studio", {index + 1, a, speeds[std::clamp(QSettings().value("studio/speed", 2).toInt(), 0, 3)]});
+				return;
+			}
+		for (const auto &[act, k] : studioSpeeds)
+			if (chosen == act) {
+				QSettings().setValue("studio/speed", k);
+				return;
+			}
 		if (chosen == ovNone || chosen == ovAll || std::find(std::begin(ovOne), std::end(ovOne), chosen) != std::end(ovOne)) {
 			uint32_t m = chosen == ovNone ? 0u : chosen == ovAll ? 0xFu : ovMask;
 			for (int ch = 0; ch < myobs::kOverlayChannels; ch++)
@@ -3058,6 +3102,8 @@ private:
 								QLineEdit::Normal, QString(), &ok);
 			if (ok && !myobs::Commands().Run("timer", {index + 1, "set", v.trimmed().toStdString()}))
 				QMessageBox::warning(this, "MyOBS", TR("Inputs", "«%1» is not a time.").arg(v));
+		} else if (studioLayers && chosen == studioLayers) {
+			OpenLayers(index);
 		} else if (chosen == trig) {
 			EditTriggers(index);
 		} else if (chosen == layersAct) {

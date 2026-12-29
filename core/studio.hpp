@@ -1,0 +1,64 @@
+// MyOBS «3D студия» input (like vMix Virtual Set): a «Пустой» input (blank.hpp) with a studio template.
+//
+// The template puts the input's layers into a small 3D set seen through a virtual camera:
+//   layer 1      - the background (any input: a picture or a video of a studio); empty = a built-in look
+//   layers 2..5  - the screens of the template (1 to 4), each a frame in perspective with its bezel and,
+//                  near the floor, a reflection
+//   layer 6      - the presenter (a keyed camera, «AI: человек» or chroma): in front of the set
+//   layers 7..10 - flat graphics over everything (lower thirds, a logo): they do not move with the camera
+// The layers themselves are the input's ordinary layers («Слои»: the input, colour, key, on / off with its
+// fade, sound with the host); their own move / scale / crop are used only by the flat layers 7..10.
+//
+// The camera has angles: 0 = the wide shot of the whole set, 1..N = screen N filling the frame (the camera
+// turns to face an angled screen), N+1 = the presenter (upper body). It flies between them in Cut / Fast /
+// Medium / Slow (an ease in-out with a short pull back between two screens), like vMix's F / M / S / C.
+//
+// World units: at the wide shot the plane z = 0 is exactly the frame (16 x 9 for a 16:9 canvas), the camera
+// at (0, 0, 10) looking to -z, x to the right, y up.
+#pragma once
+
+#include <obs.h>
+
+#include <cstdint>
+#include <string>
+
+namespace myobs {
+
+constexpr int kStudioBgSlot = 0, kStudioScreenSlot = 1, kStudioMaxScreens = 4, kStudioPresenterSlot = 5, kStudioOverlaySlot = 6;
+constexpr int kStudioLooks = 4; // built-in backgrounds: blue, dark, warm, neon
+
+int StudioTemplateCount();
+const char *StudioTemplateId(int t);   // "one", "two", "three", "four", "news"
+const char *StudioTemplateName(int t); // English (shown through TrCore)
+int StudioTemplateIndex(const std::string &id); // -1: not a studio
+int StudioScreens(int t);
+int StudioAngleCount(int t); // the wide shot, the screens, the presenter
+std::string StudioAngleName(int t, int angle); // "Wide", "Screen 1", "Presenter"
+const char *StudioLookName(int look);
+// the layer slot's role in a studio (English): "Background", "Screen 1", "Presenter", "Graphics" ("" = unused)
+std::string StudioSlotRole(int t, int slot);
+
+// an angle from a command's word: wide | 0, 1..N | screenN, presenter | p, next, prev (current = the angle now); -1 = none
+int StudioAngleFromText(int t, const std::string &text, int current);
+
+enum class StudioSpeed { Cut = 0, Fast = 1, Medium = 2, Slow = 3 };
+uint32_t StudioSpeedMs(StudioSpeed s);
+bool StudioSpeedFromName(const std::string &name, StudioSpeed &out); // cut|fast|medium|slow (and c f m s)
+
+struct StudioState; // the camera and the textures of one studio input (blank.cpp holds it)
+StudioState *StudioCreate();
+void StudioDestroy(StudioState *s); // inside the graphics context
+void StudioSetLook(StudioState *s, int tmpl, int look, bool reflections);
+void StudioSetAngle(StudioState *s, int angle, uint32_t ms);
+int StudioTargetAngle(const StudioState *s);
+bool StudioMoving(const StudioState *s);
+// draws the set into `target` (begun here at w x h, linear 16-bit float, premultiplied): the layers of `layers`
+// (the blank's own scene, slots from the items' private "myobs_slot") through the camera. Graphics thread.
+void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, uint32_t w, uint32_t h);
+
+// the camera of a world point at an angle (tests): pixel of the point (x, y, z) on a w x h canvas
+bool StudioProject(int tmpl, int angle, double x, double y, double z, uint32_t w, uint32_t h, double &px, double &py);
+// the centre of screen n (1..) of a template in world units
+bool StudioScreenCentre(int tmpl, int screen, double &x, double &y, double &z);
+
+} // namespace myobs

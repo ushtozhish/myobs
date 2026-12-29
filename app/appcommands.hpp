@@ -915,6 +915,19 @@ inline void RegisterCommands(const Context &c)
 	/* osc/send <target> <address> [args…] (show control, core/osc.hpp) */
 	myobs::RegisterOscCommands();
 	/* titles and timers (titles_ui.hpp) */
+	/* studio <input> <angle> [speed]: the «3D студия» camera (core/studio.hpp) */
+	bus.Register("studio", [sw](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *src = i >= 0 ? sw->InputSource(i) : nullptr;
+		if (!src || !myobs::IsStudio(src) || a.size() < 2)
+			return false;
+		const std::string word = a[1].isNumber ? std::to_string(std::lround(a[1].number)) : a[1].text;
+		const int angle = myobs::StudioAngleFromText(myobs::StudioTemplateOf(src), word, myobs::StudioAngleOf(src));
+		myobs::StudioSpeed speed = myobs::StudioSpeed::Medium;
+		if (a.size() > 2 && !myobs::StudioSpeedFromName(myobs::ArgText(a, 2), speed))
+			return false;
+		return angle >= 0 && myobs::SetStudioAngle(src, angle, myobs::StudioSpeedMs(speed));
+	});
 	bus.Register("timer", [sw](const CommandArgs &a) { return titlesui::TimerCommand(sw, FindInput(sw, a, 0), a); });
 	bus.Register("title", [sw](const CommandArgs &a) { return titlesui::TitleCommand(sw, FindInput(sw, a, 0), a); });
 	bus.Register("title/set", [sw](const CommandArgs &a) { return titlesui::FieldCommand(sw, FindInput(sw, a, 0), a); });

@@ -2113,6 +2113,26 @@ Return feed to the guest: %7</source>
         <source>Bonding server: platform</source>
         <translation>Бондинг сервері: платформа</translation>
     </message>
+    <message>
+        <source>&lt;input&gt; wide|&lt;screen 1–4&gt;|presenter|next|prev [cut|fast|medium|slow]</source>
+        <translation>&lt;кіріс&gt; wide|&lt;экран 1–4&gt;|presenter|next|prev [cut|fast|medium|slow]</translation>
+    </message>
+    <message>
+        <source>3D studio camera: fly to the wide shot, a screen or the presenter (the speed as vMix&apos;s C / F / M / S; medium if not given)</source>
+        <translation>3D-студия камерасы: жалпы планға, экранға немесе жүргізушіге (жылдамдық vMix-тегі C / F / M / S сияқты; берілмесе — орташа)</translation>
+    </message>
+    <message>
+        <source>3D studio: camera</source>
+        <translation>3D-студия: камера</translation>
+    </message>
+    <message>
+        <source>angle</source>
+        <translation>план</translation>
+    </message>
+    <message>
+        <source>speed</source>
+        <translation>жылдамдық</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -2630,6 +2650,58 @@ Return feed to the guest: %7</source>
     <message>
         <source>Maximum (1920 px, finest edges)</source>
         <translation>Максимум (1920 px, ең жіңішке шет)</translation>
+    </message>
+    <message>
+        <source>One screen</source>
+        <translation>Бір экран</translation>
+    </message>
+    <message>
+        <source>Two screens</source>
+        <translation>Екі экран</translation>
+    </message>
+    <message>
+        <source>Three screens</source>
+        <translation>Үш экран</translation>
+    </message>
+    <message>
+        <source>Video wall 2 × 2</source>
+        <translation>Бейнеқабырға 2 × 2</translation>
+    </message>
+    <message>
+        <source>News desk: big screen</source>
+        <translation>Жаңалықтар: үлкен экран</translation>
+    </message>
+    <message>
+        <source>Wide</source>
+        <translation>Жалпы план</translation>
+    </message>
+    <message>
+        <source>Presenter</source>
+        <translation>Жүргізуші</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>Фон</translation>
+    </message>
+    <message>
+        <source>Graphics</source>
+        <translation>Графика</translation>
+    </message>
+    <message>
+        <source>Screen 1</source>
+        <translation>1-экран</translation>
+    </message>
+    <message>
+        <source>Screen 2</source>
+        <translation>2-экран</translation>
+    </message>
+    <message>
+        <source>Screen 3</source>
+        <translation>3-экран</translation>
+    </message>
+    <message>
+        <source>Screen 4</source>
+        <translation>4-экран</translation>
     </message>
 </context>
 <context>
@@ -3792,6 +3864,42 @@ Or drag files onto the window: clips, pictures, sound, PDF</source>
         <translation>Кіріс қосу: бос, клип, сурет, PDF, түс, камера, DeckLink, NDI, SRT, URL, қоңырау, браузер, экранды, терезені не ойынды түсіру, титр, таймер, аудиофайл, микрофон.
 Немесе файлдарды терезеге сүйреңіз: клиптер, суреттер, дыбыс, PDF</translation>
     </message>
+    <message>
+        <source>3D studio</source>
+        <translation>3D-студия</translation>
+    </message>
+    <message>
+        <source>A virtual studio like vMix Virtual Set: a background, 1-4 screens in perspective and a presenter; the camera flies from the wide shot to any screen and back. The inputs go into its layers</source>
+        <translation>vMix Virtual Set сияқты виртуалды студия: фон, перспективадағы 1–4 экран және жүргізуші; камера жалпы планнан кез келген экранға жақындайды және кері қайтады. Кірістер оның қабаттарына қойылады</translation>
+    </message>
+    <message>
+        <source>3D studio camera</source>
+        <translation>3D-студия камерасы</translation>
+    </message>
+    <message>
+        <source>Camera speed</source>
+        <translation>Камера жылдамдығы</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Кесу</translation>
+    </message>
+    <message>
+        <source>Fast</source>
+        <translation>Жылдам</translation>
+    </message>
+    <message>
+        <source>Medium</source>
+        <translation>Орташа</translation>
+    </message>
+    <message>
+        <source>Slow</source>
+        <translation>Баяу</translation>
+    </message>
+    <message>
+        <source>What is on the screens (layers)…</source>
+        <translation>Экрандарда не бар (қабаттар)…</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -4476,6 +4584,62 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
     <message>
         <source>In Moblin, IRL Pro or BELABOX choose SRTLA and give the address srtla://&lt;this computer&apos;s IP&gt;:&lt;bonding port&gt; — the sender sends over all its connections (mobile data, Wi-Fi, cable) at once. From the internet the router must pass this UDP port to this computer. A plain SRT sender still works on the SRT port.</source>
         <translation>Moblin, IRL Pro немесе BELABOX-та SRTLA таңдап, srtla://&lt;осы компьютердің IP-і&gt;:&lt;бондинг порты&gt; мекенжайын беріңіз — таратқыш барлық қосылымдары (мобильді интернет, Wi-Fi, кабель) арқылы бірден жібереді. Интернеттен роутер бұл UDP-портты осы компьютерге өткізуі керек. Кәдімгі SRT таратқышы SRT портында бұрынғыдай жұмыс істейді.</translation>
+    </message>
+    <message>
+        <source>One screen</source>
+        <translation>Бір экран</translation>
+    </message>
+    <message>
+        <source>Two screens</source>
+        <translation>Екі экран</translation>
+    </message>
+    <message>
+        <source>Three screens</source>
+        <translation>Үш экран</translation>
+    </message>
+    <message>
+        <source>Video wall 2 × 2</source>
+        <translation>Бейнеқабырға 2 × 2</translation>
+    </message>
+    <message>
+        <source>News desk: big screen</source>
+        <translation>Жаңалықтар: үлкен экран</translation>
+    </message>
+    <message>
+        <source>Blue studio</source>
+        <translation>Көк студия</translation>
+    </message>
+    <message>
+        <source>Dark studio</source>
+        <translation>Қараңғы студия</translation>
+    </message>
+    <message>
+        <source>Warm studio</source>
+        <translation>Жылы студия</translation>
+    </message>
+    <message>
+        <source>Neon</source>
+        <translation>Неон</translation>
+    </message>
+    <message>
+        <source>3D studio</source>
+        <translation>3D-студия</translation>
+    </message>
+    <message>
+        <source>Off (an ordinary blank)</source>
+        <translation>Өшірулі (кәдімгі «Бос»)</translation>
+    </message>
+    <message>
+        <source>The layers in a 3D set: layer 1 the background, layers 2-5 the screens, layer 6 the presenter, layers 7-10 flat graphics; the camera flies between the wide shot, the screens and the presenter</source>
+        <translation>Қабаттар 3D-декорацияда: 1-қабат — фон, 2–5 — экрандар, 6 — жүргізуші, 7–10 — жалпақ графика; камера жалпы план, экрандар мен жүргізуші арасында ұшады</translation>
+    </message>
+    <message>
+        <source>Studio background (when layer 1 is empty)</source>
+        <translation>Студия фоны (1-қабат бос болса)</translation>
+    </message>
+    <message>
+        <source>Reflections of the screens in the floor</source>
+        <translation>Экрандардың еденде шағылысуы</translation>
     </message>
 </context>
 <context>
@@ -9653,6 +9817,22 @@ I / O — ағымдағы кадрда кіру / шығу нүктесі; сү
     <message>
         <source>The input&apos;s own picture one layer lower</source>
         <translation>Кірістің өзі бір қабат төмен</translation>
+    </message>
+    <message>
+        <source>Studio camera:</source>
+        <translation>Студия камерасы:</translation>
+    </message>
+    <message>
+        <source>Speed:</source>
+        <translation>Жылдамдық:</translation>
+    </message>
+    <message>
+        <source>How the camera flies to the chosen angle (as vMix&apos;s C / F / M / S)</source>
+        <translation>Камера таңдалған планға қалай ұшады (vMix-тегі C / F / M / S сияқты)</translation>
+    </message>
+    <message>
+        <source>The camera flies here (command: studio &lt;input&gt; %1 [cut|fast|medium|slow])</source>
+        <translation>Камера осында ұшады (команда: studio &lt;кіріс&gt; %1 [cut|fast|medium|slow])</translation>
     </message>
 </context>
 <context>

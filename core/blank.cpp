@@ -1,6 +1,8 @@
 // The «Пустой» input (blank.hpp).
 #include "blank.hpp"
 
+#include "studio.hpp"
+
 #include <graphics/graphics.h>
 #include <graphics/vec4.h>
 
@@ -20,6 +22,9 @@ struct BlankData {
 	std::atomic<uint32_t> w{0}, h{0}; // 0 = the project's size
 	std::atomic<uint32_t> color{0};   // 0xAABBGGRR; alpha 0 = transparent
 	gs_texrender_t *tr = nullptr;
+	/* «3D студия»: a template (-1 = an ordinary blank), the built-in background, reflections; the camera */
+	std::atomic<int> studio{-1};
+	StudioState *st = nullptr;
 };
 
 void CanvasOf(obs_data_t *s, uint32_t &w, uint32_t &h)
@@ -60,6 +65,9 @@ void BlankDefaults(obs_data_t *s)
 	obs_data_set_default_int(s, "height", 1080);
 	obs_data_set_default_string(s, "background", "transparent");
 	obs_data_set_default_int(s, "color", 0xFF000000);
+	obs_data_set_default_string(s, "studio", "");
+	obs_data_set_default_int(s, "studio_look", 0);
+	obs_data_set_default_bool(s, "studio_reflect", true);
 }
 
 void BlankUpdate(void *data, obs_data_t *s)
@@ -71,6 +79,10 @@ void BlankUpdate(void *data, obs_data_t *s)
 	d->h = h;
 	const bool colour = std::strcmp(obs_data_get_string(s, "background"), "color") == 0;
 	d->color = colour ? (uint32_t)obs_data_get_int(s, "color") : 0u;
+	const int t = StudioTemplateIndex(obs_data_get_string(s, "studio"));
+	d->studio = t;
+	if (t >= 0 && d->st)
+		StudioSetLook(d->st, t, (int)obs_data_get_int(s, "studio_look"), obs_data_get_bool(s, "studio_reflect"));
 }
 
 void *BlankCreate(obs_data_t *settings, obs_source_t *source)
@@ -78,6 +90,7 @@ void *BlankCreate(obs_data_t *settings, obs_source_t *source)
 	auto *d = new BlankData();
 	d->self = source;
 	d->scene = obs_scene_create_private("myobs_blank_layers");
+	d->st = StudioCreate();
 	BlankUpdate(d, settings);
 	return d;
 }
@@ -88,6 +101,7 @@ void BlankDestroy(void *data)
 	obs_enter_graphics();
 	if (d->tr)
 		gs_texrender_destroy(d->tr);
+	StudioDestroy(d->st);
 	obs_leave_graphics();
 	obs_scene_release(d->scene);
 	delete d;
@@ -119,7 +133,9 @@ void BlankRender(void *data, gs_effect_t *)
 	if (!d->tr)
 		d->tr = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
 	gs_texrender_reset(d->tr);
-	if (gs_texrender_begin_with_color_space(d->tr, w, h, GS_CS_SRGB_16F)) {
+	if (d->studio.load() >= 0) {
+		StudioRender(d->st, d->scene, d->tr, w, h); /* the layers in a 3D set (studio.hpp) */
+	} else if (gs_texrender_begin_with_color_space(d->tr, w, h, GS_CS_SRGB_16F)) {
 		vec4 clear;
 		vec4_from_rgba_srgb(&clear, d->color.load());
 		clear.x *= clear.w; /* premultiplied */
@@ -169,6 +185,16 @@ bool CanvasChanged(obs_properties_t *props, obs_property_t *, obs_data_t *s)
 	return true;
 }
 
+bool StudioChanged(obs_properties_t *props, obs_property_t *, obs_data_t *s)
+{
+	const bool on = StudioTemplateIndex(obs_data_get_string(s, "studio")) >= 0;
+	obs_property_set_visible(obs_properties_get(props, "studio_look"), on);
+	obs_property_set_visible(obs_properties_get(props, "studio_reflect"), on);
+	obs_property_set_visible(obs_properties_get(props, "background"), !on);
+	obs_property_set_visible(obs_properties_get(props, "color"), !on && std::strcmp(obs_data_get_string(s, "background"), "color") == 0);
+	return true;
+}
+
 bool BackgroundChanged(obs_properties_t *props, obs_property_t *, obs_data_t *s)
 {
 	obs_property_set_visible(obs_properties_get(props, "color"), std::strcmp(obs_data_get_string(s, "background"), "color") == 0);
@@ -194,6 +220,17 @@ obs_properties_t *BlankProperties(void *)
 	obs_property_list_add_string(bg, "Colour", "color");
 	obs_property_set_modified_callback(bg, BackgroundChanged);
 	obs_properties_add_color_alpha(props, "color", "Background colour and opacity");
+	obs_property_t *studio = obs_properties_add_list(props, "studio", "3D studio", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+	obs_property_list_add_string(studio, "Off (an ordinary blank)", "");
+	for (int t = 0; t < StudioTemplateCount(); t++)
+		obs_property_list_add_string(studio, StudioTemplateName(t), StudioTemplateId(t));
+	obs_property_set_long_description(studio, "The layers in a 3D set: layer 1 the background, layers 2-5 the screens, layer 6 the presenter, "
+						  "layers 7-10 flat graphics; the camera flies between the wide shot, the screens and the presenter");
+	obs_property_set_modified_callback(studio, StudioChanged);
+	obs_property_t *look = obs_properties_add_list(props, "studio_look", "Studio background (when layer 1 is empty)", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+	for (int l = 0; l < kStudioLooks; l++)
+		obs_property_list_add_int(look, StudioLookName(l), l);
+	obs_properties_add_bool(props, "studio_reflect", "Reflections of the screens in the floor");
 	return props;
 }
 
@@ -227,6 +264,39 @@ void RegisterBlankSource()
 	info.enum_all_sources = BlankEnum;
 	info.video_get_color_space = BlankSpace;
 	obs_register_source(&info);
+}
+
+bool IsStudio(obs_source_t *source)
+{
+	BlankData *d = DataOf(source);
+	return d && d->studio.load() >= 0;
+}
+
+int StudioTemplateOf(obs_source_t *source)
+{
+	BlankData *d = DataOf(source);
+	return d ? d->studio.load() : -1;
+}
+
+bool SetStudioAngle(obs_source_t *source, int angle, uint32_t ms)
+{
+	BlankData *d = DataOf(source);
+	if (!d || d->studio.load() < 0 || angle < 0 || angle >= StudioAngleCount(d->studio.load()))
+		return false;
+	StudioSetAngle(d->st, angle, ms);
+	return true;
+}
+
+int StudioAngleOf(obs_source_t *source)
+{
+	BlankData *d = DataOf(source);
+	return d && d->studio.load() >= 0 ? StudioTargetAngle(d->st) : -1;
+}
+
+bool StudioCameraMoving(obs_source_t *source)
+{
+	BlankData *d = DataOf(source);
+	return d && StudioMoving(d->st);
 }
 
 bool IsBlank(obs_source_t *source)

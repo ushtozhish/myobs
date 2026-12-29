@@ -60,6 +60,7 @@ extern "C" {
 #include "multiview.hpp"
 #include "switcher.hpp"
 #include "blank.hpp"
+#include "studio.hpp"
 #include "colorsource.hpp"
 #include "calls.hpp"
 #include "callformat.hpp"
@@ -4816,6 +4817,7 @@ int main()
 		{"Blank", TestBlank},
 		{"OverlayPreview", TestOverlayPreview},
 		{"MergeLayers", TestMergeLayers},
+		{"Studio", TestStudio},
 		{"LayerGrade", TestLayerGrade},
 		{"ColorZones", TestColorZones},
 		{"BaseTransform", TestBaseTransform},
