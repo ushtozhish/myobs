@@ -1603,18 +1603,6 @@ void TestOverlays()
 		sw.OverlayToggle(0, 1); /* the same button again: hide */
 		std::this_thread::sleep_for(std::chrono::milliseconds(600));
 		Check(!sw.OverlayOnAir(0) && sw.OverlayInput(0) == 1, "overlays: the same button hides it, the content stays");
-		/* the tile's buttons: one channel per input - 1 then 2 moves it, the same button again leaves it nowhere */
-		sw.OverlayAssign(0, 1);
-		std::this_thread::sleep_for(std::chrono::milliseconds(600));
-		Check(sw.OverlayOnAir(0) && sw.OverlayInput(0) == 1, "overlay tile: button 1 puts the input in channel 1");
-		sw.OverlayAssign(1, 1);
-		std::this_thread::sleep_for(std::chrono::milliseconds(900));
-		Check(sw.OverlayOnAir(1) && sw.OverlayInput(1) == 1 && !sw.OverlayOnAir(0) && sw.OverlayInput(0) == -1,
-		      "overlay tile: button 2 moves it - channel 2 shows it, channel 1 empty (" + std::to_string(sw.OverlayInput(0)) + ")");
-		sw.OverlayAssign(1, 1);
-		std::this_thread::sleep_for(std::chrono::milliseconds(900));
-		Check(!sw.OverlayOnAir(1) && sw.OverlayInput(1) == -1 && !sw.InOverlay(1),
-		      "overlay tile: button 2 again takes it off and leaves no channel holding it");
 		obs_remove_raw_video_callback(OnFrame, nullptr);
 		std::vector<int> codes;
 		{
@@ -1703,6 +1691,18 @@ void TestOverlays()
 				gone += k == K::OverlayGone;
 		}
 		Check(gone >= 3, "overlays: every channel that went out reported it");
+		/* the tile's buttons: one channel per input - 1 then 2 moves it, the same button again leaves it nowhere */
+		sw.OverlayAssign(0, 1);
+		std::this_thread::sleep_for(std::chrono::milliseconds(600));
+		Check(sw.OverlayOnAir(0) && sw.OverlayInput(0) == 1, "overlay tile: button 1 puts the input in channel 1");
+		sw.OverlayAssign(1, 1);
+		std::this_thread::sleep_for(std::chrono::milliseconds(900));
+		Check(sw.OverlayOnAir(1) && sw.OverlayInput(1) == 1 && !sw.OverlayOnAir(0) && sw.OverlayInput(0) == -1,
+		      "overlay tile: button 2 moves it - channel 2 shows it, channel 1 empty (" + std::to_string(sw.OverlayInput(0)) + ")");
+		sw.OverlayAssign(1, 1);
+		std::this_thread::sleep_for(std::chrono::milliseconds(900));
+		Check(!sw.OverlayOnAir(1) && sw.OverlayInput(1) == -1 && !sw.InOverlay(1),
+		      "overlay tile: button 2 again takes it off and leaves no channel holding it");
 		Check(sw.RemoveInput(1), "overlays: an input no longer shown can be removed");
 		Check(sw.OverlayInput(0) == -1, "overlays: a removed input leaves its channel empty");
 	}

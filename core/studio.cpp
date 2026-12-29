@@ -10,6 +10,7 @@
 
 #include <graphics/graphics.h>
 #include <graphics/matrix4.h>
+#include <graphics/vec2.h>
 #include <graphics/vec3.h>
 #include <graphics/vec4.h>
 #include <util/platform.h>
@@ -163,6 +164,7 @@ uniform float4 color;
 uniform float rscale;
 uniform float rstrength;
 uniform float style;
+uniform float2 canvas;
 
 sampler_state def {
 	Filter   = Linear;
@@ -184,7 +186,7 @@ VertOut VSMain(VertIn v)
 {
 	VertOut o;
 	o.pos = mul(float4(v.pos.xyz, 1.0), ViewProj);
-	o.pix = v.pos.xy;
+	o.pix = v.uv * canvas; /* the sprite is a unit square scaled by the world matrix: its uv is the place */
 	return o;
 }
 
@@ -633,6 +635,9 @@ void Draw(gs_effect_t *fx, const char *tech, const PixMap &m, uint32_t w, uint32
 	SetV3(fx, "rv", m.rv);
 	SetV3(fx, "rw", m.rw);
 	SetF(fx, "sgn", m.sgn);
+	vec2 cv;
+	vec2_set(&cv, (float)w, (float)h);
+	gs_effect_set_vec2(gs_effect_get_param_by_name(fx, "canvas"), &cv);
 	while (gs_effect_loop(fx, tech))
 		gs_draw_sprite(nullptr, 0, w, h);
 }
