@@ -299,6 +299,14 @@ public:
 		patternCol->addWidget(pattern_);
 		patternCol->addWidget(patternHelp_);
 		grid->addLayout(patternCol, 5, 1, 1, 3);
+
+		lQuality_ = label(6, 0);
+		quality_ = new QComboBox(this);
+		quality_->setObjectName("quality");
+		grid->addWidget(quality_, 6, 1);
+		qualityNow_ = new WrapLabel(this, 50);
+		qualityNow_->setObjectName("hint");
+		grid->addWidget(qualityNow_, 6, 2, 1, 2);
 		grid->setColumnStretch(1, 1);
 		grid->setColumnStretch(3, 1);
 		root->addLayout(grid);
@@ -395,7 +403,7 @@ public:
 				MatchPreset();
 				Apply();
 			});
-		for (QComboBox *c : {deint_, loud_, sound_, folder_, existing_})
+		for (QComboBox *c : {deint_, loud_, sound_, folder_, existing_, quality_})
 			connect(c, &QComboBox::activated, this, [this]() { Apply(); });
 		for (QComboBox *c : {family_, gpu_})
 			connect(c, &QComboBox::activated, this, [this]() {
@@ -632,9 +640,9 @@ private:
 	static const std::vector<Preset> &Presets()
 	{
 		static const std::vector<Preset> p = {
-			{"Working codec 1080p50", 1920, 1080, 50, 1, "1080p50"},
+			{"Working codec 1080 (rate as the source)", 1920, 1080, 0, 1, "1080p"},
 			{"As the MyOBS project", -1, -1, -1, -1, "project"},
-			{"4K 2160p50", 3840, 2160, 50, 1, "2160p50"},
+			{"4K 2160 (rate as the source)", 3840, 2160, 0, 1, "2160p"},
 			{"As the source (size and rate)", 0, 0, 0, 1, "source"},
 		};
 		return p;
@@ -655,8 +663,10 @@ private:
 		gpu_->addItem(QString(), QString());
 		for (const Gpu &g : Gpus())
 			gpu_->addItem(QString::fromStdString(g.name), QString::fromStdString(g.name));
-		for (QComboBox *c : {preset_, deint_, loud_, sound_, family_, folder_, existing_})
+		for (QComboBox *c : {preset_, deint_, loud_, sound_, family_, folder_, existing_, quality_})
 			c->clear();
+		for (int q = 0; q < kQualityLevels; q++)
+			quality_->addItem(QString(), q);
 		for (size_t i = 0; i < Presets().size(); i++)
 			preset_->addItem(QString(), (int)i);
 		preset_->addItem(QString(), -1); /* own settings */
@@ -692,7 +702,13 @@ private:
 		lEncoderNow_->setText(T("Encodes on"));
 		lSize_->setText(T("Size"));
 		lRate_->setText(T("Frame rate"));
-		lDeint_->setText(T("Deinterlace"));
+		lDeint_->setText(T("Deinterlace (automatic for interlaced files)"));
+		lQuality_->setText(T("Quality"));
+		quality_->setItemText(0, T("Economy") + " — 20 " + T("Mbit/s"));
+		quality_->setItemText(1, T("Working") + " — 40 " + T("Mbit/s"));
+		quality_->setItemText(2, T("High") + " — 80 " + T("Mbit/s"));
+		quality_->setItemText(3, T("Maximum") + " — 150 " + T("Mbit/s"));
+		quality_->setToolTip(T("The bit rate of the video (constant, CBR) for a 1080 picture; a bigger picture gets more (4K about 3 times). High and Maximum also use the encoder's slower, finer settings. Working = what MyOBS records itself."));
 		lLoud_->setText(T("Loudness"));
 		lSound_->setText(T("Sound"));
 		lFamily_->setText(T("Encoder"));
@@ -723,7 +739,7 @@ private:
 		size_->setItemText(0, T("As the source"));
 		rate_->setItemText(0, T("As the source"));
 		gpu_->setItemText(0, T("Automatic"));
-		deint_->setItemText(0, T("Automatic (interlaced files)"));
+		deint_->setItemText(0, T("Automatic"));
 		deint_->setItemText(1, T("Always"));
 		deint_->setItemText(2, T("Never"));
 		loud_->setItemText(0, T("As it is"));
@@ -834,6 +850,7 @@ private:
 		s.fpsNum = r.x();
 		s.fpsDen = std::max(1, r.y());
 		s.deinterlace = (Deinterlace)deint_->currentData().toInt();
+		s.quality = std::clamp(quality_->currentData().toInt(), 0, kQualityLevels - 1);
 		s.loudness = loud_->currentData().toInt();
 		s.audio = (AudioCodec)sound_->currentData().toInt();
 		s.family = (Family)family_->currentData().toInt();
@@ -858,6 +875,7 @@ private:
 	{
 		ownFolder_->setEnabled(folder_->currentData().toInt() == 1);
 		browse_->setEnabled(true);
+		UpdateQualityNow();
 		queue_.SetSettings(CurrentSettings());
 		queue_.SetRule(CurrentRule());
 		UpdatePatternHelp();
@@ -868,6 +886,7 @@ private:
 		st.setValue("size", size_->currentData());
 		st.setValue("rate", rate_->currentData());
 		st.setValue("deinterlace", deint_->currentData());
+		st.setValue("quality", quality_->currentData());
 		st.setValue("loudness", loud_->currentData());
 		st.setValue("sound", sound_->currentData());
 		st.setValue("encoder", family_->currentData());
@@ -900,6 +919,15 @@ private:
 			ApplyPreset(0);
 		}
 		pick(deint_, st.value("deinterlace", 0));
+		pick(quality_, st.value("quality", 1));
+		/* 0.18: the presets keep the source's frame rate; a stored 50 of the old 1080p50 / 2160p50 goes back to it once */
+		if (!st.value("rateSourceDefault", false).toBool()) {
+			st.setValue("rateSourceDefault", true);
+			if (preset == 0 || preset == 2) {
+				SelectData(rate_, QPoint(0, 1), T("As the source"));
+				st.setValue("rate", QPoint(0, 1));
+			}
+		}
 		pick(loud_, st.value("loudness", 0));
 		/* 0.13: AAC (a .mp4) is the default; the PCM 24 stored before was the old default - moved once */
 		if (!st.value("soundAacDefault", false).toBool()) {
@@ -1277,6 +1305,19 @@ private:
 		*lFamily_, *lGpu_, *lFolder_, *lExisting_, *lPattern_, *patternHelp_, *queueTitle_, *playerTitle_, *logTitle_, *dropHint_,
 		*eta_, *subtitle_;
 	QComboBox *lang_, *preset_, *size_, *rate_, *deint_, *loud_, *sound_, *family_, *gpu_, *folder_, *existing_;
+	QComboBox *quality_ = nullptr;
+	QLabel *lQuality_ = nullptr, *qualityNow_ = nullptr;
+	/* the bit rate the chosen quality gives at the chosen size (as the source: shown for 1080) */
+	void UpdateQualityNow()
+	{
+		if (!qualityNow_ || !quality_)
+			return;
+		const QSize s = size_->currentData().toSize();
+		const int w = s.width() > 0 ? s.width() : 1920, h = s.height() > 0 ? s.height() : 1080;
+		const int kbps = QualityKbps(std::clamp(quality_->currentData().toInt(), 0, kQualityLevels - 1), w, h);
+		qualityNow_->setText(T("For %1×%2: %3 Mbit/s").arg(w).arg(h).arg(kbps / 1000.0, 0, 'f', kbps % 1000 ? 1 : 0) +
+				     (s.width() > 0 ? QString() : " (" + T("the size as the source: by its size") + ")"));
+	}
 	QLineEdit *ownFolder_, *pattern_;
 	QPushButton *browse_, *add_, *remove_, *start_, *stop_, *cancel_;
 	QueueTable *table_;

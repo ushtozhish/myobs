@@ -34,6 +34,12 @@ inline const char *OutputExtension(AudioCodec a)
 }
 enum class Family { Auto = 0, Nvenc = 1, Amf = 2, Qsv = 3, X264 = 4 };
 
+/* the quality levels: their bit rate at 1080 (Mbit/s, CBR); a bigger picture gets more (4K about 3 times) */
+constexpr int kQualityLevels = 4;
+constexpr int kQualityMbps1080[kQualityLevels] = {20, 40, 80, 150};
+// the bit rate of a level for a picture of w x h (kbps); level -1 = fixed (kbps given)
+int QualityKbps(int level, int w, int h, int fixedKbps = 40000);
+
 struct Settings {
 	int width = 0, height = 0;   // 0 = as the source (its display size)
 	int fpsNum = 0, fpsDen = 1;  // 0 = as the source (a standard rate close to it)
@@ -42,7 +48,8 @@ struct Settings {
 	AudioCodec audio = AudioCodec::Aac320; /* the file is then .mp4 */
 	Family family = Family::Auto;
 	std::string gpu;             // graphics card name (DXGI description); empty = the first one that encodes
-	int kbps = 40000;            // CBR
+	int kbps = 40000;            // CBR (quality -1)
+	int quality = -1;            // -1 = kbps as given; 0..3 = economy / working / high / maximum (QualityKbps)
 	int keyint = 10;             // frames between key frames
 	bool lowPriority = false;    // fewer encoder threads (MyOBS is on air)
 };

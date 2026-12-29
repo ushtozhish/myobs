@@ -105,6 +105,19 @@ int VendorOrdinal(const std::string &gpu, unsigned vendor)
 	return -1;
 }
 
+} // namespace
+
+int QualityKbps(int level, int w, int h, int fixedKbps)
+{
+	if (level < 0 || level >= kQualityLevels)
+		return fixedKbps;
+	const double pixels = std::max(1.0, (double)w * h);
+	const double k = std::pow(std::max(1.0, pixels / (1920.0 * 1080.0)), 0.8); /* 4K: x3 */
+	return (int)std::clamp(kQualityMbps1080[level] * 1000.0 * k, 2000.0, 400000.0);
+}
+
+namespace {
+
 /* An opened H.264 encoder with the working codec's settings; nullptr if this one does not open here. */
 AVCodecContext *OpenVideoEncoder(const EncoderChoice &e, const Settings &s, int w, int h, AVRational fps, bool globalHeader,
 				 std::string &error)
@@ -124,7 +137,8 @@ AVCodecContext *OpenVideoEncoder(const EncoderChoice &e, const Settings &s, int 
 	c->gop_size = std::max(1, s.keyint);
 	c->keyint_min = std::max(1, s.keyint);
 	c->max_b_frames = 0;
-	c->bit_rate = (int64_t)s.kbps * 1000;
+	c->bit_rate = (int64_t)QualityKbps(s.quality, w, h, s.kbps) * 1000;
+	const bool best = s.quality >= 2; /* high / maximum: the encoder's slower, finer settings */
 	c->rc_max_rate = c->bit_rate;
 	c->rc_min_rate = c->bit_rate;
 	c->rc_buffer_size = (int)std::min<int64_t>(INT32_MAX, c->bit_rate); /* one second */
@@ -140,7 +154,7 @@ AVCodecContext *OpenVideoEncoder(const EncoderChoice &e, const Settings &s, int 
 	AVDictionary *o = nullptr;
 	switch (e.family) {
 	case Family::Nvenc: {
-		av_dict_set(&o, "preset", "p5", 0);
+		av_dict_set(&o, "preset", best ? "p7" : "p5", 0);
 		av_dict_set(&o, "tune", "hq", 0);
 		av_dict_set(&o, "rc", "cbr", 0);
 		av_dict_set(&o, "profile", "high", 0);
@@ -166,7 +180,7 @@ AVCodecContext *OpenVideoEncoder(const EncoderChoice &e, const Settings &s, int 
 		av_dict_set(&o, "hw_encoding", "1", 0);
 		break;
 	default:
-		av_dict_set(&o, "preset", "veryfast", 0);
+		av_dict_set(&o, "preset", best ? "medium" : "veryfast", 0);
 		av_dict_set(&o, "profile", "high", 0);
 		av_dict_set(&o, "x264-params",
 			    ("keyint=" + std::to_string(c->gop_size) + ":min-keyint=" + std::to_string(c->gop_size) +

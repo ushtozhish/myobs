@@ -525,6 +525,10 @@ void TestNames()
 	r.ext = OutputExtension(AudioCodec::Pcm16);
 	const std::string a2 = OutputPath("C:/clips/intro.mov", r, 0, -1);
 	Check(a2 == "C:/clips/intro_work.mov" || a2 == "C:/clips\\intro_work.mov", "PCM - .mov: " + a2);
+	Check(QualityKbps(1, 1920, 1080) == 40000 && QualityKbps(-1, 3840, 2160) == 40000 && QualityKbps(0, 1920, 1080) == 20000 &&
+		      QualityKbps(3, 1920, 1080) == 150000 && QualityKbps(1, 3840, 2160) > 110000 && QualityKbps(1, 1280, 720) == 40000,
+	      "quality levels: 20 / 40 / 80 / 150 Mbit/s at 1080, about x3 at 4K, the fixed rate when no level ("
+	      + std::to_string(QualityKbps(1, 3840, 2160)) + " kbps at 4K)");
 	r.pattern = "{name}_{preset}_{in}-{out}";
 	r.presetTag = "1080p50";
 	r.folder = Folder::Own;
