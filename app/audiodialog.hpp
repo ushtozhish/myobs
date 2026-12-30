@@ -24,6 +24,7 @@
 #include "props.hpp"
 #include "soundstate.hpp"
 #include "switcher.hpp"
+#include "keyer.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -1200,10 +1201,10 @@ public:
 		f->addRow(TR("Sound", "Balance"), balRow);
 
 		auto *delay = new knobui::Knob(QString(), {0.0, 2000.0, 0.0, 0, TR("Sound", " ms")}, this, knobui::Look::Slider);
-		delay->SetValue((double)(obs_source_get_sync_offset(src_) / 1000000));
+		delay->SetValue((double)(myobs::InputSoundDelayNs(src_) / 1000000)); /* without the AI key's share */
 		delay->SetToolTip(TR("Sound", "Delay of the sound, for lip-sync with a picture that comes late (camera, NDI)."));
 		delay->onChanged = [this](double ms) {
-			obs_source_set_sync_offset(src_, (int64_t)std::llround(ms) * 1000000);
+			myobs::SetInputSoundDelayNs(src_, (int64_t)std::llround(ms) * 1000000);
 			Changed();
 		};
 		f->addRow(TR("Sound", "Delay"), delay);

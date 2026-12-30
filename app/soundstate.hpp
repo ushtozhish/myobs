@@ -14,6 +14,7 @@
 
 #include "audiobus.hpp"
 #include "switcher.hpp"
+#include "keyer.hpp"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -287,7 +288,7 @@ inline QJsonObject InputToJson(myobs::AudioBus &a, obs_source_t *src)
 	for (int b = 0; b < myobs::kMaxBuses; b++)
 		sends.append(DbFromLin(a.SendLevel(src, b)));
 	o["sendsDb"] = sends;
-	o["delayMs"] = (double)obs_source_get_sync_offset(src) / 1e6;
+	o["delayMs"] = (double)myobs::InputSoundDelayNs(src) / 1e6; /* the operator's delay, not the AI key's */
 	if (auto c = myobs::fx::FindInputChain(src))
 		o["fx"] = FxToJson(c->Get());
 	return o;
@@ -302,7 +303,7 @@ inline void InputFromJson(myobs::AudioBus &a, obs_source_t *src, const QJsonObje
 	const QJsonArray sends = o["sendsDb"].toArray();
 	for (int b = 0; b < myobs::kMaxBuses && b < sends.size(); b++)
 		a.SetSendLevel(src, b, LinFromDb(sends[b].toDouble(0.0)));
-	obs_source_set_sync_offset(src, (int64_t)(o["delayMs"].toDouble(0.0) * 1e6));
+	myobs::SetInputSoundDelayNs(src, (int64_t)(o["delayMs"].toDouble(0.0) * 1e6));
 	if (o.contains("fx") || o.contains("effects")) {
 		auto c = myobs::fx::InputChain(src);
 		myobs::fx::Params p = c->Get();

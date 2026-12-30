@@ -13946,6 +13946,10 @@ Shift + оң жақ шерту немесе Ctrl + шерту — не көрс�
         <source>Processor (no DirectX 12 video card)</source>
         <translation>Процессор (DirectX 12 бейнекартасы жоқ)</translation>
     </message>
+    <message>
+        <source>The picture is %1 ms late - the sound of this input waits as long (on top of its own delay)</source>
+        <translation>Сурет %1 мс кешігеді — бұл кірістің дыбысы да сонша күтеді (өз кідірісіне қоса)</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>

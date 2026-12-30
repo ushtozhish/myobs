@@ -910,6 +910,11 @@ struct KeyFilter {
 	uint64_t alphaFrame = 0;
 	uint64_t aiLastFrame = 0;
 	std::vector<uint8_t> alphaBuf;
+	/* the input's sound waits as long as its picture waits for the network: the delay added to its sync
+	 * offset (on top of the operator's own delay), the largest of the last ~2 s so it does not flutter */
+	std::atomic<int64_t> audioApplied{0};
+	int64_t delayWin[96] = {};
+	int delayAt = 0;
 	/* statistics (graphics thread writes, KeyCosts reads under statsM) */
 	std::mutex statsM;
 	uint64_t statFrame = 0, statFrames = 0, statRenders = 0, statCpuNs = 0, statStart = 0;
@@ -1210,6 +1215,20 @@ void CollectGpu(KeyFilter *f, uint64_t frame)
 	}
 }
 
+/* the sound's share of the AI delay: the input's sync offset = the operator's delay + this */
+void SetAiAudio(KeyFilter *f, int64_t ns)
+{
+	const int64_t was = f->audioApplied.load();
+	if (ns == was)
+		return;
+	obs_source_t *parent = obs_filter_get_parent(f->self);
+	if (!parent)
+		return;
+	const int64_t user = std::max<int64_t>(0, obs_source_get_sync_offset(parent) - was);
+	f->audioApplied = ns;
+	obs_source_set_sync_offset(parent, user + ns);
+}
+
 /* «AI: человек», once per engine frame (the first render of the frame; graphics thread, inside the filter's
  * begin): the input into the ring of frames, a smaller copy to the network (read back a frame later: no
  * wait for the GPU), the newest alpha up to the GPU. Returns the frame of the picture the shown alpha
@@ -1299,6 +1318,14 @@ gs_texture_t *AiStep(KeyFilter *f, gs_effect_t *e, const KeyParams &p, uint32_t 
 			best = &r;
 	}
 	const AiFrame *use = best ? best : newest;
+	if (use && newest) { /* how late the shown picture is: the sound follows */
+		f->delayWin[f->delayAt] = (int64_t)(newest->frame - use->frame);
+		f->delayAt = (f->delayAt + 1) % (int)(sizeof(f->delayWin) / sizeof(f->delayWin[0]));
+		int64_t late = 0;
+		for (int64_t d : f->delayWin)
+			late = std::max(late, d);
+		SetAiAudio(f, std::min<int64_t>(late, 1000000000LL));
+	}
 	return use ? gs_texrender_get_texture(use->tr) : nullptr;
 }
 
@@ -1367,6 +1394,8 @@ void Render(void *data, gs_effect_t *)
 	}
 	if (!f->effect || (bypass && !capture)) {
 		f->capValid = false;
+		if (f->audioApplied.load()) /* the picture is not delayed now: nor is the sound */
+			SetAiAudio(f, 0);
 		obs_source_skip_video_filter(f->self);
 		return;
 	}
@@ -1421,6 +1450,10 @@ void Render(void *data, gs_effect_t *)
 			f->tb = gs_texrender_create(GS_R16F, GS_ZS_NONE);
 		/* 1. the matte */
 		gs_texture_t *aiPicture = nullptr; /* AI: the frame the alpha belongs to */
+		if (p.mode != 2 && f->audioApplied.load()) { /* not AI any more: the sound back to the operator's delay */
+			SetAiAudio(f, 0);
+			std::fill(std::begin(f->delayWin), std::end(f->delayWin), 0);
+		}
 		if (p.mode == 2) {
 			aiPicture = AiStep(f, e, p, cx, cy, aiQuality);
 			if (f->alphaTex) {
@@ -1636,8 +1669,11 @@ bool HasInputKey(obs_source_t *input)
 void RemoveInputKey(obs_source_t *input)
 {
 	obs_source_t *f = input ? FindFilter(input, kKeyFilterId) : nullptr;
-	if (f)
+	if (f) {
+		if (auto *kf = static_cast<KeyFilter *>(obs_obj_get_data(f))) /* its share of the sound delay goes too */
+			SetAiAudio(kf, 0);
 		obs_source_filter_remove(input, f);
+	}
 	obs_source_release(f);
 }
 
@@ -1745,6 +1781,27 @@ bool InputAiStatus(obs_source_t *input, AiStatus &out)
 		return true;
 	}
 	return false;
+}
+
+int64_t InputAiAudioDelayNs(obs_source_t *input)
+{
+	std::lock_guard<std::mutex> lock(g_listM);
+	int64_t ns = 0;
+	for (KeyFilter *f : g_list)
+		if (obs_filter_get_parent(f->self) == input)
+			ns += f->audioApplied.load();
+	return ns;
+}
+
+int64_t InputSoundDelayNs(obs_source_t *input)
+{
+	return input ? std::max<int64_t>(0, obs_source_get_sync_offset(input) - InputAiAudioDelayNs(input)) : 0;
+}
+
+void SetInputSoundDelayNs(obs_source_t *input, int64_t ns)
+{
+	if (input)
+		obs_source_set_sync_offset(input, std::max<int64_t>(0, ns) + InputAiAudioDelayNs(input));
 }
 
 bool WaitInputAi(obs_source_t *input, int ms)

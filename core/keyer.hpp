@@ -164,5 +164,10 @@ struct AiStatus;
 bool InputAiStatus(obs_source_t *input, AiStatus &out);
 // tests: wait until the input's network has given an alpha for its newest frame (ms)
 bool WaitInputAi(obs_source_t *input, int ms);
+// «AI: человек» delays the picture by the network's time; the input's sound waits as long (added to its sync
+// offset). The operator's own sound delay is the rest: read / set it with these, never the raw sync offset.
+int64_t InputAiAudioDelayNs(obs_source_t *input);
+int64_t InputSoundDelayNs(obs_source_t *input);
+void SetInputSoundDelayNs(obs_source_t *input, int64_t ns);
 
 } // namespace myobs

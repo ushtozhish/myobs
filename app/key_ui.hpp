@@ -1933,7 +1933,9 @@ private:
 					    .arg(s.gpu ? TR("Key", "Video card (DirectML)") : TR("Key", "Processor (no DirectX 12 video card)"))
 					    .arg(s.ms, 0, 'f', 1)
 					    .arg(s.fps, 0, 'f', 0)
-					    .arg((qulonglong)s.dropped);
+					    .arg((qulonglong)s.dropped) +
+				    "\n" + TR("Key", "The picture is %1 ms late - the sound of this input waits as long (on top of its own delay)")
+						     .arg(myobs::InputAiAudioDelayNs(src) / 1000000);
 		}
 		if (aiStatus_->text() != t)
 			aiStatus_->setText(t);

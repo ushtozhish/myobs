@@ -13958,6 +13958,10 @@ Shift + правый клик или Ctrl + клик — что показыва
         <source>Processor (no DirectX 12 video card)</source>
         <translation>Процессор (нет видеокарты DirectX 12)</translation>
     </message>
+    <message>
+        <source>The picture is %1 ms late - the sound of this input waits as long (on top of its own delay)</source>
+        <translation>Картинка опаздывает на %1 мс — звук этого входа ждёт столько же (сверх его собственной задержки)</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>

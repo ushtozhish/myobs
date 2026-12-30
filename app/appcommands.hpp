@@ -16,6 +16,7 @@
 #include "inputs.hpp"
 #include "overlays_ui.hpp"
 #include "soundstate.hpp"
+#include "keyer.hpp"
 
 #include <QObject>
 #include <QSettings>
@@ -703,7 +704,7 @@ inline void RegisterCommands(const Context &c)
 		const double ms = myobs::ArgNumber(a, 1, std::nan(""));
 		if (!src || std::isnan(ms))
 			return false;
-		obs_source_set_sync_offset(src, (int64_t)(std::clamp(ms, 0.0, 2000.0) * 1e6));
+		myobs::SetInputSoundDelayNs(src, (int64_t)(std::clamp(ms, 0.0, 2000.0) * 1e6)); /* + the AI key's share */
 		inputs->ScheduleSave();
 		return true;
 	});

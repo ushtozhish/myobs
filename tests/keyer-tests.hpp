@@ -845,6 +845,14 @@ void Ai()
 		std::printf("  ai matte on the synthetic picture: alpha %d..%d (corners, centre)\n", lo, hi);
 	}
 	Check(!px.empty(), "ai: the keyed picture is read back with the network on");
+	{ /* the sound waits as long as the picture: the AI share on top of the operator's own delay */
+		const int64_t ai = myobs::InputAiAudioDelayNs(src);
+		myobs::SetInputSoundDelayNs(src, 100000000LL);
+		std::printf("  ai sound delay: %.1f ms, operator 100 ms, sync offset %.1f ms\n", ai / 1e6, obs_source_get_sync_offset(src) / 1e6);
+		Check(ai > 0 && ai < 1000000000LL, "ai: the sound of the input waits as long as its picture (" + std::to_string(ai / 1000000) + " ms)");
+		Check(myobs::InputSoundDelayNs(src) == 100000000LL && obs_source_get_sync_offset(src) == 100000000LL + myobs::InputAiAudioDelayNs(src),
+		      "ai: the operator's delay stays his own, the AI share comes on top");
+	}
 	{ /* quality changes restart nothing visible: the key keeps drawing */
 		k.aiQuality = 2;
 		myobs::SetInputKey(src, k);
@@ -858,6 +866,8 @@ void Ai()
 	myobs::SetInputKey(src, k);
 	px = Read(src, stride);
 	Check(!px.empty() && At(px, stride, 5, 5).a <= 5, "ai: back to the chroma key - the network is left, the green is removed again");
+	Check(obs_source_get_sync_offset(src) == 100000000LL && myobs::InputAiAudioDelayNs(src) == 0,
+	      "ai: back to the chroma key - the sound has only the operator's delay again (" + std::to_string(obs_source_get_sync_offset(src) / 1000000) + " ms)");
 	obs_source_release(src);
 }
 
