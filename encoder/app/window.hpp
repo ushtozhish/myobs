@@ -12,6 +12,7 @@
 
 #include <QApplication>
 #include <QCloseEvent>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDir>
@@ -32,6 +33,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSettings>
+#include <QSpinBox>
 #include <QSplitter>
 #include <QTableWidget>
 #include <QTime>
@@ -300,13 +302,39 @@ public:
 		patternCol->addWidget(patternHelp_);
 		grid->addLayout(patternCol, 5, 1, 1, 3);
 
-		lQuality_ = label(6, 0);
+		/* the codec: the working H.264 or ProRes (its profile), the alpha on / off */
+		lCodec_ = label(6, 0);
+		codec_ = new QComboBox(this);
+		codec_->setObjectName("codec");
+		grid->addWidget(codec_, 6, 1);
+		auto *codecRow = new QHBoxLayout();
+		lProres_ = new QLabel(this);
+		prores_ = new QComboBox(this);
+		prores_->setObjectName("proresProfile");
+		alpha_ = new QCheckBox(this);
+		alpha_->setObjectName("keepAlpha");
+		codecRow->addWidget(lProres_);
+		codecRow->addWidget(prores_);
+		codecRow->addSpacing(12);
+		codecRow->addWidget(alpha_);
+		codecRow->addStretch(1);
+		grid->addLayout(codecRow, 6, 2, 1, 2);
+
+		/* the quality: a level, or an own bit rate */
+		lQuality_ = label(7, 0);
+		auto *qualityRow = new QHBoxLayout();
 		quality_ = new QComboBox(this);
 		quality_->setObjectName("quality");
-		grid->addWidget(quality_, 6, 1);
+		kbps_ = new QSpinBox(this);
+		kbps_->setObjectName("ownBitrate");
+		kbps_->setRange(2, 400);
+		kbps_->setValue(40);
+		qualityRow->addWidget(quality_, 1);
+		qualityRow->addWidget(kbps_);
+		grid->addLayout(qualityRow, 7, 1);
 		qualityNow_ = new WrapLabel(this, 50);
 		qualityNow_->setObjectName("hint");
-		grid->addWidget(qualityNow_, 6, 2, 1, 2);
+		grid->addWidget(qualityNow_, 7, 2, 1, 2);
 		grid->setColumnStretch(1, 1);
 		grid->setColumnStretch(3, 1);
 		root->addLayout(grid);
@@ -403,8 +431,10 @@ public:
 				MatchPreset();
 				Apply();
 			});
-		for (QComboBox *c : {deint_, loud_, sound_, folder_, existing_, quality_})
+		for (QComboBox *c : {deint_, loud_, sound_, folder_, existing_, quality_, codec_, prores_})
 			connect(c, &QComboBox::activated, this, [this]() { Apply(); });
+		connect(alpha_, &QCheckBox::toggled, this, [this]() { Apply(); });
+		connect(kbps_, QOverload<int>::of(&QSpinBox::valueChanged), this, [this]() { Apply(); });
 		for (QComboBox *c : {family_, gpu_})
 			connect(c, &QComboBox::activated, this, [this]() {
 				Apply();
@@ -667,6 +697,13 @@ private:
 			c->clear();
 		for (int q = 0; q < kQualityLevels; q++)
 			quality_->addItem(QString(), q);
+		quality_->addItem(QString(), -1); /* an own bit rate */
+		codec_->clear();
+		for (int c = 0; c < 3; c++)
+			codec_->addItem(QString(), c);
+		prores_->clear();
+		for (int p = 0; p < kProResProfiles; p++)
+			prores_->addItem(QString("ProRes ") + ProResProfileName(p), p);
 		for (size_t i = 0; i < Presets().size(); i++)
 			preset_->addItem(QString(), (int)i);
 		preset_->addItem(QString(), -1); /* own settings */
@@ -708,6 +745,17 @@ private:
 		quality_->setItemText(1, T("Working") + " — 40 " + T("Mbit/s"));
 		quality_->setItemText(2, T("High") + " — 80 " + T("Mbit/s"));
 		quality_->setItemText(3, T("Maximum") + " — 150 " + T("Mbit/s"));
+		quality_->setItemText(4, T("Own bit rate"));
+		kbps_->setSuffix(" " + T("Mbit/s"));
+		kbps_->setToolTip(T("The video's bit rate for H.264 (constant, CBR), exactly as given whatever the size"));
+		lCodec_->setText(T("Codec"));
+		codec_->setItemText(0, T("Automatic: working H.264, files with alpha - ProRes 4444"));
+		codec_->setItemText(1, T("Working codec H.264"));
+		codec_->setItemText(2, T("ProRes"));
+		codec_->setToolTip(T("H.264: the MyOBS working codec (key frame every 10 frames, small files). ProRes: every frame a key frame, bigger files, for editing and graphics; 4444 and 4444 XQ can keep an alpha channel."));
+		lProres_->setText(T("Profile:"));
+		alpha_->setText(T("Alpha channel"));
+		alpha_->setToolTip(T("Keep the source's transparency: ProRes 4444 / 4444 XQ (and Automatic) carry it; H.264 and ProRes 422 cannot. Off: the picture without transparency."));
 		quality_->setToolTip(T("The bit rate of the video (constant, CBR) for a 1080 picture; a bigger picture gets more (4K about 3 times). High and Maximum also use the encoder's slower, finer settings. Working = what MyOBS records itself."));
 		lLoud_->setText(T("Loudness"));
 		lSound_->setText(T("Sound"));
@@ -850,7 +898,11 @@ private:
 		s.fpsNum = r.x();
 		s.fpsDen = std::max(1, r.y());
 		s.deinterlace = (Deinterlace)deint_->currentData().toInt();
-		s.quality = std::clamp(quality_->currentData().toInt(), 0, kQualityLevels - 1);
+		s.quality = std::clamp(quality_->currentData().toInt(), -1, kQualityLevels - 1);
+		s.kbps = kbps_->value() * 1000;
+		s.codec = (VCodec)std::clamp(codec_->currentData().toInt(), 0, 2);
+		s.prores = std::clamp(prores_->currentData().toInt(), 0, kProResProfiles - 1);
+		s.keepAlpha = alpha_->isChecked();
 		s.loudness = loud_->currentData().toInt();
 		s.audio = (AudioCodec)sound_->currentData().toInt();
 		s.family = (Family)family_->currentData().toInt();
@@ -887,6 +939,10 @@ private:
 		st.setValue("rate", rate_->currentData());
 		st.setValue("deinterlace", deint_->currentData());
 		st.setValue("quality", quality_->currentData());
+		st.setValue("ownMbps", kbps_->value());
+		st.setValue("codec", codec_->currentData());
+		st.setValue("prores", prores_->currentData());
+		st.setValue("keepAlpha", alpha_->isChecked());
 		st.setValue("loudness", loud_->currentData());
 		st.setValue("sound", sound_->currentData());
 		st.setValue("encoder", family_->currentData());
@@ -920,6 +976,10 @@ private:
 		}
 		pick(deint_, st.value("deinterlace", 0));
 		pick(quality_, st.value("quality", 1));
+		kbps_->setValue(st.value("ownMbps", 40).toInt());
+		pick(codec_, st.value("codec", 0));
+		pick(prores_, st.value("prores", 4));
+		alpha_->setChecked(st.value("keepAlpha", true).toBool());
 		/* 0.18: the presets keep the source's frame rate; a stored 50 of the old 1080p50 / 2160p50 goes back to it once */
 		if (!st.value("rateSourceDefault", false).toBool()) {
 			st.setValue("rateSourceDefault", true);
@@ -1305,19 +1365,39 @@ private:
 		*lFamily_, *lGpu_, *lFolder_, *lExisting_, *lPattern_, *patternHelp_, *queueTitle_, *playerTitle_, *logTitle_, *dropHint_,
 		*eta_, *subtitle_;
 	QComboBox *lang_, *preset_, *size_, *rate_, *deint_, *loud_, *sound_, *family_, *gpu_, *folder_, *existing_;
-	QComboBox *quality_ = nullptr;
-	QLabel *lQuality_ = nullptr, *qualityNow_ = nullptr;
+	QComboBox *quality_ = nullptr, *codec_ = nullptr, *prores_ = nullptr;
+	QSpinBox *kbps_ = nullptr;
+	QCheckBox *alpha_ = nullptr;
+	QLabel *lQuality_ = nullptr, *qualityNow_ = nullptr, *lCodec_ = nullptr, *lProres_ = nullptr;
 	/* the bit rate the chosen quality gives at the chosen size (as the source: shown for 1080) */
 	void UpdateQualityNow()
 	{
-		if (!qualityNow_ || !quality_)
+		if (!qualityNow_ || !quality_ || !codec_)
 			return;
+		const int codec = codec_->currentData().toInt(), level = quality_->currentData().toInt();
+		const int profile = prores_->currentData().toInt();
+		/* what applies to which codec: ProRes has its profile, the alpha only where it can be kept */
+		lProres_->setVisible(codec == 2);
+		prores_->setVisible(codec == 2);
+		alpha_->setEnabled(codec == 0 || (codec == 2 && profile >= 4));
+		kbps_->setVisible(level < 0);
+		kbps_->setEnabled(codec != 2);
 		const QSize s = size_->currentData().toSize();
 		const int w = s.width() > 0 ? s.width() : 1920, h = s.height() > 0 ? s.height() : 1080;
-		const int kbps = QualityKbps(std::clamp(quality_->currentData().toInt(), 0, kQualityLevels - 1), w, h);
-		qualityNow_->setText(T("For %1×%2: %3 Mbit/s").arg(w).arg(h).arg(kbps / 1000.0, 0, 'f', kbps % 1000 ? 1 : 0) +
-				     (s.width() > 0 ? QString() : " (" + T("the size as the source: by its size") + ")") + "\n" +
-				     T("Files with an alpha channel (graphics) go to ProRes 4444 with their alpha, in a .mov."));
+		QString t;
+		if (codec == 2) {
+			t = T("ProRes %1: its rate follows the picture; the quality level makes it finer or lighter, «Own bit rate» = the profile's own rate.")
+				    .arg(ProResProfileName(profile));
+		} else {
+			const int kbps = level < 0 ? kbps_->value() * 1000 : QualityKbps(level, w, h);
+			t = T("H.264 for %1×%2: %3 Mbit/s").arg(w).arg(h).arg(kbps / 1000.0, 0, 'f', kbps % 1000 ? 1 : 0) +
+			    (s.width() > 0 || level < 0 ? QString() : " (" + T("the size as the source: by its size") + ")");
+			if (codec == 0)
+				t += "\n" + (alpha_->isChecked() ? T("Files with an alpha channel (graphics) go to ProRes 4444 with their alpha, in a .mov.")
+								  : T("Alpha off: files with alpha go to H.264 without transparency."));
+		}
+		if (qualityNow_->text() != t)
+			qualityNow_->setText(t);
 	}
 	QLineEdit *ownFolder_, *pattern_;
 	QPushButton *browse_, *add_, *remove_, *start_, *stop_, *cancel_;

@@ -293,7 +293,7 @@ void Queue::Worker()
 			}
 			{ /* a source with alpha becomes ProRes 4444: a .mov whatever the sound chose */
 				OutputRule rule = rule_;
-				if (settings_.keepAlpha && it->info.alpha)
+				if (OutputIsProRes(settings_, it->info))
 					rule.ext = "mov";
 				it->output = OutputPath(it->input, rule, it->inFrame, it->outFrame);
 			}

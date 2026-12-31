@@ -43,6 +43,16 @@ int QualityKbps(int level, int w, int h, int fixedKbps = 40000);
 // its quantiser for a quality level (smaller = finer, bigger file)
 int AlphaQuant(int level);
 
+/* the video codec of the output */
+enum class VCodec {
+	Auto = 0,  // the working codec H.264; a file with alpha -> ProRes 4444 with its alpha (if keepAlpha)
+	H264 = 1,  // the working codec H.264 always (an alpha is lost)
+	ProRes = 2 // ProRes of the chosen profile, every frame a key frame, in a .mov
+};
+constexpr int kProResProfiles = 6; // Proxy, LT, 422, HQ, 4444, 4444 XQ (4444 and XQ can carry alpha)
+const char *ProResProfileName(int p);   // "Proxy", "LT", "422", "422 HQ", "4444", "4444 XQ"
+const char *ProResProfileOption(int p); // prores_ks: proxy, lt, standard, hq, 4444, 4444xq
+
 struct Settings {
 	int width = 0, height = 0;   // 0 = as the source (its display size)
 	int fpsNum = 0, fpsDen = 1;  // 0 = as the source (a standard rate close to it)
@@ -53,10 +63,16 @@ struct Settings {
 	std::string gpu;             // graphics card name (DXGI description); empty = the first one that encodes
 	int kbps = 40000;            // CBR (quality -1)
 	int quality = -1;            // -1 = kbps as given; 0..3 = economy / working / high / maximum (QualityKbps)
-	bool keepAlpha = true;       // a source with alpha -> ProRes 4444 with its alpha in a .mov (H.264 has none)
+	bool keepAlpha = true;       // keep a source's alpha where the codec can (ProRes 4444 / XQ; H.264 has none)
+	VCodec codec = VCodec::Auto;
+	int prores = 4;              // ProRes profile 0..5 (VCodec::ProRes)
 	int keyint = 10;             // frames between key frames
 	bool lowPriority = false;    // fewer encoder threads (MyOBS is on air)
 };
+
+// the output is ProRes for this source (then a .mov), and whether it keeps the source's alpha
+bool OutputIsProRes(const Settings &s, const MediaInfo &m);
+bool OutputKeepsAlpha(const Settings &s, const MediaInfo &m);
 
 struct Job {
 	std::string input;

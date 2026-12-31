@@ -445,6 +445,30 @@ void TestAlpha()
 	OutputRule rule;
 	rule.ext = "mp4";
 	Check(OutputPath(src, rule, 0, -1).find(".mp4") != std::string::npos, "names: the rule's extension for ordinary files");
+	{ /* the codec chosen by hand: ProRes 422 HQ (no alpha there), ProRes 4444 with the alpha off */
+		Settings p;
+		p.codec = VCodec::ProRes;
+		p.prores = 3;
+		job.output = In("prores_hq.mov");
+		const Result r3 = Transcode(job, p);
+		const Decoded d3 = Decode(job.output);
+		std::printf("  ProRes HQ: %s %s alpha %.2f\n", r3.encoder.c_str(), d3.pixfmt.c_str(), d3.alphaLeft);
+		Check(r3.ok && d3.vcodec == "prores" && d3.pixfmt.find("422") != std::string::npos && d3.alphaLeft < 0.0f,
+		      "codec ProRes 422 HQ chosen: 4:2:2, no alpha (" + d3.pixfmt + ")");
+		p.prores = 4;
+		p.keepAlpha = false;
+		job.output = In("prores_noalpha.mov");
+		const Result r4 = Transcode(job, p);
+		const Decoded d4 = Decode(job.output);
+		Check(r4.ok && d4.vcodec == "prores" && d4.alphaLeft < 0.0f, "ProRes 4444 with the alpha off: no alpha (" + d4.pixfmt + ")");
+		Check(OutputIsProRes(p, m) && !OutputKeepsAlpha(p, m), "ProRes chosen: a .mov, the alpha off is not kept");
+		p.codec = VCodec::H264;
+		p.keepAlpha = true;
+		Check(!OutputIsProRes(p, m) && !OutputKeepsAlpha(p, m), "H.264 chosen: no ProRes, no alpha even with the alpha on");
+		p.quality = -1;
+		p.kbps = 12000;
+		Check(QualityKbps(p.quality, 3840, 2160, p.kbps) == 12000, "own bit rate: exactly as given at any size");
+	}
 }
 
 /* 3. loudness */
