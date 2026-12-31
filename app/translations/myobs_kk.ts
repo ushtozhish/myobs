@@ -2707,6 +2707,10 @@ Return feed to the guest: %7</source>
         <source>Screen 4</source>
         <translation>4-экран</translation>
     </message>
+    <message>
+        <source>Split screen: two speakers</source>
+        <translation>Сплит-скрин: екі спикер</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -4656,6 +4660,14 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
     <message>
         <source>Reflections of the screens in the floor</source>
         <translation>Экрандардың еденде шағылысуы</translation>
+    </message>
+    <message>
+        <source>Split screen: two speakers</source>
+        <translation>Сплит-скрин: екі спикер</translation>
+    </message>
+    <message>
+        <source>Straight screens (facing the camera)</source>
+        <translation>Түзу экрандар (камераға қарайды)</translation>
     </message>
 </context>
 <context>
@@ -9849,6 +9861,34 @@ I / O — ағымдағы кадрда кіру / шығу нүктесі; сү
     <message>
         <source>The camera flies here (command: studio &lt;input&gt; %1 [cut|fast|medium|slow])</source>
         <translation>Камера осында ұшады (команда: studio &lt;кіріс&gt; %1 [cut|fast|medium|slow])</translation>
+    </message>
+    <message>
+        <source>Straight</source>
+        <translation>Түзу</translation>
+    </message>
+    <message>
+        <source>Straight screens facing the camera (a split screen for a call); off - turned in perspective</source>
+        <translation>Камераға қараған түзу экрандар (қоңырау үшін сплит-скрин); өшірулі — перспективада бұрылған</translation>
+    </message>
+    <message>
+        <source>The set: how many screens and where</source>
+        <translation>Декорация: қанша экран және қайда</translation>
+    </message>
+    <message>
+        <source>Wide</source>
+        <translation>Жалпы</translation>
+    </message>
+    <message>
+        <source>Screen %1</source>
+        <translation>%1-экран</translation>
+    </message>
+    <message>
+        <source>Presenter</source>
+        <translation>Жүргізуші</translation>
+    </message>
+    <message>
+        <source>Built-in: %1</source>
+        <translation>Кірістірілген: %1</translation>
     </message>
 </context>
 <context>

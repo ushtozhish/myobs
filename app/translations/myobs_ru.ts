@@ -2707,6 +2707,10 @@ Return feed to the guest: %7</source>
         <source>Screen 4</source>
         <translation>Экран 4</translation>
     </message>
+    <message>
+        <source>Split screen: two speakers</source>
+        <translation>Сплит-скрин: два спикера</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -4656,6 +4660,14 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
     <message>
         <source>Reflections of the screens in the floor</source>
         <translation>Отражения экранов в полу</translation>
+    </message>
+    <message>
+        <source>Split screen: two speakers</source>
+        <translation>Сплит-скрин: два спикера</translation>
+    </message>
+    <message>
+        <source>Straight screens (facing the camera)</source>
+        <translation>Прямые экраны (смотрят в камеру)</translation>
     </message>
 </context>
 <context>
@@ -9849,6 +9861,34 @@ I / O — точка входа / выхода на текущем кадре; E
     <message>
         <source>The camera flies here (command: studio &lt;input&gt; %1 [cut|fast|medium|slow])</source>
         <translation>Камера летит сюда (команда: studio &lt;вход&gt; %1 [cut|fast|medium|slow])</translation>
+    </message>
+    <message>
+        <source>Straight</source>
+        <translation>Прямые</translation>
+    </message>
+    <message>
+        <source>Straight screens facing the camera (a split screen for a call); off - turned in perspective</source>
+        <translation>Прямые экраны, смотрят в камеру (сплит-скрин для звонка); выключено — развёрнуты в перспективе</translation>
+    </message>
+    <message>
+        <source>The set: how many screens and where</source>
+        <translation>Декорация: сколько экранов и где</translation>
+    </message>
+    <message>
+        <source>Wide</source>
+        <translation>Общий</translation>
+    </message>
+    <message>
+        <source>Screen %1</source>
+        <translation>Экран %1</translation>
+    </message>
+    <message>
+        <source>Presenter</source>
+        <translation>Ведущий</translation>
+    </message>
+    <message>
+        <source>Built-in: %1</source>
+        <translation>Встроенный: %1</translation>
     </message>
 </context>
 <context>
