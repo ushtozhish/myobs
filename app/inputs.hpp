@@ -35,6 +35,7 @@
 #include "zoom_ui.hpp"
 #include "blank.hpp"
 #include "studio.hpp"
+#include "studio_panel.hpp"
 #include "switcher.hpp"
 #include "osc.hpp"
 #include "osc_ui.hpp"
@@ -228,6 +229,7 @@ public:
 			return;
 		}
 		auto *outer = new QHBoxLayout(this);
+		outer_ = outer;
 		outer->setContentsMargins(4, 4, 4, 4);
 		outer->setSpacing(4);
 		auto *left = new QVBoxLayout();
@@ -318,6 +320,15 @@ public:
 		rec_->setEnabled(on || !saving);
 	}
 	/* an extra row under the name (titles: ✎ text, timer buttons) */
+	/* a panel on the card's right (the «3D студия» controls): the card two cards wide */
+	void AddSide(QWidget *w, int width)
+	{
+		if (!outer_ || vertical_)
+			return;
+		w->setFixedWidth(width);
+		outer_->addWidget(w);
+		setFixedWidth(kTileW + 4 + width);
+	}
 	void AddRow(QWidget *w)
 	{
 		if (rows_ && name_)
@@ -942,6 +953,7 @@ private:
 	QLabel *name_ = nullptr;
 	QWidget *sound_ = nullptr;
 	QVBoxLayout *rows_ = nullptr; /* the card's column (AddRow) */
+	QHBoxLayout *outer_ = nullptr; /* the card: its column, the meter, a side panel (AddSide) */
 	audioui::FaderWidget *fader_ = nullptr;
 	QPushButton *cubes_[myobs::kMaxBuses] = {};
 	int busCount_ = 3;
@@ -2631,7 +2643,22 @@ private:
 				};
 				t->AddRow(row);
 			}
-			grid_->addWidget(t, n / columns_, n % columns_, Qt::AlignLeft | Qt::AlignTop);
+			int span = 1;
+			if (myobs::IsStudio(in.source) && !InputTile::Vertical() && columns_ >= 2) {
+				/* «3D студия»: its controls on the right - the card takes two places */
+				auto *panel = new studioui::StudioPanel(sw_, i, t);
+				panel->onSettings = [this]() {
+					ScheduleSave();
+					QMetaObject::invokeMethod(this, [this]() { RebuildTiles(); }, Qt::QueuedConnection);
+				};
+				const int gap = grid_->horizontalSpacing() >= 0 ? grid_->horizontalSpacing() : 6;
+				t->AddSide(panel, InputTile::kTileW + gap - 4);
+				if (n % columns_ == columns_ - 1)
+					n++; /* no room for two at the end of the row: it starts the next one */
+				span = 2;
+			}
+			grid_->addWidget(t, n / columns_, n % columns_, 1, span, Qt::AlignLeft | Qt::AlignTop);
+			n += span - 1;
 			tiles_.push_back(t);
 			tileInput_.push_back(i);
 			n++;

@@ -82,7 +82,8 @@ void BlankUpdate(void *data, obs_data_t *s)
 	const int t = StudioTemplateIndex(obs_data_get_string(s, "studio"));
 	d->studio = t;
 	if (t >= 0 && d->st)
-		StudioSetLook(d->st, t, (int)obs_data_get_int(s, "studio_look"), obs_data_get_bool(s, "studio_reflect"));
+		StudioSetLook(d->st, t, (int)obs_data_get_int(s, "studio_look"), obs_data_get_bool(s, "studio_reflect"),
+			      obs_data_get_bool(s, "studio_flat"));
 }
 
 void *BlankCreate(obs_data_t *settings, obs_source_t *source)
@@ -190,6 +191,7 @@ bool StudioChanged(obs_properties_t *props, obs_property_t *, obs_data_t *s)
 	const bool on = StudioTemplateIndex(obs_data_get_string(s, "studio")) >= 0;
 	obs_property_set_visible(obs_properties_get(props, "studio_look"), on);
 	obs_property_set_visible(obs_properties_get(props, "studio_reflect"), on);
+	obs_property_set_visible(obs_properties_get(props, "studio_flat"), on);
 	obs_property_set_visible(obs_properties_get(props, "background"), !on);
 	obs_property_set_visible(obs_properties_get(props, "color"), !on && std::strcmp(obs_data_get_string(s, "background"), "color") == 0);
 	return true;
@@ -231,6 +233,7 @@ obs_properties_t *BlankProperties(void *)
 	for (int l = 0; l < kStudioLooks; l++)
 		obs_property_list_add_int(look, StudioLookName(l), l);
 	obs_properties_add_bool(props, "studio_reflect", "Reflections of the screens in the floor");
+	obs_properties_add_bool(props, "studio_flat", "Straight screens (facing the camera)");
 	return props;
 }
 

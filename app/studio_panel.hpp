@@ -1,0 +1,232 @@
+// The «3D студия» controls beside its tile (the tile is two cards wide): the camera's angles and speed,
+// the template and straight / angled screens, and what is on the background, each screen and the presenter -
+// picked from the inputs right here (the same layers as in «Слои»).
+#pragma once
+
+#include "blank.hpp"
+#include "commands.hpp"
+#include "i18n.hpp"
+#include "studio.hpp"
+#include "switcher.hpp"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QSettings>
+#include <QSignalBlocker>
+#include <QTimer>
+#include <QVBoxLayout>
+#include <QWidget>
+
+#include <functional>
+#include <vector>
+
+namespace studioui {
+
+class StudioPanel : public QWidget {
+public:
+	std::function<void()> onSettings; /* the input's settings changed (template, straight): save, rebuild the tile */
+
+	StudioPanel(myobs::Switcher *sw, int input, QWidget *parent) : QWidget(parent), sw_(sw), input_(input)
+	{
+		setObjectName("studioPanel");
+		obs_source_t *src = sw_->InputSource(input_);
+		tmpl_ = src ? myobs::StudioTemplateOf(src) : -1;
+		auto *v = new QVBoxLayout(this);
+		v->setContentsMargins(0, 0, 0, 0);
+		v->setSpacing(3);
+
+		/* the camera: the wide shot, each screen, the presenter */
+		auto *angles = new QGridLayout();
+		angles->setSpacing(3);
+		const int n = myobs::StudioAngleCount(tmpl_);
+		for (int a = 0; a < n; a++) {
+			auto *b = new QPushButton(Short(a), this);
+			b->setObjectName(QString("studioTileAngle%1").arg(a));
+			b->setCheckable(true);
+			b->setToolTip(TR("Layers", "The camera flies here (command: studio <input> %1 [cut|fast|medium|slow])").arg(a));
+			connect(b, &QPushButton::clicked, this, [this, a]() {
+				static const char *speeds[4] = {"cut", "fast", "medium", "slow"};
+				myobs::Commands().Run("studio", {input_ + 1, a, speeds[std::clamp(speed_->currentIndex(), 0, 3)]});
+				Refresh();
+			});
+			angles->addWidget(b, a / 3, a % 3);
+			angleBtns_.push_back(b);
+		}
+		v->addLayout(angles);
+
+		/* speed, straight screens */
+		auto *row = new QHBoxLayout();
+		row->setSpacing(4);
+		speed_ = new QComboBox(this);
+		speed_->setObjectName("studioTileSpeed");
+		speed_->addItem(TR("Inputs", "Cut"));
+		speed_->addItem(TR("Inputs", "Fast"));
+		speed_->addItem(TR("Inputs", "Medium"));
+		speed_->addItem(TR("Inputs", "Slow"));
+		speed_->setCurrentIndex(std::clamp(QSettings().value("studio/speed", 2).toInt(), 0, 3));
+		speed_->setToolTip(TR("Layers", "How the camera flies to the chosen angle (as vMix's C / F / M / S)"));
+		connect(speed_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [](int i) { QSettings().setValue("studio/speed", i); });
+		row->addWidget(speed_, 1);
+		flat_ = new QCheckBox(TR("Studio", "Straight"), this);
+		flat_->setObjectName("studioTileFlat");
+		flat_->setToolTip(TR("Studio", "Straight screens facing the camera (a split screen for a call); off - turned in perspective"));
+		connect(flat_, &QCheckBox::toggled, this, [this](bool on) { SetSetting([on](obs_data_t *d) { obs_data_set_bool(d, "studio_flat", on); }); });
+		row->addWidget(flat_);
+		v->addLayout(row);
+
+		/* the template */
+		tmplBox_ = new QComboBox(this);
+		tmplBox_->setObjectName("studioTileTemplate");
+		for (int t = 0; t < myobs::StudioTemplateCount(); t++)
+			tmplBox_->addItem(i18n::TrCore(QString::fromUtf8(myobs::StudioTemplateName(t))), QString::fromUtf8(myobs::StudioTemplateId(t)));
+		tmplBox_->setCurrentIndex(std::max(0, tmpl_));
+		tmplBox_->setToolTip(TR("Studio", "The set: how many screens and where"));
+		connect(tmplBox_, QOverload<int>::of(&QComboBox::activated), this, [this](int i) {
+			const QByteArray id = tmplBox_->itemData(i).toString().toUtf8();
+			SetSetting([id](obs_data_t *d) { obs_data_set_string(d, "studio", id.constData()); });
+		});
+		v->addWidget(tmplBox_);
+
+		/* what is where: the background (a built-in look or an input), the screens, the presenter */
+		auto *g = new QGridLayout();
+		g->setHorizontalSpacing(4);
+		g->setVerticalSpacing(2);
+		int r = 0;
+		std::vector<int> slotList{myobs::kStudioBgSlot};
+		for (int k = 0; k < myobs::StudioScreens(tmpl_); k++)
+			slotList.push_back(myobs::kStudioScreenSlot + k);
+		slotList.push_back(myobs::kStudioPresenterSlot);
+		for (int slot : slotList) {
+			auto *l = new QLabel(i18n::TrCore(QString::fromStdString(myobs::StudioSlotRole(tmpl_, slot))), this);
+			l->setObjectName("hint");
+			auto *c = new QComboBox(this);
+			c->setObjectName(QString("studioTileSlot%1").arg(slot + 1));
+			c->setMinimumWidth(60);
+			c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+			connect(c, QOverload<int>::of(&QComboBox::activated), this, [this, c, slot](int i) { Pick(slot, c->itemData(i).toString()); });
+			g->addWidget(l, r, 0);
+			g->addWidget(c, r, 1);
+			slotBoxes_.push_back({slot, c});
+			r++;
+		}
+		g->setColumnStretch(1, 1);
+		v->addLayout(g);
+		v->addStretch(1);
+		Fill();
+		timer_ = new QTimer(this);
+		timer_->setInterval(400);
+		connect(timer_, &QTimer::timeout, this, [this]() { Refresh(); });
+		timer_->start();
+	}
+
+private:
+	myobs::Switcher *sw_;
+	int input_;
+	int tmpl_ = -1;
+	std::vector<QPushButton *> angleBtns_;
+	QComboBox *speed_ = nullptr, *tmplBox_ = nullptr;
+	QCheckBox *flat_ = nullptr;
+	std::vector<std::pair<int, QComboBox *>> slotBoxes_;
+	QTimer *timer_ = nullptr;
+	QString filledFor_;
+
+	QString Short(int a) const
+	{
+		const int n = myobs::StudioScreens(tmpl_);
+		if (a == 0)
+			return TR("Studio", "Wide");
+		if (a <= n)
+			return TR("Studio", "Screen %1").arg(a);
+		return TR("Studio", "Presenter");
+	}
+
+	template <typename F> void SetSetting(F f)
+	{
+		obs_source_t *src = sw_->InputSource(input_);
+		if (!src)
+			return;
+		obs_data_t *d = obs_data_create();
+		f(d);
+		obs_source_update(src, d);
+		obs_data_release(d);
+		if (onSettings)
+			onSettings();
+	}
+
+	/* a choice: "look:N" a built-in background, a number an input, "" empty */
+	void Pick(int slot, const QString &what)
+	{
+		if (what.startsWith("look:")) {
+			const int look = what.mid(5).toInt();
+			myobs::Commands().Run("layer", {input_ + 1, slot + 1, "clear"});
+			SetSetting([look](obs_data_t *d) { obs_data_set_int(d, "studio_look", look); });
+		} else if (what.isEmpty()) {
+			myobs::Commands().Run("layer", {input_ + 1, slot + 1, "clear"});
+		} else {
+			myobs::Commands().Run("layer", {input_ + 1, slot + 1, "set", what.toInt() + 1});
+		}
+		Refresh();
+	}
+
+	/* the lists: the inputs that may go there (not this studio, not one that contains it) */
+	void Fill()
+	{
+		QString sig;
+		const int count = sw_->InputCount();
+		for (int i = 0; i < count; i++)
+			sig += QString::fromStdString(sw_->InputName(i)) + "\n";
+		if (sig == filledFor_)
+			return;
+		filledFor_ = sig;
+		for (auto &[slot, c] : slotBoxes_) {
+			QSignalBlocker b(c);
+			c->clear();
+			if (slot == myobs::kStudioBgSlot) {
+				for (int l = 0; l < myobs::kStudioLooks; l++)
+					c->addItem(TR("Studio", "Built-in: %1").arg(i18n::TrCore(QString::fromUtf8(myobs::StudioLookName(l)))), QString("look:%1").arg(l));
+			} else {
+				c->addItem(TR("Layers", "— empty —"), QString());
+			}
+			for (int i = 0; i < count; i++)
+				if (i != input_ && sw_->CanBeLayer(input_, i))
+					c->addItem(QString("%1  %2").arg(i + 1).arg(QString::fromStdString(sw_->InputName(i))), QString::number(i));
+		}
+	}
+
+	void Refresh()
+	{
+		Fill();
+		obs_source_t *src = sw_->InputSource(input_);
+		if (!src)
+			return;
+		const int at = myobs::StudioAngleOf(src);
+		for (int a = 0; a < (int)angleBtns_.size(); a++)
+			angleBtns_[a]->setChecked(a == at);
+		obs_data_t *d = obs_source_get_settings(src);
+		{
+			QSignalBlocker b(flat_);
+			flat_->setChecked(obs_data_get_bool(d, "studio_flat"));
+		}
+		const int look = (int)obs_data_get_int(d, "studio_look");
+		obs_data_release(d);
+		for (auto &[slot, c] : slotBoxes_) {
+			const myobs::LayerSpec l = sw_->Layer(input_, slot);
+			int li = -1;
+			for (int i = 0; l.input && i < sw_->InputCount() && li < 0; i++)
+				if (sw_->InputSource(i) == l.input)
+					li = i;
+			const QString want = li >= 0 ? QString::number(li) : slot == myobs::kStudioBgSlot ? QString("look:%1").arg(look) : QString();
+			const int k = c->findData(want);
+			if (k >= 0 && k != c->currentIndex()) {
+				QSignalBlocker b(c);
+				c->setCurrentIndex(k);
+			}
+		}
+	}
+};
+
+} // namespace studioui

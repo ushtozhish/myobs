@@ -48,7 +48,7 @@ bool StudioSpeedFromName(const std::string &name, StudioSpeed &out); // cut|fast
 struct StudioState; // the camera and the textures of one studio input (blank.cpp holds it)
 StudioState *StudioCreate();
 void StudioDestroy(StudioState *s); // inside the graphics context
-void StudioSetLook(StudioState *s, int tmpl, int look, bool reflections);
+void StudioSetLook(StudioState *s, int tmpl, int look, bool reflections, bool flat = false); // flat: straight screens
 void StudioSetAngle(StudioState *s, int angle, uint32_t ms);
 int StudioTargetAngle(const StudioState *s);
 bool StudioMoving(const StudioState *s);

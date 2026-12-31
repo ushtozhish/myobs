@@ -51,6 +51,8 @@ const Template kTemplates[] = {
 	{"four", "Video wall 2 × 2", 4,
 	 {{-3.1, 2.0, -2.6, 6.0, 6}, {3.1, 2.0, -2.6, 6.0, -6}, {-3.1, -1.5, -2.6, 6.0, 6}, {3.1, -1.5, -2.6, 6.0, -6}}, 0.0, 1.2, 0.9},
 	{"news", "News desk: big screen", 1, {{0.0, 1.6, -3.5, 11.0, 0}}, 0.0, 1.0, 0.95},
+	/* a call between two speakers: two big screens side by side, no presenter needed */
+	{"split", "Split screen: two speakers", 2, {{-4.05, 0.5, -0.8, 7.8, 0}, {4.05, 0.5, -0.8, 7.8, 0}}, 0.0, 1.0, 0.9},
 };
 constexpr int kTemplateCount = (int)(sizeof(kTemplates) / sizeof(kTemplates[0]));
 
@@ -125,9 +127,10 @@ Cam CamFor(const Template &t, int angle, uint32_t w, uint32_t h)
 	const double asp = Aspect(w, h);
 	if (angle >= 1 && angle <= t.screens) {
 		const Elem &e = t.s[angle - 1];
-		const double eh = e.w * 9.0 / 16.0;
-		/* the whole screen in the frame with a small margin, whatever the canvas' shape */
-		const double needH = std::max(eh, e.w / asp) * 1.06;
+		/* the screen has the canvas' shape: at the end of the flight it fills the frame exactly, pixel for
+		 * pixel (then the source itself is drawn: as if switched to it) */
+		const double eh = e.w / asp;
+		const double needH = eh;
 		const double d = (needH / 2.0) / kTanHalf;
 		const double r = e.rot * kPi / 180.0;
 		c.x = e.x + std::sin(r) * d;
@@ -377,6 +380,8 @@ struct StudioState {
 	std::mutex m;
 	int tmpl = 1, look = 0;
 	bool reflect = true;
+	bool flat = false;
+	bool seenFlat = false;
 	std::atomic<int> target{0};
 	std::atomic<uint32_t> ms{0};
 	std::atomic<uint64_t> seq{0};
@@ -526,7 +531,7 @@ void StudioDestroy(StudioState *s)
 	delete s;
 }
 
-void StudioSetLook(StudioState *s, int tmpl, int look, bool reflections)
+void StudioSetLook(StudioState *s, int tmpl, int look, bool reflections, bool flat)
 {
 	if (!s)
 		return;
@@ -534,6 +539,7 @@ void StudioSetLook(StudioState *s, int tmpl, int look, bool reflections)
 	s->tmpl = std::clamp(tmpl, 0, kTemplateCount - 1);
 	s->look = std::clamp(look, 0, kStudioLooks - 1);
 	s->reflect = reflections;
+	s->flat = flat;
 	if (s->target.load() >= StudioAngleCount(s->tmpl))
 		s->target = 0;
 }
@@ -658,14 +664,22 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 		bfree(err);
 	}
 	int tmplIndex, look;
-	bool reflect;
+	bool reflect, flat;
 	{
 		std::lock_guard<std::mutex> lock(s->m);
 		tmplIndex = s->tmpl;
 		look = s->look;
 		reflect = s->reflect;
+		flat = s->flat;
 	}
-	const Template &t = kTemplates[std::clamp(tmplIndex, 0, kTemplateCount - 1)];
+	Template t = kTemplates[std::clamp(tmplIndex, 0, kTemplateCount - 1)];
+	if (flat) /* straight screens: facing the camera */
+		for (Elem &e : t.s)
+			e.rot = 0.0;
+	if (s->seenFlat != flat) { /* the screens turned: the camera jumps to its angle's new place */
+		s->seenFlat = flat;
+		s->seenTmpl = -1;
+	}
 	const uint64_t now = os_gettime_ns();
 	/* the camera: a new angle starts a flight from where the camera is now; a new template or size jumps */
 	if (s->seenTmpl != tmplIndex || s->seenW != w || s->seenH != h) {
@@ -729,7 +743,7 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 	std::vector<Plane> screens(t.screens);
 	for (int i = 0; i < t.screens; i++) {
 		const Elem &e = t.s[i];
-		screens[i] = PlaneOf(e.x, e.y, e.z, e.w, e.w * 9.0 / 16.0, e.rot);
+		screens[i] = PlaneOf(e.x, e.y, e.z, e.w, e.w / asp, e.rot);
 		if (const Item *it = find(kStudioScreenSlot + i)) {
 			const double seen = std::clamp(SeenWidth(cam, screens[i], w, h), 64.0, (double)w);
 			const uint32_t tw = (uint32_t)std::ceil(seen);
@@ -755,7 +769,23 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 	gs_blend_state_push();
 	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
 	gs_effect_t *fx = s->fx;
-	if (fx) {
+	/* arrived at a screen: its source itself, pixel for pixel - as if switched to it (the flight ended
+	 * exactly on this picture, so the change is seamless) */
+	const int at = s->target.load();
+	const Item *full = !s->moving.load() && at >= 1 && at <= t.screens ? find(kStudioScreenSlot + at - 1) : nullptr;
+	if (full) {
+		const uint32_t fw = obs_source_get_width(full->src), fh = obs_source_get_height(full->src);
+		if (fw && fh) {
+			gs_matrix_push();
+			gs_ortho(0.0f, (float)fw, 0.0f, (float)fh, -100.0f, 100.0f);
+			obs_source_video_render(full->src);
+			gs_matrix_pop();
+			gs_ortho(0.0f, (float)w, 0.0f, (float)h, -100.0f, 100.0f);
+		} else {
+			full = nullptr;
+		}
+	}
+	if (fx && !full) {
 		/* the background: far behind, a little larger than the wide shot */
 		const double bz = -6.0, scale = (kCamZ - bz) / kCamZ * 1.12;
 		const Plane back = PlaneOf(0.0, 0.0, bz, sw * scale, sh * scale, 0.0);
@@ -783,7 +813,7 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 		/* the floor for the reflections: just under the lowest screens */
 		double lowest = 1e9;
 		for (int i = 0; i < t.screens; i++)
-			lowest = std::min(lowest, t.s[i].y - t.s[i].w * 9.0 / 32.0);
+			lowest = std::min(lowest, t.s[i].y - t.s[i].w / asp / 2.0);
 		const double floorY = lowest - 0.18;
 		for (const Pending &o : order) {
 			if (o.kind == 1) {
@@ -800,7 +830,7 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 			const Item *it = find(kStudioScreenSlot + o.index);
 			gs_texture_t *tex = texOf[kStudioScreenSlot + o.index];
 			const double alpha = it ? LayerSourceAlpha(it->src) : 0.0;
-			const double eh = e.w * 9.0 / 16.0, bottom = e.y - eh / 2.0;
+			const double eh = e.w / asp, bottom = e.y - eh / 2.0;
 			/* the reflection: the screen mirrored in the floor (only the screens standing on it) */
 			if (reflect && tex && bottom - floorY < 0.6) {
 				const double gap = 2.0 * (bottom - floorY);
