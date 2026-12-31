@@ -71,9 +71,9 @@ public:
 		speed_->setToolTip(TR("Layers", "How the camera flies to the chosen angle (as vMix's C / F / M / S)"));
 		connect(speed_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [](int i) { QSettings().setValue("studio/speed", i); });
 		row->addWidget(speed_, 1);
-		flat_ = new QCheckBox(TR("Studio", "Straight"), this);
+		flat_ = new QCheckBox(TR("Layers", "Straight"), this);
 		flat_->setObjectName("studioTileFlat");
-		flat_->setToolTip(TR("Studio", "Straight screens facing the camera (a split screen for a call); off - turned in perspective"));
+		flat_->setToolTip(TR("Layers", "Straight screens facing the camera (a split screen for a call); off - turned in perspective"));
 		connect(flat_, &QCheckBox::toggled, this, [this](bool on) { SetSetting([on](obs_data_t *d) { obs_data_set_bool(d, "studio_flat", on); }); });
 		row->addWidget(flat_);
 		v->addLayout(row);
@@ -84,7 +84,7 @@ public:
 		for (int t = 0; t < myobs::StudioTemplateCount(); t++)
 			tmplBox_->addItem(i18n::TrCore(QString::fromUtf8(myobs::StudioTemplateName(t))), QString::fromUtf8(myobs::StudioTemplateId(t)));
 		tmplBox_->setCurrentIndex(std::max(0, tmpl_));
-		tmplBox_->setToolTip(TR("Studio", "The set: how many screens and where"));
+		tmplBox_->setToolTip(TR("Layers", "The set: how many screens and where"));
 		connect(tmplBox_, QOverload<int>::of(&QComboBox::activated), this, [this](int i) {
 			const QByteArray id = tmplBox_->itemData(i).toString().toUtf8();
 			SetSetting([id](obs_data_t *d) { obs_data_set_string(d, "studio", id.constData()); });
@@ -138,10 +138,10 @@ private:
 	{
 		const int n = myobs::StudioScreens(tmpl_);
 		if (a == 0)
-			return TR("Studio", "Wide");
+			return TR("Layers", "Wide");
 		if (a <= n)
-			return TR("Studio", "Screen %1").arg(a);
-		return TR("Studio", "Presenter");
+			return TR("Layers", "Screen %1").arg(a);
+		return TR("Layers", "Presenter");
 	}
 
 	template <typename F> void SetSetting(F f)
@@ -187,7 +187,7 @@ private:
 			c->clear();
 			if (slot == myobs::kStudioBgSlot) {
 				for (int l = 0; l < myobs::kStudioLooks; l++)
-					c->addItem(TR("Studio", "Built-in: %1").arg(i18n::TrCore(QString::fromUtf8(myobs::StudioLookName(l)))), QString("look:%1").arg(l));
+					c->addItem(TR("Layers", "Built-in: %1").arg(i18n::TrCore(QString::fromUtf8(myobs::StudioLookName(l)))), QString("look:%1").arg(l));
 			} else {
 				c->addItem(TR("Layers", "— empty —"), QString());
 			}
