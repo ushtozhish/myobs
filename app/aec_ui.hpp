@@ -63,7 +63,7 @@ public:
 		on_->setToolTip(TR("Sound", "Removes from this microphone what the speakers play: a call guest who comes out of the studio speakers and back into the microphone no longer hears himself. Runs after the channels and the gain, before the gate and EQ."));
 		row->addWidget(on_);
 		row->addSpacing(8);
-		auto *refLabel = new QLabel(TR("Sound", "Cut out (the guests as the hall hears them)"), this);
+		auto *refLabel = new QLabel(TR("Sound", "What to cut out"), this);
 		refLabel->setWordWrap(true);
 		row->addWidget(refLabel);
 		ref_ = new QComboBox(this);
@@ -89,10 +89,9 @@ public:
 		row2->addWidget(delay_, 1);
 		v->addLayout(row2);
 		/* what it is for, in a sentence: it is not an effect on the voice */
-		auto *what = new QLabel(TR("Sound", "Put it on the input that hears the hall's speakers (a microphone, or the hall's sound from the desk / the OB van). "
-						     "The guests' voices are cut out of it, so the return buses to the guests come clean: nobody hears himself. "
-						     "The guests still hear each other - straight from the calls. The voices in the hall are not changed. "
-						     "Not needed with headphones."),
+		auto *what = new QLabel(TR("Sound", "Turn it on for the sound you give to the guests (the speakers' microphones, the hall's sound from the desk / OB van). "
+						     "The microphones in the hall catch the guests' voices from the speakers - here they are cut out, and the guests "
+						     "do not hear themselves."),
 					this);
 		what->setObjectName("settingsNote");
 		what->setWordWrap(true);

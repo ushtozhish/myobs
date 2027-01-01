@@ -6344,6 +6344,14 @@ Pictures on air change at once.</source>
         <source>Put it on the input that hears the hall&apos;s speakers (a microphone, or the hall&apos;s sound from the desk / the OB van). The guests&apos; voices are cut out of it, so the return buses to the guests come clean: nobody hears himself. The guests still hear each other - straight from the calls. The voices in the hall are not changed. Not needed with headphones.</source>
         <translation>Включайте на входе, который слышит колонки зала (микрофон или звук зала с пульта / ПТС). Голоса гостей вырезаются из него, и возвратные шины гостям приходят чистыми: никто не слышит сам себя. Друг друга гости слышат по-прежнему — напрямую из звонков. Голоса в зале не меняются. С наушниками не нужно.</translation>
     </message>
+    <message>
+        <source>What to cut out</source>
+        <translation>Что вырезать</translation>
+    </message>
+    <message>
+        <source>Turn it on for the sound you give to the guests (the speakers&apos; microphones, the hall&apos;s sound from the desk / OB van). The microphones in the hall catch the guests&apos; voices from the speakers - here they are cut out, and the guests do not hear themselves.</source>
+        <translation>Включайте на звуке, который вы отдаёте гостям (микрофоны спикеров, звук зала с пульта / ПТС). Микрофоны в зале ловят голоса гостей из колонок — здесь они вырезаются, и гости не слышат сами себя.</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>
