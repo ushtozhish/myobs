@@ -165,6 +165,9 @@ inline QJsonObject FxToJson(const myobs::fx::Params &p)
 	o["compressor"] = QJsonObject{{"on", p.compOn}, {"threshold", p.compThreshold}, {"ratio", p.compRatio}, {"attack", p.compAttack},
 				       {"release", p.compRelease}, {"knee", p.compKnee}, {"makeup", p.compMakeup}};
 	o["limiter"] = QJsonObject{{"on", p.limOn}, {"ceiling", p.limCeiling}, {"release", p.limRelease}, {"lookahead", p.limLookahead}};
+	o["channels"] = QJsonObject{{"mode", QString::fromLatin1(myobs::fx::ChannelModeKey(p.channels))}, {"invertL", p.invertL}, {"invertR", p.invertR}};
+	o["reverb"] = QJsonObject{{"on", p.revOn},	     {"room", p.revRoom},   {"decay", p.revDecay}, {"preDelay", p.revPreDelay},
+				  {"damp", p.revDamp}, {"width", p.revWidth}, {"mix", p.revMix}};
 	return o;
 }
 inline void FxFromJson(const QJsonObject &o, myobs::fx::Params &p)
@@ -208,6 +211,19 @@ inline void FxFromJson(const QJsonObject &o, myobs::fx::Params &p)
 	p.limCeiling = l["ceiling"].toDouble(p.limCeiling);
 	p.limRelease = l["release"].toDouble(p.limRelease);
 	p.limLookahead = l["lookahead"].toDouble(p.limLookahead);
+	const QJsonObject ch = o["channels"].toObject();
+	p.channels = myobs::fx::ChannelMode::Stereo;
+	myobs::fx::ChannelModeFromKey(ch["mode"].toString("stereo").toLatin1().constData(), p.channels);
+	p.invertL = ch["invertL"].toBool(false);
+	p.invertR = ch["invertR"].toBool(false);
+	const QJsonObject rv = o["reverb"].toObject();
+	p.revOn = rv["on"].toBool(false);
+	p.revRoom = rv["room"].toDouble(p.revRoom);
+	p.revDecay = rv["decay"].toDouble(p.revDecay);
+	p.revPreDelay = rv["preDelay"].toDouble(p.revPreDelay);
+	p.revDamp = rv["damp"].toDouble(p.revDamp);
+	p.revWidth = rv["width"].toDouble(p.revWidth);
+	p.revMix = rv["mix"].toDouble(p.revMix);
 	p.Clamp();
 }
 /* projects from before: the obs-filters effects (on / off and their main settings) */

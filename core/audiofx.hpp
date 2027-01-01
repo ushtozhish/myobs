@@ -1,5 +1,6 @@
 // MyOBS sound processing of one input or one bus («Обработка»), in this fixed order:
-//   gain (trim) -> noise gate -> parametric EQ (up to 8 bands) -> compressor -> limiter
+//   gain (trim) -> channels (L / R routing, phase) -> noise gate -> parametric EQ (up to 8 bands)
+//   -> compressor -> reverb -> limiter
 // Inputs: then the fader, «Звук», automix, buses. Buses: the bus sum goes through it, then the bus
 // fader and mute, then everything the bus feeds (stream / recording mixes, devices, calls).
 //
@@ -40,6 +41,10 @@ constexpr double kGainMinDb = -60.0;
 constexpr double kEqOutputDb = 24.0; // the EQ's output gain: ±24 dB
 
 enum class BandType : int { Bell = 0, LowShelf, HighShelf, LowCut, HighCut, Notch };
+// The channels block: what reaches the left and the right channel (a stereo mic with one live side: «left to both»)
+enum class ChannelMode : int { Stereo = 0, LeftBoth, RightBoth, Swap, Mono };
+const char *ChannelModeKey(ChannelMode m); // "stereo", "left", "right", "swap", "mono"
+bool ChannelModeFromKey(const char *key, ChannelMode &out);
 const char *BandTypeKey(BandType t); // "bell", "lowshelf", ... (saved, commands)
 bool BandTypeFromKey(const char *key, BandType &out);
 
@@ -55,6 +60,9 @@ struct Band {
 struct Params {
 	double trim = 1.0; // linear gain before everything (input gain / bus gain), 0..100 (+40 dB)
 	bool bypass = false; // all effects off at once (the gain stays)
+
+	ChannelMode channels = ChannelMode::Stereo; // not bypassed: it fixes the signal, not an effect
+	bool invertL = false, invertR = false;      // phase of the left / right channel
 
 	bool gateOn = false;
 	double gateThreshold = -50.0; // dBFS
@@ -76,17 +84,30 @@ struct Params {
 	double compKnee = 6.0;        // dB
 	double compMakeup = 0.0;      // dB (-12..+40)
 
+	bool revOn = false;
+	double revRoom = 0.5;     // size of the room 0..1 (the length of its reflections)
+	double revDecay = 1.6;    // s, the tail (RT60), 0.2..10
+	double revPreDelay = 15;  // ms before the reflections, 0..200
+	double revDamp = 0.4;     // 0..1: how fast the highs die (a dull, carpeted room = 1)
+	double revWidth = 1.0;    // 0 mono .. 1 wide
+	double revMix = 0.25;     // 0 dry .. 1 only the reverb
+
 	bool limOn = false;
 	double limCeiling = -1.0;  // dBFS
 	double limRelease = 60.0;  // ms
 	double limLookahead = 2.0; // ms (1..5)
 
-	bool AnyEffect() const { return !bypass && (gateOn || (eqOn && (bands > 0 || eqOutput != 0.0)) || compOn || limOn); }
+	bool Routing() const { return channels != ChannelMode::Stereo || invertL || invertR; }
+	bool AnyEffect() const { return Routing() || (!bypass && (gateOn || (eqOn && (bands > 0 || eqOutput != 0.0)) || compOn || revOn || limOn)); }
 	void Clamp();
 };
 
 // Presets of the EQ (bands only): "voice", "music", "phone", "flat"
 bool EqPreset(const char *key, Params &p);
+// Presets of the reverb (its knobs, not on / off): "room", "studio", "hall", "plate", "church"
+bool ReverbPreset(const char *key, Params &p);
+// Reverb time of a comb filter of `delay` seconds with feedback g: the feedback for a wanted RT60
+double ReverbFeedback(double delaySec, double rt60);
 
 // Static math shared by the DSP, the UI curve and the tests
 struct Biquad {

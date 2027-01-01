@@ -2137,6 +2137,42 @@ Return feed to the guest: %7</source>
         <source>&lt;channel 1–4&gt; show|hide|toggle [input] | assign &lt;input&gt; | input &lt;input&gt; | transition cut|fade|slide [ms]</source>
         <translation>&lt;канал 1–4&gt; show|hide|toggle [вход] | assign &lt;вход&gt; | input &lt;вход&gt; | transition cut|fade|slide [мс]</translation>
     </message>
+    <message>
+        <source>&lt;input&gt; stereo|left|right|swap|mono</source>
+        <translation>&lt;вход&gt; stereo|left|right|swap|mono</translation>
+    </message>
+    <message>
+        <source>The input&apos;s channels: as they come, the left or the right in both, swapped, or mono</source>
+        <translation>Каналы входа: как приходят, левый или правый в оба, поменять местами или моно</translation>
+    </message>
+    <message>
+        <source>Channels of an input</source>
+        <translation>Каналы входа</translation>
+    </message>
+    <message>
+        <source>channels</source>
+        <translation>каналы</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; on|off|toggle|room|studio|hall|plate|church [mix 0–100]</source>
+        <translation>&lt;вход&gt; on|off|toggle|room|studio|hall|plate|church [доля 0–100]</translation>
+    </message>
+    <message>
+        <source>The input&apos;s reverb: on / off, or a preset (it turns it on); the mix in %</source>
+        <translation>Реверберация входа: вкл / выкл или пресет (он её включает); доля в %</translation>
+    </message>
+    <message>
+        <source>Reverb of an input</source>
+        <translation>Реверберация входа</translation>
+    </message>
+    <message>
+        <source>reverb</source>
+        <translation>реверберация</translation>
+    </message>
+    <message>
+        <source>mix, %</source>
+        <translation>доля, %</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -5755,6 +5791,114 @@ Pictures on air change at once.</source>
     <message>
         <source>Balance: left −100, centre 0, right 100.</source>
         <translation>Баланс: влево −100, центр 0, вправо 100.</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Каналы</translation>
+    </message>
+    <message>
+        <source>Stereo (as it comes)</source>
+        <translation>Стерео (как приходит)</translation>
+    </message>
+    <message>
+        <source>Left to both</source>
+        <translation>Левый в оба</translation>
+    </message>
+    <message>
+        <source>Right to both</source>
+        <translation>Правый в оба</translation>
+    </message>
+    <message>
+        <source>Swap left and right</source>
+        <translation>Поменять левый и правый</translation>
+    </message>
+    <message>
+        <source>Mono (left + right)</source>
+        <translation>Моно (левый + правый)</translation>
+    </message>
+    <message>
+        <source>First in the processing: a mic set up as stereo with only one side live - «Left to both» puts its sound in both channels. Works even with «Bypass all».</source>
+        <translation>Первым в обработке: микрофон настроен как стерео, а звук только с одной стороны — «Левый в оба» кладёт его в оба канала. Работает и при «Обойти всё».</translation>
+    </message>
+    <message>
+        <source>Phase L ⟲</source>
+        <translation>Фаза L ⟲</translation>
+    </message>
+    <message>
+        <source>Phase R ⟲</source>
+        <translation>Фаза R ⟲</translation>
+    </message>
+    <message>
+        <source>Invert the left channel&apos;s phase (two mics cancelling each other)</source>
+        <translation>Перевернуть фазу левого канала (два микрофона гасят друг друга)</translation>
+    </message>
+    <message>
+        <source>Invert the right channel&apos;s phase</source>
+        <translation>Перевернуть фазу правого канала</translation>
+    </message>
+    <message>
+        <source>Reverb</source>
+        <translation>Реверберация</translation>
+    </message>
+    <message>
+        <source>A room around the sound: size, tail, pre-delay, dullness, width and how much of it</source>
+        <translation>Комната вокруг звука: размер, хвост, задержка, глухость, ширина и сколько её</translation>
+    </message>
+    <message>
+        <source>Room</source>
+        <translation>Комната</translation>
+    </message>
+    <message>
+        <source>Decay</source>
+        <translation>Хвост</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <translation> с</translation>
+    </message>
+    <message>
+        <source>Pre-delay</source>
+        <translation>Задержка</translation>
+    </message>
+    <message>
+        <source>Dull</source>
+        <translation>Глухость</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>Ширина</translation>
+    </message>
+    <message>
+        <source>Mix</source>
+        <translation>Доля</translation>
+    </message>
+    <message>
+        <source>— preset —</source>
+        <translation>— пресет —</translation>
+    </message>
+    <message>
+        <source>Small room</source>
+        <translation>Маленькая комната</translation>
+    </message>
+    <message>
+        <source>Studio</source>
+        <translation>Студия</translation>
+    </message>
+    <message>
+        <source>Hall</source>
+        <translation>Зал</translation>
+    </message>
+    <message>
+        <source>Plate</source>
+        <translation>Плита</translation>
+    </message>
+    <message>
+        <source>Church</source>
+        <translation>Собор</translation>
+    </message>
+    <message>
+        <source>Order: gain → channels → noise gate → EQ → compressor → reverb → limiter → fader</source>
+        <translation>Порядок: усиление → каналы → шумодав → эквалайзер → компрессор → реверберация → лимитер → фейдер</translation>
     </message>
 </context>
 <context>

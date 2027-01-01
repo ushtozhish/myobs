@@ -61,6 +61,64 @@ bool BandTypeFromKey(const char *key, BandType &out)
 	return false;
 }
 
+const char *ChannelModeKey(ChannelMode m)
+{
+	switch (m) {
+	case ChannelMode::LeftBoth:
+		return "left";
+	case ChannelMode::RightBoth:
+		return "right";
+	case ChannelMode::Swap:
+		return "swap";
+	case ChannelMode::Mono:
+		return "mono";
+	default:
+		return "stereo";
+	}
+}
+
+bool ChannelModeFromKey(const char *key, ChannelMode &out)
+{
+	if (!key)
+		return false;
+	for (int m = 0; m <= (int)ChannelMode::Mono; m++)
+		if (std::strcmp(key, ChannelModeKey((ChannelMode)m)) == 0) {
+			out = (ChannelMode)m;
+			return true;
+		}
+	return false;
+}
+
+double ReverbFeedback(double delaySec, double rt60)
+{
+	/* after rt60 seconds the loop has gone round rt60 / delay times and is 60 dB down */
+	return std::pow(10.0, -3.0 * delaySec / std::max(0.05, rt60));
+}
+
+bool ReverbPreset(const char *key, Params &p)
+{
+	struct R {
+		const char *k;
+		double room, decay, pre, damp, width, mix;
+	};
+	static const R presets[] = {
+		{"room", 0.35, 0.7, 5, 0.55, 0.8, 0.18},   {"studio", 0.5, 1.2, 12, 0.45, 1.0, 0.2},
+		{"hall", 0.85, 2.8, 30, 0.35, 1.0, 0.28},  {"plate", 0.6, 1.8, 0, 0.15, 1.0, 0.25},
+		{"church", 1.0, 5.5, 45, 0.3, 1.0, 0.32},
+	};
+	for (const R &r : presets)
+		if (key && std::strcmp(key, r.k) == 0) {
+			p.revRoom = r.room;
+			p.revDecay = r.decay;
+			p.revPreDelay = r.pre;
+			p.revDamp = r.damp;
+			p.revWidth = r.width;
+			p.revMix = r.mix;
+			return true;
+		}
+	return false;
+}
+
 void Params::Clamp()
 {
 	trim = std::clamp(trim, 0.0, kGainMaxLin);
@@ -85,6 +143,14 @@ void Params::Clamp()
 	compRelease = std::clamp(compRelease, 5.0, 5000.0);
 	compKnee = std::clamp(compKnee, 0.0, 24.0);
 	compMakeup = std::clamp(compMakeup, -12.0, kGainMaxDb);
+	if ((int)channels < 0 || (int)channels > (int)ChannelMode::Mono)
+		channels = ChannelMode::Stereo;
+	revRoom = std::clamp(revRoom, 0.0, 1.0);
+	revDecay = std::clamp(revDecay, 0.2, 10.0);
+	revPreDelay = std::clamp(revPreDelay, 0.0, 200.0);
+	revDamp = std::clamp(revDamp, 0.0, 1.0);
+	revWidth = std::clamp(revWidth, 0.0, 1.0);
+	revMix = std::clamp(revMix, 0.0, 1.0);
 	limCeiling = std::clamp(limCeiling, -30.0, 0.0);
 	limRelease = std::clamp(limRelease, 1.0, 2000.0);
 	limLookahead = std::clamp(limLookahead, 1.0, 5.0);
@@ -255,7 +321,7 @@ public:
 		}
 		/* nothing to do: the gain is 1 and every effect is off and faded out */
 		const bool idle = !p_.AnyEffect() && trimNow_ == p_.trim && p_.trim == 1.0 && gateWet_ == 0.0 && compWet_ == 0.0 &&
-				  limWet_ == 0.0 && !AnyBandWet() && eqOutNow_ == 1.0;
+				  limWet_ == 0.0 && revWet_ == 0.0 && !AnyBandWet() && eqOutNow_ == 1.0;
 		if (idle) {
 			stale_ = true;
 			if (meters_) {
@@ -286,6 +352,34 @@ public:
 				const double eqOut = out0 + (out1 - out0) * (double)(i + 1) / (double)n;
 				for (size_t c = 0; c < channels; c++)
 					x[c] = (double)data[c][k] * t;
+
+				/* channels: the left / right routing and phase (a stereo mic with one live side) */
+				if (channels >= 2 && route_) {
+					const double l = x[0], rr = x[1];
+					switch (p_.channels) {
+					case ChannelMode::LeftBoth:
+						x[0] = x[1] = l;
+						break;
+					case ChannelMode::RightBoth:
+						x[0] = x[1] = rr;
+						break;
+					case ChannelMode::Swap:
+						x[0] = rr;
+						x[1] = l;
+						break;
+					case ChannelMode::Mono:
+						x[0] = x[1] = 0.5 * (l + rr);
+						break;
+					default:
+						break;
+					}
+					if (p_.invertL)
+						x[0] = -x[0];
+					if (p_.invertR)
+						x[1] = -x[1];
+				} else if (channels == 1 && p_.invertL) {
+					x[0] = -x[0];
+				}
 
 				/* noise gate */
 				gateWet_ = Step(gateWet_, gateTarget_, switchStep_);
@@ -352,6 +446,53 @@ public:
 					for (size_t c = 0; c < channels; c++)
 						x[c] *= g;
 					minComp = std::min(minComp, (float)DbToLin(compGr_));
+				}
+
+				/* reverb (Freeverb-style: 8 parallel damped combs into 4 allpasses per side, after a pre-delay) */
+				revWet_ = Step(revWet_, revTarget_, switchStep_);
+				if (revWet_ > 0.0 && !rev_[0].comb.empty()) {
+					double in = 0.0;
+					for (size_t c = 0; c < std::min<size_t>(channels, 2); c++)
+						in += x[c];
+					in /= (double)std::min<size_t>(channels, 2);
+					revPre_[revPrePos_] = (float)in;
+					const size_t rd = (revPrePos_ + revPre_.size() - revPreLen_) % revPre_.size();
+					revPrePos_ = (revPrePos_ + 1) % revPre_.size();
+					const double feed = (double)revPre_[rd] * 0.015;
+					double out[2] = {0.0, 0.0};
+					for (int side = 0; side < 2; side++) {
+						RevSide &rs = rev_[side];
+						double o = 0.0;
+						for (int i = 0; i < 8; i++) {
+							Comb &cb = rs.comb[(size_t)i];
+							const double y = cb.buf[cb.pos];
+							cb.store = y * (1.0 - revDampNow_) + cb.store * revDampNow_;
+							if (std::fabs(cb.store) < 1e-25)
+								cb.store = 0.0; /* no denormals in the tail */
+							cb.buf[cb.pos] = (float)(feed + cb.store * cb.fb);
+							cb.pos = (cb.pos + 1) % cb.buf.size();
+							o += y;
+						}
+						for (int i = 0; i < 4; i++) {
+							Comb &ap = rs.ap[(size_t)i];
+							const double b = ap.buf[ap.pos];
+							ap.buf[ap.pos] = (float)(o + b * 0.5);
+							ap.pos = (ap.pos + 1) % ap.buf.size();
+							o = b - o;
+						}
+						out[side] = o;
+					}
+					const double w1 = revWidth_ / 2.0 + 0.5, w2 = (1.0 - revWidth_) / 2.0;
+					const double wl = (out[0] * w1 + out[1] * w2) * 3.0, wr = (out[1] * w1 + out[0] * w2) * 3.0;
+					const double mix = revWet_ * revMix_;
+					if (channels >= 2) {
+						x[0] = x[0] * (1.0 - mix) + wl * mix;
+						x[1] = x[1] * (1.0 - mix) + wr * mix;
+						for (size_t c = 2; c < channels; c++)
+							x[c] *= 1.0 - mix;
+					} else {
+						x[0] = x[0] * (1.0 - mix) + 0.5 * (wl + wr) * mix;
+					}
 				}
 
 				/* limiter: look-ahead L samples, gain = moving average (L) of the windowed minimum
@@ -467,6 +608,31 @@ private:
 		L_ = 0; /* rebuilt by UpdateBlock */
 	}
 
+	/* Freeverb's tunings (44.1 kHz), scaled by the room (0.55..1.45) and the rate; the right side 23 samples longer */
+	void BuildReverb(double room, double rate)
+	{
+		static const int combs[8] = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617};
+		static const int aps[4] = {556, 441, 341, 225};
+		const double k = rate / 44100.0, sz = 0.55 + 0.9 * room;
+		for (int side = 0; side < 2; side++) {
+			RevSide &rs = rev_[side];
+			const int spread = side ? 23 : 0;
+			for (int i = 0; i < 8; i++) {
+				rs.comb[(size_t)i].buf.assign(std::max<size_t>(8, (size_t)std::lround((combs[i] + spread) * k * sz)), 0.0f);
+				rs.comb[(size_t)i].pos = 0;
+				rs.comb[(size_t)i].store = 0.0;
+			}
+			for (int i = 0; i < 4; i++) {
+				rs.ap[(size_t)i].buf.assign(std::max<size_t>(4, (size_t)std::lround((aps[i] + spread) * k)), 0.0f);
+				rs.ap[(size_t)i].pos = 0;
+			}
+		}
+		revPre_.assign((size_t)(0.21 * rate) + 2, 0.0f);
+		revPrePos_ = 0;
+		revRoomBuilt_ = room;
+		revRateBuilt_ = rate;
+	}
+
 	void BuildLimiter(size_t L)
 	{
 		L_ = std::max<size_t>(1, L);
@@ -549,6 +715,25 @@ private:
 			}
 		}
 
+		route_ = p_.Routing();
+		/* the reverb: a new room size or sample rate rebuilds its lines (faded out, rebuilt, faded in) */
+		const double roomWant = p_.revRoom;
+		if (rev_[0].comb.empty() || std::fabs(roomWant - revRoomBuilt_) > 0.02 || revRateBuilt_ != rate) {
+			if (revWet_ == 0.0 || rev_[0].comb.empty())
+				BuildReverb(roomWant, rate);
+			else
+				revTarget_ = 0.0;
+		}
+		if (!rev_[0].comb.empty() && std::fabs(roomWant - revRoomBuilt_) <= 0.02 && revRateBuilt_ == rate)
+			revTarget_ = fxOn && p_.revOn ? 1.0 : 0.0;
+		revMix_ = revMix_ + (p_.revMix - revMix_) * a;
+		revWidth_ = revWidth_ + (p_.revWidth - revWidth_) * a;
+		revDampNow_ = revDampNow_ + (p_.revDamp * 0.4 - revDampNow_) * a;
+		revPreLen_ = std::min(revPre_.size() - 1, (size_t)std::lround(p_.revPreDelay * 0.001 * rate));
+		for (RevSide &rs : rev_)
+			for (Comb &cb : rs.comb)
+				cb.fb = ReverbFeedback((double)cb.buf.size() / rate, p_.revDecay);
+
 		compTarget_ = fxOn && p_.compOn ? 1.0 : 0.0;
 		compAtt_ = TimeCoef(p_.compAttack, rate);
 		compRel_ = TimeCoef(p_.compRelease, rate);
@@ -607,6 +792,23 @@ private:
 	double eqOutNow_ = 1.0, eqOutFrom_ = 1.0;
 	/* compressor */
 	double compWet_ = 0, compTarget_ = 0, compEnv_ = 0, compGr_ = 0, compAtt_ = 0, compRel_ = 0, compDet_ = 0, makeupNow_ = 0;
+	/* channels */
+	bool route_ = false;
+	/* reverb */
+	struct Comb {
+		std::vector<float> buf;
+		size_t pos = 0;
+		double store = 0.0, fb = 0.0;
+	};
+	struct RevSide {
+		std::array<Comb, 8> comb;
+		std::array<Comb, 4> ap;
+	};
+	RevSide rev_[2];
+	std::vector<float> revPre_;
+	size_t revPrePos_ = 0, revPreLen_ = 0;
+	double revWet_ = 0, revTarget_ = 0, revMix_ = 0.25, revWidth_ = 1.0, revDampNow_ = 0.16;
+	double revRoomBuilt_ = -1.0, revRateBuilt_ = 0.0;
 	/* limiter */
 	double limWet_ = 0, limTarget_ = 0, ceilLin_ = 1, limRel_ = 0;
 	bool ceilInit_ = false;

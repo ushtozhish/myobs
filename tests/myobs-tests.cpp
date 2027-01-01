@@ -3152,6 +3152,93 @@ public:
 	void Push(const float *l, const float *, size_t n) override { probe.Add(l, n); }
 };
 
+/* the channels block and the reverb (core/audiofx) */
+void TestFxRouteReverb()
+{
+	using namespace myobs::fx;
+	const double R = 48000.0;
+	const size_t N = 480;
+	std::vector<float> l(N), r(N);
+	float *d[2] = {l.data(), r.data()};
+	auto fill = [&](double al, double ar) {
+		for (size_t i = 0; i < N; i++) {
+			l[i] = (float)(al * std::sin(2.0 * 3.14159265358979 * 440.0 * i / R));
+			r[i] = (float)(ar * std::sin(2.0 * 3.14159265358979 * 440.0 * i / R));
+		}
+	};
+	auto rms = [&](const std::vector<float> &v) {
+		double s = 0.0;
+		for (float x : v)
+			s += (double)x * x;
+		return std::sqrt(s / (double)v.size());
+	};
+	{
+		Chain c;
+		Params p = c.Get();
+		p.channels = ChannelMode::LeftBoth;
+		c.Set(p);
+		fill(0.5, 0.0); /* a stereo mic with only the left side live */
+		for (int k = 0; k < 4; k++) {
+			fill(0.5, 0.0);
+			c.Process(d, 2, N, R);
+		}
+		Check(std::fabs(rms(l) - rms(r)) < 1e-4 && rms(r) > 0.3, "fx channels: left to both - the right gets the left (" + std::to_string(rms(r)) + ")");
+		p.channels = ChannelMode::Swap;
+		c.Set(p);
+		fill(0.5, 0.0);
+		c.Process(d, 2, N, R);
+		Check(rms(l) < 1e-6 && rms(r) > 0.3, "fx channels: swap - the left goes right");
+		p.channels = ChannelMode::Mono;
+		p.invertR = true;
+		c.Set(p);
+		fill(0.5, 0.0);
+		c.Process(d, 2, N, R);
+		Check(std::fabs(l[100] + r[100]) < 1e-6 && std::fabs(l[100]) > 0.01, "fx channels: mono sum, the right's phase inverted");
+		p.bypass = true; /* «all effects off» does not undo the routing: it fixes the signal */
+		p.channels = ChannelMode::RightBoth;
+		p.invertR = false;
+		c.Set(p);
+		fill(0.0, 0.4);
+		c.Process(d, 2, N, R);
+		Check(rms(l) > 0.25, "fx channels: the routing stays with the effects bypassed");
+		ChannelMode m;
+		Check(ChannelModeFromKey("left", m) && m == ChannelMode::LeftBoth && std::string(ChannelModeKey(ChannelMode::Swap)) == "swap", "fx channels: keys");
+	}
+	{
+		/* reverb: an impulse gets a tail lasting about its decay; off = dry */
+		Check(std::fabs(20.0 * std::log10(std::pow(ReverbFeedback(0.03, 2.0), 2.0 / 0.03)) + 60.0) < 0.01, "fx reverb: the feedback for an RT60 is 60 dB down after it");
+		Chain c;
+		Params p = c.Get();
+		p.revOn = true;
+		p.revDecay = 1.0;
+		p.revMix = 1.0;
+		p.revPreDelay = 0.0;
+		c.Set(p);
+		double early = 0.0, later = 0.0, late = 0.0;
+		for (int blk = 0; blk < 300; blk++) { /* 3 s */
+			std::fill(l.begin(), l.end(), 0.0f);
+			std::fill(r.begin(), r.end(), 0.0f);
+			if (blk == 5)
+				l[0] = r[0] = 1.0f;
+			c.Process(d, 2, N, R);
+			const double e = rms(l) + rms(r);
+			if (blk >= 6 && blk < 16)
+				early += e;
+			else if (blk >= 55 && blk < 65)
+				later += e;
+			else if (blk >= 205 && blk < 215)
+				late += e;
+		}
+		const double dropDb = 20.0 * std::log10((later + 1e-12) / (early + 1e-12));
+		std::printf("  reverb: early %.2e, after 0.5 s %.2e (%.1f dB), after 2 s %.2e\n", early, later, dropDb, late);
+		Check(early > 1e-4, "fx reverb: an impulse makes reflections");
+		Check(dropDb < -12.0 && dropDb > -60.0, "fx reverb: the tail fades over its decay (" + std::to_string(dropDb) + " dB after 0.5 s)");
+		Check(late < early * 1e-2, "fx reverb: 2 s later (decay 1 s) the tail is gone");
+		Params q;
+		Check(ReverbPreset("hall", q) && q.revDecay > 2.0 && !ReverbPreset("nope", q), "fx reverb: presets");
+	}
+}
+
 /* on the engine: a regular (queued) input and the buses */
 void TestSoundFx()
 {
@@ -4813,6 +4900,7 @@ int main()
 		{"Encoder", enctest::Run},
 		{"ScreenBuses", TestScreenBuses},
 		{"FxDsp", TestFxDsp},
+		{"FxRouteReverb", TestFxRouteReverb},
 		{"SoundFx", TestSoundFx},
 		{"ClipEffects", TestClipEffects},
 		{"ClipChaos", TestClipChaos},

@@ -772,6 +772,46 @@ public:
 		auto *v = new QVBoxLayout(this);
 		v->setContentsMargins(0, 0, 0, 0);
 
+		/* the channels: what reaches the left and the right (a stereo mic with one live side), their phase */
+		{
+			auto *row = new QHBoxLayout();
+			auto *cl = new QLabel(QString("<b>%1</b>").arg(TR("Sound", "Channels").toHtmlEscaped()), this);
+			row->addWidget(cl);
+			chanMode_ = new QComboBox(this);
+			chanMode_->setObjectName("fxChannels");
+			chanMode_->addItem(TR("Sound", "Stereo (as it comes)"), (int)fx::ChannelMode::Stereo);
+			chanMode_->addItem(TR("Sound", "Left to both"), (int)fx::ChannelMode::LeftBoth);
+			chanMode_->addItem(TR("Sound", "Right to both"), (int)fx::ChannelMode::RightBoth);
+			chanMode_->addItem(TR("Sound", "Swap left and right"), (int)fx::ChannelMode::Swap);
+			chanMode_->addItem(TR("Sound", "Mono (left + right)"), (int)fx::ChannelMode::Mono);
+			chanMode_->setToolTip(TR("Sound", "First in the processing: a mic set up as stereo with only one side live - «Left to both» puts its sound in both channels. Works even with «Bypass all»."));
+			connect(chanMode_, QOverload<int>::of(&QComboBox::activated), this, [this](int i) {
+				p_.channels = (fx::ChannelMode)chanMode_->itemData(i).toInt();
+				Apply();
+			});
+			row->addWidget(chanMode_);
+			invL_ = new QCheckBox(TR("Sound", "Phase L ⟲"), this);
+			invR_ = new QCheckBox(TR("Sound", "Phase R ⟲"), this);
+			invL_->setToolTip(TR("Sound", "Invert the left channel's phase (two mics cancelling each other)"));
+			invR_->setToolTip(TR("Sound", "Invert the right channel's phase"));
+			connect(invL_, &QCheckBox::toggled, this, [this](bool b) {
+				if (syncing_)
+					return;
+				p_.invertL = b;
+				Apply();
+			});
+			connect(invR_, &QCheckBox::toggled, this, [this](bool b) {
+				if (syncing_)
+					return;
+				p_.invertR = b;
+				Apply();
+			});
+			row->addWidget(invL_);
+			row->addWidget(invR_);
+			row->addStretch(1);
+			v->addLayout(row);
+		}
+
 		/* the EQ */
 		auto *eqBox = new QGroupBox(TR("Sound", "Parametric EQ"), this);
 		auto *ev = new QVBoxLayout(eqBox);
@@ -1001,6 +1041,34 @@ public:
 			f->addWidget(cGr_, 2, 0, 1, 3);
 		}
 		{
+			auto *f = Group(dyn, TR("Sound", "Reverb"), TR("Sound", "A room around the sound: size, tail, pre-delay, dullness, width and how much of it"),
+					&revOn_, &fx::Params::revOn);
+			KnobAt(f, 0, 0, TR("Sound", "Room"), {0, 1, 0.5, 2, QString()}, &fx::Params::revRoom);
+			KnobAt(f, 0, 1, TR("Sound", "Decay"), {0.2, 10, 1.6, 1, TR("Sound", " s"), true}, &fx::Params::revDecay);
+			KnobAt(f, 0, 2, TR("Sound", "Pre-delay"), {0, 200, 15, 0, TR("Sound", " ms")}, &fx::Params::revPreDelay);
+			KnobAt(f, 1, 0, TR("Sound", "Dull"), {0, 1, 0.4, 2, QString()}, &fx::Params::revDamp);
+			KnobAt(f, 1, 1, TR("Sound", "Width"), {0, 1, 1.0, 2, QString()}, &fx::Params::revWidth);
+			KnobAt(f, 1, 2, TR("Sound", "Mix"), {0, 1, 0.25, 2, QString()}, &fx::Params::revMix);
+			revPreset_ = new QComboBox(f->parentWidget());
+			revPreset_->setObjectName("fxReverbPreset");
+			revPreset_->addItem(TR("Sound", "— preset —"), "");
+			revPreset_->addItem(TR("Sound", "Small room"), "room");
+			revPreset_->addItem(TR("Sound", "Studio"), "studio");
+			revPreset_->addItem(TR("Sound", "Hall"), "hall");
+			revPreset_->addItem(TR("Sound", "Plate"), "plate");
+			revPreset_->addItem(TR("Sound", "Church"), "church");
+			connect(revPreset_, QOverload<int>::of(&QComboBox::activated), this, [this](int i) {
+				const QString k = revPreset_->itemData(i).toString();
+				if (k.isEmpty())
+					return;
+				fx::ReverbPreset(k.toLatin1().constData(), p_);
+				p_.revOn = true;
+				Apply();
+				revPreset_->setCurrentIndex(0);
+			});
+			f->addWidget(revPreset_, 2, 0, 1, 3);
+		}
+		{
 			auto *f = Group(dyn, TR("Sound", "Limiter (last)"),
 					TR("Sound", "Brickwall with look-ahead: the sound never goes above the ceiling, whatever the gain"), &limOn_,
 					&fx::Params::limOn);
@@ -1012,7 +1080,7 @@ public:
 			f->addWidget(lGr_, 2, 0, 1, 3);
 		}
 		v->addLayout(dyn);
-		auto *order = new QLabel(TR("Sound", "Order: gain → noise gate → EQ → compressor → limiter → fader"), this);
+		auto *order = new QLabel(TR("Sound", "Order: gain → channels → noise gate → EQ → compressor → reverb → limiter → fader"), this);
 		order->setObjectName("settingsNote");
 		order->setWordWrap(true);
 		v->addWidget(order);
@@ -1114,7 +1182,11 @@ private:
 	void Sync()
 	{
 		syncing_ = true;
-		const QSignalBlocker b1(eqOn_), b2(bypass_), b3(gateOn_), b4(compOn_), b5(limOn_);
+		const QSignalBlocker b1(eqOn_), b2(bypass_), b3(gateOn_), b4(compOn_), b5(limOn_), b6(revOn_), b7(chanMode_), b8(invL_), b9(invR_);
+		revOn_->setChecked(p_.revOn);
+		chanMode_->setCurrentIndex(std::max(0, chanMode_->findData((int)p_.channels)));
+		invL_->setChecked(p_.invertL);
+		invR_->setChecked(p_.invertR);
 		eqOn_->setChecked(p_.eqOn);
 		bypass_->setChecked(p_.bypass);
 		gateOn_->setChecked(p_.gateOn);
@@ -1144,6 +1216,8 @@ private:
 	bool syncing_ = false;
 	EqGraph *graph_ = nullptr;
 	QCheckBox *eqOn_ = nullptr, *bandOn_ = nullptr, *gateOn_ = nullptr, *compOn_ = nullptr, *limOn_ = nullptr;
+	QCheckBox *revOn_ = nullptr, *invL_ = nullptr, *invR_ = nullptr;
+	QComboBox *chanMode_ = nullptr, *revPreset_ = nullptr;
 	QComboBox *preset_ = nullptr, *type_ = nullptr, *slope_ = nullptr;
 	QPushButton *bypass_ = nullptr;
 	std::array<QPushButton *, fx::kMaxBands> bandBtns_{};

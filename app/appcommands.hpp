@@ -554,6 +554,41 @@ inline void RegisterCommands(const Context &c)
 		inputs->ScheduleSave();
 		return true;
 	});
+	/* channels <input> stereo|left|right|swap|mono: the input's channels block (a stereo mic with one live side) */
+	bus.Register("channels", [sw, inputs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *src = i >= 0 ? sw->InputSource(i) : nullptr;
+		myobs::fx::ChannelMode m;
+		if (!src || a.size() < 2 || !myobs::fx::ChannelModeFromKey(myobs::ArgText(a, 1).c_str(), m))
+			return false;
+		auto chain = myobs::fx::InputChain(src);
+		myobs::fx::Params p = chain->Get();
+		p.channels = m;
+		chain->Set(p);
+		inputs->ScheduleSave();
+		return true;
+	});
+	/* reverb <input> on|off|toggle|<preset> [mix 0..100]: the input's reverb */
+	bus.Register("reverb", [sw, inputs](const CommandArgs &a) {
+		const int i = FindInput(sw, a, 0);
+		obs_source_t *src = i >= 0 ? sw->InputSource(i) : nullptr;
+		if (!src || a.size() < 2)
+			return false;
+		auto chain = myobs::fx::InputChain(src);
+		myobs::fx::Params p = chain->Get();
+		const std::string w = myobs::ArgText(a, 1);
+		if (w == "on" || w == "off" || w == "toggle")
+			p.revOn = w == "on" ? true : w == "off" ? false : !p.revOn;
+		else if (myobs::fx::ReverbPreset(w.c_str(), p))
+			p.revOn = true;
+		else
+			return false;
+		if (a.size() > 2)
+			p.revMix = std::clamp(myobs::ArgNumber(a, 2, p.revMix * 100.0) / 100.0, 0.0, 1.0);
+		chain->Set(p);
+		inputs->ScheduleSave();
+		return true;
+	});
 	/* mute <input> [1|0]: older name (saved hot keys, OSC set-ups), not in the catalogue any more */
 	bus.Register("mute", [sw, inputs](const CommandArgs &a) {
 		const int i = FindInput(sw, a, 0);

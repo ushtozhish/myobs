@@ -2137,6 +2137,42 @@ Return feed to the guest: %7</source>
         <source>&lt;channel 1–4&gt; show|hide|toggle [input] | assign &lt;input&gt; | input &lt;input&gt; | transition cut|fade|slide [ms]</source>
         <translation>&lt;арна 1–4&gt; show|hide|toggle [кіріс] | assign &lt;кіріс&gt; | input &lt;кіріс&gt; | transition cut|fade|slide [мс]</translation>
     </message>
+    <message>
+        <source>&lt;input&gt; stereo|left|right|swap|mono</source>
+        <translation>&lt;кіріс&gt; stereo|left|right|swap|mono</translation>
+    </message>
+    <message>
+        <source>The input&apos;s channels: as they come, the left or the right in both, swapped, or mono</source>
+        <translation>Кіріс арналары: келгендей, сол не оң екеуіне, ауыстыру немесе моно</translation>
+    </message>
+    <message>
+        <source>Channels of an input</source>
+        <translation>Кіріс арналары</translation>
+    </message>
+    <message>
+        <source>channels</source>
+        <translation>арналар</translation>
+    </message>
+    <message>
+        <source>&lt;input&gt; on|off|toggle|room|studio|hall|plate|church [mix 0–100]</source>
+        <translation>&lt;кіріс&gt; on|off|toggle|room|studio|hall|plate|church [үлес 0–100]</translation>
+    </message>
+    <message>
+        <source>The input&apos;s reverb: on / off, or a preset (it turns it on); the mix in %</source>
+        <translation>Кіріс реверберациясы: қосу / өшіру немесе пресет (оны қосады); үлесі %-бен</translation>
+    </message>
+    <message>
+        <source>Reverb of an input</source>
+        <translation>Кіріс реверберациясы</translation>
+    </message>
+    <message>
+        <source>reverb</source>
+        <translation>реверберация</translation>
+    </message>
+    <message>
+        <source>mix, %</source>
+        <translation>үлес, %</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -5755,6 +5791,114 @@ Pictures on air change at once.</source>
     <message>
         <source>Balance: left −100, centre 0, right 100.</source>
         <translation>Баланс: солға −100, ортада 0, оңға 100.</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Арналар</translation>
+    </message>
+    <message>
+        <source>Stereo (as it comes)</source>
+        <translation>Стерео (келгендей)</translation>
+    </message>
+    <message>
+        <source>Left to both</source>
+        <translation>Сол жақты екеуіне</translation>
+    </message>
+    <message>
+        <source>Right to both</source>
+        <translation>Оң жақты екеуіне</translation>
+    </message>
+    <message>
+        <source>Swap left and right</source>
+        <translation>Сол мен оңды ауыстыру</translation>
+    </message>
+    <message>
+        <source>Mono (left + right)</source>
+        <translation>Моно (сол + оң)</translation>
+    </message>
+    <message>
+        <source>First in the processing: a mic set up as stereo with only one side live - «Left to both» puts its sound in both channels. Works even with «Bypass all».</source>
+        <translation>Өңдеуде бірінші: микрофон стерео ретінде бапталған, бірақ дыбыс тек бір жақтан — «Сол жақты екеуіне» оны екі арнаға да салады. «Барлығын айналып өту» кезінде де жұмыс істейді.</translation>
+    </message>
+    <message>
+        <source>Phase L ⟲</source>
+        <translation>L фазасы ⟲</translation>
+    </message>
+    <message>
+        <source>Phase R ⟲</source>
+        <translation>R фазасы ⟲</translation>
+    </message>
+    <message>
+        <source>Invert the left channel&apos;s phase (two mics cancelling each other)</source>
+        <translation>Сол арнаның фазасын аудару (екі микрофон бірін-бірі сөндіреді)</translation>
+    </message>
+    <message>
+        <source>Invert the right channel&apos;s phase</source>
+        <translation>Оң арнаның фазасын аудару</translation>
+    </message>
+    <message>
+        <source>Reverb</source>
+        <translation>Реверберация</translation>
+    </message>
+    <message>
+        <source>A room around the sound: size, tail, pre-delay, dullness, width and how much of it</source>
+        <translation>Дыбыс айналасындағы бөлме: өлшемі, құйрығы, кідірісі, тұйықтығы, ені және мөлшері</translation>
+    </message>
+    <message>
+        <source>Room</source>
+        <translation>Бөлме</translation>
+    </message>
+    <message>
+        <source>Decay</source>
+        <translation>Өшу</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <translation> с</translation>
+    </message>
+    <message>
+        <source>Pre-delay</source>
+        <translation>Кідіріс</translation>
+    </message>
+    <message>
+        <source>Dull</source>
+        <translation>Тұйықтық</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>Ені</translation>
+    </message>
+    <message>
+        <source>Mix</source>
+        <translation>Үлесі</translation>
+    </message>
+    <message>
+        <source>— preset —</source>
+        <translation>— пресет —</translation>
+    </message>
+    <message>
+        <source>Small room</source>
+        <translation>Шағын бөлме</translation>
+    </message>
+    <message>
+        <source>Studio</source>
+        <translation>Студия</translation>
+    </message>
+    <message>
+        <source>Hall</source>
+        <translation>Зал</translation>
+    </message>
+    <message>
+        <source>Plate</source>
+        <translation>Пластина</translation>
+    </message>
+    <message>
+        <source>Church</source>
+        <translation>Шіркеу</translation>
+    </message>
+    <message>
+        <source>Order: gain → channels → noise gate → EQ → compressor → reverb → limiter → fader</source>
+        <translation>Реті: күшейту → арналар → шу басқыш → эквалайзер → компрессор → реверберация → лимитер → фейдер</translation>
     </message>
 </context>
 <context>
