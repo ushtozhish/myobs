@@ -2647,6 +2647,7 @@ private:
 			if (myobs::IsStudio(in.source) && !InputTile::Vertical() && columns_ >= 2) {
 				/* «3D студия»: its controls on the right - the card takes two places */
 				auto *panel = new studioui::StudioPanel(sw_, i, t);
+				panel->onSave = [this]() { ScheduleSave(); };
 				panel->onSettings = [this]() {
 					ScheduleSave();
 					QMetaObject::invokeMethod(this, [this]() { RebuildTiles(); }, Qt::QueuedConnection);

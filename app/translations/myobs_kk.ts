@@ -10034,6 +10034,70 @@ I / O — ағымдағы кадрда кіру / шығу нүктесі; сү
         <source>Built-in: %1</source>
         <translation>Кірістірілген: %1</translation>
     </message>
+    <message>
+        <source>Drag - move the camera · wheel - closer / further · Shift + drag - turn · right click - this angle back</source>
+        <translation>Сүйреу — камераны жылжыту · дөңгелек — жақын / алыс · Shift + сүйреу — бұру · оң батырма — бұл жоспарды қайтару</translation>
+    </message>
+    <message>
+        <source>Click a screen or the presenter · drag an arrow - along it, the centre - across · wheel - size · Shift + wheel - turn · right click - back to its place</source>
+        <translation>Экранды не жүргізушіні басыңыз · нұсқаманы сүйреу — бойымен, ортасын — сурет бойынша · дөңгелек — өлшем · Shift + дөңгелек — бұру · оң батырма — орнына</translation>
+    </message>
+    <message>
+        <source>Set up the studio — %1</source>
+        <translation>Студияны баптау — %1</translation>
+    </message>
+    <message>
+        <source>Camera of an angle</source>
+        <translation>Жоспар камерасы</translation>
+    </message>
+    <message>
+        <source>The set (screens, presenter)</source>
+        <translation>Декорация (экрандар, жүргізуші)</translation>
+    </message>
+    <message>
+        <source>Angle:</source>
+        <translation>Жоспар:</translation>
+    </message>
+    <message>
+        <source>Angle back to its place</source>
+        <translation>Жоспарды орнына</translation>
+    </message>
+    <message>
+        <source>The set back to its places</source>
+        <translation>Декорацияны орнына</translation>
+    </message>
+    <message>
+        <source>Reflections</source>
+        <translation>Шағылысулар</translation>
+    </message>
+    <message>
+        <source>Strength</source>
+        <translation>Күші</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>Ұзындығы</translation>
+    </message>
+    <message>
+        <source>Gap</source>
+        <translation>Аралық</translation>
+    </message>
+    <message>
+        <source>Fade</source>
+        <translation>Өшу</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Дайын</translation>
+    </message>
+    <message>
+        <source>Set up the studio…</source>
+        <translation>Студияны баптау…</translation>
+    </message>
+    <message>
+        <source>Where each angle&apos;s camera ends, where the screens and the presenter stand, the reflections - on the live picture</source>
+        <translation>Әр жоспар камерасы қайда тоқтайды, экрандар мен жүргізуші қайда тұрады, шағылысулар — тірі суретте</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>

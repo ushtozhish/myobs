@@ -21,6 +21,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace myobs {
 
@@ -45,10 +46,41 @@ enum class StudioSpeed { Cut = 0, Fast = 1, Medium = 2, Slow = 3 };
 uint32_t StudioSpeedMs(StudioSpeed s);
 bool StudioSpeedFromName(const std::string &name, StudioSpeed &out); // cut|fast|medium|slow (and c f m s)
 
+constexpr int kStudioMaxAngles = kStudioMaxScreens + 2; // the wide shot, up to 4 screens, the presenter
+// The operator's corrections («Настроить студию»), saved with the input:
+//  - the end point of each angle: moved along the camera's own axes (right, up, forward = closer) and turned;
+//    an angle on a screen left untouched still ends pixel for pixel on its source
+//  - each screen (0..3) and the presenter (4): moved (world units), scaled, turned (degrees)
+//  - the reflections: strength, length (part of the screen mirrored), gap (further from the screen), fade
+struct StudioCamOffset {
+	double dx = 0, dy = 0, dz = 0, yaw = 0;
+};
+struct StudioObjOffset {
+	double dx = 0, dy = 0, dz = 0, scale = 1.0, rot = 0;
+};
+struct StudioExtras {
+	StudioCamOffset cam[kStudioMaxAngles];
+	StudioObjOffset obj[kStudioMaxScreens + 1];
+	double reflStrength = 0.24, reflLength = 0.45, reflGap = 0.0, reflFade = 2.0;
+};
+// what the camera showed last: for the editor's handles (objects in world units)
+struct StudioViewObject {
+	int id; // 0..3 screens, 4 the presenter
+	double x, y, z, w, h, rot;
+};
+struct StudioView {
+	uint32_t w = 0, h = 0;
+	double cam[4] = {0, 0, 10, 0}; // x, y, z, yaw
+	std::vector<StudioViewObject> objects;
+};
+bool StudioViewProject(const StudioView &v, double x, double y, double z, double &px, double &py);
+
 struct StudioState; // the camera and the textures of one studio input (blank.cpp holds it)
 StudioState *StudioCreate();
 void StudioDestroy(StudioState *s); // inside the graphics context
 void StudioSetLook(StudioState *s, int tmpl, int look, bool reflections, bool flat = false); // flat: straight screens
+void StudioSetExtras(StudioState *s, const StudioExtras &x);
+bool StudioLastView(StudioState *s, StudioView &v);
 void StudioSetAngle(StudioState *s, int angle, uint32_t ms);
 int StudioTargetAngle(const StudioState *s);
 bool StudioMoving(const StudioState *s);

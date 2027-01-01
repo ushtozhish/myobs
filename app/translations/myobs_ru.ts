@@ -10034,6 +10034,70 @@ I / O — точка входа / выхода на текущем кадре; E
         <source>Built-in: %1</source>
         <translation>Встроенный: %1</translation>
     </message>
+    <message>
+        <source>Drag - move the camera · wheel - closer / further · Shift + drag - turn · right click - this angle back</source>
+        <translation>Тянуть — двигать камеру · колесо — ближе / дальше · Shift + тянуть — повернуть · правая кнопка — вернуть этот план</translation>
+    </message>
+    <message>
+        <source>Click a screen or the presenter · drag an arrow - along it, the centre - across · wheel - size · Shift + wheel - turn · right click - back to its place</source>
+        <translation>Щёлкните экран или ведущего · тянуть стрелку — вдоль неё, центр — по картинке · колесо — размер · Shift + колесо — поворот · правая кнопка — на место</translation>
+    </message>
+    <message>
+        <source>Set up the studio — %1</source>
+        <translation>Настройка студии — %1</translation>
+    </message>
+    <message>
+        <source>Camera of an angle</source>
+        <translation>Камера плана</translation>
+    </message>
+    <message>
+        <source>The set (screens, presenter)</source>
+        <translation>Декорация (экраны, ведущий)</translation>
+    </message>
+    <message>
+        <source>Angle:</source>
+        <translation>План:</translation>
+    </message>
+    <message>
+        <source>Angle back to its place</source>
+        <translation>План на место</translation>
+    </message>
+    <message>
+        <source>The set back to its places</source>
+        <translation>Декорацию на место</translation>
+    </message>
+    <message>
+        <source>Reflections</source>
+        <translation>Отражения</translation>
+    </message>
+    <message>
+        <source>Strength</source>
+        <translation>Сила</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>Длина</translation>
+    </message>
+    <message>
+        <source>Gap</source>
+        <translation>Отступ</translation>
+    </message>
+    <message>
+        <source>Fade</source>
+        <translation>Затухание</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Готово</translation>
+    </message>
+    <message>
+        <source>Set up the studio…</source>
+        <translation>Настроить студию…</translation>
+    </message>
+    <message>
+        <source>Where each angle&apos;s camera ends, where the screens and the presenter stand, the reflections - on the live picture</source>
+        <translation>Где заканчивается камера каждого плана, где стоят экраны и ведущий, отражения — прямо на живой картинке</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>

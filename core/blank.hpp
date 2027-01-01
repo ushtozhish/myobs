@@ -30,5 +30,9 @@ int StudioTemplateOf(obs_source_t *source); // -1: not a studio
 bool SetStudioAngle(obs_source_t *source, int angle, uint32_t ms);
 int StudioAngleOf(obs_source_t *source); // the angle the camera is at or flying to; -1: not a studio
 bool StudioCameraMoving(obs_source_t *source);
+// what the studio's camera showed last (the editor's handles); the corrections live in the input's settings:
+// studio_cam<angle>_dx|dy|dz|yaw, studio_obj<0..4>_dx|dy|dz|scale|rot, studio_refl_strength|length|gap|fade
+struct StudioView;
+bool StudioViewOf(obs_source_t *source, StudioView &v);
 
 } // namespace myobs

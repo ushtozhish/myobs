@@ -42,6 +42,7 @@ struct Template {
 	int screens;
 	Elem s[kStudioMaxScreens];
 	double px, pz, pscale; /* the presenter: x, z, size (1 = a full frame at z = 0) */
+	double pdy = 0.0;      /* the presenter moved up / down by the operator */
 };
 
 const Template kTemplates[] = {
@@ -117,7 +118,7 @@ bool Project(const Cam &c, V3 p, uint32_t w, uint32_t h, double &px, double &py)
 /* the presenter's centre height: his feet (the bottom of his frame) at the bottom of the wide shot */
 double PresenterYOf(const Template &t)
 {
-	return -(kCamZ - t.pz) * kTanHalf + 9.0 * t.pscale / 2.0;
+	return -(kCamZ - t.pz) * kTanHalf + 9.0 * t.pscale / 2.0 + t.pdy;
 }
 
 /* the camera for an angle */
@@ -151,6 +152,40 @@ Cam CamFor(const Template &t, int angle, uint32_t w, uint32_t h)
 
 } // namespace
 
+/* the operator's correction of an angle's end point, in the camera's own axes: right, up, forward (closer),
+ * and a turn */
+Cam WithOffset(Cam c, const StudioCamOffset &o)
+{
+	const double r = c.yaw * kPi / 180.0;
+	const V3 right{std::cos(r), 0.0, -std::sin(r)}, fwd{-std::sin(r), 0.0, -std::cos(r)};
+	c.x += right.x * o.dx + fwd.x * o.dz;
+	c.y += o.dy;
+	c.z += right.z * o.dx + fwd.z * o.dz;
+	c.yaw += o.yaw;
+	return c;
+}
+
+bool IsZero(const StudioCamOffset &o) { return o.dx == 0 && o.dy == 0 && o.dz == 0 && o.yaw == 0; }
+bool IsZero(const StudioObjOffset &o) { return o.dx == 0 && o.dy == 0 && o.dz == 0 && o.scale == 1.0 && o.rot == 0; }
+
+/* the set as the operator moved it: screens and the presenter shifted, scaled, turned */
+void ApplyObjects(Template &t, const StudioExtras &x)
+{
+	for (int i = 0; i < t.screens && i < kStudioMaxScreens; i++) {
+		const StudioObjOffset &o = x.obj[i];
+		t.s[i].x += o.dx;
+		t.s[i].y += o.dy;
+		t.s[i].z += o.dz;
+		t.s[i].w *= o.scale;
+		t.s[i].rot += o.rot;
+	}
+	const StudioObjOffset &p = x.obj[kStudioMaxScreens];
+	t.px += p.dx;
+	t.pz += p.dz;
+	t.pdy += p.dy;
+	t.pscale *= p.scale;
+}
+
 /* ---------------- the effect ---------------- */
 
 namespace {
@@ -166,6 +201,7 @@ uniform float opacity;
 uniform float4 color;
 uniform float rscale;
 uniform float rstrength;
+uniform float rfade;
 uniform float style;
 uniform float2 canvas;
 
@@ -234,7 +270,7 @@ float4 PSReflect(VertOut v) : TARGET
 {
 	float2 uv = UVAt(v.pix);
 	float c = Cover(v.pix, uv);
-	float k = rstrength * (1.0 - uv.y) * (1.0 - uv.y);
+	float k = rstrength * pow(saturate(1.0 - uv.y), rfade);
 	float2 t = float2(saturate(uv.x), saturate(1.0 - uv.y * rscale));
 	return image.Sample(def, t) * (k * c * opacity);
 }
@@ -382,6 +418,13 @@ struct StudioState {
 	bool reflect = true;
 	bool flat = false;
 	bool seenFlat = false;
+	StudioExtras extras;       /* the operator's corrections (under m) */
+	uint64_t extrasSeq = 0, seenExtras = 0;
+	/* what was drawn last (the editor's gizmos): the camera, the set, the canvas */
+	std::mutex lastM;
+	Cam lastCam;
+	Template lastT{};
+	uint32_t lastW = 0, lastH = 0;
 	std::atomic<int> target{0};
 	std::atomic<uint32_t> ms{0};
 	std::atomic<uint64_t> seq{0};
@@ -544,6 +587,53 @@ void StudioSetLook(StudioState *s, int tmpl, int look, bool reflections, bool fl
 		s->target = 0;
 }
 
+void StudioSetExtras(StudioState *s, const StudioExtras &x)
+{
+	if (!s)
+		return;
+	std::lock_guard<std::mutex> lock(s->m);
+	s->extras = x;
+	s->extras.reflStrength = std::clamp(x.reflStrength, 0.0, 1.0);
+	s->extras.reflLength = std::clamp(x.reflLength, 0.05, 1.0);
+	s->extras.reflGap = std::clamp(x.reflGap, -2.0, 4.0);
+	s->extras.reflFade = std::clamp(x.reflFade, 0.3, 6.0);
+	s->extrasSeq++;
+}
+
+bool StudioLastView(StudioState *s, StudioView &v)
+{
+	if (!s)
+		return false;
+	std::lock_guard<std::mutex> lock(s->lastM);
+	if (!s->lastW || !s->lastH)
+		return false;
+	v.w = s->lastW;
+	v.h = s->lastH;
+	v.objects.clear();
+	const double asp = Aspect(s->lastW, s->lastH);
+	for (int i = 0; i < s->lastT.screens; i++) {
+		const Elem &e = s->lastT.s[i];
+		v.objects.push_back({i, e.x, e.y, e.z, e.w, e.w / asp, e.rot});
+	}
+	v.objects.push_back({kStudioMaxScreens, s->lastT.px, PresenterYOf(s->lastT), s->lastT.pz, 9.0 * asp * s->lastT.pscale,
+			     9.0 * s->lastT.pscale, 0.0});
+	v.cam[0] = s->lastCam.x;
+	v.cam[1] = s->lastCam.y;
+	v.cam[2] = s->lastCam.z;
+	v.cam[3] = s->lastCam.yaw;
+	return true;
+}
+
+bool StudioViewProject(const StudioView &v, double x, double y, double z, double &px, double &py)
+{
+	Cam c;
+	c.x = v.cam[0];
+	c.y = v.cam[1];
+	c.z = v.cam[2];
+	c.yaw = v.cam[3];
+	return Project(c, V3{x, y, z}, v.w, v.h, px, py);
+}
+
 void StudioSetAngle(StudioState *s, int angle, uint32_t ms)
 {
 	if (!s)
@@ -665,17 +755,31 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 	}
 	int tmplIndex, look;
 	bool reflect, flat;
+	StudioExtras ex;
+	uint64_t exSeq;
 	{
 		std::lock_guard<std::mutex> lock(s->m);
 		tmplIndex = s->tmpl;
 		look = s->look;
 		reflect = s->reflect;
 		flat = s->flat;
+		ex = s->extras;
+		exSeq = s->extrasSeq;
 	}
 	Template t = kTemplates[std::clamp(tmplIndex, 0, kTemplateCount - 1)];
 	if (flat) /* straight screens: facing the camera */
 		for (Elem &e : t.s)
 			e.rot = 0.0;
+	ApplyObjects(t, ex);
+	auto camFor = [&](int angle) {
+		const int a = std::clamp(angle, 0, kStudioMaxAngles - 1);
+		return WithOffset(CamFor(t, angle, w, h), ex.cam[a]);
+	};
+	if (exSeq != s->seenExtras) { /* corrected while standing: the camera goes straight to the new point */
+		s->seenExtras = exSeq;
+		if (!s->moving.load())
+			s->seenTmpl = -1;
+	}
 	if (s->seenFlat != flat) { /* the screens turned: the camera jumps to its angle's new place */
 		s->seenFlat = flat;
 		s->seenTmpl = -1;
@@ -686,7 +790,7 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 		s->seenTmpl = tmplIndex;
 		s->seenW = w;
 		s->seenH = h;
-		s->to = CamFor(t, s->target.load(), w, h);
+		s->to = camFor(s->target.load());
 		s->dur = 0;
 		s->seenSeq = s->seq.load();
 	}
@@ -694,7 +798,7 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 		s->seenSeq = s->seq.load();
 		const Cam cur = CamNow(s, now);
 		s->from = cur;
-		s->to = CamFor(t, s->target.load(), w, h);
+		s->to = camFor(s->target.load());
 		s->t0 = now;
 		s->dur = (uint64_t)s->ms.load() * 1000000ULL;
 		/* between two screens: a short pull back, as a real camera would */
@@ -702,6 +806,13 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 		s->pull = (s->from.z < kCamZ - 0.5 && s->to.z < kCamZ - 0.5) ? std::min(4.0, dx * 0.35) : 0.0;
 	}
 	const Cam cam = CamNow(s, now);
+	{
+		std::lock_guard<std::mutex> lock(s->lastM);
+		s->lastCam = cam;
+		s->lastT = t;
+		s->lastW = w;
+		s->lastH = h;
+	}
 
 	/* the layers by slot */
 	std::vector<Item> items;
@@ -772,7 +883,9 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 	/* arrived at a screen: its source itself, pixel for pixel - as if switched to it (the flight ended
 	 * exactly on this picture, so the change is seamless) */
 	const int at = s->target.load();
-	const Item *full = !s->moving.load() && at >= 1 && at <= t.screens ? find(kStudioScreenSlot + at - 1) : nullptr;
+	/* (only when the operator did not move that angle's end point: then the camera ends where he put it) */
+	const bool exact = at >= 1 && at <= t.screens && IsZero(ex.cam[at]);
+	const Item *full = !s->moving.load() && exact ? find(kStudioScreenSlot + at - 1) : nullptr;
 	if (full) {
 		const uint32_t fw = obs_source_get_width(full->src), fh = obs_source_get_height(full->src);
 		if (fw && fh) {
@@ -832,15 +945,16 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 			const double alpha = it ? LayerSourceAlpha(it->src) : 0.0;
 			const double eh = e.w / asp, bottom = e.y - eh / 2.0;
 			/* the reflection: the screen mirrored in the floor (only the screens standing on it) */
-			if (reflect && tex && bottom - floorY < 0.6) {
-				const double gap = 2.0 * (bottom - floorY);
-				const double rh = eh * 0.45;
+			if (reflect && tex && bottom - floorY < 0.6 && ex.reflStrength > 0.0) {
+				const double gap = std::max(0.0, 2.0 * (bottom - floorY) + ex.reflGap);
+				const double rh = eh * ex.reflLength;
 				const Plane rp = PlaneOf(e.x, bottom - gap - rh / 2.0, e.z, e.w, rh, e.rot);
 				const PixMap rm = MapOf(cam, rp, w, h);
 				if (rm.front) {
 					SetF(fx, "opacity", 1.0);
-					SetF(fx, "rscale", 0.45);
-					SetF(fx, "rstrength", 0.24);
+					SetF(fx, "rscale", ex.reflLength);
+					SetF(fx, "rstrength", ex.reflStrength);
+					SetF(fx, "rfade", ex.reflFade);
 					gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), tex);
 					Draw(fx, "Reflect", rm, w, h);
 				}

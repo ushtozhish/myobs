@@ -81,6 +81,29 @@ void BlankUpdate(void *data, obs_data_t *s)
 	d->color = colour ? (uint32_t)obs_data_get_int(s, "color") : 0u;
 	const int t = StudioTemplateIndex(obs_data_get_string(s, "studio"));
 	d->studio = t;
+	if (d->st) { /* the operator's corrections (studio editor) */
+		StudioExtras x;
+		char k[48];
+		auto num = [&](const char *key, double def) { return obs_data_has_user_value(s, key) ? obs_data_get_double(s, key) : def; };
+		for (int a = 0; a < kStudioMaxAngles; a++) {
+			std::snprintf(k, sizeof(k), "studio_cam%d_dx", a), x.cam[a].dx = num(k, 0);
+			std::snprintf(k, sizeof(k), "studio_cam%d_dy", a), x.cam[a].dy = num(k, 0);
+			std::snprintf(k, sizeof(k), "studio_cam%d_dz", a), x.cam[a].dz = num(k, 0);
+			std::snprintf(k, sizeof(k), "studio_cam%d_yaw", a), x.cam[a].yaw = num(k, 0);
+		}
+		for (int o = 0; o <= kStudioMaxScreens; o++) {
+			std::snprintf(k, sizeof(k), "studio_obj%d_dx", o), x.obj[o].dx = num(k, 0);
+			std::snprintf(k, sizeof(k), "studio_obj%d_dy", o), x.obj[o].dy = num(k, 0);
+			std::snprintf(k, sizeof(k), "studio_obj%d_dz", o), x.obj[o].dz = num(k, 0);
+			std::snprintf(k, sizeof(k), "studio_obj%d_scale", o), x.obj[o].scale = std::clamp(num(k, 1.0), 0.1, 5.0);
+			std::snprintf(k, sizeof(k), "studio_obj%d_rot", o), x.obj[o].rot = num(k, 0);
+		}
+		x.reflStrength = num("studio_refl_strength", x.reflStrength);
+		x.reflLength = num("studio_refl_length", x.reflLength);
+		x.reflGap = num("studio_refl_gap", x.reflGap);
+		x.reflFade = num("studio_refl_fade", x.reflFade);
+		StudioSetExtras(d->st, x);
+	}
 	if (t >= 0 && d->st)
 		StudioSetLook(d->st, t, (int)obs_data_get_int(s, "studio_look"), obs_data_get_bool(s, "studio_reflect"),
 			      obs_data_get_bool(s, "studio_flat"));
@@ -294,6 +317,12 @@ int StudioAngleOf(obs_source_t *source)
 {
 	BlankData *d = DataOf(source);
 	return d && d->studio.load() >= 0 ? StudioTargetAngle(d->st) : -1;
+}
+
+bool StudioViewOf(obs_source_t *source, StudioView &v)
+{
+	BlankData *d = DataOf(source);
+	return d && d->studio.load() >= 0 && StudioLastView(d->st, v);
 }
 
 bool StudioCameraMoving(obs_source_t *source)

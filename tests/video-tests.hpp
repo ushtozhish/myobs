@@ -2132,6 +2132,40 @@ void TestStudio()
 			const auto c = at(img, stride, kW / 2, kH / 2);
 			Check(!close3(c, 0, 255, 0), "studio: a layer switched off leaves its screen (" + str(c) + ")");
 		}
+		{ /* the operator's corrections: angle 1 pulled back - the screen no longer fills the frame; reset - it does */
+			sw.SetLayerVisible(st, myobs::kStudioScreenSlot + 1, true);
+			obs_data_t *d = obs_data_create();
+			obs_data_set_double(d, "studio_cam1_dz", -3.0);
+			obs_data_set_double(d, "studio_refl_strength", 0.0);
+			obs_source_update(studio, d);
+			obs_data_release(d);
+			myobs::SetStudioAngle(studio, 1, 0);
+			img = read();
+			if (!img.empty()) {
+				const auto edge = at(img, stride, 4, 4), c = at(img, stride, kW / 2, kH / 2);
+				Check(close3(c, 255, 0, 0) && !close3(edge, 255, 0, 0),
+				      "studio editor: angle 1 moved back - the screen in the middle, the studio around it (" + str(edge) + ")");
+			}
+			myobs::StudioView v;
+			Check(myobs::StudioViewOf(studio, v) && v.objects.size() == 3 && v.w == (uint32_t)kW,
+			      "studio editor: the view lists 2 screens and the presenter (" + std::to_string(v.objects.size()) + ")");
+			double px = 0, py = 0;
+			if (!v.objects.empty())
+				Check(myobs::StudioViewProject(v, v.objects[0].x, v.objects[0].y, v.objects[0].z, px, py) && std::abs(px - kW / 2) < 3 &&
+					      std::abs(py - kH / 2) < 3,
+				      "studio editor: screen 1's centre projects to the middle at angle 1 (" + std::to_string((int)px) + "," + std::to_string((int)py) + ")");
+			d = obs_data_create();
+			obs_data_set_double(d, "studio_cam1_dz", 0.0);
+			obs_data_set_double(d, "studio_obj0_dx", 1.5);
+			obs_source_update(studio, d);
+			obs_data_release(d);
+			myobs::SetStudioAngle(studio, 1, 0);
+			img = read();
+			if (!img.empty()) {
+				const auto edge = at(img, stride, 4, 4);
+				Check(close3(edge, 255, 0, 0), "studio editor: angle back to its place and screen 1 moved - the camera follows it, full frame again (" + str(edge) + ")");
+			}
+		}
 		Check(!myobs::SetStudioAngle(studio, 9, 0), "studio: no angle 9 in «two»");
 		obs_source_t *plain = sw.InputSource(r);
 		Check(!myobs::IsStudio(plain) && !myobs::SetStudioAngle(plain, 1, 0), "studio: another input has no studio camera");

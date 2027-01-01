@@ -7,6 +7,7 @@
 #include "commands.hpp"
 #include "i18n.hpp"
 #include "studio.hpp"
+#include "studio_editor.hpp"
 #include "switcher.hpp"
 
 #include <QCheckBox>
@@ -29,6 +30,7 @@ namespace studioui {
 class StudioPanel : public QWidget {
 public:
 	std::function<void()> onSettings; /* the input's settings changed (template, straight): save, rebuild the tile */
+	std::function<void()> onSave;     /* the studio editor changed settings: save only */
 
 	StudioPanel(myobs::Switcher *sw, int input, QWidget *parent) : QWidget(parent), sw_(sw), input_(input)
 	{
@@ -90,6 +92,19 @@ public:
 			SetSetting([id](obs_data_t *d) { obs_data_set_string(d, "studio", id.constData()); });
 		});
 		v->addWidget(tmplBox_);
+		auto *edit = new QPushButton(TR("Layers", "Set up the studio…"), this);
+		edit->setObjectName("studioTileEdit");
+		edit->setToolTip(TR("Layers", "Where each angle's camera ends, where the screens and the presenter stand, the reflections - on the live picture"));
+		connect(edit, &QPushButton::clicked, this, [this]() {
+			auto *dlg = new StudioEditor(sw_, input_, window());
+			dlg->setAttribute(Qt::WA_DeleteOnClose);
+			dlg->onChanged = [this]() {
+				if (onSave)
+					onSave();
+			};
+			dlg->show();
+		});
+		v->addWidget(edit);
 
 		/* what is where: the background (a built-in look or an input), the screens, the presenter */
 		auto *g = new QGridLayout();
