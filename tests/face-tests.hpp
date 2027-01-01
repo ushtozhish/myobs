@@ -72,7 +72,7 @@ void Math()
 			return fd.px[((size_t)fy * fd.w + fx) * 4 + c];
 		};
 		const FacePoint cheek = f.pts[205], eye = f.pts[159];
-		std::printf("  field %ux%u: skin at the cheek %.2f, at the eye %.2f, far %.2f; eyes mask at the eye %.2f\n", fd.w, fd.h, at(cheek.x, cheek.y, 2),
+		std::printf("  field %ux%u: skin at the cheek %.2f, at the eye %.2f, corner %.2f; eyes mask at the eye %.2f\n", fd.w, fd.h, at(cheek.x, cheek.y, 2),
 			    at(eye.x, eye.y + 3, 2), at(20, 20, 2), at(eye.x, eye.y + 3, 3));
 		Check(fd.w == 160 && fd.h == 90, "face: the field is a quarter of the frame");
 		Check(at(cheek.x, cheek.y, 2) > 0.5f, "face: the cheek is skin");
@@ -151,12 +151,12 @@ void Run()
 		keytest::Read(src, stride);
 	std::vector<uint8_t> px = keytest::Read(src, stride);
 	if (!px.empty() && !before.empty()) {
-		const keytest::Px lens = keytest::At(px, stride, lensX, lensY), far = keytest::At(px, stride, 5, 5);
-		const keytest::Px lens0 = keytest::At(before, stride, lensX, lensY), far0 = keytest::At(before, stride, 5, 5);
-		std::printf("  sunglasses: lens pixel %d,%d,%d (was %d,%d,%d); corner %d,%d,%d (was %d,%d,%d)\n", lens.r, lens.g, lens.b, lens0.r, lens0.g, lens0.b, far.r,
-			    far.g, far.b, far0.r, far0.g, far0.b);
+		const keytest::Px lens = keytest::At(px, stride, lensX, lensY), corner = keytest::At(px, stride, 5, 5);
+		const keytest::Px lens0 = keytest::At(before, stride, lensX, lensY), corner0 = keytest::At(before, stride, 5, 5);
+		std::printf("  sunglasses: lens pixel %d,%d,%d (was %d,%d,%d); corner %d,%d,%d (was %d,%d,%d)\n", lens.r, lens.g, lens.b, lens0.r, lens0.g, lens0.b, corner.r,
+			    corner.g, corner.b, corner0.r, corner0.g, corner0.b);
 		Check(lens.r < 110 && lens.g < 110 && lens0.r > 180, "face GPU: the sunglasses' lens is drawn over the eye");
-		Check(std::abs(far.r - far0.r) <= 2 && std::abs(far.g - far0.g) <= 2 && std::abs(far.b - far0.b) <= 2, "face GPU: away from the face the picture is untouched");
+		Check(std::abs(corner.r - corner0.r) <= 2 && std::abs(corner.g - corner0.g) <= 2 && std::abs(corner.b - corner0.b) <= 2, "face GPU: away from the face the picture is untouched");
 	}
 	/* medical mask: light blue over the mouth */
 	fx.mask = FaceMaskKind::Medical;
