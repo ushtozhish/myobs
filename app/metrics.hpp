@@ -24,7 +24,9 @@
 #include <psapi.h>
 #include <tlhelp32.h>
 
+#include <atomic>
 #include <cstdio>
+#include <thread>
 #include <string>
 
 namespace metrics {
@@ -57,9 +59,17 @@ public:
 		DWORD handles = 0;
 		GetProcessHandleCount(GetCurrentProcess(), &handles);
 		const DWORD gdi = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
-		if (++threadsEvery_ >= 10) { /* a thread snapshot is not free: every 10 s */
+		if (++threadsEvery_ >= 10) { /* a thread snapshot is not free (seconds on a busy machine): every 10 s, off the
+					      * interface thread; the line shows the last count */
 			threadsEvery_ = 0;
-			threads_ = CountThreads();
+			static std::atomic<DWORD> counted{0};
+			static std::atomic<bool> counting{false};
+			if (!counting.exchange(true))
+				std::thread([]() {
+					counted = CountThreads();
+					counting = false;
+				}).detach();
+			threads_ = counted.load();
 		}
 		const uiwatch::Stats ui = uiwatch::Watchdog::Get().GetStats();
 		std::string outs;

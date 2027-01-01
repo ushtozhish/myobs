@@ -1259,8 +1259,16 @@ double SeenWidth(const Cam &c, const Plane &p, uint32_t w, uint32_t h)
 	return maxx - minx;
 }
 
-void Draw(gs_effect_t *fx, const char *tech, const PixMap &m, uint32_t w, uint32_t h)
+/* the background's adjustment of this frame (graphics thread): every draw sets it again, as the technique's
+ * end resets every parameter of the effect */
+vec4 g_bgadj; /* set by StudioRender before any draw */
+
+void Draw(gs_effect_t *fx, const char *tech, const PixMap &m, uint32_t w, uint32_t h, const vec4 *uvRect = nullptr)
 {
+	vec4 full;
+	vec4_set(&full, 0.0f, 0.0f, 1.0f, 1.0f);
+	gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "uvrect"), uvRect ? uvRect : &full);
+	gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "bgadj"), &g_bgadj);
 	SetV3(fx, "ru", m.ru);
 	SetV3(fx, "rv", m.rv);
 	SetV3(fx, "rw", m.rw);
@@ -1453,16 +1461,7 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 		/* the background: far behind, a little larger than the wide shot */
 		const double bz = -6.0, scale = (kCamZ - bz) / kCamZ * 1.12 * ex.bgZoom;
 		const Plane back = PlaneOf(ex.bgX * sw * scale, ex.bgY * sh * scale, bz, sw * scale, sh * scale, 0.0);
-		{
-			vec4 adj;
-			vec4_set(&adj, (float)ex.bgBright, (float)ex.bgSat, (float)(ex.bgHue * 3.14159265358979 / 180.0), 0.0f);
-			gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "bgadj"), &adj);
-		}
-		{
-			vec4 full4;
-			vec4_set(&full4, 0.0f, 0.0f, 1.0f, 1.0f);
-			gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "uvrect"), &full4);
-		}
+		vec4_set(&g_bgadj, (float)ex.bgBright, (float)ex.bgSat, (float)(ex.bgHue * 3.14159265358979 / 180.0), 0.0f);
 		if (photo) { /* the photo set's picture is the plane z = 0: exactly the wide shot */
 			const Plane pb = PlaneOf(0.0, 0.0, 0.0, 9.0 * photo->imgW / photo->imgH, 9.0, 0.0);
 			const PixMap pm = MapOf(cam, pb, w, h);
@@ -1527,12 +1526,9 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 						vec4_set(&r4, (float)((1.0 - ea / sa) / 2.0), 0.0f, (float)(ea / sa), 1.0f);
 					else
 						vec4_set(&r4, 0.0f, (float)((1.0 - sa / ea) / 2.0), 1.0f, (float)(sa / ea));
-					gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "uvrect"), &r4);
 					SetF(fx, "opacity", 1.0);
 					gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), tex);
-					Draw(fx, "Quad", sm, w, h);
-					vec4_set(&r4, 0.0f, 0.0f, 1.0f, 1.0f);
-					gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "uvrect"), &r4);
+					Draw(fx, "Quad", sm, w, h, &r4);
 				}
 				continue;
 			}
