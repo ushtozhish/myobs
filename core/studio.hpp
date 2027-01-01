@@ -32,6 +32,12 @@ int StudioTemplateCount();
 const char *StudioTemplateId(int t);   // "one", "two", "three", "four", "news"
 const char *StudioTemplateName(int t); // English (shown through TrCore)
 int StudioTemplateIndex(const std::string &id); // -1: not a studio
+// a photo set (a studio picture with its desk and screens, folders of studio-sets): not 3D, the camera zooms into it
+bool StudioIsPhotoSet(int t);
+// where the operator's own photo sets live (%LOCALAPPDATA%/MyOBS/studio-sets/; "" where there is none)
+std::string StudioUserSetsDir();
+// the set folders read again (after a set was added): how many new ones are now templates
+int StudioReloadSets();
 int StudioScreens(int t);
 int StudioAngleCount(int t); // the wide shot, the screens, the presenter
 std::string StudioAngleName(int t, int angle); // "Wide", "Screen 1", "Presenter"

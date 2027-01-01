@@ -2845,6 +2845,46 @@ Return feed to the guest: %7</source>
         <source>Weather</source>
         <translation>Ауа райы</translation>
     </message>
+    <message>
+        <source>Beige news studio</source>
+        <translation>Бежевый жаңалықтар студиясы</translation>
+    </message>
+    <message>
+        <source>Sport studio</source>
+        <translation>Спорт студиясы</translation>
+    </message>
+    <message>
+        <source>News: video wall</source>
+        <translation>Жаңалықтар: бейнеқабырға</translation>
+    </message>
+    <message>
+        <source>Breaking news: red</source>
+        <translation>Шұғыл жаңалықтар: қызыл</translation>
+    </message>
+    <message>
+        <source>Arena</source>
+        <translation>Арена</translation>
+    </message>
+    <message>
+        <source>Stadium at night</source>
+        <translation>Түнгі стадион</translation>
+    </message>
+    <message>
+        <source>Talk show: city window</source>
+        <translation>Ток-шоу: қалаға терезе</translation>
+    </message>
+    <message>
+        <source>Business: charts</source>
+        <translation>Бизнес: графиктер</translation>
+    </message>
+    <message>
+        <source>Night city panorama</source>
+        <translation>Түнгі қала панорамасы</translation>
+    </message>
+    <message>
+        <source>Weather: blue sky</source>
+        <translation>Ауа райы: көк аспан</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -4846,6 +4886,46 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
     <message>
         <source>Weather</source>
         <translation>Ауа райы</translation>
+    </message>
+    <message>
+        <source>Beige news studio</source>
+        <translation>Бежевый жаңалықтар студиясы</translation>
+    </message>
+    <message>
+        <source>Sport studio</source>
+        <translation>Спорт студиясы</translation>
+    </message>
+    <message>
+        <source>News: video wall</source>
+        <translation>Жаңалықтар: бейнеқабырға</translation>
+    </message>
+    <message>
+        <source>Breaking news: red</source>
+        <translation>Шұғыл жаңалықтар: қызыл</translation>
+    </message>
+    <message>
+        <source>Arena</source>
+        <translation>Арена</translation>
+    </message>
+    <message>
+        <source>Stadium at night</source>
+        <translation>Түнгі стадион</translation>
+    </message>
+    <message>
+        <source>Talk show: city window</source>
+        <translation>Ток-шоу: қалаға терезе</translation>
+    </message>
+    <message>
+        <source>Business: charts</source>
+        <translation>Бизнес: графиктер</translation>
+    </message>
+    <message>
+        <source>Night city panorama</source>
+        <translation>Түнгі қала панорамасы</translation>
+    </message>
+    <message>
+        <source>Weather: blue sky</source>
+        <translation>Ауа райы: көк аспан</translation>
     </message>
 </context>
 <context>
@@ -10409,6 +10489,34 @@ I / O — ағымдағы кадрда кіру / шығу нүктесі; сү
     <message>
         <source>Gap to the screen</source>
         <translation>Экраннан аралық</translation>
+    </message>
+    <message>
+        <source>Add a studio…</source>
+        <translation>Студия қосу…</translation>
+    </message>
+    <message>
+        <source>A studio of your own from pictures: a folder with Background (the studio) and Desk (the desk alone on transparency, the same size) - or a folder of such folders. The black screens in the background and the desk&apos;s top are found by themselves; the studio joins the list of templates</source>
+        <translation>Суреттерден өз студияңыз: Background (студия) және Desk (мөлдір фондағы үстел ғана, өлшемі бірдей) бар бума — немесе осындай бірнеше бумасы бар бума. Фондағы қара экрандар мен үстелдің үсті өздігінен табылады; студия үлгілер тізіміне қосылады</translation>
+    </message>
+    <message>
+        <source>The studio&apos;s own picture</source>
+        <translation>Студияның өз суреті</translation>
+    </message>
+    <message>
+        <source>The folder of the studio (Background + Desk) or of several studios</source>
+        <translation>Студия бумасы (Background + Desk) немесе бірнеше студия</translation>
+    </message>
+    <message>
+        <source>Add a studio</source>
+        <translation>Студия қосу</translation>
+    </message>
+    <message>
+        <source>No studio added. A studio is a folder with a Background picture and a Desk picture.</source>
+        <translation>Студия қосылмады. Студия — Background және Desk суреттері бар бума.</translation>
+    </message>
+    <message>
+        <source>Studios added: %1. They are in the list of templates.</source>
+        <translation>Қосылған студиялар: %1. Олар үлгілер тізімінде.</translation>
     </message>
 </context>
 <context>

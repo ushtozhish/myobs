@@ -2138,6 +2138,53 @@ void TestStudio()
 			set("studio_bg_bright", 1.0, false);
 			set("studio_look", 0, true);
 		}
+		{ /* a photo set: the studio picture, its screens, the presenter behind its desk (data/studio-sets) */
+			const int ps = myobs::StudioTemplateIndex("set-01_beige_news");
+			int photos = 0;
+			for (int t = 0; t < myobs::StudioTemplateCount(); t++)
+				photos += myobs::StudioIsPhotoSet(t) ? 1 : 0;
+			Check(photos >= 10 && ps >= 0 && myobs::StudioScreens(ps) == 2, "studio: the 10 photo sets are installed as templates (" + std::to_string(photos) + ")");
+			auto tmpl = [&](const char *id) {
+				obs_data_t *d = obs_data_create();
+				obs_data_set_string(d, "studio", id);
+				obs_source_update(studio, d);
+				obs_data_release(d);
+			};
+			if (ps >= 0) {
+				tmpl("set-01_beige_news");
+				myobs::SetStudioAngle(studio, 0, 0);
+				auto im = read();
+				std::this_thread::sleep_for(std::chrono::milliseconds(300)); /* the pictures load once */
+				im = read();
+				auto px = [&](double x, double y) { return at(im, stride, (int)(x / 3840.0 * kW), (int)(y / 2160.0 * kH)); };
+				if (!im.empty()) {
+					const auto s1 = px(615 + 535, 641 + 303), s2 = px(2159 + 535, 641 + 303), desk = px(1920, 1700), wall = px(200, 300);
+					std::printf("  photo set: screen 1 %s, screen 2 %s, desk %s, wall %s\n", str(s1).c_str(), str(s2).c_str(), str(desk).c_str(), str(wall).c_str());
+					Check(close3(s1, 255, 0, 0) && close3(s2, 0, 255, 0), "photo set: the inputs in the picture's two screens (" + str(s1) + " / " + str(s2) + ")");
+					Check(!close3(desk, 255, 0, 0) && !close3(desk, 0, 255, 0) && desk[0] + desk[1] + desk[2] > 150, "photo set: the desk drawn (" + str(desk) + ")");
+					Check(wall[0] + wall[1] + wall[2] > 100, "photo set: the studio picture around (" + str(wall) + ")");
+				}
+				/* the presenter (green, a full frame) stands behind the desk: seen above it, hidden by it */
+				l.input = green;
+				sw.SetLayer(st, myobs::kStudioPresenterSlot, l);
+				im = read();
+				if (!im.empty()) {
+					const auto above = px(1920, 1100), behind = px(1920, 1420);
+					Check(close3(above, 0, 255, 0), "photo set: the presenter above the desk (" + str(above) + ")");
+					Check(!close3(behind, 0, 255, 0), "photo set: the desk in front of the presenter (" + str(behind) + ")");
+				}
+				sw.ClearLayer(st, myobs::kStudioPresenterSlot);
+				/* the camera to screen 1: the input itself fills the frame */
+				myobs::SetStudioAngle(studio, 1, 0);
+				im = read();
+				if (!im.empty()) {
+					const auto c = at(im, stride, kW / 2, kH / 2), e = at(im, stride, 3, 3);
+					Check(close3(c, 255, 0, 0) && close3(e, 255, 0, 0), "photo set angle 1: screen 1 fills the frame (" + str(e) + " | " + str(c) + ")");
+				}
+				myobs::SetStudioAngle(studio, 0, 0);
+				tmpl("two");
+			}
+		}
 		/* cut to screen 1: it fills the frame */
 		Check(myobs::SetStudioAngle(studio, 1, 0), "studio: the camera cuts to screen 1");
 		img = read();

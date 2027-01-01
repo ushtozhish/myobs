@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <deque>
 #include <atomic>
 #include <cmath>
 #include <cctype>
@@ -35,6 +36,7 @@ constexpr double kCamZ = 10.0;
 
 struct Elem {
 	double x, y, z, w, rot; /* centre, width (height = w * 9 / 16), turn about y in degrees (+ faces right) */
+	double h = 0.0;         /* a screen of its own shape (a photo set's): its height; 0 = the canvas' shape */
 };
 
 struct Template {
@@ -43,6 +45,7 @@ struct Template {
 	Elem s[kStudioMaxScreens];
 	double px, pz, pscale; /* the presenter: x, z, size (1 = a full frame at z = 0) */
 	double pdy = 0.0;      /* the presenter moved up / down by the operator */
+	int photo = -1;        /* a photo set (PhotoSets()): a flat picture at z = 0, its screens, its desk */
 };
 
 const Template kTemplates[] = {
@@ -55,7 +58,198 @@ const Template kTemplates[] = {
 	/* a call between two speakers: two big screens side by side, no presenter needed */
 	{"split", "Split screen: two speakers", 2, {{-4.05, 0.5, -0.8, 7.8, 0}, {4.05, 0.5, -0.8, 7.8, 0}}, 0.0, 1.0, 0.9},
 };
-constexpr int kTemplateCount = (int)(sizeof(kTemplates) / sizeof(kTemplates[0]));
+constexpr int kBuiltinTemplates = (int)(sizeof(kTemplates) / sizeof(kTemplates[0]));
+
+/* ---- photo sets: a studio picture (background), its desk as a transparent picture in front of the presenter,
+ * and the screens painted in it (black rectangles) - the folders of bin/64bit/studio-sets (shipped) and
+ * %LOCALAPPDATA%/MyOBS/studio-sets (the operator's own), each with a layout.json:
+ *   {"name": "Beige news studio", "width": 3840, "height": 2160, "background": "background.jpg",
+ *    "desk": "desk.png", "deskRect": {"x": .., "y": .., "w": .., "h": ..}, "deskTopY": 1295,
+ *    "screens": [{"x": 615, "y": 641, "w": 1070, "h": 606}, ...],
+ *    "presenter": {"scale": 0.5}}                   (pixels of the picture, top-left origin)
+ * The picture is the plane z = 0 seen by the wide shot (exactly the frame for a picture of the canvas' shape),
+ * so the 3D camera's flights become zooms into it; the presenter stands just in front, the desk in front of
+ * him. A screen with no input shows the picture itself (its own black screen or wall). */
+struct PhotoSet {
+	std::string id, name, dir, background, desk;
+	double imgW = 3840, imgH = 2160;
+	double deskX = 0, deskY = 0, deskW = 0, deskH = 0, deskTop = 0;
+	double pscale = 0.5;
+	std::vector<std::array<double, 4>> screens; /* x, y, w, h */
+};
+
+/* the templates: the built-in ones, then the photo sets; both only grow (a deque: what was handed out stays put),
+ * read by the graphics thread and the interface under g_tm */
+std::mutex g_tm;
+std::deque<PhotoSet> g_sets;
+std::deque<Template> g_all;
+bool g_loaded = false;
+
+std::string ExeDir()
+{
+	char *exe = os_get_executable_path_ptr("");
+	std::string d = exe ? exe : "";
+	bfree(exe);
+	if (!d.empty() && d.back() != '/' && d.back() != '\\')
+		d += '/';
+	return d;
+}
+
+/* the sets of one folder (each subfolder with a layout.json) */
+void LoadSets(const std::string &root, std::vector<PhotoSet> &out)
+{
+	os_dir_t *dir = os_opendir(root.c_str());
+	if (!dir)
+		return;
+	std::vector<std::string> names;
+	while (os_dirent *e = os_readdir(dir))
+		if (e->directory && e->d_name[0] != '.')
+			names.push_back(e->d_name);
+	os_closedir(dir);
+	std::sort(names.begin(), names.end());
+	for (const std::string &n : names) {
+		const std::string d = root + n + "/";
+		obs_data_t *j = obs_data_create_from_json_file((d + "layout.json").c_str());
+		if (!j)
+			continue;
+		PhotoSet p;
+		p.id = "set-" + n;
+		for (char &ch : p.id)
+			if (!std::isalnum((unsigned char)ch) && ch != '-' && ch != '_')
+				ch = '_';
+		p.name = obs_data_get_string(j, "name");
+		if (p.name.empty())
+			p.name = n;
+		p.dir = d;
+		p.background = obs_data_get_string(j, "background");
+		p.desk = obs_data_get_string(j, "desk");
+		p.imgW = obs_data_has_user_value(j, "width") ? obs_data_get_double(j, "width") : 3840.0;
+		p.imgH = obs_data_has_user_value(j, "height") ? obs_data_get_double(j, "height") : 2160.0;
+		if (obs_data_t *dr = obs_data_get_obj(j, "deskRect")) {
+			p.deskX = obs_data_get_double(dr, "x");
+			p.deskY = obs_data_get_double(dr, "y");
+			p.deskW = obs_data_get_double(dr, "w");
+			p.deskH = obs_data_get_double(dr, "h");
+			obs_data_release(dr);
+		}
+		p.deskTop = obs_data_has_user_value(j, "deskTopY") ? obs_data_get_double(j, "deskTopY") : p.deskY;
+		if (obs_data_t *pr = obs_data_get_obj(j, "presenter")) {
+			if (obs_data_has_user_value(pr, "scale"))
+				p.pscale = std::clamp(obs_data_get_double(pr, "scale"), 0.1, 2.0);
+			obs_data_release(pr);
+		}
+		p.imgW = std::max(16.0, p.imgW);
+		p.imgH = std::max(16.0, p.imgH);
+		/* the screens: kept on the template (Elem) below; read here into a side list */
+		obs_data_array_t *sc = obs_data_get_array(j, "screens");
+		const size_t nsc = sc ? std::min<size_t>(obs_data_array_count(sc), kStudioMaxScreens) : 0;
+		p.screens.clear();
+		for (size_t i = 0; i < nsc; i++) {
+			obs_data_t *x = obs_data_array_item(sc, i);
+			p.screens.push_back({obs_data_get_double(x, "x"), obs_data_get_double(x, "y"), obs_data_get_double(x, "w"), obs_data_get_double(x, "h")});
+			obs_data_release(x);
+		}
+		obs_data_array_release(sc);
+		obs_data_release(j);
+		if (p.background.empty())
+			continue;
+		out.push_back(std::move(p));
+	}
+}
+
+/* a picture's pixel rectangle on the plane z = 0 (world units; the picture 9 high) */
+Elem PhotoElem(const PhotoSet &p, double x, double y, double w, double h, double z)
+{
+	const double k = 9.0 / p.imgH, W = p.imgW * k;
+	Elem e{(x + w / 2.0) * k - W / 2.0, 4.5 - (y + h / 2.0) * k, z, w * k, 0.0};
+	e.h = h * k;
+	return e;
+}
+
+/* the template of a photo set */
+Template PhotoTemplate(const PhotoSet &p, int index)
+{
+	Template t{};
+	t.id = p.id.c_str();
+	t.name = p.name.c_str();
+	t.photo = index;
+	t.screens = 0;
+	for (const auto &r : p.screens)
+		t.s[t.screens++] = PhotoElem(p, r[0], r[1], r[2], r[3], 0.001);
+	if (t.screens == 0) { /* no screen in the picture: one over the shoulder, shown once an input is on it */
+		const double w = p.imgW * 0.30, h = w * 9.0 / 16.0;
+		t.s[t.screens++] = PhotoElem(p, p.imgW * 0.66, p.imgH * 0.12, w, h, 0.001);
+	}
+	for (int k = 0; k < t.screens; k++) /* a screen of nearly the canvas' shape: it takes the canvas' shape */
+		if (std::fabs(t.s[k].w / t.s[k].h - 16.0 / 9.0) < 0.03)
+			t.s[k].h = 0.0;
+	/* the presenter: his frame pscale of the picture high, his waist (80 % down his frame) at the desk's top */
+	const double k9 = 9.0 / p.imgH;
+	t.px = 0.0;
+	t.pz = 0.002;
+	t.pscale = p.pscale;
+	const double ph = 9.0 * t.pscale;
+	const double deskTopW = 4.5 - p.deskTop * k9;
+	const double centre = deskTopW + 0.8 * ph - ph / 2.0;
+	t.pdy = centre - (-(kCamZ - t.pz) * kTanHalf + ph / 2.0);
+	return t;
+}
+
+/* the folders read again: sets not known yet are added (under g_tm) */
+int ScanSets()
+{
+	std::vector<PhotoSet> found;
+	std::string shipped = ExeDir() + "studio-sets/";
+	if (const char *e = std::getenv("MYOBS_STUDIO_SETS"); e && *e)
+		shipped = std::string(e) + "/";
+	LoadSets(shipped, found);
+	const std::string own = StudioUserSetsDir();
+	if (!own.empty())
+		LoadSets(own, found);
+	int added = 0;
+	for (PhotoSet &p : found) {
+		bool known = false;
+		for (const PhotoSet &q : g_sets)
+			known = known || q.id == p.id;
+		if (known)
+			continue;
+		g_sets.push_back(std::move(p));
+		g_all.push_back(PhotoTemplate(g_sets.back(), (int)g_sets.size() - 1));
+		added++;
+	}
+	return added;
+}
+
+void EnsureTemplates()
+{
+	if (g_loaded)
+		return;
+	g_loaded = true;
+	g_all.assign(kTemplates, kTemplates + kBuiltinTemplates);
+	ScanSets();
+	blog(LOG_INFO, "[MyOBS studio] %d photo sets", (int)g_sets.size());
+}
+
+int TemplateCount()
+{
+	std::lock_guard<std::mutex> lock(g_tm);
+	EnsureTemplates();
+	return (int)g_all.size();
+}
+Template TemplateAt(int t)
+{
+	std::lock_guard<std::mutex> lock(g_tm);
+	EnsureTemplates();
+	return g_all[(size_t)std::clamp(t, 0, (int)g_all.size() - 1)];
+}
+bool PhotoAt(int i, PhotoSet &out)
+{
+	std::lock_guard<std::mutex> lock(g_tm);
+	if (i < 0 || i >= (int)g_sets.size())
+		return false;
+	out = g_sets[(size_t)i];
+	return true;
+}
 
 const char *kLookNames[kStudioLooks] = {"Blue studio", "Dark studio", "Warm studio", "Neon", "News", "Breaking news", "Sports arena", "Stadium", "Talk show", "Business", "Night city", "Weather"};
 
@@ -72,6 +266,9 @@ struct Cam {
 };
 
 double Aspect(uint32_t w, uint32_t h) { return h ? (double)w / h : 16.0 / 9.0; }
+
+/* a screen's height: its own (a photo set's screen) or the canvas' shape */
+double ElemH(const Elem &e, double asp) { return e.h > 0.0 ? e.h : e.w / asp; }
 
 /* a rectangle in the world: top-left corner, its u axis (width) and v axis (height, downwards), normal */
 struct Plane {
@@ -130,8 +327,9 @@ Cam CamFor(const Template &t, int angle, uint32_t w, uint32_t h)
 		const Elem &e = t.s[angle - 1];
 		/* the screen has the canvas' shape: at the end of the flight it fills the frame exactly, pixel for
 		 * pixel (then the source itself is drawn: as if switched to it) */
-		const double eh = e.w / asp;
-		const double needH = eh;
+		const double eh = ElemH(e, asp);
+		/* a screen of its own shape: all of it in the frame */
+		const double needH = e.h > 0.0 ? std::max(eh, e.w / asp) : eh;
 		const double d = (needH / 2.0) / kTanHalf;
 		const double r = e.rot * kPi / 180.0;
 		c.x = e.x + std::sin(r) * d;
@@ -177,6 +375,7 @@ void ApplyObjects(Template &t, const StudioExtras &x)
 		t.s[i].y += o.dy;
 		t.s[i].z += o.dz;
 		t.s[i].w *= o.scale;
+		t.s[i].h *= o.scale;
 		t.s[i].rot += o.rot;
 	}
 	const StudioObjOffset &p = x.obj[kStudioMaxScreens];
@@ -204,6 +403,7 @@ uniform float rstrength;
 uniform float rfade;
 uniform float style;
 uniform float4 bgadj; /* the background: brightness, saturation, hue turn (radians), - */
+uniform float4 uvrect; /* the part of the picture a screen shows: offset, size (a screen of its own shape crops) */
 uniform float2 canvas;
 
 sampler_state def {
@@ -258,7 +458,7 @@ float4 PSQuad(VertOut v) : TARGET
 {
 	float2 uv = UVAt(v.pix);
 	float c = Cover(v.pix, uv);
-	return image.Sample(def, saturate(uv)) * (opacity * c);
+	return image.Sample(def, uvrect.xy + saturate(uv) * uvrect.zw) * (opacity * c);
 }
 
 float4 PSSolid(VertOut v) : TARGET
@@ -293,6 +493,15 @@ float3 Adj(float3 c)
 	float q2 = (i * sn + q * cs) * bgadj.y;
 	float3 o = float3(y + 0.956 * i2 + 0.621 * q2, y - 0.272 * i2 - 0.647 * q2, y - 1.106 * i2 + 1.703 * q2);
 	return max(o * bgadj.x, float3(0.0, 0.0, 0.0));
+}
+
+/* a photo set's picture (8-bit sRGB, straight alpha: the background or the desk) with the background's adjustment */
+float4 PSPhoto(VertOut v) : TARGET
+{
+	float2 uv = UVAt(v.pix);
+	float c = Cover(v.pix, uv);
+	float4 t = image.Sample(def, saturate(uv));
+	return float4(Lin(Adj(t.rgb)) * t.a, t.a) * (opacity * c);
 }
 
 float4 PSBackImg(VertOut v) : TARGET
@@ -637,6 +846,15 @@ technique Reflect
 	}
 }
 
+technique Photo
+{
+	pass
+	{
+		vertex_shader = VSMain(v);
+		pixel_shader  = PSPhoto(v);
+	}
+}
+
 technique BackImg
 {
 	pass
@@ -727,27 +945,50 @@ struct StudioState {
 	gs_effect_t *fx = nullptr;
 	bool fxFailed = false;
 	gs_texrender_t *tex[kMaxLayers] = {};
+	/* the photo set's pictures (graphics thread) */
+	int photoLoaded = -1;
+	gs_texture_t *photoBg = nullptr, *photoDesk = nullptr;
 };
 
 /* ---------------- templates ---------------- */
 
-int StudioTemplateCount() { return kTemplateCount; }
+int StudioTemplateCount() { return TemplateCount(); }
 
-const char *StudioTemplateId(int t) { return t >= 0 && t < kTemplateCount ? kTemplates[t].id : ""; }
+const char *StudioTemplateId(int t) { return t >= 0 && t < TemplateCount() ? TemplateAt(t).id : ""; }
 
-const char *StudioTemplateName(int t) { return t >= 0 && t < kTemplateCount ? kTemplates[t].name : ""; }
+const char *StudioTemplateName(int t) { return t >= 0 && t < TemplateCount() ? TemplateAt(t).name : ""; }
 
 int StudioTemplateIndex(const std::string &id)
 {
-	for (int t = 0; t < kTemplateCount; t++)
-		if (id == kTemplates[t].id)
+	for (int t = 0; t < TemplateCount(); t++)
+		if (id == TemplateAt(t).id)
 			return t;
 	return -1;
 }
 
-int StudioScreens(int t) { return t >= 0 && t < kTemplateCount ? kTemplates[t].screens : 0; }
+bool StudioIsPhotoSet(int t) { return t >= 0 && t < TemplateCount() && TemplateAt(t).photo >= 0; }
 
-int StudioAngleCount(int t) { return t >= 0 && t < kTemplateCount ? kTemplates[t].screens + 2 : 0; }
+std::string StudioUserSetsDir()
+{
+#ifdef _WIN32
+	if (const char *la = std::getenv("LOCALAPPDATA"); la && *la)
+		return std::string(la) + "/MyOBS/studio-sets/";
+#endif
+	if (const char *e = std::getenv("MYOBS_USER_STUDIO_SETS"); e && *e)
+		return std::string(e) + "/";
+	return std::string();
+}
+
+int StudioReloadSets()
+{
+	std::lock_guard<std::mutex> lock(g_tm);
+	EnsureTemplates();
+	return ScanSets();
+}
+
+int StudioScreens(int t) { return t >= 0 && t < TemplateCount() ? TemplateAt(t).screens : 0; }
+
+int StudioAngleCount(int t) { return t >= 0 && t < TemplateCount() ? TemplateAt(t).screens + 2 : 0; }
 
 std::string StudioAngleName(int t, int angle)
 {
@@ -831,16 +1072,16 @@ int StudioAngleFromText(int t, const std::string &raw, int current)
 
 bool StudioProject(int tmpl, int angle, double x, double y, double z, uint32_t w, uint32_t h, double &px, double &py)
 {
-	if (tmpl < 0 || tmpl >= kTemplateCount)
+	if (tmpl < 0 || tmpl >= TemplateCount())
 		return false;
-	return Project(CamFor(kTemplates[tmpl], angle, w, h), V3{x, y, z}, w, h, px, py);
+	return Project(CamFor(TemplateAt(tmpl), angle, w, h), V3{x, y, z}, w, h, px, py);
 }
 
 bool StudioScreenCentre(int tmpl, int screen, double &x, double &y, double &z)
 {
-	if (tmpl < 0 || tmpl >= kTemplateCount || screen < 1 || screen > kTemplates[tmpl].screens)
+	if (tmpl < 0 || tmpl >= TemplateCount() || screen < 1 || screen > TemplateAt(tmpl).screens)
 		return false;
-	const Elem &e = kTemplates[tmpl].s[screen - 1];
+	const Elem &e = TemplateAt(tmpl).s[screen - 1];
 	x = e.x;
 	y = e.y;
 	z = e.z;
@@ -860,6 +1101,10 @@ void StudioDestroy(StudioState *s)
 	for (gs_texrender_t *t : s->tex)
 		if (t)
 			gs_texrender_destroy(t);
+	if (s->photoBg)
+		gs_texture_destroy(s->photoBg);
+	if (s->photoDesk)
+		gs_texture_destroy(s->photoDesk);
 	delete s;
 }
 
@@ -868,7 +1113,7 @@ void StudioSetLook(StudioState *s, int tmpl, int look, bool reflections, bool fl
 	if (!s)
 		return;
 	std::lock_guard<std::mutex> lock(s->m);
-	s->tmpl = std::clamp(tmpl, 0, kTemplateCount - 1);
+	s->tmpl = std::clamp(tmpl, 0, TemplateCount() - 1);
 	s->look = std::clamp(look, 0, kStudioLooks - 1);
 	s->reflect = reflections;
 	s->flat = flat;
@@ -902,7 +1147,7 @@ bool StudioLastView(StudioState *s, StudioView &v)
 	const double asp = Aspect(s->lastW, s->lastH);
 	for (int i = 0; i < s->lastT.screens; i++) {
 		const Elem &e = s->lastT.s[i];
-		v.objects.push_back({i, e.x, e.y, e.z, e.w, e.w / asp, e.rot});
+		v.objects.push_back({i, e.x, e.y, e.z, e.w, ElemH(e, asp), e.rot});
 	}
 	v.objects.push_back({kStudioMaxScreens, s->lastT.px, PresenterYOf(s->lastT), s->lastT.pz, 9.0 * asp * s->lastT.pscale,
 			     9.0 * s->lastT.pscale, 0.0});
@@ -1055,7 +1300,24 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 		ex = s->extras;
 		exSeq = s->extrasSeq;
 	}
-	Template t = kTemplates[std::clamp(tmplIndex, 0, kTemplateCount - 1)];
+	Template t = TemplateAt(tmplIndex);
+	PhotoSet photoSet;
+	const PhotoSet *photo = t.photo >= 0 && PhotoAt(t.photo, photoSet) ? &photoSet : nullptr;
+	if ((photo ? t.photo : -1) != s->photoLoaded) { /* another photo set: its pictures (once, a moment) */
+		if (s->photoBg)
+			gs_texture_destroy(s->photoBg);
+		if (s->photoDesk)
+			gs_texture_destroy(s->photoDesk);
+		s->photoBg = s->photoDesk = nullptr;
+		s->photoLoaded = photo ? t.photo : -1;
+		if (photo) {
+			s->photoBg = gs_texture_create_from_file((photo->dir + photo->background).c_str());
+			if (!photo->desk.empty())
+				s->photoDesk = gs_texture_create_from_file((photo->dir + photo->desk).c_str());
+			if (!s->photoBg)
+				blog(LOG_WARNING, "[MyOBS studio] photo set %s: no picture %s", photo->id.c_str(), photo->background.c_str());
+		}
+	}
 	if (flat) /* straight screens: facing the camera */
 		for (Elem &e : t.s)
 			e.rot = 0.0;
@@ -1143,7 +1405,7 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 	std::vector<Plane> screens(t.screens);
 	for (int i = 0; i < t.screens; i++) {
 		const Elem &e = t.s[i];
-		screens[i] = PlaneOf(e.x, e.y, e.z, e.w, e.w / asp, e.rot);
+		screens[i] = PlaneOf(e.x, e.y, e.z, e.w, ElemH(e, asp), e.rot);
 		if (const Item *it = find(kStudioScreenSlot + i)) {
 			const double seen = std::clamp(SeenWidth(cam, screens[i], w, h), 64.0, (double)w);
 			const uint32_t tw = (uint32_t)std::ceil(seen);
@@ -1173,7 +1435,7 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 	 * exactly on this picture, so the change is seamless) */
 	const int at = s->target.load();
 	/* (only when the operator did not move that angle's end point: then the camera ends where he put it) */
-	const bool exact = at >= 1 && at <= t.screens && IsZero(ex.cam[at]);
+	const bool exact = at >= 1 && at <= t.screens && IsZero(ex.cam[at]) && t.s[at - 1].h <= 0.0;
 	const Item *full = !s->moving.load() && exact ? find(kStudioScreenSlot + at - 1) : nullptr;
 	if (full) {
 		const uint32_t fw = obs_source_get_width(full->src), fh = obs_source_get_height(full->src);
@@ -1196,8 +1458,25 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 			vec4_set(&adj, (float)ex.bgBright, (float)ex.bgSat, (float)(ex.bgHue * 3.14159265358979 / 180.0), 0.0f);
 			gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "bgadj"), &adj);
 		}
+		{
+			vec4 full4;
+			vec4_set(&full4, 0.0f, 0.0f, 1.0f, 1.0f);
+			gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "uvrect"), &full4);
+		}
+		if (photo) { /* the photo set's picture is the plane z = 0: exactly the wide shot */
+			const Plane pb = PlaneOf(0.0, 0.0, 0.0, 9.0 * photo->imgW / photo->imgH, 9.0, 0.0);
+			const PixMap pm = MapOf(cam, pb, w, h);
+			SetF(fx, "opacity", 1.0);
+			if (pm.front && texOf[kStudioBgSlot]) {
+				gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), texOf[kStudioBgSlot]);
+				Draw(fx, "BackImg", pm, w, h);
+			} else if (pm.front && s->photoBg) {
+				gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), s->photoBg);
+				Draw(fx, "Photo", pm, w, h);
+			}
+		}
 		const PixMap bm = MapOf(cam, back, w, h);
-		if (bm.front) {
+		if (bm.front && !photo) {
 			SetF(fx, "opacity", 1.0);
 			if (texOf[kStudioBgSlot]) {
 				gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), texOf[kStudioBgSlot]);
@@ -1237,7 +1516,26 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 			const Item *it = find(kStudioScreenSlot + o.index);
 			gs_texture_t *tex = texOf[kStudioScreenSlot + o.index];
 			const double alpha = it ? LayerSourceAlpha(it->src) : 0.0;
-			const double eh = e.w / asp, bottom = e.y - eh / 2.0;
+			const double eh = ElemH(e, asp), bottom = e.y - eh / 2.0;
+			if (photo) { /* a screen painted in the picture: the input over it (cropped to its shape), else the picture */
+				const PixMap sm = MapOf(cam, p, w, h);
+				if (sm.front && tex && it) {
+					const double sa = (double)obs_source_get_width(it->src) / std::max<uint32_t>(1, obs_source_get_height(it->src));
+					const double ea = e.w / eh;
+					vec4 r4;
+					if (sa > ea)
+						vec4_set(&r4, (float)((1.0 - ea / sa) / 2.0), 0.0f, (float)(ea / sa), 1.0f);
+					else
+						vec4_set(&r4, 0.0f, (float)((1.0 - sa / ea) / 2.0), 1.0f, (float)(sa / ea));
+					gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "uvrect"), &r4);
+					SetF(fx, "opacity", 1.0);
+					gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), tex);
+					Draw(fx, "Quad", sm, w, h);
+					vec4_set(&r4, 0.0f, 0.0f, 1.0f, 1.0f);
+					gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "uvrect"), &r4);
+				}
+				continue;
+			}
 			/* the reflection: the screen mirrored in the floor (only the screens standing on it) */
 			if (reflect && tex && bottom - floorY < 0.6 && ex.reflStrength > 0.0) {
 				const double gap = std::max(0.0, 2.0 * (bottom - floorY) + ex.reflGap);
@@ -1277,6 +1575,16 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 					Draw(fx, "Solid", sm, w, h);
 				}
 			}
+		}
+	}
+	/* the photo set's desk: in front of the presenter (and of everything in the set) */
+	if (fx && !full && photo && s->photoDesk && photo->deskW > 0 && photo->deskH > 0) {
+		const Elem de = PhotoElem(*photo, photo->deskX, photo->deskY, photo->deskW, photo->deskH, 0.02);
+		const PixMap dm = MapOf(cam, PlaneOf(de.x, de.y, de.z, de.w, de.h, 0.0), w, h);
+		if (dm.front) {
+			SetF(fx, "opacity", 1.0);
+			gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), s->photoDesk);
+			Draw(fx, "Photo", dm, w, h);
 		}
 	}
 	/* the flat graphics: as ordinary layers (their move / scale / turn), over the set */

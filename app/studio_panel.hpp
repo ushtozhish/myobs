@@ -9,10 +9,13 @@
 #include "studio.hpp"
 #include "studio_editor.hpp"
 #include "studio_tune.hpp"
+#include "studio_import.hpp"
 #include "switcher.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QFileDialog>
+#include <QMessageBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -107,6 +110,13 @@ public:
 			dlg->show();
 		});
 		v->addWidget(edit);
+		auto *add = new QPushButton(TR("Layers", "Add a studio…"), this);
+		add->setObjectName("studioTileAdd");
+		add->setToolTip(TR("Layers", "A studio of your own from pictures: a folder with Background (the studio) and Desk (the desk alone on "
+					    "transparency, the same size) - or a folder of such folders. The black screens in the background "
+					    "and the desk's top are found by themselves; the studio joins the list of templates"));
+		connect(add, &QPushButton::clicked, this, [this]() { AddStudio(); });
+		v->addWidget(add);
 
 		/* what is where: the background (a built-in look or an input), the screens, the presenter */
 		auto *g = new QGridLayout();
@@ -134,7 +144,7 @@ public:
 		v->addLayout(g);
 		/* the reflections and the background's brightness right here; all of them in «Layers» */
 		if (src) {
-			auto *tune = new StudioTune(src, full, this);
+			auto *tune = new StudioTune(src, full, this, myobs::StudioIsPhotoSet(tmpl_));
 			tune->onChanged = [this]() {
 				if (onSave)
 					onSave();
@@ -183,6 +193,28 @@ private:
 			onSettings();
 	}
 
+	/* «Add a studio…»: a folder of pictures becomes a template, and this studio takes it */
+	void AddStudio()
+	{
+		const QString dir = QFileDialog::getExistingDirectory(this, TR("Layers", "The folder of the studio (Background + Desk) or of several studios"));
+		if (dir.isEmpty())
+			return;
+		QStringList why;
+		const QStringList ids = ImportStudioSets(dir, why);
+		if (ids.isEmpty()) {
+			QMessageBox::warning(this, TR("Layers", "Add a studio"),
+					     TR("Layers", "No studio added. A studio is a folder with a Background picture and a Desk picture.") +
+						     (why.isEmpty() ? QString() : "\n\n" + why.join("\n")));
+			return;
+		}
+		const QByteArray id = ids.first().toUtf8();
+		SetSetting([id](obs_data_t *d) { obs_data_set_string(d, "studio", id.constData()); });
+		if (ids.size() > 1 || !why.isEmpty())
+			QMessageBox::information(this, TR("Layers", "Add a studio"),
+						 TR("Layers", "Studios added: %1. They are in the list of templates.").arg(ids.size()) +
+							 (why.isEmpty() ? QString() : "\n\n" + why.join("\n")));
+	}
+
 	/* a choice: "look:N" a built-in background, a number an input, "" empty */
 	void Pick(int slot, const QString &what)
 	{
@@ -211,7 +243,9 @@ private:
 		for (auto &[slot, c] : slotBoxes_) {
 			QSignalBlocker b(c);
 			c->clear();
-			if (slot == myobs::kStudioBgSlot) {
+			if (slot == myobs::kStudioBgSlot && myobs::StudioIsPhotoSet(tmpl_)) {
+				c->addItem(TR("Layers", "The studio's own picture"), QString("look:0"));
+			} else if (slot == myobs::kStudioBgSlot) {
 				for (int l = 0; l < myobs::kStudioLooks; l++)
 					c->addItem(TR("Layers", "Built-in: %1").arg(i18n::TrCore(QString::fromUtf8(myobs::StudioLookName(l)))), QString("look:%1").arg(l));
 			} else {

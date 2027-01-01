@@ -2845,6 +2845,46 @@ Return feed to the guest: %7</source>
         <source>Weather</source>
         <translation>Погода</translation>
     </message>
+    <message>
+        <source>Beige news studio</source>
+        <translation>Бежевая студия новостей</translation>
+    </message>
+    <message>
+        <source>Sport studio</source>
+        <translation>Спортивная студия</translation>
+    </message>
+    <message>
+        <source>News: video wall</source>
+        <translation>Новости: видеостена</translation>
+    </message>
+    <message>
+        <source>Breaking news: red</source>
+        <translation>Срочные новости: красная</translation>
+    </message>
+    <message>
+        <source>Arena</source>
+        <translation>Арена</translation>
+    </message>
+    <message>
+        <source>Stadium at night</source>
+        <translation>Ночной стадион</translation>
+    </message>
+    <message>
+        <source>Talk show: city window</source>
+        <translation>Ток-шоу: окно в город</translation>
+    </message>
+    <message>
+        <source>Business: charts</source>
+        <translation>Бизнес: графики</translation>
+    </message>
+    <message>
+        <source>Night city panorama</source>
+        <translation>Панорама ночного города</translation>
+    </message>
+    <message>
+        <source>Weather: blue sky</source>
+        <translation>Погода: голубое небо</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -4846,6 +4886,46 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
     <message>
         <source>Weather</source>
         <translation>Погода</translation>
+    </message>
+    <message>
+        <source>Beige news studio</source>
+        <translation>Бежевая студия новостей</translation>
+    </message>
+    <message>
+        <source>Sport studio</source>
+        <translation>Спортивная студия</translation>
+    </message>
+    <message>
+        <source>News: video wall</source>
+        <translation>Новости: видеостена</translation>
+    </message>
+    <message>
+        <source>Breaking news: red</source>
+        <translation>Срочные новости: красная</translation>
+    </message>
+    <message>
+        <source>Arena</source>
+        <translation>Арена</translation>
+    </message>
+    <message>
+        <source>Stadium at night</source>
+        <translation>Ночной стадион</translation>
+    </message>
+    <message>
+        <source>Talk show: city window</source>
+        <translation>Ток-шоу: окно в город</translation>
+    </message>
+    <message>
+        <source>Business: charts</source>
+        <translation>Бизнес: графики</translation>
+    </message>
+    <message>
+        <source>Night city panorama</source>
+        <translation>Панорама ночного города</translation>
+    </message>
+    <message>
+        <source>Weather: blue sky</source>
+        <translation>Погода: голубое небо</translation>
     </message>
 </context>
 <context>
@@ -10409,6 +10489,34 @@ I / O — точка входа / выхода на текущем кадре; E
     <message>
         <source>Gap to the screen</source>
         <translation>Отступ от экрана</translation>
+    </message>
+    <message>
+        <source>Add a studio…</source>
+        <translation>Добавить студию…</translation>
+    </message>
+    <message>
+        <source>A studio of your own from pictures: a folder with Background (the studio) and Desk (the desk alone on transparency, the same size) - or a folder of such folders. The black screens in the background and the desk&apos;s top are found by themselves; the studio joins the list of templates</source>
+        <translation>Своя студия из картинок: папка с Background (студия) и Desk (только стол на прозрачном фоне, того же размера) — или папка с несколькими такими папками. Чёрные экраны на фоне и верх стола находятся сами; студия появляется в списке шаблонов</translation>
+    </message>
+    <message>
+        <source>The studio&apos;s own picture</source>
+        <translation>Картинка самой студии</translation>
+    </message>
+    <message>
+        <source>The folder of the studio (Background + Desk) or of several studios</source>
+        <translation>Папка студии (Background + Desk) или нескольких студий</translation>
+    </message>
+    <message>
+        <source>Add a studio</source>
+        <translation>Добавить студию</translation>
+    </message>
+    <message>
+        <source>No studio added. A studio is a folder with a Background picture and a Desk picture.</source>
+        <translation>Студия не добавлена. Студия — это папка с картинками Background и Desk.</translation>
+    </message>
+    <message>
+        <source>Studios added: %1. They are in the list of templates.</source>
+        <translation>Добавлено студий: %1. Они в списке шаблонов.</translation>
     </message>
 </context>
 <context>

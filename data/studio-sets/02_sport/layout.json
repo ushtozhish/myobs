@@ -1,0 +1,25 @@
+{
+ "name": "Sport studio",
+ "width": 3840,
+ "height": 2160,
+ "background": "background.jpg",
+ "desk": "desk.png",
+ "deskRect": {
+  "x": 464,
+  "y": 1384,
+  "w": 2913,
+  "h": 741
+ },
+ "deskTopY": 1384,
+ "screens": [
+  {
+   "x": 270,
+   "y": 314,
+   "w": 2043,
+   "h": 1095
+  }
+ ],
+ "presenter": {
+  "scale": 0.5
+ }
+}

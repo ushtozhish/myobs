@@ -32,7 +32,8 @@ public:
 
 	/* full: every setting (the «Layers» window); otherwise the reflection's strength and the background's
 	 * brightness (the tile) */
-	StudioTune(obs_source_t *src, bool full, QWidget *parent) : QWidget(parent), src_(obs_source_get_weak_source(src))
+	/* photo: a photo set (its picture fills the set: no size or shift; no reflections) */
+	StudioTune(obs_source_t *src, bool full, QWidget *parent, bool photo = false) : QWidget(parent), src_(obs_source_get_weak_source(src))
 	{
 		setObjectName(full ? "studioTuneFull" : "studioTune");
 		auto *v = new QVBoxLayout(this);
@@ -48,24 +49,28 @@ public:
 		if (full) {
 			Add(v, TR("Layers", "Saturation"), "studio_bg_sat", {0.0, 200.0, 100.0, 0, "%"}, 100.0);
 			Add(v, TR("Layers", "Hue"), "studio_bg_hue", {-180.0, 180.0, 0.0, 0, "°", false, 0.0, false, false, true}, 1.0);
-			Add(v, TR("Layers", "Size"), "studio_bg_zoom", {25.0, 400.0, 100.0, 0, "%"}, 100.0);
-			Add(v, TR("Layers", "Shift ←→"), "studio_bg_x", {-100.0, 100.0, 0.0, 0, "%", false, 0.0, false, false, true}, 100.0);
-			Add(v, TR("Layers", "Shift ↓↑"), "studio_bg_y", {-100.0, 100.0, 0.0, 0, "%", false, 0.0, false, false, true}, 100.0);
-			head(TR("Layers", "Reflections"));
+			if (!photo) {
+				Add(v, TR("Layers", "Size"), "studio_bg_zoom", {25.0, 400.0, 100.0, 0, "%"}, 100.0);
+				Add(v, TR("Layers", "Shift ←→"), "studio_bg_x", {-100.0, 100.0, 0.0, 0, "%", false, 0.0, false, false, true}, 100.0);
+				Add(v, TR("Layers", "Shift ↓↑"), "studio_bg_y", {-100.0, 100.0, 0.0, 0, "%", false, 0.0, false, false, true}, 100.0);
+				head(TR("Layers", "Reflections"));
+			}
 		}
-		reflOn_ = new QCheckBox(full ? TR("Layers", "Reflections of the screens in the floor") : TR("Layers", "Reflections"), this);
-		reflOn_->setObjectName("studioReflOn");
-		connect(reflOn_, &QCheckBox::toggled, this, [this](bool on) {
-			if (filling_)
-				return;
-			Write([on](obs_data_t *d) { obs_data_set_bool(d, "studio_reflect", on); });
-		});
-		v->addWidget(reflOn_);
-		Add(v, TR("Layers", "Reflection strength"), "studio_refl_strength", {0.0, 100.0, 24.0, 0, "%"}, 100.0);
-		if (full) {
-			Add(v, TR("Layers", "Reflection length"), "studio_refl_length", {5.0, 100.0, 45.0, 0, "%"}, 100.0);
-			Add(v, TR("Layers", "Gap to the screen"), "studio_refl_gap", {-2.0, 4.0, 0.0, 2, QString(), false, 0.0, false, false, true}, 1.0);
-			Add(v, TR("Layers", "Fade"), "studio_refl_fade", {0.3, 6.0, 2.0, 1, QString()}, 1.0);
+		if (!photo) { /* (a photo set's picture has its own floor: no reflections to set) */
+			reflOn_ = new QCheckBox(full ? TR("Layers", "Reflections of the screens in the floor") : TR("Layers", "Reflections"), this);
+			reflOn_->setObjectName("studioReflOn");
+			connect(reflOn_, &QCheckBox::toggled, this, [this](bool on) {
+				if (filling_)
+					return;
+				Write([on](obs_data_t *d) { obs_data_set_bool(d, "studio_reflect", on); });
+			});
+			v->addWidget(reflOn_);
+			Add(v, TR("Layers", "Reflection strength"), "studio_refl_strength", {0.0, 100.0, 24.0, 0, "%"}, 100.0);
+			if (full) {
+				Add(v, TR("Layers", "Reflection length"), "studio_refl_length", {5.0, 100.0, 45.0, 0, "%"}, 100.0);
+				Add(v, TR("Layers", "Gap to the screen"), "studio_refl_gap", {-2.0, 4.0, 0.0, 2, QString(), false, 0.0, false, false, true}, 1.0);
+				Add(v, TR("Layers", "Fade"), "studio_refl_fade", {0.3, 6.0, 2.0, 1, QString()}, 1.0);
+			}
 		}
 		Fill();
 		/* the studio editor or a command may change them: the sliders follow */
@@ -88,7 +93,7 @@ public:
 			if (std::abs(r.knob->Value() - want) > 1e-6)
 				r.knob->SetValue(want);
 		}
-		{
+		if (reflOn_) {
 			QSignalBlocker b(reflOn_);
 			reflOn_->setChecked(obs_data_get_bool(d, "studio_reflect"));
 		}

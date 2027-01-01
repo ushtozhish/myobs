@@ -36,6 +36,8 @@ install(FILES "${CMAKE_SOURCE_DIR}/data/face/models/NOTICE.txt" DESTINATION bin/
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/data/face/masks/ DESTINATION bin/64bit/face-masks)
 # «3D студия»: a blank's layers in a 3D set with a flying camera (studio.hpp)
 target_sources(myobs-core PRIVATE studio.cpp studio.hpp)
+# the photo sets (studio pictures with their desks and screens: data/studio-sets) go to bin/64bit/studio-sets
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/data/studio-sets/ DESTINATION bin/64bit/studio-sets PATTERN "README.md" EXCLUDE)
 # «Эхоподавление» of a microphone input (aec.hpp): WebRTC AEC3, see aec.cmake
 target_sources(myobs-core PRIVATE aec.cpp aec.hpp)
 include(${CMAKE_CURRENT_SOURCE_DIR}/aec.cmake)

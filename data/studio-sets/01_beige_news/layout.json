@@ -1,0 +1,31 @@
+{
+ "name": "Beige news studio",
+ "width": 3840,
+ "height": 2160,
+ "background": "background.jpg",
+ "desk": "desk.png",
+ "deskRect": {
+  "x": 462,
+  "y": 1295,
+  "w": 2918,
+  "h": 783
+ },
+ "deskTopY": 1295,
+ "screens": [
+  {
+   "x": 612,
+   "y": 638,
+   "w": 1076,
+   "h": 612
+  },
+  {
+   "x": 2156,
+   "y": 638,
+   "w": 1076,
+   "h": 612
+  }
+ ],
+ "presenter": {
+  "scale": 0.5
+ }
+}
