@@ -2195,6 +2195,14 @@ Return feed to the guest: %7</source>
         <source>Echo cancellation</source>
         <translation>Жаңғырықты басу</translation>
     </message>
+    <message>
+        <source>wide</source>
+        <translation>жалпы</translation>
+    </message>
+    <message>
+        <source>presenter</source>
+        <translation>жүргізуші</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -10569,6 +10577,30 @@ I / O — ағымдағы кадрда кіру / шығу нүктесі; сү
     <message>
         <source>Studios added: %1. They are in the list of templates.</source>
         <translation>Қосылған студиялар: %1. Олар үлгілер тізімінде.</translation>
+    </message>
+    <message>
+        <source>The camera flies here (command: studio &lt;input&gt; %1 [cut|fast|medium|slow]). Right click: a hot key</source>
+        <translation>Камера осында ұшады (команда: studio &lt;кіріс&gt; %1 [cut|fast|medium|slow]). Оң батырма — жылдам перне</translation>
+    </message>
+    <message>
+        <source>Hot key…</source>
+        <translation>Жылдам перне…</translation>
+    </message>
+    <message>
+        <source>Hot key (%1)…</source>
+        <translation>Жылдам перне (%1)…</translation>
+    </message>
+    <message>
+        <source>Remove the hot key</source>
+        <translation>Жылдам пернені алып тастау</translation>
+    </message>
+    <message>
+        <source>Hot key: %1</source>
+        <translation>Жылдам перне: %1</translation>
+    </message>
+    <message>
+        <source>Click the button, then press the key (with Ctrl / Shift / Alt if you like). A key used by another command moves here.</source>
+        <translation>Батырманы басыңыз, содан кейін пернені басыңыз (Ctrl / Shift / Alt-пен болады). Басқа командаға берілген перне осында ауысады.</translation>
     </message>
 </context>
 <context>

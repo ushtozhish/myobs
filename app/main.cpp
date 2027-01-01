@@ -3608,6 +3608,10 @@ private:
 				menu_->UpdateTexts();
 		};
 		hotkeys_ = new appsettings::HotkeyManager(this, hooks_);
+		hotkeys::ChangedHook() = [this]() { /* a key bound outside Settings (a studio's angle button) */
+			if (hooks_.hotkeysChanged)
+				hooks_.hotkeysChanged();
+		};
 		menu_ = new appsettings::MainMenu(this, hooks_, [this](int tab) { OpenSettings(tab); });
 		root->setMenuBar(menu_->Bar());
 		fileMenu_ = new projui::FileMenu(this, menu_->Bar()->actions().first()->menu(), hooks_);

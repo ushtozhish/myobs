@@ -977,7 +977,8 @@ inline void RegisterCommands(const Context &c)
 			return false;
 		const std::string word = a[1].isNumber ? std::to_string(std::lround(a[1].number)) : a[1].text;
 		const int angle = myobs::StudioAngleFromText(myobs::StudioTemplateOf(src), word, myobs::StudioAngleOf(src));
-		myobs::StudioSpeed speed = myobs::StudioSpeed::Medium;
+		/* no speed given (a hot key of a studio's angle button): the speed chosen on the studio's panel */
+		myobs::StudioSpeed speed = (myobs::StudioSpeed)std::clamp(QSettings().value("studio/speed", 2).toInt(), 0, 3);
 		if (a.size() > 2 && !myobs::StudioSpeedFromName(myobs::ArgText(a, 2), speed))
 			return false;
 		return angle >= 0 && myobs::SetStudioAngle(src, angle, myobs::StudioSpeedMs(speed));

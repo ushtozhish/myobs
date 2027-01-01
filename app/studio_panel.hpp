@@ -5,6 +5,7 @@
 
 #include "blank.hpp"
 #include "commands.hpp"
+#include "hotkeys.hpp"
 #include "i18n.hpp"
 #include "studio.hpp"
 #include "studio_editor.hpp"
@@ -14,6 +15,9 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QMenu>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QGridLayout>
@@ -54,7 +58,21 @@ public:
 			auto *b = new QPushButton(Short(a), this);
 			b->setObjectName(QString("studioTileAngle%1").arg(a));
 			b->setCheckable(true);
-			b->setToolTip(TR("Layers", "The camera flies here (command: studio <input> %1 [cut|fast|medium|slow])").arg(a));
+			b->setToolTip(TR("Layers", "The camera flies here (command: studio <input> %1 [cut|fast|medium|slow]). Right click: a hot key").arg(a));
+			b->setContextMenuPolicy(Qt::CustomContextMenu);
+			connect(b, &QPushButton::customContextMenuRequested, this, [this, a, b](const QPoint &pos) {
+				QMenu m(this);
+				const QString line = AngleLine(a);
+				const QKeySequence now = hotkeys::KeyOf(line);
+				QAction *set = m.addAction(now.isEmpty() ? TR("Layers", "Hot key…") : TR("Layers", "Hot key (%1)…").arg(hotkeys::KeyText(now)));
+				QAction *clear = now.isEmpty() ? nullptr : m.addAction(TR("Layers", "Remove the hot key"));
+				QAction *got = m.exec(b->mapToGlobal(pos));
+				if (got == set)
+					AskKey(a);
+				else if (got && got == clear)
+					hotkeys::Bind(QKeySequence(), line);
+				ShowKeys();
+			});
 			connect(b, &QPushButton::clicked, this, [this, a]() {
 				static const char *speeds[4] = {"cut", "fast", "medium", "slow"};
 				myobs::Commands().Run("studio", {input_ + 1, a, speeds[std::clamp(speed_->currentIndex(), 0, 3)]});
@@ -170,6 +188,44 @@ private:
 	QTimer *timer_ = nullptr;
 	QString filledFor_;
 
+	/* the command line of an angle: «studio <input> wide|1..4|presenter» (the speed: the panel's, when pressed) */
+	QString AngleLine(int a) const
+	{
+		const int n = myobs::StudioScreens(tmpl_);
+		const QString word = a == 0 ? QString("wide") : a <= n ? QString::number(a) : QString("presenter");
+		return QString("studio %1 %2").arg(input_ + 1).arg(word);
+	}
+	/* the buttons show their keys (a second line) */
+	void ShowKeys()
+	{
+		for (int a = 0; a < (int)angleBtns_.size(); a++) {
+			const QKeySequence k = hotkeys::KeyOf(AngleLine(a));
+			const QString t = k.isEmpty() ? Short(a) : Short(a) + "\n" + hotkeys::KeyText(k);
+			if (angleBtns_[a]->text() != t)
+				angleBtns_[a]->setText(t);
+		}
+	}
+	/* press the key for an angle */
+	void AskKey(int a)
+	{
+		QDialog d(this);
+		d.setWindowTitle(TR("Layers", "Hot key: %1").arg(Short(a)));
+		auto *v = new QVBoxLayout(&d);
+		auto *hint = new QLabel(TR("Layers", "Click the button, then press the key (with Ctrl / Shift / Alt if you like). A key used by another command moves here."), &d);
+		hint->setWordWrap(true);
+		v->addWidget(hint);
+		auto *cap = new hotkeys::KeyCapture(&d);
+		cap->SetKey(hotkeys::KeyOf(AngleLine(a)));
+		v->addWidget(cap);
+		auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
+		connect(box, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+		connect(box, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+		v->addWidget(box);
+		cap->setChecked(true);
+		if (d.exec() == QDialog::Accepted)
+			hotkeys::Bind(cap->Key(), AngleLine(a));
+	}
+
 	QString Short(int a) const
 	{
 		const int n = myobs::StudioScreens(tmpl_);
@@ -266,6 +322,7 @@ private:
 		const int at = myobs::StudioAngleOf(src);
 		for (int a = 0; a < (int)angleBtns_.size(); a++)
 			angleBtns_[a]->setChecked(a == at);
+		ShowKeys();
 		obs_data_t *d = obs_source_get_settings(src);
 		{
 			QSignalBlocker b(flat_);

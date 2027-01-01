@@ -453,7 +453,7 @@ const std::vector<CommandDef> &CommandCatalog()
 		{"studio", QT_TRANSLATE_NOOP("Commands", "<input> wide|<screen 1–4>|presenter|next|prev [cut|fast|medium|slow]"),
 		 QT_TRANSLATE_NOOP("Commands", "3D studio camera: fly to the wide shot, a screen or the presenter (the speed as vMix's C / F / M / S; medium if not given)"),
 		 "studio 5 2 fast", "inputs", QT_TRANSLATE_NOOP("Commands", "3D studio: camera"),
-		 {P(kInput, T::Input), P(QT_TRANSLATE_NOOP("Commands", "angle"), T::Text),
+		 {P(kInput, T::Input), C(QT_TRANSLATE_NOOP("Commands", "angle"), {"wide", "1", "2", "3", "4", "presenter", "next", "prev"}),
 		  C(QT_TRANSLATE_NOOP("Commands", "speed"), {"medium", "fast", "slow", "cut"}, true)}},
 		{"layer", QT_TRANSLATE_NOOP("Commands", "<input> <layer 1–10> [on|off|toggle|set <input>|clear]"),
 		 QT_TRANSLATE_NOOP("Commands", "A layer of the input (an input shown over its picture): on / off / toggle with the layer's transition, set another input into the layer, clear the layer"),

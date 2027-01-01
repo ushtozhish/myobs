@@ -170,6 +170,36 @@ inline void Save(const std::vector<Binding> &l)
 	QSettings().setValue("hotkeys/bindings", QString::fromUtf8(QJsonDocument(ToJson(l)).toJson(QJsonDocument::Compact)));
 }
 
+/* called after a binding was changed outside Settings (a studio's angle button): the main window reloads its keys */
+inline std::function<void()> &ChangedHook()
+{
+	static std::function<void()> f;
+	return f;
+}
+
+std::vector<Binding> Load();
+
+/* the key of a command line ("" none) */
+inline QKeySequence KeyOf(const QString &line)
+{
+	for (const Binding &b : Load())
+		if (b.line == line)
+			return b.key;
+	return QKeySequence();
+}
+
+/* bind a key to a command line: the key's and the line's old bindings go; an empty key only unbinds the line */
+inline void Bind(const QKeySequence &key, const QString &line)
+{
+	std::vector<Binding> l = Load();
+	l.erase(std::remove_if(l.begin(), l.end(), [&](const Binding &b) { return b.line == line || (!key.isEmpty() && b.key == key); }), l.end());
+	if (!key.isEmpty())
+		l.push_back({key, line});
+	Save(l);
+	if (ChangedHook())
+		ChangedHook()();
+}
+
 inline std::vector<Binding> Load()
 {
 	QSettings s;

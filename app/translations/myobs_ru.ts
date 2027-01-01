@@ -2195,6 +2195,14 @@ Return feed to the guest: %7</source>
         <source>Echo cancellation</source>
         <translation>Эхоподавление</translation>
     </message>
+    <message>
+        <source>wide</source>
+        <translation>общий</translation>
+    </message>
+    <message>
+        <source>presenter</source>
+        <translation>ведущий</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -10569,6 +10577,30 @@ I / O — точка входа / выхода на текущем кадре; E
     <message>
         <source>Studios added: %1. They are in the list of templates.</source>
         <translation>Добавлено студий: %1. Они в списке шаблонов.</translation>
+    </message>
+    <message>
+        <source>The camera flies here (command: studio &lt;input&gt; %1 [cut|fast|medium|slow]). Right click: a hot key</source>
+        <translation>Камера летит сюда (команда: studio &lt;вход&gt; %1 [cut|fast|medium|slow]). Правый клик — горячая клавиша</translation>
+    </message>
+    <message>
+        <source>Hot key…</source>
+        <translation>Горячая клавиша…</translation>
+    </message>
+    <message>
+        <source>Hot key (%1)…</source>
+        <translation>Горячая клавиша (%1)…</translation>
+    </message>
+    <message>
+        <source>Remove the hot key</source>
+        <translation>Убрать горячую клавишу</translation>
+    </message>
+    <message>
+        <source>Hot key: %1</source>
+        <translation>Горячая клавиша: %1</translation>
+    </message>
+    <message>
+        <source>Click the button, then press the key (with Ctrl / Shift / Alt if you like). A key used by another command moves here.</source>
+        <translation>Нажмите кнопку, затем нужную клавишу (можно с Ctrl / Shift / Alt). Если клавиша была занята другой командой, она переедет сюда.</translation>
     </message>
 </context>
 <context>
