@@ -103,6 +103,10 @@ struct Params {
 	void Clamp();
 };
 
+// The first stage of an input, before its echo cancellation: the channels (routing, phase) and the gain (trim),
+// ramped from `trimNow` (updated) to p.trim over the buffer
+void PreStage(const Params &p, float *const *data, size_t channels, size_t frames, double &trimNow);
+
 // Presets of the EQ (bands only): "voice", "music", "phone", "flat"
 bool EqPreset(const char *key, Params &p);
 // Presets of the reverb (its knobs, not on / off): "room", "studio", "hall", "plate", "church"
@@ -141,6 +145,8 @@ public:
 	Chain(const Chain &) = delete;
 	Chain &operator=(const Chain &) = delete;
 	Params Get() const;
+	// the audio thread's copy: false (out untouched) when the interface holds the parameters just now
+	bool TryGet(Params &out) const;
 	void Set(const Params &p); // everything but the gain (`trim` is ignored: SetTrim)
 	void SetTrim(double lin);
 	double Trim() const;
@@ -154,8 +160,9 @@ public:
 	bool Analyser() const { return analyser_.load(); }
 	bool Spectrum(std::vector<float> &pre, std::vector<float> &post, size_t n);
 
-	// Runs the chain on planar float audio (the main processor of this chain).
-	void Process(float *const *data, size_t channels, size_t frames, double sampleRate);
+	// Runs the chain on planar float audio (the main processor of this chain). pre: the channels and the gain were
+	// applied already (an input: they come before its echo cancellation, see PreStage) - the chain starts after them.
+	void Process(float *const *data, size_t channels, size_t frames, double sampleRate, bool pre = false);
 
 	// A second processor with the same parameters and its own state (bus chains: the mix-minus of a
 	// call runs the bus without the guest through one of these). No meters, no analyser.

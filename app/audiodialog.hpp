@@ -774,9 +774,12 @@ public:
 		auto *v = new QVBoxLayout(this);
 		v->setContentsMargins(0, 0, 0, 0);
 
-		/* the channels: what reaches the left and the right (a stereo mic with one live side), their phase */
+		/* the channels: what reaches the left and the right (a stereo mic with one live side), their phase -
+		 * first in the processing (an input's window puts this row at its very top, ChannelsRow) */
 		{
-			auto *row = new QHBoxLayout();
+			chanRow_ = new QWidget(this);
+			auto *row = new QHBoxLayout(chanRow_);
+			row->setContentsMargins(0, 0, 0, 0);
 			auto *cl = new QLabel(QString("<b>%1</b>").arg(TR("Sound", "Channels").toHtmlEscaped()), this);
 			row->addWidget(cl);
 			chanMode_ = new QComboBox(this);
@@ -811,7 +814,7 @@ public:
 			row->addWidget(invL_);
 			row->addWidget(invR_);
 			row->addStretch(1);
-			v->addLayout(row);
+			v->addWidget(chanRow_);
 		}
 
 		/* the EQ */
@@ -1098,7 +1101,7 @@ public:
 			f->addWidget(lGr_, 2, 0, 1, 3);
 		}
 		v->addLayout(dyn);
-		auto *order = new QLabel(TR("Sound", "Order: gain → channels → noise gate → EQ → compressor → reverb → limiter → fader"), this);
+		auto *order = new QLabel(TR("Sound", "Order: channels → gain → echo cancellation → noise gate → EQ → compressor → reverb → limiter → fader"), this);
 		order->setObjectName("settingsNote");
 		order->setWordWrap(true);
 		v->addWidget(order);
@@ -1123,6 +1126,8 @@ public:
 		if (changed_)
 			changed_();
 	}
+	/* the row of the channels (an input's window moves it to its top: first in the processing) */
+	QWidget *ChannelsRow() const { return chanRow_; }
 	void Reload()
 	{
 		p_ = chain_->Get();
@@ -1253,6 +1258,7 @@ private:
 	QCheckBox *eqOn_ = nullptr, *bandOn_ = nullptr, *gateOn_ = nullptr, *compOn_ = nullptr, *limOn_ = nullptr;
 	QCheckBox *revOn_ = nullptr, *invL_ = nullptr, *invR_ = nullptr;
 	QComboBox *chanMode_ = nullptr, *revPreset_ = nullptr;
+	QWidget *chanRow_ = nullptr;
 	QPushButton *revSolo_ = nullptr;
 	fxui::ReverbView *revView_ = nullptr;
 	QComboBox *preset_ = nullptr, *type_ = nullptr, *slope_ = nullptr;
@@ -1336,11 +1342,14 @@ public:
 		}
 		top->addWidget(sends, 1);
 		v->addLayout(top);
-		/* echo cancellation (aec_ui.hpp): first in the processing, on the raw microphone */
+		/* echo cancellation (aec_ui.hpp): after the channels and the gain, before the rest of the processing */
 		v->addWidget(new aecui::AecBox(a, src_, busCount, [this]() { Changed(); }, this));
 
 		panel_ = new FxPanel(myobs::fx::InputChain(src_), [this]() { Changed(); }, this);
 		v->addWidget(panel_, 1);
+		/* top to bottom as the sound goes: the channels first, then the gain, the echo cancellation, the effects */
+		if (QWidget *ch = panel_->ChannelsRow())
+			v->insertWidget(0, ch);
 
 		auto *box = new QDialogButtonBox(QDialogButtonBox::Close, this);
 		connect(box, &QDialogButtonBox::rejected, this, &QDialog::accept);

@@ -190,6 +190,46 @@ void ReverbImpulse(const Params &p, double rate, double seconds, std::vector<flo
 	}
 }
 
+void PreStage(const Params &p, float *const *data, size_t channels, size_t frames, double &trimNow)
+{
+	if (!data || !frames)
+		return;
+	if (channels >= 2 && data[0] && data[1] && p.Routing()) {
+		float *l = data[0], *r = data[1];
+		for (size_t i = 0; i < frames; i++) {
+			float a = l[i], b = r[i];
+			switch (p.channels) {
+			case ChannelMode::LeftBoth:
+				b = a;
+				break;
+			case ChannelMode::RightBoth:
+				a = b;
+				break;
+			case ChannelMode::Swap:
+				std::swap(a, b);
+				break;
+			case ChannelMode::Mono:
+				a = b = 0.5f * (a + b);
+				break;
+			default:
+				break;
+			}
+			l[i] = p.invertL ? -a : a;
+			r[i] = p.invertR ? -b : b;
+		}
+	}
+	const double want = std::clamp(p.trim, 0.0, kGainMaxLin);
+	if (trimNow == 1.0 && want == 1.0)
+		return;
+	for (size_t c = 0; c < channels; c++) {
+		if (!data[c])
+			continue;
+		for (size_t i = 0; i < frames; i++)
+			data[c][i] = (float)(data[c][i] * (trimNow + (want - trimNow) * (double)(i + 1) / (double)frames));
+	}
+	trimNow = want;
+}
+
 void Params::Clamp()
 {
 	trim = std::clamp(trim, 0.0, kGainMaxLin);
@@ -373,7 +413,7 @@ class Chain::Processor {
 public:
 	Processor(std::shared_ptr<Shared> sh, bool meters) : sh_(std::move(sh)), meters_(meters) {}
 
-	void Run(float *const *data, size_t channels, size_t frames, double rate)
+	void Run(float *const *data, size_t channels, size_t frames, double rate, bool pre)
 	{
 		channels = std::min<size_t>(channels, kMaxChannels);
 		if (!frames || !channels)
@@ -391,6 +431,13 @@ public:
 			ResetAll();
 		}
 		/* nothing to do: the gain is 1 and every effect is off and faded out */
+		/* pre: the channels and the gain were done before (PreStage): here the gain is 1, no routing */
+		if (pre) {
+			trimNow_ = trimFrom_ = 1.0;
+			p_.trim = 1.0;
+			p_.channels = ChannelMode::Stereo;
+			p_.invertL = p_.invertR = false;
+		}
 		const bool idle = !p_.AnyEffect() && trimNow_ == p_.trim && p_.trim == 1.0 && gateWet_ == 0.0 && compWet_ == 0.0 &&
 				  limWet_ == 0.0 && revWet_ == 0.0 && !AnyBandWet() && eqOutNow_ == 1.0;
 		if (idle) {
@@ -910,6 +957,15 @@ Params Chain::Get() const
 	return shared_->p;
 }
 
+bool Chain::TryGet(Params &out) const
+{
+	std::unique_lock<std::mutex> lock(shared_->m, std::try_to_lock);
+	if (!lock.owns_lock())
+		return false;
+	out = shared_->p;
+	return true;
+}
+
 void Chain::Set(const Params &p)
 {
 	Params c = p;
@@ -967,9 +1023,9 @@ bool Chain::Spectrum(std::vector<float> &pre, std::vector<float> &post, size_t n
 	return true;
 }
 
-void Chain::Process(float *const *data, size_t channels, size_t frames, double sampleRate)
+void Chain::Process(float *const *data, size_t channels, size_t frames, double sampleRate, bool pre)
 {
-	main_->Run(data, channels, frames, sampleRate);
+	main_->Run(data, channels, frames, sampleRate, pre);
 }
 
 Chain::ProcessorPtr Chain::NewProcessor()
@@ -979,7 +1035,7 @@ Chain::ProcessorPtr Chain::NewProcessor()
 
 void Chain::Run(Processor &p, float *const *data, size_t channels, size_t frames, double sampleRate)
 {
-	p.Run(data, channels, frames, sampleRate);
+	p.Run(data, channels, frames, sampleRate, false);
 }
 
 /* ---- inputs: the registry and the libobs filter ---- */
@@ -1006,7 +1062,9 @@ void InputDestroyed(void *, calldata_t *cd)
 struct FilterData {
 	std::shared_ptr<Chain> chain;
 	obs_source_t *self = nullptr;
-	std::shared_ptr<aec::Canceller> aec; /* echo cancellation (aec.hpp): first, on the raw microphone */
+	std::shared_ptr<aec::Canceller> aec; /* echo cancellation (aec.hpp): after the channels and the gain */
+	double trimNow = 1.0;                /* the gain of the first stage (PreStage) */
+	Params pre;                          /* its parameters (the audio thread's copy) */
 };
 
 } // namespace
@@ -1059,9 +1117,12 @@ void RegisterFxFilter()
 		size_t n = 0;
 		for (; n < std::min<size_t>(ch, kMaxChannels) && audio->data[n]; n++)
 			planes[n] = reinterpret_cast<float *>(audio->data[n]);
+		/* the order, as the sound window shows it: channels -> gain -> echo cancellation -> gate -> EQ -> ... */
+		f->chain->TryGet(f->pre);
+		PreStage(f->pre, planes, n, audio->frames, f->trimNow);
 		if (f->aec)
 			f->aec->Process(planes, n, audio->frames, rate);
-		f->chain->Process(planes, n, audio->frames, rate);
+		f->chain->Process(planes, n, audio->frames, rate, true);
 		return audio;
 	};
 	obs_register_source(&info);

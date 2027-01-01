@@ -6268,6 +6268,18 @@ Pictures on air change at once.</source>
         <source>original %1 %</source>
         <translation>исходный %1 %</translation>
     </message>
+    <message>
+        <source>Order: channels → gain → echo cancellation → noise gate → EQ → compressor → reverb → limiter → fader</source>
+        <translation>Порядок: каналы → усиление → эхоподавление → гейт → эквалайзер → компрессор → реверберация → лимитер → фейдер</translation>
+    </message>
+    <message>
+        <source>For a microphone with speakers nearby: it takes out of this microphone what the speakers play (the call guest, music), so the guest does not hear himself coming back. The voice in the studio is not changed. Not needed with headphones.</source>
+        <translation>Для микрофона, рядом с которым играют колонки: убирает из микрофона то, что играют колонки (гость звонка, музыка), чтобы гость не слышал сам себя с задержкой. Голос в студии не меняется. С наушниками не нужно.</translation>
+    </message>
+    <message>
+        <source>Removes from this microphone what the speakers play: a call guest who comes out of the studio speakers and back into the microphone no longer hears himself. Runs after the channels and the gain, before the gate and EQ.</source>
+        <translation>Убирает из этого микрофона то, что играют колонки: гость звонка, который звучит из колонок студии и снова попадает в микрофон, больше не слышит сам себя. Работает после каналов и усиления, до гейта и эквалайзера.</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>

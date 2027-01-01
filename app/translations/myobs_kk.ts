@@ -6268,6 +6268,18 @@ Pictures on air change at once.</source>
         <source>original %1 %</source>
         <translation>бастапқы %1 %</translation>
     </message>
+    <message>
+        <source>Order: channels → gain → echo cancellation → noise gate → EQ → compressor → reverb → limiter → fader</source>
+        <translation>Реті: арналар → күшейту → эхоны басу → гейт → эквалайзер → компрессор → реверберация → лимитер → фейдер</translation>
+    </message>
+    <message>
+        <source>For a microphone with speakers nearby: it takes out of this microphone what the speakers play (the call guest, music), so the guest does not hear himself coming back. The voice in the studio is not changed. Not needed with headphones.</source>
+        <translation>Жанында колонкалар ойнайтын микрофон үшін: колонкалар ойнайтынды (қоңырау қонағы, музыка) микрофоннан алып тастайды, қонақ өзін кідіріспен естімеуі үшін. Студиядағы дауыс өзгермейді. Құлаққаппен қажет емес.</translation>
+    </message>
+    <message>
+        <source>Removes from this microphone what the speakers play: a call guest who comes out of the studio speakers and back into the microphone no longer hears himself. Runs after the channels and the gain, before the gate and EQ.</source>
+        <translation>Колонкалар ойнайтынды осы микрофоннан алып тастайды: студия колонкаларынан шығып, қайта микрофонға түсетін қоңырау қонағы енді өзін естімейді. Арналар мен күшейтуден кейін, гейт пен эквалайзерден бұрын жұмыс істейді.</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>

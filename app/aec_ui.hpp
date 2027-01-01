@@ -58,7 +58,7 @@ public:
 		QFont bold = on_->font();
 		bold.setBold(true);
 		on_->setFont(bold);
-		on_->setToolTip(TR("Sound", "Removes from this microphone what the speakers play: a call guest who comes out of the studio speakers and back into the microphone no longer hears himself. Runs first, before the gain, gate and EQ."));
+		on_->setToolTip(TR("Sound", "Removes from this microphone what the speakers play: a call guest who comes out of the studio speakers and back into the microphone no longer hears himself. Runs after the channels and the gain, before the gate and EQ."));
 		row->addWidget(on_);
 		row->addSpacing(8);
 		auto *refLabel = new QLabel(TR("Sound", "What the speakers play"), this);
@@ -86,6 +86,15 @@ public:
 		delay_->SetToolTip(TR("Sound", "The canceller finds the delay between the speakers and the microphone itself (up to about half a second). Only if the speakers play much later (a device with a large delay setting) add that here. Right click: 0."));
 		row2->addWidget(delay_, 1);
 		v->addLayout(row2);
+		/* what it is for, in a sentence: it is not an effect on the voice */
+		auto *what = new QLabel(TR("Sound", "For a microphone with speakers nearby: it takes out of this microphone what the speakers play "
+						     "(the call guest, music), so the guest does not hear himself coming back. The voice in the studio is "
+						     "not changed. Not needed with headphones."),
+					this);
+		what->setObjectName("settingsNote");
+		what->setWordWrap(true);
+		what->setStyleSheet("color: #8a9099;");
+		v->addWidget(what);
 
 		live_ = new QLabel(this);
 		live_->setObjectName("aecLive");
