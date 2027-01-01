@@ -2797,6 +2797,54 @@ Return feed to the guest: %7</source>
         <source>Medical mask</source>
         <translation>Медицинская маска</translation>
     </message>
+    <message>
+        <source>Blue studio</source>
+        <translation>Синяя студия</translation>
+    </message>
+    <message>
+        <source>Dark studio</source>
+        <translation>Тёмная студия</translation>
+    </message>
+    <message>
+        <source>Warm studio</source>
+        <translation>Тёплая студия</translation>
+    </message>
+    <message>
+        <source>Neon</source>
+        <translation>Неон</translation>
+    </message>
+    <message>
+        <source>News</source>
+        <translation>Новости</translation>
+    </message>
+    <message>
+        <source>Breaking news</source>
+        <translation>Срочные новости</translation>
+    </message>
+    <message>
+        <source>Sports arena</source>
+        <translation>Спортивная арена</translation>
+    </message>
+    <message>
+        <source>Stadium</source>
+        <translation>Стадион</translation>
+    </message>
+    <message>
+        <source>Talk show</source>
+        <translation>Ток-шоу</translation>
+    </message>
+    <message>
+        <source>Business</source>
+        <translation>Бизнес</translation>
+    </message>
+    <message>
+        <source>Night city</source>
+        <translation>Ночной город</translation>
+    </message>
+    <message>
+        <source>Weather</source>
+        <translation>Погода</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -4766,6 +4814,38 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
     <message>
         <source>Straight screens (facing the camera)</source>
         <translation>Прямые экраны (смотрят в камеру)</translation>
+    </message>
+    <message>
+        <source>News</source>
+        <translation>Новости</translation>
+    </message>
+    <message>
+        <source>Breaking news</source>
+        <translation>Срочные новости</translation>
+    </message>
+    <message>
+        <source>Sports arena</source>
+        <translation>Спортивная арена</translation>
+    </message>
+    <message>
+        <source>Stadium</source>
+        <translation>Стадион</translation>
+    </message>
+    <message>
+        <source>Talk show</source>
+        <translation>Ток-шоу</translation>
+    </message>
+    <message>
+        <source>Business</source>
+        <translation>Бизнес</translation>
+    </message>
+    <message>
+        <source>Night city</source>
+        <translation>Ночной город</translation>
+    </message>
+    <message>
+        <source>Weather</source>
+        <translation>Погода</translation>
     </message>
 </context>
 <context>

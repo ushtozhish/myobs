@@ -57,7 +57,7 @@ const Template kTemplates[] = {
 };
 constexpr int kTemplateCount = (int)(sizeof(kTemplates) / sizeof(kTemplates[0]));
 
-const char *kLookNames[kStudioLooks] = {"Blue studio", "Dark studio", "Warm studio", "Neon"};
+const char *kLookNames[kStudioLooks] = {"Blue studio", "Dark studio", "Warm studio", "Neon", "News", "Breaking news", "Sports arena", "Stadium", "Talk show", "Business", "Night city", "Weather"};
 
 struct V3 {
 	double x = 0, y = 0, z = 0;
@@ -304,10 +304,266 @@ float4 PSBackImg(VertOut v) : TARGET
 	return float4(Adj(rgb) * t.a, t.a) * (opacity * c);
 }
 
+/* ---- the richer built-in sets (style 4 and up): news, sports, talk show, business, city, weather ----
+ * uv: x 0..1 left to right, y 0..1 top to bottom; the wall meets the floor at y = HZ */
+float Hash(float2 p)
+{
+	return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+}
+
+/* a soft rectangle: 1 inside [a, b], a soft edge of e */
+float Box(float2 p, float2 a, float2 b, float e)
+{
+	float2 lo = smoothstep(a - e, a + e, p);
+	float2 hi = 1.0 - smoothstep(b - e, b + e, p);
+	return lo.x * lo.y * hi.x * hi.y;
+}
+
+/* the floor: dark glossy with the wall's light mirrored and a pool of light in the middle */
+float3 Floor(float2 uv, float3 base, float3 glow, float3 wallCol)
+{
+	float t = (uv.y - 0.64) / 0.36;
+	float dx = uv.x - 0.5;
+	float3 col = lerp(base * 1.6, base * 0.5, t);
+	col += wallCol * 0.22 * pow(saturate(1.0 - t), 3.0);                       /* the wall mirrored */
+	col += glow * exp(-(dx * dx * 6.0 + (t - 0.30) * (t - 0.30) * 10.0)) * 0.35; /* the pool of light */
+	return col;
+}
+
+/* a video wall of panels: a grid of tiles with thin seams, each a little different */
+float3 VideoWall(float2 p, float2 cells, float3 a, float3 b)
+{
+	float2 q = p * cells;
+	float2 id = floor(q);
+	float2 f = frac(q);
+	float seam = smoothstep(0.0, 0.04, f.x) * smoothstep(1.0, 0.96, f.x) * smoothstep(0.0, 0.05, f.y) * smoothstep(1.0, 0.95, f.y);
+	float h = Hash(id);
+	float3 col = lerp(a, b, saturate(p.y * 0.8 + h * 0.5));
+	col *= 0.75 + 0.5 * h;
+	return col * (0.25 + 0.75 * seam);
+}
+
+float3 LookNews(float2 uv, float breaking)
+{
+	float3 deep = lerp(float3(0.01, 0.03, 0.10), float3(0.10, 0.01, 0.02), breaking);
+	float3 accent = lerp(float3(0.95, 0.15, 0.20), float3(1.00, 0.75, 0.20), breaking);
+	float3 mainc = lerp(float3(0.10, 0.35, 0.90), float3(0.85, 0.08, 0.10), breaking);
+	float hz = 0.64;
+	if (uv.y >= hz)
+		return Floor(uv, deep, mainc, mainc * 0.5);
+	float3 col = lerp(deep, deep * 2.0, uv.y / hz);
+	/* the big video wall in the middle: a globe of meridians and parallels on the panels */
+	float2 wp = (uv - float2(0.22, 0.10)) / float2(0.56, 0.44);
+	float inWall = Box(uv, float2(0.22, 0.10), float2(0.78, 0.54), 0.004);
+	float3 wall = VideoWall(wp, float2(6.0, 3.0), mainc * 0.35, mainc * 0.9);
+	float2 g = (wp - 0.5) * float2(1.8, 1.0);
+	float r = length(g);
+	float globe = smoothstep(0.42, 0.40, r);
+	float lat = abs(frac(g.y * 7.0) - 0.5);
+	float sl = clamp(g.x / max(sqrt(saturate(0.168 - g.y * g.y)), 0.02), -1.0, 1.0);
+	float lon = abs(frac(asin(sl) * 1.9099 + 0.5) - 0.5); /* a meridian every 30° */
+	float lines = globe * (smoothstep(0.06, 0.0, lat) + smoothstep(0.06, 0.0, lon)) * 0.6;
+	wall += mainc * globe * 0.35 + float3(0.8, 0.9, 1.0) * lines;
+	col = lerp(col, wall, inWall);
+	/* side columns of light and the ribbon under the wall */
+	float cols = Box(uv, float2(0.08, 0.05), float2(0.12, 0.62), 0.006) + Box(uv, float2(0.88, 0.05), float2(0.92, 0.62), 0.006);
+	col += mainc * cols * 0.9;
+	float ribbon = Box(uv, float2(0.0, 0.575), float2(1.0, 0.600), 0.003);
+	col = lerp(col, accent, ribbon);
+	col += accent * exp(-abs(uv.y - 0.5875) * 60.0) * 0.25;
+	/* ceiling lights */
+	float lights = smoothstep(0.02, 0.0, abs(uv.y - 0.03)) * step(0.5, frac(uv.x * 14.0));
+	col += float3(1.0, 1.0, 1.0) * lights * 0.6;
+	col += mainc * exp(-abs(uv.y - hz) * 90.0) * 0.5;
+	return col;
+}
+
+float3 LookSports(float2 uv, float pitch)
+{
+	float3 deep = float3(0.01, 0.015, 0.03);
+	float3 team = lerp(float3(1.00, 0.45, 0.05), float3(0.15, 0.85, 0.35), pitch);
+	float hz = 0.64;
+	if (uv.y >= hz) {
+		if (pitch > 0.5) { /* the stadium's grass with mown stripes and the lines */
+			float t = (uv.y - hz) / (1.0 - hz);
+			float z = 1.0 / (t + 0.12);
+			float dx = (uv.x - 0.5) * z;
+			float stripe = step(0.5, frac(z * 1.3));
+			float3 grass = lerp(float3(0.04, 0.16, 0.05), float3(0.06, 0.23, 0.07), stripe);
+			float ln = smoothstep(0.02, 0.0, abs(t - 0.62)) * (1.0 - smoothstep(3.2, 3.25, abs(dx))) + smoothstep(0.03, 0.0, abs(abs(dx) - 3.2));
+			float circle = smoothstep(0.05, 0.0, abs(length(float2(dx * 0.35, (t - 0.62) * 4.0)) - 0.55));
+			grass += float3(0.55, 0.58, 0.55) * saturate(ln + circle);
+			grass += float3(0.9, 0.95, 1.0) * exp(-((uv.x - 0.5) * (uv.x - 0.5) * 3.0)) * 0.08;
+			return grass * (0.55 + 0.35 * t);
+		}
+		/* a polished court: boards and the centre circle */
+		float t = (uv.y - hz) / (1.0 - hz);
+		float z = 1.0 / (t + 0.1);
+		float boards = 0.85 + 0.15 * step(0.5, frac((uv.x - 0.5) * z * 2.0));
+		float3 wood = float3(0.42, 0.24, 0.10) * boards;
+		float2 cp = float2((uv.x - 0.5) * z * 0.6, (t - 0.55) * 2.2);
+		float circle = smoothstep(0.03, 0.0, abs(length(cp) - 0.35));
+		wood = lerp(wood, team, circle * 0.8);
+		wood += float3(1.0, 0.9, 0.8) * exp(-((uv.x - 0.5) * (uv.x - 0.5) * 5.0)) * 0.15 * t;
+		return wood * (0.35 + 0.8 * t);
+	}
+	float y = uv.y / hz;
+	float3 col = deep;
+	/* the stands: rows of seats with the crowd as specks */
+	float stands = smoothstep(0.25, 0.75, y);
+	float rows = 0.5 + 0.5 * sin(uv.y * 260.0);
+	float crowd = Hash(floor(uv * float2(320.0, 120.0)));
+	col += float3(0.08, 0.08, 0.10) * stands * rows + float3(0.25, 0.22, 0.20) * stands * step(0.82, crowd) * 0.6;
+	/* the floodlights: bright lamps on top and their beams */
+	for (int i = 0; i < 4; i++) {
+		float lx = 0.14 + 0.24 * i;
+		float lamp = Box(uv, float2(lx - 0.045, 0.03), float2(lx + 0.045, 0.07), 0.004);
+		col += float3(1.0, 1.0, 0.95) * lamp * 1.5;
+		float beam = exp(-abs(uv.x - lx - (uv.y - 0.05) * (0.5 - lx) * 0.8) * 18.0) * saturate(1.0 - y) * 0.25;
+		col += float3(0.9, 0.95, 1.0) * beam;
+	}
+	/* the LED ribbon round the arena with the team's colour */
+	float ribbon = Box(uv, float2(0.0, 0.53), float2(1.0, 0.61), 0.003);
+	float dash = 0.6 + 0.4 * step(0.5, frac(uv.x * 9.0));
+	col = lerp(col, team * dash, ribbon);
+	col += team * exp(-abs(uv.y - 0.57) * 30.0) * 0.25;
+	return col;
+}
+
+float3 LookTalk(float2 uv)
+{
+	float hz = 0.64;
+	float3 warm = float3(1.0, 0.62, 0.32);
+	if (uv.y >= hz)
+		return Floor(uv, float3(0.06, 0.035, 0.025), warm, float3(0.35, 0.20, 0.10));
+	float y = uv.y / hz;
+	/* wooden slats */
+	float slat = frac(uv.x * 40.0);
+	float3 wood = lerp(float3(0.20, 0.10, 0.05), float3(0.32, 0.18, 0.09), Hash(float2(floor(uv.x * 40.0), 1.0)));
+	wood *= 0.55 + 0.45 * smoothstep(0.0, 0.15, slat) * smoothstep(1.0, 0.85, slat);
+	float3 col = wood * (0.5 + 0.6 * y);
+	/* a window of city bokeh in the middle */
+	float win = Box(uv, float2(0.30, 0.12), float2(0.70, 0.50), 0.004);
+	float3 bok = float3(0.04, 0.03, 0.06);
+	for (int i = 0; i < 14; i++) {
+		float2 c = float2(0.32 + 0.36 * Hash(float2(i, 3.0)), 0.14 + 0.34 * Hash(float2(i, 7.0)));
+		float r = 0.015 + 0.03 * Hash(float2(i, 11.0));
+		float3 tint = lerp(warm, float3(0.5, 0.7, 1.0), Hash(float2(i, 13.0)));
+		bok += tint * smoothstep(r, r * 0.6, length((uv - c) * float2(1.78, 1.0))) * 0.5;
+	}
+	col = lerp(col, bok, win);
+	col += warm * smoothstep(0.012, 0.0, abs(uv.y - 0.11)) * Box(uv, float2(0.3, 0.0), float2(0.7, 1.0), 0.004) * 0.8; /* the cove light */
+	col += warm * exp(-abs(uv.y - hz) * 80.0) * 0.35;
+	return col;
+}
+
+float3 LookBusiness(float2 uv)
+{
+	float hz = 0.64;
+	float3 cyan = float3(0.15, 0.85, 1.0);
+	if (uv.y >= hz) {
+		float3 f = Floor(uv, float3(0.02, 0.05, 0.07), cyan, cyan * 0.3);
+		float t = (uv.y - hz) / (1.0 - hz);
+		float z = 1.0 / (t + 0.08);
+		float grid = smoothstep(0.96, 1.0, frac((uv.x - 0.5) * z * 2.0)) + smoothstep(0.95, 1.0, frac(z * 0.8));
+		return f + cyan * saturate(grid) * 0.18 * t;
+	}
+	float y = uv.y / hz;
+	float3 col = lerp(float3(0.01, 0.03, 0.05), float3(0.03, 0.10, 0.14), y);
+	/* a hexagon pattern */
+	float2 p = uv * float2(30.0, 17.0);
+	float2 r = float2(1.0, 1.732);
+	float2 a = fmod(p, r) - r * 0.5;
+	float2 b = fmod(p - r * 0.5, r) - r * 0.5;
+	float2 gv = dot(a, a) < dot(b, b) ? a : b;
+	float hx = max(abs(gv.x), dot(abs(gv), normalize(float2(1.0, 1.732))));
+	float edge = smoothstep(0.46, 0.5, hx);
+	col += cyan * edge * 0.18 * (0.4 + 0.6 * Hash(floor(p)));
+	/* the chart panels */
+	float pan = Box(uv, float2(0.06, 0.15), float2(0.30, 0.50), 0.004) + Box(uv, float2(0.70, 0.15), float2(0.94, 0.50), 0.004);
+	float bars = step(frac(uv.x * 40.0), 0.6) * step(1.0 - Hash(float2(floor(uv.x * 40.0), 2.0)) * 0.3 - 0.15, 1.0 - (uv.y - 0.15) / 0.35);
+	col = lerp(col, float3(0.02, 0.06, 0.09) + cyan * bars * 0.45, pan * 0.9);
+	col += cyan * exp(-abs(uv.y - hz) * 100.0) * 0.6;
+	return col;
+}
+
+float3 LookCity(float2 uv)
+{
+	float hz = 0.64;
+	float3 sky = lerp(float3(0.06, 0.05, 0.20), float3(0.75, 0.30, 0.45), pow(saturate(uv.y / hz), 1.6));
+	if (uv.y >= hz)
+		return Floor(uv, float3(0.02, 0.02, 0.05), float3(0.6, 0.4, 1.0), float3(0.3, 0.2, 0.4));
+	float3 col = sky;
+	/* the skyline: buildings of random heights, lit windows */
+	/* two rows of buildings: far ones hazy, near ones with lit windows */
+	float fx = floor(uv.x * 60.0);
+	float ftop = hz - (0.10 + 0.22 * Hash(float2(fx, 9.0)));
+	if (uv.y > ftop)
+		col = lerp(col, float3(0.10, 0.07, 0.20), 0.8);
+	float bx = floor(uv.x * 24.0);
+	float h = 0.12 + 0.30 * Hash(float2(bx, 5.0));
+	float top = hz - h;
+	if (uv.y > top) {
+		float2 w = frac(float2(uv.x * 24.0 * 5.0, uv.y * 55.0));
+		float lit = step(0.5, Hash(floor(float2(uv.x * 120.0, uv.y * 55.0))));
+		float win = step(0.25, w.x) * step(w.x, 0.75) * step(0.25, w.y) * step(w.y, 0.7);
+		float3 warm = lerp(float3(1.0, 0.78, 0.40), float3(0.6, 0.8, 1.0), Hash(float2(bx, 17.0)));
+		col = float3(0.025, 0.025, 0.05) + warm * win * lit * 0.9;
+	}
+	/* the studio's glass frame in front */
+	float frame = smoothstep(0.492, 0.498, abs(frac(uv.x * 5.0) - 0.5)) + smoothstep(0.006, 0.0, abs(uv.y - 0.06));
+	col = lerp(col, float3(0.02, 0.02, 0.03), saturate(frame));
+	col += float3(0.7, 0.4, 1.0) * exp(-abs(uv.y - hz) * 80.0) * 0.4;
+	return col;
+}
+
+float3 LookWeather(float2 uv)
+{
+	float hz = 0.64;
+	if (uv.y >= hz)
+		return Floor(uv, float3(0.22, 0.27, 0.34), float3(0.8, 0.9, 1.0), float3(0.4, 0.55, 0.75));
+	float y = uv.y / hz;
+	float3 col = lerp(float3(0.22, 0.48, 0.85), float3(0.62, 0.80, 0.96), y);
+	/* soft clouds */
+	float cl = 0.0;
+	for (int i = 0; i < 6; i++) {
+		float2 c = float2(Hash(float2(i, 21.0)), 0.10 + 0.30 * Hash(float2(i, 23.0)));
+		cl += exp(-dot((uv - c) * float2(3.0, 9.0), (uv - c) * float2(3.0, 9.0)));
+	}
+	col = lerp(col, float3(1.0, 1.0, 1.0), saturate(cl) * 0.75);
+	/* a light desk wall with a sun-yellow line and slim vertical seams */
+	float pan = Box(uv, float2(0.0, 0.50), float2(1.0, 0.64), 0.003);
+	float seams = 0.85 + 0.15 * smoothstep(0.0, 0.01, abs(frac(uv.x * 8.0) - 0.5) - 0.49);
+	col = lerp(col, float3(0.80, 0.86, 0.93) * seams, pan * 0.9);
+	col += float3(1.0, 0.80, 0.20) * smoothstep(0.005, 0.0, abs(uv.y - 0.50)) * 0.8;
+	return col;
+}
+
+float3 LookMore(float2 uv, float st)
+{
+	if (st < 4.5)
+		return LookNews(uv, 0.0);
+	if (st < 5.5)
+		return LookNews(uv, 1.0);
+	if (st < 6.5)
+		return LookSports(uv, 0.0);
+	if (st < 7.5)
+		return LookSports(uv, 1.0);
+	if (st < 8.5)
+		return LookTalk(uv);
+	if (st < 9.5)
+		return LookBusiness(uv);
+	if (st < 10.5)
+		return LookCity(uv);
+	return LookWeather(uv);
+}
+
 float4 PSBack(VertOut v) : TARGET
 {
 	float2 uv = UVAt(v.pix);
 	float c = Cover(v.pix, uv);
+	if (style > 3.5) /* the richer sets */
+		return float4(Lin(Adj(LookMore(uv, style))) * c, c);
 	float3 top = float3(0.02, 0.04, 0.10);
 	float3 wall = float3(0.07, 0.17, 0.38);
 	float3 floorc = float3(0.02, 0.05, 0.12);

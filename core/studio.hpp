@@ -26,7 +26,7 @@
 namespace myobs {
 
 constexpr int kStudioBgSlot = 0, kStudioScreenSlot = 1, kStudioMaxScreens = 4, kStudioPresenterSlot = 5, kStudioOverlaySlot = 6;
-constexpr int kStudioLooks = 4; // built-in backgrounds: blue, dark, warm, neon
+constexpr int kStudioLooks = 12; // built-in backgrounds: blue, dark, warm, neon, news, breaking news, sports arena, stadium, talk show, business, night city, weather
 
 int StudioTemplateCount();
 const char *StudioTemplateId(int t);   // "one", "two", "three", "four", "news"

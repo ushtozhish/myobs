@@ -2105,6 +2105,39 @@ void TestStudio()
 			Check(close3(c2, 0, 255, 0), "studio wide: screen 2 shows the green input (" + str(c2) + ")");
 			Check(!close3(top, 255, 0, 0) && !close3(top, 0, 255, 0), "studio wide: the built-in background around the screens (" + str(top) + ")");
 		}
+		{ /* every built-in background draws (its shader compiled), each its own; the background's brightness */
+			auto set = [&](const char *key, double v, bool isInt) {
+				obs_data_t *d = obs_data_create();
+				if (isInt)
+					obs_data_set_int(d, key, (long long)v);
+				else
+					obs_data_set_double(d, key, v);
+				obs_source_update(studio, d);
+				obs_data_release(d);
+			};
+			std::vector<std::string> seen;
+			for (int look = 0; look < myobs::kStudioLooks; look++) {
+				set("studio_look", look, true);
+				const auto im = read();
+				if (im.empty())
+					continue;
+				const auto a = at(im, stride, kW / 2, kH / 20), b = at(im, stride, kW / 10, kH * 3 / 10), f = at(im, stride, kW / 2, kH * 19 / 20);
+				const std::string sig = str(a) + str(b) + str(f);
+				std::printf("  studio look %d (%s): %s\n", look, myobs::StudioLookName(look), sig.c_str());
+				Check(a[0] + a[1] + a[2] + b[0] + b[1] + b[2] + f[0] + f[1] + f[2] > 20, std::string("studio look «") + myobs::StudioLookName(look) + "» draws a background");
+				Check(std::find(seen.begin(), seen.end(), sig) == seen.end(), std::string("studio look «") + myobs::StudioLookName(look) + "» differs from the others");
+				seen.push_back(sig);
+			}
+			set("studio_look", 4, true);
+			set("studio_bg_bright", 0.0, false);
+			auto im = read();
+			if (!im.empty()) {
+				const auto a = at(im, stride, kW / 2, kH / 20);
+				Check(a[0] + a[1] + a[2] < 12, "studio: background brightness 0 - a black background (" + str(a) + ")");
+			}
+			set("studio_bg_bright", 1.0, false);
+			set("studio_look", 0, true);
+		}
 		/* cut to screen 1: it fills the frame */
 		Check(myobs::SetStudioAngle(studio, 1, 0), "studio: the camera cuts to screen 1");
 		img = read();

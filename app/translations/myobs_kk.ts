@@ -2797,6 +2797,54 @@ Return feed to the guest: %7</source>
         <source>Medical mask</source>
         <translation>Медициналық маска</translation>
     </message>
+    <message>
+        <source>Blue studio</source>
+        <translation>Көк студия</translation>
+    </message>
+    <message>
+        <source>Dark studio</source>
+        <translation>Қараңғы студия</translation>
+    </message>
+    <message>
+        <source>Warm studio</source>
+        <translation>Жылы студия</translation>
+    </message>
+    <message>
+        <source>Neon</source>
+        <translation>Неон</translation>
+    </message>
+    <message>
+        <source>News</source>
+        <translation>Жаңалықтар</translation>
+    </message>
+    <message>
+        <source>Breaking news</source>
+        <translation>Шұғыл жаңалықтар</translation>
+    </message>
+    <message>
+        <source>Sports arena</source>
+        <translation>Спорт аренасы</translation>
+    </message>
+    <message>
+        <source>Stadium</source>
+        <translation>Стадион</translation>
+    </message>
+    <message>
+        <source>Talk show</source>
+        <translation>Ток-шоу</translation>
+    </message>
+    <message>
+        <source>Business</source>
+        <translation>Бизнес</translation>
+    </message>
+    <message>
+        <source>Night city</source>
+        <translation>Түнгі қала</translation>
+    </message>
+    <message>
+        <source>Weather</source>
+        <translation>Ауа райы</translation>
+    </message>
 </context>
 <context>
     <name>Demo</name>
@@ -4766,6 +4814,38 @@ An input goes into a channel with the buttons 1–4 under the tile picture.</sou
     <message>
         <source>Straight screens (facing the camera)</source>
         <translation>Түзу экрандар (камераға қарайды)</translation>
+    </message>
+    <message>
+        <source>News</source>
+        <translation>Жаңалықтар</translation>
+    </message>
+    <message>
+        <source>Breaking news</source>
+        <translation>Шұғыл жаңалықтар</translation>
+    </message>
+    <message>
+        <source>Sports arena</source>
+        <translation>Спорт аренасы</translation>
+    </message>
+    <message>
+        <source>Stadium</source>
+        <translation>Стадион</translation>
+    </message>
+    <message>
+        <source>Talk show</source>
+        <translation>Ток-шоу</translation>
+    </message>
+    <message>
+        <source>Business</source>
+        <translation>Бизнес</translation>
+    </message>
+    <message>
+        <source>Night city</source>
+        <translation>Түнгі қала</translation>
+    </message>
+    <message>
+        <source>Weather</source>
+        <translation>Ауа райы</translation>
     </message>
 </context>
 <context>
