@@ -1,0 +1,45 @@
+name: aec-probe
+# the echo canceller library on its own (webrtc-audio-processing, ci/build-webrtc-apm.ps1): quick check on a side branch
+on:
+  push:
+    branches: [probe-aec]
+  workflow_dispatch:
+jobs:
+  apm:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build webrtc-audio-processing
+        shell: pwsh
+        run: ./ci/build-webrtc-apm.ps1
+      - name: API
+        shell: pwsh
+        run: |
+          $inc = Get-ChildItem engine-build/webrtc-apm/install/include -Directory | Select-Object -First 1
+          Get-ChildItem engine-build/webrtc-apm/install/include -Recurse -File | ForEach-Object { $_.FullName }
+          $h = Get-ChildItem engine-build/webrtc-apm/install/include -Recurse -Filter audio_processing.h | Select-Object -First 1
+          Select-String -Path $h.FullName -Pattern 'Create|Build|class |GetStatistics|ProcessStream|ProcessReverseStream|StreamConfig\(|multi_channel|echo_canceller|enforce_high_pass|Environment' | ForEach-Object { "$($_.LineNumber): $($_.Line)" }
+          $s = Get-ChildItem engine-build/webrtc-apm/install/include -Recurse -Filter audio_processing_statistics.h | Select-Object -First 1
+          if ($s) { Get-Content $s.FullName }
+          Get-ChildItem engine-build/webrtc-apm/install/include -Recurse -Filter 'echo_canceller3*' | ForEach-Object { $_.FullName }
+      - name: AEC3 internals
+        shell: pwsh
+        run: |
+          Select-String -Path engine-build/webrtc-apm/src/meson.build -Pattern "'-D|add_project_arguments|cpp_args|WEBRTC_" | ForEach-Object { "$($_.LineNumber): $($_.Line)" }
+          Get-ChildItem engine-build/webrtc-apm/src -Recurse -Filter meson.build | Select-String -Pattern 'echo_canceller3' | ForEach-Object { "$($_.Path):$($_.LineNumber): $($_.Line)" }
+          $e = Get-ChildItem engine-build/webrtc-apm/src -Recurse -Filter echo_canceller3.h | Where-Object { $_.FullName -like '*aec3*' } | Select-Object -First 1
+          Select-String -Path $e.FullName -Pattern 'EchoCanceller3\(' -Context 0,6 | ForEach-Object { $_.ToString() }
+          $f = Get-ChildItem engine-build/webrtc-apm/src -Recurse -Filter echo_canceller3_factory.h | Select-Object -First 1
+          if ($f) { Get-Content $f.FullName }
+          Get-Content (Get-ChildItem engine-build/webrtc-apm/install/include -Recurse -Filter echo_control.h | Select-Object -First 1).FullName
+      - name: Test program
+        if: hashFiles('tests/aec/CMakeLists.txt') != ''
+        shell: pwsh
+        run: |
+          cmake -S tests/aec -B build-aec -G 'Visual Studio 18 2026' -A x64 "-DMYOBS_WEBRTC_APM_CMAKE=$((Resolve-Path engine-build/webrtc-apm/myobs-apm.cmake).Path.Replace('\','/'))"
+          if ($LASTEXITCODE) { throw 'configure' }
+          cmake --build build-aec --config RelWithDebInfo --parallel
+          if ($LASTEXITCODE) { throw 'build' }
+          ./build-aec/RelWithDebInfo/myobs-aec-test.exe
+          if ($LASTEXITCODE) { throw "aec test $LASTEXITCODE" }

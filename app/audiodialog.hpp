@@ -18,6 +18,7 @@
 
 #include "i18n.hpp"
 
+#include "aec_ui.hpp"
 #include "audiofx.hpp"
 #include "audiowidgets.hpp"
 #include "knob.hpp"
@@ -1299,6 +1300,8 @@ public:
 		}
 		top->addWidget(sends, 1);
 		v->addLayout(top);
+		/* echo cancellation (aec_ui.hpp): first in the processing, on the raw microphone */
+		v->addWidget(new aecui::AecBox(a, src_, busCount, [this]() { Changed(); }, this));
 
 		panel_ = new FxPanel(myobs::fx::InputChain(src_), [this]() { Changed(); }, this);
 		v->addWidget(panel_, 1);
@@ -1306,7 +1309,7 @@ public:
 		auto *box = new QDialogButtonBox(QDialogButtonBox::Close, this);
 		connect(box, &QDialogButtonBox::rejected, this, &QDialog::accept);
 		v->addWidget(box);
-		resize(980, 820);
+		resize(980, 940);
 	}
 	FxPanel *Panel() const { return panel_; }
 

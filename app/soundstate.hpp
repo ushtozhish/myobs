@@ -12,6 +12,7 @@
 
 #include <obs.hpp>
 
+#include "aec.hpp"
 #include "audiobus.hpp"
 #include "switcher.hpp"
 #include "keyer.hpp"
@@ -293,6 +294,22 @@ inline void RestoreBusFx(myobs::AudioBus &a)
 	}
 }
 
+/* ---- echo cancellation of an input (aec.hpp) ---- */
+
+inline QJsonObject AecToJson(const myobs::aec::Settings &s)
+{
+	return QJsonObject{{"on", s.on}, {"reference", QString::fromStdString(s.ref)},
+			   {"strength", QString::fromLatin1(myobs::aec::StrengthKey(s.strength))}, {"referenceDelayMs", s.refDelayMs}};
+}
+inline void AecFromJson(const QJsonObject &o, myobs::aec::Settings &s)
+{
+	s.on = o["on"].toBool(false);
+	s.ref = o["reference"].toString(QString::fromLatin1(myobs::aec::kHeadphonesRef)).toStdString();
+	myobs::aec::StrengthFromKey(o["strength"].toString("normal").toLatin1().constData(), s.strength);
+	s.refDelayMs = o["referenceDelayMs"].toDouble(0.0);
+	s.Clamp();
+}
+
 /* ---- per-input extras: to / from the saved input ---- */
 
 inline QJsonObject InputToJson(myobs::AudioBus &a, obs_source_t *src)
@@ -307,6 +324,11 @@ inline QJsonObject InputToJson(myobs::AudioBus &a, obs_source_t *src)
 	o["delayMs"] = (double)myobs::InputSoundDelayNs(src) / 1e6; /* the operator's delay, not the AI key's */
 	if (auto c = myobs::fx::FindInputChain(src))
 		o["fx"] = FxToJson(c->Get());
+	if (auto e = myobs::aec::FindInput(src)) { /* echo cancellation (aec.hpp), when set */
+		const myobs::aec::Settings s = e->Get();
+		if (s.on || s.ref != myobs::aec::kHeadphonesRef || s.strength != myobs::aec::Strength::Normal || s.refDelayMs != 0.0)
+			o["aec"] = AecToJson(s);
+	}
 	return o;
 }
 
@@ -328,6 +350,13 @@ inline void InputFromJson(myobs::AudioBus &a, obs_source_t *src, const QJsonObje
 		else
 			FxFromLegacy(o["effects"].toObject(), p);
 		c->Set(p); /* the gain was set just above */
+	}
+	if (o.contains("aec")) {
+		myobs::fx::InputChain(src); /* its registry forgets the canceller when the input goes away */
+		auto e = myobs::aec::ForInput(src);
+		myobs::aec::Settings s = e->Get();
+		AecFromJson(o["aec"].toObject(), s);
+		e->Set(s);
 	}
 }
 
