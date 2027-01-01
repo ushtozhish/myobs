@@ -1,7 +1,7 @@
 // Echo cancellation (core/aec.hpp) without the engine: a synthetic far end (speech-like noise bursts) goes to
 // the reference the way the router sends it (1024-sample ticks, a little ahead of the microphone); the
-// microphone gets the same far end 40 ms later and 10 dB quieter (the room), in 480-sample packets (WASAPI),
-// plus a near-end tone. After convergence the far end in the output must be >= 15 dB down, the near-end tone
+// microphone gets the same far end 40 ms later and 0 / 10 / 20 dB quieter (the room), in 480-sample packets
+// (WASAPI), plus a near-end tone from 6 s on (double talk; measured from 12 s). After convergence the far end in the output must be >= 15 dB down, the near-end tone
 // within 3 dB, the canceller must report a delay near 40 ms, and switched off it must pass the sound on bit
 // for bit.
 #include "aec.hpp"
@@ -151,7 +151,9 @@ Run Simulate(const std::vector<float> &farL, const std::vector<float> &farR, dou
 	r.micL.assign(n, 0.0f);
 	r.micR.assign(n, 0.0f);
 	for (size_t i = 0; i < n; i++) {
-		const double tone = toneAmp * std::sin(2.0 * kPi * toneHz * (double)i / kRate);
+		/* the studio starts talking at 6 s (the guest talked alone before: the canceller has learned the room) */
+		const double t = (double)i / kRate, gate = std::clamp((t - 6.0) / 0.01, 0.0, 1.0);
+		const double tone = gate * toneAmp * std::sin(2.0 * kPi * toneHz * (double)i / kRate);
 		const float el = i >= echoDelay ? (float)(farL[i - echoDelay] * echoGain) : 0.0f;
 		const float er = i >= echoDelay ? (float)(farR[i - echoDelay] * echoGain * 0.9) : 0.0f;
 		r.micL[i] = el + (float)tone;
