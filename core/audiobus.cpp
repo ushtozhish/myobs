@@ -1057,6 +1057,10 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 				t.Clear();
 	for (Tick &b : buses)
 		b.Clear();
+	/* echo cancellation's automatic reference: every call guest's voice as he is sent on (after his fader) */
+	static thread_local Tick callsRef;
+	callsRef.Clear();
+	const bool wantRef = aec::AnyRefWanted();
 	for (auto &[id, s] : sinks_)
 		sinkMix[id].Clear();
 	pfl.Clear();
@@ -1286,6 +1290,11 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 					dst[c][i] += src[i] * gain[i];
 			}
 		};
+		if (wantRef && obs_source_get_unversioned_id(in.source) &&
+		    std::strcmp(obs_source_get_unversioned_id(in.source), kCallSourceId) == 0) {
+			float *d[2] = {callsRef.ch[0], callsRef.ch[1]};
+			addG(d, 2, outAuto);
+		}
 		auto minusIt = minusBuses.find(in.source);
 		float busG[N];
 		for (int b = 0; b < kMaxBuses; b++) {
@@ -1372,10 +1381,12 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 					dst[i] += src[i];
 			}
 	}
-	/* echo cancellation (aec.hpp): each bus as it goes out, for the microphones that cancel it */
-	if (aec::AnyRefWanted())
+	/* echo cancellation (aec.hpp): each bus as it goes out, and the call guests' voices, for the inputs that cancel them */
+	if (wantRef) {
 		for (int b = 0; b < kMaxBuses; b++)
 			aec::FeedRef(aec::BusRef(b), buses[b].ch[0], buses[b].ch[1], N, (double)sampleRate);
+		aec::FeedRef(aec::kCallsRef, callsRef.ch[0], callsRef.ch[1], N, (double)sampleRate);
+	}
 
 	/* Mix-minus of a sink (a call's return): the buses rebuilt without its excluded inputs. The bus
 	 * processing is not linear (compressor, limiter, gate), so «processed bus minus the guest» would

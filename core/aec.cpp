@@ -300,7 +300,7 @@ void Settings::Clamp()
 {
 	refDelayMs = std::clamp(refDelayMs, 0.0, 1000.0);
 	if (ref.empty())
-		ref = kHeadphonesRef;
+		ref = kCallsRef;
 	if (strength != Strength::High && strength != Strength::Soft)
 		strength = Strength::Normal;
 }

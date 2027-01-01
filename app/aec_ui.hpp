@@ -30,6 +30,8 @@ namespace aecui {
 /* the name of a reference key for the operator */
 inline QString RefName(const std::string &key, int busCount)
 {
+	if (key == myobs::aec::kCallsRef)
+		return TR("Sound", "Automatic: the call guests' voices");
 	if (key == myobs::aec::kHeadphonesRef)
 		return TR("Sound", "Headphones / monitoring");
 	for (int b = 0; b < busCount; b++)
@@ -65,7 +67,7 @@ public:
 		refLabel->setWordWrap(true);
 		row->addWidget(refLabel);
 		ref_ = new QComboBox(this);
-		ref_->setToolTip(TR("Sound", "Choose the bus or the device you send the guest's sound to (to the speakers, to the sound desk of the hall). This sound is cut out of this input, so the guest does not hear himself come back. It must not contain this input itself."));
+		ref_->setToolTip(TR("Sound", "What is cut out of this input so that the guest does not hear himself come back. «Automatic» takes the voices of all call guests itself - nothing to choose. Choose a bus or a device only if more than the guest plays in the speakers (clips, music) and that should be cut out too. It must not contain this input itself."));
 		row->addWidget(ref_, 1);
 		row->addSpacing(8);
 		auto *strengthLabel = new QLabel(TR("Sound", "Strength"), this);
@@ -87,9 +89,9 @@ public:
 		row2->addWidget(delay_, 1);
 		v->addLayout(row2);
 		/* what it is for, in a sentence: it is not an effect on the voice */
-		auto *what = new QLabel(TR("Sound", "For a microphone (or the hall's sound from the desk) that hears the speakers: in «Signal to cut out» choose "
-						     "the bus or the device you send the guest's sound to - it is taken out of this input, so the guest does not hear "
-						     "himself come back. The voices in the studio are not changed. Not needed with headphones."),
+		auto *what = new QLabel(TR("Sound", "For a microphone (or the hall's sound from the desk) that hears the speakers: the call guest's voice is taken "
+						     "out of this input, so the guest does not hear himself come back. Just turn it on - the guest's voice is found by "
+						     "itself. The voices in the studio are not changed. Not needed with headphones."),
 					this);
 		what->setObjectName("settingsNote");
 		what->setWordWrap(true);
@@ -146,6 +148,7 @@ private:
 	{
 		const QSignalBlocker b(ref_);
 		ref_->clear();
+		ref_->addItem(RefName(myobs::aec::kCallsRef, busCount_), QString::fromLatin1(myobs::aec::kCallsRef));
 		ref_->addItem(RefName(myobs::aec::kHeadphonesRef, busCount_), QString::fromLatin1(myobs::aec::kHeadphonesRef));
 		for (int bus = 0; bus < busCount_; bus++) {
 			const std::string k = myobs::aec::BusRef(bus);
@@ -183,6 +186,8 @@ private:
 				self = (a_.Routes(src_) & (1u << b)) != 0;
 		if (s_.ref.rfind("dev:", 0) == 0)
 			self = a_.InputToSink(src_, s_.ref.substr(4));
+		if (s_.ref == myobs::aec::kCallsRef) /* the automatic reference is the guests alone: never this input */
+			self = false;
 		warn_->setText(self && s_.on ? TR("Sound", "This input itself goes to the chosen signal: choose the bus or device of the guest's sound without this input, otherwise the cancelling works worse.")
 					    : QString());
 		warn_->setVisible(self && s_.on);

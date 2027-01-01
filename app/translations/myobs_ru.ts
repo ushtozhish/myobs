@@ -6304,6 +6304,18 @@ Pictures on air change at once.</source>
         <source>This input itself goes to the chosen signal: choose the bus or device of the guest&apos;s sound without this input, otherwise the cancelling works worse.</source>
         <translation>Этот вход сам попадает в выбранный сигнал: выберите шину или устройство со звуком гостя без этого входа, иначе подавление работает хуже.</translation>
     </message>
+    <message>
+        <source>Automatic: the call guests&apos; voices</source>
+        <translation>Автоматически: голоса гостей звонков</translation>
+    </message>
+    <message>
+        <source>What is cut out of this input so that the guest does not hear himself come back. «Automatic» takes the voices of all call guests itself - nothing to choose. Choose a bus or a device only if more than the guest plays in the speakers (clips, music) and that should be cut out too. It must not contain this input itself.</source>
+        <translation>Что вырезается из этого входа, чтобы гость не слышал сам себя в возврате. «Автоматически» — программа сама берёт голоса всех гостей звонков, выбирать ничего не нужно. Шину или устройство выбирайте, только если в колонках кроме гостя звучит ещё что-то (клипы, музыка) и это тоже нужно вырезать. В нём не должно быть самого этого входа.</translation>
+    </message>
+    <message>
+        <source>For a microphone (or the hall&apos;s sound from the desk) that hears the speakers: the call guest&apos;s voice is taken out of this input, so the guest does not hear himself come back. Just turn it on - the guest&apos;s voice is found by itself. The voices in the studio are not changed. Not needed with headphones.</source>
+        <translation>Для микрофона (или звука зала с пульта), который слышит колонки: голос гостя звонка вырезается из этого входа, и гость не слышит сам себя в возврате. Просто включите — голос гостя программа найдёт сама. Голоса в студии не меняются. С наушниками не нужно.</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>

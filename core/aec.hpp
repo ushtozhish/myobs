@@ -34,6 +34,7 @@ bool StrengthAvailable();    // the suppressor strength can be set (AEC3's confi
 
 // Reference keys
 constexpr const char *kHeadphonesRef = "hp";
+constexpr const char *kCallsRef = "calls"; // automatic: the voices of every call guest (the default)
 std::string BusRef(int bus);                 // "bus:0" = Мастер, "bus:1" = A ...
 std::string DeviceRef(const std::string &id); // "dev:<sink id>"
 // Is anybody listening to this key / to any key (cheap: the router calls it every tick)
@@ -51,7 +52,7 @@ bool StrengthFromKey(const char *key, Strength &out);
 
 struct Settings {
 	bool on = false;
-	std::string ref = kHeadphonesRef;
+	std::string ref = kCallsRef;
 	Strength strength = Strength::Normal;
 	double refDelayMs = 0.0; // extra delay of the reference, 0..1000 ms (AEC3 itself covers ~0..500 ms)
 	void Clamp();

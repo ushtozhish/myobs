@@ -6304,6 +6304,18 @@ Pictures on air change at once.</source>
         <source>This input itself goes to the chosen signal: choose the bus or device of the guest&apos;s sound without this input, otherwise the cancelling works worse.</source>
         <translation>Бұл кірістің өзі таңдалған сигналға түседі: қонақтың дыбысы бар, осы кірістсіз шинаны немесе құрылғыны таңдаңыз, әйтпесе басу нашар жұмыс істейді.</translation>
     </message>
+    <message>
+        <source>Automatic: the call guests&apos; voices</source>
+        <translation>Автоматты: қоңырау қонақтарының дауыстары</translation>
+    </message>
+    <message>
+        <source>What is cut out of this input so that the guest does not hear himself come back. «Automatic» takes the voices of all call guests itself - nothing to choose. Choose a bus or a device only if more than the guest plays in the speakers (clips, music) and that should be cut out too. It must not contain this input itself.</source>
+        <translation>Қонақ өзін қайтаруда естімеуі үшін осы кірістен не кесіледі. «Автоматты» — бағдарлама барлық қоңырау қонақтарының дауыстарын өзі алады, ештеңе таңдаудың қажеті жоқ. Шинаны немесе құрылғыны колонкаларда қонақтан басқа бірдеңе (клиптер, музыка) ойнаса және оны да кесу керек болса ғана таңдаңыз. Онда осы кірістің өзі болмауы керек.</translation>
+    </message>
+    <message>
+        <source>For a microphone (or the hall&apos;s sound from the desk) that hears the speakers: the call guest&apos;s voice is taken out of this input, so the guest does not hear himself come back. Just turn it on - the guest&apos;s voice is found by itself. The voices in the studio are not changed. Not needed with headphones.</source>
+        <translation>Колонкаларды еститін микрофон (немесе пульттен залдың дыбысы) үшін: қоңырау қонағының дауысы осы кірістен кесіледі, қонақ өзін қайтаруда естімейді. Тек қосыңыз — қонақтың дауысын бағдарлама өзі табады. Студиядағы дауыстар өзгермейді. Құлаққаппен қажет емес.</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>

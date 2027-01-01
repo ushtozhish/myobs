@@ -304,7 +304,7 @@ inline QJsonObject AecToJson(const myobs::aec::Settings &s)
 inline void AecFromJson(const QJsonObject &o, myobs::aec::Settings &s)
 {
 	s.on = o["on"].toBool(false);
-	s.ref = o["reference"].toString(QString::fromLatin1(myobs::aec::kHeadphonesRef)).toStdString();
+	s.ref = o["reference"].toString(QString::fromLatin1(myobs::aec::kCallsRef)).toStdString();
 	myobs::aec::StrengthFromKey(o["strength"].toString("normal").toLatin1().constData(), s.strength);
 	s.refDelayMs = o["referenceDelayMs"].toDouble(0.0);
 	s.Clamp();
@@ -326,7 +326,7 @@ inline QJsonObject InputToJson(myobs::AudioBus &a, obs_source_t *src)
 		o["fx"] = FxToJson(c->Get());
 	if (auto e = myobs::aec::FindInput(src)) { /* echo cancellation (aec.hpp), when set */
 		const myobs::aec::Settings s = e->Get();
-		if (s.on || s.ref != myobs::aec::kHeadphonesRef || s.strength != myobs::aec::Strength::Normal || s.refDelayMs != 0.0)
+		if (s.on || s.ref != myobs::aec::kCallsRef || s.strength != myobs::aec::Strength::Normal || s.refDelayMs != 0.0)
 			o["aec"] = AecToJson(s);
 	}
 	return o;
