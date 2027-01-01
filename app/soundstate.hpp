@@ -268,6 +268,9 @@ inline void FxFromLegacy(const QJsonObject &fx, myobs::fx::Params &p)
 
 /* ---- the processing of the buses, kept under mixer/busFx (the project's mixer group) ---- */
 
+inline QJsonObject AecToJson(const myobs::aec::Settings &s);
+inline void AecFromJson(const QJsonObject &o, myobs::aec::Settings &s);
+
 inline void SaveBusFx(myobs::AudioBus &a)
 {
 	QJsonArray all;
@@ -275,6 +278,8 @@ inline void SaveBusFx(myobs::AudioBus &a)
 		const myobs::fx::Params p = a.BusFx(b)->Get();
 		QJsonObject o = FxToJson(p);
 		o["gainDb"] = DbFromLin(p.trim);
+		if (auto e = myobs::aec::FindBus(b)) /* echo cancellation of the bus (the return to the guests) */
+			o["aec"] = AecToJson(e->Get());
 		all.append(o);
 	}
 	QSettings().setValue("mixer/busFx", QJsonDocument(all).toJson(QJsonDocument::Compact));
@@ -288,6 +293,11 @@ inline void RestoreBusFx(myobs::AudioBus &a)
 			const QJsonObject o = all[b].toObject();
 			FxFromJson(o, p);
 			p.trim = LinFromDb(o["gainDb"].toDouble(0.0));
+			if (o.contains("aec")) { /* echo cancellation of the bus */
+				myobs::aec::Settings s;
+				AecFromJson(o["aec"].toObject(), s);
+				myobs::aec::ForBus(b)->Set(s);
+			}
 		}
 		a.BusFx(b)->Set(p);
 		a.BusFx(b)->SetTrim(p.trim);

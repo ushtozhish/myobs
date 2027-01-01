@@ -6352,6 +6352,10 @@ Pictures on air change at once.</source>
         <source>Turn it on for the sound you give to the guests (the speakers&apos; microphones, the hall&apos;s sound from the desk / OB van). The microphones in the hall catch the guests&apos; voices from the speakers - here they are cut out, and the guests do not hear themselves.</source>
         <translation>Қонақтарға беретін дыбыста қосыңыз (спикерлердің микрофондары, пульттен / ПТС-тан залдың дыбысы). Залдағы микрофондар колонкалардан қонақтардың дауыстарын ұстайды — мұнда олар кесіледі, қонақтар өздерін естімейді.</translation>
     </message>
+    <message>
+        <source>Turn it on for the bus you give to the guests. The microphones in the hall catch the guests&apos; voices from the speakers - they are cut out of this bus, and the guests do not hear themselves. The calls themselves in this bus are not touched: the guests hear each other.</source>
+        <translation>Қонақтарға беретін шинада қосыңыз. Залдағы микрофондар колонкалардан қонақтардың дауыстарын ұстайды — олар осы шинадан кесіледі, қонақтар өздерін естімейді. Осы шинадағы қоңыраулардың өзіне тиіспейді: қонақтар бір-бірін естиді.</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>

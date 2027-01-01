@@ -49,8 +49,10 @@ inline QString RefName(const std::string &key, int busCount)
 
 class AecBox : public QGroupBox {
 public:
-	AecBox(myobs::AudioBus &a, obs_source_t *src, int busCount, std::function<void()> changed, QWidget *parent)
-		: QGroupBox(parent), a_(a), src_(src), busCount_(busCount), changed_(std::move(changed)), aec_((myobs::fx::InputChain(src), myobs::aec::ForInput(src)))
+	/* bus >= 0: the echo cancellation of that bus (its sum of everything but the calls), else of the input src */
+	AecBox(myobs::AudioBus &a, obs_source_t *src, int busCount, std::function<void()> changed, QWidget *parent, int bus = -1)
+		: QGroupBox(parent), a_(a), src_(src), bus_(bus), busCount_(busCount), changed_(std::move(changed)),
+		  aec_(bus >= 0 ? myobs::aec::ForBus(bus) : (myobs::fx::InputChain(src), myobs::aec::ForInput(src)))
 	{
 		setObjectName("aecBox");
 		s_ = aec_->Get();
@@ -89,9 +91,12 @@ public:
 		row2->addWidget(delay_, 1);
 		v->addLayout(row2);
 		/* what it is for, in a sentence: it is not an effect on the voice */
-		auto *what = new QLabel(TR("Sound", "Turn it on for the sound you give to the guests (the speakers' microphones, the hall's sound from the desk / OB van). "
-						     "The microphones in the hall catch the guests' voices from the speakers - here they are cut out, and the guests "
-						     "do not hear themselves."),
+		auto *what = new QLabel(bus_ >= 0 ? TR("Sound", "Turn it on for the bus you give to the guests. The microphones in the hall catch the guests' voices "
+								     "from the speakers - they are cut out of this bus, and the guests do not hear themselves. The calls "
+								     "themselves in this bus are not touched: the guests hear each other.")
+						  : TR("Sound", "Turn it on for the sound you give to the guests (the speakers' microphones, the hall's sound from the desk / OB van). "
+							     "The microphones in the hall catch the guests' voices from the speakers - here they are cut out, and the guests "
+							     "do not hear themselves."),
 					this);
 		what->setObjectName("settingsNote");
 		what->setWordWrap(true);
@@ -181,11 +186,15 @@ private:
 	void Warn()
 	{
 		bool self = false;
-		for (int b = 0; b < myobs::kMaxBuses; b++)
-			if (s_.ref == myobs::aec::BusRef(b))
-				self = (a_.Routes(src_) & (1u << b)) != 0;
-		if (s_.ref.rfind("dev:", 0) == 0)
-			self = a_.InputToSink(src_, s_.ref.substr(4));
+		if (bus_ >= 0) { /* a bus cannot cut out itself */
+			self = s_.ref == myobs::aec::BusRef(bus_);
+		} else {
+			for (int b = 0; b < myobs::kMaxBuses; b++)
+				if (s_.ref == myobs::aec::BusRef(b))
+					self = (a_.Routes(src_) & (1u << b)) != 0;
+			if (s_.ref.rfind("dev:", 0) == 0)
+				self = a_.InputToSink(src_, s_.ref.substr(4));
+		}
 		if (s_.ref == myobs::aec::kCallsRef) /* the automatic reference is the guests alone: never this input */
 			self = false;
 		warn_->setText(self && s_.on ? TR("Sound", "This input itself goes to the chosen signal: choose the bus or device of the guest's sound without this input, otherwise the cancelling works worse.")
@@ -221,6 +230,7 @@ private:
 
 	myobs::AudioBus &a_;
 	obs_source_t *src_;
+	int bus_ = -1;
 	int busCount_;
 	std::function<void()> changed_;
 	std::shared_ptr<myobs::aec::Canceller> aec_;

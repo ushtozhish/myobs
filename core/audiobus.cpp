@@ -1061,6 +1061,14 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 	static thread_local Tick callsRef;
 	callsRef.Clear();
 	const bool wantRef = aec::AnyRefWanted();
+	/* echo cancellation of a bus (the return to the guests): its sum of everything but the calls, apart */
+	static thread_local Tick busPre[kMaxBuses];
+	std::shared_ptr<aec::Canceller> busAec[kMaxBuses];
+	for (int b = 0; b < kMaxBuses; b++)
+		if (auto c = aec::FindBus(b); c && c->On()) {
+			busAec[b] = std::move(c);
+			busPre[b].Clear();
+		}
 	for (auto &[id, s] : sinks_)
 		sinkMix[id].Clear();
 	pfl.Clear();
@@ -1290,8 +1298,8 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 					dst[c][i] += src[i] * gain[i];
 			}
 		};
-		if (wantRef && obs_source_get_unversioned_id(in.source) &&
-		    std::strcmp(obs_source_get_unversioned_id(in.source), kCallSourceId) == 0) {
+		const bool isCall = obs_source_get_unversioned_id(in.source) && std::strcmp(obs_source_get_unversioned_id(in.source), kCallSourceId) == 0;
+		if (wantRef && isCall) {
 			float *d[2] = {callsRef.ch[0], callsRef.ch[1]};
 			addG(d, 2, outAuto);
 		}
@@ -1314,7 +1322,9 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 				const float s = viaScreen ? outScr0[b] + (outScr1[b] - outScr0[b]) * k : 0.0f;
 				busG[i] = std::max(r, s);
 			}
-			float *d[2] = {buses[b].ch[0], buses[b].ch[1]};
+			/* a bus that cancels the echo: everything but the calls into its part apart (cleaned below) */
+			Tick &dst = busAec[b] && !isCall ? busPre[b] : buses[b];
+			float *d[2] = {dst.ch[0], dst.ch[1]};
 			addG(d, 2, busG);
 			if (minusIt != minusBuses.end()) { /* the same part, kept apart for the mix-minus */
 				float *dm[2] = {minusIt->second[b].ch[0], minusIt->second[b].ch[1]};
@@ -1329,6 +1339,19 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 			addG(d, 2, outAuto);
 		}
 	}
+
+	/* the buses that cancel the echo: the guests' voices (complete for this tick) out of their part apart, then into
+	 * the bus, where the calls themselves already are */
+	if (wantRef)
+		aec::FeedRef(aec::kCallsRef, callsRef.ch[0], callsRef.ch[1], N, (double)sampleRate);
+	for (int b = 0; b < kMaxBuses; b++)
+		if (busAec[b]) {
+			float *planes[2] = {busPre[b].ch[0], busPre[b].ch[1]};
+			busAec[b]->Process(planes, 2, N, (double)sampleRate);
+			for (size_t c = 0; c < 2; c++)
+				for (size_t i = 0; i < N; i++)
+					buses[b].ch[c][i] += busPre[b].ch[c][i];
+		}
 
 	/* 3. each bus: its processing (gain, gate, EQ, compressor, limiter - fx::Chain), level and mute
 	 * (ramped within the tick: no click), bus meters, then the bus into its libobs mix (stream,
@@ -1385,7 +1408,6 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 	if (wantRef) {
 		for (int b = 0; b < kMaxBuses; b++)
 			aec::FeedRef(aec::BusRef(b), buses[b].ch[0], buses[b].ch[1], N, (double)sampleRate);
-		aec::FeedRef(aec::kCallsRef, callsRef.ch[0], callsRef.ch[1], N, (double)sampleRate);
 	}
 
 	/* Mix-minus of a sink (a call's return): the buses rebuilt without its excluded inputs. The bus

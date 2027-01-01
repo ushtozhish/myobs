@@ -96,6 +96,10 @@ private:
 // One canceller per input (created on first use; ForgetInput when the input goes away).
 std::shared_ptr<Canceller> ForInput(const void *input);
 std::shared_ptr<Canceller> FindInput(const void *input);
+// One canceller per bus (the return to the guests): it works on the bus's sum of everything but the calls, so
+// the guests still hear each other
+std::shared_ptr<Canceller> ForBus(int bus);
+std::shared_ptr<Canceller> FindBus(int bus);
 void ForgetInput(const void *input);
 
 } // namespace myobs::aec

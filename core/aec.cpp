@@ -581,6 +581,20 @@ std::shared_ptr<Canceller> ForInput(const void *input)
 	return c;
 }
 
+namespace {
+char g_busKeys[16]; /* the registry's keys of the buses' cancellers */
+}
+
+std::shared_ptr<Canceller> ForBus(int bus)
+{
+	return ForInput(&g_busKeys[std::clamp(bus, 0, 15)]);
+}
+
+std::shared_ptr<Canceller> FindBus(int bus)
+{
+	return FindInput(&g_busKeys[std::clamp(bus, 0, 15)]);
+}
+
 std::shared_ptr<Canceller> FindInput(const void *input)
 {
 	std::lock_guard<std::mutex> lock(g_regM);

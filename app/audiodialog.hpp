@@ -1346,7 +1346,7 @@ public:
 		/* echo cancellation (aec_ui.hpp): after the channels and the gain, before the rest of the processing - only
 		 * where a live microphone can come in (a mic, a camera, a capture card, NDI / SRT from a mixer), or where it
 		 * was turned on before */
-		if (MicLike(src_) || EchoOn(src_))
+		if (EchoOn(src_)) /* echo cancellation is now set on the bus given to the guests; an input where it was on keeps it, to turn it off */
 			v->addWidget(new aecui::AecBox(a, src_, busCount, [this]() { Changed(); }, this));
 
 		panel_ = new FxPanel(myobs::fx::InputChain(src_), [this]() { Changed(); }, this);
@@ -1414,6 +1414,9 @@ public:
 		note->setObjectName("settingsNote");
 		note->setWordWrap(true);
 		v->addWidget(note);
+		/* echo cancellation of the bus given to the guests (aec_ui.hpp): its sum of everything but the calls */
+		if (bus > 0)
+			v->addWidget(new aecui::AecBox(a, nullptr, myobs::kMaxBuses, [this]() { sound::SaveBusFx(a_); }, this, bus));
 		panel_ = new FxPanel(a.BusFx(bus), [this]() { sound::SaveBusFx(a_); }, this);
 		v->addWidget(panel_, 1);
 		auto *box = new QDialogButtonBox(QDialogButtonBox::Close, this);
