@@ -6288,6 +6288,22 @@ Pictures on air change at once.</source>
         <source>Removes from this microphone what the speakers play: a call guest who comes out of the studio speakers and back into the microphone no longer hears himself. Runs after the channels and the gain, before the gate and EQ.</source>
         <translation>Убирает из этого микрофона то, что играют колонки: гость звонка, который звучит из колонок студии и снова попадает в микрофон, больше не слышит сам себя. Работает после каналов и усиления, до гейта и эквалайзера.</translation>
     </message>
+    <message>
+        <source>Signal to cut out (the guest&apos;s return)</source>
+        <translation>Вырезаемый сигнал (возврат гостю)</translation>
+    </message>
+    <message>
+        <source>Choose the bus or the device you send the guest&apos;s sound to (to the speakers, to the sound desk of the hall). This sound is cut out of this input, so the guest does not hear himself come back. It must not contain this input itself.</source>
+        <translation>Укажите шину или устройство, на которое вы отдаёте звук гостя (в колонки, на звуковой пульт зала). Этот звук вырезается из этого входа, чтобы гость не слышал сам себя в возврате. В нём не должно быть самого этого входа.</translation>
+    </message>
+    <message>
+        <source>For a microphone (or the hall&apos;s sound from the desk) that hears the speakers: in «Signal to cut out» choose the bus or the device you send the guest&apos;s sound to - it is taken out of this input, so the guest does not hear himself come back. The voices in the studio are not changed. Not needed with headphones.</source>
+        <translation>Для микрофона (или звука зала с пульта), который слышит колонки: в «Вырезаемый сигнал» укажите шину или устройство, на которое вы отдаёте звук гостя, — он вырезается из этого входа, и гость не слышит сам себя в возврате. Голоса в студии не меняются. С наушниками не нужно.</translation>
+    </message>
+    <message>
+        <source>This input itself goes to the chosen signal: choose the bus or device of the guest&apos;s sound without this input, otherwise the cancelling works worse.</source>
+        <translation>Этот вход сам попадает в выбранный сигнал: выберите шину или устройство со звуком гостя без этого входа, иначе подавление работает хуже.</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>

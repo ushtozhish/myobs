@@ -61,11 +61,11 @@ public:
 		on_->setToolTip(TR("Sound", "Removes from this microphone what the speakers play: a call guest who comes out of the studio speakers and back into the microphone no longer hears himself. Runs after the channels and the gain, before the gate and EQ."));
 		row->addWidget(on_);
 		row->addSpacing(8);
-		auto *refLabel = new QLabel(TR("Sound", "What the speakers play"), this);
+		auto *refLabel = new QLabel(TR("Sound", "Signal to cut out (the guest's return)"), this);
 		refLabel->setWordWrap(true);
 		row->addWidget(refLabel);
 		ref_ = new QComboBox(this);
-		ref_->setToolTip(TR("Sound", "The reference: the sound that comes out of the speakers near this microphone - a bus, the headphones / monitoring device or an output device. It should not contain this microphone itself."));
+		ref_->setToolTip(TR("Sound", "Choose the bus or the device you send the guest's sound to (to the speakers, to the sound desk of the hall). This sound is cut out of this input, so the guest does not hear himself come back. It must not contain this input itself."));
 		row->addWidget(ref_, 1);
 		row->addSpacing(8);
 		auto *strengthLabel = new QLabel(TR("Sound", "Strength"), this);
@@ -87,9 +87,9 @@ public:
 		row2->addWidget(delay_, 1);
 		v->addLayout(row2);
 		/* what it is for, in a sentence: it is not an effect on the voice */
-		auto *what = new QLabel(TR("Sound", "For a microphone with speakers nearby: it takes out of this microphone what the speakers play "
-						     "(the call guest, music), so the guest does not hear himself coming back. The voice in the studio is "
-						     "not changed. Not needed with headphones."),
+		auto *what = new QLabel(TR("Sound", "For a microphone (or the hall's sound from the desk) that hears the speakers: in «Signal to cut out» choose "
+						     "the bus or the device you send the guest's sound to - it is taken out of this input, so the guest does not hear "
+						     "himself come back. The voices in the studio are not changed. Not needed with headphones."),
 					this);
 		what->setObjectName("settingsNote");
 		what->setWordWrap(true);
@@ -183,7 +183,7 @@ private:
 				self = (a_.Routes(src_) & (1u << b)) != 0;
 		if (s_.ref.rfind("dev:", 0) == 0)
 			self = a_.InputToSink(src_, s_.ref.substr(4));
-		warn_->setText(self && s_.on ? TR("Sound", "This microphone itself goes to the chosen reference: choose what the speakers play without it (a bus or a device without this microphone), otherwise the canceller works worse.")
+		warn_->setText(self && s_.on ? TR("Sound", "This input itself goes to the chosen signal: choose the bus or device of the guest's sound without this input, otherwise the cancelling works worse.")
 					    : QString());
 		warn_->setVisible(self && s_.on);
 	}

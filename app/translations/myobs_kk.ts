@@ -6288,6 +6288,22 @@ Pictures on air change at once.</source>
         <source>Removes from this microphone what the speakers play: a call guest who comes out of the studio speakers and back into the microphone no longer hears himself. Runs after the channels and the gain, before the gate and EQ.</source>
         <translation>Колонкалар ойнайтынды осы микрофоннан алып тастайды: студия колонкаларынан шығып, қайта микрофонға түсетін қоңырау қонағы енді өзін естімейді. Арналар мен күшейтуден кейін, гейт пен эквалайзерден бұрын жұмыс істейді.</translation>
     </message>
+    <message>
+        <source>Signal to cut out (the guest&apos;s return)</source>
+        <translation>Кесілетін сигнал (қонаққа қайтару)</translation>
+    </message>
+    <message>
+        <source>Choose the bus or the device you send the guest&apos;s sound to (to the speakers, to the sound desk of the hall). This sound is cut out of this input, so the guest does not hear himself come back. It must not contain this input itself.</source>
+        <translation>Қонақтың дыбысын беретін шинаны немесе құрылғыны көрсетіңіз (колонкаларға, залдың дыбыс пультіне). Бұл дыбыс осы кірістен кесіледі, қонақ өзін қайтаруда естімеуі үшін. Онда осы кірістің өзі болмауы керек.</translation>
+    </message>
+    <message>
+        <source>For a microphone (or the hall&apos;s sound from the desk) that hears the speakers: in «Signal to cut out» choose the bus or the device you send the guest&apos;s sound to - it is taken out of this input, so the guest does not hear himself come back. The voices in the studio are not changed. Not needed with headphones.</source>
+        <translation>Колонкаларды еститін микрофон (немесе пульттен залдың дыбысы) үшін: «Кесілетін сигналда» қонақтың дыбысын беретін шинаны немесе құрылғыны көрсетіңіз — ол осы кірістен кесіледі, қонақ өзін қайтаруда естімейді. Студиядағы дауыстар өзгермейді. Құлаққаппен қажет емес.</translation>
+    </message>
+    <message>
+        <source>This input itself goes to the chosen signal: choose the bus or device of the guest&apos;s sound without this input, otherwise the cancelling works worse.</source>
+        <translation>Бұл кірістің өзі таңдалған сигналға түседі: қонақтың дыбысы бар, осы кірістсіз шинаны немесе құрылғыны таңдаңыз, әйтпесе басу нашар жұмыс істейді.</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>
