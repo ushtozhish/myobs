@@ -40,6 +40,9 @@ const char *AiQualityName(AiQuality q); // English (QT_TRANSLATE_NOOP "Core")
 bool AiAvailable(std::string *why = nullptr);
 // where the files are looked for (bin/64bit/ai next to the program; MYOBS_AI_DIR overrides)
 std::string AiDir();
+// the loaded runtime for the other networks (facetrack.cpp): the Ort::Env and DirectML's
+// OrtSessionOptionsAppendExecutionProvider_DML (nullptr when the build has none); false and why without it
+bool AiRuntime(void **ortEnv, void **appendDml, std::string *why = nullptr);
 
 struct AiStatus {
 	bool ready = false;      // the network is loaded

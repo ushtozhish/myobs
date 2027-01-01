@@ -2173,6 +2173,22 @@ Return feed to the guest: %7</source>
         <source>mix, %</source>
         <translation>доля, %</translation>
     </message>
+    <message>
+        <source>&lt;input&gt; [on|off|toggle] | mask &lt;none|sunglasses|carnival|cat|crown|moustache|medical&gt; | remove</source>
+        <translation>&lt;вход&gt; [on|off|toggle] | mask &lt;none|sunglasses|carnival|cat|crown|moustache|medical&gt; | remove</translation>
+    </message>
+    <message>
+        <source>Face effects of the input (beauty and masks following the faces): on / off / toggle, choose a mask, remove</source>
+        <translation>Эффекты лица входа (красота и маски, следующие за лицами): вкл / выкл / переключить, выбрать маску, убрать</translation>
+    </message>
+    <message>
+        <source>Face</source>
+        <translation>Лицо</translation>
+    </message>
+    <message>
+        <source>mask</source>
+        <translation>маска</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -2746,6 +2762,34 @@ Return feed to the guest: %7</source>
     <message>
         <source>Split screen: two speakers</source>
         <translation>Сплит-скрин: два спикера</translation>
+    </message>
+    <message>
+        <source>No mask</source>
+        <translation>Без маски</translation>
+    </message>
+    <message>
+        <source>Sunglasses</source>
+        <translation>Солнечные очки</translation>
+    </message>
+    <message>
+        <source>Carnival half mask</source>
+        <translation>Карнавальная полумаска</translation>
+    </message>
+    <message>
+        <source>Cat: ears, nose, whiskers</source>
+        <translation>Кошка: уши, нос, усы</translation>
+    </message>
+    <message>
+        <source>Crown</source>
+        <translation>Корона</translation>
+    </message>
+    <message>
+        <source>Moustache</source>
+        <translation>Усы</translation>
+    </message>
+    <message>
+        <source>Medical mask</source>
+        <translation>Медицинская маска</translation>
     </message>
 </context>
 <context>
@@ -3955,6 +3999,18 @@ Transition and duration — Shift + right click on the cube %1 of the same colou
     <message>
         <source>Right click — new tab, rename, colour, delete. Drag an input&apos;s tile onto a tab — it goes into that tab</source>
         <translation>Правая кнопка — новая вкладка, переименовать, цвет, удалить. Перетащите плитку входа на вкладку — он попадёт в эту вкладку</translation>
+    </message>
+    <message>
+        <source>Face… (on)</source>
+        <translation>Лицо… (вкл)</translation>
+    </message>
+    <message>
+        <source>Face…</source>
+        <translation>Лицо…</translation>
+    </message>
+    <message>
+        <source>Face effects as in video calls: smoother skin, even tone, bigger eyes, masks - following the faces</source>
+        <translation>Эффекты лица как в видеозвонках: гладкая кожа, ровный тон, большие глаза, маски — следуют за лицами</translation>
     </message>
 </context>
 <context>
@@ -10098,6 +10154,26 @@ I / O — точка входа / выхода на текущем кадре; E
         <source>Where each angle&apos;s camera ends, where the screens and the presenter stand, the reflections - on the live picture</source>
         <translation>Где заканчивается камера каждого плана, где стоят экраны и ведущий, отражения — прямо на живой картинке</translation>
     </message>
+    <message>
+        <source>Face</source>
+        <translation>Лицо</translation>
+    </message>
+    <message>
+        <source>Face…</source>
+        <translation>Лицо…</translation>
+    </message>
+    <message>
+        <source>Face effects of the layer&apos;s input: beauty and masks following the faces (everywhere this input is shown)</source>
+        <translation>Эффекты лица входа слоя: красота и маски, следующие за лицами (везде, где показан этот вход)</translation>
+    </message>
+    <message>
+        <source>Face effects of the layer&apos;s input: smoother skin, bigger eyes, masks - following the faces</source>
+        <translation>Эффекты лица входа слоя: гладкая кожа, большие глаза, маски — следуют за лицами</translation>
+    </message>
+    <message>
+        <source>Face effects of the input itself: beauty and masks following the faces</source>
+        <translation>Эффекты лица самого входа: красота и маски, следующие за лицами</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>
@@ -15368,6 +15444,209 @@ If you did not change the server, press «No»: someone may be in the middle of 
     <message>
         <source>Save the server journal</source>
         <translation>Сохранить журнал сервера</translation>
+    </message>
+</context>
+<context>
+    <name>Face</name>
+    <message>
+        <source> · skipped frames: %1</source>
+        <translation> · пропущено кадров: %1</translation>
+    </message>
+    <message>
+        <source> · the effect is off on air</source>
+        <translation> · в эфире эффект выключен</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · %3 ms a frame · %4 frames/s · faces: %5</source>
+        <translation>%1 · %2 · %3 мс на кадр · %4 кадр/с · лиц: %5</translation>
+    </message>
+    <message>
+        <source>After</source>
+        <translation>После</translation>
+    </message>
+    <message>
+        <source>All beauty sliders to zero: only the mask stays</source>
+        <translation>Все ползунки красоты в ноль: остаётся только маска</translation>
+    </message>
+    <message>
+        <source>All settings back to their defaults; no mask</source>
+        <translation>Все настройки по умолчанию; без маски</translation>
+    </message>
+    <message>
+        <source>Beauty</source>
+        <translation>Красота</translation>
+    </message>
+    <message>
+        <source>Before on the left, after on the right: drag the line</source>
+        <translation>Слева до, справа после: перетащите линию</translation>
+    </message>
+    <message>
+        <source>Before | After</source>
+        <translation>До | После</translation>
+    </message>
+    <message>
+        <source>Before</source>
+        <translation>До</translation>
+    </message>
+    <message>
+        <source>Bigger eyes</source>
+        <translation>Больше глаза</translation>
+    </message>
+    <message>
+        <source>Brightening</source>
+        <translation>Осветление</translation>
+    </message>
+    <message>
+        <source>Enlarges the eyes a little (a smooth warp around each eye)</source>
+        <translation>Немного увеличивает глаза (плавная деформация вокруг каждого глаза)</translation>
+    </message>
+    <message>
+        <source>Even tone</source>
+        <translation>Ровный тон</translation>
+    </message>
+    <message>
+        <source>Evens out the skin&apos;s colour: redness and blotches go, the brightness stays</source>
+        <translation>Выравнивает цвет кожи: уходят покраснения и пятна, яркость остаётся</translation>
+    </message>
+    <message>
+        <source>Face effect on</source>
+        <translation>Эффект лица вкл</translation>
+    </message>
+    <message>
+        <source>Face — %1</source>
+        <translation>Лицо — %1</translation>
+    </message>
+    <message>
+        <source>Faces</source>
+        <translation>Лица</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation>Вписать</translation>
+    </message>
+    <message>
+        <source>Follow up to:</source>
+        <translation>Следить не более чем за:</translation>
+    </message>
+    <message>
+        <source>How many faces get the effect (the largest ones). Each face costs one more pass of the network</source>
+        <translation>Сколько лиц получают эффект (самые крупные). Каждое лицо — ещё один проход нейросети</translation>
+    </message>
+    <message>
+        <source>How solid the mask is</source>
+        <translation>Насколько плотная маска</translation>
+    </message>
+    <message>
+        <source>Input:</source>
+        <translation>Вход:</translation>
+    </message>
+    <message>
+        <source>Lifts the face a little, as a soft light in front of it</source>
+        <translation>Немного высветляет лицо, как мягкий свет спереди</translation>
+    </message>
+    <message>
+        <source>Mask opacity</source>
+        <translation>Плотность маски</translation>
+    </message>
+    <message>
+        <source>Mask</source>
+        <translation>Маска</translation>
+    </message>
+    <message>
+        <source>Networks: MediaPipe BlazeFace (finds faces) and Face Mesh, 468 points (follows them) - Google, Apache-2.0. They run on the video card (DirectML) or the processor; the picture is not delayed.</source>
+        <translation>Нейросети: MediaPipe BlazeFace (находит лица) и Face Mesh, 468 точек (следит за ними) — Google, Apache-2.0. Работают на видеокарте (DirectML) или процессоре; картинка не задерживается.</translation>
+    </message>
+    <message>
+        <source>No beauty (all to 0)</source>
+        <translation>Без красоты (всё в 0)</translation>
+    </message>
+    <message>
+        <source>No face effect on this input</source>
+        <translation>На этом входе нет эффекта лица</translation>
+    </message>
+    <message>
+        <source>Off: the input goes everywhere without the face effect (the settings stay); the window still shows it</source>
+        <translation>Выкл: вход идёт везде без эффекта лица (настройки сохраняются); окно всё равно его показывает</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Точки</translation>
+    </message>
+    <message>
+        <source>Pulls the cheeks and the jaw in a little (a smooth warp that follows the face)</source>
+        <translation>Немного подтягивает щёки и челюсть внутрь (плавная деформация, следующая за лицом)</translation>
+    </message>
+    <message>
+        <source>Remove the effect</source>
+        <translation>Убрать эффект</translation>
+    </message>
+    <message>
+        <source>Reset settings</source>
+        <translation>Сбросить настройки</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Результат</translation>
+    </message>
+    <message>
+        <source>Sharpens the eyes only</source>
+        <translation>Повышает резкость только глаз</translation>
+    </message>
+    <message>
+        <source>Sharper eyes</source>
+        <translation>Резкие глаза</translation>
+    </message>
+    <message>
+        <source>Show the 468 points of every face the networks follow, and the face&apos;s axes</source>
+        <translation>Показать 468 точек каждого лица, за которым следят нейросети, и оси лица</translation>
+    </message>
+    <message>
+        <source>Skin smoothing</source>
+        <translation>Сглаживание кожи</translation>
+    </message>
+    <message>
+        <source>Slimmer face</source>
+        <translation>Стройнее лицо</translation>
+    </message>
+    <message>
+        <source>Smooths the skin only (the face without eyes, brows and lips, where the colour is skin): edges and hair stay sharp</source>
+        <translation>Сглаживает только кожу (лицо без глаз, бровей и губ, где цвет — кожа): края и волосы остаются резкими</translation>
+    </message>
+    <message>
+        <source>Starting the networks… (%1)</source>
+        <translation>Запуск нейросетей… (%1)</translation>
+    </message>
+    <message>
+        <source>Take the face effect off the input</source>
+        <translation>Снять эффект лица со входа</translation>
+    </message>
+    <message>
+        <source>The input as it comes in, without the effect</source>
+        <translation>Вход как он приходит, без эффекта</translation>
+    </message>
+    <message>
+        <source>The input with the face effect</source>
+        <translation>Вход с эффектом лица</translation>
+    </message>
+    <message>
+        <source>The networks did not start: %1</source>
+        <translation>Нейросети не запустились: %1</translation>
+    </message>
+    <message>
+        <source>Waiting for the picture…</source>
+        <translation>Ожидание картинки…</translation>
+    </message>
+    <message>
+        <source>Wheel — zoom, middle or right button + drag — move, double click — fit. Every slider: right click or double click — its default.</source>
+        <translation>Колесо — масштаб, средняя или правая кнопка + перетаскивание — сдвиг, двойной щелчок — вписать. Любой ползунок: правый или двойной щелчок — значение по умолчанию.</translation>
+    </message>
+    <message>
+        <source>processor</source>
+        <translation>процессор</translation>
+    </message>
+    <message>
+        <source>video card (DirectML)</source>
+        <translation>видеокарта (DirectML)</translation>
     </message>
 </context>
 </TS>

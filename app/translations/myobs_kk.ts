@@ -2173,6 +2173,22 @@ Return feed to the guest: %7</source>
         <source>mix, %</source>
         <translation>үлес, %</translation>
     </message>
+    <message>
+        <source>&lt;input&gt; [on|off|toggle] | mask &lt;none|sunglasses|carnival|cat|crown|moustache|medical&gt; | remove</source>
+        <translation>&lt;кіріс&gt; [on|off|toggle] | mask &lt;none|sunglasses|carnival|cat|crown|moustache|medical&gt; | remove</translation>
+    </message>
+    <message>
+        <source>Face effects of the input (beauty and masks following the faces): on / off / toggle, choose a mask, remove</source>
+        <translation>Кірістің бет әсерлері (беттерге ілесетін әдемілік пен маскалар): қосу / өшіру / ауыстыру, маска таңдау, алып тастау</translation>
+    </message>
+    <message>
+        <source>Face</source>
+        <translation>Бет</translation>
+    </message>
+    <message>
+        <source>mask</source>
+        <translation>маска</translation>
+    </message>
 </context>
 <context>
     <name>Control</name>
@@ -2746,6 +2762,34 @@ Return feed to the guest: %7</source>
     <message>
         <source>Split screen: two speakers</source>
         <translation>Сплит-скрин: екі спикер</translation>
+    </message>
+    <message>
+        <source>No mask</source>
+        <translation>Маскасыз</translation>
+    </message>
+    <message>
+        <source>Sunglasses</source>
+        <translation>Күннен қорғайтын көзілдірік</translation>
+    </message>
+    <message>
+        <source>Carnival half mask</source>
+        <translation>Карнавал жарты маскасы</translation>
+    </message>
+    <message>
+        <source>Cat: ears, nose, whiskers</source>
+        <translation>Мысық: құлақ, мұрын, мұрт</translation>
+    </message>
+    <message>
+        <source>Crown</source>
+        <translation>Тәж</translation>
+    </message>
+    <message>
+        <source>Moustache</source>
+        <translation>Мұрт</translation>
+    </message>
+    <message>
+        <source>Medical mask</source>
+        <translation>Медициналық маска</translation>
     </message>
 </context>
 <context>
@@ -3955,6 +3999,18 @@ Transition and duration — Shift + right click on the cube %1 of the same colou
     <message>
         <source>Right click — new tab, rename, colour, delete. Drag an input&apos;s tile onto a tab — it goes into that tab</source>
         <translation>Оң батырма — жаңа қойынды, атын өзгерту, түс, жою. Кіріс плиткасын қойындыға сүйреңіз — ол сол қойындыға түседі</translation>
+    </message>
+    <message>
+        <source>Face… (on)</source>
+        <translation>Бет… (қосулы)</translation>
+    </message>
+    <message>
+        <source>Face…</source>
+        <translation>Бет…</translation>
+    </message>
+    <message>
+        <source>Face effects as in video calls: smoother skin, even tone, bigger eyes, masks - following the faces</source>
+        <translation>Бейнеқоңыраулардағыдай бет әсерлері: тегіс тері, біркелкі реңк, үлкен көз, маскалар — беттерге ілеседі</translation>
     </message>
 </context>
 <context>
@@ -10098,6 +10154,26 @@ I / O — ағымдағы кадрда кіру / шығу нүктесі; сү
         <source>Where each angle&apos;s camera ends, where the screens and the presenter stand, the reflections - on the live picture</source>
         <translation>Әр жоспар камерасы қайда тоқтайды, экрандар мен жүргізуші қайда тұрады, шағылысулар — тірі суретте</translation>
     </message>
+    <message>
+        <source>Face</source>
+        <translation>Бет</translation>
+    </message>
+    <message>
+        <source>Face…</source>
+        <translation>Бет…</translation>
+    </message>
+    <message>
+        <source>Face effects of the layer&apos;s input: beauty and masks following the faces (everywhere this input is shown)</source>
+        <translation>Қабат кірісінің бет әсерлері: беттерге ілесетін әдемілік пен маскалар (бұл кіріс көрсетілетін барлық жерде)</translation>
+    </message>
+    <message>
+        <source>Face effects of the layer&apos;s input: smoother skin, bigger eyes, masks - following the faces</source>
+        <translation>Қабат кірісінің бет әсерлері: тегіс тері, үлкен көз, маскалар — беттерге ілеседі</translation>
+    </message>
+    <message>
+        <source>Face effects of the input itself: beauty and masks following the faces</source>
+        <translation>Кірістің өз бет әсерлері: беттерге ілесетін әдемілік пен маскалар</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>
@@ -15356,6 +15432,209 @@ If you did not change the server, press «No»: someone may be in the middle of 
     <message>
         <source>Save the server journal</source>
         <translation>Сервер журналын сақтау</translation>
+    </message>
+</context>
+<context>
+    <name>Face</name>
+    <message>
+        <source> · skipped frames: %1</source>
+        <translation> · өткізілген кадрлар: %1</translation>
+    </message>
+    <message>
+        <source> · the effect is off on air</source>
+        <translation> · эфирде әсер өшірулі</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · %3 ms a frame · %4 frames/s · faces: %5</source>
+        <translation>%1 · %2 · кадрға %3 мс · %4 кадр/с · беттер: %5</translation>
+    </message>
+    <message>
+        <source>After</source>
+        <translation>Кейін</translation>
+    </message>
+    <message>
+        <source>All beauty sliders to zero: only the mask stays</source>
+        <translation>Әдемілік жүгірткілерінің бәрі нөлге: тек маска қалады</translation>
+    </message>
+    <message>
+        <source>All settings back to their defaults; no mask</source>
+        <translation>Барлық баптаулар әдепкіге; маскасыз</translation>
+    </message>
+    <message>
+        <source>Beauty</source>
+        <translation>Әдемілік</translation>
+    </message>
+    <message>
+        <source>Before on the left, after on the right: drag the line</source>
+        <translation>Сол жақта дейін, оң жақта кейін: сызықты сүйреңіз</translation>
+    </message>
+    <message>
+        <source>Before | After</source>
+        <translation>Дейін | Кейін</translation>
+    </message>
+    <message>
+        <source>Before</source>
+        <translation>Дейін</translation>
+    </message>
+    <message>
+        <source>Bigger eyes</source>
+        <translation>Үлкенірек көз</translation>
+    </message>
+    <message>
+        <source>Brightening</source>
+        <translation>Ағарту</translation>
+    </message>
+    <message>
+        <source>Enlarges the eyes a little (a smooth warp around each eye)</source>
+        <translation>Көзді сәл үлкейтеді (әр көздің айналасында жұмсақ деформация)</translation>
+    </message>
+    <message>
+        <source>Even tone</source>
+        <translation>Біркелкі реңк</translation>
+    </message>
+    <message>
+        <source>Evens out the skin&apos;s colour: redness and blotches go, the brightness stays</source>
+        <translation>Тері түсін теңестіреді: қызарулар мен дақтар кетеді, жарықтық қалады</translation>
+    </message>
+    <message>
+        <source>Face effect on</source>
+        <translation>Бет әсері қосулы</translation>
+    </message>
+    <message>
+        <source>Face — %1</source>
+        <translation>Бет — %1</translation>
+    </message>
+    <message>
+        <source>Faces</source>
+        <translation>Беттер</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation>Сыйдыру</translation>
+    </message>
+    <message>
+        <source>Follow up to:</source>
+        <translation>Ең көбі бақылау:</translation>
+    </message>
+    <message>
+        <source>How many faces get the effect (the largest ones). Each face costs one more pass of the network</source>
+        <translation>Неше бетке әсер беріледі (ең ірілері). Әр бет — нейрожеліның тағы бір өтуі</translation>
+    </message>
+    <message>
+        <source>How solid the mask is</source>
+        <translation>Маска қаншалықты тығыз</translation>
+    </message>
+    <message>
+        <source>Input:</source>
+        <translation>Кіріс:</translation>
+    </message>
+    <message>
+        <source>Lifts the face a little, as a soft light in front of it</source>
+        <translation>Бетті сәл жарықтандырады, алдыңғы жұмсақ жарық сияқты</translation>
+    </message>
+    <message>
+        <source>Mask opacity</source>
+        <translation>Маска тығыздығы</translation>
+    </message>
+    <message>
+        <source>Mask</source>
+        <translation>Маска</translation>
+    </message>
+    <message>
+        <source>Networks: MediaPipe BlazeFace (finds faces) and Face Mesh, 468 points (follows them) - Google, Apache-2.0. They run on the video card (DirectML) or the processor; the picture is not delayed.</source>
+        <translation>Нейрожелілер: MediaPipe BlazeFace (беттерді табады) және Face Mesh, 468 нүкте (оларды бақылайды) — Google, Apache-2.0. Бейнекартада (DirectML) немесе процессорда жұмыс істейді; сурет кідірмейді.</translation>
+    </message>
+    <message>
+        <source>No beauty (all to 0)</source>
+        <translation>Әдеміліксіз (бәрі 0)</translation>
+    </message>
+    <message>
+        <source>No face effect on this input</source>
+        <translation>Бұл кірісте бет әсері жоқ</translation>
+    </message>
+    <message>
+        <source>Off: the input goes everywhere without the face effect (the settings stay); the window still shows it</source>
+        <translation>Өшірулі: кіріс барлық жерге бет әсерінсіз барады (баптаулар сақталады); терезе бәрібір көрсетеді</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Нүктелер</translation>
+    </message>
+    <message>
+        <source>Pulls the cheeks and the jaw in a little (a smooth warp that follows the face)</source>
+        <translation>Беттің ұрты мен иегін сәл ішке тартады (бетке ілесетін жұмсақ деформация)</translation>
+    </message>
+    <message>
+        <source>Remove the effect</source>
+        <translation>Әсерді алып тастау</translation>
+    </message>
+    <message>
+        <source>Reset settings</source>
+        <translation>Баптауларды тастау</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Нәтиже</translation>
+    </message>
+    <message>
+        <source>Sharpens the eyes only</source>
+        <translation>Тек көздің айқындығын арттырады</translation>
+    </message>
+    <message>
+        <source>Sharper eyes</source>
+        <translation>Айқын көз</translation>
+    </message>
+    <message>
+        <source>Show the 468 points of every face the networks follow, and the face&apos;s axes</source>
+        <translation>Нейрожелілер бақылайтын әр беттің 468 нүктесін және бет осьтерін көрсету</translation>
+    </message>
+    <message>
+        <source>Skin smoothing</source>
+        <translation>Теріні тегістеу</translation>
+    </message>
+    <message>
+        <source>Slimmer face</source>
+        <translation>Жіңішкерек бет</translation>
+    </message>
+    <message>
+        <source>Smooths the skin only (the face without eyes, brows and lips, where the colour is skin): edges and hair stay sharp</source>
+        <translation>Тек теріні тегістейді (көзсіз, қассыз және ерінсіз бет, түсі тері болған жер): шеттер мен шаш айқын қалады</translation>
+    </message>
+    <message>
+        <source>Starting the networks… (%1)</source>
+        <translation>Нейрожелілер іске қосылуда… (%1)</translation>
+    </message>
+    <message>
+        <source>Take the face effect off the input</source>
+        <translation>Бет әсерін кірістен алу</translation>
+    </message>
+    <message>
+        <source>The input as it comes in, without the effect</source>
+        <translation>Кіріс келген күйінде, әсерсіз</translation>
+    </message>
+    <message>
+        <source>The input with the face effect</source>
+        <translation>Бет әсері бар кіріс</translation>
+    </message>
+    <message>
+        <source>The networks did not start: %1</source>
+        <translation>Нейрожелілер іске қосылмады: %1</translation>
+    </message>
+    <message>
+        <source>Waiting for the picture…</source>
+        <translation>Суретті күту…</translation>
+    </message>
+    <message>
+        <source>Wheel — zoom, middle or right button + drag — move, double click — fit. Every slider: right click or double click — its default.</source>
+        <translation>Дөңгелек — масштаб, ортаңғы немесе оң батырма + сүйреу — жылжыту, қос шерту — сыйдыру. Кез келген жүгірткі: оң немесе қос шерту — әдепкі мән.</translation>
+    </message>
+    <message>
+        <source>processor</source>
+        <translation>процессор</translation>
+    </message>
+    <message>
+        <source>video card (DirectML)</source>
+        <translation>бейнекарта (DirectML)</translation>
     </message>
 </context>
 </TS>

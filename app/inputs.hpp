@@ -50,6 +50,7 @@
 #include "layers_ui.hpp"
 #include "color_ui.hpp"
 #include "key_ui.hpp"
+#include "face_ui.hpp"
 
 #include <QDateTime>
 #include <QSignalBlocker>
@@ -1641,6 +1642,15 @@ public:
 			new keyui::KeyWindow(sw_, [this]() { ScheduleSave(); }, window());
 		keyui::KeyWindow::Instance()->Open(index);
 	}
+	/* «Лицо» window (one, it switches between inputs) */
+	void OpenFace(int index)
+	{
+		if (index < 0 || index >= (int)inputs_.size())
+			return;
+		if (!faceui::FaceWindow::Instance())
+			new faceui::FaceWindow(sw_, [this]() { ScheduleSave(); }, window());
+		faceui::FaceWindow::Instance()->Open(index);
+	}
 
 	void OpenTriggers(int index)
 	{
@@ -2988,6 +2998,10 @@ private:
 							 ? TR("Inputs", "Key… (on)")
 							 : TR("Inputs", "Key…"));
 		keyAct->setToolTip(TR("Inputs", "Chroma Key / Luma Key of the input with garbage and holdout masks"));
+		QAction *faceAct = menu.addAction(myobs::HasInputFace(inputs_[index].source) && !myobs::InputFace(inputs_[index].source).bypass
+							  ? TR("Inputs", "Face… (on)")
+							  : TR("Inputs", "Face…"));
+		faceAct->setToolTip(TR("Inputs", "Face effects as in video calls: smoother skin, even tone, bigger eyes, masks - following the faces"));
 		QAction *isoRec = menu.addAction(InputRecording(index) ? TR("Inputs", "Stop the separate recording of the input")
 								       : TR("Inputs", "Record this input separately (● REC)"));
 		QMenu *ovMenu = menu.addMenu(TR("Inputs", "To overlay"));
@@ -3223,6 +3237,8 @@ private:
 			OpenColor(index);
 		} else if (chosen == keyAct) {
 			OpenKey(index);
+		} else if (chosen == faceAct) {
+			OpenFace(index);
 		} else if (chosen == rename) {
 			Rename(index);
 		} else if (chosen == remove) {
@@ -4117,6 +4133,8 @@ private:
 				o["grade"] = grade;
 			if (const QJsonObject key = keyui::ToJson(in.source); !key.isEmpty())
 				o["key"] = key;
+			if (const QJsonObject face = faceui::ToJson(in.source); !face.isEmpty())
+				o["face"] = face;
 			o["devices"] = QJsonArray::fromStringList(in.devices);
 			o["automix"] = in.automix;
 			if (in.audio)
@@ -4152,6 +4170,7 @@ private:
 				sound::InputFromJson(sw_->Audio(), inputs_[index].source, o["sound"].toObject());
 				colorui::FromJson(inputs_[index].source, o["grade"].toObject());
 				keyui::FromJson(inputs_[index].source, o["key"].toObject());
+				faceui::FromJson(inputs_[index].source, o["face"].toObject());
 				saved.push_back({o["name"].toString(), sw_->InputSource(index)});
 				triggers.push_back({index, o["triggers"].toArray()});
 				if (o.contains("layers"))

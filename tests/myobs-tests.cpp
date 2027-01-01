@@ -75,6 +75,7 @@ extern "C" {
 #include "keyer.hpp"
 #include "aimatte.hpp"
 #include "aisegment.hpp"
+#include "face.hpp"
 #include "audiofx.hpp"
 #include "layers.hpp"
 #include "interact.hpp"
@@ -4816,6 +4817,7 @@ void TestPlugins()
 #include "clipoffair-tests.hpp" /* clips: the on-air play mode and the off-air rule are independent */
 #include "colorinput-tests.hpp" /* the «Цвет» input: solid, opacity, gradients by pixels, saved, older projects */
 #include "keyer-tests.hpp" /* the keyer: chroma / luma key, despill, masks, order with the colour, cost */
+#include "face-tests.hpp" /* «Лицо»: face tracking, beauty, masks (synthetic points through the test hook), the networks on CPU */
 #include "project-tests.hpp" /* Settings → «Проект»: exact rates, «Вертикальный», default fit, the clip clock, outputs «Запуск» */
 #include "encoder-tests.hpp" /* MyOBS Encoder: its files seek at once in the «Клип» input; the source swap waits for the air */
 #include "titledesigner-tests.hpp" /* Title Designer: frames of the In, Out before off air, fields, rows, files, Kazakh */
@@ -4851,6 +4853,7 @@ int main()
 	std::printf("MyOBS tests\n");
 	TestColorMath(); /* CPU only */
 	keytest::Math(); /* CPU only */
+	facetest::Math(); /* CPU only: masks, settings, axes, the field, smoothing */
 	TestInteractMapping(); /* CPU only */
 	TestNdiFramePath(); /* CPU only */
 	TestNdiAvSync(); /* CPU only: 10 minutes of engine time simulated */
@@ -4915,6 +4918,7 @@ int main()
 		{"Key", keytest::Run},
 		{"KeyAi", keytest::Ai},
 		{"KeyMarks", keytest::Marks},
+		{"Face", facetest::Run},
 		{"Layers", TestLayers},
 		{"Blank", TestBlank},
 		{"OverlayPreview", TestOverlayPreview},

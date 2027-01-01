@@ -1,0 +1,7 @@
+face_detection_short_range.onnx, face_landmark.onnx
+
+Converted to ONNX (tools/face/tflite_to_onnx.py, no change of the weights) from the MediaPipe models
+face_detection_short_range.tflite and face_landmark.tflite of the MediaPipe Python package 0.10.18.
+
+MediaPipe - Copyright The MediaPipe Authors (Google LLC).
+Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0

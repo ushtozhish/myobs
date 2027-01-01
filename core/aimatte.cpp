@@ -195,6 +195,15 @@ bool AiAvailable(std::string *why)
 	return LoadRuntime(why);
 }
 
+bool AiRuntime(void **ortEnv, void **appendDml, std::string *why)
+{
+	if (!LoadRuntime(why))
+		return false;
+	*ortEnv = Rt().env.get();
+	*appendDml = reinterpret_cast<void *>(Rt().appendDml);
+	return true;
+}
+
 struct AiMatter::Impl {
 	std::mutex m;
 	std::condition_variable cv;
@@ -405,6 +414,11 @@ bool AiAvailable(std::string *why)
 	if (why)
 		*why = "this build has no ONNX Runtime";
 	return false;
+}
+
+bool AiRuntime(void **, void **, std::string *why)
+{
+	return AiAvailable(why);
 }
 
 struct AiMatter::Impl {

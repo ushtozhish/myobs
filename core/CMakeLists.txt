@@ -16,5 +16,23 @@ endif()
 if(MYOBS_AI_FILES)
   install(DIRECTORY ${MYOBS_AI_FILES}/ DESTINATION bin/64bit/ai)
 endif()
+# «Лицо» (face.hpp, facetrack.hpp): face effects following the faces. The networks - MediaPipe BlazeFace short range
+# and Face Mesh (Google, Apache-2.0), converted from the official TFLite files by tools/face/tflite_to_onnx.py - are
+# kept in data/face/models (pinned here by SHA256) and go to bin/64bit/ai; the masks (original art,
+# tools/face/draw_masks.py) to bin/64bit/face-masks.
+target_sources(myobs-core PRIVATE face.cpp face.hpp facetrack.cpp facetrack.hpp)
+foreach(pair "face_detection_short_range.onnx=11e178335cfa8c5ca3623774af3003a4ed7f6bd788bfc6d7380444caf890faa3"
+             "face_landmark.onnx=4104a2dad5c37dbac6b57f72ad5e806ef39acdbfa4ad78fcf115311230897652")
+  string(REPLACE "=" ";" pair "${pair}")
+  list(GET pair 0 f)
+  list(GET pair 1 want)
+  file(SHA256 "${CMAKE_SOURCE_DIR}/data/face/models/${f}" got)
+  if(NOT got STREQUAL want)
+    message(FATAL_ERROR "data/face/models/${f}: SHA256 ${got}, expected ${want}")
+  endif()
+  install(FILES "${CMAKE_SOURCE_DIR}/data/face/models/${f}" DESTINATION bin/64bit/ai)
+endforeach()
+install(FILES "${CMAKE_SOURCE_DIR}/data/face/models/NOTICE.txt" DESTINATION bin/64bit/ai RENAME face-models-NOTICE.txt)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/data/face/masks/ DESTINATION bin/64bit/face-masks)
 # «3D студия»: a blank's layers in a 3D set with a flying camera (studio.hpp)
 target_sources(myobs-core PRIVATE studio.cpp studio.hpp)

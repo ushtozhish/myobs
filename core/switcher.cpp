@@ -5,6 +5,7 @@
 #include "clipcontrol.hpp"
 #include "colorgrade.hpp"
 #include "keyer.hpp"
+#include "face.hpp"
 #include "titles.hpp"
 
 #include <util/platform.h>
@@ -22,6 +23,7 @@ Switcher::Switcher()
 	marker::RegisterSource(); /* the crash test's marker input: id + frame number in picture and sound (marker.hpp) */
 	RegisterGradeFilter();
 	RegisterKeyFilter();
+	RegisterFaceFilter(); /* «Лицо»: beauty and masks following the faces (face.hpp) */
 	mix_ = std::make_unique<ProgramMix>();
 	bus_ = std::make_unique<AudioBus>();
 	stingerSound_ = std::make_unique<StingerSound>();

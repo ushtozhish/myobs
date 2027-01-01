@@ -18,6 +18,7 @@
 #include "color_ui.hpp"
 #include "dialogfit.hpp"
 #include "key_ui.hpp"
+#include "face_ui.hpp"
 #include "i18n.hpp"
 #include "sourcegrab.hpp"
 
@@ -597,6 +598,7 @@ public:
 		header(6, TR("Layers", "Colour"), TR("Layers", "Colour correction of the layer only (inside this input, after the layer input's own grade). "
 							    "◆ = the layer has its own grade. Right click: copy / paste / reset"));
 		header(8, TR("Layers", "Key"), TR("Layers", "Chroma / Luma Key of the layer's input (everywhere this input is shown)"));
+		header(9, TR("Layers", "Face"), TR("Layers", "Face effects of the layer's input: beauty and masks following the faces (everywhere this input is shown)"));
 		for (int s = myobs::kMaxLayers - 1; s >= 0; s--) {
 			const int row = myobs::kMaxLayers - s;
 			Row &r = rows_[s];
@@ -634,6 +636,10 @@ public:
 			r.key->setToolTip(TR("Layers", "Chroma / Luma Key of the layer's input (a green-screen camera, graphics on black): what is keyed shows this input under it"));
 			grid->addWidget(r.key, row, 8);
 			connect(r.key, &QPushButton::clicked, this, [this, s]() { OpenKey(IndexOf(sw_->Layer(host(), s).input)); });
+			r.face = new QPushButton(TR("Layers", "Face…"), slotsBox);
+			r.face->setToolTip(TR("Layers", "Face effects of the layer's input: smoother skin, bigger eyes, masks - following the faces"));
+			grid->addWidget(r.face, row, 9);
+			connect(r.face, &QPushButton::clicked, this, [this, s]() { OpenFace(IndexOf(sw_->Layer(host(), s).input)); });
 			connect(r.color, &QPushButton::clicked, this, [this, s]() { OpenLayerColor(s); });
 			connect(r.color, &QPushButton::customContextMenuRequested, this, [this, s](const QPoint &at) { ColorMenu(s, rows_[s].color->mapToGlobal(at)); });
 			connect(r.pick, &QPushButton::clicked, this, [this, s]() { Select(s); });
@@ -680,6 +686,9 @@ public:
 		baseKey_ = new QPushButton(TR("Layers", "Key…"), slotsBox);
 		baseKey_->setToolTip(TR("Layers", "Chroma / Luma Key of the input itself"));
 		auto *baseKey = baseKey_;
+		baseFace_ = new QPushButton(TR("Layers", "Face…"), slotsBox);
+		baseFace_->setToolTip(TR("Layers", "Face effects of the input itself: beauty and masks following the faces"));
+		connect(baseFace_, &QPushButton::clicked, this, [this]() { OpenFace(host()); });
 		connect(baseUp_, &QPushButton::clicked, this, [this]() { MoveBase(+1); });
 		connect(baseDown_, &QPushButton::clicked, this, [this]() { MoveBase(-1); });
 		PlaceRows(0);
@@ -892,6 +901,7 @@ private:
 		QPushButton *color = nullptr;
 		QLabel *badge = nullptr;
 		QPushButton *key = nullptr; /* «Кей…» of the layer's input */
+		QPushButton *face = nullptr; /* «Лицо…» of the layer's input */
 	};
 
 	/* the program's colour panel (the one the tiles open), made here when none is open yet */
@@ -999,6 +1009,14 @@ private:
 				return i;
 		return -1;
 	}
+	void OpenFace(int input)
+	{
+		if (input < 0)
+			return;
+		if (!faceui::FaceWindow::Instance())
+			new faceui::FaceWindow(sw_, saved_, parentWidget() ? parentWidget() : this);
+		faceui::FaceWindow::Instance()->Open(input);
+	}
 	void OpenKey(int input)
 	{
 		if (input < 0)
@@ -1069,6 +1087,8 @@ private:
 			r.color->setEnabled(sp.input != nullptr);
 			r.key->setEnabled(sp.input != nullptr);
 			r.key->setStyleSheet(sp.input && myobs::HasInputKey(sp.input) && !myobs::InputKey(sp.input).bypass ? "QPushButton { border-color: #3ea85c; }" : QString());
+			r.face->setEnabled(sp.input != nullptr);
+			r.face->setStyleSheet(sp.input && myobs::HasInputFace(sp.input) && !myobs::InputFace(sp.input).bypass ? "QPushButton { border-color: #3ea85c; }" : QString());
 			const bool graded = sp.input && sw_->HasLayerGrade(host(), s);
 			r.badge->setText(graded ? "◆" : QString());
 			r.color->setStyleSheet(graded ? "QPushButton { border-color: #ff9a3c; }" : QString());
@@ -1249,7 +1269,7 @@ private:
 	}
 	QGridLayout *grid_ = nullptr;
 	QCheckBox *baseOn_ = nullptr;
-	QPushButton *baseUp_ = nullptr, *baseDown_ = nullptr, *baseKey_ = nullptr;
+	QPushButton *baseUp_ = nullptr, *baseDown_ = nullptr, *baseKey_ = nullptr, *baseFace_ = nullptr;
 	int placedLevel_ = -1;
 	/* the rows top to bottom as drawn: slots 10..level+1, the input itself, slots level..1 */
 	void PlaceRows(int level)
@@ -1271,6 +1291,7 @@ private:
 				put(baseDown_, row, 5);
 				put(baseColor_, row, 6);
 				put(baseKey_, row, 8);
+				put(baseFace_, row, 9);
 				row++;
 			}
 			if (s == 0)
@@ -1285,6 +1306,7 @@ private:
 			put(r.color, row, 6);
 			put(r.badge, row, 7, 1, Qt::AlignCenter);
 			put(r.key, row, 8);
+			put(r.face, row, 9);
 			row++;
 		}
 	}
