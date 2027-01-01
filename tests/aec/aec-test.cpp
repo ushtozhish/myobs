@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <complex>
 #include <cmath>
 #include <cstdio>
 #include <random>
@@ -91,26 +92,42 @@ double ToneAmp(const std::vector<float> &x, double f, size_t from, size_t to)
 	return 2.0 * std::sqrt(c * c + s * s) / n;
 }
 
-/* x without the tone f: fitted and taken out in 20 ms blocks (a whole number of periods at 1 kHz) */
-std::vector<float> WithoutTone(const std::vector<float> &x, double f)
+/* energy of x outside lo..hi Hz (the tone and the sidebands its level changes make), Hann-windowed FFT blocks */
+double EnergyOutside(const std::vector<float> &x, size_t from, size_t to, double lo, double hi)
 {
-	std::vector<float> y = x;
-	const size_t B = 960;
-	for (size_t b = 0; b + B <= y.size(); b += B) {
-		double c = 0, s = 0;
-		for (size_t i = b; i < b + B; i++) {
-			const double w = 2.0 * kPi * f * (double)i / kRate;
-			c += y[i] * std::cos(w);
-			s += y[i] * std::sin(w);
+	const size_t N = 4096;
+	double e = 0.0;
+	std::vector<std::complex<double>> a(N);
+	for (size_t b = from; b + N <= to; b += N / 2) {
+		for (size_t i = 0; i < N; i++)
+			a[i] = x[b + i] * (0.5 - 0.5 * std::cos(2.0 * kPi * (double)i / (double)N));
+		for (size_t i = 1, j = 0; i < N; i++) { /* radix-2 FFT */
+			size_t bit = N >> 1;
+			for (; j & bit; bit >>= 1)
+				j ^= bit;
+			j ^= bit;
+			if (i < j)
+				std::swap(a[i], a[j]);
 		}
-		c *= 2.0 / (double)B;
-		s *= 2.0 / (double)B;
-		for (size_t i = b; i < b + B; i++) {
-			const double w = 2.0 * kPi * f * (double)i / kRate;
-			y[i] -= (float)(c * std::cos(w) + s * std::sin(w));
+		for (size_t len = 2; len <= N; len <<= 1) {
+			const std::complex<double> wl = std::polar(1.0, -2.0 * kPi / (double)len);
+			for (size_t i = 0; i < N; i += len) {
+				std::complex<double> w(1.0, 0.0);
+				for (size_t k = 0; k < len / 2; k++) {
+					const std::complex<double> u = a[i + k], v = a[i + k + len / 2] * w;
+					a[i + k] = u + v;
+					a[i + k + len / 2] = u - v;
+					w *= wl;
+				}
+			}
+		}
+		for (size_t k = 1; k < N / 2; k++) {
+			const double f = (double)k * kRate / (double)N;
+			if (f < lo || f > hi)
+				e += std::norm(a[k]);
 		}
 	}
-	return y;
+	return e;
 }
 
 struct Run {
@@ -230,12 +247,13 @@ int main()
 		}
 		Run both = Simulate(farL, farR, g, delay, 0.1, 1000.0, true, ref.c_str(), k.st);
 		const double tdb = 20.0 * std::log10(ToneAmp(both.outL, 1000.0, from, to) / toneRef);
-		const std::vector<float> resid = WithoutTone(both.outL, 1000.0);
-		const double dt = 10.0 * std::log10(Energy(echoOnly.micL, from, to) / std::max(Energy(resid, from, to), 1e-20));
+		/* the echo left while both talk: the spectrum away from the tone (600..1400 Hz left out) */
+		const double dt = 10.0 * std::log10(EnergyOutside(echoOnly.micL, from, to, 600.0, 1400.0) /
+						    std::max(EnergyOutside(both.outL, from, to, 600.0, 1400.0), 1e-20));
 		std::printf("     double talk: tone %.2f dB, echo down %.1f dB\n", tdb, dt);
 		if (k.st == Strength::Normal && k.erl == 20.0) {
 			Check(std::fabs(tdb) <= 3.0, "normal, 20 dB room: near-end tone within 3 dB while the far end plays");
-			Check(dt >= 10.0, "normal, 20 dB room: far end still well down during double talk (>= 10 dB)");
+			Check(dt >= 10.0, "normal, 20 dB room: far end still well down during double talk (>= 10 dB, away from the tone)");
 		}
 	}
 
