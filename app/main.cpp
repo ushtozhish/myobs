@@ -1459,6 +1459,8 @@ public:
 		}
 		/* the «Кей» window: a green-screen picture keyed, its matte, a garbage mask with Bezier handles */
 		keyui::demo::Run(this, switcher_.get(), [&](QDialog *d, const QString &name) { look(d, name); }, check);
+		/* the «Лицо» window: masks on a synthetic face set on the drawn presenter, before | after */
+		faceui::demo::Run(this, switcher_.get(), [&](QDialog *d, const QString &name) { look(d, name); }, check);
 	}
 
 	/* checks after the demo show (CI fails on «demo check FAIL»): the project file holds the whole show

@@ -16,7 +16,10 @@
 
 #include "commands.hpp"
 #include "face.hpp"
+#include "key_ui.hpp" /* the demo's picture (keyui::demo) */
 #include "switcher.hpp"
+
+#include <QElapsedTimer>
 
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -567,15 +570,32 @@ public:
 
 	void Open(int index)
 	{
+		extraSource_ = nullptr;
 		FillInputs(sw_->InputSource(index));
 		Load();
 		show();
 		raise();
 		activateWindow();
 	}
+	/* any source (the demo: a picture that is not an input) */
+	void OpenSource(obs_source_t *source, const QString &name)
+	{
+		extraSource_ = OBSGetWeakRef(source);
+		filling_ = true;
+		input_->clear();
+		input_->addItem("0  " + name, -2);
+		filling_ = false;
+		Load();
+		show();
+		raise();
+	}
 	obs_source_t *Source() const
 	{
 		const int i = input_->currentData().toInt();
+		if (i == -2) {
+			OBSSource s = OBSGetStrongRef(extraSource_);
+			return s; /* the caller keeps its own reference (the demo) */
+		}
 		return i >= 0 && i < sw_->InputCount() ? sw_->InputSource(i) : nullptr;
 	}
 	/* tests / demo drive the window like the operator */
@@ -709,6 +729,7 @@ private:
 
 	myobs::Switcher *sw_;
 	std::function<void()> saved_;
+	OBSWeakSource extraSource_;
 	myobs::FaceFx fx_;
 	QComboBox *input_ = nullptr, *maxFaces_ = nullptr;
 	QPushButton *enabled_ = nullptr, *viewResult_ = nullptr, *viewBefore_ = nullptr, *viewSplit_ = nullptr;
@@ -781,5 +802,63 @@ inline void RegisterCommands(myobs::Switcher *sw, std::function<int(const myobs:
 		return true;
 	});
 }
+
+/* ---- demo (CI screenshots): the key demo's presenter with a synthetic face set on the drawn head (no real face,
+ * no networks' guess): the masks and the window as the operator sees them ---- */
+namespace demo {
+
+inline bool WaitPictures(FaceWindow *w, int pictures, int ms = 6000)
+{
+	const uint64_t want = w->Canvas()->Frames() + (uint64_t)pictures;
+	QElapsedTimer t;
+	t.start();
+	while (t.elapsed() < ms && w->Canvas()->Frames() < want)
+		QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+	keyui::demo::Wait(60);
+	return w->Canvas()->Frames() >= want;
+}
+
+inline void Run(QWidget *parent, myobs::Switcher *sw, const std::function<void(QDialog *, const QString &)> &look,
+		const std::function<void(bool, const QString &)> &check)
+{
+	keyui::demo::Register();
+	OBSSourceAutoRelease src = obs_source_create_private("myobs_key_demo", "Face (demo)", nullptr);
+	if (!src) {
+		check(false, "face demo: the picture");
+		return;
+	}
+	auto *w = new FaceWindow(sw, nullptr, parent);
+	w->OpenSource(src, TR("Demo", "Presenter on a green screen"));
+	/* the drawn head (keyui::demo::Picture, 1280 x 720): an ellipse at (0.5, 0.40) of 0.085 x 0.17 of the frame */
+	myobs::SetInputTestFaces(src, {myobs::SyntheticFace(640.0f, 262.0f, 96.0f)});
+	myobs::FaceFx fx;
+	fx.mask = myobs::FaceMaskKind::Sunglasses;
+	w->Set(fx);
+	const bool pictures = WaitPictures(w, 4);
+	check(pictures && !w->Canvas()->Image().isNull(), "face window: the engine's picture in the window");
+	check(myobs::WaitInputFaces(src, 1, 5000), "face window: the (synthetic) face is followed");
+	WaitPictures(w, 3);
+	look(w, "face_sunglasses");
+	const char *shots[][2] = {{"carnival", "face_carnival"}, {"cat", "face_cat"}, {"crown", "face_crown"}, {"medical", "face_medical"}};
+	for (auto &sh : shots) {
+		fx.mask = myobs::FaceMaskFromKey(sh[0]);
+		w->Set(fx);
+		WaitPictures(w, 3);
+		look(w, sh[1]);
+	}
+	fx.mask = myobs::FaceMaskKind::Moustache;
+	fx.eyes = 0.6f;
+	fx.slim = 0.5f;
+	w->Set(fx);
+	w->SetView(2);
+	WaitPictures(w, 3);
+	look(w, "face_split");
+	check(!w->StatusText().isEmpty(), "face window: the status line says what runs (" + w->StatusText() + ")");
+	myobs::SetInputTestFaces(src, {});
+	w->hide();
+	delete w;
+}
+
+} // namespace demo
 
 } // namespace faceui
