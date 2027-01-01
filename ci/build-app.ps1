@@ -214,9 +214,13 @@ foreach ($f in @($samEnc, $samDec)) {
 }
 $ortInclude = (Join-Path $ortPkg 'build/native/include').Replace('\', '/')
 $aiArg = @("-DMYOBS_ORT_INCLUDE=$ortInclude", "-DMYOBS_AI_FILES=$($aiFiles.Replace('\', '/'))")
+# «Эхоподавление» (core/aec.cpp): WebRTC AEC3 from webrtc-audio-processing, its newest v2.x release, built static
+# (ci/build-webrtc-apm.ps1; the workflow caches engine-build/webrtc-apm per release). A build without it still works.
+& (Join-Path $PSScriptRoot 'build-webrtc-apm.ps1') -Tag $env:MYOBS_APM_TAG
+$apmArg = @("-DMYOBS_WEBRTC_APM_CMAKE=$((Join-Path $root 'engine-build/webrtc-apm/myobs-apm.cmake').Replace('\', '/'))")
 
 
-cmake -S $root -B (Join-Path $root 'build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_PREFIX_PATH=$prefixArg" "-DMYOBS_NDI_SDK_DIR=$ndiInclude" "-DMYOBS_LIBDATACHANNEL_DIR=$ldcArg" "-DMYOBS_MBEDTLS_DIR=$mbedArg" "-DMYOBS_LIBSSH_DIR=$sshArg" "-DMYOBS_PDFIUM_DIR=$pdfiumArg" @zoomArg @aiArg
+cmake -S $root -B (Join-Path $root 'build') -G 'Visual Studio 18 2026' -A x64 "-DCMAKE_PREFIX_PATH=$prefixArg" "-DMYOBS_NDI_SDK_DIR=$ndiInclude" "-DMYOBS_LIBDATACHANNEL_DIR=$ldcArg" "-DMYOBS_MBEDTLS_DIR=$mbedArg" "-DMYOBS_LIBSSH_DIR=$sshArg" "-DMYOBS_PDFIUM_DIR=$pdfiumArg" @zoomArg @aiArg @apmArg
 if ($LASTEXITCODE) { throw 'configure failed' }
 cmake --build (Join-Path $root 'build') --config RelWithDebInfo --parallel
 if ($LASTEXITCODE) { throw 'build failed' }

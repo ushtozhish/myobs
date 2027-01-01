@@ -28,6 +28,10 @@ Write-Host "myobs-drift-test exit code: $drift"
 & (Join-Path $bin 'myobs-control-test.exe')
 $control = $LASTEXITCODE
 Write-Host "myobs-control-test exit code: $control"
+# echo cancellation (WebRTC AEC3): far end down >= 15 dB after convergence, the near-end tone within 3 dB
+& (Join-Path $bin 'myobs-aec-test.exe')
+$aecCode = $LASTEXITCODE
+Write-Host "myobs-aec-test exit code: $aecCode"
 # MyOBS Encoder: the working codec from a VFR interlaced source, in..out exact, PCM / AAC, loudness, queue, cancel
 $enc = Start-Process -FilePath (Join-Path $bin 'myobs-encoder-test.exe') -WorkingDirectory $bin -NoNewWindow -PassThru
 $null = $enc.Handle
@@ -81,6 +85,7 @@ if ($env:MYOBS_PAGEHEAP -eq '1' -or ($code -ne 0 -and $code -ne 1)) {
 }
 if ($drift) { exit $drift }
 if ($control) { exit $control }
+if ($aecCode) { exit $aecCode }
 if ($encCode) { exit $encCode }
 if ($vcam) { exit $vcam }
 if ($zoomCode) { exit $zoomCode }

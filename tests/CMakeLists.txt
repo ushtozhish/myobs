@@ -15,6 +15,11 @@ add_executable(myobs-drift-test drift-test.cpp)
 target_link_libraries(myobs-drift-test PRIVATE myobs-core)
 install(TARGETS myobs-drift-test RUNTIME DESTINATION ${MYOBS_BIN_DIR})
 
+# echo cancellation (core/aec.hpp, WebRTC AEC3): a synthetic echo path, no engine needed
+add_executable(myobs-aec-test aec/aec-test.cpp)
+target_link_libraries(myobs-aec-test PRIVATE myobs-core)
+install(TARGETS myobs-aec-test RUNTIME DESTINATION ${MYOBS_BIN_DIR})
+
 # project file, command bus, OSC parser and UDP server (no engine needed)
 add_executable(myobs-control-test control-test.cpp)
 target_link_libraries(myobs-control-test PRIVATE myobs-core)

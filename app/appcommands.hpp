@@ -754,6 +754,19 @@ inline void RegisterCommands(const Context &c)
 		inputs->ScheduleSave();
 		return true;
 	});
+	/* aec <input> [on|off|toggle]: echo cancellation of the input (aec.hpp; its reference stays as set) */
+	bus.Register("aec", [inputs, inputSrc](const CommandArgs &a) {
+		obs_source_t *src = inputSrc(a);
+		if (!src || !myobs::aec::Available())
+			return false;
+		myobs::fx::InputChain(src); /* the canceller is forgotten with the input */
+		auto e = myobs::aec::ForInput(src);
+		myobs::aec::Settings s = e->Get();
+		s.on = Flag(a, 1, s.on);
+		e->Set(s);
+		inputs->ScheduleSave();
+		return true;
+	});
 	bus.Register("bus/gain", [sw](const CommandArgs &a) {
 		const int b = FindBus(a, 0);
 		const double db = myobs::ArgNumber(a, 1, std::nan(""));

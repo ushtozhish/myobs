@@ -2188,6 +2188,12 @@ Return feed to the guest: %7</source>
     <message>
         <source>mask</source>
         <translation>маска</translation>
+        <source>Echo cancellation of a microphone on / off: removes from it what the speakers play (its reference is set in the input&apos;s audio settings)</source>
+        <translation>Микрофонның жаңғырықты басуын қосу / өшіру: одан колонкалар ойнайтынды алып тастайды (тірек кірістің аудио баптауларында беріледі)</translation>
+    </message>
+    <message>
+        <source>Echo cancellation</source>
+        <translation>Жаңғырықты басу</translation>
     </message>
 </context>
 <context>
@@ -5955,6 +5961,112 @@ Pictures on air change at once.</source>
     <message>
         <source>Order: gain → channels → noise gate → EQ → compressor → reverb → limiter → fader</source>
         <translation>Реті: күшейту → арналар → шу басқыш → эквалайзер → компрессор → реверберация → лимитер → фейдер</translation>
+        <source>Headphones / monitoring</source>
+        <translation>Құлаққап / бақылау</translation>
+    </message>
+    <message>
+        <source>Master (M)</source>
+        <translation>Мастер (M)</translation>
+    </message>
+    <message>
+        <source>Bus %1</source>
+        <translation>%1 шинасы</translation>
+    </message>
+    <message>
+        <source>Device: %1</source>
+        <translation>Құрылғы: %1</translation>
+    </message>
+    <message>
+        <source>Echo cancellation</source>
+        <translation>Жаңғырықты басу</translation>
+    </message>
+    <message>
+        <source>Removes from this microphone what the speakers play: a call guest who comes out of the studio speakers and back into the microphone no longer hears himself. Runs first, before the gain, gate and EQ.</source>
+        <translation>Осы микрофоннан колонкалар ойнайтынды алып тастайды: студия колонкаларынан шығып, микрофонға қайта түсетін қоңырау қонағы өзін естімейді. Бірінші жұмыс істейді — күшейтуден, гейттен және эквалайзерден бұрын.</translation>
+    </message>
+    <message>
+        <source>What the speakers play</source>
+        <translation>Колонкалар не ойнайды</translation>
+    </message>
+    <message>
+        <source>The reference: the sound that comes out of the speakers near this microphone - a bus, the headphones / monitoring device or an output device. It should not contain this microphone itself.</source>
+        <translation>Тірек: осы микрофонның жанындағы колонкалардан шығатын дыбыс — шина, құлаққап / бақылау немесе шығыс құрылғысы. Онда осы микрофонның өзі болмауы керек.</translation>
+    </message>
+    <message>
+        <source>Strength</source>
+        <translation>Күші</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Қалыпты</translation>
+    </message>
+    <message>
+        <source>High</source>
+        <translation>Жоғары</translation>
+    </message>
+    <message>
+        <source>Extra delay of the reference</source>
+        <translation>Тіректің қосымша кідірісі</translation>
+    </message>
+    <message>
+        <source>The canceller finds the delay between the speakers and the microphone itself (up to about half a second). Only if the speakers play much later (a device with a large delay setting) add that here. Right click: 0.</source>
+        <translation>Жаңғырықты басу колонкалар мен микрофон арасындағы кідірісті өзі табады (шамамен жарты секундқа дейін). Колонкалар әлдеқайда кеш ойнаса ғана (кідірісі үлкен құрылғы), оны осында қосыңыз. Оң шерту: 0.</translation>
+    </message>
+    <message>
+        <source>Engine: %1 · 10 ms frames, adds 10 ms while on</source>
+        <translation>Қозғалтқыш: %1 · 10 мс кадрлар, қосулы кезде 10 мс қосады</translation>
+    </message>
+    <message>
+        <source>Echo cancellation is unavailable: this build of the program has no webrtc-audio-processing library.</source>
+        <translation>Жаңғырықты басу қолжетімсіз: бағдарламаның бұл жинағында webrtc-audio-processing кітапханасы жоқ.</translation>
+    </message>
+    <message>
+        <source>This microphone itself goes to the chosen reference: choose what the speakers play without it (a bus or a device without this microphone), otherwise the canceller works worse.</source>
+        <translation>Бұл микрофонның өзі таңдалған тірекке түседі: колонкалар ойнайтынды онсыз таңдаңыз (осы микрофонсыз шина немесе құрылғы), әйтпесе жаңғырықты басу нашар жұмыс істейді.</translation>
+    </message>
+    <message>
+        <source>Waiting for the microphone&apos;s sound…</source>
+        <translation>Микрофон дыбысын күтудеміз…</translation>
+    </message>
+    <message>
+        <source>Off: the microphone goes on unchanged.</source>
+        <translation>Өшірулі: микрофон өзгеріссіз өтеді.</translation>
+    </message>
+    <message>
+        <source>speakers silent</source>
+        <translation>колонкалар үнсіз</translation>
+    </message>
+    <message>
+        <source>ECHO - cancelling</source>
+        <translation>ЖАҢҒЫРЫҚ — басылуда</translation>
+    </message>
+    <message>
+        <source>speakers playing, looking for the echo</source>
+        <translation>колонкалар ойнап тұр, жаңғырықты іздеудеміз</translation>
+    </message>
+    <message>
+        <source>Reference %1 dBFS · microphone %2 → after %3 dBFS · echo quieter by %4 dB</source>
+        <translation>Тірек %1 dBFS · микрофон %2 → кейін %3 dBFS · жаңғырық %4 дБ тыныш</translation>
+    </message>
+    <message>
+        <source>AEC3: ERLE %1 · delay %2 · %3</source>
+        <translation>AEC3: ERLE %1 · кідіріс %2 · %3</translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation>%1 дБ</translation>
+    </message>
+    <message>
+        <source>%1 ms</source>
+        <translation>%1 мс</translation>
+    </message>
+    <message>
+        <source>Soft</source>
+        <translation>Жұмсақ</translation>
+    </message>
+    <message>
+        <source>How hard the rest of the echo is suppressed. Soft: the studio voice stays most natural while both talk, a little of the echo&apos;s tail may pass. Normal: WebRTC&apos;s own tuning. High: the least echo, the studio voice may duck a little while the guest talks.</source>
+        <translation>Жаңғырық қалдығы қаншалықты қатты басылады. Жұмсақ: екеуі сөйлегенде студиядағы дауыс барынша табиғи қалады, жаңғырық құйрығының аздаған бөлігі өтуі мүмкін. Қалыпты: WebRTC-тің өз баптауы. Жоғары: жаңғырық ең аз, қонақ сөйлеп тұрғанда студиядағы дауыс сәл бәсеңдеуі мүмкін.</translation>
     </message>
 </context>
 <context>

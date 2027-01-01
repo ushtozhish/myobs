@@ -1,4 +1,5 @@
 #include "audiobus.hpp"
+#include "aec.hpp"
 #include "audiofx.hpp"
 #include "calls.hpp"
 
@@ -1371,6 +1372,10 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 					dst[i] += src[i];
 			}
 	}
+	/* echo cancellation (aec.hpp): each bus as it goes out, for the microphones that cancel it */
+	if (aec::AnyRefWanted())
+		for (int b = 0; b < kMaxBuses; b++)
+			aec::FeedRef(aec::BusRef(b), buses[b].ch[0], buses[b].ch[1], N, (double)sampleRate);
 
 	/* Mix-minus of a sink (a call's return): the buses rebuilt without its excluded inputs. The bus
 	 * processing is not linear (compressor, limiter, gate), so «processed bus minus the guest» would
@@ -1469,6 +1474,8 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 				s.sink->TickTime(timestamp);
 				s.sink->Push(t.ch[0], t.ch[1], N);
 			}
+			if (aec::AnyRefWanted()) /* what this device plays: an echo reference */
+				aec::FeedRef(aec::DeviceRef(id), t.ch[0], t.ch[1], N, (double)sampleRate);
 			continue;
 		}
 		/* the headphones: while anything is soloed, only the soloed inputs and buses; otherwise
@@ -1499,6 +1506,10 @@ bool AudioBus::Render(uint64_t *tsOut, obs_source_audio_mix *out, uint32_t mixer
 		hpGain_ = hpLevel_;
 		if (s.sink)
 			s.sink->Push(hp.ch[0], hp.ch[1], N);
+		if (aec::AnyRefWanted()) { /* what the headphones / monitoring device plays: an echo reference */
+			aec::FeedRef(aec::kHeadphonesRef, hp.ch[0], hp.ch[1], N, (double)sampleRate);
+			aec::FeedRef(aec::DeviceRef(id), hp.ch[0], hp.ch[1], N, (double)sampleRate);
+		}
 	}
 
 	if (debugging && (mixers & 1u) && out->output[0].data[0]) {

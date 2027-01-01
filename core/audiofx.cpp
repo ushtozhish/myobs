@@ -1,4 +1,5 @@
 #include "audiofx.hpp"
+#include "aec.hpp"
 
 #include <obs.h>
 
@@ -930,11 +931,13 @@ void InputDestroyed(void *, calldata_t *cd)
 		keep = std::move(it->second);
 		g_chains.erase(it);
 	}
+	aec::ForgetInput(s);
 }
 
 struct FilterData {
 	std::shared_ptr<Chain> chain;
 	obs_source_t *self = nullptr;
+	std::shared_ptr<aec::Canceller> aec; /* echo cancellation (aec.hpp): first, on the raw microphone */
 };
 
 } // namespace
@@ -973,7 +976,7 @@ void RegisterFxFilter()
 	info.get_name = [](void *) { return "MyOBS sound processing"; };
 	info.create = [](obs_data_t *settings, obs_source_t *self) -> void * {
 		auto *input = reinterpret_cast<obs_source_t *>((uintptr_t)obs_data_get_int(settings, "input"));
-		return new FilterData{FindInputChain(input), self};
+		return new FilterData{FindInputChain(input), self, aec::ForInput(input)};
 	};
 	info.destroy = [](void *data) { delete static_cast<FilterData *>(data); };
 	info.filter_audio = [](void *data, obs_audio_data *audio) -> obs_audio_data * {
@@ -987,6 +990,8 @@ void RegisterFxFilter()
 		size_t n = 0;
 		for (; n < std::min<size_t>(ch, kMaxChannels) && audio->data[n]; n++)
 			planes[n] = reinterpret_cast<float *>(audio->data[n]);
+		if (f->aec)
+			f->aec->Process(planes, n, audio->frames, rate);
 		f->chain->Process(planes, n, audio->frames, rate);
 		return audio;
 	};

@@ -2188,6 +2188,12 @@ Return feed to the guest: %7</source>
     <message>
         <source>mask</source>
         <translation>маска</translation>
+        <source>Echo cancellation of a microphone on / off: removes from it what the speakers play (its reference is set in the input&apos;s audio settings)</source>
+        <translation>Эхоподавление микрофона вкл / выкл: убирает из него то, что играют колонки (опора задаётся в аудионастройках входа)</translation>
+    </message>
+    <message>
+        <source>Echo cancellation</source>
+        <translation>Эхоподавление</translation>
     </message>
 </context>
 <context>
@@ -5955,6 +5961,112 @@ Pictures on air change at once.</source>
     <message>
         <source>Order: gain → channels → noise gate → EQ → compressor → reverb → limiter → fader</source>
         <translation>Порядок: усиление → каналы → шумодав → эквалайзер → компрессор → реверберация → лимитер → фейдер</translation>
+        <source>Headphones / monitoring</source>
+        <translation>Наушники / контроль</translation>
+    </message>
+    <message>
+        <source>Master (M)</source>
+        <translation>Мастер (M)</translation>
+    </message>
+    <message>
+        <source>Bus %1</source>
+        <translation>Шина %1</translation>
+    </message>
+    <message>
+        <source>Device: %1</source>
+        <translation>Устройство: %1</translation>
+    </message>
+    <message>
+        <source>Echo cancellation</source>
+        <translation>Эхоподавление</translation>
+    </message>
+    <message>
+        <source>Removes from this microphone what the speakers play: a call guest who comes out of the studio speakers and back into the microphone no longer hears himself. Runs first, before the gain, gate and EQ.</source>
+        <translation>Убирает из этого микрофона то, что играют колонки: гость звонка, который звучит из колонок студии и снова попадает в микрофон, больше не слышит сам себя. Работает первым, до усиления, гейта и эквалайзера.</translation>
+    </message>
+    <message>
+        <source>What the speakers play</source>
+        <translation>Что играют колонки</translation>
+    </message>
+    <message>
+        <source>The reference: the sound that comes out of the speakers near this microphone - a bus, the headphones / monitoring device or an output device. It should not contain this microphone itself.</source>
+        <translation>Опора: звук, который выходит из колонок рядом с этим микрофоном, — шина, наушники / контроль или устройство вывода. В нём не должно быть самого этого микрофона.</translation>
+    </message>
+    <message>
+        <source>Strength</source>
+        <translation>Сила</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Обычная</translation>
+    </message>
+    <message>
+        <source>High</source>
+        <translation>Высокая</translation>
+    </message>
+    <message>
+        <source>Extra delay of the reference</source>
+        <translation>Доп. задержка опоры</translation>
+    </message>
+    <message>
+        <source>The canceller finds the delay between the speakers and the microphone itself (up to about half a second). Only if the speakers play much later (a device with a large delay setting) add that here. Right click: 0.</source>
+        <translation>Эхоподавление само находит задержку между колонками и микрофоном (примерно до полсекунды). Только если колонки играют намного позже (устройство с большой задержкой), добавьте её здесь. Правый клик: 0.</translation>
+    </message>
+    <message>
+        <source>Engine: %1 · 10 ms frames, adds 10 ms while on</source>
+        <translation>Движок: %1 · кадры по 10 мс, пока включено, добавляет 10 мс</translation>
+    </message>
+    <message>
+        <source>Echo cancellation is unavailable: this build of the program has no webrtc-audio-processing library.</source>
+        <translation>Эхоподавление недоступно: в этой сборке программы нет библиотеки webrtc-audio-processing.</translation>
+    </message>
+    <message>
+        <source>This microphone itself goes to the chosen reference: choose what the speakers play without it (a bus or a device without this microphone), otherwise the canceller works worse.</source>
+        <translation>Этот микрофон сам идёт в выбранную опору: выберите то, что играют колонки, без него (шину или устройство без этого микрофона), иначе эхоподавление работает хуже.</translation>
+    </message>
+    <message>
+        <source>Waiting for the microphone&apos;s sound…</source>
+        <translation>Ждём звук микрофона…</translation>
+    </message>
+    <message>
+        <source>Off: the microphone goes on unchanged.</source>
+        <translation>Выключено: микрофон идёт дальше без изменений.</translation>
+    </message>
+    <message>
+        <source>speakers silent</source>
+        <translation>колонки молчат</translation>
+    </message>
+    <message>
+        <source>ECHO - cancelling</source>
+        <translation>ЭХО — подавляется</translation>
+    </message>
+    <message>
+        <source>speakers playing, looking for the echo</source>
+        <translation>колонки играют, ищем эхо</translation>
+    </message>
+    <message>
+        <source>Reference %1 dBFS · microphone %2 → after %3 dBFS · echo quieter by %4 dB</source>
+        <translation>Опора %1 dBFS · микрофон %2 → после %3 dBFS · эхо тише на %4 дБ</translation>
+    </message>
+    <message>
+        <source>AEC3: ERLE %1 · delay %2 · %3</source>
+        <translation>AEC3: ERLE %1 · задержка %2 · %3</translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation>%1 дБ</translation>
+    </message>
+    <message>
+        <source>%1 ms</source>
+        <translation>%1 мс</translation>
+    </message>
+    <message>
+        <source>Soft</source>
+        <translation>Мягкая</translation>
+    </message>
+    <message>
+        <source>How hard the rest of the echo is suppressed. Soft: the studio voice stays most natural while both talk, a little of the echo&apos;s tail may pass. Normal: WebRTC&apos;s own tuning. High: the least echo, the studio voice may duck a little while the guest talks.</source>
+        <translation>Насколько сильно подавляется остаток эха. Мягкая: голос в студии остаётся самым естественным, когда говорят оба, может проходить немного хвоста эха. Обычная: собственная настройка WebRTC. Высокая: меньше всего эха, голос в студии может немного проседать, пока говорит гость.</translation>
     </message>
 </context>
 <context>

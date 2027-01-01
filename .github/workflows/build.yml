@@ -47,9 +47,24 @@ jobs:
             engine-build/sam2/sam2_decoder.onnx
           key: sam2-${{ hashFiles('ci/sam2_export.py') }}
 
+      - name: Echo canceller library release (the newest webrtc-audio-processing v2.x)
+        id: apmtag
+        shell: pwsh
+        run: |
+          $tag = 'v2.1'
+          try { $tag = ./ci/webrtc-apm-tag.ps1 } catch { Write-Warning "webrtc-audio-processing tags unreachable: $_ - $tag" }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Echo canceller library from cache
+        uses: actions/cache@v4
+        with:
+          path: engine-build/webrtc-apm
+          key: webrtc-apm-${{ steps.apmtag.outputs.tag }}-${{ hashFiles('ci/build-webrtc-apm.ps1') }}
+
       - name: Build MyOBS
         shell: pwsh
         env:
+          MYOBS_APM_TAG: ${{ steps.apmtag.outputs.tag }}
           # optional: the Zoom Meeting SDK from a private repository (docs/ZOOM_SETUP.md); empty = mock bridge only
           ZOOM_SDK_REPO: ${{ secrets.ZOOM_SDK_REPO }}
           ZOOM_SDK_TOKEN: ${{ secrets.ZOOM_SDK_TOKEN }}
