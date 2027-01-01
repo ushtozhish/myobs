@@ -19,6 +19,7 @@
 #include "i18n.hpp"
 
 #include "aec_ui.hpp"
+#include <cstring>
 #include "audiofx.hpp"
 #include "audiowidgets.hpp"
 #include "reverbview.hpp"
@@ -1342,8 +1343,11 @@ public:
 		}
 		top->addWidget(sends, 1);
 		v->addLayout(top);
-		/* echo cancellation (aec_ui.hpp): after the channels and the gain, before the rest of the processing */
-		v->addWidget(new aecui::AecBox(a, src_, busCount, [this]() { Changed(); }, this));
+		/* echo cancellation (aec_ui.hpp): after the channels and the gain, before the rest of the processing - only
+		 * where a live microphone can come in (a mic, a camera, a capture card, NDI / SRT from a mixer), or where it
+		 * was turned on before */
+		if (MicLike(src_) || EchoOn(src_))
+			v->addWidget(new aecui::AecBox(a, src_, busCount, [this]() { Changed(); }, this));
 
 		panel_ = new FxPanel(myobs::fx::InputChain(src_), [this]() { Changed(); }, this);
 		v->addWidget(panel_, 1);
@@ -1359,6 +1363,24 @@ public:
 	FxPanel *Panel() const { return panel_; }
 
 private:
+	/* an input whose sound can be a live microphone in the room */
+	static bool MicLike(obs_source_t *s)
+	{
+		const char *id = s ? obs_source_get_unversioned_id(s) : nullptr;
+		if (!id)
+			return false;
+		static const char *kinds[] = {"wasapi_input_capture", "dshow_input", "decklink-input", "myobs_ndi", "myobs_net",
+					      "coreaudio_input_capture", "pulse_input_capture", "alsa_input_capture", "av_capture_input"};
+		for (const char *k : kinds)
+			if (std::strcmp(id, k) == 0)
+				return true;
+		return false;
+	}
+	static bool EchoOn(obs_source_t *s)
+	{
+		const auto c = myobs::aec::FindInput(s);
+		return c && c->Get().on;
+	}
 	void Changed()
 	{
 		if (changed_)
