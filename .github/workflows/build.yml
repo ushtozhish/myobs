@@ -266,10 +266,10 @@ jobs:
           if ($report) { Get-Content $report.FullName | ForEach-Object { Write-Host $_ } } else { Write-Host 'no report' }
           $logs = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/logs') -Filter *.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
           if ($logs) { Select-String -Path $logs.FullName -Pattern '\[stress\]' | Select-Object -First 60 | ForEach-Object { Write-Host $_.Line } }
-          # freezes: what the log says about them and the stacks of the first two dumps (cdb from the Windows SDK, if there)
+          # freezes: what the log says about them and the stacks of the two newest dumps (the crash test's own, not the demo's) (cdb from the Windows SDK, if there)
           if ($logs) { Select-String -Path $logs.FullName -Pattern 'freeze|froze|hang|stood still|did not answer' | Select-Object -First 40 | ForEach-Object { Write-Host $_.Line } }
           $cdb = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-          $dumps = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/crashes') -Filter 'myobs-hang-*.dmp' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -First 2
+          $dumps = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'MyOBS/crashes') -Filter 'myobs-hang-*.dmp' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 2
           foreach ($d in $dumps) {
             Write-Host "=== $($d.Name)"
             if ($cdb) {
