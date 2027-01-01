@@ -91,6 +91,7 @@ struct Params {
 	double revDamp = 0.4;     // 0..1: how fast the highs die (a dull, carpeted room = 1)
 	double revWidth = 1.0;    // 0 mono .. 1 wide
 	double revMix = 0.25;     // 0 dry .. 1 only the reverb
+	bool revSolo = false;     // listening to the reverb alone (as mix 1), not saved
 
 	bool limOn = false;
 	double limCeiling = -1.0;  // dBFS
@@ -106,6 +107,11 @@ struct Params {
 bool EqPreset(const char *key, Params &p);
 // Presets of the reverb (its knobs, not on / off): "room", "studio", "hall", "plate", "church"
 bool ReverbPreset(const char *key, Params &p);
+// The preset the reverb's knobs are at now ("" = none: the operator's own)
+const char *ReverbPresetOf(const Params &p);
+// The reverb's answer to a click (no dry sound, no mix): left / right at `rate` for `seconds` - the same lines
+// as the processor's (for the picture of the tail in the sound window and the tests)
+void ReverbImpulse(const Params &p, double rate, double seconds, std::vector<float> &left, std::vector<float> &right);
 // Reverb time of a comb filter of `delay` seconds with feedback g: the feedback for a wanted RT60
 double ReverbFeedback(double delaySec, double rt60);
 

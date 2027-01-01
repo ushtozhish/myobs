@@ -6228,6 +6228,46 @@ Pictures on air change at once.</source>
         <source>How hard the rest of the echo is suppressed. Soft: the studio voice stays most natural while both talk, a little of the echo&apos;s tail may pass. Normal: WebRTC&apos;s own tuning. High: the least echo, the studio voice may duck a little while the guest talks.</source>
         <translation>Насколько сильно подавляется остаток эха. Мягкая: голос в студии остаётся самым естественным, когда говорят оба, может проходить немного хвоста эха. Обычная: собственная настройка WebRTC. Высокая: меньше всего эха, голос в студии может немного проседать, пока говорит гость.</translation>
     </message>
+    <message>
+        <source>Dry / Wet</source>
+        <translation>Сухой / Мокрый</translation>
+    </message>
+    <message>
+        <source>Only the effect</source>
+        <translation>Только эффект</translation>
+    </message>
+    <message>
+        <source>Hear the reverb alone (as Dry / Wet at 1) to set its room and tail; off - back to your mix. Not saved: the next start plays your mix</source>
+        <translation>Послушать только реверберацию (как «Сухой / Мокрый» = 1), чтобы настроить комнату и хвост; выключено — снова ваш микс. Не сохраняется: при следующем запуске звучит ваш микс</translation>
+    </message>
+    <message>
+        <source>— own —</source>
+        <translation>— своё —</translation>
+    </message>
+    <message>
+        <source>What a click turns into: the original (white, at 0), the pause of the pre-delay, the first reflections and the tail dying away (orange, its level in dB), where the tail has fallen by 60 dB</source>
+        <translation>Во что превращается щелчок: исходный звук (белый, в нуле), пауза предзадержки, первые отражения и затухающий хвост (оранжевый, уровень в дБ), где хвост упал на 60 дБ</translation>
+    </message>
+    <message>
+        <source>tail %1 s</source>
+        <translation>хвост %1 с</translation>
+    </message>
+    <message>
+        <source>pre-delay %1 ms</source>
+        <translation>предзадержка %1 мс</translation>
+    </message>
+    <message>
+        <source>Reverb off</source>
+        <translation>Реверберация выключена</translation>
+    </message>
+    <message>
+        <source>only the effect</source>
+        <translation>только эффект</translation>
+    </message>
+    <message>
+        <source>original %1 %</source>
+        <translation>исходный %1 %</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>

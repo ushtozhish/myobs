@@ -6228,6 +6228,46 @@ Pictures on air change at once.</source>
         <source>How hard the rest of the echo is suppressed. Soft: the studio voice stays most natural while both talk, a little of the echo&apos;s tail may pass. Normal: WebRTC&apos;s own tuning. High: the least echo, the studio voice may duck a little while the guest talks.</source>
         <translation>Жаңғырық қалдығы қаншалықты қатты басылады. Жұмсақ: екеуі сөйлегенде студиядағы дауыс барынша табиғи қалады, жаңғырық құйрығының аздаған бөлігі өтуі мүмкін. Қалыпты: WebRTC-тің өз баптауы. Жоғары: жаңғырық ең аз, қонақ сөйлеп тұрғанда студиядағы дауыс сәл бәсеңдеуі мүмкін.</translation>
     </message>
+    <message>
+        <source>Dry / Wet</source>
+        <translation>Құрғақ / Дымқыл</translation>
+    </message>
+    <message>
+        <source>Only the effect</source>
+        <translation>Тек эффект</translation>
+    </message>
+    <message>
+        <source>Hear the reverb alone (as Dry / Wet at 1) to set its room and tail; off - back to your mix. Not saved: the next start plays your mix</source>
+        <translation>Тек реверберацияны тыңдау («Құрғақ / Дымқыл» = 1 сияқты), бөлме мен құйрықты баптау үшін; өшірулі — қайтадан сіздің миксіңіз. Сақталмайды: келесі іске қосуда сіздің миксіңіз ойнайды</translation>
+    </message>
+    <message>
+        <source>— own —</source>
+        <translation>— өзім —</translation>
+    </message>
+    <message>
+        <source>What a click turns into: the original (white, at 0), the pause of the pre-delay, the first reflections and the tail dying away (orange, its level in dB), where the tail has fallen by 60 dB</source>
+        <translation>Шерту неге айналады: бастапқы дыбыс (ақ, нөлде), алдын ала кідіріс үзілісі, алғашқы шағылыстар және өшіп бара жатқан құйрық (қызғылт сары, деңгейі дБ), құйрық 60 дБ-ге түскен жер</translation>
+    </message>
+    <message>
+        <source>tail %1 s</source>
+        <translation>құйрық %1 с</translation>
+    </message>
+    <message>
+        <source>pre-delay %1 ms</source>
+        <translation>алдын ала кідіріс %1 мс</translation>
+    </message>
+    <message>
+        <source>Reverb off</source>
+        <translation>Реверберация өшірулі</translation>
+    </message>
+    <message>
+        <source>only the effect</source>
+        <translation>тек эффект</translation>
+    </message>
+    <message>
+        <source>original %1 %</source>
+        <translation>бастапқы %1 %</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>

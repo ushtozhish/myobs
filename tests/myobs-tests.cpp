@@ -3158,6 +3158,32 @@ public:
 void TestFxRouteReverb()
 {
 	using namespace myobs::fx;
+	{ /* the preset the knobs are at; the picture's answer to a click: the pre-delay, then a tail falling ~60 dB in its decay */
+		Params q;
+		ReverbPreset("hall", q);
+		const bool named = std::string(ReverbPresetOf(q)) == "hall";
+		q.revMix = 0.31;
+		Check(named && std::string(ReverbPresetOf(q)).empty(), "reverb: the preset is recognised from the knobs, a turned knob is «own»");
+		q.revDecay = 2.0;
+		q.revPreDelay = 30;
+		std::vector<float> il, ir;
+		ReverbImpulse(q, 22050.0, 3.0, il, ir);
+		size_t first = il.size();
+		for (size_t i = 0; i < il.size() && first == il.size(); i++)
+			if (std::fabs(il[i]) > 1e-9f)
+				first = i;
+		auto db = [&](double a, double z) {
+			double e = 0;
+			size_t n = 0;
+			for (size_t i = (size_t)(a * 22050); i < (size_t)(z * 22050) && i < il.size(); i++, n++)
+				e += (double)il[i] * il[i];
+			return 10.0 * std::log10(e / std::max<size_t>(1, n) + 1e-30);
+		};
+		const double early = db(0.05, 0.15), late = db(2.0, 2.1);
+		std::printf("  reverb click: first at %.1f ms, %.1f dB early, %.1f dB after 2 s\n", first / 22.05, early, late);
+		Check(first / 22.05 >= 30.0 && first / 22.05 < 80.0, "reverb picture: nothing before the pre-delay, the first reflection soon after");
+		Check(early - late > 45.0 && early - late < 85.0, "reverb picture: the tail falls about 60 dB in its decay time");
+	}
 	const double R = 48000.0;
 	const size_t N = 480;
 	std::vector<float> l(N), r(N);

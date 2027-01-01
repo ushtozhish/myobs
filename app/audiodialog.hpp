@@ -21,6 +21,7 @@
 #include "aec_ui.hpp"
 #include "audiofx.hpp"
 #include "audiowidgets.hpp"
+#include "reverbview.hpp"
 #include "knob.hpp"
 #include "props.hpp"
 #include "soundstate.hpp"
@@ -1049,10 +1050,27 @@ public:
 			KnobAt(f, 0, 2, TR("Sound", "Pre-delay"), {0, 200, 15, 0, TR("Sound", " ms")}, &fx::Params::revPreDelay);
 			KnobAt(f, 1, 0, TR("Sound", "Dull"), {0, 1, 0.4, 2, QString()}, &fx::Params::revDamp);
 			KnobAt(f, 1, 1, TR("Sound", "Width"), {0, 1, 1.0, 2, QString()}, &fx::Params::revWidth);
-			KnobAt(f, 1, 2, TR("Sound", "Mix"), {0, 1, 0.25, 2, QString()}, &fx::Params::revMix);
+			KnobAt(f, 1, 2, TR("Sound", "Dry / Wet"), {0, 1, 0.25, 2, QString()}, &fx::Params::revMix);
+			revView_ = new fxui::ReverbView(f->parentWidget());
+			f->addWidget(revView_, 2, 0, 1, 3);
+			revSolo_ = new QPushButton(TR("Sound", "Only the effect"), f->parentWidget());
+			revSolo_->setObjectName("fxReverbSolo");
+			revSolo_->setCheckable(true);
+			revSolo_->setToolTip(TR("Sound", "Hear the reverb alone (as Dry / Wet at 1) to set its room and tail; off - back to your mix. "
+							 "Not saved: the next start plays your mix"));
+			revSolo_->setStyleSheet("QPushButton:checked { background: #f28c1e; color: #111; border: 1px solid #f28c1e; font-weight: bold; }");
+			connect(revSolo_, &QPushButton::toggled, this, [this](bool on) {
+				if (syncing_)
+					return;
+				p_.revSolo = on;
+				if (on)
+					p_.revOn = true;
+				Apply();
+			});
+			f->addWidget(revSolo_, 3, 0, 1, 3);
 			revPreset_ = new QComboBox(f->parentWidget());
 			revPreset_->setObjectName("fxReverbPreset");
-			revPreset_->addItem(TR("Sound", "— preset —"), "");
+			revPreset_->addItem(TR("Sound", "— own —"), "");
 			revPreset_->addItem(TR("Sound", "Small room"), "room");
 			revPreset_->addItem(TR("Sound", "Studio"), "studio");
 			revPreset_->addItem(TR("Sound", "Hall"), "hall");
@@ -1065,9 +1083,8 @@ public:
 				fx::ReverbPreset(k.toLatin1().constData(), p_);
 				p_.revOn = true;
 				Apply();
-				revPreset_->setCurrentIndex(0);
 			});
-			f->addWidget(revPreset_, 2, 0, 1, 3);
+			f->addWidget(revPreset_, 4, 0, 1, 3);
 		}
 		{
 			auto *f = Group(dyn, TR("Sound", "Limiter (last)"),
@@ -1111,6 +1128,17 @@ public:
 		p_ = chain_->Get();
 		Sync();
 		graph_->update();
+	}
+
+protected:
+	/* the window closed: «Only the effect» does not stay on by itself */
+	void hideEvent(QHideEvent *e) override
+	{
+		if (p_.revSolo) {
+			p_.revSolo = false;
+			Apply();
+		}
+		QWidget::hideEvent(e);
 	}
 
 private:
@@ -1196,6 +1224,12 @@ private:
 		for (auto &[k, field] : knobs_)
 			k->SetValue(p_.*field);
 		out_->SetValue(p_.eqOutput);
+		{ /* the preset the knobs are at (or «own»), the solo, the picture of the tail */
+			const QSignalBlocker b(revPreset_), b2(revSolo_);
+			revPreset_->setCurrentIndex(std::max(0, revPreset_->findData(QString::fromLatin1(fx::ReverbPresetOf(p_)))));
+			revSolo_->setChecked(p_.revSolo);
+			revView_->Set(p_);
+		}
 		ShowBand();
 		syncing_ = false;
 	}
@@ -1219,6 +1253,8 @@ private:
 	QCheckBox *eqOn_ = nullptr, *bandOn_ = nullptr, *gateOn_ = nullptr, *compOn_ = nullptr, *limOn_ = nullptr;
 	QCheckBox *revOn_ = nullptr, *invL_ = nullptr, *invR_ = nullptr;
 	QComboBox *chanMode_ = nullptr, *revPreset_ = nullptr;
+	QPushButton *revSolo_ = nullptr;
+	fxui::ReverbView *revView_ = nullptr;
 	QComboBox *preset_ = nullptr, *type_ = nullptr, *slope_ = nullptr;
 	QPushButton *bypass_ = nullptr;
 	std::array<QPushButton *, fx::kMaxBands> bandBtns_{};

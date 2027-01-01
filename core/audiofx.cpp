@@ -120,6 +120,76 @@ bool ReverbPreset(const char *key, Params &p)
 	return false;
 }
 
+const char *ReverbPresetOf(const Params &p)
+{
+	static const char *keys[] = {"room", "studio", "hall", "plate", "church"};
+	for (const char *k : keys) {
+		Params q = p;
+		ReverbPreset(k, q);
+		auto same = [](double a, double b) { return std::fabs(a - b) < 1e-3 * std::max(1.0, std::fabs(a)); };
+		if (same(q.revRoom, p.revRoom) && same(q.revDecay, p.revDecay) && same(q.revPreDelay, p.revPreDelay) && same(q.revDamp, p.revDamp) &&
+		    same(q.revWidth, p.revWidth) && same(q.revMix, p.revMix))
+			return k;
+	}
+	return "";
+}
+
+namespace {
+/* Freeverb's tunings (44.1 kHz): the processor's and the picture's */
+const int kRevCombs[8] = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617};
+const int kRevAps[4] = {556, 441, 341, 225};
+} // namespace
+
+void ReverbImpulse(const Params &p, double rate, double seconds, std::vector<float> &left, std::vector<float> &right)
+{
+	const size_t n = (size_t)std::max(1.0, seconds * rate);
+	left.assign(n, 0.0f);
+	right.assign(n, 0.0f);
+	struct Line {
+		std::vector<float> buf;
+		size_t pos = 0;
+		double store = 0.0, fb = 0.0;
+	};
+	const double k = rate / 44100.0, sz = 0.55 + 0.9 * std::clamp(p.revRoom, 0.0, 1.0), damp = std::clamp(p.revDamp, 0.0, 1.0) * 0.4;
+	Line comb[2][8], ap[2][4];
+	for (int side = 0; side < 2; side++) {
+		const int spread = side ? 23 : 0;
+		for (int i = 0; i < 8; i++) {
+			comb[side][i].buf.assign(std::max<size_t>(8, (size_t)std::lround((kRevCombs[i] + spread) * k * sz)), 0.0f);
+			comb[side][i].fb = ReverbFeedback((double)comb[side][i].buf.size() / rate, std::clamp(p.revDecay, 0.2, 10.0));
+		}
+		for (int i = 0; i < 4; i++)
+			ap[side][i].buf.assign(std::max<size_t>(4, (size_t)std::lround((kRevAps[i] + spread) * k)), 0.0f);
+	}
+	const size_t pre = (size_t)std::lround(std::clamp(p.revPreDelay, 0.0, 200.0) * 0.001 * rate);
+	const double width = std::clamp(p.revWidth, 0.0, 1.0), w1 = width / 2.0 + 0.5, w2 = (1.0 - width) / 2.0;
+	for (size_t t = 0; t < n; t++) {
+		const double feed = (t == pre ? 1.0 : 0.0) * 0.015;
+		double out[2] = {0.0, 0.0};
+		for (int side = 0; side < 2; side++) {
+			double o = 0.0;
+			for (Line &cb : comb[side]) {
+				const double y = cb.buf[cb.pos];
+				cb.store = y * (1.0 - damp) + cb.store * damp;
+				if (std::fabs(cb.store) < 1e-25)
+					cb.store = 0.0;
+				cb.buf[cb.pos] = (float)(feed + cb.store * cb.fb);
+				cb.pos = (cb.pos + 1) % cb.buf.size();
+				o += y;
+			}
+			for (Line &a : ap[side]) {
+				const double b = a.buf[a.pos];
+				a.buf[a.pos] = (float)(o + b * 0.5);
+				a.pos = (a.pos + 1) % a.buf.size();
+				o = b - o;
+			}
+			out[side] = o;
+		}
+		left[t] = (float)((out[0] * w1 + out[1] * w2) * 3.0);
+		right[t] = (float)((out[1] * w1 + out[0] * w2) * 3.0);
+	}
+}
+
 void Params::Clamp()
 {
 	trim = std::clamp(trim, 0.0, kGainMaxLin);
@@ -612,8 +682,7 @@ private:
 	/* Freeverb's tunings (44.1 kHz), scaled by the room (0.55..1.45) and the rate; the right side 23 samples longer */
 	void BuildReverb(double room, double rate)
 	{
-		static const int combs[8] = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617};
-		static const int aps[4] = {556, 441, 341, 225};
+		const int *combs = kRevCombs, *aps = kRevAps;
 		const double k = rate / 44100.0, sz = 0.55 + 0.9 * room;
 		for (int side = 0; side < 2; side++) {
 			RevSide &rs = rev_[side];
@@ -727,7 +796,7 @@ private:
 		}
 		if (!rev_[0].comb.empty() && std::fabs(roomWant - revRoomBuilt_) <= 0.02 && revRateBuilt_ == rate)
 			revTarget_ = fxOn && p_.revOn ? 1.0 : 0.0;
-		revMix_ = revMix_ + (p_.revMix - revMix_) * a;
+		revMix_ = revMix_ + ((p_.revSolo ? 1.0 : p_.revMix) - revMix_) * a;
 		revWidth_ = revWidth_ + (p_.revWidth - revWidth_) * a;
 		revDampNow_ = revDampNow_ + (p_.revDamp * 0.4 - revDampNow_) * a;
 		revPreLen_ = std::min(revPre_.size() - 1, (size_t)std::lround(p_.revPreDelay * 0.001 * rate));
