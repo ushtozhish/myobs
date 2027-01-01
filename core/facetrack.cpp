@@ -357,6 +357,8 @@ void BuildFaceField(const std::vector<FaceShape> &faces, uint32_t frameW, uint32
 	for (size_t i = 0; i < skin.size(); i++)
 		skin[i] *= 1.0f - holes[i];
 	Blur(skin, w, h, r);
+	for (size_t i = 0; i < skin.size(); i++) /* the eyes themselves stay out, however soft the edge */
+		skin[i] *= 1.0f - std::min(1.0f, eyes[i] * 1.2f);
 	Blur(eyes, w, h, 1);
 	for (size_t i = 0; i < skin.size(); i++) {
 		out.px[i * 4 + 2] = std::clamp(skin[i], 0.0f, 1.0f);
