@@ -56,6 +56,22 @@ struct KeyMask {
 	std::vector<KeyPoint> points; // a closed outline; fewer than 3 points = not applied
 };
 
+// «Метки ИИ»: an object picked by clicks on the picture (Segment Anything, aisegment.hpp) - kept (the person's
+// desk, a DJ console: forced opaque) or removed (a cupboard, someone behind: forced transparent). For a still
+// camera: the mask is found once and kept with the key; the points stay too, to find it again («Пересчитать»).
+struct KeyMark {
+	float x = 0.5f, y = 0.5f; // frame coordinates 0..1
+	bool positive = true;     // a point of the object, or «not this» (trims the object's mask)
+};
+struct KeyObject {
+	std::string name;
+	bool remove = false;             // removed (forced transparent) or kept (forced opaque)
+	bool enabled = true;
+	std::vector<KeyMark> marks;
+	std::vector<uint8_t> mask;       // maskW x maskH, 0..255; empty = not found yet
+	uint32_t maskW = 0, maskH = 0;
+};
+
 // Ai: «AI: человек» - the person cut out by a neural network (aimatte.hpp), no screen needed
 enum class KeyMode { Chroma = 0, Luma = 1, Ai = 2 };
 
@@ -78,6 +94,7 @@ struct Key {
 	float blur = 0.0f;                          // edge blur, pixels at 1080 lines
 	int aiQuality = 1;                          // AI: 0 fast, 1 accurate, 2 maximum (AiQuality)
 	std::vector<KeyMask> masks;
+	std::vector<KeyObject> objects; // «Метки ИИ»: matte = max(matte, kept) · (1 − removed), after the masks
 };
 
 // the shader's numbers (derived from a Key): the CPU reference runs on the same numbers
@@ -116,6 +133,13 @@ void RasterKeyMask(const KeyMask &m, int w, int h, std::vector<float> &out);
 // all masks of a key on a w x h grid: garbage and holdout coverage (empty vectors when there are none)
 void RasterKeyMasks(const std::vector<KeyMask> &masks, int w, int h, std::vector<float> &garbage, std::vector<float> &holdout);
 bool KeyHasMasks(const std::vector<KeyMask> &masks, MaskKind kind);
+// «Метки ИИ»: the objects with a mask, on a w x h grid: kept and removed coverage 0..1 (empty when none)
+void RasterKeyObjects(const std::vector<KeyObject> &objects, int w, int h, std::vector<float> &keep, std::vector<float> &remove);
+bool KeyHasObjects(const std::vector<KeyObject> &objects);
+// an object's mask in the key's settings: run-length (value, run) bytes in base64 - a few hundred bytes for a
+// mask of one object; decoding gives exactly `size` bytes or nothing
+std::string EncodeKeyObjectMask(const std::vector<uint8_t> &mask);
+std::vector<uint8_t> DecodeKeyObjectMask(const std::string &text, size_t size);
 
 // presets: 0 green screen, 1 blue screen, 2 luma: white background, 3 luma: black background
 constexpr int kKeyPresets = 4;
@@ -144,6 +168,9 @@ enum class KeyView { Source = 0, Matte = 1, Result = 2 };
 void DrawKeyView(obs_source_t *input, KeyView view, uint32_t w, uint32_t h);
 // tests: the matte texture of the last render (before the masks), read back (graphics context entered inside)
 bool ReadKeyMatte(obs_source_t *input, std::vector<float> &out, uint32_t &w, uint32_t &h);
+// «Метки ИИ»: the input as it comes into the key (sRGB RGBA 8-bit, at most maxSide on its long side), for the
+// object network; false until the key has drawn it (it starts drawing it on this call: ask again a frame later)
+bool SnapshotKeyInput(obs_source_t *input, std::vector<uint8_t> &rgba, uint32_t &w, uint32_t &h, uint32_t maxSide = 1024);
 
 // What the keys cost («Аналитика»): per keyed input, GPU time of one key render (measured while
 // SetKeyTiming(true), -1 = not measured / not possible), CPU time of its render calls per frame.

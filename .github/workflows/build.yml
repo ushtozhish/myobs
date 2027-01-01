@@ -39,6 +39,14 @@ jobs:
         shell: pwsh
         run: ./ci/build-engine.ps1
 
+      - name: Segment Anything 2.1 ONNX from cache («Метки ИИ», exported once by ci/build-app.ps1)
+        uses: actions/cache@v4
+        with:
+          path: |
+            engine-build/sam2/sam2_encoder.onnx
+            engine-build/sam2/sam2_decoder.onnx
+          key: sam2-${{ hashFiles('ci/sam2_export.py') }}
+
       - name: Build MyOBS
         shell: pwsh
         env:

@@ -14198,6 +14198,102 @@ Shift + оң жақ шерту немесе Ctrl + шерту — не көрс�
         <source>The picture is %1 ms late - the sound of this input waits as long (on top of its own delay)</source>
         <translation>Сурет %1 мс кешігеді — бұл кірістің дыбысы да сонша күтеді (өз кідірісіне қоса)</translation>
     </message>
+    <message>
+        <source>AI marks (objects)</source>
+        <translation>ЖИ белгілері (нысандар)</translation>
+    </message>
+    <message>
+        <source>Mark objects on the picture</source>
+        <translation>Суреттегі нысандарды белгілеу</translation>
+    </message>
+    <message>
+        <source>Click an object: a neural network (Segment Anything) finds its outline once, and the key keeps it (green) or removes it (red) in every frame. For a still camera</source>
+        <translation>Нысанды басыңыз: нейрожелі (Segment Anything) оның контурын бір рет табады, ал кей оны әр кадрда қалдырады (жасыл) немесе алып тастайды (қызыл). Қозғалмайтын камера үшін</translation>
+    </message>
+    <message>
+        <source>Click — keep this object (the person, a desk, a DJ console), Ctrl+click — remove it (a cupboard, someone behind). Shift+click — one more point of the selected object, Alt+click — «not this» for it, right click on a mark — delete it.</source>
+        <translation>Басу — нысанды қалдыру (адам, үстел, диджей пульті), Ctrl+басу — оны алып тастау (шкаф, артта тұрған адам). Shift+басу — таңдалған нысанның тағы бір нүктесі, Alt+басу — ол үшін «бұл емес», белгіні оң жақпен басу — оны жою.</translation>
+    </message>
+    <message>
+        <source>Keep ↔ Remove</source>
+        <translation>Қалдыру ↔ Алып тастау</translation>
+    </message>
+    <message>
+        <source>The selected object: kept (forced opaque) or removed (forced transparent)</source>
+        <translation>Таңдалған нысан: қалдырылады (әрқашан мөлдір емес) немесе алынады (әрқашан мөлдір)</translation>
+    </message>
+    <message>
+        <source>Delete object</source>
+        <translation>Нысанды жою</translation>
+    </message>
+    <message>
+        <source>Recalculate</source>
+        <translation>Қайта есептеу</translation>
+    </message>
+    <message>
+        <source>Take a new picture of the input and find every object again by its marks (after the camera or the scene moved)</source>
+        <translation>Кірістің жаңа кадрын алып, барлық нысанды белгілері бойынша қайта табу (камера немесе сахна жылжыса)</translation>
+    </message>
+    <message>
+        <source>Clear all</source>
+        <translation>Тазалау</translation>
+    </message>
+    <message>
+        <source>Remove every object and its marks</source>
+        <translation>Барлық нысандар мен олардың белгілерін жою</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>Қалдыру</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Алып тастау</translation>
+    </message>
+    <message>
+        <source>points: %1</source>
+        <translation>нүкте: %1</translation>
+    </message>
+    <message>
+        <source>«not this»: %1</source>
+        <translation>«бұл емес»: %1</translation>
+    </message>
+    <message>
+        <source>searching…</source>
+        <translation>іздеу…</translation>
+    </message>
+    <message>
+        <source>Object %1</source>
+        <translation>Нысан %1</translation>
+    </message>
+    <message>
+        <source>Object %1 (remove)</source>
+        <translation>Нысан %1 (алып тастау)</translation>
+    </message>
+    <message>
+        <source>No picture of the input: is it showing anything?</source>
+        <translation>Кірістің кадры жоқ: ол бірдеңе көрсетіп тұр ма?</translation>
+    </message>
+    <message>
+        <source>Segment Anything 2.1 (Tiny) - loads with the first mark.</source>
+        <translation>Segment Anything 2.1 (Tiny) — алғашқы белгімен жүктеледі.</translation>
+    </message>
+    <message>
+        <source>Picture %1×%2 looked at in %3 ms · an object in %4 ms</source>
+        <translation>Кадр %1×%2 %3 мс ішінде талданды · нысан %4 мс</translation>
+    </message>
+    <message>
+        <source>Taking a picture of the input…</source>
+        <translation>Кірістің кадры алынуда…</translation>
+    </message>
+    <message>
+        <source>Finding the object…</source>
+        <translation>Нысан ізделуде…</translation>
+    </message>
+    <message>
+        <source>Could not: %1</source>
+        <translation>Болмады: %1</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>

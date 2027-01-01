@@ -2,6 +2,7 @@
 #include "aimatte.hpp"
 
 #include "colorgrade.hpp"
+#include "titledoc.hpp" /* Base64Encode / Base64Decode */
 
 #include <graphics/graphics.h>
 #include <graphics/vec2.h>
@@ -327,6 +328,78 @@ void RasterKeyMasks(const std::vector<KeyMask> &masks, int w, int h, std::vector
 	}
 }
 
+/* ---- «Метки ИИ»: objects picked by clicks (Segment Anything) ---- */
+
+bool KeyHasObjects(const std::vector<KeyObject> &objects)
+{
+	for (const KeyObject &o : objects)
+		if (o.enabled && o.maskW && o.maskH && o.mask.size() == (size_t)o.maskW * o.maskH)
+			return true;
+	return false;
+}
+
+void RasterKeyObjects(const std::vector<KeyObject> &objects, int w, int h, std::vector<float> &keep, std::vector<float> &remove)
+{
+	keep.clear();
+	remove.clear();
+	if (w <= 0 || h <= 0)
+		return;
+	for (const KeyObject &o : objects) {
+		if (!o.enabled || !o.maskW || !o.maskH || o.mask.size() != (size_t)o.maskW * o.maskH)
+			continue;
+		std::vector<float> &acc = o.remove ? remove : keep;
+		if (acc.empty())
+			acc.assign((size_t)w * h, 0.0f);
+		/* the object's own mask resampled to the grid (bilinear) */
+		const float sx = (float)o.maskW / w, sy = (float)o.maskH / h;
+		for (int y = 0; y < h; y++) {
+			const float fy = std::clamp((y + 0.5f) * sy - 0.5f, 0.0f, (float)(o.maskH - 1));
+			const uint32_t y0 = (uint32_t)fy, y1 = std::min(y0 + 1, o.maskH - 1);
+			const float ty = fy - y0;
+			for (int x = 0; x < w; x++) {
+				const float fx = std::clamp((x + 0.5f) * sx - 0.5f, 0.0f, (float)(o.maskW - 1));
+				const uint32_t x0 = (uint32_t)fx, x1 = std::min(x0 + 1, o.maskW - 1);
+				const float tx = fx - x0;
+				const uint8_t *r0 = &o.mask[(size_t)y0 * o.maskW], *r1 = &o.mask[(size_t)y1 * o.maskW];
+				const float v = ((r0[x0] * (1 - tx) + r0[x1] * tx) * (1 - ty) + (r1[x0] * (1 - tx) + r1[x1] * tx) * ty) / 255.0f;
+				float &a = acc[(size_t)y * w + x];
+				a = std::max(a, v);
+			}
+		}
+	}
+}
+
+std::string EncodeKeyObjectMask(const std::vector<uint8_t> &mask)
+{
+	/* (value, run 1..255) pairs: a mask is long runs of 0 and 255 with a soft edge between */
+	std::vector<uint8_t> rle;
+	for (size_t i = 0; i < mask.size();) {
+		const uint8_t v = mask[i];
+		size_t n = 1;
+		while (i + n < mask.size() && mask[i + n] == v && n < 255)
+			n++;
+		rle.push_back(v);
+		rle.push_back((uint8_t)n);
+		i += n;
+	}
+	return title::Base64Encode(rle);
+}
+
+std::vector<uint8_t> DecodeKeyObjectMask(const std::string &text, size_t size)
+{
+	const std::vector<uint8_t> rle = title::Base64Decode(text);
+	std::vector<uint8_t> out;
+	out.reserve(size);
+	for (size_t i = 0; i + 1 < rle.size(); i += 2) {
+		if (out.size() + rle[i + 1] > size)
+			return {};
+		out.insert(out.end(), rle[i + 1], rle[i]);
+	}
+	if (out.size() != size)
+		return {};
+	return out;
+}
+
 /* ---- presets ---- */
 
 Key KeyPreset(int which)
@@ -426,6 +499,34 @@ obs_data_t *KeyToData(const Key &k)
 	}
 	obs_data_set_array(d, "masks", masks);
 	obs_data_array_release(masks);
+	/* «Метки ИИ»: the objects, their points and their masks */
+	obs_data_array_t *objs = obs_data_array_create();
+	for (const KeyObject &ob : k.objects) {
+		obs_data_t *o = obs_data_create();
+		obs_data_set_string(o, "name", ob.name.c_str());
+		obs_data_set_bool(o, "remove", ob.remove);
+		obs_data_set_bool(o, "enabled", ob.enabled);
+		obs_data_array_t *pts = obs_data_array_create();
+		for (const KeyMark &p : ob.marks) {
+			obs_data_t *q = obs_data_create();
+			obs_data_set_double(q, "x", p.x);
+			obs_data_set_double(q, "y", p.y);
+			obs_data_set_bool(q, "positive", p.positive);
+			obs_data_array_push_back(pts, q);
+			obs_data_release(q);
+		}
+		obs_data_set_array(o, "marks", pts);
+		obs_data_array_release(pts);
+		if (ob.maskW && ob.maskH && ob.mask.size() == (size_t)ob.maskW * ob.maskH) {
+			obs_data_set_int(o, "mask_w", ob.maskW);
+			obs_data_set_int(o, "mask_h", ob.maskH);
+			obs_data_set_string(o, "mask", EncodeKeyObjectMask(ob.mask).c_str());
+		}
+		obs_data_array_push_back(objs, o);
+		obs_data_release(o);
+	}
+	obs_data_set_array(d, "objects", objs);
+	obs_data_array_release(objs);
 	return d;
 }
 
@@ -494,6 +595,38 @@ Key KeyFromData(obs_data_t *d)
 		obs_data_release(o);
 	}
 	obs_data_array_release(masks);
+	obs_data_array_t *objs = obs_data_get_array(d, "objects");
+	const size_t no = objs ? obs_data_array_count(objs) : 0;
+	for (size_t i = 0; i < no; i++) {
+		obs_data_t *o = obs_data_array_item(objs, i);
+		KeyObject ob;
+		ob.name = obs_data_get_string(o, "name");
+		ob.remove = obs_data_get_bool(o, "remove");
+		ob.enabled = obs_data_has_user_value(o, "enabled") ? obs_data_get_bool(o, "enabled") : true;
+		obs_data_array_t *pts = obs_data_get_array(o, "marks");
+		const size_t np = pts ? obs_data_array_count(pts) : 0;
+		for (size_t j = 0; j < np; j++) {
+			obs_data_t *q = obs_data_array_item(pts, j);
+			KeyMark p;
+			p.x = Sat(num(q, "x", 0.5f));
+			p.y = Sat(num(q, "y", 0.5f));
+			p.positive = obs_data_has_user_value(q, "positive") ? obs_data_get_bool(q, "positive") : true;
+			ob.marks.push_back(p);
+			obs_data_release(q);
+		}
+		obs_data_array_release(pts);
+		const long long mw = obs_data_get_int(o, "mask_w"), mh = obs_data_get_int(o, "mask_h");
+		if (mw > 0 && mh > 0 && mw <= 8192 && mh <= 8192) {
+			ob.mask = DecodeKeyObjectMask(obs_data_get_string(o, "mask"), (size_t)mw * mh);
+			if (!ob.mask.empty()) {
+				ob.maskW = (uint32_t)mw;
+				ob.maskH = (uint32_t)mh;
+			}
+		}
+		k.objects.push_back(std::move(ob));
+		obs_data_release(o);
+	}
+	obs_data_array_release(objs);
 	return k;
 }
 
@@ -645,6 +778,8 @@ float4 PSMask(VertData v_in) : TARGET
 	float a = mtex.Sample(linSampler, v_in.uv).r;
 	float4 mk = mask_tex.Sample(linSampler, v_in.uv);
 	float m = max(a * (1.0 - mk.r), mk.g);
+	/* «Метки ИИ»: blue = objects kept, alpha = 1 − objects removed */
+	m = max(m, mk.b) * mk.a;
 	return float4(m, m, m, 1.0);
 }
 
@@ -946,6 +1081,16 @@ void Sanitize(Key &k)
 	k.choke = std::clamp(Finite(k.choke, 0.0f), -100.0f, 100.0f);
 	k.blur = std::clamp(Finite(k.blur, 0.0f), 0.0f, 100.0f);
 	k.aiQuality = std::clamp(k.aiQuality, 0, 2);
+	for (KeyObject &o : k.objects) {
+		for (KeyMark &q : o.marks) {
+			q.x = Sat(Finite(q.x, 0.5f));
+			q.y = Sat(Finite(q.y, 0.5f));
+		}
+		if (o.mask.size() != (size_t)o.maskW * o.maskH) {
+			o.mask.clear();
+			o.maskW = o.maskH = 0;
+		}
+	}
 	for (KeyMask &m : k.masks) {
 		m.feather = std::clamp(Finite(m.feather, 0.0f), 0.0f, 500.0f);
 		for (KeyPoint &q : m.points) {
@@ -957,6 +1102,17 @@ void Sanitize(Key &k)
 			q.outY = Finite(q.outY, 0.0f);
 		}
 	}
+}
+
+bool SameObjects(const std::vector<KeyObject> &a, const std::vector<KeyObject> &b)
+{
+	if (a.size() != b.size())
+		return false;
+	for (size_t i = 0; i < a.size(); i++)
+		if (a[i].enabled != b[i].enabled || a[i].remove != b[i].remove || a[i].maskW != b[i].maskW || a[i].maskH != b[i].maskH ||
+		    a[i].mask != b[i].mask)
+			return false;
+	return true;
 }
 
 bool SameMasks(const std::vector<KeyMask> &a, const std::vector<KeyMask> &b)
@@ -996,15 +1152,17 @@ void MaskSize(uint32_t w, uint32_t h, int &mw, int &mh)
 	mh = std::max(2, (int)std::lround(h * scale));
 }
 
-std::vector<uint8_t> MaskPixels(const std::vector<KeyMask> &masks, int w, int h)
+std::vector<uint8_t> MaskPixels(const std::vector<KeyMask> &masks, const std::vector<KeyObject> &objects, int w, int h)
 {
-	std::vector<float> g, hold;
+	std::vector<float> g, hold, keep, rem;
 	RasterKeyMasks(masks, w, h, g, hold);
+	RasterKeyObjects(objects, w, h, keep, rem);
 	std::vector<uint8_t> px((size_t)w * h * 4, 0);
 	for (size_t i = 0; i < (size_t)w * h; i++) {
 		px[i * 4 + 0] = g.empty() ? 0 : (uint8_t)std::lround(Sat(g[i]) * 255.0f);
 		px[i * 4 + 1] = hold.empty() ? 0 : (uint8_t)std::lround(Sat(hold[i]) * 255.0f);
-		px[i * 4 + 3] = 255;
+		px[i * 4 + 2] = keep.empty() ? 0 : (uint8_t)std::lround(Sat(keep[i]) * 255.0f);
+		px[i * 4 + 3] = rem.empty() ? 255 : (uint8_t)std::lround((1.0f - Sat(rem[i])) * 255.0f);
 	}
 	return px;
 }
@@ -1015,17 +1173,17 @@ void Apply(KeyFilter *f, Key k)
 {
 	Sanitize(k);
 	const KeyParams params = MakeKeyParams(k);
-	const bool masks = KeyHasMasks(k.masks, MaskKind::Garbage) || KeyHasMasks(k.masks, MaskKind::Holdout);
+	const bool masks = KeyHasMasks(k.masks, MaskKind::Garbage) || KeyHasMasks(k.masks, MaskKind::Holdout) || KeyHasObjects(k.objects);
 	bool masksChanged;
 	{
 		std::lock_guard<std::mutex> lock(f->m);
-		masksChanged = !SameMasks(f->key.masks, k.masks) || (masks && f->mask.empty());
+		masksChanged = !SameMasks(f->key.masks, k.masks) || !SameObjects(f->key.objects, k.objects) || (masks && f->mask.empty());
 	}
 	std::vector<uint8_t> px;
 	int mw = 0, mh = 0;
 	if (masks && masksChanged) {
 		MaskSize(f->srcW.load(), f->srcH.load(), mw, mh);
-		px = MaskPixels(k.masks, mw, mh);
+		px = MaskPixels(k.masks, k.objects, mw, mh);
 	}
 	std::lock_guard<std::mutex> lock(f->m);
 	f->key = std::move(k);
@@ -1350,6 +1508,7 @@ void Render(void *data, gs_effect_t *)
 	int mw = 0, mh = 0;
 	uint64_t maskSerial;
 	std::vector<KeyMask> masksToRaster;
+	std::vector<KeyObject> objectsToRaster;
 	{
 		std::lock_guard<std::mutex> lock(f->m);
 		p = f->params;
@@ -1365,6 +1524,7 @@ void Render(void *data, gs_effect_t *)
 			if (ew != f->maskW || eh != f->maskH) { /* the picture changed size since the masks were drawn */
 				needRaster = true;
 				masksToRaster = f->key.masks;
+				objectsToRaster = f->key.objects;
 				mw = ew;
 				mh = eh;
 			} else if (maskSerial != f->maskTexSerial) {
@@ -1375,7 +1535,7 @@ void Render(void *data, gs_effect_t *)
 		}
 	}
 	if (needRaster) {
-		mask = MaskPixels(masksToRaster, mw, mh);
+		mask = MaskPixels(masksToRaster, objectsToRaster, mw, mh);
 		std::lock_guard<std::mutex> lock(f->m);
 		f->mask = mask;
 		f->maskW = mw;
@@ -1765,6 +1925,68 @@ bool ReadKeyMatte(obs_source_t *input, std::vector<float> &out, uint32_t &w, uin
 	}
 	obs_leave_graphics();
 	obs_source_release(filter);
+	return ok;
+}
+
+bool SnapshotKeyInput(obs_source_t *input, std::vector<uint8_t> &rgba, uint32_t &w, uint32_t &h, uint32_t maxSide)
+{
+	rgba.clear();
+	w = h = 0;
+	obs_source_t *filter = input ? FindFilter(input, kKeyFilterId) : nullptr;
+	auto *f = filter ? static_cast<KeyFilter *>(obs_obj_get_data(filter)) : nullptr;
+	if (!f) {
+		obs_source_release(filter);
+		return false;
+	}
+	f->captureUntil = os_gettime_ns() + 1500000000ULL; /* the key keeps the input it gets (f->cap) */
+	bool ok = false;
+	obs_enter_graphics();
+	gs_texture_t *tex = f->effect && f->capValid && f->cap ? gs_texrender_get_texture(f->cap) : nullptr;
+	if (tex) {
+		const uint32_t sw = gs_texture_get_width(tex), sh = gs_texture_get_height(tex);
+		const double k = std::min(1.0, (double)std::max<uint32_t>(64, maxSide) / std::max(sw, sh));
+		w = std::max<uint32_t>(1, (uint32_t)std::lround(sw * k));
+		h = std::max<uint32_t>(1, (uint32_t)std::lround(sh * k));
+		gs_texrender_t *tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+		if (tr && gs_texrender_begin(tr, w, h)) {
+			vec4 clear;
+			vec4_zero(&clear);
+			gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+			gs_ortho(0.0f, (float)w, 0.0f, (float)h, -100.0f, 100.0f);
+			gs_blend_state_push();
+			gs_enable_blending(false);
+			const bool srgb = gs_framebuffer_srgb_enabled();
+			gs_enable_framebuffer_srgb(false);
+			gs_effect_set_texture(P(f->effect, "image"), tex);
+			DrawTech(f->effect, "ShowSource", tex, w, h); /* sRGB code values, as the camera gives them */
+			gs_enable_framebuffer_srgb(srgb);
+			gs_blend_state_pop();
+			gs_texrender_end(tr);
+			UnbindTextures();
+			gs_stagesurf_t *stage = gs_stagesurface_create(w, h, GS_RGBA);
+			if (stage) {
+				gs_stage_texture(stage, gs_texrender_get_texture(tr));
+				uint8_t *data = nullptr;
+				uint32_t linesize = 0;
+				if (gs_stagesurface_map(stage, &data, &linesize)) {
+					rgba.resize((size_t)w * h * 4);
+					for (uint32_t y = 0; y < h; y++)
+						std::memcpy(&rgba[(size_t)y * w * 4], data + (size_t)y * linesize, (size_t)w * 4);
+					gs_stagesurface_unmap(stage);
+					ok = true;
+				}
+				gs_stagesurface_destroy(stage);
+			}
+		}
+		if (tr)
+			gs_texrender_destroy(tr);
+	}
+	obs_leave_graphics();
+	obs_source_release(filter);
+	if (!ok) {
+		rgba.clear();
+		w = h = 0;
+	}
 	return ok;
 }
 

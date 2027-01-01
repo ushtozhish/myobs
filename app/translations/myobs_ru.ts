@@ -14210,6 +14210,102 @@ Shift + правый клик или Ctrl + клик — что показыва
         <source>The picture is %1 ms late - the sound of this input waits as long (on top of its own delay)</source>
         <translation>Картинка опаздывает на %1 мс — звук этого входа ждёт столько же (сверх его собственной задержки)</translation>
     </message>
+    <message>
+        <source>AI marks (objects)</source>
+        <translation>Метки ИИ (объекты)</translation>
+    </message>
+    <message>
+        <source>Mark objects on the picture</source>
+        <translation>Отметить объекты на картинке</translation>
+    </message>
+    <message>
+        <source>Click an object: a neural network (Segment Anything) finds its outline once, and the key keeps it (green) or removes it (red) in every frame. For a still camera</source>
+        <translation>Кликните по объекту: нейросеть (Segment Anything) один раз находит его контур, и кей оставляет его (зелёный) или убирает (красный) в каждом кадре. Для неподвижной камеры</translation>
+    </message>
+    <message>
+        <source>Click — keep this object (the person, a desk, a DJ console), Ctrl+click — remove it (a cupboard, someone behind). Shift+click — one more point of the selected object, Alt+click — «not this» for it, right click on a mark — delete it.</source>
+        <translation>Клик — оставить объект (человек, стол, диджейский пульт), Ctrl+клик — убрать его (шкаф, человек на заднем плане). Shift+клик — ещё одна точка выбранного объекта, Alt+клик — «не это» для него, правый клик по метке — удалить её.</translation>
+    </message>
+    <message>
+        <source>Keep ↔ Remove</source>
+        <translation>Оставить ↔ Убрать</translation>
+    </message>
+    <message>
+        <source>The selected object: kept (forced opaque) or removed (forced transparent)</source>
+        <translation>Выбранный объект: оставляется (всегда непрозрачный) или убирается (всегда прозрачный)</translation>
+    </message>
+    <message>
+        <source>Delete object</source>
+        <translation>Удалить объект</translation>
+    </message>
+    <message>
+        <source>Recalculate</source>
+        <translation>Пересчитать</translation>
+    </message>
+    <message>
+        <source>Take a new picture of the input and find every object again by its marks (after the camera or the scene moved)</source>
+        <translation>Взять новый кадр входа и заново найти все объекты по их меткам (если камера или сцена сдвинулись)</translation>
+    </message>
+    <message>
+        <source>Clear all</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>Remove every object and its marks</source>
+        <translation>Удалить все объекты и их метки</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>Оставить</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Убрать</translation>
+    </message>
+    <message>
+        <source>points: %1</source>
+        <translation>точек: %1</translation>
+    </message>
+    <message>
+        <source>«not this»: %1</source>
+        <translation>«не это»: %1</translation>
+    </message>
+    <message>
+        <source>searching…</source>
+        <translation>поиск…</translation>
+    </message>
+    <message>
+        <source>Object %1</source>
+        <translation>Объект %1</translation>
+    </message>
+    <message>
+        <source>Object %1 (remove)</source>
+        <translation>Объект %1 (убрать)</translation>
+    </message>
+    <message>
+        <source>No picture of the input: is it showing anything?</source>
+        <translation>Нет кадра входа: показывает ли он что-нибудь?</translation>
+    </message>
+    <message>
+        <source>Segment Anything 2.1 (Tiny) - loads with the first mark.</source>
+        <translation>Segment Anything 2.1 (Tiny) — загрузится с первой меткой.</translation>
+    </message>
+    <message>
+        <source>Picture %1×%2 looked at in %3 ms · an object in %4 ms</source>
+        <translation>Кадр %1×%2 разобран за %3 мс · объект за %4 мс</translation>
+    </message>
+    <message>
+        <source>Taking a picture of the input…</source>
+        <translation>Снимаю кадр входа…</translation>
+    </message>
+    <message>
+        <source>Finding the object…</source>
+        <translation>Ищу объект…</translation>
+    </message>
+    <message>
+        <source>Could not: %1</source>
+        <translation>Не получилось: %1</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>

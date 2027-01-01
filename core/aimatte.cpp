@@ -1,5 +1,6 @@
 // MyOBS «AI: человек» key - see aimatte.hpp.
 #include "aimatte.hpp"
+#include "aiort.hpp"
 
 #include <obs.h>
 #include <util/platform.h>
@@ -11,14 +12,9 @@
 #include <cstdlib>
 #include <cstring>
 
-#if defined(_WIN32) && __has_include(<onnxruntime_cxx_api.h>)
-#define MYOBS_HAVE_ORT 1
-#define ORT_API_MANUAL_INIT
-#include <onnxruntime_cxx_api.h>
+#if MYOBS_HAVE_ORT
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#else
-#define MYOBS_HAVE_ORT 0
 #endif
 
 namespace myobs {
@@ -149,6 +145,51 @@ bool LoadRuntime(std::string *why)
 
 } // namespace
 
+namespace aiort {
+
+bool Load(std::string *why)
+{
+	return LoadRuntime(why);
+}
+
+std::unique_ptr<Ort::Session> Open(const std::string &file, bool allowGpu, bool &gpu, std::string &why)
+{
+	gpu = false;
+	std::unique_ptr<Ort::Session> session;
+	if (!LoadRuntime(&why))
+		return session;
+	Runtime &r = Rt();
+	const std::string model = AiDir() + file;
+	auto open = [&](bool dml) -> bool {
+		try {
+			Ort::SessionOptions o;
+			o.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+			if (dml) {
+				/* DirectML wants these two (its own memory planning, one stream) */
+				o.DisableMemPattern();
+				o.SetExecutionMode(ExecutionMode::ORT_SEQUENTIAL);
+				Ort::ThrowOnError(r.appendDml(o, 0));
+			} else {
+				o.SetIntraOpNumThreads(std::max(1u, std::thread::hardware_concurrency() / 2));
+			}
+			session = std::make_unique<Ort::Session>(*r.env, Wide(model).c_str(), o);
+			return true;
+		} catch (const std::exception &e) {
+			why = std::string(dml ? "DirectML: " : "CPU: ") + e.what();
+			blog(LOG_WARNING, "[MyOBS AI] %s: %s", file.c_str(), why.c_str());
+			session.reset();
+			return false;
+		}
+	};
+	const char *noGpu = std::getenv("MYOBS_AI_CPU");
+	gpu = allowGpu && r.appendDml && !(noGpu && *noGpu) && open(true);
+	if (!gpu)
+		open(false);
+	return session;
+}
+
+} // namespace aiort
+
 bool AiAvailable(std::string *why)
 {
 	return LoadRuntime(why);
@@ -245,35 +286,7 @@ void AiMatter::Impl::Run()
 	std::string why;
 	std::unique_ptr<Ort::Session> session;
 	bool gpu = false;
-	if (LoadRuntime(&why)) {
-		Runtime &r = Rt();
-		const std::string model = AiDir() + "rvm_mobilenetv3_fp32.onnx";
-		auto open = [&](bool dml) -> bool {
-			try {
-				Ort::SessionOptions o;
-				o.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-				if (dml) {
-					/* DirectML wants these two (its own memory planning, one stream) */
-					o.DisableMemPattern();
-					o.SetExecutionMode(ExecutionMode::ORT_SEQUENTIAL);
-					Ort::ThrowOnError(r.appendDml(o, 0));
-				} else {
-					o.SetIntraOpNumThreads(std::max(1u, std::thread::hardware_concurrency() / 2));
-				}
-				session = std::make_unique<Ort::Session>(*r.env, Wide(model).c_str(), o);
-				return true;
-			} catch (const std::exception &e) {
-				why = std::string(dml ? "DirectML: " : "CPU: ") + e.what();
-				blog(LOG_WARNING, "[MyOBS AI] %s", why.c_str());
-				session.reset();
-				return false;
-			}
-		};
-		const char *noGpu = std::getenv("MYOBS_AI_CPU");
-		gpu = r.appendDml && !(noGpu && *noGpu) && open(true);
-		if (!gpu)
-			open(false);
-	}
+	session = aiort::Open("rvm_mobilenetv3_fp32.onnx", true, gpu, why);
 	{
 		std::lock_guard<std::mutex> lock(m);
 		status.ready = session != nullptr;

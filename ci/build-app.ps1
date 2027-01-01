@@ -172,6 +172,46 @@ if (-not (Test-Path $model)) {
 }
 $mh = (Get-FileHash $model -Algorithm SHA256).Hash.ToLower()
 Write-Host "AI: RVM model sha256 $mh"
+# «Метки ИИ» (objects picked by a click in the key): Segment Anything 2.1 Hiera-Tiny (Meta, Apache-2.0) - the official
+# checkpoint (pinned by hash) exported to two ONNX graphs by ci/sam2_export.py (CPU torch, the official sam2 code at a
+# pinned commit). engine-build/sam2 is kept by the workflow's cache (key: the export script), so this runs once.
+$sam = Join-Path $root 'engine-build/sam2'
+$samEnc = Join-Path $sam 'sam2_encoder.onnx'
+$samDec = Join-Path $sam 'sam2_decoder.onnx'
+if (-not (Test-Path $samEnc) -or -not (Test-Path $samDec)) {
+    New-Item -ItemType Directory -Force -Path $sam | Out-Null
+    $ckpt = Join-Path $sam 'sam2.1_hiera_tiny.pt'
+    $ckptSha = '7402e0d864fa82708a20fbd15bc84245c2f26dff0eb43a4b5b93452deb34be69'
+    if (-not (Test-Path $ckpt) -or (Get-FileHash $ckpt -Algorithm SHA256).Hash.ToLower() -ne $ckptSha) {
+        try {
+            Invoke-WebRequest 'https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt' -OutFile $ckpt
+        } catch {
+            Invoke-WebRequest 'https://huggingface.co/facebook/sam2.1-hiera-tiny/resolve/main/sam2.1_hiera_tiny.pt' -OutFile $ckpt
+        }
+    }
+    $got = (Get-FileHash $ckpt -Algorithm SHA256).Hash.ToLower()
+    if ($got -ne $ckptSha) { throw "SAM 2.1 checkpoint: sha256 $got, expected $ckptSha" }
+    $t0 = Get-Date
+    $venv = Join-Path $sam 'venv'
+    $py = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command py }
+    & $py.Source -m venv $venv
+    $vpy = Join-Path $venv 'Scripts/python.exe'
+    & $vpy -m pip install -q --upgrade pip
+    & $vpy -m pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+    if ($LASTEXITCODE) { throw 'torch install failed' }
+    $env:SAM2_BUILD_CUDA = '0'
+    & $vpy -m pip install -q numpy onnx onnxscript onnxruntime 'git+https://github.com/facebookresearch/sam2@2b90b9f5ceec907a1c18123530e92e794ad901a4'
+    if ($LASTEXITCODE) { throw 'sam2 install failed' }
+    & $vpy (Join-Path $root 'ci/sam2_export.py') $ckpt 'configs/sam2.1/sam2.1_hiera_t.yaml' $sam
+    if ($LASTEXITCODE -or -not (Test-Path $samEnc) -or -not (Test-Path $samDec)) { throw 'SAM 2.1 export failed' }
+    Remove-Item -Recurse -Force $venv
+    Write-Host ("AI: SAM 2.1 exported in {0:N0} s" -f ((Get-Date) - $t0).TotalSeconds)
+}
+Copy-Item $samEnc, $samDec $aiFiles -Force
+foreach ($f in @($samEnc, $samDec)) {
+    Write-Host ("AI: {0} {1:N1} MB sha256 {2}" -f (Split-Path $f -Leaf), ((Get-Item $f).Length / 1MB), (Get-FileHash $f -Algorithm SHA256).Hash.ToLower())
+}
 $ortInclude = (Join-Path $ortPkg 'build/native/include').Replace('\', '/')
 $aiArg = @("-DMYOBS_ORT_INCLUDE=$ortInclude", "-DMYOBS_AI_FILES=$($aiFiles.Replace('\', '/'))")
 

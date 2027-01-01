@@ -12,6 +12,10 @@
  * point - Bezier / straight, right click or Delete - remove it, points snap to the frame's edges (Ctrl: no
  * snap), Shift - finer. Ctrl+Z / Ctrl+Y undo every change of the key.
  *
+ * «Метки ИИ» (AI marks): click an object on the picture - Segment Anything (core/aisegment.hpp) finds its mask once
+ * (a still camera) and the key keeps it (green) or removes it (red) in every frame; Ctrl+click - remove, Shift+click -
+ * one more point of the selected object, Alt+click - «not this» for it, right click on a mark - delete it.
+ *
  * The picture comes from the engine (KeyGrab, ~15 fps, read back a frame later): never a native display. */
 #pragma once
 
@@ -25,6 +29,7 @@
 #include "commands.hpp"
 #include "keyer.hpp"
 #include "aimatte.hpp"
+#include "aisegment.hpp"
 #include "switcher.hpp"
 
 #include <QApplication>
@@ -301,6 +306,55 @@ public:
 	}
 	bool Picking() const { return picking_; }
 
+	/* ---- «Метки ИИ»: clicks mark objects for the network (the window finds their masks) ---- */
+	std::function<void(float, float, Qt::KeyboardModifiers)> marked; /* a click on the picture (0..1) */
+	std::function<void(int, int)> markRemoved;                        /* right click on a mark: object, mark */
+	void SetMarking(bool on)
+	{
+		marking_ = on;
+		if (on)
+			picking_ = false;
+		setCursor(on ? Qt::CrossCursor : Qt::ArrowCursor);
+		update();
+	}
+	bool Marking() const { return marking_; }
+	void SetObjects(const std::vector<myobs::KeyObject> &objects, int selected)
+	{
+		bool same = objects.size() == objects_.size();
+		for (size_t i = 0; same && i < objects.size(); i++)
+			same = objects[i].enabled == objects_[i].enabled && objects[i].remove == objects_[i].remove && objects[i].mask == objects_[i].mask;
+		objects_ = objects;
+		selObject_ = selected;
+		if (!same)
+			tint_ = ObjectTint(objects_);
+		update();
+	}
+	/* the masks of the objects as one picture: green kept, red removed */
+	static QImage ObjectTint(const std::vector<myobs::KeyObject> &objects)
+	{
+		uint32_t w = 0, h = 0;
+		for (const auto &o : objects)
+			if (o.maskW * o.maskH > w * h) {
+				w = o.maskW;
+				h = o.maskH;
+			}
+		if (!myobs::KeyHasObjects(objects) || !w || !h)
+			return QImage();
+		std::vector<float> keep, rem;
+		myobs::RasterKeyObjects(objects, (int)w, (int)h, keep, rem);
+		QImage img((int)w, (int)h, QImage::Format_ARGB32_Premultiplied);
+		for (uint32_t y = 0; y < h; y++) {
+			auto *row = reinterpret_cast<QRgb *>(img.scanLine((int)y));
+			for (uint32_t x = 0; x < w; x++) {
+				const size_t i = (size_t)y * w + x;
+				const float r = rem.empty() ? 0.0f : rem[i], k = keep.empty() ? 0.0f : keep[i] * (1.0f - r);
+				const float a = std::clamp(0.45f * (k + r), 0.0f, 1.0f);
+				row[x] = qRgba((int)(255 * r * 0.45f), (int)(208 * k * 0.45f), (int)(122 * k * 0.45f), (int)(255 * a));
+			}
+		}
+		return img;
+	}
+
 	/* a new mask: the next clicks place its points */
 	void StartMask(myobs::MaskKind kind, const QString &name)
 	{
@@ -428,6 +482,8 @@ protected:
 			p.setPen(QColor("#8a8f97"));
 			p.drawText(rect(), Qt::AlignCenter, TR("Key", "No picture yet"));
 		}
+		if (marking_)
+			DrawObjects(p, pic);
 		p.restore();
 		p.setPen(QPen(QColor("#2c3036"), 1));
 		p.setBrush(Qt::NoBrush);
@@ -456,6 +512,20 @@ protected:
 		if (e->button() == Qt::MiddleButton || (e->button() == Qt::LeftButton && space_)) {
 			drag_ = Drag::Pan;
 			return;
+		}
+		if (marking_ && e->button() == Qt::LeftButton) { /* «Метки ИИ»: a mark */
+			const QPointF n = ToN(w);
+			if (n.x() >= 0.0 && n.x() <= 1.0 && n.y() >= 0.0 && n.y() <= 1.0 && marked)
+				marked((float)n.x(), (float)n.y(), e->modifiers());
+			return;
+		}
+		if (marking_ && e->button() == Qt::RightButton) {
+			int o, k;
+			if (HitMark(w, o, k)) {
+				if (markRemoved)
+					markRemoved(o, k);
+				return;
+			}
 		}
 		if (picking_ && e->button() == Qt::LeftButton) {
 			pickDrag_ = true;
@@ -616,7 +686,7 @@ protected:
 			int m, pt, s;
 			bool out;
 			float t;
-			if (picking_)
+			if (picking_ || marking_)
 				setCursor(Qt::CrossCursor);
 			else if (HitHandle(w, m, pt, out) || HitPoint(w, m, pt))
 				setCursor(Qt::SizeAllCursor);
@@ -987,6 +1057,50 @@ private:
 		p.setRenderHint(QPainter::Antialiasing, true);
 	}
 
+	/* «Метки ИИ»: the objects' masks tinted over the picture and their marks */
+	void DrawObjects(QPainter &p, const QRectF &pic)
+	{
+		if (!tint_.isNull())
+			p.drawImage(pic, tint_);
+		p.setRenderHint(QPainter::Antialiasing, true);
+		for (int i = 0; i < (int)objects_.size(); i++) {
+			const myobs::KeyObject &o = objects_[(size_t)i];
+			const QColor col = !o.enabled ? QColor("#8a8f97") : o.remove ? QColor("#ff5a4f") : QColor("#3ad07a");
+			const bool sel = i == selObject_;
+			for (const myobs::KeyMark &m : o.marks) {
+				const QPointF c = ToW(m.x, m.y);
+				const double r = sel ? 7.0 : 5.5;
+				p.setPen(QPen(sel ? QColor(Qt::white) : QColor(Qt::black), sel ? 2.0 : 1.2));
+				p.setBrush(m.positive ? col : QColor(0, 0, 0, 160));
+				p.drawEllipse(c, r, r);
+				p.setPen(QPen(m.positive ? QColor(Qt::black) : col, 1.6));
+				p.drawLine(QPointF(c.x() - r * 0.5, c.y()), QPointF(c.x() + r * 0.5, c.y()));
+				if (m.positive && !o.remove)
+					p.drawLine(QPointF(c.x(), c.y() - r * 0.5), QPointF(c.x(), c.y() + r * 0.5));
+			}
+		}
+	}
+	bool HitMark(QPointF w, int &object, int &mark) const
+	{
+		double best = 10.0;
+		object = mark = -1;
+		for (int i = 0; i < (int)objects_.size(); i++)
+			for (int k = 0; k < (int)objects_[(size_t)i].marks.size(); k++) {
+				const auto &m = objects_[(size_t)i].marks[(size_t)k];
+				const double d = std::hypot(ToW(m.x, m.y).x() - w.x(), ToW(m.x, m.y).y() - w.y());
+				if (d < best) {
+					best = d;
+					object = i;
+					mark = k;
+				}
+			}
+		return object >= 0;
+	}
+	std::vector<myobs::KeyObject> objects_;
+	QImage tint_;
+	int selObject_ = -1;
+	bool marking_ = false;
+
 	QImage src_, view_;
 	Mode mode_ = Mode::Overlay;
 	bool composite_ = false;
@@ -1321,6 +1435,7 @@ public:
 		pr->addStretch(1);
 		mp->addLayout(pr, 3, 0, 1, 3);
 		pv->addWidget(maskProps_);
+		BuildMarks(panel, pv, section);
 		pv->addStretch(1);
 		auto *scroll = new QScrollArea(this);
 		scroll_ = scroll;
@@ -1371,6 +1486,10 @@ public:
 			canvas_->setFocus();
 		};
 		connect(pick_, &QPushButton::toggled, this, startPick);
+		connect(pick_, &QPushButton::toggled, this, [this](bool on) {
+			if (on && marks_ && marks_->isChecked())
+				marks_->setChecked(false);
+		});
 		connect(pick2, &QPushButton::clicked, this, [startPick]() { startPick(true); });
 		canvas_->pickDone = [this]() {
 			const QSignalBlocker b(pick_);
@@ -1492,6 +1611,7 @@ public:
 			Change([](myobs::Key &k) {
 				myobs::Key fresh = myobs::KeyPreset(0);
 				fresh.masks = k.masks;
+				fresh.objects = k.objects;
 				fresh.bypass = k.bypass;
 				k = fresh;
 			});
@@ -1513,6 +1633,7 @@ public:
 				return;
 			myobs::Key k = key_;
 			k.masks.clear();
+			k.objects.clear();
 			k.bypass = false;
 			QJsonObject p = UserPresets();
 			p[name] = QString::fromStdString(myobs::KeyToJson(k));
@@ -1690,9 +1811,11 @@ private:
 		}
 		Change([&p](myobs::Key &k) {
 			const auto masks = k.masks;
+			const auto objects = k.objects;
 			const bool off = k.bypass;
 			k = p;
 			k.masks = masks;
+			k.objects = objects;
 			k.bypass = off;
 		});
 	}
@@ -1717,6 +1840,7 @@ private:
 		setWindowTitle(TR("Key", "Key — %1").arg(extra_.isEmpty() ? input_->currentText().section("  ", 1) : extra_));
 		canvas_->SelectMask(-1);
 		canvas_->Fit();
+		SegForget();
 		Fill();
 		ViewChanged();
 		ShowZoom();
@@ -1758,6 +1882,7 @@ private:
 		filling_ = false;
 		canvas_->SetMasks(key_.masks);
 		FillMasks();
+		FillObjects();
 		undo_->setEnabled(!undo_stack_.empty());
 		redo_->setEnabled(!redo_stack_.empty());
 		ShowStatus();
@@ -1802,6 +1927,8 @@ private:
 	}
 	void NewMask(myobs::MaskKind kind)
 	{
+		if (marks_ && marks_->isChecked())
+			marks_->setChecked(false);
 		int n = 1;
 		for (const auto &m : key_.masks)
 			n += m.kind == kind;
@@ -1882,6 +2009,7 @@ private:
 		key_ = undo_stack_.back();
 		undo_stack_.pop_back();
 		editing_.stop();
+		SegRestate();
 		Fill();
 		ViewChanged();
 		ApplyNow();
@@ -1894,6 +2022,7 @@ private:
 		key_ = redo_stack_.back();
 		redo_stack_.pop_back();
 		editing_.stop();
+		SegRestate();
 		Fill();
 		ViewChanged();
 		ApplyNow();
@@ -1940,6 +2069,367 @@ private:
 		if (aiStatus_->text() != t)
 			aiStatus_->setText(t);
 	}
+	/* ---- «Метки ИИ» (AI marks): objects picked by clicks, masks by Segment Anything (core/aisegment.hpp) ---- */
+public:
+	/* the demo and tests click like the operator */
+	void MarkAt(float x, float y, Qt::KeyboardModifiers mods) { OnMark(x, y, mods); }
+	void SetMarking(bool on)
+	{
+		if (marks_)
+			marks_->setChecked(on);
+	}
+	bool SegBusy() const { return seg_ && (segWant_ || !segPending_.empty() || seg_->Status().busy); }
+	QString SegStatusText() const { return segStatus_ ? segStatus_->text() : QString(); }
+
+private:
+	template <class Section> void BuildMarks(QWidget *panel, QVBoxLayout *pv, Section &section)
+	{
+		section(TR("Key", "AI marks (objects)"));
+		marks_ = new QPushButton(TR("Key", "Mark objects on the picture"), panel);
+		marks_->setObjectName("keyMarks");
+		marks_->setCheckable(true);
+		marks_->setToolTip(TR("Key", "Click an object: a neural network (Segment Anything) finds its outline once, and the key keeps it (green) "
+					     "or removes it (red) in every frame. For a still camera"));
+		marks_->setStyleSheet("QPushButton:checked { background: #2f5f7d; color: white; border: 1px solid #4a90c0; }");
+		pv->addWidget(marks_);
+		auto *help = new QLabel(TR("Key", "Click — keep this object (the person, a desk, a DJ console), Ctrl+click — remove it (a cupboard, someone behind). "
+						  "Shift+click — one more point of the selected object, Alt+click — «not this» for it, right click on a mark — delete it."),
+					panel);
+		help->setWordWrap(true);
+		help->setStyleSheet("color: #8a8f97;");
+		pv->addWidget(help);
+		objects_ = new QListWidget(panel);
+		objects_->setObjectName("keyObjects");
+		objects_->setMinimumHeight(70);
+		objects_->setMaximumHeight(130);
+		pv->addWidget(objects_);
+		auto *row = new QGridLayout();
+		objKind_ = new QPushButton(TR("Key", "Keep ↔ Remove"), panel);
+		objKind_->setToolTip(TR("Key", "The selected object: kept (forced opaque) or removed (forced transparent)"));
+		objDel_ = new QPushButton(TR("Key", "Delete object"), panel);
+		objRecalc_ = new QPushButton(TR("Key", "Recalculate"), panel);
+		objRecalc_->setObjectName("keyMarksRecalc");
+		objRecalc_->setToolTip(TR("Key", "Take a new picture of the input and find every object again by its marks (after the camera or the scene moved)"));
+		objClear_ = new QPushButton(TR("Key", "Clear all"), panel);
+		objClear_->setToolTip(TR("Key", "Remove every object and its marks"));
+		int c = 0;
+		for (QPushButton *b : {objKind_, objDel_, objRecalc_, objClear_}) {
+			b->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+			b->setMinimumWidth(0);
+			row->addWidget(b, c / 2, c % 2);
+			c++;
+		}
+		pv->addLayout(row);
+		segStatus_ = new QLabel(panel);
+		segStatus_->setObjectName("keyMarksStatus");
+		segStatus_->setWordWrap(true);
+		segStatus_->setStyleSheet("color: #8a8f97;");
+		pv->addWidget(segStatus_);
+
+		connect(marks_, &QPushButton::toggled, this, [this](bool on) {
+			if (on) {
+				if (pick_->isChecked())
+					pick_->setChecked(false);
+				canvas_->FinishMask();
+				if (viewMatte_->isChecked()) { /* objects are picked on the picture itself */
+					viewSource_->setChecked(true);
+					ViewChanged();
+				}
+				SegEnsureImage(); /* the network looks at the picture while the operator aims */
+			}
+			canvas_->SetMarking(on);
+			canvas_->setFocus();
+			ShowSeg();
+		});
+		canvas_->marked = [this](float x, float y, Qt::KeyboardModifiers m) { OnMark(x, y, m); };
+		canvas_->markRemoved = [this](int o, int k) {
+			if (o < 0 || o >= (int)key_.objects.size() || k < 0 || k >= (int)key_.objects[(size_t)o].marks.size())
+				return;
+			/* the last point of the object: the object goes */
+			auto rest = key_.objects[(size_t)o].marks;
+			rest.erase(rest.begin() + k);
+			const bool gone = std::none_of(rest.begin(), rest.end(), [](const myobs::KeyMark &m) { return m.positive; });
+			Change([o, rest, gone](myobs::Key &key) {
+				if (gone)
+					key.objects.erase(key.objects.begin() + o);
+				else
+					key.objects[(size_t)o].marks = rest;
+			});
+			selObject_ = gone ? std::min(o, (int)key_.objects.size() - 1) : o;
+			SegRestate();
+			if (!gone)
+				SegRequest(o);
+			FillObjects();
+		};
+		connect(objects_, &QListWidget::currentRowChanged, this, [this](int r) {
+			if (filling_)
+				return;
+			selObject_ = r;
+			FillObjects();
+		});
+		connect(objects_, &QListWidget::itemChanged, this, [this](QListWidgetItem *it) {
+			if (filling_)
+				return;
+			const int i = objects_->row(it);
+			const bool on = it->checkState() == Qt::Checked;
+			Change([i, on](myobs::Key &k) {
+				if (i >= 0 && i < (int)k.objects.size())
+					k.objects[(size_t)i].enabled = on;
+			});
+		});
+		connect(objKind_, &QPushButton::clicked, this, [this]() {
+			const int i = selObject_;
+			Change([i](myobs::Key &k) {
+				if (i >= 0 && i < (int)k.objects.size())
+					k.objects[(size_t)i].remove = !k.objects[(size_t)i].remove;
+			});
+		});
+		connect(objDel_, &QPushButton::clicked, this, [this]() {
+			const int i = selObject_;
+			if (i < 0 || i >= (int)key_.objects.size())
+				return;
+			Change([i](myobs::Key &k) { k.objects.erase(k.objects.begin() + i); });
+			selObject_ = std::min(i, (int)key_.objects.size() - 1);
+			SegRestate();
+			FillObjects();
+		});
+		connect(objClear_, &QPushButton::clicked, this, [this]() {
+			if (key_.objects.empty())
+				return;
+			Change([](myobs::Key &k) { k.objects.clear(); });
+			selObject_ = -1;
+			SegRestate();
+			FillObjects();
+		});
+		connect(objRecalc_, &QPushButton::clicked, this, [this]() { SegRecalculate(); });
+		segTimer_ = new QTimer(this);
+		segTimer_->setInterval(100);
+		connect(segTimer_, &QTimer::timeout, this, [this]() { SegTick(); });
+		segTimer_->start();
+		ShowSeg();
+	}
+
+	void FillObjects()
+	{
+		if (!objects_)
+			return;
+		if (selObject_ >= (int)key_.objects.size())
+			selObject_ = (int)key_.objects.size() - 1;
+		filling_ = true;
+		objects_->clear();
+		for (size_t i = 0; i < key_.objects.size(); i++) {
+			const myobs::KeyObject &o = key_.objects[i];
+			int pos = 0, neg = 0;
+			for (const auto &m : o.marks)
+				(m.positive ? pos : neg)++;
+			QString t = QString("%1 · %2").arg(o.remove ? TR("Key", "Remove") : TR("Key", "Keep"), QString::fromStdString(o.name));
+			t += " · " + TR("Key", "points: %1").arg(pos);
+			if (neg)
+				t += " · " + TR("Key", "«not this»: %1").arg(neg);
+			if (o.mask.empty())
+				t += " · " + TR("Key", "searching…");
+			auto *it = new QListWidgetItem(t, objects_);
+			it->setFlags(it->flags() | Qt::ItemIsUserCheckable);
+			it->setCheckState(o.enabled ? Qt::Checked : Qt::Unchecked);
+			it->setForeground(!o.enabled ? QColor("#8a8f97") : o.remove ? QColor("#ff7a70") : QColor("#3ad07a"));
+		}
+		objects_->setCurrentRow(selObject_);
+		const bool has = selObject_ >= 0 && selObject_ < (int)key_.objects.size();
+		objKind_->setEnabled(has);
+		objDel_->setEnabled(has);
+		objRecalc_->setEnabled(!key_.objects.empty());
+		objClear_->setEnabled(!key_.objects.empty());
+		filling_ = false;
+		canvas_->SetObjects(key_.objects, selObject_);
+	}
+
+	/* a click on the picture: a new object, or a point of the selected one */
+	void OnMark(float x, float y, Qt::KeyboardModifiers mods)
+	{
+		const bool toSelected = selObject_ >= 0 && selObject_ < (int)key_.objects.size() && (mods & (Qt::ShiftModifier | Qt::AltModifier));
+		myobs::KeyMark m;
+		m.x = std::clamp(x, 0.0f, 1.0f);
+		m.y = std::clamp(y, 0.0f, 1.0f);
+		m.positive = !(mods & Qt::AltModifier);
+		if (!toSelected && !m.positive)
+			return; /* «not this» belongs to an object */
+		int idx = selObject_;
+		if (toSelected) {
+			Change([idx, m](myobs::Key &k) { k.objects[(size_t)idx].marks.push_back(m); });
+		} else {
+			const bool remove = mods & Qt::ControlModifier;
+			int n = 1;
+			for (const auto &o : key_.objects)
+				n += o.remove == remove;
+			myobs::KeyObject o;
+			o.remove = remove;
+			o.name = (remove ? TR("Key", "Object %1 (remove)") : TR("Key", "Object %1")).arg(n).toStdString();
+			o.marks.push_back(m);
+			Change([&o](myobs::Key &k) { k.objects.push_back(o); });
+			idx = (int)key_.objects.size() - 1;
+		}
+		selObject_ = idx;
+		FillObjects();
+		SegRequest(idx);
+	}
+
+	/* the network, its picture of the input, the objects waiting for a mask */
+	void SegEnsureImage()
+	{
+		if (!seg_)
+			seg_ = std::make_unique<myobs::AiSegmenter>();
+		if (!segHave_ && !segWant_) {
+			segWant_ = true;
+			segWantSince_.start();
+		}
+	}
+	void SegRequest(int i)
+	{
+		if (std::find(segPending_.begin(), segPending_.end(), i) == segPending_.end())
+			segPending_.push_back(i);
+		SegEnsureImage();
+		SegFlush();
+		ShowSeg();
+	}
+	void SegFlush()
+	{
+		if (!segHave_ || !seg_)
+			return;
+		for (int i : segPending_) {
+			if (i < 0 || i >= (int)key_.objects.size())
+				continue;
+			std::vector<myobs::SegPoint> pts;
+			for (const myobs::KeyMark &m : key_.objects[(size_t)i].marks)
+				pts.push_back({m.x, m.y, m.positive});
+			if (pts.empty())
+				continue;
+			seg_->Request((segGen_ << 20) | (uint64_t)i, pts, segW_, segH_);
+		}
+		segPending_.clear();
+	}
+	/* another input: the picture the network saw is not this one */
+	void SegForget()
+	{
+		segGen_++;
+		segHave_ = segWant_ = false;
+		segPending_.clear();
+		selObject_ = -1;
+	}
+	/* the objects changed under the requests (undo, delete): their results are dropped, masks missing asked again */
+	void SegRestate()
+	{
+		segGen_++;
+		segPending_.clear();
+		for (int i = 0; i < (int)key_.objects.size(); i++)
+			if (key_.objects[(size_t)i].mask.empty())
+				segPending_.push_back(i);
+		if (!segPending_.empty()) {
+			SegEnsureImage();
+			SegFlush();
+		}
+	}
+	void SegRecalculate()
+	{
+		segGen_++;
+		segHave_ = false;
+		SegEnsureImage();
+		segPending_.clear();
+		for (int i = 0; i < (int)key_.objects.size(); i++)
+			segPending_.push_back(i);
+		ShowSeg();
+	}
+	void SegTick()
+	{
+		if (!seg_ || !isVisible())
+			return;
+		if (segWant_) {
+			std::vector<uint8_t> rgba;
+			uint32_t w = 0, h = 0;
+			if (myobs::SnapshotKeyInput(Source(), rgba, w, h, 1024)) {
+				seg_->SetImage(rgba.data(), w, h, w * 4);
+				segW_ = w;
+				segH_ = h;
+				segHave_ = true;
+				segWant_ = false;
+				segError_.clear();
+				SegFlush();
+			} else if (segWantSince_.elapsed() > 6000) {
+				segWant_ = false;
+				segError_ = TR("Key", "No picture of the input: is it showing anything?");
+			}
+		}
+		bool changed = false;
+		myobs::SegResult r;
+		while (seg_->Take(r)) {
+			if ((r.id >> 20) != segGen_)
+				continue;
+			const int i = (int)(r.id & 0xFFFFF);
+			if (!r.error.empty()) {
+				segError_ = QString::fromStdString(r.error);
+				continue;
+			}
+			if (i >= (int)key_.objects.size())
+				continue;
+			/* the mask is the result of the click that is already an undo step: no step of its own */
+			myobs::KeyObject &o = key_.objects[(size_t)i];
+			o.mask = std::move(r.mask);
+			o.maskW = r.w;
+			o.maskH = r.h;
+			segError_.clear();
+			changed = true;
+		}
+		if (changed) {
+			FillObjects();
+			ScheduleApply();
+		}
+		ShowSeg();
+	}
+	void ShowSeg()
+	{
+		if (!segStatus_)
+			return;
+		QString t;
+		std::string why;
+		if (!myobs::AiAvailable(&why)) {
+			t = TR("Key", "The network is not available: %1").arg(QString::fromStdString(why));
+		} else if (!seg_) {
+			t = TR("Key", "Segment Anything 2.1 (Tiny) - loads with the first mark.");
+		} else {
+			const myobs::SegStatus s = seg_->Status();
+			t = "Segment Anything 2.1 (Tiny)";
+			if (s.ready)
+				t += " · " + (s.gpu ? TR("Key", "Video card (DirectML)") : TR("Key", "Processor (no DirectX 12 video card)"));
+			if (s.haveImage)
+				t += "\n" + TR("Key", "Picture %1×%2 looked at in %3 ms · an object in %4 ms")
+						    .arg(s.imageW)
+						    .arg(s.imageH)
+						    .arg(s.encodeMs, 0, 'f', 0)
+						    .arg(s.decodeMs, 0, 'f', 0);
+			if (segWant_)
+				t += "\n" + TR("Key", "Taking a picture of the input…");
+			else if (s.busy || !segPending_.empty())
+				t += "\n" + (s.ready ? TR("Key", "Finding the object…") : TR("Key", "Loading the network…"));
+			const QString err = !segError_.isEmpty() ? segError_ : QString::fromStdString(s.error);
+			if (!err.isEmpty())
+				t += "\n" + TR("Key", "Could not: %1").arg(err);
+		}
+		if (segStatus_->text() != t)
+			segStatus_->setText(t);
+	}
+
+	QPushButton *marks_ = nullptr, *objKind_ = nullptr, *objDel_ = nullptr, *objRecalc_ = nullptr, *objClear_ = nullptr;
+	QListWidget *objects_ = nullptr;
+	QLabel *segStatus_ = nullptr;
+	QTimer *segTimer_ = nullptr;
+	std::unique_ptr<myobs::AiSegmenter> seg_;
+	int selObject_ = -1;
+	bool segHave_ = false, segWant_ = false;
+	QElapsedTimer segWantSince_;
+	uint32_t segW_ = 0, segH_ = 0;
+	uint64_t segGen_ = 1;
+	std::vector<int> segPending_;
+	QString segError_;
+
 	QPushButton *viewSource_ = nullptr, *viewMatte_ = nullptr, *viewOverlay_ = nullptr, *pick_ = nullptr, *screen_ = nullptr, *tone_ = nullptr;
 	QPushButton *delMask_ = nullptr, *curve_ = nullptr, *straight_ = nullptr, *delPoint_ = nullptr, *finish_ = nullptr;
 	QLabel *status_ = nullptr, *zoomLabel_ = nullptr, *screenHex_ = nullptr;

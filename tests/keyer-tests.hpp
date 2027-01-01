@@ -871,4 +871,149 @@ void Ai()
 	obs_source_release(src);
 }
 
+/* ---- «Метки ИИ»: objects picked by a click (Segment Anything 2.1, bin/64bit/ai) ----
+ * CPU: the object mask's storage and the keep / remove coverage. GPU: a kept object stays opaque and a removed
+ * one goes, in the chroma key. The network (on the processor, MYOBS_AI_CPU): a bright rectangle on a flat
+ * background, a point inside - its mask. */
+void Marks()
+{
+	{ /* storage: run-length in base64, exact round trip; a broken one gives nothing */
+		std::vector<uint8_t> m(320 * 180, 0);
+		for (int y = 40; y < 120; y++)
+			for (int x = 100; x < 200; x++)
+				m[(size_t)y * 320 + x] = x == 100 || x == 199 ? 128 : 255;
+		const std::string enc = myobs::EncodeKeyObjectMask(m);
+		const std::vector<uint8_t> dec = myobs::DecodeKeyObjectMask(enc, m.size());
+		std::printf("  marks: a 320x180 mask stored in %zu characters\n", enc.size());
+		Check(dec == m && enc.size() < 2000, "marks: an object's mask is stored compactly and read back exactly");
+		Check(myobs::DecodeKeyObjectMask(enc, m.size() + 1).empty(), "marks: a mask of the wrong size is refused");
+		myobs::Key k = GreenKey();
+		myobs::KeyObject o;
+		o.name = "Desk";
+		o.remove = true;
+		o.marks = {{0.4f, 0.5f, true}, {0.1f, 0.2f, false}};
+		o.mask = m;
+		o.maskW = 320;
+		o.maskH = 180;
+		k.objects.push_back(o);
+		const myobs::Key back = myobs::KeyFromJson(myobs::KeyToJson(k));
+		Check(back.objects.size() == 1 && back.objects[0].name == "Desk" && back.objects[0].remove && back.objects[0].marks.size() == 2 &&
+			      !back.objects[0].marks[1].positive && std::abs(back.objects[0].marks[0].x - 0.4f) < 1e-4f && back.objects[0].mask == m &&
+			      back.objects[0].maskW == 320,
+		      "marks: objects, their points and masks are saved with the key");
+		std::vector<float> keep, rem;
+		myobs::RasterKeyObjects(back.objects, 640, 360, keep, rem);
+		Check(keep.empty() && rem.size() == 640 * 360 && rem[(size_t)160 * 640 + 300] > 0.99f && rem[(size_t)10 * 640 + 10] < 0.01f,
+		      "marks: a removed object's coverage at another size (the mask resampled)");
+	}
+	{ /* the mask picker of the decoder: one point - the best guess, several - the single answer */
+		const float iou[4] = {0.5f, 0.6f, 0.9f, 0.7f};
+		Check(myobs::SegPickMask(iou, 4, 1) == 2 && myobs::SegPickMask(iou, 4, 3) == 0, "marks: which of the network's masks is used");
+		std::vector<float> lg(16 * 16, -8.0f);
+		for (int y = 4; y < 12; y++)
+			for (int x = 4; x < 12; x++)
+				lg[(size_t)y * 16 + x] = 8.0f;
+		std::vector<uint8_t> up;
+		myobs::SegMaskFromLogits(lg.data(), 16, 16, 64, 64, up);
+		Check(up.size() == 64 * 64 && up[32 * 64 + 32] == 255 && up[2 * 64 + 2] == 0, "marks: the network's low-resolution answer upscaled");
+	}
+	/* GPU: the key with a kept and a removed object */
+	obs_source_t *src = MakePic(0);
+	const int cx = kW / 2, cy = kH / 2;
+	myobs::Key k = GreenKey();
+	myobs::KeyObject keep, rem;
+	keep.name = "kept";
+	keep.maskW = 160;
+	keep.maskH = 90;
+	keep.mask.assign(160 * 90, 0);
+	for (int y = 0; y < 20; y++) /* the top-left corner of the green background */
+		for (int x = 0; x < 30; x++)
+			keep.mask[(size_t)y * 160 + x] = 255;
+	rem = keep;
+	rem.name = "removed";
+	rem.remove = true;
+	std::fill(rem.mask.begin(), rem.mask.end(), 0);
+	for (int y = 35; y < 55; y++) /* the middle of the round object */
+		for (int x = 70; x < 90; x++)
+			rem.mask[(size_t)y * 160 + x] = 255;
+	k.objects = {keep, rem};
+	myobs::SetInputKey(src, k);
+	uint32_t stride = 0;
+	std::vector<uint8_t> px = Read(src, stride);
+	px = Read(src, stride);
+	const int aKeep = px.empty() ? -1 : At(px, stride, kW / 40, kH / 40).a, aRem = px.empty() ? -1 : At(px, stride, cx, cy).a;
+	const int aBg = px.empty() ? -1 : At(px, stride, kW - 5, kH - 5).a;
+	std::printf("  marks GPU: kept background corner alpha %d, removed object centre %d, other background %d\n", aKeep, aRem, aBg);
+	Check(aKeep >= 250, "marks GPU: a kept object stays opaque where the chroma key removed it");
+	Check(aRem <= 5, "marks GPU: a removed object goes where the chroma key kept it");
+	Check(aBg <= 5, "marks GPU: the rest of the key is unchanged");
+	/* the input as it comes into the key, for the network */
+	std::vector<uint8_t> snap;
+	uint32_t sw = 0, sh = 0;
+	bool got = false;
+	for (int i = 0; i < 20 && !got; i++) {
+		Read(src, stride);
+		got = myobs::SnapshotKeyInput(src, snap, sw, sh, 1024); /* 640 x 360: never blown up */
+	}
+	const bool snapOk = got && sw == kW && sh == kH && snap.size() == (size_t)sw * sh * 4;
+	const uint8_t *c0 = snapOk ? &snap[((size_t)(sh / 2) * sw + sw / 2) * 4] : nullptr;
+	std::printf("  marks snapshot: %s %ux%u centre %d,%d,%d\n", got ? "taken" : "NOT taken", sw, sh, c0 ? c0[0] : -1, c0 ? c0[1] : -1, c0 ? c0[2] : -1);
+	Check(snapOk && std::abs(c0[0] - kSkin[0]) <= 4 && std::abs(c0[1] - kSkin[1]) <= 4, "marks: the picture of the input for the network (sRGB, scaled)");
+	obs_source_release(src);
+
+	std::string why;
+	const bool have = myobs::AiAvailable(&why);
+#ifdef _WIN32
+	_putenv_s("MYOBS_AI_CPU", "1");
+#endif
+	if (!have) {
+		std::printf("  marks: no ONNX Runtime (%s) - the network is not tried\n", why.c_str());
+		return;
+	}
+	/* a bright rectangle on a flat background */
+	const uint32_t w = 960, h = 540;
+	std::vector<uint8_t> img((size_t)w * h * 4, 255);
+	const uint32_t rx0 = 300, rx1 = 620, ry0 = 150, ry1 = 400;
+	for (uint32_t y = 0; y < h; y++)
+		for (uint32_t x = 0; x < w; x++) {
+			uint8_t *p = &img[((size_t)y * w + x) * 4];
+			const bool in = x >= rx0 && x < rx1 && y >= ry0 && y < ry1;
+			p[0] = in ? 235 : 70;
+			p[1] = in ? 225 : 90;
+			p[2] = in ? 200 : 110;
+		}
+	myobs::AiSegmenter seg;
+	seg.SetImage(img.data(), w, h, w * 4);
+	seg.Request(7, {{(rx0 + rx1) * 0.5f / w, (ry0 + ry1) * 0.5f / h, true}}, w, h);
+	const uint64_t t0 = os_gettime_ns();
+	const bool idle = seg.WaitIdle(240000);
+	myobs::SegResult r;
+	const bool res = seg.Take(r);
+	const myobs::SegStatus s = seg.Status();
+	std::printf("  marks network: %s, device «%s», picture %.0f ms, object %.0f ms, error «%s» (%.1f s)\n", s.ready ? "ready" : "NOT ready", s.device.c_str(),
+		    s.encodeMs, s.decodeMs, (res ? r.error : s.error).c_str(), (os_gettime_ns() - t0) / 1e9);
+	Check(idle && res && r.id == 7 && r.error.empty(), "marks: the network (Segment Anything 2.1) answers a click (" + (res ? r.error : s.error) + ")");
+	if (!res || !r.error.empty())
+		return;
+	Check(r.w == w && r.h == h && r.mask.size() == (size_t)w * h, "marks: the mask has the asked size");
+	size_t inter = 0, uni = 0;
+	for (uint32_t y = 0; y < h; y++)
+		for (uint32_t x = 0; x < w; x++) {
+			const bool a = r.mask[(size_t)y * w + x] >= 128, b = x >= rx0 && x < rx1 && y >= ry0 && y < ry1;
+			inter += a && b;
+			uni += a || b;
+		}
+	const double iou = uni ? (double)inter / uni : 0.0;
+	std::printf("  marks network: the rectangle's mask IoU %.3f (score %.2f)\n", iou, r.score);
+	Check(r.mask[(size_t)((ry0 + ry1) / 2) * w + (rx0 + rx1) / 2] >= 128, "marks: the point clicked is inside its object's mask");
+	Check(iou > 0.8, "marks: the mask covers the rectangle clicked (IoU " + std::to_string(iou) + " > 0.8)");
+	/* a second object on the same picture: only the decoder runs */
+	seg.Request(8, {{0.05f, 0.05f, true}, {(rx0 + rx1) * 0.5f / w, (ry0 + ry1) * 0.5f / h, false}}, w / 2, h / 2);
+	seg.WaitIdle(60000);
+	const bool res2 = seg.Take(r);
+	std::printf("  marks network: background with «not the rectangle»: %s, %ux%u, object %.0f ms\n", res2 ? "done" : "none", r.w, r.h, seg.Status().decodeMs);
+	Check(res2 && r.error.empty() && r.w == w / 2 && r.mask[(size_t)(h / 4) * (w / 2) + w / 4] < 128,
+	      "marks: «not this» keeps the clicked-off rectangle out of the background's mask");
+}
+
 } // namespace keytest

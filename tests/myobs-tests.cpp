@@ -74,6 +74,7 @@ extern "C" {
 #include "colorgrade.hpp"
 #include "keyer.hpp"
 #include "aimatte.hpp"
+#include "aisegment.hpp"
 #include "audiofx.hpp"
 #include "layers.hpp"
 #include "interact.hpp"
@@ -4913,6 +4914,7 @@ int main()
 		{"ColorFuzz", TestColorFuzz},
 		{"Key", keytest::Run},
 		{"KeyAi", keytest::Ai},
+		{"KeyMarks", keytest::Marks},
 		{"Layers", TestLayers},
 		{"Blank", TestBlank},
 		{"OverlayPreview", TestOverlayPreview},

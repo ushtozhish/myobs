@@ -9,7 +9,7 @@ endif()
 target_sources(myobs-core PRIVATE clipswap.cpp clipswap.hpp)
 # «AI: человек» key (aimatte.cpp): ONNX Runtime headers (the DirectML package's, ci/build-app.ps1); the runtime
 # itself is loaded at run time from bin/64bit/ai, so a build without it still runs (the key says so)
-target_sources(myobs-core PRIVATE aimatte.cpp aimatte.hpp)
+target_sources(myobs-core PRIVATE aimatte.cpp aimatte.hpp aiort.hpp aisegment.cpp aisegment.hpp)
 if(MYOBS_ORT_INCLUDE)
   target_include_directories(myobs-core PRIVATE ${MYOBS_ORT_INCLUDE})
 endif()
