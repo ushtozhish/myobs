@@ -6316,6 +6316,34 @@ Pictures on air change at once.</source>
         <source>For a microphone (or the hall&apos;s sound from the desk) that hears the speakers: the call guest&apos;s voice is taken out of this input, so the guest does not hear himself come back. Just turn it on - the guest&apos;s voice is found by itself. The voices in the studio are not changed. Not needed with headphones.</source>
         <translation>Колонкаларды еститін микрофон (немесе пульттен залдың дыбысы) үшін: қоңырау қонағының дауысы осы кірістен кесіледі, қонақ өзін қайтаруда естімейді. Тек қосыңыз — қонақтың дауысын бағдарлама өзі табады. Студиядағы дауыстар өзгермейді. Құлаққаппен қажет емес.</translation>
     </message>
+    <message>
+        <source>Cut out (the guests as the hall hears them)</source>
+        <translation>Кесу (қонақтарды зал естігендей)</translation>
+    </message>
+    <message>
+        <source>Automatic: all call guests</source>
+        <translation>Автоматты: барлық қоңырау қонақтары</translation>
+    </message>
+    <message>
+        <source>Output to the hall: %1</source>
+        <translation>Залға шығару: %1</translation>
+    </message>
+    <message>
+        <source>Bus to the hall: Master (M)</source>
+        <translation>Залға шина: Мастер (M)</translation>
+    </message>
+    <message>
+        <source>Bus to the hall: %1</source>
+        <translation>Залға шина: %1</translation>
+    </message>
+    <message>
+        <source>What the hall hears from the calls - it is cut out of this input. «Automatic: all call guests» - every call input at once, however many guests. Or the bus you send to the hall, or the output device the hall&apos;s sound plays from - when clips or music also play there and should be cut out too. It must not contain this input itself.</source>
+        <translation>Зал қоңыраулардан не еститіні — бұл осы кірістен кесіледі. «Автоматты: барлық қоңырау қонақтары» — барлық қоңырау кірістері бірден, қонақ қанша болса да. Немесе залға беретін шина, немесе зал дыбысы ойнайтын шығару құрылғысы — онда клиптер немесе музыка да ойнаса және оларды да кесу керек болса. Онда осы кірістің өзі болмауы керек.</translation>
+    </message>
+    <message>
+        <source>Put it on the input that hears the hall&apos;s speakers (a microphone, or the hall&apos;s sound from the desk / the OB van). The guests&apos; voices are cut out of it, so the return buses to the guests come clean: nobody hears himself. The guests still hear each other - straight from the calls. The voices in the hall are not changed. Not needed with headphones.</source>
+        <translation>Зал колонкаларын еститін кірісте қосыңыз (микрофон немесе пульттен / ПТС-тан залдың дыбысы). Қонақтардың дауыстары одан кесіледі, қонақтарға қайтару шиналары таза келеді: ешкім өзін естімейді. Қонақтар бір-бірін бұрынғыдай — тікелей қоңыраулардан естиді. Залдағы дауыстар өзгермейді. Құлаққаппен қажет емес.</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>

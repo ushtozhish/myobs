@@ -6316,6 +6316,34 @@ Pictures on air change at once.</source>
         <source>For a microphone (or the hall&apos;s sound from the desk) that hears the speakers: the call guest&apos;s voice is taken out of this input, so the guest does not hear himself come back. Just turn it on - the guest&apos;s voice is found by itself. The voices in the studio are not changed. Not needed with headphones.</source>
         <translation>Для микрофона (или звука зала с пульта), который слышит колонки: голос гостя звонка вырезается из этого входа, и гость не слышит сам себя в возврате. Просто включите — голос гостя программа найдёт сама. Голоса в студии не меняются. С наушниками не нужно.</translation>
     </message>
+    <message>
+        <source>Cut out (the guests as the hall hears them)</source>
+        <translation>Вырезать (гостей, как их слышит зал)</translation>
+    </message>
+    <message>
+        <source>Automatic: all call guests</source>
+        <translation>Автоматически: все гости звонков</translation>
+    </message>
+    <message>
+        <source>Output to the hall: %1</source>
+        <translation>Вывод в зал: %1</translation>
+    </message>
+    <message>
+        <source>Bus to the hall: Master (M)</source>
+        <translation>Шина в зал: Мастер (M)</translation>
+    </message>
+    <message>
+        <source>Bus to the hall: %1</source>
+        <translation>Шина в зал: %1</translation>
+    </message>
+    <message>
+        <source>What the hall hears from the calls - it is cut out of this input. «Automatic: all call guests» - every call input at once, however many guests. Or the bus you send to the hall, or the output device the hall&apos;s sound plays from - when clips or music also play there and should be cut out too. It must not contain this input itself.</source>
+        <translation>Что зал слышит из звонков — это вырезается из этого входа. «Автоматически: все гости звонков» — все входы-звонки сразу, сколько бы ни было гостей. Или шина, которую вы отдаёте в зал, или устройство вывода, с которого звучит зал, — если там играют ещё клипы или музыка и их тоже нужно вырезать. В нём не должно быть самого этого входа.</translation>
+    </message>
+    <message>
+        <source>Put it on the input that hears the hall&apos;s speakers (a microphone, or the hall&apos;s sound from the desk / the OB van). The guests&apos; voices are cut out of it, so the return buses to the guests come clean: nobody hears himself. The guests still hear each other - straight from the calls. The voices in the hall are not changed. Not needed with headphones.</source>
+        <translation>Включайте на входе, который слышит колонки зала (микрофон или звук зала с пульта / ПТС). Голоса гостей вырезаются из него, и возвратные шины гостям приходят чистыми: никто не слышит сам себя. Друг друга гости слышат по-прежнему — напрямую из звонков. Голоса в зале не меняются. С наушниками не нужно.</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>

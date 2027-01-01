@@ -31,18 +31,18 @@ namespace aecui {
 inline QString RefName(const std::string &key, int busCount)
 {
 	if (key == myobs::aec::kCallsRef)
-		return TR("Sound", "Automatic: the call guests' voices");
+		return TR("Sound", "Automatic: all call guests");
 	if (key == myobs::aec::kHeadphonesRef)
 		return TR("Sound", "Headphones / monitoring");
 	for (int b = 0; b < busCount; b++)
 		if (key == myobs::aec::BusRef(b))
-			return b == 0 ? TR("Sound", "Master (M)") : TR("Sound", "Bus %1").arg(audioui::BusLetter(b));
+			return b == 0 ? TR("Sound", "Bus to the hall: Master (M)") : TR("Sound", "Bus to the hall: %1").arg(audioui::BusLetter(b));
 	if (key.rfind("dev:", 0) == 0) {
 		const std::string id = key.substr(4);
 		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices())
 			if (d.id == id)
-				return TR("Sound", "Device: %1").arg(QString::fromStdString(d.name));
-		return TR("Sound", "Device: %1").arg(QString::fromStdString(id));
+				return TR("Sound", "Output to the hall: %1").arg(QString::fromStdString(d.name));
+		return TR("Sound", "Output to the hall: %1").arg(QString::fromStdString(id));
 	}
 	return QString::fromStdString(key);
 }
@@ -63,11 +63,11 @@ public:
 		on_->setToolTip(TR("Sound", "Removes from this microphone what the speakers play: a call guest who comes out of the studio speakers and back into the microphone no longer hears himself. Runs after the channels and the gain, before the gate and EQ."));
 		row->addWidget(on_);
 		row->addSpacing(8);
-		auto *refLabel = new QLabel(TR("Sound", "Signal to cut out (the guest's return)"), this);
+		auto *refLabel = new QLabel(TR("Sound", "Cut out (the guests as the hall hears them)"), this);
 		refLabel->setWordWrap(true);
 		row->addWidget(refLabel);
 		ref_ = new QComboBox(this);
-		ref_->setToolTip(TR("Sound", "What is cut out of this input so that the guest does not hear himself come back. «Automatic» takes the voices of all call guests itself - nothing to choose. Choose a bus or a device only if more than the guest plays in the speakers (clips, music) and that should be cut out too. It must not contain this input itself."));
+		ref_->setToolTip(TR("Sound", "What the hall hears from the calls - it is cut out of this input. «Automatic: all call guests» - every call input at once, however many guests. Or the bus you send to the hall, or the output device the hall's sound plays from - when clips or music also play there and should be cut out too. It must not contain this input itself."));
 		row->addWidget(ref_, 1);
 		row->addSpacing(8);
 		auto *strengthLabel = new QLabel(TR("Sound", "Strength"), this);
@@ -89,9 +89,10 @@ public:
 		row2->addWidget(delay_, 1);
 		v->addLayout(row2);
 		/* what it is for, in a sentence: it is not an effect on the voice */
-		auto *what = new QLabel(TR("Sound", "For a microphone (or the hall's sound from the desk) that hears the speakers: the call guest's voice is taken "
-						     "out of this input, so the guest does not hear himself come back. Just turn it on - the guest's voice is found by "
-						     "itself. The voices in the studio are not changed. Not needed with headphones."),
+		auto *what = new QLabel(TR("Sound", "Put it on the input that hears the hall's speakers (a microphone, or the hall's sound from the desk / the OB van). "
+						     "The guests' voices are cut out of it, so the return buses to the guests come clean: nobody hears himself. "
+						     "The guests still hear each other - straight from the calls. The voices in the hall are not changed. "
+						     "Not needed with headphones."),
 					this);
 		what->setObjectName("settingsNote");
 		what->setWordWrap(true);
@@ -156,7 +157,7 @@ private:
 		}
 		for (const myobs::AudioDeviceInfo &d : myobs::ListOutputDevices()) {
 			const std::string k = myobs::aec::DeviceRef(d.id);
-			ref_->addItem(TR("Sound", "Device: %1").arg(QString::fromStdString(d.name)), QString::fromStdString(k));
+			ref_->addItem(TR("Sound", "Output to the hall: %1").arg(QString::fromStdString(d.name)), QString::fromStdString(k));
 		}
 		if (ref_->findData(QString::fromStdString(s_.ref)) < 0) /* a saved bus or device that is not there now */
 			ref_->addItem(RefName(s_.ref, busCount_), QString::fromStdString(s_.ref));
