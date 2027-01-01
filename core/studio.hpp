@@ -62,6 +62,9 @@ struct StudioExtras {
 	StudioCamOffset cam[kStudioMaxAngles];
 	StudioObjOffset obj[kStudioMaxScreens + 1];
 	double reflStrength = 0.24, reflLength = 0.45, reflGap = 0.0, reflFade = 2.0;
+	// the background (built-in look or an input): brightness and saturation (1 = as is), hue turn (degrees),
+	// size (1 = as is) and shift (fractions of its width / height; + right / up)
+	double bgBright = 1.0, bgSat = 1.0, bgHue = 0.0, bgZoom = 1.0, bgX = 0.0, bgY = 0.0;
 };
 // what the camera showed last: for the editor's handles (objects in world units)
 struct StudioViewObject {

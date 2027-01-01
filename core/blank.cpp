@@ -102,6 +102,12 @@ void BlankUpdate(void *data, obs_data_t *s)
 		x.reflLength = num("studio_refl_length", x.reflLength);
 		x.reflGap = num("studio_refl_gap", x.reflGap);
 		x.reflFade = num("studio_refl_fade", x.reflFade);
+		x.bgBright = std::clamp(num("studio_bg_bright", 1.0), 0.0, 3.0);
+		x.bgSat = std::clamp(num("studio_bg_sat", 1.0), 0.0, 3.0);
+		x.bgHue = std::clamp(num("studio_bg_hue", 0.0), -180.0, 180.0);
+		x.bgZoom = std::clamp(num("studio_bg_zoom", 1.0), 0.25, 4.0);
+		x.bgX = std::clamp(num("studio_bg_x", 0.0), -1.0, 1.0);
+		x.bgY = std::clamp(num("studio_bg_y", 0.0), -1.0, 1.0);
 		StudioSetExtras(d->st, x);
 	}
 	if (t >= 0 && d->st)

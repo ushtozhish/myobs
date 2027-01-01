@@ -10286,6 +10286,50 @@ I / O — точка входа / выхода на текущем кадре; E
         <source>Face effects of the input itself: beauty and masks following the faces</source>
         <translation>Эффекты лица самого входа: красота и маски, следующие за лицами</translation>
     </message>
+    <message>
+        <source>Studio background</source>
+        <translation>Фон студии</translation>
+    </message>
+    <message>
+        <source>Background brightness</source>
+        <translation>Яркость фона</translation>
+    </message>
+    <message>
+        <source>Saturation</source>
+        <translation>Насыщенность</translation>
+    </message>
+    <message>
+        <source>Hue</source>
+        <translation>Оттенок</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Размер</translation>
+    </message>
+    <message>
+        <source>Shift ←→</source>
+        <translation>Сдвиг ←→</translation>
+    </message>
+    <message>
+        <source>Shift ↓↑</source>
+        <translation>Сдвиг ↓↑</translation>
+    </message>
+    <message>
+        <source>Reflections of the screens in the floor</source>
+        <translation>Отражения экранов в полу</translation>
+    </message>
+    <message>
+        <source>Reflection strength</source>
+        <translation>Сила отражения</translation>
+    </message>
+    <message>
+        <source>Reflection length</source>
+        <translation>Длина отражения</translation>
+    </message>
+    <message>
+        <source>Gap to the screen</source>
+        <translation>Отступ от экрана</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>

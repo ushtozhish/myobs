@@ -1619,8 +1619,10 @@ public:
 	{
 		if (index < 0 || index >= (int)inputs_.size())
 			return;
-		if (!layersWin_)
+		if (!layersWin_) {
 			layersWin_ = new layersui::LayersWindow(sw_, [this]() { ScheduleSave(); }, window());
+			layersWin_->studioChanged = [this]() { QMetaObject::invokeMethod(this, [this]() { RebuildTiles(); }, Qt::QueuedConnection); };
+		}
 		layersWin_->Open(index);
 	}
 	void OpenColor(int index)

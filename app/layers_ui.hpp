@@ -26,6 +26,7 @@
 
 #include "blank.hpp"
 #include "studio.hpp"
+#include "studio_panel.hpp"
 #include "commands.hpp"
 #include "layers.hpp"
 #include "switcher.hpp"
@@ -52,6 +53,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QShortcut>
 #include <QSpinBox>
 #include <QTimer>
@@ -537,6 +539,8 @@ private:
 
 class LayersWindow : public QDialog {
 public:
+	std::function<void()> studioChanged; /* a studio's template or screens changed here: the tiles are rebuilt */
+
 	LayersWindow(myobs::Switcher *sw, std::function<void()> saved, QWidget *parent)
 		: QDialog(parent), sw_(sw), saved_(std::move(saved))
 	{
@@ -810,6 +814,16 @@ public:
 		form->addRow(full);
 		form->addRow(centre);
 		mid->addWidget(fieldsBox);
+		/* «3D студия»: the same as the tile's panel (template, what is where, «Set up the studio…») and every
+		 * background and reflection setting */
+		studioSide_ = new QScrollArea(this);
+		studioSide_->setObjectName("studioSide");
+		studioSide_->setWidgetResizable(true);
+		studioSide_->setFrameShape(QFrame::NoFrame);
+		studioSide_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		studioSide_->setFixedWidth(330);
+		studioSide_->setVisible(false);
+		mid->addWidget(studioSide_);
 		root->addLayout(mid, 1);
 
 		auto *hint = new QLabel(TR("Layers", "Mouse: drag = move, corners = size (Shift: free), sides = stretch, round handle = rotate, "
@@ -1234,6 +1248,33 @@ private:
 	QComboBox *studioSpeed_ = nullptr;
 	std::vector<QPushButton *> studioBtns_;
 	int studioTmpl_ = -2;
+	QScrollArea *studioSide_ = nullptr;
+	int sideFor_ = -1, sideTmpl_ = -2;
+	bool sidePending_ = false;
+	/* the side panel of a studio input, rebuilt when the input or its template changes (later: it may be
+	 * the panel's own control that changed it) */
+	void BuildStudioSide()
+	{
+		sidePending_ = false;
+		obs_source_t *src = sw_->InputSource(host());
+		const int tmpl = src ? myobs::StudioTemplateOf(src) : -1;
+		sideFor_ = host();
+		sideTmpl_ = tmpl;
+		studioSide_->setVisible(tmpl >= 0);
+		if (tmpl < 0) {
+			delete studioSide_->takeWidget();
+			return;
+		}
+		auto *panel = new studioui::StudioPanel(sw_, host(), nullptr, true);
+		panel->onSave = [this]() { Changed(); };
+		panel->onSettings = [this]() {
+			Changed();
+			if (studioChanged)
+				studioChanged();
+		};
+		delete studioSide_->takeWidget();
+		studioSide_->setWidget(panel);
+	}
 	/* the studio's angle buttons (rebuilt with the template), the one the camera is at checked; the rows named by role */
 	void FillStudio()
 	{
@@ -1258,6 +1299,10 @@ private:
 				studioAngles_->addWidget(b);
 				studioBtns_.push_back(b);
 			}
+		}
+		if ((host() != sideFor_ || tmpl != sideTmpl_) && !sidePending_) {
+			sidePending_ = true;
+			QMetaObject::invokeMethod(this, [this]() { BuildStudioSide(); }, Qt::QueuedConnection);
 		}
 		const int at = src ? myobs::StudioAngleOf(src) : -1;
 		for (int a = 0; a < (int)studioBtns_.size(); a++)

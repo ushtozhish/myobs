@@ -8,6 +8,7 @@
 #include "i18n.hpp"
 #include "studio.hpp"
 #include "studio_editor.hpp"
+#include "studio_tune.hpp"
 #include "switcher.hpp"
 
 #include <QCheckBox>
@@ -32,7 +33,8 @@ public:
 	std::function<void()> onSettings; /* the input's settings changed (template, straight): save, rebuild the tile */
 	std::function<void()> onSave;     /* the studio editor changed settings: save only */
 
-	StudioPanel(myobs::Switcher *sw, int input, QWidget *parent) : QWidget(parent), sw_(sw), input_(input)
+	/* full: the «Layers» window (every background and reflection setting); otherwise the tile's short set */
+	StudioPanel(myobs::Switcher *sw, int input, QWidget *parent, bool full = false) : QWidget(parent), sw_(sw), input_(input)
 	{
 		setObjectName("studioPanel");
 		obs_source_t *src = sw_->InputSource(input_);
@@ -130,6 +132,15 @@ public:
 		}
 		g->setColumnStretch(1, 1);
 		v->addLayout(g);
+		/* the reflections and the background's brightness right here; all of them in «Layers» */
+		if (src) {
+			auto *tune = new StudioTune(src, full, this);
+			tune->onChanged = [this]() {
+				if (onSave)
+					onSave();
+			};
+			v->addWidget(tune);
+		}
 		v->addStretch(1);
 		Fill();
 		timer_ = new QTimer(this);

@@ -203,6 +203,7 @@ uniform float rscale;
 uniform float rstrength;
 uniform float rfade;
 uniform float style;
+uniform float4 bgadj; /* the background: brightness, saturation, hue turn (radians), - */
 uniform float2 canvas;
 
 sampler_state def {
@@ -280,6 +281,29 @@ float3 Lin(float3 c)
 	return pow(saturate(c), float3(2.2, 2.2, 2.2));
 }
 
+/* the background's own adjustment (sRGB-ish values): hue turned around the grey axis, saturation, brightness */
+float3 Adj(float3 c)
+{
+	float y = dot(c, float3(0.299, 0.587, 0.114));
+	float i = dot(c, float3(0.596, -0.274, -0.322));
+	float q = dot(c, float3(0.211, -0.523, 0.312));
+	float cs = cos(bgadj.z);
+	float sn = sin(bgadj.z);
+	float i2 = (i * cs - q * sn) * bgadj.y;
+	float q2 = (i * sn + q * cs) * bgadj.y;
+	float3 o = float3(y + 0.956 * i2 + 0.621 * q2, y - 0.272 * i2 - 0.647 * q2, y - 1.106 * i2 + 1.703 * q2);
+	return max(o * bgadj.x, float3(0.0, 0.0, 0.0));
+}
+
+float4 PSBackImg(VertOut v) : TARGET
+{
+	float2 uv = UVAt(v.pix);
+	float c = Cover(v.pix, uv);
+	float4 t = image.Sample(def, saturate(uv));
+	float3 rgb = t.rgb / max(t.a, 0.0001);
+	return float4(Adj(rgb) * t.a, t.a) * (opacity * c);
+}
+
 float4 PSBack(VertOut v) : TARGET
 {
 	float2 uv = UVAt(v.pix);
@@ -327,7 +351,7 @@ float4 PSBack(VertOut v) : TARGET
 		}
 	}
 	col += glow * exp(-abs(uv.y - hz) * 120.0) * 0.45;
-	return float4(Lin(col) * c, c);
+	return float4(Lin(Adj(col)) * c, c);
 }
 
 technique Quad
@@ -354,6 +378,15 @@ technique Reflect
 	{
 		vertex_shader = VSMain(v);
 		pixel_shader  = PSReflect(v);
+	}
+}
+
+technique BackImg
+{
+	pass
+	{
+		vertex_shader = VSMain(v);
+		pixel_shader  = PSBackImg(v);
 	}
 }
 
@@ -900,14 +933,19 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 	}
 	if (fx && !full) {
 		/* the background: far behind, a little larger than the wide shot */
-		const double bz = -6.0, scale = (kCamZ - bz) / kCamZ * 1.12;
-		const Plane back = PlaneOf(0.0, 0.0, bz, sw * scale, sh * scale, 0.0);
+		const double bz = -6.0, scale = (kCamZ - bz) / kCamZ * 1.12 * ex.bgZoom;
+		const Plane back = PlaneOf(ex.bgX * sw * scale, ex.bgY * sh * scale, bz, sw * scale, sh * scale, 0.0);
+		{
+			vec4 adj;
+			vec4_set(&adj, (float)ex.bgBright, (float)ex.bgSat, (float)(ex.bgHue * 3.14159265358979 / 180.0), 0.0f);
+			gs_effect_set_vec4(gs_effect_get_param_by_name(fx, "bgadj"), &adj);
+		}
 		const PixMap bm = MapOf(cam, back, w, h);
 		if (bm.front) {
 			SetF(fx, "opacity", 1.0);
 			if (texOf[kStudioBgSlot]) {
 				gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), texOf[kStudioBgSlot]);
-				Draw(fx, "Quad", bm, w, h);
+				Draw(fx, "BackImg", bm, w, h);
 			} else {
 				SetF(fx, "style", look);
 				Draw(fx, "Back", bm, w, h);

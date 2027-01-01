@@ -10286,6 +10286,50 @@ I / O — ағымдағы кадрда кіру / шығу нүктесі; сү
         <source>Face effects of the input itself: beauty and masks following the faces</source>
         <translation>Кірістің өз бет әсерлері: беттерге ілесетін әдемілік пен маскалар</translation>
     </message>
+    <message>
+        <source>Studio background</source>
+        <translation>Студия фоны</translation>
+    </message>
+    <message>
+        <source>Background brightness</source>
+        <translation>Фон жарықтығы</translation>
+    </message>
+    <message>
+        <source>Saturation</source>
+        <translation>Қанықтық</translation>
+    </message>
+    <message>
+        <source>Hue</source>
+        <translation>Реңк</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Өлшемі</translation>
+    </message>
+    <message>
+        <source>Shift ←→</source>
+        <translation>Жылжыту ←→</translation>
+    </message>
+    <message>
+        <source>Shift ↓↑</source>
+        <translation>Жылжыту ↓↑</translation>
+    </message>
+    <message>
+        <source>Reflections of the screens in the floor</source>
+        <translation>Экрандардың едендегі шағылысы</translation>
+    </message>
+    <message>
+        <source>Reflection strength</source>
+        <translation>Шағылыс күші</translation>
+    </message>
+    <message>
+        <source>Reflection length</source>
+        <translation>Шағылыс ұзындығы</translation>
+    </message>
+    <message>
+        <source>Gap to the screen</source>
+        <translation>Экраннан аралық</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>
