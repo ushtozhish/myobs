@@ -6356,6 +6356,10 @@ Pictures on air change at once.</source>
         <source>Turn it on for the bus you give to the guests. The microphones in the hall catch the guests&apos; voices from the speakers - they are cut out of this bus, and the guests do not hear themselves. The calls themselves in this bus are not touched: the guests hear each other.</source>
         <translation>Включайте на шине, которую вы отдаёте гостям. Микрофоны в зале ловят голоса гостей из колонок — из этой шины они вырезаются, и гости не слышат сами себя. Сами звонки в этой шине не трогаются: гости слышат друг друга.</translation>
     </message>
+    <message>
+        <source>«%1» goes to both buses: its voice would be cut out of this one too. Take it out of the bus to the hall, or choose «Automatic: all call guests».</source>
+        <translation>«%1» идёт в обе шины: его голос тоже вырезался бы из этой. Уберите его из шины в зал или выберите «Автоматически: все гости звонков».</translation>
+    </message>
 </context>
 <context>
     <name>Stream</name>

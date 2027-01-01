@@ -186,8 +186,12 @@ private:
 	void Warn()
 	{
 		bool self = false;
-		if (bus_ >= 0) { /* a bus cannot cut out itself */
+		QString shared;
+		if (bus_ >= 0) { /* a bus cannot cut out itself, nor a bus carrying the same voices (they would go too) */
 			self = s_.ref == myobs::aec::BusRef(bus_);
+			for (int b = 0; b < myobs::kMaxBuses && !self; b++)
+				if (s_.ref == myobs::aec::BusRef(b))
+					shared = QString::fromStdString(a_.SharedInput(b, bus_));
 		} else {
 			for (int b = 0; b < myobs::kMaxBuses; b++)
 				if (s_.ref == myobs::aec::BusRef(b))
@@ -197,12 +201,19 @@ private:
 		}
 		if (s_.ref == myobs::aec::kCallsRef) /* the automatic reference is the guests alone: never this input */
 			self = false;
+		if (!shared.isEmpty() && s_.on) {
+			warn_->setText(TR("Sound", "«%1» goes to both buses: its voice would be cut out of this one too. Take it out of the bus to the hall, or choose «Automatic: all call guests».").arg(shared));
+			warn_->setVisible(true);
+			return;
+		}
 		warn_->setText(self && s_.on ? TR("Sound", "This input itself goes to the chosen signal: choose the bus or device of the guest's sound without this input, otherwise the cancelling works worse.")
 					    : QString());
 		warn_->setVisible(self && s_.on);
 	}
 	void Tick()
 	{
+		if (++warnEvery_ % 7 == 0) /* the routing may change while the window is open: about once a second */
+			Warn();
 		if (!myobs::aec::Available()) {
 			live_->setText(QString());
 			return;
@@ -231,6 +242,7 @@ private:
 	myobs::AudioBus &a_;
 	obs_source_t *src_;
 	int bus_ = -1;
+	int warnEvery_ = 0;
 	int busCount_;
 	std::function<void()> changed_;
 	std::shared_ptr<myobs::aec::Canceller> aec_;

@@ -104,6 +104,9 @@ public:
 	void Remove(obs_source_t *input);
 	void SetRoute(obs_source_t *input, int bus, bool on);
 	uint32_t Routes(obs_source_t *input) const;
+	// the name of an input (not a call) that goes to both buses ("" none): a bus cut out of the other would
+	// take its voice too (echo cancellation of a bus, aec_ui.hpp)
+	std::string SharedInput(int busA, int busB) const;
 	void SetAfv(obs_source_t *input, bool afv);
 	bool Afv(obs_source_t *input) const;
 	void SetAutomix(obs_source_t *input, bool on) { SetAfv(input, on); } // «Автомикс» = AFV

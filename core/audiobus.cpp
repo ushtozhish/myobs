@@ -439,6 +439,21 @@ uint32_t AudioBus::Routes(obs_source_t *input) const
 	return in ? in->routes : 0;
 }
 
+std::string AudioBus::SharedInput(int busA, int busB) const
+{
+	if (busA < 0 || busB < 0 || busA >= kMaxBuses || busB >= kMaxBuses)
+		return std::string();
+	std::lock_guard<std::mutex> lock(mutex_);
+	for (const Input &in : inputs_) {
+		const char *id = obs_source_get_unversioned_id(in.source);
+		if (id && std::strcmp(id, kCallSourceId) == 0)
+			continue;
+		if ((in.routes & (1u << busA)) && (in.routes & (1u << busB)))
+			return obs_source_get_name(in.source) ? obs_source_get_name(in.source) : "?";
+	}
+	return std::string();
+}
+
 void AudioBus::SetAfv(obs_source_t *input, bool afv)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
