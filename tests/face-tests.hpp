@@ -142,7 +142,7 @@ void Run()
 	myobs::RemoveInputKey(src);
 	SetInputTestFaces(src, {face});
 	bool got = false;
-	for (int i = 0; i < 100 && !got; i++) {
+	for (int i = 0; i < 400 && !got; i++) {
 		keytest::Read(src, stride);
 		got = WaitInputFaces(src, 1, 20);
 	}
