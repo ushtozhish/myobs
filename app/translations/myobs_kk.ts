@@ -14482,6 +14482,22 @@ Shift + оң жақ шерту немесе Ctrl + шерту — не көрс�
         <source>Could not: %1</source>
         <translation>Болмады: %1</translation>
     </message>
+    <message>
+        <source>Marks network: on</source>
+        <translation>Белгілер желісі: қосулы</translation>
+    </message>
+    <message>
+        <source>Marks network: off</source>
+        <translation>Белгілер желісі: өшірулі</translation>
+    </message>
+    <message>
+        <source>The network of the marks works only while it is on. Off: it leaves the video card and the processor; the objects already found stay in the key. It turns on by itself when you mark or recalculate, and off by itself 20 s after the last object was found</source>
+        <translation>Белгілер желісі тек қосулы кезде жұмыс істейді. Өшірулі — бейнекарта мен процессорды босатады; табылған нысандар кейде қалады. Белгі қойғанда немесе «Қайта есептеу» басқанда өзі қосылады, соңғы нысан табылғаннан кейін 20 с өткенде өзі өшеді</translation>
+    </message>
+    <message>
+        <source>Segment Anything 2.1 (Tiny) is off: it takes no video card and no processor. The objects already found stay in the key; the network loads with the next mark.</source>
+        <translation>Segment Anything 2.1 (Tiny) өшірулі: бейнекарта мен процессорды алмайды. Табылған нысандар кейде қалады; желі келесі белгімен жүктеледі.</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>

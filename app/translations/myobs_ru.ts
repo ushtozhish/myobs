@@ -14494,6 +14494,22 @@ Shift + правый клик или Ctrl + клик — что показыва
         <source>Could not: %1</source>
         <translation>Не получилось: %1</translation>
     </message>
+    <message>
+        <source>Marks network: on</source>
+        <translation>Нейросеть меток: вкл</translation>
+    </message>
+    <message>
+        <source>Marks network: off</source>
+        <translation>Нейросеть меток: выкл</translation>
+    </message>
+    <message>
+        <source>The network of the marks works only while it is on. Off: it leaves the video card and the processor; the objects already found stay in the key. It turns on by itself when you mark or recalculate, and off by itself 20 s after the last object was found</source>
+        <translation>Нейросеть меток работает, только пока она включена. Выключена — освобождает видеокарту и процессор; уже найденные объекты остаются в кее. Включается сама, когда вы ставите метку или нажимаете «Пересчитать», и выключается сама через 20 с после того, как найден последний объект</translation>
+    </message>
+    <message>
+        <source>Segment Anything 2.1 (Tiny) is off: it takes no video card and no processor. The objects already found stay in the key; the network loads with the next mark.</source>
+        <translation>Segment Anything 2.1 (Tiny) выключена: не занимает видеокарту и процессор. Уже найденные объекты остаются в кее; нейросеть загрузится со следующей меткой.</translation>
+    </message>
 </context>
 <context>
     <name>Color</name>

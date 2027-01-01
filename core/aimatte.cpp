@@ -164,6 +164,10 @@ std::unique_ptr<Ort::Session> Open(const std::string &file, bool allowGpu, bool 
 		try {
 			Ort::SessionOptions o;
 			o.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+			/* the pool's threads sleep between runs: by default they spin a while after each run, and a network
+			 * run every frame (or a network loaded and waiting) keeps processor cores busy for nothing */
+			o.AddConfigEntry("session.intra_op.allow_spinning", "0");
+			o.AddConfigEntry("session.inter_op.allow_spinning", "0");
 			if (dml) {
 				/* DirectML wants these two (its own memory planning, one stream) */
 				o.DisableMemPattern();

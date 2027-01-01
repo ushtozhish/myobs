@@ -32,6 +32,8 @@
 #include "aisegment.hpp"
 #include "switcher.hpp"
 
+#include <thread>
+
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -1149,6 +1151,8 @@ public:
 		auto *modes = new QButtonGroup(this);
 		for (QPushButton *b : {modeChroma_, modeLuma_, modeAi_}) {
 			b->setCheckable(true);
+			/* the chosen mode must be seen at a glance */
+			b->setStyleSheet("QPushButton:checked { background: #f28c1e; color: #111; border: 1px solid #f28c1e; font-weight: bold; }");
 			modes->addButton(b);
 			top->addWidget(b);
 		}
@@ -1754,6 +1758,7 @@ protected:
 	{
 		ApplyNow();
 		grab_->SetSource(nullptr);
+		SegUnload(); /* the window closed: the marks network goes, the masks stay */
 		QDialog::hideEvent(e);
 	}
 	void showEvent(QShowEvent *e) override
@@ -2085,6 +2090,15 @@ private:
 	template <class Section> void BuildMarks(QWidget *panel, QVBoxLayout *pv, Section &section)
 	{
 		section(TR("Key", "AI marks (objects)"));
+		segOn_ = new QPushButton(panel);
+		segOn_->setObjectName("keyMarksNet");
+		segOn_->setCheckable(true);
+		segOn_->setToolTip(TR("Key", "The network of the marks works only while it is on. Off: it leaves the video card and the processor; "
+					     "the objects already found stay in the key. It turns on by itself when you mark or recalculate, "
+					     "and off by itself 20 s after the last object was found"));
+		segOn_->setStyleSheet("QPushButton:checked { background: #2f7d46; color: white; border: 1px solid #3ea85c; }");
+		pv->addWidget(segOn_);
+		SegOnText();
 		marks_ = new QPushButton(TR("Key", "Mark objects on the picture"), panel);
 		marks_->setObjectName("keyMarks");
 		marks_->setCheckable(true);
@@ -2202,6 +2216,16 @@ private:
 			FillObjects();
 		});
 		connect(objRecalc_, &QPushButton::clicked, this, [this]() { SegRecalculate(); });
+		connect(segOn_, &QPushButton::toggled, this, [this](bool on) {
+			SegOnText();
+			if (segOnSilent_)
+				return;
+			if (on)
+				SegEnsureImage();
+			else
+				SegUnload();
+			ShowSeg();
+		});
 		segTimer_ = new QTimer(this);
 		segTimer_->setInterval(100);
 		connect(segTimer_, &QTimer::timeout, this, [this]() { SegTick(); });
@@ -2276,12 +2300,40 @@ private:
 	/* the network, its picture of the input, the objects waiting for a mask */
 	void SegEnsureImage()
 	{
+		SegSetOn(true);
+		segIdle_.start();
 		if (!seg_)
 			seg_ = std::make_unique<myobs::AiSegmenter>();
 		if (!segHave_ && !segWant_) {
 			segWant_ = true;
 			segWantSince_.start();
 		}
+	}
+	void SegOnText()
+	{
+		if (segOn_)
+			segOn_->setText(segOn_->isChecked() ? TR("Key", "Marks network: on") : TR("Key", "Marks network: off"));
+	}
+	void SegSetOn(bool on)
+	{
+		if (!segOn_ || segOn_->isChecked() == on)
+			return;
+		segOnSilent_ = true;
+		segOn_->setChecked(on);
+		segOnSilent_ = false;
+	}
+	/* the network out of the video card and the processor; the masks already found stay in the key */
+	void SegUnload()
+	{
+		SegSetOn(false);
+		if (marks_ && marks_->isChecked())
+			marks_->setChecked(false);
+		segGen_++;
+		segHave_ = segWant_ = false;
+		segPending_.clear();
+		if (seg_) /* its thread may be in the middle of a picture (seconds on the processor): stopped aside */
+			std::thread([s = std::move(seg_)]() mutable { s.reset(); }).detach();
+		seg_.reset();
 	}
 	void SegRequest(int i)
 	{
@@ -2342,6 +2394,13 @@ private:
 	{
 		if (!seg_ || !isVisible())
 			return;
+		if (SegBusy() || (marks_ && marks_->isChecked()))
+			segIdle_.start();
+		else if (segIdle_.isValid() && segIdle_.elapsed() > 20000) { /* nothing to find: the network goes */
+			SegUnload();
+			ShowSeg();
+			return;
+		}
 		if (segWant_) {
 			std::vector<uint8_t> rgba;
 			uint32_t w = 0, h = 0;
@@ -2393,7 +2452,7 @@ private:
 		if (!myobs::AiAvailable(&why)) {
 			t = TR("Key", "The network is not available: %1").arg(QString::fromStdString(why));
 		} else if (!seg_) {
-			t = TR("Key", "Segment Anything 2.1 (Tiny) - loads with the first mark.");
+			t = TR("Key", "Segment Anything 2.1 (Tiny) is off: it takes no video card and no processor. The objects already found stay in the key; the network loads with the next mark.");
 		} else {
 			const myobs::SegStatus s = seg_->Status();
 			t = "Segment Anything 2.1 (Tiny)";
@@ -2425,6 +2484,9 @@ private:
 	int selObject_ = -1;
 	bool segHave_ = false, segWant_ = false;
 	QElapsedTimer segWantSince_;
+	QElapsedTimer segIdle_;
+	QPushButton *segOn_ = nullptr;
+	bool segOnSilent_ = false;
 	uint32_t segW_ = 0, segH_ = 0;
 	uint64_t segGen_ = 1;
 	std::vector<int> segPending_;

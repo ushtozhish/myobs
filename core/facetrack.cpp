@@ -699,6 +699,8 @@ void FaceTracker::Impl::Run()
 			try {
 				Ort::SessionOptions o;
 				o.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+				o.AddConfigEntry("session.intra_op.allow_spinning", "0"); /* no idle spinning (aimatte.cpp) */
+				o.AddConfigEntry("session.inter_op.allow_spinning", "0");
 				if (dml) {
 					o.DisableMemPattern();
 					o.SetExecutionMode(ExecutionMode::ORT_SEQUENTIAL);

@@ -11,6 +11,7 @@
 #include <util/platform.h>
 
 #include <algorithm>
+#include <thread>
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -1387,6 +1388,45 @@ void SetAiAudio(KeyFilter *f, int64_t ns)
 	obs_source_set_sync_offset(parent, user + ns);
 }
 
+/* «AI: человек» no longer used (another key mode): the network and its pictures go. The network's thread is
+ * stopped on a thread of its own (it may be in the middle of a run): the picture is never held up. */
+void ReleaseAi(KeyFilter *f)
+{
+	std::unique_ptr<AiMatter> old;
+	{
+		std::lock_guard<std::mutex> lock(f->m);
+		old = std::move(f->ai);
+	}
+	if (old)
+		std::thread([m = std::move(old)]() mutable { m.reset(); }).detach();
+	for (gs_stagesurf_t *&s : f->stage) {
+		if (s)
+			gs_stagesurface_destroy(s);
+		s = nullptr;
+	}
+	f->stageFrame[0] = f->stageFrame[1] = 0;
+	if (f->feed) {
+		gs_texrender_destroy(f->feed);
+		f->feed = nullptr;
+	}
+	if (f->alphaTex) {
+		gs_texture_destroy(f->alphaTex);
+		f->alphaTex = nullptr;
+	}
+	for (AiFrame &r : f->ring) { /* the frames the alpha waited for: full-size pictures on the video card */
+		if (r.tr)
+			gs_texrender_destroy(r.tr);
+		r.tr = nullptr;
+		r.frame = 0;
+	}
+	f->ringNext = 0;
+	f->alphaFrame = 0;
+	f->alphaBuf.clear();
+	f->alphaBuf.shrink_to_fit();
+	f->aiLastFrame = 0;
+	blog(LOG_INFO, "[MyOBS Key] «AI: person» network unloaded (another key mode)");
+}
+
 /* «AI: человек», once per engine frame (the first render of the frame; graphics thread, inside the filter's
  * begin): the input into the ring of frames, a smaller copy to the network (read back a frame later: no
  * wait for the GPU), the newest alpha up to the GPU. Returns the frame of the picture the shown alpha
@@ -1614,6 +1654,8 @@ void Render(void *data, gs_effect_t *)
 			SetAiAudio(f, 0);
 			std::fill(std::begin(f->delayWin), std::end(f->delayWin), 0);
 		}
+		if (p.mode != 2 && f->ai) /* not AI any more: the network leaves the video card and the processor */
+			ReleaseAi(f);
 		if (p.mode == 2) {
 			aiPicture = AiStep(f, e, p, cx, cy, aiQuality);
 			if (f->alphaTex) {
