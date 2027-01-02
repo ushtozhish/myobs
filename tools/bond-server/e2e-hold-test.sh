@@ -53,10 +53,14 @@ cp status.json status-held.json 2>/dev/null
 echo "status while the stream is away:"; cat status-held.json
 sleep 7 # 14 s away in all
 field 14 > field2.log 2>&1 &
-sleep 6
+for i in $(seq 1 24); do # live again within 12 s (a key frame, the decoder's probe; a busy runner is slower)
+	sleep 0.5
+	grep -q '"hold":{"on":true,"running":true,"live":true' status.json && break
+done
+echo "  live again after the stream came back: ~$((i / 2)) s"
 cp status.json status-back.json 2>/dev/null
 echo "status after it came back:"; cat status-back.json
-sleep 12
+sleep $((18 - i / 2))
 
 probe() { ffprobe -v error -select_streams v:0 -show_entries packet=dts_time -of csv=p=0 sink.flv 2>/dev/null | tr -d '\r' | sort -g; }
 frames=$(probe | wc -l)

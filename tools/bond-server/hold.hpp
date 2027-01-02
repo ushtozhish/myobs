@@ -338,7 +338,9 @@ private:
 		const std::string W = std::to_string(set_.w), H = std::to_string(set_.h);
 		const std::string vf = "scale=" + W + ":" + H + ":force_original_aspect_ratio=decrease,pad=" + W + ":" + H +
 				       ":(ow-iw)/2:(oh-ih)/2,fps=" + std::to_string(set_.fpsNum) + "/" + std::to_string(set_.fpsDen) + ",format=yuv420p";
-		return {ffmpeg_, "-hide_banner", "-loglevel", "error", "-nostats", "-fflags", "nobuffer", "-rtsp_transport", "tcp",
+		return {ffmpeg_, "-hide_banner", "-loglevel", "error", "-nostats", "-fflags", "nobuffer",
+			/* back on air fast: a second of probing (the first key frame), not FFmpeg's five */
+			"-analyzeduration", "1000000", "-probesize", "1000000", "-rtsp_transport", "tcp",
 			"-i", "rtsp://127.0.0.1:" + std::to_string(rtspPort_) + "/live", "-map", "0:v:0", "-vf", vf, "-f", "rawvideo", "pipe:1",
 			"-map", "0:a:0?", "-ac", "2", "-ar", "48000", "-f", "s16le", "pipe:3"};
 	}

@@ -397,9 +397,9 @@ inline QImage SlateImage(const Cfg &c, int w, int h)
 	p.setFont(big);
 	p.setPen(QColor("#f2f4f7"));
 	p.drawText(QRect(w / 12, (int)(h * 0.34), w * 10 / 12, h / 7), Qt::AlignCenter | Qt::TextWordWrap, SlateTitle(c));
-	QFont small("Segoe UI");
-	small.setPixelSize(std::max(10, h / 30));
-	p.setFont(small);
+	QFont sub("Segoe UI"); /* (not «small»: a macro of Windows' headers) */
+	sub.setPixelSize(std::max(10, h / 30));
+	p.setFont(sub);
 	p.setPen(QColor("#aeb8c8"));
 	p.drawText(QRect(w / 10, (int)(h * 0.50), w * 8 / 10, h / 8), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, SlateLine(c));
 	return img;
