@@ -179,7 +179,7 @@ inline Cfg LoadCfg()
 	c.os = o["os"].toString();
 	c.bondPort = std::clamp(o["bond_port"].toInt(5000), 1, 65535);
 	c.srtPort = std::clamp(o["srt_port"].toInt(8890), 1, 65535);
-	c.latency = std::clamp(o["latency"].toInt(2000), 120, 8000);
+	c.latency = std::clamp(o["latency"].toInt(2000), 120, 20000);
 	c.broadcast = o["broadcast"].toBool(false);
 	for (const QJsonValue &ip : o["bond_ips"].toArray())
 		c.bondIps << ip.toString();
@@ -474,9 +474,9 @@ inline bool FieldCfg(const Cfg &c, outputsui::SrtCfg &out)
 	int latency = c.latency;
 	if (q.hasQueryItem("latency")) {
 		const qint64 l = q.queryItemValue("latency").toLongLong();
-		latency = (int)(l < 10000 ? l : l / 1000); /* ms, or FFmpeg's µs */
+		latency = (int)(l < 100000 ? l : l / 1000); /* ms, or FFmpeg's µs (20 ms = 20000 µs … 20 s = 20000 ms: µs from 100000) */
 	}
-	out.latency = std::clamp(latency, 20, 8000);
+	out.latency = std::clamp(latency, 20, 20000);
 	out.streamId = q.queryItemValue("streamid", QUrl::FullyDecoded);
 	out.passphrase = q.hasQueryItem("passphrase") ? q.queryItemValue("passphrase", QUrl::FullyDecoded) : c.passphrase;
 	out.bondIps = c.bondIps;
@@ -1723,12 +1723,12 @@ private:
 		/* the buffer: how long a lost packet may take to come again over any connection */
 		latency_ = new QSpinBox(f);
 		latency_->setObjectName("bondLatency");
-		latency_->setRange(120, 8000);
+		latency_->setRange(120, 20000);
 		latency_->setSingleStep(250);
 		latency_->setSuffix(TR("Bond", " ms"));
 		latency_->setValue(cfg_.latency);
 		latency_->setToolTip(TR("Bond", "The picture comes this much later, but a packet lost on one connection has this long to come again over another. "
-						  "Mobile internet: 3000–4000 ms. It applies at the next «Start sending»."));
+						  "Mobile internet: 3000–4000 ms; a bad one with drops of a few seconds: 8000–10000 ms (up to 20000). A total silence of all connections longer than about 4 s still breaks the stream. It applies at the next «Start sending»."));
 		g->addWidget(Text(TR("Bond", "Delay (buffer)"), f), 3, 0);
 		g->addWidget(latency_, 3, 1);
 		latencyHint_ = Note(QString(), f);
@@ -1796,14 +1796,14 @@ private:
 		int latency = c.latency;
 		if (q.hasQueryItem("latency")) {
 			const qint64 l = q.queryItemValue("latency").toLongLong();
-			latency = (int)(l < 10000 ? l : l / 1000);
+			latency = (int)(l < 100000 ? l : l / 1000);
 		}
 		OBSDataAutoRelease s = obs_data_create();
 		obs_data_set_string(s, "proto", "srt");
 		obs_data_set_string(s, "mode", "caller");
 		obs_data_set_string(s, "host", (u.host().isEmpty() ? c.host.trimmed() : u.host()).toUtf8().constData());
 		obs_data_set_int(s, "port", u.port(c.srtPort));
-		obs_data_set_int(s, "latency", std::clamp(latency, 20, 8000));
+		obs_data_set_int(s, "latency", std::clamp(latency, 20, 20000));
 		obs_data_set_string(s, "passphrase",
 				    (q.hasQueryItem("passphrase") ? q.queryItemValue("passphrase", QUrl::FullyDecoded) : c.passphrase).toUtf8().constData());
 		obs_data_set_string(s, "streamid", q.queryItemValue("streamid", QUrl::FullyDecoded).toUtf8().constData());
@@ -1988,7 +1988,7 @@ private:
 						slowest = l.rttMs;
 			QString hint;
 			if (slowest > 0) {
-				const int need = std::clamp(((slowest * 4 + 249) / 250) * 250, 1000, 8000);
+				const int need = std::clamp(((slowest * 4 + 249) / 250) * 250, 1000, 20000);
 				hint = need > latency_->value()
 					       ? QString("<span style='color:#e07b1e'>%1</span>").arg(TR("Bond", "needed now: %1 ms (the slowest connection answers in %2 ms) — the picture may break").arg(need).arg(slowest).toHtmlEscaped())
 					       : TR("Bond", "enough: the slowest connection answers in %1 ms").arg(slowest).toHtmlEscaped();

@@ -16275,6 +16275,10 @@ If you did not change the server, press «No»: someone may be in the middle of 
         <source>No platform is marked «Go live»: add YouTube and the others in Settings → Stream.</source>
         <translation>Ни одна площадка не отмечена «В эфир»: добавьте YouTube и другие в Настройки → Стрим.</translation>
     </message>
+    <message>
+        <source>The picture comes this much later, but a packet lost on one connection has this long to come again over another. Mobile internet: 3000–4000 ms; a bad one with drops of a few seconds: 8000–10000 ms (up to 20000). A total silence of all connections longer than about 4 s still breaks the stream. It applies at the next «Start sending».</source>
+        <translation>Картинка приходит на столько позже, зато потерянный на одной линии пакет успевает прийти заново по другой. Мобильный интернет: 3000–4000 мс; плохой, с провалами на несколько секунд: 8000–10000 мс (до 20000). Полная тишина всех подключений дольше ~4 с всё равно обрывает поток. Применяется при следующем «Начать отправку».</translation>
+    </message>
 </context>
 <context>
     <name>Face</name>

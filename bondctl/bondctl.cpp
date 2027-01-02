@@ -1561,7 +1561,7 @@ bool Uninstall(const Access &a, std::string *error)
  * srtla:// address but «mode» on to the SRT output) */
 static std::string SrtParams(const std::string &streamid, const Settings &s, int latencyMs)
 {
-	const int ms = std::clamp(latencyMs, 20, 8000);
+	const int ms = std::clamp(latencyMs, 20, 20000);
 	std::string q = "?streamid=" + streamid;
 	if (!s.passphrase.empty())
 		q += "&passphrase=" + s.passphrase;

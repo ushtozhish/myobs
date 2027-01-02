@@ -16263,6 +16263,10 @@ If you did not change the server, press «No»: someone may be in the middle of 
         <source>No platform is marked «Go live»: add YouTube and the others in Settings → Stream.</source>
         <translation>Бірде-бір платформа «Эфирге» белгіленбеген: YouTube және басқаларын Баптаулар → Стрим ішінде қосыңыз.</translation>
     </message>
+    <message>
+        <source>The picture comes this much later, but a packet lost on one connection has this long to come again over another. Mobile internet: 3000–4000 ms; a bad one with drops of a few seconds: 8000–10000 ms (up to 20000). A total silence of all connections longer than about 4 s still breaks the stream. It applies at the next «Start sending».</source>
+        <translation>Сурет осынша кеш келеді, бірақ бір желіде жоғалған пакет басқасымен қайта келуге үлгереді. Мобильді интернет: 3000–4000 мс; бірнеше секундтық үзілістері бар нашар интернет: 8000–10000 мс (20000-ға дейін). Барлық қосылымдардың ~4 с-тан ұзақ толық үнсіздігі бәрібір ағынды үзеді. Келесі «Жіберуді бастау» кезінде қолданылады.</translation>
+    </message>
 </context>
 <context>
     <name>Face</name>

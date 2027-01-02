@@ -413,7 +413,7 @@ inline SrtCfg SrtFromJson(const QJsonObject &o)
 		c.bondIps << ip.toString();
 	c.host = o["host"].toString();
 	c.port = std::clamp(o["port"].toInt(9000), 1, 65535);
-	c.latency = std::clamp(o["latency"].toInt(200), 20, 8000);
+	c.latency = std::clamp(o["latency"].toInt(200), 20, 20000);
 	c.keyLen = o["keylen"].toInt(0);
 	c.streamId = o["streamid"].toString();
 	c.adaptive = o["adaptive"].toBool(c.mode == "bond");
@@ -497,7 +497,7 @@ inline bool SrtFromPlatform(const appstreams::PlatformCfg &p, SrtCfg &c)
 	c.port = u.port(9000);
 	if (q.hasQueryItem("latency")) {
 		const qint64 l = q.queryItemValue("latency").toLongLong();
-		c.latency = std::clamp((int)(l < 10000 ? l : l / 1000), 20, 8000); /* ms, or FFmpeg's µs */
+		c.latency = std::clamp((int)(l < 100000 ? l : l / 1000), 20, 20000); /* ms, or FFmpeg's µs */
 	}
 	c.keyLen = q.queryItemValue("pbkeylen").toInt();
 	c.streamId = q.hasQueryItem("streamid") ? q.queryItemValue("streamid") : p.key.trimmed();
@@ -1192,7 +1192,7 @@ private:
 		example(Example(TR("Properties", "Example: ") + TR("Outputs", "9000 — the receiver uses the same port"), frame));
 
 		c.latency = new QSpinBox(frame);
-		c.latency->setRange(20, 8000);
+		c.latency->setRange(20, 20000);
 		c.latency->setSingleStep(10);
 		c.latency->setSuffix(TR("Outputs", " ms"));
 		c.latency->setValue(cfg.latency);

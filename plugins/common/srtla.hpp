@@ -542,9 +542,9 @@ private:
 	{
 		for (auto it = groups_.begin(); it != groups_.end();) {
 			Group &g = **it;
-			g.conns.erase(std::remove_if(g.conns.begin(), g.conns.end(), [now](const Conn &c) { return c.lastRcvd + 10000 < now; }),
+			g.conns.erase(std::remove_if(g.conns.begin(), g.conns.end(), [now](const Conn &c) { return c.lastRcvd + 30000 < now; }),
 				      g.conns.end());
-			if (g.conns.empty() && g.created + 10000 < now) {
+			if (g.conns.empty() && g.created + 30000 < now) {
 				if (g.srt != kNoSocket)
 					CloseSocket(g.srt);
 				it = groups_.erase(it);

@@ -164,7 +164,7 @@ bool ParseSrtUrl(const std::string &url, Config &c)
 			/* vMix / Larix / srt-live-transmit write milliseconds (latency=200), FFmpeg / OBS microseconds
 			 * (latency=200000): a value under 10000 is milliseconds */
 			const long long l = std::atoll(v.c_str());
-			c.latencyMs = std::clamp((int)(l < 10000 ? l : l / 1000), 20, 8000);
+			c.latencyMs = std::clamp((int)(l < 100000 ? l : l / 1000), 20, 20000);
 		} else if (k == "passphrase")
 			c.passphrase = v;
 		else if (k == "pbkeylen")
@@ -450,7 +450,7 @@ private:
 	bool SetSrtOptions(SRTSOCKET s, const Config &c, std::string &err)
 	{
 		const SRT_TRANSTYPE live = SRTT_LIVE;
-		const int latency = std::clamp(c.latencyMs, 20, 8000);
+		const int latency = std::clamp(c.latencyMs, 20, 20000);
 		const bool yes = true;
 		const int recvTimeout = 250, connTimeout = 3000, idle = 5000;
 		bool ok = srt_setsockflag(s, SRTO_TRANSTYPE, &live, sizeof(live)) == 0 &&
@@ -1197,7 +1197,7 @@ obs_properties_t *Properties(void *)
 	obs_property_set_modified_callback(mode, ProtoChanged);
 	obs_properties_add_text(props, "host", QT_TRANSLATE_NOOP("Plugins", "Server address"), OBS_TEXT_DEFAULT);
 	obs_properties_add_int(props, "port", QT_TRANSLATE_NOOP("Plugins", "Port"), 1, 65535, 1);
-	obs_property_t *lat = obs_properties_add_int(props, "latency", QT_TRANSLATE_NOOP("Plugins", "Latency, ms"), 20, 8000, 10);
+	obs_property_t *lat = obs_properties_add_int(props, "latency", QT_TRANSLATE_NOOP("Plugins", "Latency, ms"), 20, 20000, 10);
 	obs_property_set_long_description(
 		lat, QT_TRANSLATE_NOOP("Plugins", "SRT buffer for repairing lost packets: about 3–4 times the round trip (RTT). Local network 60–120 ms, internet 200–1000 ms."));
 	obs_properties_add_text(props, "passphrase", QT_TRANSLATE_NOOP("Plugins", "Passphrase (10–79 characters, empty — no encryption)"), OBS_TEXT_PASSWORD);
