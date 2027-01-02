@@ -157,15 +157,20 @@ public:
 		 * of a lossy link or of a burst on its own, and a lower bitrate would not help those. Alone they never make
 		 * it severe (the repairs of earlier losses go on while the queues drain). */
 		const bool lossHurts = blEx >= std::max(0.06 * L, 20.0);
-		if (over(blEx, std::max(0.5 * L, 150.0), "backlog +%.0f ms") | over(rttEx, std::max(0.5 * L, 150.0), "round trip +%.0f ms"))
+		/* the round trip itself against the buffer: a queue there from the very start (the bitrate above what the
+		 * connections carry) raises the «quiet» base too, so the rise over the base does not show it; a repair
+		 * needs a few round trips within the buffer */
+		const double rttAbs = rttAvg_ >= 0 && L > 0 ? rttAvg_ : 0;
+		if (over(rttAbs, std::max(0.5 * L, 500.0), "round trip %.0f ms of the buffer") |
+		    over(blEx, std::max(0.5 * L, 150.0), "backlog +%.0f ms") | over(rttEx, std::max(0.5 * L, 150.0), "round trip +%.0f ms"))
 			raw = Level::Severe;
-		else if (over(blEx, std::max(0.25 * L, 70.0), "backlog +%.0f ms") |
+		else if (over(rttAbs, std::max(0.35 * L, 350.0), "round trip %.0f ms of the buffer") | over(blEx, std::max(0.25 * L, 70.0), "backlog +%.0f ms") |
 			 over(rttEx, std::max(0.25 * L, 4 * jitter_ + 50), "round trip +%.0f ms") | (lossHurts && over(loss, 12, "loss %.0f %%")))
 			raw = Level::Heavy;
-		else if (over(blEx, std::max(0.12 * L, 35.0), "backlog +%.0f ms") |
+		else if (over(rttAbs, std::max(0.25 * L, 250.0), "round trip %.0f ms of the buffer") | over(blEx, std::max(0.12 * L, 35.0), "backlog +%.0f ms") |
 			 over(rttEx, std::max(0.12 * L, 3 * jitter_ + 30), "round trip +%.0f ms") | (lossHurts && over(loss, 6, "loss %.0f %%")))
 			raw = Level::Mild;
-		else if (blEx < std::max(0.06 * L, 20.0) && rttEx < std::max(0.06 * L, 2 * jitter_ + 15) && loss < 3 && slope_ < slopeTh)
+		else if (rttAbs < std::max(0.2 * L, 200.0) && blEx < std::max(0.06 * L, 20.0) && rttEx < std::max(0.06 * L, 2 * jitter_ + 15) && loss < 3 && slope_ < slopeTh)
 			raw = Level::Clean;
 		/* a level counts when the previous measurement reached it too (one spike decides nothing); severe right
 		 * after any congestion */

@@ -5,6 +5,7 @@
  * Stream keys are kept on this computer only (QSettings «streamKeys/<id>»), never in the project
  * file or the repository; in the window they are hidden until «Показать» is pressed. */
 #pragma once
+#include <deque>
 
 #include "i18n.hpp"
 
@@ -215,7 +216,36 @@ inline QString AdaptiveHtml(const myobs::StreamStatus &s)
 	return QString();
 }
 
-/* the connections of a bonded output, a line each: «● Wi-Fi 3.2 Mbit/s · 45 ms · lost 3» */
+/* the packets a connection lost over the last ~10 s, in % of the packets sent over it (SRT: 1316 bytes of
+ * payload each); -1 until there are two readings */
+inline double LostPercent(const std::string &link, uint64_t lost, double kbps)
+{
+	struct Reading {
+		qint64 ms;
+		uint64_t lost;
+		double kbps;
+	};
+	static std::map<std::string, std::deque<Reading>> history;
+	const qint64 now = QDateTime::currentMSecsSinceEpoch();
+	std::deque<Reading> &h = history[link];
+	if (!h.empty() && lost < h.back().lost)
+		h.clear(); /* a new start */
+	if (h.empty() || now - h.back().ms >= 500)
+		h.push_back({now, lost, kbps});
+	while (h.size() > 2 && now - h.front().ms > 10000)
+		h.pop_front();
+	if (h.size() < 2)
+		return -1.0;
+	const double sec = (h.back().ms - h.front().ms) / 1000.0;
+	double avgKbps = 0;
+	for (const Reading &r : h)
+		avgKbps += r.kbps;
+	avgKbps /= (double)h.size();
+	const double sent = std::max(1.0, avgKbps * 1000.0 / 8.0 / 1316.0 * sec);
+	return std::min(100.0, (double)(h.back().lost - h.front().lost) / sent * 100.0);
+}
+
+/* the connections of a bonded output, a line each: «● Wi-Fi 3.2 Mbit/s · 45 ms · lost 0.4%» */
 inline QString BondLinksHtml(const myobs::StreamStatus &s)
 {
 	if (s.links.empty())
@@ -235,8 +265,10 @@ inline QString BondLinksHtml(const myobs::StreamStatus &s)
 			line = QString("<span style='color:#3ec46d'>●</span> %1 — %2").arg(name, TR("Stream", "%1 Mbit/s").arg(l.kbps / 1000.0, 0, 'f', 1));
 			if (l.rttMs >= 0)
 				line += TR("Stream", " · %1 ms").arg(l.rttMs);
-			if (l.lost)
-				line += TR("Stream", " · lost %1").arg(l.lost);
+			/* lost: of the last ~10 s, in % of what went over it (a count from the start says nothing now) */
+			const double pct = LostPercent(name.toStdString(), l.lost, l.kbps);
+			if (pct >= 0.05)
+				line += TR("Stream", " · lost %1%").arg(pct, 0, 'f', pct < 10 ? 1 : 0);
 			if (l.stalls)
 				line += TR("Stream", " · went silent %1×").arg(l.stalls);
 		}
@@ -1041,7 +1073,23 @@ public:
 		liveTip_ = TR("Stream", "Live: start / stop all platforms marked «Go live».\n▾ or a right click — the platforms window (state of every platform).");
 		live_->setToolTip(liveTip_);
 		live_->setContextMenuPolicy(Qt::CustomContextMenu);
+		bondMode_ = QSettings().value("live/mode").toString() == "bond";
 		connect(live_, &QPushButton::clicked, this, [this](bool on) {
+			if (bondMode_) { /* through the bonding server: the whole chain, this computer → server → platforms */
+				if (on) {
+					QString error;
+					if (!bond.start || !bond.start(&error)) {
+						QMessageBox::warning(parent_, TR("Stream", "Live through bonding"),
+								     error.isEmpty() ? TR("Stream", "The bonding server is not ready: install it in Settings → Bonding.") : error);
+						if (onBondSettings)
+							onBondSettings();
+					}
+				} else if (bond.stop) {
+					bond.stop();
+				}
+				Refresh();
+				return;
+			}
 			if (on)
 				StartAll();
 			else
@@ -1053,10 +1101,22 @@ public:
 		panel_->setStyleSheet("QPushButton#liveArrow { padding: 5px 6px; border-left: none; }");
 		panel_->setToolTip(TR("Stream", "Live platforms: state, bitrate, losses, reconnects; start and stop of each"));
 		panel_->setContextMenuPolicy(Qt::CustomContextMenu);
-		connect(panel_, &QPushButton::clicked, this, [this]() { ShowWindow(); });
+		connect(panel_, &QPushButton::clicked, this, [this]() {
+			if (bondMode_ && onBondSettings)
+				onBondSettings();
+			else
+				ShowWindow();
+		});
 		connect(panel_, &QPushButton::customContextMenuRequested, this, [this]() { ShowWindow(); });
+		/* ⚙: how the show goes live (directly / through the bonding server) and the settings of each */
+		gear_ = new QPushButton(QString::fromUtf8("\u2699"), group_);
+		gear_->setObjectName("liveGear");
+		gear_->setStyleSheet("QPushButton#liveGear { padding: 5px 7px; margin-left: 4px; }");
+		gear_->setToolTip(TR("Stream", "How to go live: directly from MyOBS or through the bonding server; their settings"));
+		connect(gear_, &QPushButton::clicked, this, [this]() { GearMenu(); });
 		row->addWidget(live_);
 		row->addWidget(panel_);
+		row->addWidget(gear_);
 		timer_ = new QTimer(this);
 		connect(timer_, &QTimer::timeout, this, [this]() { Refresh(); });
 		timer_->start(250);
@@ -1070,6 +1130,30 @@ public:
 	}
 
 	QWidget *LiveGroup() const { return group_; } /* «● Эфир» and its «▾» side by side */
+	/* «Через бондинг»: the chain through the bonding server, filled by main.cpp from the bonding control */
+	struct BondLive {
+		std::function<bool(QString *error)> start; /* this computer's sending, then the platforms on the server */
+		std::function<void()> stop;                /* the platforms, then the sending */
+		std::function<bool()> running;             /* sending or broadcasting (also started in Settings → Bonding) */
+		/* state: "" off, "connecting", "on", "trouble"; tail: the small text on the button; tip: every line */
+		std::function<void(QString &state, QString &tail, QString &tip)> status;
+	};
+	BondLive bond;
+	std::function<void()> onBondSettings; // «Настройки» → «Бондинг»
+	bool BondMode() const { return bondMode_; }
+	bool BondRunning() const { return bond.running && bond.running(); }
+	/* the way of going live; refused while either way is on air */
+	bool SetBondMode(bool on)
+	{
+		if (on == bondMode_)
+			return true;
+		if (AnyOn() || BondRunning())
+			return false;
+		bondMode_ = on;
+		QSettings().setValue("live/mode", on ? "bond" : "direct");
+		Refresh();
+		return true;
+	}
 	StateButton *LiveButton() const { return live_; }
 	QPushButton *PanelButton() const { return panel_; } /* «▾»: the platforms window */
 	bool AnyOn() const { return streamer_ && streamer_->AnyOn(); }
@@ -1080,6 +1164,10 @@ public:
 	/* all platforms marked «В эфир» */
 	void StartAll()
 	{
+		if (BondRunning()) { /* one way at a time: the same platform key must not get two streams */
+			QMessageBox::information(parent_, TR("Stream", "Live"), TR("Stream", "The live goes through the bonding server now. Stop it first (● Live · bonding)."));
+			return;
+		}
 		const std::vector<PlatformCfg> list = LoadPlatforms();
 		QStringList errors;
 		int started = 0;
@@ -1320,10 +1408,83 @@ private:
 		Refresh();
 	}
 
+	void GearMenu()
+	{
+		QMenu m(parent_);
+		const bool direct = AnyOn(), bonded = BondRunning();
+		QAction *d = m.addAction(TR("Stream", "Live directly from MyOBS (Settings → Stream)"));
+		QAction *b = m.addAction(TR("Stream", "Live through the bonding server (Settings → Bonding)"));
+		d->setCheckable(true);
+		b->setCheckable(true);
+		d->setChecked(!bondMode_);
+		b->setChecked(bondMode_);
+		if (bonded) {
+			d->setEnabled(false);
+			d->setText(d->text() + TR("Stream", " — first stop the live through bonding"));
+		}
+		if (direct) {
+			b->setEnabled(false);
+			b->setText(b->text() + TR("Stream", " — first stop the direct live"));
+		}
+		m.addSeparator();
+		QAction *ds = m.addAction(TR("Stream", "Settings of the direct live…"));
+		QAction *bs = m.addAction(TR("Stream", "Settings of the bonding…"));
+		QAction *w = m.addAction(TR("Stream", "The platforms window (direct live)…"));
+		QAction *got = m.exec(gear_->mapToGlobal(QPoint(0, gear_->height())));
+		if (got == d)
+			SetBondMode(false);
+		else if (got == b)
+			SetBondMode(true);
+		else if (got == ds && onSettings)
+			onSettings();
+		else if (got == bs && onBondSettings)
+			onBondSettings();
+		else if (got == w)
+			ShowWindow();
+	}
+
 	void Refresh()
 	{
 		if (!streamer_)
 			return;
+		/* what is on air decides the way shown: a live started elsewhere (Settings → Bonding, the platforms window,
+		 * a command) switches the button to it */
+		if (!bondMode_ && BondRunning() && !AnyOn()) {
+			bondMode_ = true;
+			QSettings().setValue("live/mode", "bond");
+		} else if (bondMode_ && AnyOn() && !BondRunning()) {
+			bondMode_ = false;
+			QSettings().setValue("live/mode", "direct");
+		}
+		const QString word = bondMode_ ? TR("Stream", "● Live · bonding") : TR("Stream", "● Live · direct");
+		if (live_->text() != word) {
+			live_->setText(word);
+			live_->updateGeometry();
+		}
+		if (bondMode_) {
+			QString state, tail, tip;
+			if (bond.status)
+				bond.status(state, tail, tip);
+			const bool on = !state.isEmpty();
+			{
+				const QSignalBlocker block(live_);
+				live_->setChecked(on);
+			}
+			const QByteArray sb = (state == "connecting" ? QString("trouble") : state).toLatin1();
+			live_->SetState(sb.constData(), tail);
+			if (arrowState_ != state) {
+				arrowState_ = state;
+				const QString colours = state == "on" ? "background: #5a1714; border-color: #e0312b; color: #d8dade;"
+						       : on	   ? "background: #4a2c0c; border-color: #f28c1e; color: #d8dade;"
+								   : QString();
+				panel_->setStyleSheet("QPushButton#liveArrow { padding: 5px 6px; border-left: none; " + colours + " }");
+			}
+			const QString full = (tip.isEmpty() ? QString() : tip + "\n") +
+					     TR("Stream", "Live through the bonding server: this computer → your server → the platforms.\n▾ — Settings → Bonding. ⚙ — the way of going live.");
+			if (live_->toolTip() != full)
+				live_->setToolTip(full);
+			return;
+		}
 		const std::vector<myobs::StreamStatus> st = streamer_->Status();
 		int live = 0, trouble = 0;
 		double longest = 0;
@@ -1436,7 +1597,8 @@ private:
 	std::unique_ptr<myobs::RtmpSink> demoSink_;
 	QWidget *group_ = nullptr;
 	StateButton *live_ = nullptr;
-	QPushButton *panel_ = nullptr;
+	QPushButton *panel_ = nullptr, *gear_ = nullptr;
+	bool bondMode_ = false;
 	QString liveTip_, arrowState_;
 	QTimer *timer_ = nullptr;
 	QPointer<QDialog> window_;

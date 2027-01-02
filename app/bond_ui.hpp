@@ -417,6 +417,8 @@ inline bool FieldCfg(const Cfg &c, outputsui::SrtCfg &out)
 	out.passphrase = q.hasQueryItem("passphrase") ? q.queryItemValue("passphrase", QUrl::FullyDecoded) : c.passphrase;
 	out.bondIps = c.bondIps;
 	out.start = c.fieldStart;
+	/* the bitrate follows the connections: on for bonding (below what they carry, the picture stays whole) */
+	out.adaptive = true;
 	return true;
 }
 
@@ -995,6 +997,7 @@ inline Control *&Ptr()
 	return p;
 }
 
+
 /* ---- texts ---- */
 
 inline QString Duration(long long sec)
@@ -1014,8 +1017,15 @@ inline QString Uptime(long long sec)
 	return TR("Bond", "%1 min").arg(std::max(0LL, sec / 60));
 }
 
-/* the state of one platform on the server, with its colour */
-inline QString PlatformStateText(const bond::PlatformState *s, bool enabled, QString *color)
+/* the server sends the platforms a stream, but hardly anything of it came whole through the connections: the
+ * platform gets a broken picture or nothing (the connections cannot carry the bitrate) - not «live» */
+inline bool Starved(const bond::ServerState &st)
+{
+	return st.streamKbps < 300 || (st.bondKbps > 0 && st.streamKbps * 2 < st.bondKbps);
+}
+
+/* the state of one platform on the server, with its colour; starved: see Starved */
+inline QString PlatformStateText(const bond::PlatformState *s, bool enabled, QString *color, bool starved = false)
 {
 	QString c = "#8a8f97", t;
 	if (!enabled || !s || s->state == "off")
@@ -1024,6 +1034,8 @@ inline QString PlatformStateText(const bond::PlatformState *s, bool enabled, QSt
 		t = TR("Bond", "waiting for the stream"), c = "#e0b31e";
 	else if (s->state == "connecting")
 		t = TR("Bond", "connecting…"), c = "#e0b31e";
+	else if (s->state == "live" && starved)
+		t = TR("Bond", "the stream hardly reaches the server — lower the bitrate (Settings → Stream)"), c = "#e07b1e";
 	else if (s->state == "live")
 		t = TR("Bond", "● live %1").arg(Duration(s->liveSeconds)), c = "#3ec46d";
 	else if (s->state == "retrying") {
@@ -1036,6 +1048,100 @@ inline QString PlatformStateText(const bond::PlatformState *s, bool enabled, QSt
 	if (color)
 		*color = c;
 	return t;
+}
+
+/* ---- «● Эфир · бондинг» on the main window: the whole chain with one button ---- */
+
+/* start: this computer's sending to the server, then the platforms (the server starts them once the stream is
+ * there); false with the reason when there is no installed server or the sending did not start */
+inline bool LiveStart(QString *error)
+{
+	Control *c = Ptr();
+	if (!c || (!c->Config().installed && !c->Demo())) {
+		if (error)
+			*error = TR("Bond", "Install the server first: Settings → Bonding → «Install server».");
+		return false;
+	}
+	bool anyPlatform = false;
+	for (const PlatformCfg &p : c->Config().platforms)
+		anyPlatform = anyPlatform || p.enabled;
+	if (!anyPlatform) {
+		if (error)
+			*error = TR("Bond", "No platform is ticked: add one in Settings → Bonding → «+ Platform».");
+		return false;
+	}
+	if (!c->FieldOn() && !c->StartField(error))
+		return false;
+	return c->SetBroadcast(true);
+}
+
+inline void LiveStop()
+{
+	if (Control *c = Ptr()) {
+		c->SetBroadcast(false);
+		c->StopField();
+	}
+}
+
+inline bool LiveRunning()
+{
+	const Control *c = Ptr();
+	return c && (c->Broadcast() || const_cast<Control *>(c)->FieldOn());
+}
+
+/* the button: "" off, "connecting" (sending, the platforms not live yet), "on" (every ticked platform gets the
+ * stream), "trouble" (a platform retries, the stream hardly reaches the server, a connection is silent) */
+inline void LiveStatus(QString &state, QString &tail, QString &tip)
+{
+	state.clear();
+	tail.clear();
+	tip.clear();
+	Control *c = Ptr();
+	if (!c || !LiveRunning())
+		return;
+	const bond::ServerState &st = c->State();
+	QStringList lines;
+	if (const myobs::StreamStatus *f = c->FieldStatus())
+		lines << TR("Bond", "This computer sends %1 kbit/s").arg((int)f->kbps);
+	else if (c->FieldOn())
+		lines << TR("Bond", "This computer: starting to send…");
+	else
+		lines << TR("Bond", "This computer does not send (another one may)");
+	int enabled = 0, live = 0, bad = 0, longest = 0;
+	QStringList names;
+	const bool starved = c->HaveState() && Starved(st);
+	if (c->HaveState()) {
+		lines << (st.streamReady ? TR("Bond", "Server: %1 kbit/s over %2 connection(s)").arg(st.streamKbps).arg((int)st.links.size())
+					 : TR("Bond", "Server: no stream yet"));
+		if (starved && st.streamReady)
+			lines << TR("Bond", "The stream hardly reaches the server whole — lower the bitrate (Settings → Stream)");
+	}
+	for (const PlatformCfg &p : c->Config().platforms) {
+		if (!p.enabled)
+			continue;
+		enabled++;
+		const bond::PlatformState *ps = nullptr;
+		for (const bond::PlatformState &x : st.platforms)
+			if (QString::fromStdString(x.id) == p.id)
+				ps = &x;
+		const bool ok = ps && ps->state == "live" && !starved;
+		live += ok ? 1 : 0;
+		bad += ps && ps->state == "retrying" ? 1 : 0;
+		if (ok)
+			longest = std::max(longest, ps->liveSeconds);
+		names << PlatformName(p) + (ok ? QString::fromUtf8(" \u2713") : ps && ps->state == "retrying" ? QString::fromUtf8(" \u26A0") : QString(" …"));
+	}
+	if (!names.isEmpty())
+		lines << names.join(" · ");
+	if (!c->Broadcast())
+		state = "connecting", tail = TR("Bond", "to the server");
+	else if (enabled > 0 && live == enabled)
+		state = "on", tail = Duration(longest);
+	else if (bad > 0 || (starved && st.streamReady))
+		state = "trouble", tail = QString("%1/%2").arg(live).arg(enabled);
+	else
+		state = "connecting", tail = TR("Bond", "connecting");
+	tip = lines.join("\n");
 }
 
 /* ---- the settings tab ---- */
@@ -1456,6 +1562,8 @@ private:
 			c.bondIps = bond_->Ips();
 		if (fieldStart_)
 			c.fieldStart = (myobs::projfmt::StartMode)fieldStart_->currentData().toInt();
+		if (latency_)
+			c.latency = latency_->value();
 		Ptr()->SetConfig(c, apply);
 		cfg_ = Ptr()->Config();
 	}
@@ -1498,11 +1606,26 @@ private:
 		g->addWidget(ButtonRow({field_}, f), 1, 0, 1, 3);
 		g->addWidget(Text(TR("Bond", "Start"), f), 2, 0);
 		g->addWidget(fieldStart_, 2, 1, 1, 2);
+		/* the buffer: how long a lost packet may take to come again over any connection */
+		latency_ = new QSpinBox(f);
+		latency_->setObjectName("bondLatency");
+		latency_->setRange(120, 8000);
+		latency_->setSingleStep(250);
+		latency_->setSuffix(TR("Bond", " ms"));
+		latency_->setValue(cfg_.latency);
+		latency_->setToolTip(TR("Bond", "The picture comes this much later, but a packet lost on one connection has this long to come again over another. "
+						  "Mobile internet: 3000–4000 ms. It applies at the next «Start sending»."));
+		g->addWidget(Text(TR("Bond", "Delay (buffer)"), f), 3, 0);
+		g->addWidget(latency_, 3, 1);
+		latencyHint_ = Note(QString(), f);
+		latencyHint_->setObjectName("bondLatencyHint");
+		g->addWidget(latencyHint_, 3, 2);
+		connect(latency_, &QSpinBox::valueChanged, this, [this]() { Push(false); });
 		fieldState_ = Text(QString(), f);
 		fieldState_->setObjectName("bondFieldState");
 		fieldState_->setTextFormat(Qt::RichText);
-		g->addWidget(fieldState_, 3, 0, 1, 3);
-		g->addWidget(Note(TR("Bond", "The program in the quality of «Stream», over the connections ticked above. It also shows in «Analytics»."), f), 4, 0, 1, 3);
+		g->addWidget(fieldState_, 4, 0, 1, 3);
+		g->addWidget(Note(TR("Bond", "The program in the quality of «Stream», over the connections ticked above. It also shows in «Analytics»."), f), 5, 0, 1, 3);
 		connect(fieldStart_, &QComboBox::activated, this, [this]() { Push(false); });
 		connect(field_, &QPushButton::clicked, this, [this]() {
 			Push(false);
@@ -1693,10 +1816,10 @@ private:
 					if (QString::fromStdString(x.id) == r.id)
 						ps = &x;
 			QString color;
-			QString t = PlatformStateText(ps, r.on->isChecked(), &color);
+			QString t = PlatformStateText(ps, r.on->isChecked(), &color, ctl->HaveState() && Starved(st));
 			if (!c.broadcast && r.on->isChecked() && (!ps || ps->state == "off" || ps->state == "waiting"))
 				t = TR("Bond", "ready"), color = "#8a8f97";
-			r.state->setProperty("live", ps && ps->state == "live");
+			r.state->setProperty("live", ps && ps->state == "live" && !(ctl->HaveState() && Starved(st)));
 			r.state->setStyleSheet("color:" + color);
 			SetText(r.state, t);
 		}
@@ -1733,6 +1856,24 @@ private:
 				fs += " — <span style='color:#e0312b'>" + fieldError_.toHtmlEscaped() + "</span>";
 		}
 		SetText(fieldState_, fs);
+		/* the buffer the connections need now: 4 round trips of the slowest one (a lost packet is asked for and
+		 * sent again within it), at least 2 s for mobile internet */
+		if (latencyHint_) {
+			int slowest = -1;
+			if (const myobs::StreamStatus *s = ctl->FieldStatus())
+				for (const myobs::BondLinkStatus &l : s->links)
+					if (l.up && l.rttMs > slowest)
+						slowest = l.rttMs;
+			QString hint;
+			if (slowest > 0) {
+				const int need = std::clamp(((slowest * 4 + 249) / 250) * 250, 1000, 8000);
+				hint = need > latency_->value()
+					       ? QString("<span style='color:#e07b1e'>%1</span>").arg(TR("Bond", "needed now: %1 ms (the slowest connection answers in %2 ms) — the picture may break").arg(need).arg(slowest).toHtmlEscaped())
+					       : TR("Bond", "enough: the slowest connection answers in %1 ms").arg(slowest).toHtmlEscaped();
+			}
+			latencyHint_->setTextFormat(Qt::RichText);
+			SetText(latencyHint_, hint);
+		}
 
 		/* the studio */
 		take_->setEnabled(hasHost && !c.passphrase.isEmpty());
@@ -1773,6 +1914,8 @@ private:
 	QLabel *stream_ = nullptr;
 	QPushButton *field_ = nullptr;
 	QComboBox *fieldStart_ = nullptr;
+	QSpinBox *latency_ = nullptr;
+	QLabel *latencyHint_ = nullptr;
 	QLabel *fieldState_ = nullptr;
 	QString fieldError_;
 	QPushButton *take_ = nullptr, *copy_ = nullptr;

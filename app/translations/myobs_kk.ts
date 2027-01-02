@@ -6883,6 +6883,68 @@ Right click — the «Stream» window (state of every platform).</source>
         <source> · went silent %1×</source>
         <translation> · %1 рет үнсіз қалды</translation>
     </message>
+    <message>
+        <source>● Live · bonding</source>
+        <translation>● Эфир · бондинг</translation>
+    </message>
+    <message>
+        <source>● Live · direct</source>
+        <translation>● Эфир · тікелей</translation>
+    </message>
+    <message>
+        <source>Live through bonding</source>
+        <translation>Бондинг арқылы эфир</translation>
+    </message>
+    <message>
+        <source>The bonding server is not ready: install it in Settings → Bonding.</source>
+        <translation>Бондинг сервері дайын емес: оны Баптаулар → Бондинг ішінде орнатыңыз.</translation>
+    </message>
+    <message>
+        <source>How to go live: directly from MyOBS or through the bonding server; their settings</source>
+        <translation>Эфирге қалай шығу: MyOBS-тен тікелей немесе бондинг сервері арқылы; олардың баптаулары</translation>
+    </message>
+    <message>
+        <source>Live directly from MyOBS (Settings → Stream)</source>
+        <translation>MyOBS-тен тікелей эфир (Баптаулар → Стрим)</translation>
+    </message>
+    <message>
+        <source>Live through the bonding server (Settings → Bonding)</source>
+        <translation>Бондинг сервері арқылы эфир (Баптаулар → Бондинг)</translation>
+    </message>
+    <message>
+        <source> — first stop the live through bonding</source>
+        <translation> — алдымен бондинг арқылы эфирді тоқтатыңыз</translation>
+    </message>
+    <message>
+        <source> — first stop the direct live</source>
+        <translation> — алдымен тікелей эфирді тоқтатыңыз</translation>
+    </message>
+    <message>
+        <source>Settings of the direct live…</source>
+        <translation>Тікелей эфир баптаулары…</translation>
+    </message>
+    <message>
+        <source>Settings of the bonding…</source>
+        <translation>Бондинг баптаулары…</translation>
+    </message>
+    <message>
+        <source>The platforms window (direct live)…</source>
+        <translation>Платформалар терезесі (тікелей эфир)…</translation>
+    </message>
+    <message>
+        <source>Live through the bonding server: this computer → your server → the platforms.
+▾ — Settings → Bonding. ⚙ — the way of going live.</source>
+        <translation>Бондинг сервері арқылы эфир: осы компьютер → сіздің серверіңіз → платформалар.
+▾ — Баптаулар → Бондинг. ⚙ — эфирге шығу тәсілі.</translation>
+    </message>
+    <message>
+        <source>The live goes through the bonding server now. Stop it first (● Live · bonding).</source>
+        <translation>Қазір эфир бондинг сервері арқылы жүріп жатыр. Алдымен оны тоқтатыңыз (● Эфир · бондинг).</translation>
+    </message>
+    <message>
+        <source> · lost %1%</source>
+        <translation> · жоғалды %1%</translation>
+    </message>
 </context>
 <context>
     <name>Transitions</name>
@@ -16096,6 +16158,70 @@ If you did not change the server, press «No»: someone may be in the middle of 
     <message>
         <source>Save the server journal</source>
         <translation>Сервер журналын сақтау</translation>
+    </message>
+    <message>
+        <source>the stream hardly reaches the server — lower the bitrate (Settings → Stream)</source>
+        <translation>ағын серверге әрең жетеді — битрейтті төмендетіңіз (Баптаулар → Стрим)</translation>
+    </message>
+    <message>
+        <source>Install the server first: Settings → Bonding → «Install server».</source>
+        <translation>Алдымен серверді орнатыңыз: Баптаулар → Бондинг → «Серверді орнату».</translation>
+    </message>
+    <message>
+        <source>No platform is ticked: add one in Settings → Bonding → «+ Platform».</source>
+        <translation>Бірде-бір платформа белгіленбеген: Баптаулар → Бондинг → «+ Платформа» ішінде қосыңыз.</translation>
+    </message>
+    <message>
+        <source>This computer sends %1 kbit/s</source>
+        <translation>Осы компьютер %1 кбит/с жібереді</translation>
+    </message>
+    <message>
+        <source>This computer: starting to send…</source>
+        <translation>Осы компьютер: жіберуді бастап жатырмын…</translation>
+    </message>
+    <message>
+        <source>This computer does not send (another one may)</source>
+        <translation>Осы компьютер жібермейді (басқасы жіберуі мүмкін)</translation>
+    </message>
+    <message>
+        <source>Server: %1 kbit/s over %2 connection(s)</source>
+        <translation>Сервер: %2 қосылым арқылы %1 кбит/с</translation>
+    </message>
+    <message>
+        <source>Server: no stream yet</source>
+        <translation>Сервер: әзірге ағын жоқ</translation>
+    </message>
+    <message>
+        <source>The stream hardly reaches the server whole — lower the bitrate (Settings → Stream)</source>
+        <translation>Ағын серверге бүтін әрең жетеді — битрейтті төмендетіңіз (Баптаулар → Стрим)</translation>
+    </message>
+    <message>
+        <source>to the server</source>
+        <translation>серверге</translation>
+    </message>
+    <message>
+        <source>connecting</source>
+        <translation>қосылуда</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>The picture comes this much later, but a packet lost on one connection has this long to come again over another. Mobile internet: 3000–4000 ms. It applies at the next «Start sending».</source>
+        <translation>Сурет осынша кеш келеді, бірақ бір желіде жоғалған пакет басқасымен қайта келуге үлгереді. Мобильді интернет: 3000–4000 мс. Келесі «Жіберуді бастау» кезінде қолданылады.</translation>
+    </message>
+    <message>
+        <source>Delay (buffer)</source>
+        <translation>Кідіріс (буфер)</translation>
+    </message>
+    <message>
+        <source>needed now: %1 ms (the slowest connection answers in %2 ms) — the picture may break</source>
+        <translation>қазір керек: %1 мс (ең баяу желі %2 мс-та жауап береді) — сурет шашырауы мүмкін</translation>
+    </message>
+    <message>
+        <source>enough: the slowest connection answers in %1 ms</source>
+        <translation>жеткілікті: ең баяу желі %1 мс-та жауап береді</translation>
     </message>
 </context>
 <context>

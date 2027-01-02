@@ -160,6 +160,19 @@ void Cpu()
 	const double sdown = s.Until([](uint32_t k) { return (k + 160) * 1.05 <= 2500; }, 10);
 	Check(sdown >= 0 && sdown <= 5, "ABR: latency 200 ms, capacity 6000 → 2500: fits within 5 s (" + std::to_string(sdown) + " s)");
 
+	/* bonding over mobile internet: a long round trip from the start (the queue is there before any «quiet» base
+	 * was seen), the buffer 2000 ms: the bitrate still comes down to what the connections carry */
+	ab::Config mob = cfg;
+	mob.latencyMs = 2000;
+	mob.maxKbps = 19000;
+	Run m(mob);
+	m.net.baseRtt = 300;
+	m.net.capacity = 6000;
+	m.net.queueKbit = 6000 * 0.3; /* already queued when the first measurement comes */
+	const double mdown = m.Until([](uint32_t k) { return (k + 160) * 1.05 <= 6000; }, 20);
+	Check(mdown >= 0 && mdown <= 15, "ABR: bonding, 300 ms round trip, a queue from the start, 19000 → capacity 6000: fits within 15 s (" +
+					       std::to_string(mdown) + " s, now " + std::to_string(m.c.Kbps()) + ")");
+
 	/* not connected: nothing decided, the bitrate kept */
 	ab::Signals off;
 	off.nowMs = s.now + 500;

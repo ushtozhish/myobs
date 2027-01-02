@@ -3622,6 +3622,13 @@ private:
 		control::Osc::Get().Apply();
 		inputs_->onRecordSettings = [this]() { OpenSettings(appsettings::SettingsDialog::TabRecord); };
 		inputs_->Streams()->onSettings = [this]() { OpenSettings(appsettings::SettingsDialog::TabStream); };
+		/* «● Эфир · бондинг»: the chain through the bonding server with the one button; ▾ / ⚙ → Settings → Bonding */
+		inputs_->Streams()->bond = {bondui::LiveStart, bondui::LiveStop, bondui::LiveRunning, bondui::LiveStatus};
+		inputs_->Streams()->onBondSettings = [this]() {
+			appsettings::SettingsDialog d(this, hooks_, hotkeys_);
+			d.ShowBonding();
+			d.exec();
+		};
 	}
 
 	/* «MyOBS — project name»; a project that cannot be saved says so */

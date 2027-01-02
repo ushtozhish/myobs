@@ -6883,6 +6883,68 @@ Right click — the «Stream» window (state of every platform).</source>
         <source> · went silent %1×</source>
         <translation> · замолкало %1 раз</translation>
     </message>
+    <message>
+        <source>● Live · bonding</source>
+        <translation>● Эфир · бондинг</translation>
+    </message>
+    <message>
+        <source>● Live · direct</source>
+        <translation>● Эфир · напрямую</translation>
+    </message>
+    <message>
+        <source>Live through bonding</source>
+        <translation>Эфир через бондинг</translation>
+    </message>
+    <message>
+        <source>The bonding server is not ready: install it in Settings → Bonding.</source>
+        <translation>Сервер бондинга не готов: установите его в Настройки → Бондинг.</translation>
+    </message>
+    <message>
+        <source>How to go live: directly from MyOBS or through the bonding server; their settings</source>
+        <translation>Как выходить в эфир: напрямую из MyOBS или через сервер бондинга; их настройки</translation>
+    </message>
+    <message>
+        <source>Live directly from MyOBS (Settings → Stream)</source>
+        <translation>Эфир напрямую из MyOBS (Настройки → Стрим)</translation>
+    </message>
+    <message>
+        <source>Live through the bonding server (Settings → Bonding)</source>
+        <translation>Эфир через сервер бондинга (Настройки → Бондинг)</translation>
+    </message>
+    <message>
+        <source> — first stop the live through bonding</source>
+        <translation> — сначала остановите эфир через бондинг</translation>
+    </message>
+    <message>
+        <source> — first stop the direct live</source>
+        <translation> — сначала остановите прямой эфир</translation>
+    </message>
+    <message>
+        <source>Settings of the direct live…</source>
+        <translation>Настройки прямого эфира…</translation>
+    </message>
+    <message>
+        <source>Settings of the bonding…</source>
+        <translation>Настройки бондинга…</translation>
+    </message>
+    <message>
+        <source>The platforms window (direct live)…</source>
+        <translation>Окно площадок (прямой эфир)…</translation>
+    </message>
+    <message>
+        <source>Live through the bonding server: this computer → your server → the platforms.
+▾ — Settings → Bonding. ⚙ — the way of going live.</source>
+        <translation>Эфир через сервер бондинга: этот компьютер → ваш сервер → площадки.
+▾ — Настройки → Бондинг. ⚙ — способ выхода в эфир.</translation>
+    </message>
+    <message>
+        <source>The live goes through the bonding server now. Stop it first (● Live · bonding).</source>
+        <translation>Сейчас эфир идёт через сервер бондинга. Сначала остановите его (● Эфир · бондинг).</translation>
+    </message>
+    <message>
+        <source> · lost %1%</source>
+        <translation> · потеряно %1%</translation>
+    </message>
 </context>
 <context>
     <name>Transitions</name>
@@ -16108,6 +16170,70 @@ If you did not change the server, press «No»: someone may be in the middle of 
     <message>
         <source>Save the server journal</source>
         <translation>Сохранить журнал сервера</translation>
+    </message>
+    <message>
+        <source>the stream hardly reaches the server — lower the bitrate (Settings → Stream)</source>
+        <translation>поток почти не доходит до сервера — снизьте битрейт (Настройки → Стрим)</translation>
+    </message>
+    <message>
+        <source>Install the server first: Settings → Bonding → «Install server».</source>
+        <translation>Сначала установите сервер: Настройки → Бондинг → «Установить сервер».</translation>
+    </message>
+    <message>
+        <source>No platform is ticked: add one in Settings → Bonding → «+ Platform».</source>
+        <translation>Не отмечено ни одной площадки: добавьте в Настройки → Бондинг → «+ Платформа».</translation>
+    </message>
+    <message>
+        <source>This computer sends %1 kbit/s</source>
+        <translation>Этот компьютер отправляет %1 кбит/с</translation>
+    </message>
+    <message>
+        <source>This computer: starting to send…</source>
+        <translation>Этот компьютер: начинаю отправку…</translation>
+    </message>
+    <message>
+        <source>This computer does not send (another one may)</source>
+        <translation>Этот компьютер не отправляет (может отправлять другой)</translation>
+    </message>
+    <message>
+        <source>Server: %1 kbit/s over %2 connection(s)</source>
+        <translation>Сервер: %1 кбит/с по %2 подключ.</translation>
+    </message>
+    <message>
+        <source>Server: no stream yet</source>
+        <translation>Сервер: потока пока нет</translation>
+    </message>
+    <message>
+        <source>The stream hardly reaches the server whole — lower the bitrate (Settings → Stream)</source>
+        <translation>Поток почти не доходит до сервера целым — снизьте битрейт (Настройки → Стрим)</translation>
+    </message>
+    <message>
+        <source>to the server</source>
+        <translation>на сервер</translation>
+    </message>
+    <message>
+        <source>connecting</source>
+        <translation>подключение</translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation> мс</translation>
+    </message>
+    <message>
+        <source>The picture comes this much later, but a packet lost on one connection has this long to come again over another. Mobile internet: 3000–4000 ms. It applies at the next «Start sending».</source>
+        <translation>Картинка приходит на столько позже, зато потерянный на одной линии пакет успевает прийти заново по другой. Мобильный интернет: 3000–4000 мс. Применяется при следующем «Начать отправку».</translation>
+    </message>
+    <message>
+        <source>Delay (buffer)</source>
+        <translation>Задержка (буфер)</translation>
+    </message>
+    <message>
+        <source>needed now: %1 ms (the slowest connection answers in %2 ms) — the picture may break</source>
+        <translation>нужно сейчас: %1 мс (самая медленная линия отвечает за %2 мс) — картинка может рассыпаться</translation>
+    </message>
+    <message>
+        <source>enough: the slowest connection answers in %1 ms</source>
+        <translation>хватает: самая медленная линия отвечает за %1 мс</translation>
     </message>
 </context>
 <context>
