@@ -16267,6 +16267,126 @@ If you did not change the server, press «No»: someone may be in the middle of 
         <source>The picture comes this much later, but a packet lost on one connection has this long to come again over another. Mobile internet: 3000–4000 ms; a bad one with drops of a few seconds: 8000–10000 ms (up to 20000). A total silence of all connections longer than about 4 s still breaks the stream. It applies at the next «Start sending».</source>
         <translation>Сурет осынша кеш келеді, бірақ бір желіде жоғалған пакет басқасымен қайта келуге үлгереді. Мобильді интернет: 3000–4000 мс; бірнеше секундтық үзілістері бар нашар интернет: 8000–10000 мс (20000-ға дейін). Барлық қосылымдардың ~4 с-тан ұзақ толық үнсіздігі бәрібір ағынды үзеді. Келесі «Жіберуді бастау» кезінде қолданылады.</translation>
     </message>
+    <message>
+        <source>Keep the broadcast through drops: while the stream is away the platforms get the last frame and silence</source>
+        <translation>Үзілістерде эфирді ұстау: ағын жоқ кезде платформалар соңғы кадр мен тыныштықты, содан кейін заставканы алады</translation>
+    </message>
+    <message>
+        <source>The platform&apos;s link stays the same however long the connections are silent; the live picture comes back by itself. The server encodes the picture again: about one processor core at 1080p. Off: the stream is copied as it comes, a drop breaks it on the platforms.</source>
+        <translation>Қосылымдар қанша үнсіз болса да, платформаның сілтемесі сол күйі қалады; тірі сурет өзі қайтады. Сервер суретті қайта кодтайды: 1080p-де шамамен бір процессор ядросы. Өшірулі: ағын сол күйінде жіберіледі, үзіліс оны платформаларда үзеді.</translation>
+    </message>
+    <message>
+        <source>The stream is away: the platforms get the last frame for %1 s</source>
+        <translation>Ағын жоқ: платформалар %1 с бойы соңғы кадрды алып жатыр</translation>
+    </message>
+    <message>
+        <source>The server cannot encode fast enough (%1 ms behind): take a server with more CPU or lower the bitrate</source>
+        <translation>Сервер кодтауға үлгермейді (%1 мс артта): CPU көбірек серверді алыңыз немесе битрейтті төмендетіңіз</translation>
+    </message>
+    <message>
+        <source>The server holds the broadcast (drops so far: %1)</source>
+        <translation>Сервер эфирді ұстап тұр (әзірге үзілістер: %1)</translation>
+    </message>
+    <message>
+        <source>The server does not hold the broadcast yet: press «Update server»</source>
+        <translation>Сервер әзірге эфирді ұстай алмайды: «Серверді жаңарту» басыңыз</translation>
+    </message>
+    <message>
+        <source>frozen %1 s</source>
+        <translation>тоқтау кадры %1 с</translation>
+    </message>
+    <message>
+        <source>Bonding: sending to the server</source>
+        <translation>Бондинг: серверге жіберу</translation>
+    </message>
+    <message>
+        <source> · bitrate now %1 (%2…%3)</source>
+        <translation> · қазіргі битрейт %1 (%2…%3)</translation>
+    </message>
+    <message>
+        <source> · delay (buffer) %1 ms</source>
+        <translation> · кідіріс (буфер) %1 мс</translation>
+    </message>
+    <message>
+        <source>silent</source>
+        <translation>үнсіз</translation>
+    </message>
+    <message>
+        <source>round trip %1 ms</source>
+        <translation>кідіріс %1 мс</translation>
+    </message>
+    <message>
+        <source>lost %1% (last seconds)</source>
+        <translation>жоғалды %1% (соңғы секундтар)</translation>
+    </message>
+    <message>
+        <source>%1 connection(s), %2 kbit/s arriving with the repeats</source>
+        <translation>қосылымдар: %1, қайталаулармен бірге %2 кбит/с келеді</translation>
+    </message>
+    <message>
+        <source>Bonding: keep through drops</source>
+        <translation>Бондинг: эфирді ұстау</translation>
+    </message>
+    <message>
+        <source>too slow</source>
+        <translation>үлгермейді</translation>
+    </message>
+    <message>
+        <source>holds</source>
+        <translation>ұстап тұр</translation>
+    </message>
+    <message>
+        <source>Bonding → %1</source>
+        <translation>Бондинг → %1</translation>
+    </message>
+    <message>
+        <source>We&apos;ll be right back</source>
+        <translation>Біз жақында ораламыз</translation>
+    </message>
+    <message>
+        <source>The broadcast will continue in a moment — stay with us</source>
+        <translation>Трансляция бір сәтте жалғасады — бізбен бірге болыңыз</translation>
+    </message>
+    <message>
+        <source>After 3 s a slate instead of the frozen frame</source>
+        <translation>3 с кейін — тоқтау кадрының орнына заставка</translation>
+    </message>
+    <message>
+        <source>Slate title</source>
+        <translation>Заставка тақырыбы</translation>
+    </message>
+    <message>
+        <source>Slate line</source>
+        <translation>Астындағы жол</translation>
+    </message>
+    <message>
+        <source>Own picture…</source>
+        <translation>Өз суретім…</translation>
+    </message>
+    <message>
+        <source>A picture of your own (PNG or JPEG: your design, the show&apos;s logo); it fills the frame</source>
+        <translation>Өз суретіңіз (PNG немесе JPEG: сіздің дизайн, бағдарлама логотипі); кадрды толтырады</translation>
+    </message>
+    <message>
+        <source>The text slate</source>
+        <translation>Мәтіні бар заставка</translation>
+    </message>
+    <message>
+        <source>Back to the dark slate with the two lines above</source>
+        <translation>Жоғарыдағы екі жолы бар қараңғы заставкаға қайту</translation>
+    </message>
+    <message>
+        <source>No advertising and no «error»: the viewers are asked to stay. The slate goes to the server with the settings; the sound is silence.</source>
+        <translation>Жарнамасыз және «қате» сөзінсіз: көрермендерден қалуды сұраймыз. Заставка серверге баптаулармен бірге кетеді; дыбыс — тыныштық.</translation>
+    </message>
+    <message>
+        <source>The slate picture</source>
+        <translation>Заставка суреті</translation>
+    </message>
+    <message>
+        <source>Pictures (*.png *.jpg *.jpeg)</source>
+        <translation>Суреттер (*.png *.jpg *.jpeg)</translation>
+    </message>
 </context>
 <context>
     <name>Face</name>

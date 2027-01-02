@@ -16279,6 +16279,126 @@ If you did not change the server, press «No»: someone may be in the middle of 
         <source>The picture comes this much later, but a packet lost on one connection has this long to come again over another. Mobile internet: 3000–4000 ms; a bad one with drops of a few seconds: 8000–10000 ms (up to 20000). A total silence of all connections longer than about 4 s still breaks the stream. It applies at the next «Start sending».</source>
         <translation>Картинка приходит на столько позже, зато потерянный на одной линии пакет успевает прийти заново по другой. Мобильный интернет: 3000–4000 мс; плохой, с провалами на несколько секунд: 8000–10000 мс (до 20000). Полная тишина всех подключений дольше ~4 с всё равно обрывает поток. Применяется при следующем «Начать отправку».</translation>
     </message>
+    <message>
+        <source>Keep the broadcast through drops: while the stream is away the platforms get the last frame and silence</source>
+        <translation>Держать эфир при обрывах: пока потока нет, площадки получают последний кадр и тишину, потом заставку</translation>
+    </message>
+    <message>
+        <source>The platform&apos;s link stays the same however long the connections are silent; the live picture comes back by itself. The server encodes the picture again: about one processor core at 1080p. Off: the stream is copied as it comes, a drop breaks it on the platforms.</source>
+        <translation>Ссылка площадки остаётся той же, сколько бы ни молчали подключения; живая картинка возвращается сама. Сервер перекодирует картинку: около одного ядра процессора при 1080p. Выключено: поток пересылается как есть, обрыв рвёт его на площадках.</translation>
+    </message>
+    <message>
+        <source>The stream is away: the platforms get the last frame for %1 s</source>
+        <translation>Потока нет: площадки получают стоп-кадр уже %1 с</translation>
+    </message>
+    <message>
+        <source>The server cannot encode fast enough (%1 ms behind): take a server with more CPU or lower the bitrate</source>
+        <translation>Сервер не успевает кодировать (отстаёт на %1 мс): возьмите сервер с большим числом CPU или снизьте битрейт</translation>
+    </message>
+    <message>
+        <source>The server holds the broadcast (drops so far: %1)</source>
+        <translation>Сервер держит эфир (обрывов пока: %1)</translation>
+    </message>
+    <message>
+        <source>The server does not hold the broadcast yet: press «Update server»</source>
+        <translation>Сервер пока не умеет держать эфир: нажмите «Обновить сервер»</translation>
+    </message>
+    <message>
+        <source>frozen %1 s</source>
+        <translation>стоп-кадр %1 с</translation>
+    </message>
+    <message>
+        <source>Bonding: sending to the server</source>
+        <translation>Бондинг: отправка на сервер</translation>
+    </message>
+    <message>
+        <source> · bitrate now %1 (%2…%3)</source>
+        <translation> · битрейт сейчас %1 (%2…%3)</translation>
+    </message>
+    <message>
+        <source> · delay (buffer) %1 ms</source>
+        <translation> · задержка (буфер) %1 мс</translation>
+    </message>
+    <message>
+        <source>silent</source>
+        <translation>молчит</translation>
+    </message>
+    <message>
+        <source>round trip %1 ms</source>
+        <translation>задержка %1 мс</translation>
+    </message>
+    <message>
+        <source>lost %1% (last seconds)</source>
+        <translation>потеряно %1% (последние секунды)</translation>
+    </message>
+    <message>
+        <source>%1 connection(s), %2 kbit/s arriving with the repeats</source>
+        <translation>подключений: %1, приходит %2 кбит/с вместе с повторами</translation>
+    </message>
+    <message>
+        <source>Bonding: keep through drops</source>
+        <translation>Бондинг: удержание эфира</translation>
+    </message>
+    <message>
+        <source>too slow</source>
+        <translation>не успевает</translation>
+    </message>
+    <message>
+        <source>holds</source>
+        <translation>держит</translation>
+    </message>
+    <message>
+        <source>Bonding → %1</source>
+        <translation>Бондинг → %1</translation>
+    </message>
+    <message>
+        <source>We&apos;ll be right back</source>
+        <translation>Мы скоро вернёмся</translation>
+    </message>
+    <message>
+        <source>The broadcast will continue in a moment — stay with us</source>
+        <translation>Трансляция продолжится через мгновение — оставайтесь с нами</translation>
+    </message>
+    <message>
+        <source>After 3 s a slate instead of the frozen frame</source>
+        <translation>Через 3 с — заставка вместо стоп-кадра</translation>
+    </message>
+    <message>
+        <source>Slate title</source>
+        <translation>Заголовок заставки</translation>
+    </message>
+    <message>
+        <source>Slate line</source>
+        <translation>Строка под ним</translation>
+    </message>
+    <message>
+        <source>Own picture…</source>
+        <translation>Своя картинка…</translation>
+    </message>
+    <message>
+        <source>A picture of your own (PNG or JPEG: your design, the show&apos;s logo); it fills the frame</source>
+        <translation>Своя картинка (PNG или JPEG: ваш дизайн, логотип передачи); заполняет кадр</translation>
+    </message>
+    <message>
+        <source>The text slate</source>
+        <translation>Заставка с текстом</translation>
+    </message>
+    <message>
+        <source>Back to the dark slate with the two lines above</source>
+        <translation>Вернуть тёмную заставку с двумя строками выше</translation>
+    </message>
+    <message>
+        <source>No advertising and no «error»: the viewers are asked to stay. The slate goes to the server with the settings; the sound is silence.</source>
+        <translation>Без рекламы и без слова «ошибка»: зрителей просят остаться. Заставка уходит на сервер вместе с настройками; звук — тишина.</translation>
+    </message>
+    <message>
+        <source>The slate picture</source>
+        <translation>Картинка заставки</translation>
+    </message>
+    <message>
+        <source>Pictures (*.png *.jpg *.jpeg)</source>
+        <translation>Картинки (*.png *.jpg *.jpeg)</translation>
+    </message>
 </context>
 <context>
     <name>Face</name>

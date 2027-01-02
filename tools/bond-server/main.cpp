@@ -18,8 +18,13 @@
 //   rtsp_port=8554           MediaMTX's RTSP (127.0.0.1 only): where the platform senders read the stream
 //   broadcast=1              1: the platforms switched on get the stream; 0: none
 //   platform=<1|0>\t<id>\t<name>\t<address>     one line per platform (address with the stream key)
+//   hold=1                   the platforms never lose the signal: a drop of the stream shows as the last frame
+//                            with silence (hold.hpp: the server encodes); 0: the stream copied as it comes
+//   hold_size=1920x1080  hold_fps=25/1  hold_kbps=3000  hold_preset=veryfast   what the server encodes
+//   slate=1                  after 3 s of the frozen frame the platforms get slate.png (next to bond.conf)
 
 #include "../../plugins/common/srtla.hpp"
+#include "hold.hpp"
 
 #include <csignal>
 #include <dirent.h>
@@ -55,6 +60,9 @@ struct Platform {
 struct Config {
 	uint16_t bondPort = 5000, srtPort = 8890, apiPort = 9997, rtspPort = 8554;
 	bool broadcast = false;
+	bool hold = false;
+	bool slate = false; /* the picture next to the settings (slate.png) after a few seconds of the frozen frame */
+	hold::Settings holdSet;
 	int logEvery = 0; // 0: g_logEvery
 	std::vector<Platform> platforms;
 };
@@ -101,6 +109,30 @@ bool ReadConfig(const std::string &path, Config &c)
 			n.logEvery = std::max(1, (int)std::strtol(v.c_str(), nullptr, 10));
 		else if (k == "broadcast")
 			n.broadcast = v == "1";
+		else if (k == "hold")
+			n.hold = v == "1";
+		else if (k == "slate")
+			n.slate = v == "1";
+		else if (k == "hold_size") {
+			int w = 0, h = 0;
+			if (std::sscanf(v.c_str(), "%dx%d", &w, &h) == 2 && w >= 160 && h >= 90 && w <= 7680 && h <= 4320) {
+				n.holdSet.w = w & ~1;
+				n.holdSet.h = h & ~1;
+			}
+		} else if (k == "hold_fps") {
+			int a = 0, b = 1;
+			if (std::sscanf(v.c_str(), "%d/%d", &a, &b) >= 1 && a > 0 && b > 0 && a / b <= 120) {
+				n.holdSet.fpsNum = a;
+				n.holdSet.fpsDen = b;
+			}
+		} else if (k == "hold_kbps") {
+			const long x = std::strtol(v.c_str(), nullptr, 10);
+			if (x >= 200 && x <= 50000)
+				n.holdSet.kbps = (int)x;
+		} else if (k == "hold_preset") {
+			if (v == "ultrafast" || v == "superfast" || v == "veryfast" || v == "faster" || v == "fast" || v == "medium")
+				n.holdSet.preset = v;
+		}
 		else if (k == "platform") {
 			std::vector<std::string> parts;
 			std::stringstream ss(v);
@@ -155,7 +187,7 @@ int64_t NowMs()
 }
 
 /* MediaMTX's API on 127.0.0.1: is the stream there, how many bytes came in. A tiny HTTP GET, no library. */
-bool StreamState(uint16_t apiPort, bool &ready, uint64_t &bytes)
+bool StreamState(uint16_t apiPort, bool &ready, uint64_t &bytes, const std::string &path = "live")
 {
 	ready = false;
 	bytes = 0;
@@ -173,7 +205,7 @@ bool StreamState(uint16_t apiPort, bool &ready, uint64_t &bytes)
 		close(s);
 		return false;
 	}
-	const std::string req = "GET /v3/paths/get/live HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n";
+	const std::string req = "GET /v3/paths/get/" + path + " HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n";
 	if (send(s, req.data(), req.size(), 0) != (ssize_t)req.size()) {
 		close(s);
 		return false;
@@ -215,12 +247,14 @@ struct Sender {
 	uint64_t outBytes = 0;
 	std::string state = "off"; /* off | waiting | connecting | live | retrying */
 
+	std::string path = "live"; /* what it copies: «live» as it comes, or «out» (the held stream, hold.hpp) */
+
 	void Start(uint16_t rtspPort)
 	{
 		int pipefd[2];
 		if (pipe(pipefd) != 0)
 			return;
-		const std::string in = "rtsp://127.0.0.1:" + std::to_string(rtspPort) + "/live";
+		const std::string in = "rtsp://127.0.0.1:" + std::to_string(rtspPort) + "/" + path;
 		std::string fmt = "flv";
 		if (cfg.url.rfind("srt://", 0) == 0)
 			fmt = "mpegts";
@@ -499,6 +533,9 @@ int Run()
 	startRx();
 
 	std::map<std::string, Sender> senders;
+	hold::Holder holder(g_ffmpeg, cfg.rtspPort);
+	bool lastHeld = false;
+	int64_t heldLongest = 0;
 	struct stat lastSt{};
 	stat(g_confPath.c_str(), &lastSt);
 	const int64_t started = NowMs();
@@ -539,15 +576,47 @@ int Run()
 			lastBytesMs = now;
 		}
 
+		/* the held stream: encoded here while the broadcast is on (hold.hpp) */
+		bool anyOn = false;
+		for (const Platform &p : cfg.platforms)
+			anyOn = anyOn || p.enabled;
+		hold::Settings hset = cfg.holdSet;
+		if (cfg.slate) {
+			const std::string dir = g_confPath.substr(0, g_confPath.rfind('/') + 1);
+			hset.slate = dir + "slate.png";
+			struct stat ss{};
+			hset.slateStamp = stat(hset.slate.c_str(), &ss) == 0 ? (int64_t)ss.st_mtim.tv_sec * 1000 + ss.st_mtim.tv_nsec / 1000000 : 0;
+		}
+		holder.Want(cfg.hold && cfg.broadcast && anyOn, hset);
+		const hold::State hs = holder.Get();
+		bool outReady = false;
+		if (cfg.hold) {
+			uint64_t ob = 0;
+			StreamState(cfg.apiPort, outReady, ob, hold::Holder::Path());
+		}
+		{
+			const bool held = hs.running && !hs.live && hs.holds > 0;
+			if (held != lastHeld) {
+				Journal(held ? "EVENT the stream dropped: the platforms get the last frame and silence"
+					     : "EVENT the live picture is back (held " + std::to_string((long long)(heldLongest / 1000)) + " s)");
+				lastHeld = held;
+			}
+			heldLongest = held ? hs.heldMs : heldLongest;
+			if (hs.slow)
+				std::fprintf(stderr, "myobs-bond: the encoder is %d ms behind (the server is too slow for this picture)\n", hs.lagMs);
+		}
+
 		/* platforms: a sender per platform, gone ones stopped */
 		std::map<std::string, bool> seen;
+		const std::string path = cfg.hold ? hold::Holder::Path() : std::string("live");
 		for (const Platform &p : cfg.platforms) {
 			Sender &s = senders[p.id];
-			if (s.cfg.url != p.url && s.pid > 0)
-				s.Stop(); /* a new address or key: start over */
+			if ((s.cfg.url != p.url || s.path != path) && s.pid > 0)
+				s.Stop(); /* a new address or key, held or not: start over */
 			s.cfg = p;
+			s.path = path;
 			seen[p.id] = true;
-			s.Step(cfg.broadcast && p.enabled, ready, cfg.rtspPort);
+			s.Step(cfg.broadcast && p.enabled, cfg.hold ? outReady : ready, cfg.rtspPort);
 		}
 		for (auto it = senders.begin(); it != senders.end();) {
 			if (!seen.count(it->first)) {
@@ -630,6 +699,10 @@ int Run()
 		}
 		j += "]},\"stream\":{\"api\":" + std::string(apiOk ? "true" : "false") + ",\"ready\":" + (ready ? "true" : "false") +
 		     ",\"kbps\":" + std::to_string((long long)inKbps) + ",\"bytes\":" + std::to_string((unsigned long long)bytes) + "}";
+		j += ",\"hold\":{\"on\":" + std::string(cfg.hold ? "true" : "false") + ",\"running\":" + (hs.running ? "true" : "false") +
+		     ",\"live\":" + (hs.live ? "true" : "false") + ",\"held_ms\":" + std::to_string((long long)hs.heldMs) +
+		     ",\"holds\":" + std::to_string((long long)hs.holds) + ",\"lag_ms\":" + std::to_string(hs.lagMs) +
+		     ",\"slow\":" + (hs.slow ? "true" : "false") + ",\"error\":\"" + JsonEsc(hs.error) + "\"}";
 		j += ",\"broadcast\":" + std::string(cfg.broadcast ? "true" : "false") + ",\"platforms\":[";
 		bool first = true;
 		for (const Platform &p : cfg.platforms) {
@@ -646,6 +719,7 @@ int Run()
 	}
 	for (auto &kv : senders)
 		kv.second.Stop();
+	holder.Stop();
 	rx.Stop();
 	return 0;
 }

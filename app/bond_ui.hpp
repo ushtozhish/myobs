@@ -26,6 +26,11 @@
 #include "projectformat.hpp"
 #include "streams.hpp"
 
+#include <QBuffer>
+#include <QCryptographicHash>
+#include <QImage>
+#include <QPainter>
+#include <QPixmap>
 #include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
@@ -158,6 +163,11 @@ struct Cfg {
 	QString passphrase; // «bond/passphrase»
 	int latency = 2000; // ms: the field output and the studio input
 	bool broadcast = false;
+	bool hold = true;   // the server keeps the platforms on through drops (the last frame, silence)
+	/* the slate after a few seconds of the frozen frame: MyOBS's own picture with these two lines, or a picture of
+	 * the operator's (slateFile); slateHash: the one on the server now (uploaded again only when it changes) */
+	bool slate = true;
+	QString slateTitle, slateLine, slateFile, slateHash;
 	std::vector<PlatformCfg> platforms;
 	QStringList bondIps; // the connections of this computer to send over (empty = every one with internet)
 	myobs::projfmt::StartMode fieldStart = myobs::projfmt::StartMode::Manual;
@@ -181,6 +191,12 @@ inline Cfg LoadCfg()
 	c.srtPort = std::clamp(o["srt_port"].toInt(8890), 1, 65535);
 	c.latency = std::clamp(o["latency"].toInt(2000), 120, 20000);
 	c.broadcast = o["broadcast"].toBool(false);
+	c.hold = o["hold"].toBool(true);
+	c.slate = o["slate"].toBool(true);
+	c.slateTitle = o["slate_title"].toString();
+	c.slateLine = o["slate_line"].toString();
+	c.slateFile = o["slate_file"].toString();
+	c.slateHash = o["slate_hash"].toString();
 	for (const QJsonValue &ip : o["bond_ips"].toArray())
 		c.bondIps << ip.toString();
 	c.fieldStart = myobs::projfmt::StartModeFrom(o["field_start"].toString().toStdString(), false);
@@ -216,6 +232,12 @@ inline void SaveCfg(const Cfg &c)
 	o["srt_port"] = c.srtPort;
 	o["latency"] = c.latency;
 	o["broadcast"] = c.broadcast;
+	o["hold"] = c.hold;
+	o["slate"] = c.slate;
+	o["slate_title"] = c.slateTitle;
+	o["slate_line"] = c.slateLine;
+	o["slate_file"] = c.slateFile;
+	o["slate_hash"] = c.slateHash;
 	if (!c.bondIps.isEmpty())
 		o["bond_ips"] = QJsonArray::fromStringList(c.bondIps);
 	o["field_start"] = myobs::projfmt::StartModeKey(c.fieldStart);
@@ -331,6 +353,66 @@ inline void MovePlatformsToStream(const std::vector<PlatformCfg> &old)
 		appstreams::SavePlatforms(list);
 }
 
+/* the slate: calm, no advertising - the viewer is asked to stay («we will be right back»), not told that something
+ * broke. The operator's own picture when given (filled to the frame), else a dark blue picture with two lines. */
+inline QString SlateTitle(const Cfg &c)
+{
+	return c.slateTitle.trimmed().isEmpty() ? TR("Bond", "We'll be right back") : c.slateTitle.trimmed();
+}
+inline QString SlateLine(const Cfg &c)
+{
+	return c.slateLine.trimmed().isEmpty() ? TR("Bond", "The broadcast will continue in a moment — stay with us") : c.slateLine.trimmed();
+}
+inline QImage SlateImage(const Cfg &c, int w, int h)
+{
+	QImage img(w, h, QImage::Format_RGB32);
+	QPainter p(&img);
+	p.setRenderHint(QPainter::Antialiasing);
+	p.setRenderHint(QPainter::SmoothPixmapTransform);
+	QImage own;
+	if (!c.slateFile.isEmpty() && own.load(c.slateFile) && !own.isNull()) {
+		p.fillRect(img.rect(), Qt::black);
+		const QImage sc = own.scaled(w, h, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+		p.drawImage((w - sc.width()) / 2, (h - sc.height()) / 2, sc);
+		return img;
+	}
+	QLinearGradient g(0, 0, 0, h);
+	g.setColorAt(0.0, QColor("#0d1626"));
+	g.setColorAt(1.0, QColor("#05080f"));
+	p.fillRect(img.rect(), g);
+	QRadialGradient glow(QPointF(w * 0.5, h * 0.45), w * 0.45);
+	glow.setColorAt(0.0, QColor(60, 110, 190, 70));
+	glow.setColorAt(1.0, QColor(60, 110, 190, 0));
+	p.fillRect(img.rect(), glow);
+	/* three soft dots under the words: «a moment» */
+	for (int i = 0; i < 3; i++) {
+		p.setPen(Qt::NoPen);
+		p.setBrush(QColor(255, 255, 255, 90 + i * 50));
+		const double r = h * 0.009;
+		p.drawEllipse(QPointF(w * 0.5 + (i - 1) * r * 4.0, h * 0.66), r, r);
+	}
+	QFont big("Segoe UI");
+	big.setPixelSize(std::max(12, h / 12));
+	big.setWeight(QFont::DemiBold);
+	p.setFont(big);
+	p.setPen(QColor("#f2f4f7"));
+	p.drawText(QRect(w / 12, (int)(h * 0.34), w * 10 / 12, h / 7), Qt::AlignCenter | Qt::TextWordWrap, SlateTitle(c));
+	QFont small("Segoe UI");
+	small.setPixelSize(std::max(10, h / 30));
+	p.setFont(small);
+	p.setPen(QColor("#aeb8c8"));
+	p.drawText(QRect(w / 10, (int)(h * 0.50), w * 8 / 10, h / 8), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, SlateLine(c));
+	return img;
+}
+inline QByteArray SlatePng(const Cfg &c, int w, int h)
+{
+	QByteArray png;
+	QBuffer b(&png);
+	b.open(QIODevice::WriteOnly);
+	SlateImage(c, w, h).save(&b, "PNG");
+	return png;
+}
+
 inline bond::Settings ToSettings(const Cfg &c)
 {
 	bond::Settings s;
@@ -338,6 +420,17 @@ inline bond::Settings ToSettings(const Cfg &c)
 	s.srtPort = c.srtPort;
 	s.passphrase = c.passphrase.toStdString();
 	s.broadcast = c.broadcast;
+	/* the held stream: the project's picture at the stream's bitrate (Settings → Stream) */
+	s.hold = c.hold;
+	obs_video_info ovi = {};
+	if (obs_get_video_info(&ovi) && ovi.output_width && ovi.output_height && ovi.fps_num && ovi.fps_den) {
+		s.holdW = (int)ovi.output_width & ~1;
+		s.holdH = (int)ovi.output_height & ~1;
+		s.holdFpsNum = (int)ovi.fps_num;
+		s.holdFpsDen = (int)ovi.fps_den;
+	}
+	s.holdKbps = (int)std::clamp<uint32_t>(appstreams::LoadStreamSettings().video.kbps, 500, 20000);
+	s.slate = c.hold && c.slate;
 	for (const PlatformCfg &p : c.platforms) {
 		if (p.server.trimmed().isEmpty())
 			continue;
@@ -597,6 +690,7 @@ public:
 		cfg_ = c;
 		if (hostChanged) { /* another server: its key, its state */
 			cfg_.fingerprint.clear();
+			cfg_.slateHash.clear();
 			cfg_.installed = false;
 			cfg_.version.clear();
 			cfg_.os.clear();
@@ -774,14 +868,26 @@ public:
 		if (demo_ || !cfg_.installed || cfg_.host.trimmed().isEmpty())
 			return;
 		const bond::Access a = ToAccess(cfg_);
-		const bond::Settings s = ToSettings(cfg_);
+		bond::Settings s = ToSettings(cfg_);
+		/* the slate goes to the server only when it is new there (its text, picture or the project's size changed) */
+		QString slateHash;
+		if (s.slate) {
+			const QByteArray png = SlatePng(cfg_, s.holdW, s.holdH);
+			slateHash = QString::fromLatin1(QCryptographicHash::hash(png, QCryptographicHash::Sha1).toHex());
+			if (slateHash != cfg_.slateHash)
+				s.slatePng = png.toStdString();
+		}
 		applying_++;
-		cmd_.Post([this, a, s]() {
+		cmd_.Post([this, a, s, slateHash]() {
 			std::string error;
 			const bool ok = bond::Apply(a, s, &error);
 			const QString e = QString::fromStdString(error);
-			QMetaObject::invokeMethod(obj_.get(), [this, ok, e]() {
+			QMetaObject::invokeMethod(obj_.get(), [this, ok, e, slateHash, sent = !s.slatePng.empty()]() {
 				applying_ = std::max(0, applying_ - 1);
+				if (ok && sent) {
+					cfg_.slateHash = slateHash;
+					Store();
+				}
 				if (!ok)
 					Say(TR("Bond", "The server did not take the settings: %1").arg(BondText(e)), true);
 				else if (messageError_)
@@ -987,7 +1093,9 @@ private:
 		keyChanged_ = !r.ok && !cancel_ && r.error.rfind("The server's host key has changed", 0) == 0;
 		if (r.ok) {
 			retryPassword_.clear();
+			cfg_.slateHash.clear(); /* a new server (or files): the slate goes there with the next settings */
 			cfg_.installed = true;
+			ApplySoon();
 			cfg_.version = QString::fromUtf8(bond::ShippedVersion());
 			cfg_.os = QString::fromStdString(r.os);
 			progress_ = 1;
@@ -1226,7 +1334,12 @@ inline void LiveStatus(QString &state, QString &tail, QString &tip)
 	}
 	if (!names.isEmpty())
 		lines << names.join(" · ");
-	if (!c->Broadcast())
+	const bool held = c->HaveState() && st.holdOn && st.holdRunning && !st.holdLive && st.holdCount > 0;
+	if (held)
+		lines << TR("Bond", "The stream is away: the platforms get the last frame for %1 s").arg(st.holdHeldMs / 1000);
+	if (held)
+		state = "trouble", tail = TR("Bond", "frozen %1 s").arg(st.holdHeldMs / 1000);
+	else if (!c->Broadcast())
 		state = "connecting", tail = TR("Bond", "to the server");
 	else if (enabled > 0 && live == enabled)
 		state = "on", tail = Duration(longest);
@@ -1235,6 +1348,90 @@ inline void LiveStatus(QString &state, QString &tail, QString &tip)
 	else
 		state = "connecting", tail = TR("Bond", "connecting");
 	tip = lines.join("\n");
+}
+
+/* «Аналитика»: the bonding chain, a row each (this computer's sending and its connections, the server, the held
+ * stream, every platform): what the Bonding tab shows, without opening the settings */
+struct AnalyticsRow {
+	QString name, state, frames, missed, detail;
+	QColor color;
+};
+inline std::vector<AnalyticsRow> AnalyticsRows()
+{
+	std::vector<AnalyticsRow> rows;
+	Control *c = Ptr();
+	if (!c || (!c->Config().installed && !c->Demo()))
+		return rows;
+	const QColor good("#3ec46d"), warn("#e0b31e"), bad("#e0312b");
+	const bool sending = c->FieldOn();
+	if (const myobs::StreamStatus *f = c->FieldStatus()) {
+		QString d = TR("Bond", "%1 kbit/s").arg((int)f->kbps);
+		if (f->adaptive && f->targetKbps)
+			d += TR("Bond", " · bitrate now %1 (%2…%3)").arg(f->targetKbps).arg(f->minKbps).arg(f->maxKbps);
+		d += TR("Bond", " · delay (buffer) %1 ms").arg(c->Config().latency);
+		rows.push_back({TR("Bond", "Bonding: sending to the server"), i18n::TrCore(std::string(myobs::StreamStateText(f->state))), "—", "—", d,
+				f->state == myobs::StreamState::Live ? good : warn});
+		for (const myobs::BondLinkStatus &l : f->links) {
+			const QString name = QString::fromStdString(l.name.empty() ? l.ip : l.name);
+			QString st, det;
+			QColor col = good;
+			if (!l.error.empty())
+				st = TR("Stream", "not connected"), col = bad;
+			else if (!l.up)
+				st = TR("Stream", "no answer from the server"), col = warn;
+			else if (l.stalled)
+				st = TR("Bond", "silent"), col = warn;
+			else
+				st = TR("Stream", "%1 Mbit/s").arg(l.kbps / 1000.0, 0, 'f', 1);
+			const double pct = appstreams::LostPercent(name.toStdString(), l.lost, l.kbps);
+			if (l.rttMs >= 0)
+				det += TR("Bond", "round trip %1 ms").arg(l.rttMs);
+			if (pct >= 0)
+				det += (det.isEmpty() ? QString() : " · ") + TR("Bond", "lost %1% (last seconds)").arg(pct, 0, 'f', 1);
+			if (l.stalls)
+				det += (det.isEmpty() ? QString() : " · ") + TR("Stream", " · went silent %1×").arg(l.stalls).mid(3);
+			if (pct >= 10 && col == good)
+				col = warn;
+			rows.push_back({"   " + name, st, "—", pct >= 0 ? QString("%1%").arg(pct, 0, 'f', 1) : QString("—"), det, col});
+		}
+	} else if (!sending) {
+		rows.push_back({TR("Bond", "Bonding: sending to the server"), TR("Outputs", "stopped"), "—", "—", QString(), QColor()});
+	}
+	if (!c->HaveState())
+		return rows;
+	const bond::ServerState &st = c->State();
+	if (!st.running) {
+		rows.push_back({TR("Bond", "Bonding server"), TR("Bond", "Not reachable"), "—", "—", BondText(QString::fromStdString(st.error)), bad});
+		return rows;
+	}
+	const bool starved = Starved(st);
+	rows.push_back({TR("Bond", "Bonding server"), st.streamReady ? TR("Bond", "%1 kbit/s").arg(st.streamKbps) : TR("Bond", "Server: no stream yet"), "—", "—",
+			TR("Bond", "%1 connection(s), %2 kbit/s arriving with the repeats").arg((int)st.links.size()).arg(st.bondKbps) +
+				(starved && st.streamReady ? " · " + TR("Bond", "the stream hardly reaches the server — lower the bitrate (Settings → Stream)") : QString()),
+			!st.streamReady ? warn : starved ? bad : good});
+	if (st.holdOn && st.holdRunning) {
+		const bool held = !st.holdLive && st.holdCount > 0;
+		rows.push_back({TR("Bond", "Bonding: keep through drops"),
+				held ? TR("Bond", "frozen %1 s").arg(st.holdHeldMs / 1000) : st.holdSlow ? TR("Bond", "too slow") : TR("Bond", "holds"), "—",
+				QString::number(st.holdCount),
+				st.holdSlow ? TR("Bond", "The server cannot encode fast enough (%1 ms behind): take a server with more CPU or lower the bitrate").arg(st.holdLagMs)
+					    : TR("Bond", "The server holds the broadcast (drops so far: %1)").arg(st.holdCount),
+				held || st.holdSlow ? warn : good});
+	}
+	for (const PlatformCfg &p : c->Config().platforms) {
+		if (!p.enabled)
+			continue;
+		const bond::PlatformState *ps = nullptr;
+		for (const bond::PlatformState &x : st.platforms)
+			if (QString::fromStdString(x.id) == p.id)
+				ps = &x;
+		QString color;
+		const QString t = PlatformStateText(ps, true, &color, starved);
+		rows.push_back({TR("Bond", "Bonding → %1").arg(PlatformName(p)), c->Broadcast() ? t : TR("Bond", "ready"), "—",
+				ps ? QString::number(ps->restarts) : QString("—"), ps && !ps->error.empty() ? BondText(QString::fromStdString(ps->error)) : QString(),
+				c->Broadcast() ? QColor(color) : QColor()});
+	}
+	return rows;
 }
 
 /* ---- the settings tab ---- */
@@ -1678,6 +1875,14 @@ private:
 			c.fieldStart = (myobs::projfmt::StartMode)fieldStart_->currentData().toInt();
 		if (latency_)
 			c.latency = latency_->value();
+		if (hold_)
+			c.hold = hold_->isChecked();
+		if (slate_) {
+			c.slate = slate_->isChecked();
+			c.slateTitle = slateTitle_->text().trimmed();
+			c.slateLine = slateLine_->text().trimmed();
+			c.slateFile = slateFile_;
+		}
 		Ptr()->SetConfig(c, apply);
 		cfg_ = Ptr()->Config();
 	}
@@ -1695,6 +1900,80 @@ private:
 		stream_->setObjectName("bondStream");
 		stream_->setTextFormat(Qt::RichText);
 		g->addWidget(stream_, 2, 0, 1, 3);
+		/* the platforms never lose the signal: the server encodes, a drop is the last frame with silence */
+		hold_ = new QCheckBox(TR("Bond", "Keep the broadcast through drops: while the stream is away the platforms get the last frame and silence"), f);
+		hold_->setObjectName("bondHold");
+		hold_->setChecked(cfg_.hold);
+		hold_->setToolTip(TR("Bond", "The platform's link stays the same however long the connections are silent; the live picture comes back by itself. "
+					     "The server encodes the picture again: about one processor core at 1080p. "
+					     "Off: the stream is copied as it comes, a drop breaks it on the platforms."));
+		g->addWidget(hold_, 3, 0, 1, 3);
+		holdState_ = Text(QString(), f);
+		holdState_->setObjectName("bondHoldState");
+		holdState_->setTextFormat(Qt::RichText);
+		g->addWidget(holdState_, 4, 0, 1, 3);
+		connect(hold_, &QCheckBox::toggled, this, [this]() {
+			Push(true);
+			if (slate_)
+				SlatePreview();
+		});
+		/* the slate: after 3 s of the frozen frame, until the stream is back */
+		slate_ = new QCheckBox(TR("Bond", "After 3 s a slate instead of the frozen frame"), f);
+		slate_->setObjectName("bondSlate");
+		slate_->setChecked(cfg_.slate);
+		g->addWidget(slate_, 5, 0, 1, 3);
+		slateTitle_ = new QLineEdit(cfg_.slateTitle, f);
+		slateTitle_->setObjectName("bondSlateTitle");
+		slateTitle_->setPlaceholderText(TR("Bond", "We'll be right back"));
+		slateLine_ = new QLineEdit(cfg_.slateLine, f);
+		slateLine_->setObjectName("bondSlateLine");
+		slateLine_->setPlaceholderText(TR("Bond", "The broadcast will continue in a moment — stay with us"));
+		g->addWidget(Text(TR("Bond", "Slate title"), f), 6, 0);
+		g->addWidget(slateTitle_, 6, 1, 1, 2);
+		g->addWidget(Text(TR("Bond", "Slate line"), f), 7, 0);
+		g->addWidget(slateLine_, 7, 1, 1, 2);
+		slatePreview_ = new QLabel(f);
+		slatePreview_->setObjectName("bondSlatePreview");
+		slatePreview_->setFixedSize(256, 144);
+		slatePreview_->setStyleSheet("border: 1px solid #2c3036;");
+		auto *own = Button(TR("Bond", "Own picture…"), "bondSlateOwn", f);
+		own->setToolTip(TR("Bond", "A picture of your own (PNG or JPEG: your design, the show's logo); it fills the frame"));
+		auto *plain = Button(TR("Bond", "The text slate"), "bondSlatePlain", f);
+		plain->setToolTip(TR("Bond", "Back to the dark slate with the two lines above"));
+		auto *side = new QVBoxLayout();
+		side->addWidget(own);
+		side->addWidget(plain);
+		side->addStretch(1);
+		g->addWidget(slatePreview_, 8, 0, 1, 2);
+		g->addLayout(side, 8, 2);
+		g->addWidget(Note(TR("Bond", "No advertising and no «error»: the viewers are asked to stay. The slate goes to the server with the settings; "
+					     "the sound is silence."),
+				  f),
+			     9, 0, 1, 3);
+		connect(slate_, &QCheckBox::toggled, this, [this]() {
+			Push(true);
+			SlatePreview();
+		});
+		for (QLineEdit *e : {slateTitle_, slateLine_})
+			connect(e, &QLineEdit::editingFinished, this, [this]() {
+				Push(true);
+				SlatePreview();
+			});
+		connect(own, &QPushButton::clicked, this, [this]() {
+			const QString file = QFileDialog::getOpenFileName(this, TR("Bond", "The slate picture"), QString(), TR("Bond", "Pictures (*.png *.jpg *.jpeg)"));
+			if (file.isEmpty())
+				return;
+			slateFile_ = file;
+			Push(true);
+			SlatePreview();
+		});
+		connect(plain, &QPushButton::clicked, this, [this]() {
+			slateFile_.clear();
+			Push(true);
+			SlatePreview();
+		});
+		slateFile_ = cfg_.slateFile;
+		SlatePreview();
 		connect(broadcast_, &QPushButton::clicked, this, [this]() {
 			Push(false);
 			Ptr()->SetBroadcast(!Ptr()->Broadcast());
@@ -1962,6 +2241,20 @@ private:
 		else
 			stream = QString("<span style='color:#e0b31e'>●</span> ") + TR("Bond", "No stream on the server yet: start «Send the program to the server» below.");
 		SetText(stream_, stream);
+		if (holdState_) {
+			QString h;
+			if (ctl->HaveState() && st.running && st.holdOn && st.holdRunning) {
+				if (!st.holdLive && st.holdCount > 0)
+					h = QString("<span style='color:#e07b1e'>● %1</span>").arg(TR("Bond", "The stream is away: the platforms get the last frame for %1 s").arg(st.holdHeldMs / 1000).toHtmlEscaped());
+				else if (st.holdSlow)
+					h = QString("<span style='color:#e0312b'>● %1</span>").arg(TR("Bond", "The server cannot encode fast enough (%1 ms behind): take a server with more CPU or lower the bitrate").arg(st.holdLagMs).toHtmlEscaped());
+				else
+					h = QString("<span style='color:#3ec46d'>●</span> ") + TR("Bond", "The server holds the broadcast (drops so far: %1)").arg(st.holdCount).toHtmlEscaped();
+			} else if (ctl->HaveState() && st.running && c.hold && c.broadcast && !st.holdOn) {
+				h = QString("<span style='color:#e0b31e'>● %1</span>").arg(TR("Bond", "The server does not hold the broadcast yet: press «Update server»").toHtmlEscaped());
+			}
+			SetText(holdState_, h);
+		}
 
 		/* this computer → the server */
 		const bool fieldOn = ctl->FieldOn();
@@ -2044,6 +2337,24 @@ private:
 	QPushButton *field_ = nullptr;
 	QComboBox *fieldStart_ = nullptr;
 	QSpinBox *latency_ = nullptr;
+	QCheckBox *hold_ = nullptr, *slate_ = nullptr;
+	QLabel *holdState_ = nullptr, *slatePreview_ = nullptr;
+	QLineEdit *slateTitle_ = nullptr, *slateLine_ = nullptr;
+	QString slateFile_;
+	void SlatePreview()
+	{
+		if (!slatePreview_)
+			return;
+		Cfg c = Ptr()->Config();
+		c.slateTitle = slateTitle_->text();
+		c.slateLine = slateLine_->text();
+		c.slateFile = slateFile_;
+		const QImage img = SlateImage(c, 1280, 720);
+		slatePreview_->setPixmap(QPixmap::fromImage(img.scaled(slatePreview_->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+		slatePreview_->setEnabled(slate_->isChecked() && hold_->isChecked());
+		for (QWidget *w : std::initializer_list<QWidget *>{slate_, slateTitle_, slateLine_})
+			w->setEnabled(hold_->isChecked());
+	}
 	QLabel *latencyHint_ = nullptr;
 	QLabel *fieldState_ = nullptr;
 	QString fieldError_;

@@ -495,6 +495,16 @@ void ParseStatus(const std::string &text, ServerState &st)
 	st.streamReady = stream["ready"].True();
 	st.streamKbps = (int)stream["kbps"].Int();
 	st.broadcast = j["broadcast"].True();
+	{ /* the held stream (myobs-bond 0.18.5+; older ones have none) */
+		const Json &h = j["hold"];
+		st.holdOn = h["on"].True();
+		st.holdRunning = h["running"].True();
+		st.holdLive = h["live"].True();
+		st.holdSlow = h["slow"].True();
+		st.holdHeldMs = h["held_ms"].Int();
+		st.holdCount = h["holds"].Int();
+		st.holdLagMs = (int)h["lag_ms"].Int();
+	}
 	st.platforms.clear();
 	for (const Json &p : j["platforms"].a) {
 		PlatformState ps;
@@ -574,6 +584,12 @@ std::string BondConf(const Settings &s)
 	c += "api_port=" + std::to_string(kApiPort) + "\n";
 	c += "rtsp_port=" + std::to_string(kRtspPort) + "\n";
 	c += std::string("broadcast=") + (s.broadcast ? "1" : "0") + "\n";
+	c += std::string("hold=") + (s.hold ? "1" : "0") + "\n";
+	c += "hold_size=" + std::to_string(s.holdW) + "x" + std::to_string(s.holdH) + "\n";
+	c += "hold_fps=" + std::to_string(s.holdFpsNum) + "/" + std::to_string(s.holdFpsDen) + "\n";
+	c += "hold_kbps=" + std::to_string(s.holdKbps) + "\n";
+	c += "hold_preset=" + Clean(s.holdPreset) + "\n";
+	c += std::string("slate=") + (s.slate ? "1" : "0") + "\n";
 	for (const Platform &p : s.platforms) {
 		const std::string url = Clean(p.url);
 		if (url.empty())
@@ -642,7 +658,7 @@ const char *kFirewall =
  * anything else as root: it takes the new settings from files, checks every line (known keys, ports, a passphrase of
  * the allowed characters, platform addresses rtmp:// rtmps:// srt:// only - MediaMTX's and FFmpeg's other ways in
  * stay closed) and makes mediamtx.yml itself from its root-owned template. root uses it too (one way for all).
- *   myobs-bond-admin apply <bond.conf> <passphrase file>   the files are removed afterwards
+ *   myobs-bond-admin apply <bond.conf> <passphrase file> [<slate.png>]   the files are removed afterwards
  *   myobs-bond-admin uninstall */
 std::string AdminScript()
 {
@@ -655,8 +671,15 @@ std::string AdminScript()
 		       "port_ok() { case \"$1\" in ''|*[!0-9]*) return 1;; esac; [ \"$1\" -ge 1 ] && [ \"$1\" -le 65535 ]; }\n"
 		       "case \"${1:-}\" in\n"
 		       "apply)\n"
-		       "  conf=${2:-}; pass=${3:-}\n"
+		       "  conf=${2:-}; pass=${3:-}; slate=${4:-}\n"
 		       "  for f in \"$conf\" \"$pass\"; do [ -f \"$f\" ] && [ ! -L \"$f\" ] || die \"not a file: $f\"; done\n"
+		       "  if [ -n \"$slate\" ]; then\n"
+		       "    [ -f \"$slate\" ] && [ ! -L \"$slate\" ] || die \"not a file: $slate\"\n"
+		       "    [ $(wc -c < \"$slate\") -le 8388608 ] || die 'the picture is too large'\n"
+		       "    [ \"$(head -c 8 \"$slate\" | od -An -tx1 | tr -d ' \\n')\" = 89504e470d0a1a0a ] || die 'the picture is not a PNG'\n"
+		       "    install -m 644 -o root -g root \"$slate\" $D/slate.png.myobs-new && mv -f $D/slate.png.myobs-new $D/slate.png || die 'slate.png'\n"
+		       "    rm -f \"$slate\"\n"
+		       "  fi\n"
 		       "  [ -f $D/mediamtx.yml.in ] || die 'not installed'\n"
 		       "  # a private copy first: what is checked is what is used\n"
 		       "  W=$(mktemp -d) || die 'mktemp'; trap 'rm -rf \"$W\"' EXIT\n"
@@ -672,7 +695,11 @@ std::string AdminScript()
 		       "      srt_port) port_ok \"$v\" || die \"bad $k\"; S=$v ;;\n"
 		       "      api_port) [ \"$v\" = 9997 ] || die \"bad $k\" ;;\n"
 		       "      rtsp_port) [ \"$v\" = 8554 ] || die \"bad $k\" ;;\n"
-		       "      broadcast) [ \"$v\" = 0 ] || [ \"$v\" = 1 ] || die \"bad $k\" ;;\n"
+		       "      broadcast|hold|slate) [ \"$v\" = 0 ] || [ \"$v\" = 1 ] || die \"bad $k\" ;;\n"
+		       "      hold_size) case \"$v\" in [1-9]*x[1-9]*) ;; *) die \"bad $k\" ;; esac; case \"$v\" in *[!0-9x]*) die \"bad $k\" ;; esac ;;\n"
+		       "      hold_fps) case \"$v\" in [1-9]*/[1-9]*) ;; *) die \"bad $k\" ;; esac; case \"$v\" in *[!0-9/]*) die \"bad $k\" ;; esac ;;\n"
+		       "      hold_kbps) case \"$v\" in ''|*[!0-9]*) die \"bad $k\" ;; esac ;;\n"
+		       "      hold_preset) case \"$v\" in ultrafast|superfast|veryfast|faster|fast|medium) ;; *) die \"bad $k\" ;; esac ;;\n"
 		       "      platform)\n"
 		       "        url=$(printf '%s\\n' \"$v\" | cut -f4)\n"
 		       "        case \"$url\" in rtmp://?*|rtmps://?*|srt://?*) ;; *) die 'a platform address must start with rtmp:// rtmps:// or srt://' ;; esac\n"
@@ -1149,10 +1176,12 @@ bool WriteSettings(Conn &c, const Settings &s, std::string *log, std::string *er
 		*error = why;
 		return false;
 	}
-	std::string tConf, tPass;
+	std::string tConf, tPass, tSlate;
 	if (!c.Upload(BondConf(s), &tConf, error) || !c.Upload(s.passphrase, &tPass, error))
 		return false;
-	const ExecResult r = c.Admin("apply " + Q(tConf) + " " + Q(tPass), 120);
+	if (!s.slatePng.empty() && !c.Upload(s.slatePng, &tSlate, error))
+		return false;
+	const ExecResult r = c.Admin("apply " + Q(tConf) + " " + Q(tPass) + (tSlate.empty() ? std::string() : " " + Q(tSlate)), 120);
 	*log += Output(r);
 	if (!r.ran || r.code != 0) {
 		c.User("rm -f " + Q(tConf) + " " + Q(tPass), 20);

@@ -3534,6 +3534,8 @@ private:
 				std::vector<analytics::ExtraRow> rows;
 				for (const vcamui::AnalyticsRow &r : vcamui::AnalyticsRows())
 					rows.push_back({r.name, r.state, r.frames, r.missed, r.detail, r.color});
+				for (const bondui::AnalyticsRow &r : bondui::AnalyticsRows()) /* the bonding chain */
+					rows.push_back({r.name, r.state, r.frames, r.missed, r.detail, r.color});
 				return rows;
 			};
 			f.sys = [this]() { return &sys_; };

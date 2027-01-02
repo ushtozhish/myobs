@@ -42,6 +42,8 @@ jobs:
           path: out/
       - name: End-to-end test (field -> 3 connections -> server -> platform and studio)
         run: bash tools/bond-server/e2e-test.sh "$PWD/out/linux-amd64/myobs-bond" "$PWD/bond-sendtest" "$PWD/mtx/mediamtx" "$PWD/tools/bond-server/mediamtx.yml.in" "$RUNNER_TEMP/e2e"
+      - name: End-to-end test (keep the broadcast through a 14 s drop - frozen frame, slate, live again)
+        run: bash tools/bond-server/e2e-hold-test.sh "$PWD/out/linux-amd64/myobs-bond" "$PWD/mtx/mediamtx" "$PWD/tools/bond-server/mediamtx.yml.in" "$RUNNER_TEMP/e2e-hold"
 
 
   bondctl:
