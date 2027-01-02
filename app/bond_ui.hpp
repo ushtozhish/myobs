@@ -267,6 +267,70 @@ inline bond::Access ToAccess(const Cfg &c, const QString &password = {})
 	return a;
 }
 
+/* the platforms the server sends to: those of «Стрим» - one list for both ways of going live (directly or
+ * through the bonding server), «В эфир» = ticked. An «SRT (own server)» platform goes as a caller only (the
+ * server calls the receiver; a listener or bonded one is this computer's own output). */
+inline std::vector<PlatformCfg> StreamPlatforms()
+{
+	std::vector<PlatformCfg> out;
+	for (const appstreams::PlatformCfg &sp : appstreams::LoadPlatforms()) {
+		PlatformCfg p;
+		p.id = sp.id;
+		p.preset = "custom";
+		p.name = sp.name.trimmed().isEmpty() ? TR("Stream", appstreams::FindPreset(sp.preset).name) : sp.name.trimmed();
+		p.enabled = sp.enabled;
+		if (sp.IsSrt()) {
+			if (sp.srtMode != "caller" || sp.srtHost.trimmed().isEmpty())
+				continue;
+			QString u = appstreams::SrtUrl(sp);
+			if (!sp.key.trimmed().isEmpty())
+				u += (u.contains('?') ? "&" : "?") + QString("passphrase=") + QString::fromUtf8(QUrl::toPercentEncoding(sp.key.trimmed()));
+			p.server = u;
+			p.key = sp.srtStreamId.trimmed();
+		} else {
+			p.server = sp.server.trimmed();
+			p.key = sp.key.trimmed();
+		}
+		out.push_back(p);
+	}
+	return out;
+}
+
+/* once: the platforms typed on «Бондинг» before (0.18.5) join «Стрим» - the same address and key only once */
+inline void MovePlatformsToStream(const std::vector<PlatformCfg> &old)
+{
+	QSettings s;
+	if (s.value("bond/platformsMoved", false).toBool())
+		return;
+	s.setValue("bond/platformsMoved", true);
+	if (old.empty())
+		return;
+	std::vector<appstreams::PlatformCfg> list = appstreams::LoadPlatforms();
+	bool added = false;
+	for (const PlatformCfg &b : old) {
+		if (b.server.trimmed().isEmpty())
+			continue;
+		const QString full = FullUrl(b.server, b.key);
+		bool there = false;
+		for (const appstreams::PlatformCfg &x : list)
+			there = there || (!x.IsSrt() && FullUrl(x.server, x.key) == full);
+		if (there)
+			continue;
+		appstreams::PlatformCfg n;
+		n.id = appstreams::NewPlatformId();
+		const QString pid = b.preset;
+		n.preset = appstreams::FindPreset(pid).id == pid && pid != "srt" ? pid : QString("custom");
+		n.name = PlatformName(b);
+		n.server = b.server.trimmed();
+		n.key = b.key.trimmed();
+		n.enabled = b.enabled;
+		list.push_back(n);
+		added = true;
+	}
+	if (added)
+		appstreams::SavePlatforms(list);
+}
+
 inline bond::Settings ToSettings(const Cfg &c)
 {
 	bond::Settings s;
@@ -503,6 +567,8 @@ public:
 	{
 		bond::SetServerFilesDir(QDir::toNativeSeparators(QCoreApplication::applicationDirPath() + "/bond-server").toStdString());
 		cfg_ = LoadCfg();
+		MovePlatformsToStream(cfg_.platforms);
+		cfg_.platforms = StreamPlatforms();
 		timer_ = new QTimer(obj_.get());
 		QObject::connect(timer_, &QTimer::timeout, obj_.get(), [this]() { Tick(); });
 		timer_->start(2000);
@@ -522,8 +588,11 @@ public:
 
 	const Cfg &Config() const { return cfg_; }
 	/* the settings changed on the page: kept; the platforms reach an installed server a moment later */
-	void SetConfig(const Cfg &c, bool applyToServer)
+	void SetConfig(const Cfg &c0, bool applyToServer)
 	{
+		Cfg c = c0;
+		if (!demo_)
+			c.platforms = StreamPlatforms(); /* the list is «Стрим»'s */
 		const bool hostChanged = c.host.trimmed() != cfg_.host.trimmed() || c.sshPort != cfg_.sshPort || c.user.trimmed() != cfg_.user.trimmed();
 		cfg_ = c;
 		if (hostChanged) { /* another server: its key, its state */
@@ -805,14 +874,18 @@ public:
 	/* one platform on / off by its id or name (1 on, 0 off, 2 toggle); false when there is none */
 	bool SetPlatform(const QString &idOrName, int state)
 	{
-		for (PlatformCfg &p : cfg_.platforms)
-			if (p.id == idOrName || PlatformName(p).compare(idOrName.trimmed(), Qt::CaseInsensitive) == 0) {
+		/* the list is «Стрим»'s: its «В эфир» */
+		std::vector<appstreams::PlatformCfg> list = appstreams::LoadPlatforms();
+		for (appstreams::PlatformCfg &p : list) {
+			const QString name = p.name.trimmed().isEmpty() ? TR("Stream", appstreams::FindPreset(p.preset).name) : p.name.trimmed();
+			if (p.id == idOrName || name.compare(idOrName.trimmed(), Qt::CaseInsensitive) == 0) {
 				p.enabled = state == 2 ? !p.enabled : state == 1;
-				Store();
+				appstreams::SavePlatforms(list);
+				SyncPlatforms();
 				Apply();
-				Notify();
 				return true;
 			}
+		}
 		return false;
 	}
 
@@ -934,8 +1007,28 @@ private:
 
 	void Tick()
 	{
+		SyncPlatforms();
 		if (Wanted())
 			Poll();
+	}
+
+	/* «Стрим» is the list: an edit there (a platform added, its key, «В эфир») reaches the server a moment later */
+	void SyncPlatforms()
+	{
+		if (demo_)
+			return;
+		std::vector<PlatformCfg> now = StreamPlatforms();
+		auto sig = [](const std::vector<PlatformCfg> &v) {
+			QString t;
+			for (const PlatformCfg &p : v)
+				t += p.id + '\x1f' + p.name + '\x1f' + p.server + '\x1f' + p.key + '\x1f' + (p.enabled ? "1" : "0") + '\x1e';
+			return t;
+		};
+		if (sig(now) == sig(cfg_.platforms))
+			return;
+		cfg_.platforms = std::move(now);
+		ApplySoon();
+		Notify();
 	}
 
 	void Poll(bool force = false, const QString &password = {})
@@ -1067,7 +1160,7 @@ inline bool LiveStart(QString *error)
 		anyPlatform = anyPlatform || p.enabled;
 	if (!anyPlatform) {
 		if (error)
-			*error = TR("Bond", "No platform is ticked: add one in Settings → Bonding → «+ Platform».");
+			*error = TR("Bond", "No platform is marked «Go live»: add YouTube and the others in Settings → Stream.");
 		return false;
 	}
 	if (!c->FieldOn() && !c->StartField(error))
@@ -1442,30 +1535,42 @@ private:
 	{
 		QGridLayout *g = Card(v, "bondPlatformsCard", TR("Bond", "Platforms"));
 		QWidget *f = g->parentWidget();
-		g->addWidget(Note(TR("Bond", "The server sends the stream to every platform that is ticked. The keys stay on this computer and on your server."), f), 1, 0, 1, 3);
+		g->addWidget(Note(TR("Bond", "The platforms are those of the «Stream» tab marked «Go live» - one list for going live directly and through "
+					     "the bonding server. The server sends the stream to each of them; the keys stay on this computer and on your server."),
+				  f),
+			     1, 0, 1, 3);
 		auto *host = new QWidget(f);
 		rowsBox_ = new QVBoxLayout(host);
 		rowsBox_->setContentsMargins(0, 0, 0, 0);
 		rowsBox_->setSpacing(6);
 		g->addWidget(host, 2, 0, 1, 3);
-		auto *add = Button(TR("Bond", "+ Platform"), "bondAddPlatform", f);
-		auto *menu = new QMenu(add);
-		for (const Preset &p : Presets()) {
-			const QString id = p.id;
-			menu->addAction(TR("Bond", p.name), this, [this, id]() {
-				PlatformCfg pc;
-				pc.id = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
-				pc.preset = id;
-				pc.server = FindPreset(id).server;
-				pc.enabled = true;
-				AddRow(pc);
-				Push(true);
-			});
-		}
-		add->setMenu(menu);
+		auto *add = Button(TR("Bond", "Platforms: the «Stream» tab…"), "bondAddPlatform", f);
+		add->setToolTip(TR("Bond", "Add, remove and tick the platforms on the «Stream» tab"));
+		connect(add, &QPushButton::clicked, this, [this]() {
+			if (onOpenStream)
+				onOpenStream();
+		});
 		g->addWidget(ButtonRow({add}, f), 3, 0, 1, 3);
-		for (const PlatformCfg &p : cfg_.platforms)
+		RebuildRows();
+	}
+
+	/* the rows: the platforms of «Стрим» (read only here), rebuilt when that list changes */
+	void RebuildRows()
+	{
+		for (Row &x : rows_)
+			if (x.frame)
+				x.frame->deleteLater();
+		rows_.clear();
+		rowsFor_.clear();
+		for (const PlatformCfg &p : cfg_.platforms) {
 			AddRow(p);
+			rowsFor_ += p.id + (p.enabled ? "1" : "0") + p.name + ";";
+		}
+		if (!noPlatforms_) {
+			noPlatforms_ = Note(TR("Bond", "No platforms yet: add YouTube and the others on the «Stream» tab."), rowsBox_->parentWidget());
+			rowsBox_->addWidget(noPlatforms_);
+		}
+		noPlatforms_->setVisible(cfg_.platforms.empty());
 	}
 
 	void AddRow(const PlatformCfg &p)
@@ -1485,6 +1590,11 @@ private:
 		r.name = new QLineEdit(PlatformName(p), r.frame);
 		r.name->setObjectName("bondPlatformName");
 		auto *del = Button(TR("Bond", "Delete"), "bondPlatformDelete", r.frame);
+		/* read only: the list is «Стрим»'s */
+		r.on->setEnabled(false);
+		r.on->setToolTip(TR("Bond", "«Go live» of this platform on the «Stream» tab"));
+		r.name->setReadOnly(true);
+		del->setVisible(false);
 		auto *top = new QHBoxLayout();
 		top->addWidget(r.on);
 		top->addWidget(r.name, 1);
@@ -1507,8 +1617,12 @@ private:
 		g->addWidget(Text(TR("Bond", "Stream key"), r.frame), 3, 0);
 		g->addWidget(r.key, 3, 1);
 		g->addWidget(show, 3, 2);
-		if (pr.hint && *pr.hint)
-			g->addWidget(Note(TR("Bond", pr.hint), r.frame), 4, 0, 1, 3);
+		for (QWidget *w : std::initializer_list<QWidget *>{r.server, r.key, show})
+			w->setVisible(false);
+		for (int row = 2; row <= 3; row++)
+			if (QLayoutItem *it = g->itemAtPosition(row, 0))
+				if (it->widget())
+					it->widget()->setVisible(false);
 		rowsBox_->addWidget(r.frame);
 
 		QLineEdit *key = r.key;
@@ -1801,7 +1915,15 @@ private:
 		links_->setProperty("count", count);
 		SetText(links_, links);
 
-		/* the platforms */
+		/* the platforms (the list of «Стрим»: rebuilt when it changed there) */
+		{
+			cfg_ = Ptr()->Config();
+			QString sig;
+			for (const PlatformCfg &p : cfg_.platforms)
+				sig += p.id + (p.enabled ? "1" : "0") + p.name + ";";
+			if (sig != rowsFor_)
+				RebuildRows();
+		}
 		for (Row &r : rows_) {
 			if (!r.frame)
 				continue;
@@ -1910,6 +2032,13 @@ private:
 	QLabel *links_ = nullptr;
 	QVBoxLayout *rowsBox_ = nullptr;
 	std::vector<Row> rows_;
+	QString rowsFor_;
+	QLabel *noPlatforms_ = nullptr;
+
+public:
+	std::function<void()> onOpenStream; /* «Platforms: the «Stream» tab…» (the settings dialog switches tab) */
+
+private:
 	QPushButton *broadcast_ = nullptr;
 	QLabel *stream_ = nullptr;
 	QPushButton *field_ = nullptr;

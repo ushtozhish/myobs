@@ -6945,6 +6945,22 @@ Right click — the «Stream» window (state of every platform).</source>
         <source> · lost %1%</source>
         <translation> · потеряно %1%</translation>
     </message>
+    <message>
+        <source>&lt;b&gt;How «● Live» goes live&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Как «● Эфир» выходит в эфир&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Directly: MyOBS sends to each platform below</source>
+        <translation>Напрямую: MyOBS сама шлёт на каждую площадку ниже</translation>
+    </message>
+    <message>
+        <source>Through the bonding server: MyOBS sends once to your server over all connections, the server sends to each platform below (Settings → Bonding)</source>
+        <translation>Через сервер бондинга: MyOBS шлёт один поток на ваш сервер по всем подключениям, сервер раздаёт его на каждую площадку ниже (Настройки → Бондинг)</translation>
+    </message>
+    <message>
+        <source>On air now: the way changes after «● Live» is stopped.</source>
+        <translation>Сейчас идёт эфир: способ можно сменить после остановки «● Эфира».</translation>
+    </message>
 </context>
 <context>
     <name>Transitions</name>
@@ -16234,6 +16250,30 @@ If you did not change the server, press «No»: someone may be in the middle of 
     <message>
         <source>enough: the slowest connection answers in %1 ms</source>
         <translation>хватает: самая медленная линия отвечает за %1 мс</translation>
+    </message>
+    <message>
+        <source>The platforms are those of the «Stream» tab marked «Go live» - one list for going live directly and through the bonding server. The server sends the stream to each of them; the keys stay on this computer and on your server.</source>
+        <translation>Площадки — те, что на вкладке «Стрим» отмечены «В эфир»: один список и для прямого эфира, и для эфира через сервер бондинга. Сервер отправляет поток на каждую из них; ключи хранятся только на этом компьютере и на вашем сервере.</translation>
+    </message>
+    <message>
+        <source>Platforms: the «Stream» tab…</source>
+        <translation>Площадки: вкладка «Стрим»…</translation>
+    </message>
+    <message>
+        <source>Add, remove and tick the platforms on the «Stream» tab</source>
+        <translation>Добавляйте, удаляйте и отмечайте площадки на вкладке «Стрим»</translation>
+    </message>
+    <message>
+        <source>No platforms yet: add YouTube and the others on the «Stream» tab.</source>
+        <translation>Площадок пока нет: добавьте YouTube и другие на вкладке «Стрим».</translation>
+    </message>
+    <message>
+        <source>«Go live» of this platform on the «Stream» tab</source>
+        <translation>«В эфир» этой площадки — на вкладке «Стрим»</translation>
+    </message>
+    <message>
+        <source>No platform is marked «Go live»: add YouTube and the others in Settings → Stream.</source>
+        <translation>Ни одна площадка не отмечена «В эфир»: добавьте YouTube и другие в Настройки → Стрим.</translation>
     </message>
 </context>
 <context>

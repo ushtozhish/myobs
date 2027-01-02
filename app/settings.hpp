@@ -394,6 +394,7 @@ public:
 		outputsPage_ = new outputsui::OutputsPage(this);
 		outputsTab_ = tabs_->addTab(Page(outputsPage_, this), TR("Settings", "Outputs")); /* virtual camera, NDI, SRT */
 		bondPage_ = new bondui::BondPage(this);
+		bondPage_->onOpenStream = [this]() { tabs_->setCurrentIndex(TabStream); }; /* one list of platforms: «Стрим»'s */
 		bondTab_ = tabs_->addTab(Page(bondPage_, this), TR("Settings", "Bonding")); /* the bonding server (VPS) */
 		control_ = new control::ControlPage(this);
 		controlTab_ = tabs_->addTab(Page(control_, this), "OSC");

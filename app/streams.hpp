@@ -31,6 +31,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QRadioButton>
 #include <QMessageBox>
 #include <QPointer>
 #include <QPainter>
@@ -521,12 +522,55 @@ inline myobs::StreamSettings LoadStreamSettings()
 
 /* ---- «Настройки» → «Стрим» ---- */
 
+/* the way of going live, for the whole program: false directly from MyOBS, true through the bonding server;
+ * the «● Эфир» button and the «Стрим» tab share it (QSettings «live/mode») */
+inline bool &LiveBondFlag()
+{
+	static bool b = QSettings().value("live/mode").toString() == "bond";
+	return b;
+}
+inline void SetLiveBondFlag(bool on)
+{
+	LiveBondFlag() = on;
+	QSettings().setValue("live/mode", on ? "bond" : "direct");
+}
+/* something is on air (either way): the way cannot change now (set by StreamControl) */
+inline std::function<bool()> &LiveBusy()
+{
+	static std::function<bool()> f;
+	return f;
+}
+
 class StreamSettingsPage : public QWidget {
 public:
 	explicit StreamSettingsPage(QWidget *parent) : QWidget(parent)
 	{
 		QSettings s;
 		auto *v = new QVBoxLayout(this);
+
+		/* how «● Эфир» goes live: the same platforms below either way */
+		v->addWidget(new QLabel(TR("Stream", "<b>How «● Live» goes live</b>"), this));
+		auto *direct = new QRadioButton(TR("Stream", "Directly: MyOBS sends to each platform below"), this);
+		auto *bonded = new QRadioButton(TR("Stream", "Through the bonding server: MyOBS sends once to your server over all connections, the server sends to each platform below (Settings → Bonding)"), this);
+		direct->setObjectName("liveModeDirect");
+		bonded->setObjectName("liveModeBond");
+		(LiveBondFlag() ? bonded : direct)->setChecked(true);
+		const bool busy = LiveBusy() && LiveBusy()();
+		direct->setEnabled(!busy);
+		bonded->setEnabled(!busy);
+		v->addWidget(direct);
+		v->addWidget(bonded);
+		if (busy) {
+			auto *n = new QLabel(TR("Stream", "On air now: the way changes after «● Live» is stopped."), this);
+			n->setWordWrap(true);
+			n->setObjectName("settingsNote");
+			v->addWidget(n);
+		}
+		connect(bonded, &QRadioButton::toggled, this, [](bool on) {
+			if (!(LiveBusy() && LiveBusy()()))
+				SetLiveBondFlag(on);
+		});
+		v->addSpacing(8);
 
 		auto *encTitle = new QLabel(TR("Stream", "<b>Live encoder</b>"), this);
 		v->addWidget(encTitle);
@@ -1073,7 +1117,8 @@ public:
 		liveTip_ = TR("Stream", "Live: start / stop all platforms marked «Go live».\n▾ or a right click — the platforms window (state of every platform).");
 		live_->setToolTip(liveTip_);
 		live_->setContextMenuPolicy(Qt::CustomContextMenu);
-		bondMode_ = QSettings().value("live/mode").toString() == "bond";
+		bondMode_ = LiveBondFlag();
+		LiveBusy() = [this]() { return AnyOn() || BondRunning(); };
 		connect(live_, &QPushButton::clicked, this, [this](bool on) {
 			if (bondMode_) { /* through the bonding server: the whole chain, this computer → server → platforms */
 				if (on) {
@@ -1125,6 +1170,7 @@ public:
 
 	~StreamControl() override
 	{
+		LiveBusy() = nullptr;
 		timer_->stop();
 		streamer_.reset();
 	}
@@ -1150,7 +1196,7 @@ public:
 		if (AnyOn() || BondRunning())
 			return false;
 		bondMode_ = on;
-		QSettings().setValue("live/mode", on ? "bond" : "direct");
+		SetLiveBondFlag(on);
 		Refresh();
 		return true;
 	}
@@ -1451,10 +1497,12 @@ private:
 		 * a command) switches the button to it */
 		if (!bondMode_ && BondRunning() && !AnyOn()) {
 			bondMode_ = true;
-			QSettings().setValue("live/mode", "bond");
+			SetLiveBondFlag(true);
 		} else if (bondMode_ && AnyOn() && !BondRunning()) {
 			bondMode_ = false;
-			QSettings().setValue("live/mode", "direct");
+			SetLiveBondFlag(false);
+		} else if (bondMode_ != LiveBondFlag() && !AnyOn() && !BondRunning()) {
+			bondMode_ = LiveBondFlag(); /* chosen on the «Стрим» tab */
 		}
 		const QString word = bondMode_ ? TR("Stream", "● Live · bonding") : TR("Stream", "● Live · direct");
 		if (live_->text() != word) {

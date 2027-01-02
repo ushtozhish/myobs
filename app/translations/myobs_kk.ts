@@ -6945,6 +6945,22 @@ Right click — the «Stream» window (state of every platform).</source>
         <source> · lost %1%</source>
         <translation> · жоғалды %1%</translation>
     </message>
+    <message>
+        <source>&lt;b&gt;How «● Live» goes live&lt;/b&gt;</source>
+        <translation>&lt;b&gt;«● Эфир» эфирге қалай шығады&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Directly: MyOBS sends to each platform below</source>
+        <translation>Тікелей: MyOBS төмендегі әр платформаға өзі жібереді</translation>
+    </message>
+    <message>
+        <source>Through the bonding server: MyOBS sends once to your server over all connections, the server sends to each platform below (Settings → Bonding)</source>
+        <translation>Бондинг сервері арқылы: MyOBS барлық қосылымдар арқылы серверіңізге бір ағын жібереді, сервер оны төмендегі әр платформаға таратады (Баптаулар → Бондинг)</translation>
+    </message>
+    <message>
+        <source>On air now: the way changes after «● Live» is stopped.</source>
+        <translation>Қазір эфир жүріп жатыр: тәсілді «● Эфир» тоқтағаннан кейін өзгертуге болады.</translation>
+    </message>
 </context>
 <context>
     <name>Transitions</name>
@@ -16222,6 +16238,30 @@ If you did not change the server, press «No»: someone may be in the middle of 
     <message>
         <source>enough: the slowest connection answers in %1 ms</source>
         <translation>жеткілікті: ең баяу желі %1 мс-та жауап береді</translation>
+    </message>
+    <message>
+        <source>The platforms are those of the «Stream» tab marked «Go live» - one list for going live directly and through the bonding server. The server sends the stream to each of them; the keys stay on this computer and on your server.</source>
+        <translation>Платформалар — «Стрим» қойындысында «Эфирге» белгіленгендері: тікелей эфир үшін де, бондинг сервері арқылы эфир үшін де бір тізім. Сервер ағынды әрқайсысына жібереді; кілттер тек осы компьютерде және сіздің серверіңізде сақталады.</translation>
+    </message>
+    <message>
+        <source>Platforms: the «Stream» tab…</source>
+        <translation>Платформалар: «Стрим» қойындысы…</translation>
+    </message>
+    <message>
+        <source>Add, remove and tick the platforms on the «Stream» tab</source>
+        <translation>Платформаларды «Стрим» қойындысында қосыңыз, жойыңыз және белгілеңіз</translation>
+    </message>
+    <message>
+        <source>No platforms yet: add YouTube and the others on the «Stream» tab.</source>
+        <translation>Әзірге платформа жоқ: YouTube және басқаларын «Стрим» қойындысында қосыңыз.</translation>
+    </message>
+    <message>
+        <source>«Go live» of this platform on the «Stream» tab</source>
+        <translation>Бұл платформаның «Эфирге» белгісі — «Стрим» қойындысында</translation>
+    </message>
+    <message>
+        <source>No platform is marked «Go live»: add YouTube and the others in Settings → Stream.</source>
+        <translation>Бірде-бір платформа «Эфирге» белгіленбеген: YouTube және басқаларын Баптаулар → Стрим ішінде қосыңыз.</translation>
     </message>
 </context>
 <context>
