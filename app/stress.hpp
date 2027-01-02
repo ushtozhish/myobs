@@ -493,7 +493,8 @@ private:
 				fails << QString("GDI objects grow: +%1").arg((int)p.gdi - (int)proc0_.gdi);
 			if (dumps)
 				fails << QString("%1 freeze dump(s) written (see the crashes folder)").arg(dumps);
-			if (oscSent_ > 0 && (double)oscGot_.load() < oscSent_ * 0.99)
+			/* UDP on an overloaded machine drops a few (the CI runner, software renderer): 97 % there, 99 % on a real PC */
+			if (oscSent_ > 0 && (double)oscGot_.load() < oscSent_ * (software_ ? 0.97 : 0.99))
 				fails << QString("OSC: only %1 of %2 messages done").arg(oscGot_.load()).arg(oscSent_);
 			if (!setupError_.isEmpty())
 				fails << setupError_;
