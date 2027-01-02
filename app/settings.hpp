@@ -789,6 +789,45 @@ private:
 		}
 		f->addRow(TR("Settings", "Sound tracks"), tracksHost);
 
+		/* the recording in parts: a new file every N minutes or every N megabytes (each part plays on its own) */
+		{
+			auto *host = new QWidget(w);
+			auto *hl = new QHBoxLayout(host);
+			hl->setContentsMargins(0, 0, 0, 0);
+			split_ = new QComboBox(host);
+			split_->setObjectName("recordSplit");
+			split_->addItem(TR("Settings", "One file"), "off");
+			split_->addItem(TR("Settings", "By time"), "time");
+			split_->addItem(TR("Settings", "By size"), "size");
+			split_->setCurrentIndex(std::max(0, split_->findData(s.value("record/split", "off").toString())));
+			splitMin_ = new QSpinBox(host);
+			splitMin_->setObjectName("recordSplitMinutes");
+			splitMin_->setRange(1, 1440);
+			splitMin_->setSuffix(TR("Settings", " min"));
+			splitMin_->setValue(s.value("record/splitMinutes", 10).toInt());
+			splitMb_ = new QSpinBox(host);
+			splitMb_->setObjectName("recordSplitMb");
+			splitMb_->setRange(50, 1024 * 1024);
+			splitMb_->setSingleStep(256);
+			splitMb_->setSuffix(TR("Settings", " MB"));
+			splitMb_->setValue(s.value("record/splitMb", 4096).toInt());
+			hl->addWidget(split_);
+			hl->addWidget(splitMin_);
+			hl->addWidget(splitMb_);
+			hl->addStretch(1);
+			auto show = [this]() {
+				const QString m = split_->currentData().toString();
+				splitMin_->setVisible(m == "time");
+				splitMb_->setVisible(m == "size");
+			};
+			connect(split_, &QComboBox::currentIndexChanged, this, show);
+			show();
+			f->addRow(TR("Settings", "Split the recording"), host);
+			f->addRow(Note(TR("Settings", "A new file every so many minutes or megabytes, cut at a key frame: no frame is lost between the parts. "
+						      "The parts are next to the first file, named after it with the time each begins. Also for the recordings of inputs."),
+				       w));
+		}
+
 		f->addRow(Note(TR("Settings", "Default editing-friendly codec: H.264, CBR 40 Mbps, a keyframe every 10 frames, no B-frames. The settings apply from the next recording."),
 			       w));
 
@@ -993,6 +1032,9 @@ private:
 		s.setValue("record/keyint", keyint_->value());
 		s.setValue("record/preset", preset_->currentData().toString());
 		s.setValue("record/audioKbps", audioKbps_->currentData().toInt());
+		s.setValue("record/split", split_->currentData().toString());
+		s.setValue("record/splitMinutes", splitMin_->value());
+		s.setValue("record/splitMb", splitMb_->value());
 		uint32_t tracks = 0;
 		for (int b = 0; b < 3; b++)
 			if (tracks_[b]->isChecked())
@@ -1075,6 +1117,8 @@ private:
 	QLineEdit *folder_ = nullptr, *pattern_ = nullptr;
 	QLabel *patternPreview_ = nullptr, *keyintNote_ = nullptr;
 	QComboBox *container_ = nullptr, *encoder_ = nullptr, *rate_ = nullptr, *preset_ = nullptr, *audioKbps_ = nullptr;
+	QComboBox *split_ = nullptr;
+	QSpinBox *splitMin_ = nullptr, *splitMb_ = nullptr;
 	QSpinBox *kbps_ = nullptr, *quality_ = nullptr, *keyint_ = nullptr;
 	QCheckBox *tracks_[3] = {};
 	std::string autoEncoder_;

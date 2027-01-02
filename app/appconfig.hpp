@@ -166,6 +166,10 @@ inline myobs::RecordSettings LoadRecord()
 	rs.keyframeEvery = std::max(1u, s.value("record/keyint", 10).toUInt());
 	rs.preset = s.value("record/preset", "").toString().toStdString();
 	rs.audioKbps = s.value("record/audioKbps", 320).toUInt();
+	/* parts: «Split the recording» in Settings → Recording */
+	const QString split = s.value("record/split", "off").toString();
+	rs.splitMinutes = split == "time" ? std::clamp(s.value("record/splitMinutes", 10).toUInt(), 1u, 1440u) : 0u;
+	rs.splitMb = split == "size" ? std::clamp(s.value("record/splitMb", 4096).toUInt(), 50u, 1024u * 1024u) : 0u;
 	const QString dir = RecordFolder();
 	QDir().mkpath(dir);
 	const QString base = dir + "/" + ExpandPattern(s.value("record/pattern", DefaultPattern()).toString(),

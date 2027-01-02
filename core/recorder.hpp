@@ -46,7 +46,14 @@ struct RecordSettings {
 	uint32_t quality = 20;             // CQP / CRF value
 	std::string preset;                // encoder preset; empty = the encoder's working default
 	uint32_t audioKbps = 320;
+	/* the recording in parts: a new file every splitMinutes minutes and / or splitMb megabytes (0 = no), each
+	 * at a key frame, next to the first with its name and the time it begins */
+	uint32_t splitMinutes = 0;
+	uint32_t splitMb = 0;
 };
+
+/* the split of a recording into the file output's settings (OBS's muxers: max_time_sec / max_size_mb) */
+void ApplySplit(obs_data_t *outputSettings, const RecordSettings &s);
 
 /* Video encoders known to the recorder, in the order they are offered. */
 struct EncoderInfo {

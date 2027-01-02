@@ -1461,6 +1461,63 @@ void TestRecording(const char *fileName = "record-test.mkv")
 		obs_source_release(s);
 }
 
+/* the recording in parts (Settings → Recording → «Split the recording»): a new file every so many MB, each a
+ * playable file of its own, together the whole recording */
+void TestRecordingSplit(const char *ext)
+{
+	const std::string kind = std::string(" [") + ext + "]";
+	char *exe = os_get_executable_path_ptr("");
+	const std::string dir = std::string(exe ? exe : "") + "split-test";
+	bfree(exe);
+	os_mkdirs(dir.c_str());
+	std::vector<std::string> old;
+	if (os_dir_t *d = os_opendir(dir.c_str())) {
+		while (os_dirent *e = os_readdir(d))
+			if (!e->directory)
+				old.push_back(dir + "/" + e->d_name);
+		os_closedir(d);
+	}
+	for (const std::string &f : old)
+		os_unlink(f.c_str());
+	const std::string path = dir + "/part." + ext;
+	obs_source_t *in = MakeSoundInput(1, 0.1);
+	{
+		myobs::Switcher sw;
+		sw.AddInput(in, "Split program");
+		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		myobs::Recorder rec;
+		myobs::RecordSettings rs;
+		rs.path = path;
+		rs.splitMb = 6; /* 40 Mbit/s: a part every ~1.2 s */
+		const bool started = rec.Start(rs);
+		Check(started, "recording in parts: starts" + kind + " " + rec.Error());
+		if (!started) {
+			obs_source_release(in);
+			return;
+		}
+		std::this_thread::sleep_for(std::chrono::seconds(6));
+		rec.Stop();
+	}
+	obs_source_release(in);
+	std::vector<std::string> parts;
+	if (os_dir_t *d = os_opendir(dir.c_str())) {
+		while (os_dirent *e = os_readdir(d))
+			if (!e->directory)
+				parts.push_back(dir + "/" + e->d_name);
+		os_closedir(d);
+	}
+	int frames = 0, playable = 0;
+	for (const std::string &f : parts) {
+		const FileReport r = InspectRecording(f);
+		std::printf("  part %s: %d frames, %d key frames, video %.2f s %s\n", f.c_str(), r.videoFrames, r.keyframes, r.videoSec, r.error.c_str());
+		frames += r.videoFrames;
+		playable += r.error.empty() && r.videoFrames > 0 && r.keyframes > 0 ? 1 : 0;
+	}
+	Check(parts.size() >= 3, "recording in parts: several files (" + std::to_string(parts.size()) + ")" + kind);
+	Check(playable == (int)parts.size(), "recording in parts: each part plays on its own, from a key frame" + kind);
+	Check(frames >= 140, "recording in parts: together the whole recording (" + std::to_string(frames) + " frames)" + kind);
+}
+
 /* ---- recording of one input on its own (● REC on a tile) ---- */
 
 void TestInputRecording()
@@ -4913,6 +4970,8 @@ int main()
 		{"mvtest", mvtest::Run},
 		{"Recording", [] { TestRecording(); }},
 		{"Recording hybrid MP4", [] { TestRecording("record-test.mp4"); }},
+		{"Recording in parts MP4", [] { TestRecordingSplit("mp4"); }},
+		{"Recording in parts MKV", [] { TestRecordingSplit("mkv"); }},
 		{"Pdf", pdftest::Run},
 		{"Slides", slidestest::Run},
 		{"Marker", markertest::Run},

@@ -70,6 +70,32 @@ std::vector<std::pair<std::string, std::string>> EncoderPresets(const std::strin
 	return {};
 }
 
+void ApplySplit(obs_data_t *os, const RecordSettings &s)
+{
+	if (!s.splitMinutes && !s.splitMb)
+		return;
+	std::string dir = s.path, stem, ext;
+	const auto slash = dir.find_last_of("/\\");
+	std::string file = slash == std::string::npos ? dir : dir.substr(slash + 1);
+	dir = slash == std::string::npos ? std::string(".") : dir.substr(0, slash);
+	const auto dot = file.find_last_of('.');
+	stem = dot == std::string::npos ? file : file.substr(0, dot);
+	ext = dot == std::string::npos ? std::string("mp4") : file.substr(dot + 1);
+	/* the next parts: the first part's name and the time each part begins (OBS's own %-codes) */
+	std::string fmt;
+	for (char c : stem)
+		fmt += c == '%' ? std::string("%%") : std::string(1, c);
+	fmt += " %CCYY-%MM-%DD %hh-%mm-%ss";
+	obs_data_set_bool(os, "split_file", true);
+	obs_data_set_int(os, "max_time_sec", (long long)s.splitMinutes * 60);
+	obs_data_set_int(os, "max_size_mb", (long long)s.splitMb);
+	obs_data_set_string(os, "directory", dir.c_str());
+	obs_data_set_string(os, "format", fmt.c_str());
+	obs_data_set_string(os, "extension", ext.c_str());
+	obs_data_set_bool(os, "allow_spaces", true);
+	obs_data_set_bool(os, "allow_overwrite", false);
+}
+
 bool Recorder::Start(const RecordSettings &s)
 {
 	Stop();
@@ -103,6 +129,7 @@ bool Recorder::Start(const RecordSettings &s)
 	/* file output */
 	obs_data_t *os = obs_data_create();
 	obs_data_set_string(os, "path", s.path.c_str());
+	ApplySplit(os, s);
 	const char *outputId = FileOutputId(s.path, obs_encoder_get_codec(video_));
 	output_ = obs_output_create(outputId, "MyOBS record", os, nullptr);
 	if (!output_ && std::string(outputId) != "ffmpeg_muxer") /* an engine without OBS's own muxer */
@@ -137,9 +164,9 @@ bool Recorder::Start(const RecordSettings &s)
 		Release();
 		return false;
 	}
-	blog(LOG_INFO, "[MyOBS] recording to %s (%s %s %s, %u kbit/s, key frame every %u frames, %zu audio tracks%s)",
+	blog(LOG_INFO, "[MyOBS] recording to %s (%s %s %s, %u kbit/s, key frame every %u frames, %zu audio tracks%s; parts: %u min, %u MB)",
 	     s.path.c_str(), videoId_.c_str(), rc.c_str(), preset.c_str(), s.videoKbps, s.keyframeEvery, track,
-	     sharedVideo_ ? ", video encoder shared with the stream" : "");
+	     sharedVideo_ ? ", video encoder shared with the stream" : "", s.splitMinutes, s.splitMb);
 	return true;
 }
 

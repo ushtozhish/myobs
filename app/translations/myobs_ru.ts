@@ -5891,6 +5891,34 @@ Pictures on air change at once.</source>
         <source>Bonding</source>
         <translation>Бондинг</translation>
     </message>
+    <message>
+        <source>One file</source>
+        <translation>Одним файлом</translation>
+    </message>
+    <message>
+        <source>By time</source>
+        <translation>По времени</translation>
+    </message>
+    <message>
+        <source>By size</source>
+        <translation>По размеру</translation>
+    </message>
+    <message>
+        <source> min</source>
+        <translation> мин</translation>
+    </message>
+    <message>
+        <source> MB</source>
+        <translation> МБ</translation>
+    </message>
+    <message>
+        <source>Split the recording</source>
+        <translation>Делить запись</translation>
+    </message>
+    <message>
+        <source>A new file every so many minutes or megabytes, cut at a key frame: no frame is lost between the parts. The parts are next to the first file, named after it with the time each begins. Also for the recordings of inputs.</source>
+        <translation>Новый файл каждые столько-то минут или мегабайт, разрез по ключевому кадру: между частями не теряется ни кадра. Части ложатся рядом с первым файлом, с его именем и временем начала каждой. Работает и для записей входов.</translation>
+    </message>
 </context>
 <context>
     <name>Sound</name>

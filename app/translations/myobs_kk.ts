@@ -5891,6 +5891,34 @@ Pictures on air change at once.</source>
         <source>Bonding</source>
         <translation>Бондинг</translation>
     </message>
+    <message>
+        <source>One file</source>
+        <translation>Бір файлмен</translation>
+    </message>
+    <message>
+        <source>By time</source>
+        <translation>Уақыт бойынша</translation>
+    </message>
+    <message>
+        <source>By size</source>
+        <translation>Өлшемі бойынша</translation>
+    </message>
+    <message>
+        <source> min</source>
+        <translation> мин</translation>
+    </message>
+    <message>
+        <source> MB</source>
+        <translation> МБ</translation>
+    </message>
+    <message>
+        <source>Split the recording</source>
+        <translation>Жазбаны бөлу</translation>
+    </message>
+    <message>
+        <source>A new file every so many minutes or megabytes, cut at a key frame: no frame is lost between the parts. The parts are next to the first file, named after it with the time each begins. Also for the recordings of inputs.</source>
+        <translation>Әр осынша минут немесе мегабайт сайын жаңа файл, кілттік кадр бойынша кесіледі: бөліктер арасында бірде-бір кадр жоғалмайды. Бөліктер бірінші файлдың жанында, оның атымен және әрқайсысының басталу уақытымен. Кірістер жазбаларына да жұмыс істейді.</translation>
+    </message>
 </context>
 <context>
     <name>Sound</name>
