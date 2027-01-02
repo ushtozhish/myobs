@@ -509,6 +509,46 @@ Swap the clip's source for it? In / out are recomputed, every setting stays, the
         <source>measuring…</source>
         <translation>измеряется…</translation>
     </message>
+    <message>
+        <source>Video card: what each part takes (GPU time per frame)</source>
+        <translation>Видеокарта: кто сколько берёт (время видеокарты на кадр)</translation>
+    </message>
+    <message>
+        <source>3D studio «%1»</source>
+        <translation>3D-студия «%1»</translation>
+    </message>
+    <message>
+        <source>Call «%1»: the picture for the guest</source>
+        <translation>Звонок «%1»: картинка для гостя</translation>
+    </message>
+    <message>
+        <source>Tiles: live pictures of the inputs</source>
+        <translation>Плитки: живые картинки входов</translation>
+    </message>
+    <message>
+        <source>Program monitor</source>
+        <translation>Монитор программы</translation>
+    </message>
+    <message>
+        <source>Preview and source monitors</source>
+        <translation>Превью и мониторы источников</translation>
+    </message>
+    <message>
+        <source>Tiles: showing them</source>
+        <translation>Плитки: показ на экране</translation>
+    </message>
+    <message>
+        <source>Browser interaction window</source>
+        <translation>Окно взаимодействия с браузером</translation>
+    </message>
+    <message>
+        <source>Pictures in windows (Layers, Colour, Key, studio)</source>
+        <translation>Картинки в окнах («Слои», «Цвет», «Кей», студия)</translation>
+    </message>
+    <message>
+        <source>one render %1 ms × %2 per frame; a part inside another is counted in both</source>
+        <translation>одна отрисовка %1 мс × %2 за кадр; часть внутри другой учтена в обеих</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -2892,6 +2932,10 @@ Return feed to the guest: %7</source>
     <message>
         <source>Weather: blue sky</source>
         <translation>Погода: голубое небо</translation>
+    </message>
+    <message>
+        <source>Desk</source>
+        <translation>Стол</translation>
     </message>
 </context>
 <context>
@@ -10701,6 +10745,82 @@ I / O — точка входа / выхода на текущем кадре; E
     <message>
         <source>Click the button, then press the key (with Ctrl / Shift / Alt if you like). A key used by another command moves here.</source>
         <translation>Нажмите кнопку, затем нужную клавишу (можно с Ctrl / Shift / Alt). Если клавиша была занята другой командой, она переедет сюда.</translation>
+    </message>
+    <message>
+        <source>Settings ▸</source>
+        <translation>Настройки ▸</translation>
+    </message>
+    <message>
+        <source>Settings ▾</source>
+        <translation>Настройки ▾</translation>
+    </message>
+    <message>
+        <source>The background, the screens, the presenter, the desk and the reflections of this studio</source>
+        <translation>Фон, экраны, ведущий, стол и отражения этой студии</translation>
+    </message>
+    <message>
+        <source>Desk</source>
+        <translation>Стол</translation>
+    </message>
+    <message>
+        <source>Show the desk</source>
+        <translation>Показывать стол</translation>
+    </message>
+    <message>
+        <source>The studio&apos;s desk in front of the presenter; off - the presenter stands in front of the picture alone</source>
+        <translation>Стол студии перед ведущим; выключено — ведущий стоит перед картинкой один</translation>
+    </message>
+    <message>
+        <source>Desk brightness</source>
+        <translation>Яркость стола</translation>
+    </message>
+    <message>
+        <source>Reflection offset</source>
+        <translation>Смещение отражения</translation>
+    </message>
+    <message>
+        <source>The studio&apos;s own desk</source>
+        <translation>Родной стол студии</translation>
+    </message>
+    <message>
+        <source>— no desk —</source>
+        <translation>— без стола —</translation>
+    </message>
+    <message>
+        <source>Left ←  → right</source>
+        <translation>Влево ←  → вправо</translation>
+    </message>
+    <message>
+        <source>Down ↓  ↑ up</source>
+        <translation>Вниз ↓  ↑ вверх</translation>
+    </message>
+    <message>
+        <source>Depth: further ↔ closer</source>
+        <translation>Глубина: дальше ↔ ближе</translation>
+    </message>
+    <message>
+        <source>Turn</source>
+        <translation>Поворот</translation>
+    </message>
+    <message>
+        <source>Back to its place</source>
+        <translation>Вернуть на место</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Where it stands in the studio&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Где стоит в студии&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>The background of a photo studio is the studio itself: the screens, the presenter and the desk stand on it.</source>
+        <translation>Фон фотостудии — это сама студия: на нём стоят экраны, ведущий и стол.</translation>
+    </message>
+    <message>
+        <source>The same as dragging it in «Set up the studio…» (the objects&apos; mode).</source>
+        <translation>То же, что перетаскивание в «Настроить студию…» (режим объектов).</translation>
+    </message>
+    <message>
+        <source>Click a screen, the presenter or the desk · drag an arrow - along it, the centre - across · wheel - size · Shift + wheel - turn · right click - back to its place</source>
+        <translation>Щёлкните экран, ведущего или стол · тяните стрелку — вдоль неё, центр — по кадру · колесо — размер · Shift + колесо — поворот · правый клик — на место</translation>
     </message>
 </context>
 <context>

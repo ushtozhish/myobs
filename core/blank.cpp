@@ -91,7 +91,7 @@ void BlankUpdate(void *data, obs_data_t *s)
 			std::snprintf(k, sizeof(k), "studio_cam%d_dz", a), x.cam[a].dz = num(k, 0);
 			std::snprintf(k, sizeof(k), "studio_cam%d_yaw", a), x.cam[a].yaw = num(k, 0);
 		}
-		for (int o = 0; o <= kStudioMaxScreens; o++) {
+		for (int o = 0; o <= kStudioDeskObj; o++) {
 			std::snprintf(k, sizeof(k), "studio_obj%d_dx", o), x.obj[o].dx = num(k, 0);
 			std::snprintf(k, sizeof(k), "studio_obj%d_dy", o), x.obj[o].dy = num(k, 0);
 			std::snprintf(k, sizeof(k), "studio_obj%d_dz", o), x.obj[o].dz = num(k, 0);
@@ -108,7 +108,10 @@ void BlankUpdate(void *data, obs_data_t *s)
 		x.bgZoom = std::clamp(num("studio_bg_zoom", 1.0), 0.25, 4.0);
 		x.bgX = std::clamp(num("studio_bg_x", 0.0), -1.0, 1.0);
 		x.bgY = std::clamp(num("studio_bg_y", 0.0), -1.0, 1.0);
+		x.deskOn = !obs_data_has_user_value(s, "studio_desk_on") || obs_data_get_bool(s, "studio_desk_on");
+		x.deskBright = std::clamp(num("studio_desk_bright", 1.0), 0.0, 3.0);
 		StudioSetExtras(d->st, x);
+		StudioSetName(d->st, obs_source_get_name(d->self) ? obs_source_get_name(d->self) : "");
 	}
 	if (t >= 0 && d->st)
 		StudioSetLook(d->st, t, (int)obs_data_get_int(s, "studio_look"), obs_data_get_bool(s, "studio_reflect"),

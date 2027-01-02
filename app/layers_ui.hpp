@@ -722,6 +722,14 @@ public:
 		selTitle_ = new QLabel(fieldsBox);
 		selTitle_->setWordWrap(true);
 		form->addRow(selTitle_);
+		/* a studio's layer (background, screen, presenter, desk): where it stands in the set, not a flat move */
+		objBox_ = new QWidget(fieldsBox);
+		objBox_->setObjectName("studioObjectBox");
+		objLay_ = new QVBoxLayout(objBox_);
+		objLay_->setContentsMargins(0, 0, 0, 0);
+		objBox_->setVisible(false);
+		form->addRow(objBox_);
+		form_ = form;
 		auto spin = [&](double min, double max, double step, int dec, const QString &suffix) {
 			auto *b = new QDoubleSpinBox(fieldsBox);
 			b->setRange(min, max);
@@ -813,6 +821,8 @@ public:
 		});
 		form->addRow(full);
 		form->addRow(centre);
+		flatRows_ = {x_, y_, w_, h_, lock_, rot_, cropL_, cropT_, cropR_, cropB_, full, centre};
+		flipsRow_ = flips;
 		mid->addWidget(fieldsBox);
 		/* «3D студия»: the same as the tile's panel (template, what is where, «Set up the studio…») and every
 		 * background and reflection setting */
@@ -1157,7 +1167,50 @@ private:
 		trans_->setCurrentIndex(std::max(0, trans_->findData((int)sp.transition)));
 		ms_->setValue((int)sp.ms);
 		ms_->setEnabled(has && !base && sp.transition == Spec::Transition::Fade);
+		FillStudioObject(s);
 		filling_ = false;
+	}
+	/* a studio's own layer selected: its place in the set (left / right, up / down, depth, size, turn) instead of
+	 * the flat move / size / crop, which a studio does not use for it */
+	void FillStudioObject(int s)
+	{
+		obs_source_t *src = sw_->InputSource(host());
+		const int tmpl = src ? myobs::StudioTemplateOf(src) : -1;
+		const bool isBg = tmpl >= 0 && s == myobs::kStudioBgSlot;
+		const int obj = tmpl >= 0 && s >= 0 && s < myobs::kMaxLayers ? myobs::StudioSlotObject(tmpl, s) : -1;
+		const bool studioObj = isBg || obj >= 0;
+		for (QWidget *w : flatRows_)
+			form_->setRowVisible(w, !studioObj);
+		form_->setRowVisible(flipsRow_, !studioObj);
+		objBox_->setVisible(studioObj);
+		const int want = !studioObj ? -100 : isBg ? -1 : obj;
+		if (want == objFor_ && host() == objHost_ && tmpl == objTmpl_)
+			return;
+		objFor_ = want;
+		objHost_ = host();
+		objTmpl_ = tmpl;
+		while (QLayoutItem *it = objLay_->takeAt(0)) {
+			delete it->widget();
+			delete it;
+		}
+		if (!studioObj || !src)
+			return;
+		auto *head = new QLabel(TR("Layers", "<b>Where it stands in the studio</b>"), objBox_);
+		objLay_->addWidget(head);
+		if (isBg && myobs::StudioIsPhotoSet(tmpl)) {
+			auto *l = new QLabel(TR("Layers", "The background of a photo studio is the studio itself: the screens, the presenter and the desk stand on it."), objBox_);
+			l->setWordWrap(true);
+			l->setObjectName("hint");
+			objLay_->addWidget(l);
+			return;
+		}
+		auto *tune = new studioui::StudioTune(src, isBg ? -1 : obj, objBox_, studioui::StudioTune::ObjectTag{});
+		tune->onChanged = [this]() { Changed(); };
+		objLay_->addWidget(tune);
+		auto *hint = new QLabel(TR("Layers", "The same as dragging it in «Set up the studio…» (the objects' mode)."), objBox_);
+		hint->setWordWrap(true);
+		hint->setObjectName("hint");
+		objLay_->addWidget(hint);
 	}
 	void FieldsChanged()
 	{
@@ -1370,6 +1423,12 @@ private:
 		Changed();
 	}
 	QLabel *selTitle_ = nullptr;
+	QFormLayout *form_ = nullptr;
+	QWidget *objBox_ = nullptr;
+	QVBoxLayout *objLay_ = nullptr;
+	std::vector<QWidget *> flatRows_;
+	QLayout *flipsRow_ = nullptr;
+	int objFor_ = -100, objHost_ = -1, objTmpl_ = -2;
 	QDoubleSpinBox *x_ = nullptr, *y_ = nullptr, *w_ = nullptr, *h_ = nullptr, *rot_ = nullptr;
 	QDoubleSpinBox *cropL_ = nullptr, *cropT_ = nullptr, *cropR_ = nullptr, *cropB_ = nullptr, *opacity_ = nullptr;
 	QCheckBox *lock_ = nullptr;

@@ -7,6 +7,7 @@
 #include "studio.hpp"
 
 #include "layers.hpp"
+#include "gputime.hpp"
 
 #include <graphics/graphics.h>
 #include <graphics/matrix4.h>
@@ -33,6 +34,7 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kTanHalf = 0.45; /* tan(fov / 2): 4.5 units of height at 10 units away */
 constexpr double kCamZ = 10.0;
+constexpr double kDeskZ = 0.02; /* a photo set's desk: just in front of its picture (z = 0) */
 
 struct Elem {
 	double x, y, z, w, rot; /* centre, width (height = w * 9 / 16), turn about y in degrees (+ faces right) */
@@ -932,6 +934,9 @@ struct StudioState {
 	Cam lastCam;
 	Template lastT{};
 	uint32_t lastW = 0, lastH = 0;
+	bool lastDeskOk = false; /* a photo set's desk was drawn: where (world units) */
+	double lastDesk[4] = {}; /* x, y, w, h */
+	double lastDeskZ = 0.0;
 	std::atomic<int> target{0};
 	std::atomic<uint32_t> ms{0};
 	std::atomic<uint64_t> seq{0};
@@ -948,6 +953,7 @@ struct StudioState {
 	/* the photo set's pictures (graphics thread) */
 	int photoLoaded = -1;
 	gs_texture_t *photoBg = nullptr, *photoDesk = nullptr;
+	gpu::Meter meter{"studio:"}; /* «Аналитика»: what it costs the video card */
 };
 
 /* ---------------- templates ---------------- */
@@ -1011,9 +1017,22 @@ std::string StudioSlotRole(int t, int slot)
 		return slot - kStudioScreenSlot < StudioScreens(t) ? "Screen " + std::to_string(slot - kStudioScreenSlot + 1) : "";
 	if (slot == kStudioPresenterSlot)
 		return "Presenter";
+	if (slot == kStudioDeskSlot)
+		return "Desk";
 	if (slot >= kStudioOverlaySlot && slot < kMaxLayers)
 		return "Graphics";
 	return "";
+}
+
+int StudioSlotObject(int t, int slot)
+{
+	if (slot >= kStudioScreenSlot && slot < kStudioScreenSlot + kStudioMaxScreens)
+		return slot - kStudioScreenSlot < StudioScreens(t) ? slot - kStudioScreenSlot : -1;
+	if (slot == kStudioPresenterSlot)
+		return kStudioMaxScreens;
+	if (slot == kStudioDeskSlot)
+		return kStudioDeskObj;
+	return -1;
 }
 
 uint32_t StudioSpeedMs(StudioSpeed s)
@@ -1151,6 +1170,8 @@ bool StudioLastView(StudioState *s, StudioView &v)
 	}
 	v.objects.push_back({kStudioMaxScreens, s->lastT.px, PresenterYOf(s->lastT), s->lastT.pz, 9.0 * asp * s->lastT.pscale,
 			     9.0 * s->lastT.pscale, 0.0});
+	if (s->lastDeskOk)
+		v.objects.push_back({kStudioDeskObj, s->lastDesk[0], s->lastDesk[1], s->lastDeskZ, s->lastDesk[2], s->lastDesk[3], 0.0});
 	v.cam[0] = s->lastCam.x;
 	v.cam[1] = s->lastCam.y;
 	v.cam[2] = s->lastCam.z;
@@ -1282,10 +1303,25 @@ void Draw(gs_effect_t *fx, const char *tech, const PixMap &m, uint32_t w, uint32
 
 } // namespace
 
+void StudioSetName(StudioState *s, const std::string &inputName)
+{
+	if (s)
+		s->meter.SetName("studio:" + inputName);
+}
+
+static void StudioRenderInner(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, uint32_t w, uint32_t h);
+
 void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, uint32_t w, uint32_t h)
 {
 	if (!s || !target || !w || !h)
 		return;
+	s->meter.Begin();
+	StudioRenderInner(s, layers, target, w, h);
+	s->meter.End();
+}
+
+static void StudioRenderInner(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, uint32_t w, uint32_t h)
+{
 	if (!s->fx && !s->fxFailed) {
 		char *err = nullptr;
 		s->fx = gs_effect_create(kEffect, "myobs-studio", &err);
@@ -1426,6 +1462,50 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 	const Plane presPlane = PlaneOf(t.px, PresenterYOf(t), t.pz, sw * t.pscale, sh * t.pscale, 0.0);
 	if (pres)
 		texOf[kStudioPresenterSlot] = LayerTexture(s, *pres, w, h);
+	/* the desk (layer 7): an input of the operator's, else a photo set's own desk; where it stands: the photo
+	 * set's desk rectangle, else in front of the presenter at his waist; moved / sized / turned by obj[desk] */
+	const Item *deskItem = find(kStudioDeskSlot);
+	const bool ownDesk = !deskItem && photo && s->photoDesk && photo->deskW > 0 && photo->deskH > 0;
+	double desk[4] = {}, deskZ = kDeskZ;
+	bool deskOk = false;
+	if (deskItem || ownDesk) {
+		const StudioObjOffset &o = ex.obj[kStudioDeskObj];
+		if (photo && photo->deskW > 0 && photo->deskH > 0) {
+			const Elem de = PhotoElem(*photo, photo->deskX, photo->deskY, photo->deskW, photo->deskH, kDeskZ);
+			desk[0] = de.x;
+			desk[1] = de.y;
+			desk[2] = de.w;
+			desk[3] = de.h;
+		} else {
+			deskZ = t.pz + 0.3;
+			desk[2] = sw * 0.55;
+			desk[3] = desk[2] * 0.3;
+			desk[0] = t.px;
+			desk[1] = PresenterYOf(t) - sh * t.pscale * 0.5 + desk[3] * 0.5;
+		}
+		if (deskItem) { /* its own picture's shape, the same width */
+			const uint32_t iw = obs_source_get_width(deskItem->src), ih = obs_source_get_height(deskItem->src);
+			if (iw && ih) {
+				const double hh = desk[2] * ih / iw, bottom = desk[1] - desk[3] / 2.0;
+				desk[3] = hh;
+				desk[1] = bottom + hh / 2.0;
+			}
+		}
+		desk[0] += o.dx;
+		desk[1] += o.dy;
+		desk[2] *= o.scale;
+		desk[3] *= o.scale;
+		deskZ += o.dz;
+		deskOk = ex.deskOn;
+		if (deskItem && deskOk) {
+			const Plane dp = PlaneOf(desk[0], desk[1], deskZ, desk[2], desk[3], o.rot);
+			const double seen = std::clamp(SeenWidth(cam, dp, w, h), 64.0, (double)w);
+			const uint32_t iw = std::max<uint32_t>(1, obs_source_get_width(deskItem->src));
+			const uint32_t tw = (uint32_t)std::ceil(seen);
+			const uint32_t th = std::max<uint32_t>(16, (uint32_t)std::ceil(seen * obs_source_get_height(deskItem->src) / iw));
+			texOf[kStudioDeskSlot] = LayerTexture(s, *deskItem, tw, th);
+		}
+	}
 
 	if (!gs_texrender_begin_with_color_space(target, w, h, GS_CS_SRGB_16F)) {
 		for (Item &i : items)
@@ -1573,15 +1653,27 @@ void StudioRender(StudioState *s, obs_scene_t *layers, gs_texrender_t *target, u
 			}
 		}
 	}
-	/* the photo set's desk: in front of the presenter (and of everything in the set) */
-	if (fx && !full && photo && s->photoDesk && photo->deskW > 0 && photo->deskH > 0) {
-		const Elem de = PhotoElem(*photo, photo->deskX, photo->deskY, photo->deskW, photo->deskH, 0.02);
-		const PixMap dm = MapOf(cam, PlaneOf(de.x, de.y, de.z, de.w, de.h, 0.0), w, h);
+	/* the desk: in front of the presenter (and of everything in the set) */
+	if (fx && !full && deskOk) {
+		const StudioObjOffset &o = ex.obj[kStudioDeskObj];
+		const PixMap dm = MapOf(cam, PlaneOf(desk[0], desk[1], deskZ, desk[2], desk[3], o.rot), w, h);
 		if (dm.front) {
+			vec4_set(&g_bgadj, (float)ex.deskBright, 1.0f, 0.0f, 0.0f);
 			SetF(fx, "opacity", 1.0);
-			gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), s->photoDesk);
-			Draw(fx, "Photo", dm, w, h);
+			if (deskItem && texOf[kStudioDeskSlot]) {
+				gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), texOf[kStudioDeskSlot]);
+				Draw(fx, "BackImg", dm, w, h);
+			} else if (ownDesk) {
+				gs_effect_set_texture(gs_effect_get_param_by_name(fx, "image"), s->photoDesk);
+				Draw(fx, "Photo", dm, w, h);
+			}
 		}
+	}
+	{
+		std::lock_guard<std::mutex> lock(s->lastM);
+		s->lastDeskOk = deskOk;
+		std::copy(desk, desk + 4, s->lastDesk);
+		s->lastDeskZ = deskZ;
 	}
 	/* the flat graphics: as ordinary layers (their move / scale / turn), over the set */
 	for (int slot = kStudioOverlaySlot; slot < kMaxLayers; slot++) {

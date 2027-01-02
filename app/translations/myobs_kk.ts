@@ -509,6 +509,46 @@ Swap the clip's source for it? In / out are recomputed, every setting stays, the
         <source>measuring…</source>
         <translation>өлшенуде…</translation>
     </message>
+    <message>
+        <source>Video card: what each part takes (GPU time per frame)</source>
+        <translation>Бейнекарта: кім қанша алады (кадрға бейнекарта уақыты)</translation>
+    </message>
+    <message>
+        <source>3D studio «%1»</source>
+        <translation>3D-студия «%1»</translation>
+    </message>
+    <message>
+        <source>Call «%1»: the picture for the guest</source>
+        <translation>Қоңырау «%1»: қонаққа арналған сурет</translation>
+    </message>
+    <message>
+        <source>Tiles: live pictures of the inputs</source>
+        <translation>Тақталар: кірістердің тірі суреттері</translation>
+    </message>
+    <message>
+        <source>Program monitor</source>
+        <translation>Бағдарлама мониторы</translation>
+    </message>
+    <message>
+        <source>Preview and source monitors</source>
+        <translation>Превью және дереккөз мониторлары</translation>
+    </message>
+    <message>
+        <source>Tiles: showing them</source>
+        <translation>Тақталар: экранда көрсету</translation>
+    </message>
+    <message>
+        <source>Browser interaction window</source>
+        <translation>Браузермен әрекеттесу терезесі</translation>
+    </message>
+    <message>
+        <source>Pictures in windows (Layers, Colour, Key, studio)</source>
+        <translation>Терезелердегі суреттер («Қабаттар», «Түс», «Кей», студия)</translation>
+    </message>
+    <message>
+        <source>one render %1 ms × %2 per frame; a part inside another is counted in both</source>
+        <translation>бір сызу %1 мс × кадрына %2; біреуінің ішіндегі бөлік екеуінде де есептеледі</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -2892,6 +2932,10 @@ Return feed to the guest: %7</source>
     <message>
         <source>Weather: blue sky</source>
         <translation>Ауа райы: көк аспан</translation>
+    </message>
+    <message>
+        <source>Desk</source>
+        <translation>Үстел</translation>
     </message>
 </context>
 <context>
@@ -10701,6 +10745,82 @@ I / O — ағымдағы кадрда кіру / шығу нүктесі; сү
     <message>
         <source>Click the button, then press the key (with Ctrl / Shift / Alt if you like). A key used by another command moves here.</source>
         <translation>Батырманы басыңыз, содан кейін пернені басыңыз (Ctrl / Shift / Alt-пен болады). Басқа командаға берілген перне осында ауысады.</translation>
+    </message>
+    <message>
+        <source>Settings ▸</source>
+        <translation>Баптаулар ▸</translation>
+    </message>
+    <message>
+        <source>Settings ▾</source>
+        <translation>Баптаулар ▾</translation>
+    </message>
+    <message>
+        <source>The background, the screens, the presenter, the desk and the reflections of this studio</source>
+        <translation>Осы студияның фоны, экрандары, жүргізушісі, үстелі және шағылыстары</translation>
+    </message>
+    <message>
+        <source>Desk</source>
+        <translation>Үстел</translation>
+    </message>
+    <message>
+        <source>Show the desk</source>
+        <translation>Үстелді көрсету</translation>
+    </message>
+    <message>
+        <source>The studio&apos;s desk in front of the presenter; off - the presenter stands in front of the picture alone</source>
+        <translation>Жүргізушінің алдындағы студия үстелі; өшірулі — жүргізуші суреттің алдында жалғыз тұрады</translation>
+    </message>
+    <message>
+        <source>Desk brightness</source>
+        <translation>Үстел жарықтығы</translation>
+    </message>
+    <message>
+        <source>Reflection offset</source>
+        <translation>Шағылыстың ығысуы</translation>
+    </message>
+    <message>
+        <source>The studio&apos;s own desk</source>
+        <translation>Студияның өз үстелі</translation>
+    </message>
+    <message>
+        <source>— no desk —</source>
+        <translation>— үстелсіз —</translation>
+    </message>
+    <message>
+        <source>Left ←  → right</source>
+        <translation>Солға ←  → оңға</translation>
+    </message>
+    <message>
+        <source>Down ↓  ↑ up</source>
+        <translation>Төмен ↓  ↑ жоғары</translation>
+    </message>
+    <message>
+        <source>Depth: further ↔ closer</source>
+        <translation>Тереңдік: алыс ↔ жақын</translation>
+    </message>
+    <message>
+        <source>Turn</source>
+        <translation>Бұрылыс</translation>
+    </message>
+    <message>
+        <source>Back to its place</source>
+        <translation>Орнына қайтару</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Where it stands in the studio&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Студияда қай жерде тұр&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>The background of a photo studio is the studio itself: the screens, the presenter and the desk stand on it.</source>
+        <translation>Фотостудияның фоны — студияның өзі: экрандар, жүргізуші және үстел соның үстінде тұрады.</translation>
+    </message>
+    <message>
+        <source>The same as dragging it in «Set up the studio…» (the objects&apos; mode).</source>
+        <translation>«Студияны баптау…» ішінде сүйреумен бірдей (нысандар режимі).</translation>
+    </message>
+    <message>
+        <source>Click a screen, the presenter or the desk · drag an arrow - along it, the centre - across · wheel - size · Shift + wheel - turn · right click - back to its place</source>
+        <translation>Экранды, жүргізушіні немесе үстелді басыңыз · көрсеткіні тартыңыз — бойымен, ортасын — кадр бойынша · дөңгелек — өлшем · Shift + дөңгелек — бұру · оң жақ басу — орнына</translation>
     </message>
 </context>
 <context>

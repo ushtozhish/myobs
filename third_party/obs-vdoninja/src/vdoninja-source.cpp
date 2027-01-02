@@ -5,6 +5,7 @@
 
 #include "vdoninja-source.h"
 #include "vdoninja-guest-return.h"
+#include "vdoninja-output.h"
 #include "vdoninja-publish-settings.h"
 
 #include <cstdarg>
@@ -578,8 +579,12 @@ static void myobs_return_stop_proc(void *data, calldata_t *)
 static void myobs_return_status_proc(void *data, calldata_t *cd)
 {
 	std::string error;
-	calldata_set_bool(cd, "running", static_cast<VDONinjaSource *>(data)->returnFeedRunning(error));
+	auto *self = static_cast<VDONinjaSource *>(data);
+	calldata_set_bool(cd, "running", self->returnFeedRunning(error));
 	calldata_set_string(cd, "error", error.c_str());
+	const int viewers = self->returnFeedViewers();
+	if (viewers >= 0)
+		calldata_set_int(cd, "viewers", viewers);
 }
 
 static void *vdoninja_source_create(obs_data_t *settings, obs_source_t *source)
@@ -602,7 +607,7 @@ static void *vdoninja_source_create(obs_data_t *settings, obs_source_t *source)
 		                 myobs_return_start_proc, created);
 		proc_handler_add(ph, "void myobs_return_stop()", myobs_return_stop_proc, created);
 		proc_handler_add(ph, "void myobs_call_rotation(out int rotation)", myobs_call_rotation_proc, created);
-		proc_handler_add(ph, "void myobs_return_status(out bool running, out string error)",
+		proc_handler_add(ph, "void myobs_return_status(out bool running, out string error, out int viewers)",
 		                 myobs_return_status_proc, created);
 		return created;
 	} catch (const std::exception &e) {
@@ -1191,7 +1196,7 @@ VDONinjaSource::~VDONinjaSource()
 	nativeMediaTestAlphaSendPacketHook_ = nullptr;
 	nativeMediaTestAlphaReceiveFrameHook_ = nullptr;
 #endif
-	returnFeed_.reset(); // MyOBS
+	stopReturnFeed(); // MyOBS
 	if (isInternalNativeSource()) {
 		disconnect();
 		resetNativeState();
@@ -4244,12 +4249,15 @@ bool VDONinjaSource::startReturnFeed(const std::string &returnStreamId, int mixe
 	 * scaling on that mix (it sent the NV12 planes as one tall picture); the program is scaled as before */
 	rs.maxHeight = video && videoOut ? 0 : video ? 720 : 360;
 	rs.frameRateDivisor = video ? 1 : 4;
-	returnFeed_ = std::make_unique<GuestReturnOutput>();
-	if (!returnFeed_->start(rs)) {
-		error = returnFeed_->error();
+	auto feed = std::make_unique<GuestReturnOutput>();
+	if (!feed->start(rs)) {
+		error = feed->error();
 		logCall("%s: return feed FAILED to start: %s", settings_.streamId.c_str(), error.c_str());
-		returnFeed_.reset();
 		return false;
+	}
+	{ /* (the graphics thread asks for its viewers: swapped under the lock, never started or destroyed under it) */
+		std::lock_guard<std::mutex> lock(returnFeedMutex_);
+		returnFeed_ = std::move(feed);
 	}
 	logCall("%s: return feed to the guest started: stream %s, bus %d, video %s, encoder %s",
 	        settings_.streamId.c_str(), returnStreamId.c_str(), mixer, video ? "program" : "off",
@@ -4259,10 +4267,26 @@ bool VDONinjaSource::startReturnFeed(const std::string &returnStreamId, int mixe
 
 void VDONinjaSource::stopReturnFeed()
 {
-	if (returnFeed_) {
-		returnFeed_.reset();
+	std::unique_ptr<GuestReturnOutput> old;
+	{
+		std::lock_guard<std::mutex> lock(returnFeedMutex_);
+		old = std::move(returnFeed_);
+	}
+	if (old) {
+		old.reset();
 		logCall("%s: return feed stopped", settings_.streamId.c_str());
 	}
+}
+
+/* MyOBS: how many are watching the return feed now (the guest's page); 0 - nobody, its picture is not needed */
+int VDONinjaSource::returnFeedViewers() const
+{
+	std::unique_lock<std::mutex> lock(returnFeedMutex_, std::try_to_lock);
+	if (!lock.owns_lock())
+		return -1; /* being started or stopped: unknown */
+	obs_output_t *out = returnFeed_ ? returnFeed_->output() : nullptr;
+	auto *vdo = out ? static_cast<VDONinjaOutput *>(obs_obj_get_data(out)) : nullptr;
+	return vdo ? vdo->getViewerCount() : 0;
 }
 
 bool VDONinjaSource::returnFeedRunning(std::string &error) const

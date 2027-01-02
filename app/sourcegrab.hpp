@@ -8,6 +8,7 @@
 
 #include <obs.hpp>
 #include "colorgrade.hpp" /* SetZonesViewRender */
+#include "gputime.hpp"
 #include <graphics/graphics.h>
 #include <graphics/vec4.h>
 
@@ -70,6 +71,7 @@ public:
 	const QImage &Last() const { return last_; }
 
 private:
+	myobs::gpu::Meter meter_{"grab"}; /* «Аналитика»: live pictures of windows (Layers, Colour, Key…) */
 	static void Rendered(void *param) { static_cast<SourceGrab *>(param)->Render(); }
 
 	void Render()
@@ -125,7 +127,9 @@ private:
 			gs_blend_state_push();
 			gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
 			myobs::SetZonesViewRender(zonesView);
+			meter_.Begin();
 			obs_source_video_render(source);
+			meter_.End();
 			myobs::SetZonesViewRender(false);
 			gs_blend_state_pop();
 			gs_texrender_end(tr_);

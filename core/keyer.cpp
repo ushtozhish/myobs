@@ -3,12 +3,15 @@
 
 #include "colorgrade.hpp"
 #include "titledoc.hpp" /* Base64Encode / Base64Decode */
+#include "gputime.hpp"
 
 #include <graphics/graphics.h>
 #include <graphics/vec2.h>
 #include <graphics/vec3.h>
 #include <graphics/vec4.h>
 #include <util/platform.h>
+#include <callback/calldata.h>
+#include <callback/proc.h>
 
 #include <algorithm>
 #include <thread>
@@ -1003,7 +1006,7 @@ struct GpuSlot {
 };
 constexpr int kGpuSlots = 4;
 std::atomic<bool> g_timing{false};
-bool g_rangeOpen = false; /* graphics thread: a range of ours is open (no nesting) */
+/* graphics thread: a timer range is open (no nesting): shared with every meter (gputime.hpp) */
 
 /* «AI: человек»: the last frames of the picture (the one whose alpha is ready is shown) */
 constexpr int kAiRing = 6;
@@ -1024,6 +1027,9 @@ struct KeyFilter {
 	bool hasMasks = false;
 	std::atomic<uint32_t> srcW{0}, srcH{0};
 	std::atomic<uint64_t> captureUntil{0};
+	/* a call input with no guest: nothing to key (checked twice a second, not every frame) */
+	uint64_t idleCheckNs = 0;
+	bool targetIdle = false;
 	/* graphics thread only */
 	gs_effect_t *effect = nullptr;
 	bool effectFailed = false;
@@ -1583,6 +1589,22 @@ void Render(void *data, gs_effect_t *)
 		maskSerial = ++f->maskSerial;
 	}
 	const bool capture = os_gettime_ns() < f->captureUntil.load();
+	{
+		const uint64_t now = os_gettime_ns();
+		if (now - f->idleCheckNs > 500000000ULL) {
+			f->idleCheckNs = now;
+			bool idle = false;
+			calldata_t cd = {};
+			if (proc_handler_call(obs_source_get_proc_handler(target), "myobs_call_status", &cd))
+				idle = !calldata_bool(&cd, "guest") || calldata_int(&cd, "no_video_ms") > 2000;
+			calldata_free(&cd);
+			f->targetIdle = idle;
+		}
+		if (f->targetIdle && !capture) { /* waiting for the guest: draw nothing, spend nothing */
+			f->capValid = false;
+			return;
+		}
+	}
 	if (!f->effect && !f->effectFailed) {
 		char *err = nullptr;
 		f->effect = gs_effect_create(kKeyEffect, "myobs_key.effect", &err);
@@ -1616,7 +1638,7 @@ void Render(void *data, gs_effect_t *)
 	const uint64_t frame = obs_get_video_frame_time();
 	CollectGpu(f, frame);
 	GpuSlot *slot = nullptr;
-	if (g_timing.load() && !g_rangeOpen && frame != f->gpuFrame) {
+	if (g_timing.load() && !myobs::gpu::RangeOpen() && frame != f->gpuFrame) {
 		for (GpuSlot &s : f->gpu)
 			if (!s.busy) {
 				slot = &s;
@@ -1632,7 +1654,7 @@ void Render(void *data, gs_effect_t *)
 		}
 		if (slot) {
 			f->gpuFrame = frame;
-			g_rangeOpen = true;
+			myobs::gpu::RangeOpen() = true;
 			gs_timer_range_begin(slot->range);
 			gs_timer_begin(slot->timer);
 		}
@@ -1746,7 +1768,7 @@ void Render(void *data, gs_effect_t *)
 	if (slot) {
 		gs_timer_end(slot->timer);
 		gs_timer_range_end(slot->range);
-		g_rangeOpen = false;
+		myobs::gpu::RangeOpen() = false;
 		slot->frame = frame;
 		slot->busy = true;
 	}

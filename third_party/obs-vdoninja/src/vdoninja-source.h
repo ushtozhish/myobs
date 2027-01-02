@@ -184,6 +184,7 @@ public:
 	                     std::string &error);
 	void stopReturnFeed();
 	bool returnFeedRunning(std::string &error) const;
+	int returnFeedViewers() const;
 	void callEvent(const char *format, ...);
 
 #if defined(VDONINJA_NATIVE_MEDIA_INTEGRATION_TEST)
@@ -529,6 +530,7 @@ private:
 	mutable std::mutex callEventMutex_;
 	std::string callEvent_;
 	std::unique_ptr<GuestReturnOutput> returnFeed_;
+	mutable std::mutex returnFeedMutex_; // MyOBS: returnFeed_ swapped under it (its viewers asked from the graphics thread)
 	std::atomic<int64_t> lastAudioTime_{0};
 	std::atomic<int64_t> lastKeyframeRequestTime_{0};
 	std::atomic<bool> videoOutputActive_{false};

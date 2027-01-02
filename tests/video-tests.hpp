@@ -2174,6 +2174,39 @@ void TestStudio()
 					Check(!close3(behind, 0, 255, 0), "photo set: the desk in front of the presenter (" + str(behind) + ")");
 				}
 				sw.ClearLayer(st, myobs::kStudioPresenterSlot);
+				/* the desk is layer 7: an input of the operator's takes the place of the set's own desk; hidden with
+				 * «Show the desk» off; moved down out of the frame by its place in the set */
+				l.input = red;
+				Check(sw.SetLayer(st, myobs::kStudioDeskSlot, l), "photo set: an input as the desk (layer 7)");
+				im = read();
+				if (!im.empty()) {
+					const auto d = px(1920, 1700);
+					Check(close3(d, 255, 0, 0), "photo set: the desk layer drawn where the desk stands (" + str(d) + ")");
+				}
+				auto setNum = [&](const char *key, double v, bool isBool = false) {
+					obs_data_t *d = obs_data_create();
+					if (isBool)
+						obs_data_set_bool(d, key, v != 0.0);
+					else
+						obs_data_set_double(d, key, v);
+					obs_source_update(studio, d);
+					obs_data_release(d);
+				};
+				setNum("studio_desk_on", 0.0, true);
+				im = read();
+				if (!im.empty()) {
+					const auto d = px(1920, 1700);
+					Check(!close3(d, 255, 0, 0), "photo set: «Show the desk» off hides it (" + str(d) + ")");
+				}
+				setNum("studio_desk_on", 1.0, true);
+				setNum("studio_obj5_dy", -20.0); /* far below the frame */
+				im = read();
+				if (!im.empty()) {
+					const auto d = px(1920, 1700);
+					Check(!close3(d, 255, 0, 0), "photo set: the desk moved by its place in the set (" + str(d) + ")");
+				}
+				setNum("studio_obj5_dy", 0.0);
+				sw.ClearLayer(st, myobs::kStudioDeskSlot);
 				/* the camera to screen 1: the input itself fills the frame */
 				myobs::SetStudioAngle(studio, 1, 0);
 				im = read();

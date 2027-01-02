@@ -10,6 +10,7 @@
 #include <obs.hpp>
 #include <graphics/graphics.h>
 #include <graphics/vec4.h>
+#include "gputime.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -195,6 +196,11 @@ private:
 			return;
 		const uint32_t w = ovi.base_width >= ovi.base_height ? kW : kH;
 		const uint32_t h = ovi.base_width >= ovi.base_height ? kH : kW;
+		meter_.Begin();
+		struct EndMeter {
+			myobs::gpu::Meter &m;
+			~EndMeter() { m.End(); }
+		} endMeter{meter_};
 		for (Entry &e : entries_) {
 			OBSSource s = OBSGetStrongRef(e.weak);
 			if (!s)
@@ -226,4 +232,5 @@ private:
 	gs_texture_t *checker_ = nullptr;
 	gs_samplerstate_t *checkerSampler_ = nullptr;
 	uint64_t frame_ = 0;
+	myobs::gpu::Meter meter_{"thumbs"}; /* «Аналитика»: the live pictures of all the tiles */
 };

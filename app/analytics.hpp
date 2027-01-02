@@ -8,6 +8,8 @@
  * as text on the clipboard for a support message. */
 #pragma once
 
+#include "gputime.hpp"
+
 #include "i18n.hpp"
 
 #include <obs.hpp>
@@ -229,6 +231,7 @@ public:
 	{
 		probes_.Clear();
 		myobs::SetKeyTiming(false);
+		myobs::gpu::SetEnabled(false);
 	}
 
 	const QString &Text() const { return text_; }
@@ -250,7 +253,8 @@ protected:
 	void closeEvent(QCloseEvent *e) override
 	{
 		probes_.Clear();
-		myobs::SetKeyTiming(false); /* the GPU timers of the keys only while this window is open */
+		myobs::SetKeyTiming(false);
+		myobs::gpu::SetEnabled(false); /* the GPU timers of the keys only while this window is open */
 		QDialog::closeEvent(e);
 	}
 
@@ -324,6 +328,31 @@ private:
 				Add(c.name, TR("Analytics", "%1 ms").arg(c.ms, 0, 'f', 2), "", "",
 				    TR("Analytics", "program, Preview, tile, multiview, layers and colour of this input together"),
 				    c.ms > 5.0 ? Bad() : c.ms > 2.0 ? Warn() : QColor());
+			}
+		}
+		/* who takes the video card: each part of MyOBS timed on the GPU (while this window is open) */
+		myobs::gpu::SetEnabled(true);
+		const std::vector<myobs::gpu::Cost> gcosts = myobs::gpu::Snapshot();
+		if (!gcosts.empty()) {
+			Section(TR("Analytics", "Video card: what each part takes (GPU time per frame)"));
+			for (const myobs::gpu::Cost &c : gcosts) {
+				const QString key = QString::fromStdString(c.name);
+				const QString arg = key.section(':', 1);
+				const QString what = key.startsWith("studio:")       ? TR("Analytics", "3D studio «%1»").arg(arg)
+						     : key.startsWith("callreturn:") ? TR("Analytics", "Call «%1»: the picture for the guest").arg(arg)
+						     : key == "thumbs"               ? TR("Analytics", "Tiles: live pictures of the inputs")
+						     : key == "display:program"      ? TR("Analytics", "Program monitor")
+						     : key == "display:source"       ? TR("Analytics", "Preview and source monitors")
+						     : key == "display:tiles"        ? TR("Analytics", "Tiles: showing them")
+						     : key == "display:native"       ? TR("Analytics", "Browser interaction window")
+						     : key == "grab"                 ? TR("Analytics", "Pictures in windows (Layers, Colour, Key, studio)")
+										     : key;
+				const QString state = c.gpuMs >= 0.0 ? TR("Analytics", "%1 ms").arg(c.perFrame, 0, 'f', 2) : TR("Analytics", "measuring…");
+				Add(what, state, "", "",
+				    TR("Analytics", "one render %1 ms × %2 per frame; a part inside another is counted in both")
+					    .arg(std::max(0.0, c.gpuMs), 0, 'f', 2)
+					    .arg(c.renders, 0, 'f', 1),
+				    c.perFrame > 8.0 ? Bad() : c.perFrame > 3.0 ? Warn() : QColor());
 			}
 		}
 		/* what every key costs: GPU time of one key render (measured while this window is open) */

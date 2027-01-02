@@ -4,6 +4,7 @@
 
 #include "audiobus.hpp"
 #include "drift.hpp"
+#include "gputime.hpp"
 
 #include <media-io/audio-io.h>
 #include <util/platform.h>
@@ -63,7 +64,17 @@ struct FeedLink {
 	ReturnVideo kind = ReturnVideo::Program;
 	obs_weak_source_t *input = nullptr;
 	int screen = 0;
-	~FeedLink() { obs_weak_source_release(input); }
+	/* the call: is anyone watching its return (the guest's page)? Nobody - the picture is not drawn (no second
+	 * program render, no load on the video card while the call waits for its guest). Graphics thread only. */
+	obs_weak_source_t *call = nullptr;
+	uint64_t checkedNs = 0;
+	bool watched = true;
+	gpu::Meter meter{"callreturn:"}; /* «Аналитика»: the guest's picture, what it costs */
+	~FeedLink()
+	{
+		obs_weak_source_release(input);
+		obs_weak_source_release(call);
+	}
 };
 
 uint32_t CanvasWidth(void *)
@@ -97,6 +108,33 @@ void RegisterFeed()
 	info.get_height = CanvasHeight;
 	info.video_render = [](void *data, gs_effect_t *) {
 		auto *link = static_cast<FeedLink *>(data);
+		{
+			const uint64_t now = os_gettime_ns();
+			if (now - link->checkedNs > 500000000ULL) {
+				link->checkedNs = now;
+				obs_weak_source_t *weak = nullptr;
+				{
+					std::lock_guard<std::mutex> lock(link->m);
+					weak = link->call;
+					if (weak)
+						obs_weak_source_addref(weak);
+				}
+				obs_source_t *call = weak ? obs_weak_source_get_source(weak) : nullptr;
+				obs_weak_source_release(weak);
+				if (call) {
+					calldata_t cd = {};
+					/* an older receiver without the count: always watched */
+					long long viewers = 1;
+					if (proc_handler_call(obs_source_get_proc_handler(call), "myobs_return_status", &cd) &&
+					    calldata_get_int(&cd, "viewers", &viewers))
+						link->watched = viewers > 0;
+					calldata_free(&cd);
+					obs_source_release(call);
+				}
+			}
+			if (!link->watched)
+				return;
+		}
 		ReturnVideo kind;
 		obs_source_t *input = nullptr;
 		int screen = 0;
@@ -107,7 +145,9 @@ void RegisterFeed()
 			screen = link->screen;
 		}
 		if (obs_source_t *s = Calls::Get().ResolveFeed(kind, input, screen)) {
+			link->meter.Begin();
 			obs_source_video_render(s);
+			link->meter.End();
 			obs_source_release(s);
 		}
 		obs_source_release(input);
@@ -761,6 +801,11 @@ bool Calls::StartReturn(Call &c, std::string *error)
 			c.feed = obs_source_create_private("myobs_return_feed", "MyOBS call return picture", s);
 			obs_data_release(s);
 			if (c.feed) {
+				{
+					std::lock_guard<std::mutex> l(link->m);
+					link->call = obs_source_get_weak_source(c.source);
+					link->meter.SetName(std::string("callreturn:") + (obs_source_get_name(c.source) ? obs_source_get_name(c.source) : ""));
+				}
 				std::lock_guard<std::mutex> lock(mutex_);
 				c.feedLink = link;
 				ApplyFeed(c);

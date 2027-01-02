@@ -5,6 +5,7 @@
 
 #include "thumbs.hpp"
 #include "interact.hpp"
+#include "gputime.hpp"
 #include <obs.hpp>
 
 #include <QLabel>
@@ -310,6 +311,14 @@ private:
 		auto *self = static_cast<SourceDisplay *>(param);
 		if (self->onFrame)
 			self->onFrame();
+		self->meter_.Begin();
+		self->DrawInner(cx, cy);
+		self->meter_.End();
+	}
+
+	void DrawInner(uint32_t cx, uint32_t cy)
+	{
+		SourceDisplay *self = this;
 		obs_video_info ovi = {};
 		if (!obs_get_video_info(&ovi) || ovi.base_width == 0 || ovi.base_height == 0 || cx == 0 || cy == 0)
 			return;
@@ -365,6 +374,11 @@ private:
 	}
 
 	Mode mode_;
+	/* «Аналитика»: what this window costs the video card */
+	myobs::gpu::Meter meter_{mode_ == Mode::Program     ? "display:program"
+				 : mode_ == Mode::Thumbnail ? "display:tiles"
+				 : mode_ == Mode::Native    ? "display:native"
+							    : "display:source"};
 	obs_display_t *display_ = nullptr;
 	quintptr hwnd_ = 0;
 	QScreen *screen_ = nullptr;

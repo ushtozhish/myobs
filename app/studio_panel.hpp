@@ -1,6 +1,7 @@
 // The «3D студия» controls beside its tile (the tile is two cards wide): the camera's angles and speed,
-// the template and straight / angled screens, and what is on the background, each screen and the presenter -
-// picked from the inputs right here (the same layers as in «Слои»).
+// the template and straight / angled screens; under «Settings ▸» (the tile grows down, and folds back) what is
+// on the background, each screen, the presenter and the desk - picked from the inputs right here (the same
+// layers as in «Слои») - and the background's and the reflections' settings.
 #pragma once
 
 #include "blank.hpp"
@@ -115,6 +116,32 @@ public:
 			SetSetting([id](obs_data_t *d) { obs_data_set_string(d, "studio", id.constData()); });
 		});
 		v->addWidget(tmplBox_);
+
+		/* the rest folds away on the tile (the angles and the template stay): «Settings ▸»; open in «Layers» */
+		auto *more = new QWidget(this);
+		more->setObjectName("studioTileMore");
+		auto *mv = new QVBoxLayout(more);
+		mv->setContentsMargins(0, 0, 0, 0);
+		mv->setSpacing(3);
+		if (!full) {
+			auto *fold = new QPushButton(this);
+			fold->setObjectName("studioTileFold");
+			fold->setCheckable(true);
+			fold->setStyleSheet("QPushButton { text-align: left; padding: 3px 8px; } QPushButton:checked { background: #3a2a18; border: 1px solid #f28c1e; }");
+			const bool open = QSettings().value("studio/panelOpen", false).toBool();
+			fold->setChecked(open);
+			more->setVisible(open);
+			auto label = [fold](bool on) { fold->setText(on ? TR("Layers", "Settings ▾") : TR("Layers", "Settings ▸")); };
+			label(open);
+			fold->setToolTip(TR("Layers", "The background, the screens, the presenter, the desk and the reflections of this studio"));
+			connect(fold, &QPushButton::toggled, this, [more, label](bool on) {
+				label(on);
+				more->setVisible(on);
+				QSettings().setValue("studio/panelOpen", on);
+			});
+			v->addWidget(fold);
+		}
+		v->addWidget(more);
 		auto *edit = new QPushButton(TR("Layers", "Set up the studio…"), this);
 		edit->setObjectName("studioTileEdit");
 		edit->setToolTip(TR("Layers", "Where each angle's camera ends, where the screens and the presenter stand, the reflections - on the live picture"));
@@ -127,14 +154,14 @@ public:
 			};
 			dlg->show();
 		});
-		v->addWidget(edit);
+		mv->addWidget(edit);
 		auto *add = new QPushButton(TR("Layers", "Add a studio…"), this);
 		add->setObjectName("studioTileAdd");
 		add->setToolTip(TR("Layers", "A studio of your own from pictures: a folder with Background (the studio) and Desk (the desk alone on "
 					    "transparency, the same size) - or a folder of such folders. The black screens in the background "
 					    "and the desk's top are found by themselves; the studio joins the list of templates"));
 		connect(add, &QPushButton::clicked, this, [this]() { AddStudio(); });
-		v->addWidget(add);
+		mv->addWidget(add);
 
 		/* what is where: the background (a built-in look or an input), the screens, the presenter */
 		auto *g = new QGridLayout();
@@ -145,6 +172,7 @@ public:
 		for (int k = 0; k < myobs::StudioScreens(tmpl_); k++)
 			slotList.push_back(myobs::kStudioScreenSlot + k);
 		slotList.push_back(myobs::kStudioPresenterSlot);
+		slotList.push_back(myobs::kStudioDeskSlot);
 		for (int slot : slotList) {
 			auto *l = new QLabel(i18n::TrCore(QString::fromStdString(myobs::StudioSlotRole(tmpl_, slot))), this);
 			l->setObjectName("hint");
@@ -159,7 +187,7 @@ public:
 			r++;
 		}
 		g->setColumnStretch(1, 1);
-		v->addLayout(g);
+		mv->addLayout(g);
 		/* the reflections and the background's brightness right here; all of them in «Layers» */
 		if (src) {
 			auto *tune = new StudioTune(src, full, this, myobs::StudioIsPhotoSet(tmpl_));
@@ -167,7 +195,7 @@ public:
 				if (onSave)
 					onSave();
 			};
-			v->addWidget(tune);
+			mv->addWidget(tune);
 		}
 		v->addStretch(1);
 		Fill();
@@ -304,6 +332,8 @@ private:
 			} else if (slot == myobs::kStudioBgSlot) {
 				for (int l = 0; l < myobs::kStudioLooks; l++)
 					c->addItem(TR("Layers", "Built-in: %1").arg(i18n::TrCore(QString::fromUtf8(myobs::StudioLookName(l)))), QString("look:%1").arg(l));
+			} else if (slot == myobs::kStudioDeskSlot) {
+				c->addItem(myobs::StudioIsPhotoSet(tmpl_) ? TR("Layers", "The studio's own desk") : TR("Layers", "— no desk —"), QString());
 			} else {
 				c->addItem(TR("Layers", "— empty —"), QString());
 			}

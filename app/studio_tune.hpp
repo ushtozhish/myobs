@@ -14,6 +14,7 @@
 
 #include <QCheckBox>
 #include <QLabel>
+#include <QPushButton>
 #include <QSignalBlocker>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -56,6 +57,20 @@ public:
 				head(TR("Layers", "Reflections"));
 			}
 		}
+		{ /* the desk (layer 7, or a photo set's own): shown or not, how bright; where and how large: «Слои», «Set up the studio» */
+			if (full)
+				head(TR("Layers", "Desk"));
+			deskOn_ = new QCheckBox(TR("Layers", "Show the desk"), this);
+			deskOn_->setObjectName("studioDeskOn");
+			deskOn_->setToolTip(TR("Layers", "The studio's desk in front of the presenter; off - the presenter stands in front of the picture alone"));
+			connect(deskOn_, &QCheckBox::toggled, this, [this](bool on) {
+				if (filling_)
+					return;
+				Write([on](obs_data_t *d) { obs_data_set_bool(d, "studio_desk_on", on); });
+			});
+			v->addWidget(deskOn_);
+			Add(v, TR("Layers", "Desk brightness"), "studio_desk_bright", {0.0, 200.0, 100.0, 0, "%"}, 100.0);
+		}
 		if (!photo) { /* (a photo set's picture has its own floor: no reflections to set) */
 			reflOn_ = new QCheckBox(full ? TR("Layers", "Reflections of the screens in the floor") : TR("Layers", "Reflections"), this);
 			reflOn_->setObjectName("studioReflOn");
@@ -66,14 +81,54 @@ public:
 			});
 			v->addWidget(reflOn_);
 			Add(v, TR("Layers", "Reflection strength"), "studio_refl_strength", {0.0, 100.0, 24.0, 0, "%"}, 100.0);
+			Add(v, TR("Layers", "Reflection offset"), "studio_refl_gap", {-2.0, 4.0, 0.0, 2, QString(), false, 0.0, false, false, true}, 1.0);
 			if (full) {
 				Add(v, TR("Layers", "Reflection length"), "studio_refl_length", {5.0, 100.0, 45.0, 0, "%"}, 100.0);
-				Add(v, TR("Layers", "Gap to the screen"), "studio_refl_gap", {-2.0, 4.0, 0.0, 2, QString(), false, 0.0, false, false, true}, 1.0);
 				Add(v, TR("Layers", "Fade"), "studio_refl_fade", {0.3, 6.0, 2.0, 1, QString()}, 1.0);
 			}
 		}
 		Fill();
 		/* the studio editor or a command may change them: the sliders follow */
+		auto *t = new QTimer(this);
+		t->setInterval(500);
+		connect(t, &QTimer::timeout, this, [this]() { Fill(); });
+		t->start();
+	}
+	/* one object of the set: where it stands (left / right, up / down, depth), its size and turn - the same keys
+	 * the studio editor drags (studio_obj<N>_dx / _dy / _dz / _scale / _rot); obj -1: the background
+	 * (studio_bg_x / _y / _zoom). Shown in «Слои» for the selected layer of a studio. World units: the frame is
+	 * 16 x 9 at the wide shot, shown as % of its width / height. */
+	struct ObjectTag {};
+	StudioTune(obs_source_t *src, int obj, QWidget *parent, ObjectTag) : QWidget(parent), src_(obs_source_get_weak_source(src))
+	{
+		setObjectName("studioObjectTune");
+		auto *v = new QVBoxLayout(this);
+		v->setContentsMargins(0, 0, 0, 0);
+		v->setSpacing(1);
+		const knobui::Spec shift{-100.0, 100.0, 0.0, 1, "%", false, 0.0, false, false, true};
+		if (obj < 0) {
+			Add(v, TR("Layers", "Left ←  → right"), "studio_bg_x", shift, 100.0);
+			Add(v, TR("Layers", "Down ↓  ↑ up"), "studio_bg_y", shift, 100.0);
+			Add(v, TR("Layers", "Size"), "studio_bg_zoom", {25.0, 400.0, 100.0, 0, "%"}, 100.0);
+		} else {
+			const std::string k = "studio_obj" + std::to_string(obj) + "_";
+			Add(v, TR("Layers", "Left ←  → right"), (k + "dx").c_str(), shift, 100.0 / 16.0);
+			Add(v, TR("Layers", "Down ↓  ↑ up"), (k + "dy").c_str(), shift, 100.0 / 9.0);
+			Add(v, TR("Layers", "Depth: further ↔ closer"), (k + "dz").c_str(), shift, 100.0 / 16.0);
+			Add(v, TR("Layers", "Size"), (k + "scale").c_str(), {10.0, 500.0, 100.0, 0, "%"}, 100.0);
+			Add(v, TR("Layers", "Turn"), (k + "rot").c_str(), {-90.0, 90.0, 0.0, 1, "°", false, 0.0, false, false, true}, 1.0);
+		}
+		auto *reset = new QPushButton(TR("Layers", "Back to its place"), this);
+		reset->setObjectName("studioObjectReset");
+		connect(reset, &QPushButton::clicked, this, [this]() {
+			Write([this](obs_data_t *d) {
+				for (const Row &r : rows_)
+					obs_data_set_double(d, r.key.c_str(), r.spec.def / r.scale);
+			});
+			Fill();
+		});
+		v->addWidget(reset);
+		Fill();
 		auto *t = new QTimer(this);
 		t->setInterval(500);
 		connect(t, &QTimer::timeout, this, [this]() { Fill(); });
@@ -93,6 +148,10 @@ public:
 			if (std::abs(r.knob->Value() - want) > 1e-6)
 				r.knob->SetValue(want);
 		}
+		if (deskOn_) {
+			QSignalBlocker b(deskOn_);
+			deskOn_->setChecked(!obs_data_has_user_value(d, "studio_desk_on") || obs_data_get_bool(d, "studio_desk_on"));
+		}
 		if (reflOn_) {
 			QSignalBlocker b(reflOn_);
 			reflOn_->setChecked(obs_data_get_bool(d, "studio_reflect"));
@@ -110,7 +169,7 @@ private:
 	};
 	obs_weak_source_t *src_;
 	std::vector<Row> rows_;
-	QCheckBox *reflOn_ = nullptr;
+	QCheckBox *reflOn_ = nullptr, *deskOn_ = nullptr;
 	bool filling_ = false;
 
 	template <typename F> void Write(F f)

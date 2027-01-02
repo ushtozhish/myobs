@@ -65,7 +65,7 @@ public:
 	}
 	void ResetObjects()
 	{
-		for (int o = 0; o <= myobs::kStudioMaxScreens; o++)
+		for (int o = 0; o <= myobs::kStudioDeskObj; o++)
 			ResetObject(o, false);
 		Commit();
 	}
@@ -113,7 +113,9 @@ protected:
 			p.setPen(Qt::NoPen);
 			p.drawEllipse(c, 6, 6);
 			p.setPen(QColor(255, 255, 255, 200));
-			p.drawText(c + QPointF(10, -8), o.id < myobs::kStudioMaxScreens ? TR("Layers", "Screen %1").arg(o.id + 1) : TR("Layers", "Presenter"));
+			p.drawText(c + QPointF(10, -8), o.id < myobs::kStudioMaxScreens ? TR("Layers", "Screen %1").arg(o.id + 1)
+							   : o.id == myobs::kStudioDeskObj ? TR("Layers", "Desk")
+											    : TR("Layers", "Presenter"));
 			if (!sel)
 				continue;
 			const QColor cols[3] = {QColor("#ff4d4d"), QColor("#4dff6a"), QColor("#4d8bff")};
@@ -129,7 +131,7 @@ protected:
 		}
 		p.setPen(QColor(255, 255, 255, 160));
 		p.drawText(target_.adjusted(8, 6, -8, -6), Qt::AlignLeft | Qt::AlignTop,
-			   TR("Layers", "Click a screen or the presenter · drag an arrow - along it, the centre - across · wheel - size · Shift + wheel - turn · right click - back to its place"));
+			   TR("Layers", "Click a screen, the presenter or the desk · drag an arrow - along it, the centre - across · wheel - size · Shift + wheel - turn · right click - back to its place"));
 	}
 
 	void mousePressEvent(QMouseEvent *e) override

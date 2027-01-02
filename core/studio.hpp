@@ -5,9 +5,12 @@
 //   layers 2..5  - the screens of the template (1 to 4), each a frame in perspective with its bezel and,
 //                  near the floor, a reflection
 //   layer 6      - the presenter (a keyed camera, «AI: человек» or chroma): in front of the set
-//   layers 7..10 - flat graphics over everything (lower thirds, a logo): they do not move with the camera
+//   layer 7      - the desk, in front of the presenter: any input (a PNG of a desk); empty = a photo set's own desk
+//   layers 8..10 - flat graphics over everything (lower thirds, a logo): they do not move with the camera
 // The layers themselves are the input's ordinary layers («Слои»: the input, colour, key, on / off with its
-// fade, sound with the host); their own move / scale / crop are used only by the flat layers 7..10.
+// fade, sound with the host); their own move / scale / crop are used only by the flat layers 8..10. Where
+// the background, each screen, the presenter and the desk stand in the set (left / right, up / down, depth,
+// size, turn) is the studio's own setting (StudioExtras: bg*, obj[]), set in «Слои» and «Настроить студию».
 //
 // The camera has angles: 0 = the wide shot of the whole set, 1..N = screen N filling the frame (the camera
 // turns to face an angled screen), N+1 = the presenter (upper body). It flies between them in Cut / Fast /
@@ -25,7 +28,8 @@
 
 namespace myobs {
 
-constexpr int kStudioBgSlot = 0, kStudioScreenSlot = 1, kStudioMaxScreens = 4, kStudioPresenterSlot = 5, kStudioOverlaySlot = 6;
+constexpr int kStudioBgSlot = 0, kStudioScreenSlot = 1, kStudioMaxScreens = 4, kStudioPresenterSlot = 5, kStudioDeskSlot = 6,
+	      kStudioOverlaySlot = 7;
 constexpr int kStudioLooks = 12; // built-in backgrounds: blue, dark, warm, neon, news, breaking news, sports arena, stadium, talk show, business, night city, weather
 
 int StudioTemplateCount();
@@ -42,8 +46,11 @@ int StudioScreens(int t);
 int StudioAngleCount(int t); // the wide shot, the screens, the presenter
 std::string StudioAngleName(int t, int angle); // "Wide", "Screen 1", "Presenter"
 const char *StudioLookName(int look);
-// the layer slot's role in a studio (English): "Background", "Screen 1", "Presenter", "Graphics" ("" = unused)
+// the layer slot's role in a studio (English): "Background", "Screen 1", "Presenter", "Desk", "Graphics" ("" = unused)
 std::string StudioSlotRole(int t, int slot);
+// the studio object a layer slot places (StudioExtras::obj index: screens 0..3, presenter 4, desk 5);
+// -1: the background (its own bg* settings) or a slot that is no object (graphics, unused)
+int StudioSlotObject(int t, int slot);
 
 // an angle from a command's word: wide | 0, 1..N | screenN, presenter | p, next, prev (current = the angle now); -1 = none
 int StudioAngleFromText(int t, const std::string &text, int current);
@@ -66,15 +73,19 @@ struct StudioObjOffset {
 };
 struct StudioExtras {
 	StudioCamOffset cam[kStudioMaxAngles];
-	StudioObjOffset obj[kStudioMaxScreens + 1];
+	StudioObjOffset obj[kStudioMaxScreens + 2]; // 0..3 screens, 4 the presenter, 5 a photo set's desk
 	double reflStrength = 0.24, reflLength = 0.45, reflGap = 0.0, reflFade = 2.0;
 	// the background (built-in look or an input): brightness and saturation (1 = as is), hue turn (degrees),
 	// size (1 = as is) and shift (fractions of its width / height; + right / up)
 	double bgBright = 1.0, bgSat = 1.0, bgHue = 0.0, bgZoom = 1.0, bgX = 0.0, bgY = 0.0;
+	// a photo set's desk: shown or not, its brightness (1 = as is); its place and size are obj[kStudioDeskObj]
+	bool deskOn = true;
+	double deskBright = 1.0;
 };
+constexpr int kStudioDeskObj = kStudioMaxScreens + 1;
 // what the camera showed last: for the editor's handles (objects in world units)
 struct StudioViewObject {
-	int id; // 0..3 screens, 4 the presenter
+	int id; // 0..3 screens, 4 the presenter, 5 the desk (kStudioDeskObj)
 	double x, y, z, w, h, rot;
 };
 struct StudioView {
@@ -89,6 +100,7 @@ StudioState *StudioCreate();
 void StudioDestroy(StudioState *s); // inside the graphics context
 void StudioSetLook(StudioState *s, int tmpl, int look, bool reflections, bool flat = false); // flat: straight screens
 void StudioSetExtras(StudioState *s, const StudioExtras &x);
+void StudioSetName(StudioState *s, const std::string &inputName); // its line in «Аналитика» (GPU cost)
 bool StudioLastView(StudioState *s, StudioView &v);
 void StudioSetAngle(StudioState *s, int angle, uint32_t ms);
 int StudioTargetAngle(const StudioState *s);
