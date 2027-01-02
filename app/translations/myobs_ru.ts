@@ -549,6 +549,22 @@ Swap the clip's source for it? In / out are recomputed, every setting stays, the
         <source>one render %1 ms × %2 per frame; a part inside another is counted in both</source>
         <translation>одна отрисовка %1 мс × %2 за кадр; часть внутри другой учтена в обеих</translation>
     </message>
+    <message>
+        <source>Computer and engine</source>
+        <translation>Компьютер и движок</translation>
+    </message>
+    <message>
+        <source>Video card and render</source>
+        <translation>Видеокарта и рендер</translation>
+    </message>
+    <message>
+        <source>Bonding</source>
+        <translation>Бондинг</translation>
+    </message>
+    <message>
+        <source>No bonding server installed (Settings → Bonding)</source>
+        <translation>Сервер бондинга не установлен (Настройки → Бондинг)</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>

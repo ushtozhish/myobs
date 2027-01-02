@@ -39,6 +39,9 @@
 #include <QScrollBar>
 #include <QCloseEvent>
 #include <QTableWidget>
+#include <QSettings>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -167,6 +170,7 @@ struct Feeds {
 	std::function<std::vector<myobs::StreamStatus>()> streams;
 	std::function<std::vector<myobs::NdiOutputStatus>()> ndi; // NDI outputs (outputs_ui.hpp)
 	std::function<std::vector<ExtraRow>()> more;              // the virtual camera (vcam_ui.hpp)
+	std::function<std::vector<ExtraRow>()> bond;              // the bonding chain (bond_ui.hpp): its own tab
 	std::function<const SysLoad *()> sys; // sampled by the main window twice a second
 	std::function<const perfmon::Monitor *()> perf; // warnings and the cost of every input (same rate)
 	std::function<QString(int)> inputType; // «Камера», «Клип», ...
@@ -186,23 +190,35 @@ public:
 			      "QPushButton:hover { background: #2a2e34; }"
 			      "QLabel { color: #8a8f97; }");
 		auto *root = new QVBoxLayout(this);
-		table_ = new QTableWidget(0, 5, this);
-		table_->setHorizontalHeaderLabels({TR("Analytics", "What"), TR("Analytics", "State"), TR("Analytics", "Frames"), TR("Analytics", "Dropped"), TR("Analytics", "Details")});
-		table_->verticalHeader()->hide();
-		table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-		table_->setSelectionMode(QAbstractItemView::NoSelection);
-		table_->setWordWrap(true);
-		table_->setTextElideMode(Qt::ElideNone);
-		table_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-		auto *h = table_->horizontalHeader();
-		h->setSectionResizeMode(0, QHeaderView::Interactive);
-		h->setSectionResizeMode(1, QHeaderView::Interactive);
-		h->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-		h->setSectionResizeMode(3, QHeaderView::ResizeToContents);
-		h->setSectionResizeMode(4, QHeaderView::Stretch);
-		table_->setColumnWidth(0, 230);
-		table_->setColumnWidth(1, 170);
-		root->addWidget(table_, 1);
+		/* a tab each: the computer and the engine, the video card and the render, the outputs, the bonding, the
+		 * inputs - a short table to look at, not a long list to scroll */
+		tabs_ = new QTabWidget(this);
+		tabs_->setObjectName("analyticsTabs");
+		tabs_->setStyleSheet("QTabBar::tab { background: #22252a; color: #c9ccd1; padding: 6px 14px; border: 1px solid #2c3036; }"
+				     "QTabBar::tab:selected { background: #2f3339; color: #ffffff; border-bottom: 2px solid #f28c1e; }");
+		for (int t = 0; t < kTabs; t++) {
+			auto *table = new QTableWidget(0, 5, tabs_);
+			table->setHorizontalHeaderLabels({TR("Analytics", "What"), TR("Analytics", "State"), TR("Analytics", "Frames"), TR("Analytics", "Dropped"), TR("Analytics", "Details")});
+			table->verticalHeader()->hide();
+			table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+			table->setSelectionMode(QAbstractItemView::NoSelection);
+			table->setWordWrap(true);
+			table->setTextElideMode(Qt::ElideNone);
+			table->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+			auto *h = table->horizontalHeader();
+			h->setSectionResizeMode(0, QHeaderView::Interactive);
+			h->setSectionResizeMode(1, QHeaderView::Interactive);
+			h->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+			h->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+			h->setSectionResizeMode(4, QHeaderView::Stretch);
+			table->setColumnWidth(0, 230);
+			table->setColumnWidth(1, 170);
+			tables_[t] = table;
+			tabs_->addTab(table, TabName(t));
+		}
+		tabs_->setCurrentIndex(std::clamp(QSettings().value("analytics/tab", 0).toInt(), 0, kTabs - 1));
+		connect(tabs_, &QTabWidget::currentChanged, this, [](int i) { QSettings().setValue("analytics/tab", i); });
+		root->addWidget(tabs_, 1);
 		auto *row = new QHBoxLayout();
 		note_ = new QLabel(this);
 		note_->setWordWrap(true);
@@ -218,7 +234,7 @@ public:
 		connect(close, &QPushButton::clicked, this, &QDialog::close);
 		row->addWidget(close);
 		root->addLayout(row);
-		resize(1040, 640);
+		resize(1040, 520);
 		timer_ = new QTimer(this);
 		connect(timer_, &QTimer::timeout, this, [this]() { Update(); });
 		timer_->start(1000);
@@ -235,6 +251,8 @@ public:
 	}
 
 	const QString &Text() const { return text_; }
+	void ShowOutputsTab() { tabs_->setCurrentIndex(TabOutputs); } /* (demo) */
+	QTableWidget *OutputsTable() const { return tables_[TabOutputs]; }
 
 	void Update()
 	{
@@ -245,6 +263,7 @@ public:
 		Warnings();
 		Engine();
 		Outputs();
+		Bonding();
 		Inputs();
 		Fill();
 	}
@@ -259,7 +278,28 @@ protected:
 	}
 
 private:
+	/* the tabs */
+	static constexpr int kTabs = 5;
+	enum { TabEngine = 0, TabGpu = 1, TabOutputs = 2, TabBond = 3, TabInputs = 4 };
+	static QString TabName(int t)
+	{
+		switch (t) {
+		case TabEngine:
+			return TR("Analytics", "Computer and engine");
+		case TabGpu:
+			return TR("Analytics", "Video card and render");
+		case TabOutputs:
+			return TR("Analytics", "Outputs");
+		case TabBond:
+			return TR("Analytics", "Bonding");
+		default:
+			return TR("Analytics", "Inputs");
+		}
+	}
+	int tab_ = 0; /* where Section / Add put their rows now */
+
 	struct Row {
+		int tab = 0;
 		bool section = false;
 		QString c[5];
 		QColor state; // colour of the state column (invalid = normal)
@@ -268,6 +308,7 @@ private:
 	void Section(const QString &title)
 	{
 		Row r;
+		r.tab = tab_;
 		r.section = true;
 		r.c[0] = title;
 		rows_.push_back(r);
@@ -276,6 +317,7 @@ private:
 		 const QColor &color = QColor())
 	{
 		Row r;
+		r.tab = tab_;
 		r.c[0] = what;
 		r.c[1] = state;
 		r.c[2] = frames;
@@ -315,11 +357,13 @@ private:
 		if (!p)
 			return;
 		if (!p->Warnings().empty()) {
+			tab_ = TabEngine;
 			Section(TR("Analytics", "Warnings"));
 			for (auto it = p->Warnings().rbegin(); it != p->Warnings().rend(); ++it)
 				Add(it->what, TR("Analytics", "warning"), "", "", it->advice, Bad());
 		}
 		if (!p->Costs().empty()) {
+			tab_ = TabGpu;
 			Section(TR("Analytics", "Render cost of the inputs (CPU time per frame, all their pictures)"));
 			int n = 0;
 			for (const perfmon::Cost &c : p->Costs()) {
@@ -334,6 +378,7 @@ private:
 		myobs::gpu::SetEnabled(true);
 		const std::vector<myobs::gpu::Cost> gcosts = myobs::gpu::Snapshot();
 		if (!gcosts.empty()) {
+			tab_ = TabGpu;
 			Section(TR("Analytics", "Video card: what each part takes (GPU time per frame)"));
 			for (const myobs::gpu::Cost &c : gcosts) {
 				const QString key = QString::fromStdString(c.name);
@@ -359,6 +404,7 @@ private:
 		myobs::SetKeyTiming(true);
 		const std::vector<myobs::KeyCost> keys = myobs::KeyCosts();
 		if (!keys.empty()) {
+			tab_ = TabGpu;
 			Section(TR("Analytics", "Keys (Chroma / Luma Key): render cost"));
 			for (const myobs::KeyCost &k : keys) {
 				const double one = k.gpuMs >= 0.0 ? k.gpuMs : -1.0;
@@ -377,6 +423,7 @@ private:
 
 	void Engine()
 	{
+		tab_ = TabEngine;
 		Section(TR("Analytics", "Engine and computer"));
 		const SysLoad *sys = f_.sys ? f_.sys() : nullptr;
 		if (sys) {
@@ -459,6 +506,7 @@ private:
 
 	void Outputs()
 	{
+		tab_ = TabOutputs;
 		Section(TR("Analytics", "Outputs"));
 		const myobs::Recorder *rec = f_.recorder ? f_.recorder() : nullptr;
 		obs_output_t *out = rec ? rec->Output() : nullptr;
@@ -530,8 +578,22 @@ private:
 				Add(r.name, r.state, r.frames, r.missed, r.detail, r.color);
 	}
 
+	/* the bonding chain: this computer's sending and each connection, the server, the held broadcast, the platforms */
+	void Bonding()
+	{
+		tab_ = TabBond;
+		const std::vector<ExtraRow> rows = f_.bond ? f_.bond() : std::vector<ExtraRow>();
+		if (rows.empty()) {
+			Add(TR("Analytics", "Bonding"), TR("Analytics", "off"), "—", "—", TR("Analytics", "No bonding server installed (Settings → Bonding)"));
+			return;
+		}
+		for (const ExtraRow &r : rows)
+			Add(r.name, r.state, r.frames, r.missed, r.detail, r.color);
+	}
+
 	void Inputs()
 	{
+		tab_ = TabInputs;
 		Section(TR("Analytics", "Inputs"));
 		myobs::Switcher *sw = f_.sw;
 		const int pg = sw->Program(), pv = sw->Preview();
@@ -637,63 +699,105 @@ private:
 
 	void Fill()
 	{
-		const int scroll = table_->verticalScrollBar() ? table_->verticalScrollBar()->value() : 0;
-		table_->setUpdatesEnabled(false);
-		table_->clearSpans();
-		table_->setRowCount((int)rows_.size());
 		QString text = TR("Analytics", "MyOBS — analytics, %1\n").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss"));
-		for (int r = 0; r < (int)rows_.size(); r++) {
-			const Row &row = rows_[r];
-			if (row.section) {
-				auto *item = new QTableWidgetItem(row.c[0]);
-				QFont f = item->font();
-				f.setBold(true);
-				item->setFont(f);
-				item->setForeground(QColor("#f28c1e"));
-				item->setBackground(QColor("#22252a"));
-				table_->setItem(r, 0, item);
-				for (int c = 1; c < 5; c++)
-					table_->setItem(r, c, new QTableWidgetItem());
-				table_->setSpan(r, 0, 1, 5);
-				text += "\n== " + row.c[0] + " ==\n";
-				continue;
+		for (int t = 0; t < kTabs; t++) {
+			std::vector<const Row *> rows;
+			for (const Row &r : rows_)
+				if (r.tab == t)
+					rows.push_back(&r);
+			QTableWidget *table = tables_[t];
+			bool trouble = false;
+			text += "\n### " + TabName(t) + "\n";
+			const bool shape = table->rowCount() != (int)rows.size() || sections_[t] != SectionSig(rows);
+			table->setUpdatesEnabled(false);
+			if (shape) { /* other rows: laid out again; else the cells change in place (nothing jumps) */
+				table->clearSpans();
+				table->setRowCount((int)rows.size());
+				sections_[t] = SectionSig(rows);
 			}
-			for (int c = 0; c < 5; c++) {
-				auto *item = new QTableWidgetItem(row.c[c]);
-				item->setToolTip(row.c[c]);
-				if (c == 1 && row.state.isValid())
-					item->setForeground(row.state);
-				table_->setItem(r, c, item);
+			const QFontMetrics fm(table->font());
+			for (int r = 0; r < (int)rows.size(); r++) {
+				const Row &row = *rows[r];
+				if (row.section) {
+					QTableWidgetItem *item = Cell(table, r, 0);
+					if (item->text() != row.c[0])
+						item->setText(row.c[0]);
+					if (shape) {
+						QFont f = item->font();
+						f.setBold(true);
+						item->setFont(f);
+						item->setForeground(QColor("#f28c1e"));
+						item->setBackground(QColor("#22252a"));
+						for (int c = 1; c < 5; c++)
+							Cell(table, r, c);
+						table->setSpan(r, 0, 1, 5);
+					}
+					text += "\n== " + row.c[0] + " ==\n";
+					continue;
+				}
+				bool changed = shape;
+				for (int c = 0; c < 5; c++) {
+					QTableWidgetItem *item = Cell(table, r, c);
+					if (item->text() != row.c[c]) {
+						/* a longer or shorter text may need another height */
+						changed = changed || item->text().length() / 20 != row.c[c].length() / 20;
+						item->setText(row.c[c]);
+						item->setToolTip(row.c[c]);
+					}
+					if (c == 1) {
+						const QBrush want = row.state.isValid() ? QBrush(row.state) : QBrush(QColor("#d8dade"));
+						if (item->foreground() != want)
+							item->setForeground(want);
+					}
+				}
+				trouble = trouble || (row.state.isValid() && row.state.red() > 200 && row.state.green() < 130); /* red: Bad() or the bonding's red */
+				if (changed) {
+					int h = fm.height() + 10;
+					for (int c = 0; c < 5; c++) {
+						const int w = std::max(20, table->columnWidth(c) - 14);
+						h = std::max(h, fm.boundingRect(QRect(0, 0, w, 100000), Qt::TextWordWrap, row.c[c]).height() + 10);
+					}
+					if (h != table->rowHeight(r))
+						table->setRowHeight(r, h);
+				}
+				QStringList parts;
+				for (int c = 0; c < 5; c++)
+					if (!row.c[c].isEmpty())
+						parts << row.c[c];
+				text += parts.join(" | ") + "\n";
 			}
-			QStringList parts;
-			for (int c = 0; c < 5; c++)
-				if (!row.c[c].isEmpty())
-					parts << row.c[c];
-			text += parts.join(" | ") + "\n";
+			table->setUpdatesEnabled(true);
+			/* a tab with something red shows it on its title */
+			const QString title = trouble ? QString::fromUtf8("\u25CF ") + TabName(t) : TabName(t);
+			if (tabs_->tabText(t) != title) {
+				tabs_->setTabText(t, title);
+				tabs_->tabBar()->setTabTextColor(t, trouble ? Bad() : QColor());
+			}
 		}
-		table_->resizeRowsToContents();
-		/* Qt's own estimate wraps a little differently than it draws (the last line came out «…»):
-		 * every row as tall as its longest text wrapped a bit narrower than its column */
-		const QFontMetrics fm(table_->font());
-		for (int r = 0; r < (int)rows_.size(); r++) {
-			if (rows_[r].section)
-				continue;
-			int h = table_->rowHeight(r);
-			for (int c = 0; c < 5; c++) {
-				const int w = std::max(20, table_->columnWidth(c) - 14);
-				h = std::max(h, fm.boundingRect(QRect(0, 0, w, 100000), Qt::TextWordWrap, rows_[r].c[c]).height() + 10);
-			}
-			if (h != table_->rowHeight(r))
-				table_->setRowHeight(r, h);
-		}
-		table_->setUpdatesEnabled(true);
-		if (table_->verticalScrollBar())
-			table_->verticalScrollBar()->setValue(scroll);
 		text_ = text;
 	}
 
+	static QString SectionSig(const std::vector<const Row *> &rows)
+	{
+		QString sig;
+		for (const Row *r : rows)
+			sig += r->section ? "S" + r->c[0] : QString(".");
+		return sig;
+	}
+	static QTableWidgetItem *Cell(QTableWidget *t, int r, int c)
+	{
+		QTableWidgetItem *item = t->item(r, c);
+		if (!item) {
+			item = new QTableWidgetItem();
+			t->setItem(r, c, item);
+		}
+		return item;
+	}
+
 	Feeds f_;
-	QTableWidget *table_ = nullptr;
+	QTabWidget *tabs_ = nullptr;
+	QTableWidget *tables_[kTabs] = {};
+	QString sections_[kTabs];
 	QLabel *note_ = nullptr;
 	QTimer *timer_ = nullptr;
 	Probes probes_;

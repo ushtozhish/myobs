@@ -1936,7 +1936,8 @@ public:
 				QTimer::singleShot(1000, this, [=, this]() {
 					if (analytics_) {
 						/* the «Outputs» part of the table in sight (streams, SRT, NDI) */
-						if (auto *table = analytics_->findChild<QTableWidget *>()) {
+						analytics_->ShowOutputsTab();
+						if (auto *table = analytics_->OutputsTable()) {
 							const QList<QTableWidgetItem *> hits = table->findItems("SRT", Qt::MatchContains);
 							if (!hits.isEmpty())
 								table->scrollToItem(hits.back(), QAbstractItemView::PositionAtCenter);
@@ -3534,7 +3535,11 @@ private:
 				std::vector<analytics::ExtraRow> rows;
 				for (const vcamui::AnalyticsRow &r : vcamui::AnalyticsRows())
 					rows.push_back({r.name, r.state, r.frames, r.missed, r.detail, r.color});
-				for (const bondui::AnalyticsRow &r : bondui::AnalyticsRows()) /* the bonding chain */
+				return rows;
+			};
+			f.bond = []() { /* the bonding chain: its own tab */
+				std::vector<analytics::ExtraRow> rows;
+				for (const bondui::AnalyticsRow &r : bondui::AnalyticsRows())
 					rows.push_back({r.name, r.state, r.frames, r.missed, r.detail, r.color});
 				return rows;
 			};
