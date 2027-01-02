@@ -1124,6 +1124,8 @@ public:
 	KeyWindow(myobs::Switcher *sw, std::function<void()> saved, QWidget *parent) : QDialog(parent), sw_(sw), saved_(std::move(saved))
 	{
 		setObjectName("keyWindow");
+		/* every toggle of the window (view, eyedropper, screen colour, marks…) shows when it is on */
+		setStyleSheet("QPushButton:checked { background: #f28c1e; color: #111; border: 1px solid #f28c1e; font-weight: bold; }");
 		if (!Instance())
 			Instance() = this;
 		auto *root = new QVBoxLayout(this);
