@@ -76,7 +76,8 @@ Meter::~Meter()
 	bool any = false;
 	for (const Impl::Slot &s : d_->slots)
 		any = any || s.range || s.timer;
-	if (any) {
+	/* at the program's end (a static owner destroyed after libobs shut down): no graphics left to free them in */
+	if (any && obs_initialized()) {
 		obs_enter_graphics();
 		for (Impl::Slot &s : d_->slots) {
 			if (s.timer)
